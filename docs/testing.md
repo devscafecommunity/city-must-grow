@@ -29,7 +29,24 @@ Bibliotecas de teste são `testImplementation` apenas — nunca entram no jar do
 2. Catch-up offline equivale a simular passo a passo.
 3. ArchUnit: regras de camadas do core.
 
+## GameTests (dentro do jogo)
+
+```sh
+./gradlew gameTest                      # os dois loaders
+./gradlew :fabric:runGameTest           # só Fabric
+./gradlew :neoforge:runGameTestServer   # só NeoForge
+```
+
+- Os corpos dos testes estão em `common/src/gametest` como funções vanilla
+  `Consumer<GameTestHelper>`, catalogadas em `CityMustGrowGameTests`.
+- As instâncias são dados vanilla: `data/citymustgrow/test_instance/*.json` (estrutura
+  `minecraft:empty`).
+- Cada loader tem um mod só de teste, `citymustgrow_gametest` (source set `gametest`), que
+  apenas regista as funções no registo `test_function`. Nunca entra no jar publicado.
+- O servidor de testes termina com código ≠ 0 se algum teste obrigatório falhar.
+- Para adicionar um teste: escrever a função, juntá-la ao catálogo e criar o JSON.
+
 ## CI
 
 Cada PR: `./gradlew build` (unitários, contrato, simulação, ArchUnit e compilação dos dois
-loaders). GameTests dos dois loaders numa etapa seguinte.
+loaders), seguido de `./gradlew gameTest`.

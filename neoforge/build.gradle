@@ -3,11 +3,27 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// Test-only mod 'citymustgrow_gametest' with the shared GameTests; never shipped.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 neoForge {
     version = neoforge_version
     parchment {
         minecraftVersion = parchment_minecraft
         mappingsVersion = parchment_version
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        citymustgrow_gametest {
+            sourceSet sourceSets.gametest
+        }
     }
     runs {
         configureEach {
@@ -16,14 +32,19 @@ neoForge {
         }
         server {
             server()
+            // Production-like: only the real mod.
+            loadedMods = [mods.named(mod_id).get()]
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods.named(mod_id).get(), mods.named('citymustgrow_gametest').get()]
         }
     }
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
-        }
-    }
+    addModdingDependenciesTo(sourceSets.gametest)
 }
+
+apply plugin: 'cmg-gametest'
 
 // Forward the console to the dev server so commands can be typed (and scripted) in runServer.
 tasks.matching { it.name == 'runServer' }.configureEach {

@@ -1,0 +1,41 @@
+package com.devscafe.citymustgrow.gametest;
+
+import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+
+/**
+ * Catalogue of in-game tests shared by both loaders.
+ *
+ * <p>Test bodies are plain vanilla {@code Consumer<GameTestHelper>} functions; each loader only
+ * registers them in the vanilla {@code test_function} registry. The matching test instances are
+ * data-driven ({@code data/citymustgrow/test_instance/*.json}), exactly as vanilla does it.
+ * Nothing in this source set ships in the mod jar.
+ */
+public final class CityMustGrowGameTests {
+
+    private record Entry(String name, Consumer<GameTestHelper> body) {
+    }
+
+    private static final List<Entry> TESTS = List.of(
+            new Entry("runtime_answers_debug_command", RuntimeGameTests::runtimeAnswersDebugCommand),
+            new Entry("found_command_stores_village", RuntimeGameTests::foundCommandStoresVillage),
+            new Entry("simulation_follows_game_time", RuntimeGameTests::simulationFollowsGameTime),
+            new Entry("villages_survive_disk_round_trip", PersistenceGameTests::villagesSurviveDiskRoundTrip));
+
+    private CityMustGrowGameTests() {
+    }
+
+    public static void registerAll(BiConsumer<ResourceKey<Consumer<GameTestHelper>>, Consumer<GameTestHelper>> registrar) {
+        TESTS.forEach(test -> registrar.accept(key(test.name()), test.body()));
+    }
+
+    private static ResourceKey<Consumer<GameTestHelper>> key(String name) {
+        return ResourceKey.create(Registries.TEST_FUNCTION, Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, name));
+    }
+}

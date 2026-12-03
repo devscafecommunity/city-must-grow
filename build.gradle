@@ -4,3 +4,10 @@ plugins {
     // https://projects.neoforged.net/neoforged/moddevgradle
     id 'net.neoforged.moddev' version '2.0.123' apply false
 }
+
+// In-game tests (vanilla GameTest) on a headless server of each loader.
+tasks.register('gameTest') {
+    group = 'verification'
+    description = 'Runs the City Must Grow GameTests on Fabric and NeoForge.'
+    dependsOn ':fabric:runGameTest', ':neoforge:runGameTestServer'
+}

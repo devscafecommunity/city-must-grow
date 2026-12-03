@@ -1,0 +1,16 @@
+{
+    "schemaVersion": 1,
+    "id": "citymustgrow_gametest",
+    "version": "0.0.0",
+    "name": "City Must Grow GameTests",
+    "environment": "*",
+    "entrypoints": {
+        "main": [
+            "com.devscafe.citymustgrow.fabric.gametest.CityMustGrowFabricGameTests"
+        ]
+    },
+    "depends": {
+        "citymustgrow": "*",
+        "fabric-gametest-api-v1": "*"
+    }
+}
