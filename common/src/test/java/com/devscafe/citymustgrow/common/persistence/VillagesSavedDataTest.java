@@ -34,6 +34,8 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         village.workforce().assign(Map.of(ResourceId.parse("farmer"), 4, ResourceId.parse("mason"), 3));
         village.stockpile().deposit(ResourceId.parse("bread"), 64);
         village.stockpile().deposit(ResourceId.parse("citymustgrow:coin"), 3);
+        village.policies().setJobModifier(ResourceId.parse("farmer"), 2.5, 7);
+        village.policies().recordFired(ResourceId.parse("citymustgrow:famine"), 3);
         village.random().nextLong();
         village.markSimulatedUntil(72_000);
         data.save(village);

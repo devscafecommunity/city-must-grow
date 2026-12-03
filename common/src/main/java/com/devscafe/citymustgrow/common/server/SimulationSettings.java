@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
+import com.devscafe.citymustgrow.core.rules.DefaultRules;
 import com.devscafe.citymustgrow.core.sim.StandardSystems;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 
@@ -18,7 +19,7 @@ public record SimulationSettings(long tickBudgetNanos, int detectionPeriodTicks,
 
     public static SimulationSettings defaults() {
         var simulator = new VillageSimulator(
-                StandardSystems.forEconomy(DefaultEconomy.create()), DEFAULT_MAX_CATCH_UP_DAYS);
+                StandardSystems.of(DefaultEconomy.create(), DefaultRules.book()), DEFAULT_MAX_CATCH_UP_DAYS);
         return new SimulationSettings(DEFAULT_TICK_BUDGET_NANOS, DEFAULT_DETECTION_PERIOD_TICKS, simulator);
     }
 }

@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.sim;
 
+import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
 
@@ -13,7 +14,7 @@ import java.util.List;
  */
 public final class VillageSimulator {
 
-    public static final long TICKS_PER_DAY = 24_000L;
+    public static final long TICKS_PER_DAY = GameTime.TICKS_PER_DAY;
 
     private final List<SimulationSystem> systems;
     private final int maxCatchUpDays;

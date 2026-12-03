@@ -28,8 +28,9 @@ public final class VillagesSavedData extends SavedData implements VillageReposit
     /**
      * 1: initial. 2: villages gain a site (center + landscape); format-1 entries get a legacy
      * site. 3: homes and workforce (absent in older files: 0 homes, empty workforce).
+     * 4: rule policies (job modifiers, rule cooldowns); absent means none.
      */
-    public static final int FORMAT = 3;
+    public static final int FORMAT = 4;
 
     public static final Codec<VillagesSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),

@@ -4,6 +4,7 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.execute;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -52,6 +53,8 @@ final class RuntimeGameTests {
                             + village.simulatedUntil() / DAY);
             helper.assertTrue(village.workforce().total() == village.population(),
                     "every villager should have a job after a simulated day");
+            helper.assertTrue(village.policies().lastFired().containsKey(ResourceId.parse("citymustgrow:famine")),
+                    "a village with no food should have triggered the famine rule");
         });
     }
 }

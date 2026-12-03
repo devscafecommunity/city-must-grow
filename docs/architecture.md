@@ -34,14 +34,15 @@ ser um único jar por loader. As únicas dependências em runtime são os própr
 core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta)
 core.village  Domínio: Village (aggregate), Stockpile, VillageSnapshot
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
-              WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
+              RuleSystem → WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
 core.port     Portas: VillageRepository, GameClock (fakes + contract tests em testFixtures)
 core.economy  Economy, JobDefinition, Diet, WorkforcePlanner (dados + matemática pura)
+core.rules    Linguagem de regras (RuleParser), Rule/RuleBook, VillageMetrics, ações
 core.naming   VillageNamer (vocabulários por paisagem, determinístico)
 core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector
 ```
 
-Camadas: `kernel ← village ← economy ← (sim, port, naming) ← app` (verificado por ArchUnit). Aleatoriedade só via
+Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming) ← app` (verificado por ArchUnit). Aleatoriedade só via
 `SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
 `currentTimeMillis` e `java.time` são proibidos no core.
 
@@ -62,6 +63,23 @@ CityMustGrow        composition root; os loaders só encaminham eventos
   jogador; um sino com ≥ 3 camas num raio de 48 e sem outra vila a menos de 96 blocos vira
   vila. Id e nome derivam de seed do mundo + dimensão + posição: o mesmo mundo gera sempre as
   mesmas vilas, seja qual for a ordem de exploração.
+
+## Linguagem de regras (interna)
+
+```
+when: food_days < 2 and population > 3
+      stock.minecraft:oak_log > population * 64
+      not (free_homes > 0 or workers.minecraft:farmer >= 5)
+```
+
+- Métricas: `population`, `homes`, `free_homes`, `food`, `food_days`, `day`,
+  `stock.<recurso>`, `workers.<emprego>`.
+- Aritmética `+ - * /` (divisão por zero = 0), comparações `< <= > >= == !=`,
+  `and` / `or` / `not`, parênteses.
+- As regras são validadas quando o livro é construído (métrica desconhecida = erro com o id da
+  regra). Prioridade mais alta aplica-se por último e ganha; `cooldown` em dias.
+- Ações: `AdjustJobWeight(emprego, fator, dias)`. Novas ações = novas implementações de
+  `RuleAction`.
 
 ## Camadas de execução
 
