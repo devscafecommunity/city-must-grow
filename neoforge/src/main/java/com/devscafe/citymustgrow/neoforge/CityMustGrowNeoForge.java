@@ -2,8 +2,10 @@ package com.devscafe.citymustgrow.neoforge;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.CityMustGrow;
+import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -20,5 +22,7 @@ public final class CityMustGrowNeoForge {
         bus.addListener(ServerStoppedEvent.class, event -> mod.onServerStopped());
         bus.addListener(ServerTickEvent.Post.class, event -> mod.onServerTick(event.getServer()));
         bus.addListener(RegisterCommandsEvent.class, event -> mod.registerCommands(event.getDispatcher()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(ContentReloadListener.ID, mod.reloadListener()));
     }
 }

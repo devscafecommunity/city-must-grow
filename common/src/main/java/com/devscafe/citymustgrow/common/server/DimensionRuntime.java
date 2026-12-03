@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.server;
 
+import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
@@ -32,14 +33,14 @@ public final class DimensionRuntime {
         this.detector = detector;
     }
 
-    static DimensionRuntime create(ServerLevel level, SimulationSettings settings, VillageNamer namer) {
+    static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         GameClock clock = level::getGameTime;
         long seed = level.getSeed();
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
-                new SimulationService(villages, clock, settings.simulator()),
+                new SimulationService(villages, clock, content::simulator),
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt));
     }
 

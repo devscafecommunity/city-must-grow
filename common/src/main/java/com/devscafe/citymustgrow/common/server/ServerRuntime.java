@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.server;
 
+import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.core.kernel.Every;
 import com.devscafe.citymustgrow.core.kernel.TickReport;
 import com.devscafe.citymustgrow.core.kernel.TickScheduler;
@@ -27,12 +28,12 @@ public final class ServerRuntime {
         this.scheduler = scheduler;
     }
 
-    public static ServerRuntime start(MinecraftServer server, SimulationSettings settings) {
+    public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content) {
         var namer = VillageNamer.defaults();
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos());
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
         server.getAllLevels().forEach(level -> {
-            var dimension = DimensionRuntime.create(level, settings, namer);
+            var dimension = DimensionRuntime.create(level, content, namer);
             dimensions.put(level.dimension(), dimension);
             scheduler.add(dimension::advanceNextVillage);
             scheduler.add(Every.calls(settings.detectionPeriodTicks(), dimension::detectAroundPlayers));

@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class SimulationServiceTest {
@@ -24,7 +25,7 @@ class SimulationServiceTest {
     private final List<String> simulated = new ArrayList<>();
     private final VillageSimulator simulator =
             new VillageSimulator(List.of((village, day) -> simulated.add(village.name())), 100);
-    private final SimulationService service = new SimulationService(repository, clock, simulator);
+    private final SimulationService service = new SimulationService(repository, clock, () -> simulator);
 
     private Village add(long idBits, String name) {
         var village = Village.found(new VillageId(new UUID(0, idBits)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), name, 1L, 0L);
@@ -59,6 +60,23 @@ class SimulationServiceTest {
     }
 
     @Test
+    void uses_the_current_simulator_on_every_advance() {
+        add(1, "A");
+        var swapped = new ArrayList<String>();
+        var current = new AtomicReference<>(simulator);
+        var dynamic = new SimulationService(repository, clock, current::get);
+        clock.advance(DAY);
+        dynamic.advanceNext();
+
+        current.set(new VillageSimulator(List.of((village, day) -> swapped.add(village.name())), 100));
+        clock.advance(DAY);
+        dynamic.advanceNext();
+
+        assertThat(simulated).containsExactly("A");
+        assertThat(swapped).containsExactly("A");
+    }
+
+    @Test
     void does_nothing_without_villages() {
         service.advanceNext();
 
@@ -72,7 +90,7 @@ class SimulationServiceTest {
         var recording = new RecordingRepository(repository, saved);
         clock.advance(2 * DAY);
 
-        new SimulationService(recording, clock, simulator).advanceNext();
+        new SimulationService(recording, clock, () -> simulator).advanceNext();
 
         assertThat(saved).containsExactly(village.id());
         assertThat(village.simulatedUntil()).isEqualTo(2 * DAY);

@@ -4,6 +4,7 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
 import com.devscafe.citymustgrow.common.world.LandscapeClassifier;
@@ -40,19 +41,22 @@ public final class DebugCommand {
     private static final String PREFIX = "[City Must Grow] ";
 
     private final Supplier<Optional<ServerRuntime>> runtime;
+    private final Supplier<WorldContent> content;
 
-    private DebugCommand(Supplier<Optional<ServerRuntime>> runtime) {
+    private DebugCommand(Supplier<Optional<ServerRuntime>> runtime, Supplier<WorldContent> content) {
         this.runtime = runtime;
+        this.content = content;
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher,
-                                Supplier<Optional<ServerRuntime>> runtime) {
-        var command = new DebugCommand(runtime);
+                                Supplier<Optional<ServerRuntime>> runtime, Supplier<WorldContent> content) {
+        var command = new DebugCommand(runtime, content);
         dispatcher.register(literal(CityMustGrowApi.MOD_ID)
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(literal("debug")
                         .executes(ctx -> command.run(ctx, command::summary))
                         .then(literal("villages").executes(ctx -> command.run(ctx, command::villages)))
+                        .then(literal("content").executes(command::content))
                         .then(literal("scan").executes(ctx -> command.inDimension(ctx, command::scan)))
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
@@ -96,6 +100,19 @@ public final class DebugCommand {
                         .map(village -> dimension.level().dimension().identifier() + " " + describe(village)))
                 .collect(Collectors.joining("\n"));
         return reply(context, lines.isEmpty() ? "no villages yet" : lines);
+    }
+
+    /** Lists the loaded data pack content; the command result is the number of active rules. */
+    private int content(CommandContext<CommandSourceStack> context) {
+        var loaded = content.get();
+        var jobs = loaded.economy().jobs().stream()
+                .map(job -> job.job() + " w=" + job.weight())
+                .collect(Collectors.joining(", "));
+        var rules = loaded.rules().rules().stream()
+                .map(rule -> rule.id() + " p=" + rule.priority())
+                .collect(Collectors.joining(", "));
+        reply(context, "jobs: [%s] foods: %s rules: [%s]".formatted(jobs, loaded.economy().diet().nutrition(), rules));
+        return loaded.rules().rules().size();
     }
 
     private int scan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {

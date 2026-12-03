@@ -1,0 +1,7 @@
+{
+  "weight": 0.2,
+  "yields": {
+    "minecraft:cobblestone": 12.0,
+    "minecraft:coal": 1.0
+  }
+}

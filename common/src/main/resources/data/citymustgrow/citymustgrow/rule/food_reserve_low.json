@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "when": "food_days < 5 and not food_days < 2",
+  "priority": 5,
+  "cooldown": 1,
+  "do": [
+    {
+      "type": "citymustgrow:adjust_job_weight",
+      "job": "minecraft:farmer",
+      "factor": 1.5,
+      "days": 2
+    }
+  ]
+}
