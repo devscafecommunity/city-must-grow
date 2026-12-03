@@ -1,0 +1,7 @@
+plugins {
+    id 'cmg-pure-java'
+}
+
+dependencies {
+    api project(':api')
+}

@@ -3,7 +3,7 @@
 Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase.
 
 ## Fase 0 — Fundações
-- [ ] Gradle multi-módulo (`api`, `core`, `common`, `fabric`, `neoforge`) a compilar nos dois loaders, CI
+- [x] Gradle multi-módulo (`api`, `core`, `common`, `fabric`, `neoforge`) a compilar nos dois loaders, CI
 - [ ] Sim Kernel mínimo: `Clock`, RNG determinístico por vila, scheduler com orçamento, fila de comandos
 - [ ] Domínio mínimo: `Village`, `Stockpile`, `Population`; porta `VillageRepository`
 - [ ] Testes-âncora: determinismo, catch-up offline, ArchUnit

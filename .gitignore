@@ -25,3 +25,6 @@ logs/
 
 # os
 .DS_Store
+
+# jqwik
+.jqwik-database

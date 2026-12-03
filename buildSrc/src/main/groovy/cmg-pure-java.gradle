@@ -1,0 +1,23 @@
+// Pure Java module (api, core): no Minecraft on the classpath, fully unit-testable.
+plugins {
+    id 'cmg-bundled'
+}
+
+dependencies {
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation "org.assertj:assertj-core:${assertj_version}"
+    testImplementation "com.tngtech.archunit:archunit-junit5:${archunit_version}"
+    testImplementation "net.jqwik:jqwik:${jqwik_version}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform {
+        includeEngines('junit-jupiter', 'jqwik', 'archunit')
+    }
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}

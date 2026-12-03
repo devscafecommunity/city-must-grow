@@ -21,7 +21,7 @@ expansão urbana procedural, vilas com nome e ligadas entre si.
 | Loaders | NeoForge e Fabric em paralelo, mesmo código (`common`) |
 | Versão | Minecraft 1.21.11, Java 21 |
 | Multiplayer | Foco principal, servidor autoritativo |
-| Dependências | Nenhuma em runtime; extensível via API pública e data packs (Open/Closed) |
+| Dependências | Só o loader (NeoForge, ou Fabric Loader + Fabric API); nenhum outro mod. Extensível via API pública e data packs (Open/Closed) |
 | DSL de regras | Interna no início; pública mais tarde, com formato versionado |
 
 ## Documentação

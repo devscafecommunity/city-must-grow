@@ -25,7 +25,8 @@ fabric / neoforge ──▶ common ──▶ core ──▶ api
 ArchUnit nos testes.
 
 Os jars finais de cada loader incluem as classes de `api`, `core` e `common` — continua a
-ser um único jar por loader, sem dependências em runtime.
+ser um único jar por loader. As únicas dependências em runtime são os próprios loaders
+(NeoForge; Fabric Loader + Fabric API).
 
 ## Camadas de execução
 
