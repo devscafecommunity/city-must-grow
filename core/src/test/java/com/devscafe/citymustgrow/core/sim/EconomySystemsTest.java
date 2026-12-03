@@ -1,0 +1,108 @@
+package com.devscafe.citymustgrow.core.sim;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.economy.Diet;
+import com.devscafe.citymustgrow.core.economy.Economy;
+import com.devscafe.citymustgrow.core.economy.JobDefinition;
+import com.devscafe.citymustgrow.core.economy.Yield;
+import com.devscafe.citymustgrow.core.kernel.SimRandom;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class EconomySystemsTest {
+
+    private static final ResourceId FARMER = ResourceId.parse("farmer");
+    private static final ResourceId WOODCUTTER = ResourceId.parse("citymustgrow:woodcutter");
+    private static final ResourceId BREAD = ResourceId.parse("bread");
+    private static final ResourceId LOG = ResourceId.parse("oak_log");
+
+    private static final Economy ECONOMY = new Economy(
+            List.of(new JobDefinition(FARMER, 0.5, List.of(new Yield(BREAD, 2.0))),
+                    new JobDefinition(WOODCUTTER, 0.5, List.of(new Yield(LOG, 4.0)))),
+            new Diet(Map.of(BREAD, 4), 2));
+
+    private static Village village(int population, int homes) {
+        var village = Village.found(new VillageId(new UUID(0, 1)),
+                VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "Teste", 1L, 0L);
+        village.growPopulation(population);
+        village.updateHomes(homes);
+        return village;
+    }
+
+    private static DayContext day() {
+        return new DayContext(0, SimRandom.seeded(1));
+    }
+
+    @Test
+    void allocation_assigns_the_population_to_jobs() {
+        var village = village(10, 10);
+
+        new WorkforceAllocation(ECONOMY).simulateDay(village, day());
+
+        assertThat(village.workforce().assignments())
+                .containsExactlyInAnyOrderEntriesOf(Map.of(FARMER, 5, WOODCUTTER, 5));
+    }
+
+    @Test
+    void production_follows_the_workforce() {
+        var village = village(10, 10);
+        new WorkforceAllocation(ECONOMY).simulateDay(village, day());
+
+        new JobProduction(ECONOMY).simulateDay(village, day());
+
+        assertThat(village.stockpile().amount(BREAD)).isEqualTo(10);
+        assertThat(village.stockpile().amount(LOG)).isEqualTo(20);
+    }
+
+    @Test
+    void well_fed_villagers_all_stay() {
+        var village = village(10, 10);
+        village.stockpile().deposit(BREAD, 5);
+
+        new Feeding(ECONOMY.diet()).simulateDay(village, day());
+
+        assertThat(village.population()).isEqualTo(10);
+        assertThat(village.stockpile().amount(BREAD)).isZero();
+    }
+
+    @Test
+    void hungry_villagers_may_leave() {
+        var village = village(40, 40);
+
+        new Feeding(ECONOMY.diet()).simulateDay(village, day());
+
+        assertThat(village.population()).isLessThan(40);
+    }
+
+    @Test
+    void growth_needs_a_free_home() {
+        var crowded = village(6, 6);
+        crowded.stockpile().deposit(BREAD, 1_000);
+        var growth = new PopulationGrowth(ECONOMY.diet(), 3, 1.0);
+
+        growth.simulateDay(crowded, day());
+
+        assertThat(crowded.population()).isEqualTo(6);
+    }
+
+    @Test
+    void growth_needs_a_food_reserve() {
+        var hungry = village(6, 20);
+        var growth = new PopulationGrowth(ECONOMY.diet(), 3, 1.0);
+
+        growth.simulateDay(hungry, day());
+        hungry.stockpile().deposit(BREAD, 9); // 36 nutrition = 6 villagers * 2/day * 3 days
+        growth.simulateDay(hungry, day());
+
+        assertThat(hungry.population()).isEqualTo(7);
+    }
+}

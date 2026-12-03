@@ -6,6 +6,8 @@ import static com.devscafe.citymustgrow.core.sim.SimulationFixture.simulator;
 import static com.devscafe.citymustgrow.core.sim.SimulationFixture.village;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.ArrayList;
 import java.util.List;
@@ -98,20 +100,33 @@ class VillageSimulatorTest {
     }
 
     @Test
-    void well_fed_village_grows_without_exploding() {
+    void well_fed_village_grows_up_to_its_housing() {
         var village = village(42, 10, 500);
 
-        simulator().advanceTo(village, 30 * DAY);
+        simulator().advanceTo(village, 60 * DAY);
 
-        assertThat(village.population()).isBetween(11, 40);
+        assertThat(village.population()).isGreaterThan(10).isLessThanOrEqualTo(SimulationFixture.HOMES);
         assertThat(village.stockpile().amount(FOOD)).isPositive();
+    }
+
+    @Test
+    void a_fresh_village_feeds_itself_and_gathers_materials() {
+        var village = village(42, 7, 0);
+
+        simulator().advanceTo(village, 100 * DAY);
+
+        assertThat(village.population()).isBetween(7, SimulationFixture.HOMES);
+        assertThat(village.workforce().total()).isEqualTo(village.population());
+        assertThat(village.stockpile().amount(ResourceId.parse("oak_log"))).isGreaterThan(100);
+        assertThat(village.stockpile().amount(ResourceId.parse("cobblestone"))).isGreaterThan(100);
     }
 
     @Test
     void starving_village_shrinks_but_never_below_zero() {
         Village village = village(42, 10, 0);
+        var diet = DefaultEconomy.create().diet();
         var noProduction = new VillageSimulator(List.of(
-                new FoodConsumption(FOOD, 1), new PopulationGrowth(FOOD, 3, 0.2)), 1_000);
+                new Feeding(diet), new PopulationGrowth(diet, 3, 0.2)), 1_000);
 
         noProduction.advanceTo(village, 60 * DAY);
 

@@ -33,13 +33,15 @@ ser um único jar por loader. As únicas dependências em runtime são os própr
 ```
 core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta)
 core.village  Domínio: Village (aggregate), Stockpile, VillageSnapshot
-core.sim      VillageSimulator + SimulationSystem (um por responsabilidade)
+core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
+              WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
 core.port     Portas: VillageRepository, GameClock (fakes + contract tests em testFixtures)
+core.economy  Economy, JobDefinition, Diet, WorkforcePlanner (dados + matemática pura)
 core.naming   VillageNamer (vocabulários por paisagem, determinístico)
 core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector
 ```
 
-Camadas: `kernel ← village ← (sim, port, naming) ← app` (verificado por ArchUnit). Aleatoriedade só via
+Camadas: `kernel ← village ← economy ← (sim, port, naming) ← app` (verificado por ArchUnit). Aleatoriedade só via
 `SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
 `currentTimeMillis` e `java.time` são proibidos no core.
 

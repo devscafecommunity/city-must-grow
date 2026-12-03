@@ -46,8 +46,12 @@ final class RuntimeGameTests {
         village.growPopulation(2);
         villages(helper).save(village);
 
-        helper.succeedWhen(() -> helper.assertTrue(village.simulatedUntil() >= now - DAY + 1,
-                "scheduler should catch the village up to the game clock, but it is at day "
-                        + village.simulatedUntil() / DAY));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(village.simulatedUntil() >= now - DAY + 1,
+                    "scheduler should catch the village up to the game clock, but it is at day "
+                            + village.simulatedUntil() / DAY);
+            helper.assertTrue(village.workforce().total() == village.population(),
+                    "every villager should have a job after a simulated day");
+        });
     }
 }

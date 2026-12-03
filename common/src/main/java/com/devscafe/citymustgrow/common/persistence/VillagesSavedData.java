@@ -25,8 +25,11 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class VillagesSavedData extends SavedData implements VillageRepository {
 
-    /** 1: initial. 2: villages gain a site (center + landscape); format-1 entries get a legacy site. */
-    public static final int FORMAT = 2;
+    /**
+     * 1: initial. 2: villages gain a site (center + landscape); format-1 entries get a legacy
+     * site. 3: homes and workforce (absent in older files: 0 homes, empty workforce).
+     */
+    public static final int FORMAT = 3;
 
     public static final Codec<VillagesSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),

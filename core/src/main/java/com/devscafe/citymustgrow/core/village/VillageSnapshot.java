@@ -12,7 +12,9 @@ public record VillageSnapshot(
         String name,
         VillageSite site,
         int population,
+        int homes,
         NavigableMap<ResourceId, Long> stock,
+        NavigableMap<ResourceId, Integer> workforce,
         long randomState,
         long simulatedUntil) {
 }

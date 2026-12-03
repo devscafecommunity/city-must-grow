@@ -8,7 +8,10 @@ import com.devscafe.citymustgrow.core.port.ManualGameClock;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class SettlementDetectorTest {
@@ -45,6 +48,32 @@ class SettlementDetectorTest {
         var founded = detector.detect(List.of(new Settlement(new Position(0, 64, 0), 4, 7, Landscape.DESERT)));
 
         assertThat(founded.getFirst().population()).isEqualTo(7);
+    }
+
+    @Test
+    void founded_villages_know_their_homes() {
+        assertThat(detector.detect(List.of(bell(0, 0, 6))).getFirst().homes()).isEqualTo(6);
+    }
+
+    @Test
+    void rescanning_a_village_updates_its_homes_without_founding_again() {
+        var village = detector.detect(List.of(bell(0, 0, 4))).getFirst();
+
+        var again = detector.detect(List.of(bell(0, 0, 9)));
+
+        assertThat(again).isEmpty();
+        assertThat(repository.find(village.id())).hasValueSatisfying(v -> assertThat(v.homes()).isEqualTo(9));
+    }
+
+    @Test
+    void villages_sharing_a_center_do_not_break_detection() {
+        var founder = new VillageFounder(repository, clock, WORLD_SEED);
+        var site = VillageSite.at(new Position(0, 64, 0), Landscape.PLAINS);
+        founder.found(new VillageId(new UUID(0, 1)), site, "A");
+        founder.found(new VillageId(new UUID(0, 2)), site, "B");
+
+        assertThat(detector.detect(List.of(bell(0, 0, 5)))).isEmpty();
+        assertThat(repository.all()).extracting(Village::homes).containsExactly(5, 0);
     }
 
     @Test

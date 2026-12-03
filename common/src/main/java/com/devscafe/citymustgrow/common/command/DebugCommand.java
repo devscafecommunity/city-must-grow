@@ -111,6 +111,7 @@ public final class DebugCommand {
         var village = dimension.founder().found(new VillageId(UUID.randomUUID()), site,
                 StringArgumentType.getString(context, "name"));
         village.growPopulation(STARTING_POPULATION);
+        village.updateHomes(SettlementScanner.homesAround(dimension.level(), pos));
         dimension.villages().save(village);
         return reply(context, "founded " + describe(village));
     }
@@ -121,11 +122,12 @@ public final class DebugCommand {
 
     private static String describe(Village village) {
         var center = village.site().center();
-        return "%s (%s) %s @ %d %d %d pop=%d day=%d stock=%s".formatted(
+        return "%s (%s) %s @ %d %d %d pop=%d/%d day=%d jobs=%s stock=%s".formatted(
                 village.name(), village.id().toString().substring(0, 8),
                 village.site().landscape().name().toLowerCase(Locale.ROOT),
-                center.x(), center.y(), center.z(), village.population(),
-                village.simulatedUntil() / VillageSimulator.TICKS_PER_DAY, village.stockpile().snapshot());
+                center.x(), center.y(), center.z(), village.population(), village.homes(),
+                village.simulatedUntil() / VillageSimulator.TICKS_PER_DAY,
+                village.workforce().assignments(), village.stockpile().snapshot());
     }
 
     private static int reply(CommandContext<CommandSourceStack> context, String message) {

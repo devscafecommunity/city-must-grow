@@ -10,6 +10,7 @@ import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -29,6 +30,8 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         var data = new VillagesSavedData();
         var village = village(1, "Pedra Alta");
         village.growPopulation(7);
+        village.updateHomes(9);
+        village.workforce().assign(Map.of(ResourceId.parse("farmer"), 4, ResourceId.parse("mason"), 3));
         village.stockpile().deposit(ResourceId.parse("bread"), 64);
         village.stockpile().deposit(ResourceId.parse("citymustgrow:coin"), 3);
         village.random().nextLong();

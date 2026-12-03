@@ -37,10 +37,16 @@ public final class SettlementScanner {
                 .toList();
     }
 
+    /** Beds (home POIs) within {@link #HOME_RADIUS} of {@code center}. */
+    public static int homesAround(ServerLevel level, BlockPos center) {
+        return (int) level.getPoiManager().getCountInRange(
+                type -> type.is(PoiTypes.HOME), center, HOME_RADIUS, PoiManager.Occupancy.ANY);
+    }
+
     private static Settlement settlementAt(ServerLevel level, PoiManager pois, BlockPos bell) {
-        long homes = pois.getCountInRange(type -> type.is(PoiTypes.HOME), bell, HOME_RADIUS, PoiManager.Occupancy.ANY);
+        int homes = homesAround(level, bell);
         int residents = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(HOME_RADIUS)).size();
-        return new Settlement(position(bell), (int) homes, residents, LandscapeClassifier.classify(level.getBiome(bell)));
+        return new Settlement(position(bell), homes, residents, LandscapeClassifier.classify(level.getBiome(bell)));
     }
 
     public static Position position(BlockPos pos) {

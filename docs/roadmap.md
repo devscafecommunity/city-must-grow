@@ -15,8 +15,11 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] `/citymustgrow debug` (profiler, `villages`, `found <nome>`)
 
 ## Fase 1 — Economia mínima
-Lenhador, fazendeiro, armazém, consumo de comida, crescimento populacional. Motor de regras
-`when/do` interno.
+- [x] Economia abstrata: empregos (fazendeiro, lenhador, mineiro), força de trabalho por peso,
+      produção por trabalhador, dieta com valores de comida vanilla, crescimento limitado por camas
+- [ ] Motor de regras `when/do` interno a ajustar prioridades (ex.: pouca comida → mais fazendeiros)
+- [ ] Economia e regras carregadas de data packs (`data/<ns>/citymustgrow/...`)
+- [ ] Trabalho físico: villagers carregados cortam árvores, colhem e depositam num armazém real
 
 ## Fase 2 — Construção
 Plano de lotes, construtor, 3–4 templates vanilla (casa, farm, armazém, poço). Planeador
