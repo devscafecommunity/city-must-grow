@@ -43,12 +43,17 @@ public final class VillageCodecs {
     private static final Codec<NavigableMap<ResourceId, Long>> STOCK = Codec.unboundedMap(RESOURCE_ID, Codec.LONG)
             .xmap(VillageCodecs::sorted, map -> map);
 
+    private static final Codec<NavigableMap<ResourceId, Integer>> WORKFORCE =
+            Codec.unboundedMap(RESOURCE_ID, Codec.INT).xmap(VillageCodecs::sorted, map -> map);
+
     public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
             SITE.optionalFieldOf("site", LEGACY_SITE).forGetter(VillageSnapshot::site),
             Codec.INT.fieldOf("population").forGetter(VillageSnapshot::population),
+            Codec.INT.optionalFieldOf("homes", 0).forGetter(VillageSnapshot::homes),
             STOCK.optionalFieldOf("stock", sorted(Map.of())).forGetter(VillageSnapshot::stock),
+            WORKFORCE.optionalFieldOf("workforce", sorted(Map.of())).forGetter(VillageSnapshot::workforce),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));
@@ -72,7 +77,7 @@ public final class VillageCodecs {
                 .orElseGet(() -> DataResult.error(() -> "unknown landscape: " + raw));
     }
 
-    private static NavigableMap<ResourceId, Long> sorted(Map<ResourceId, Long> map) {
+    private static <V> NavigableMap<ResourceId, V> sorted(Map<ResourceId, V> map) {
         return new TreeMap<>(map);
     }
 }

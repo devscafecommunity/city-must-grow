@@ -14,11 +14,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Use case: turn observed settlements into villages.
  *
- * <p>A meeting point with at least {@link #MIN_HOMES} homes becomes a village unless another
+ * <p>A meeting point that is already a village's center refreshes that village's homes.
+ * Otherwise, one with at least {@link #MIN_HOMES} homes becomes a village unless another
  * village center is closer than {@link #MIN_SPACING} blocks. Identity and name are derived
  * from the world seed, the dimension and the position, so the same world always produces the
  * same villages regardless of exploration order.
@@ -49,6 +51,7 @@ public final class SettlementDetector {
     /** Founds every new village among {@code candidates}; returns the villages created. */
     public List<Village> detect(List<Settlement> candidates) {
         var existing = repository.all();
+        refreshHomes(existing, candidates);
         var centers = new ArrayList<Position>(existing.stream().map(village -> village.site().center()).toList());
         var names = new HashSet<String>(existing.stream().map(Village::name).toList());
         var founded = new ArrayList<Village>();
@@ -69,12 +72,26 @@ public final class SettlementDetector {
         return founded;
     }
 
+    private void refreshHomes(List<Village> villages, List<Settlement> candidates) {
+        // Several villages may share a center (e.g. founded by command); the lowest id owns it.
+        var byCenter = villages.stream().collect(Collectors.toMap(
+                village -> village.site().center(), village -> village, (first, ignored) -> first));
+        for (var candidate : candidates) {
+            var village = byCenter.get(candidate.meetingPoint());
+            if (village != null && village.homes() != candidate.homes()) {
+                village.updateHomes(candidate.homes());
+                repository.save(village);
+            }
+        }
+    }
+
     private Village found(Settlement settlement, Set<String> takenNames) {
         var random = SimRandom.seeded(worldSeed).fork(dimensionSalt).fork(settlement.meetingPoint().seedKey());
         var id = new VillageId(new UUID(random.nextLong(), random.nextLong()));
         var name = namer.name(settlement.landscape(), random.fork(NAME_SALT), takenNames);
         var village = founder.found(id, VillageSite.at(settlement.meetingPoint(), settlement.landscape()), name);
         village.growPopulation(settlement.residents());
+        village.updateHomes(settlement.homes());
         repository.save(village);
         return village;
     }

@@ -13,18 +13,22 @@ public final class Village {
     private final String name;
     private final VillageSite site;
     private final Stockpile stockpile;
+    private final Workforce workforce;
     private final SimRandom random;
     private int population;
+    private int homes;
     private long simulatedUntil;
 
-    private Village(VillageId id, String name, VillageSite site, Stockpile stockpile, SimRandom random,
-                    int population, long simulatedUntil) {
+    private Village(VillageId id, String name, VillageSite site, Stockpile stockpile, Workforce workforce,
+                    SimRandom random, int population, int homes, long simulatedUntil) {
         this.id = Objects.requireNonNull(id, "id");
         this.name = Objects.requireNonNull(name, "name");
         this.site = Objects.requireNonNull(site, "site");
         this.stockpile = Objects.requireNonNull(stockpile, "stockpile");
+        this.workforce = Objects.requireNonNull(workforce, "workforce");
         this.random = Objects.requireNonNull(random, "random");
         this.population = population;
+        this.homes = homes;
         this.simulatedUntil = simulatedUntil;
     }
 
@@ -35,15 +39,18 @@ public final class Village {
     public static Village found(VillageId id, VillageSite site, String name, long worldSeed, long gameTime) {
         var random = SimRandom.seeded(worldSeed).fork(id.value().getMostSignificantBits())
                 .fork(id.value().getLeastSignificantBits());
-        return new Village(id, name, site, new Stockpile(), random, 0, gameTime);
+        return new Village(id, name, site, new Stockpile(), new Workforce(), random, 0, 0, gameTime);
     }
 
     /** Rebuilds a village from persisted state; the result shares nothing with the snapshot. */
     public static Village restore(VillageSnapshot snapshot) {
         var stockpile = new Stockpile();
         snapshot.stock().forEach(stockpile::deposit);
-        return new Village(snapshot.id(), snapshot.name(), snapshot.site(), stockpile,
-                SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.simulatedUntil());
+        var workforce = new Workforce();
+        workforce.assign(snapshot.workforce());
+        return new Village(snapshot.id(), snapshot.name(), snapshot.site(), stockpile, workforce,
+                SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.homes(),
+                snapshot.simulatedUntil());
     }
 
     public VillageId id() {
@@ -60,6 +67,20 @@ public final class Village {
 
     public int population() {
         return population;
+    }
+
+    /** Beds observed around the meeting point: the housing capacity of the village. */
+    public int homes() {
+        return homes;
+    }
+
+    public void updateHomes(int observedHomes) {
+        requireNonNegative(observedHomes);
+        homes = observedHomes;
+    }
+
+    public Workforce workforce() {
+        return workforce;
     }
 
     public Stockpile stockpile() {
@@ -92,7 +113,8 @@ public final class Village {
     }
 
     public VillageSnapshot snapshot() {
-        return new VillageSnapshot(id, name, site, population, stockpile.snapshot(), random.state(), simulatedUntil);
+        return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
+                random.state(), simulatedUntil);
     }
 
     private static void requireNonNegative(int amount) {
