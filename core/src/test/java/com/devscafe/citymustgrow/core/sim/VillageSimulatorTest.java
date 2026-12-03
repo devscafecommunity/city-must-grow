@@ -8,6 +8,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
+import com.devscafe.citymustgrow.core.economy.Economy;
+import com.devscafe.citymustgrow.core.economy.JobDefinition;
+import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.rules.RuleBook;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.ArrayList;
 import java.util.List;
@@ -119,6 +123,26 @@ class VillageSimulatorTest {
         assertThat(village.workforce().total()).isEqualTo(village.population());
         assertThat(village.stockpile().amount(ResourceId.parse("oak_log"))).isGreaterThan(100);
         assertThat(village.stockpile().amount(ResourceId.parse("cobblestone"))).isGreaterThan(100);
+    }
+
+    @Test
+    void rules_help_a_starving_village_recover() {
+        // An economy that under-staffs farms: 3 farmers out of 20 cannot feed the village.
+        var defaults = DefaultEconomy.create();
+        var poorlyPlanned = new Economy(defaults.jobs().stream()
+                .map(job -> job.job().equals(DefaultEconomy.FARMER)
+                        ? new JobDefinition(job.job(), 0.1, job.yields()) : job)
+                .toList(), defaults.diet());
+        var withRules = village(42, 20, 0);
+        var withoutRules = village(42, 20, 0);
+
+        new VillageSimulator(StandardSystems.of(poorlyPlanned, DefaultRules.book()), 10_000)
+                .advanceTo(withRules, 15 * DAY);
+        new VillageSimulator(StandardSystems.of(poorlyPlanned, RuleBook.empty()), 10_000)
+                .advanceTo(withoutRules, 15 * DAY);
+
+        assertThat(withoutRules.population()).isLessThan(20);
+        assertThat(withRules.population()).isGreaterThanOrEqualTo(20);
     }
 
     @Test

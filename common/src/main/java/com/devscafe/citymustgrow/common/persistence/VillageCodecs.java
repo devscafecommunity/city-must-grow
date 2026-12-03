@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.persistence;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Policies;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
@@ -43,6 +44,17 @@ public final class VillageCodecs {
     private static final Codec<NavigableMap<ResourceId, Long>> STOCK = Codec.unboundedMap(RESOURCE_ID, Codec.LONG)
             .xmap(VillageCodecs::sorted, map -> map);
 
+    private static final Codec<Policies.JobModifier> JOB_MODIFIER = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.DOUBLE.fieldOf("factor").forGetter(Policies.JobModifier::factor),
+            Codec.LONG.fieldOf("expires_on_day").forGetter(Policies.JobModifier::expiresOnDay)
+    ).apply(instance, Policies.JobModifier::new));
+
+    private static final Codec<NavigableMap<ResourceId, Policies.JobModifier>> JOB_MODIFIERS =
+            Codec.unboundedMap(RESOURCE_ID, JOB_MODIFIER).xmap(VillageCodecs::sorted, map -> map);
+
+    private static final Codec<NavigableMap<ResourceId, Long>> RULES_LAST_FIRED =
+            Codec.unboundedMap(RESOURCE_ID, Codec.LONG).xmap(VillageCodecs::sorted, map -> map);
+
     private static final Codec<NavigableMap<ResourceId, Integer>> WORKFORCE =
             Codec.unboundedMap(RESOURCE_ID, Codec.INT).xmap(VillageCodecs::sorted, map -> map);
 
@@ -54,6 +66,9 @@ public final class VillageCodecs {
             Codec.INT.optionalFieldOf("homes", 0).forGetter(VillageSnapshot::homes),
             STOCK.optionalFieldOf("stock", sorted(Map.of())).forGetter(VillageSnapshot::stock),
             WORKFORCE.optionalFieldOf("workforce", sorted(Map.of())).forGetter(VillageSnapshot::workforce),
+            JOB_MODIFIERS.optionalFieldOf("job_modifiers", sorted(Map.of())).forGetter(VillageSnapshot::jobModifiers),
+            RULES_LAST_FIRED.optionalFieldOf("rules_last_fired", sorted(Map.of()))
+                    .forGetter(VillageSnapshot::rulesLastFired),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));

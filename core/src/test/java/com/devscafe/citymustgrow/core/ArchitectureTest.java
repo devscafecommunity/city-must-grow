@@ -25,6 +25,7 @@ class ArchitectureTest {
     private static final String APP = "com.devscafe.citymustgrow.core.app..";
     private static final String NAMING = "com.devscafe.citymustgrow.core.naming..";
     private static final String ECONOMY = "com.devscafe.citymustgrow.core.economy..";
+    private static final String RULES = "com.devscafe.citymustgrow.core.rules..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -53,25 +54,30 @@ class ArchitectureTest {
             .orShould().callMethod(System.class, "nanoTime")
             .orShould().dependOnClassesThat().resideInAPackage("java.time..");
 
-    // Layers inside core: kernel <- village <- economy <- (sim, port, naming) <- app.
+    // Layers inside core: kernel <- village <- economy <- rules <- (sim, port, naming) <- app.
 
     @ArchTest
     static final ArchRule kernel_is_the_bottom_layer = noClasses()
             .that().resideInAPackage(KERNEL)
-            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP, NAMING, ECONOMY);
+            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES);
 
     @ArchTest
     static final ArchRule domain_does_not_depend_on_simulation = noClasses()
             .that().resideInAPackage(VILLAGE)
-            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY);
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES);
 
     @ArchTest
     static final ArchRule economy_is_pure_data_and_math = noClasses()
             .that().resideInAPackage(ECONOMY)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES);
+
+    @ArchTest
+    static final ArchRule rules_do_not_know_the_simulation_pipeline = noClasses()
+            .that().resideInAPackage(RULES)
             .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING);
 
     @ArchTest
     static final ArchRule only_the_application_layer_orchestrates = noClasses()
-            .that().resideInAnyPackage(SIM, PORT, NAMING, ECONOMY)
+            .that().resideInAnyPackage(SIM, PORT, NAMING, ECONOMY, RULES)
             .should().dependOnClassesThat().resideInAPackage(APP);
 }

@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.sim;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
+import com.devscafe.citymustgrow.core.rules.DefaultRules;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -33,6 +34,6 @@ final class SimulationFixture {
     }
 
     static VillageSimulator simulator(int maxCatchUpDays) {
-        return new VillageSimulator(StandardSystems.forEconomy(DefaultEconomy.create()), maxCatchUpDays);
+        return new VillageSimulator(StandardSystems.of(DefaultEconomy.create(), DefaultRules.book()), maxCatchUpDays);
     }
 }

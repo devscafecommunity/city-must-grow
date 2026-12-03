@@ -122,12 +122,18 @@ public final class DebugCommand {
 
     private static String describe(Village village) {
         var center = village.site().center();
-        return "%s (%s) %s @ %d %d %d pop=%d/%d day=%d jobs=%s stock=%s".formatted(
+        return "%s (%s) %s @ %d %d %d pop=%d/%d day=%d jobs=%s priorities=%s stock=%s".formatted(
                 village.name(), village.id().toString().substring(0, 8),
                 village.site().landscape().name().toLowerCase(Locale.ROOT),
                 center.x(), center.y(), center.z(), village.population(), village.homes(),
                 village.simulatedUntil() / VillageSimulator.TICKS_PER_DAY,
-                village.workforce().assignments(), village.stockpile().snapshot());
+                village.workforce().assignments(), priorities(village), village.stockpile().snapshot());
+    }
+
+    private static String priorities(Village village) {
+        return village.policies().jobModifiers().entrySet().stream()
+                .map(e -> e.getKey() + " x" + e.getValue().factor() + " until day " + e.getValue().expiresOnDay())
+                .collect(Collectors.joining(", ", "[", "]"));
     }
 
     private static int reply(CommandContext<CommandSourceStack> context, String message) {

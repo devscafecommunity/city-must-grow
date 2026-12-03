@@ -1,9 +1,10 @@
 package com.devscafe.citymustgrow.core.sim;
 
 import com.devscafe.citymustgrow.core.economy.Economy;
+import com.devscafe.citymustgrow.core.rules.RuleBook;
 import java.util.List;
 
-/** The standard daily pipeline, in order: allocate work, produce, eat, grow. */
+/** The standard daily pipeline, in order: decide (rules), allocate work, produce, eat, grow. */
 public final class StandardSystems {
 
     public static final int RESERVE_DAYS = 3;
@@ -12,8 +13,9 @@ public final class StandardSystems {
     private StandardSystems() {
     }
 
-    public static List<SimulationSystem> forEconomy(Economy economy) {
+    public static List<SimulationSystem> of(Economy economy, RuleBook rules) {
         return List.of(
+                new RuleSystem(rules, economy.diet()),
                 new WorkforceAllocation(economy),
                 new JobProduction(economy),
                 new Feeding(economy.diet()),

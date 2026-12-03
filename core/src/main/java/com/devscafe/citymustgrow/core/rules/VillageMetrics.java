@@ -1,0 +1,87 @@
+package com.devscafe.citymustgrow.core.rules;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.economy.Diet;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.village.Village;
+import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.ToDoubleFunction;
+
+/**
+ * The metrics a rule can read about a village. Plain names come from a table; families such as
+ * {@code stock.<resource>} and {@code workers.<job>} are resolved by prefix.
+ */
+public final class VillageMetrics implements Metrics {
+
+    /** {@code food_days} for a village with no one to feed. */
+    public static final double PLENTY_OF_DAYS = 1_000;
+
+    private record Context(Village village, Diet diet) {
+    }
+
+    private static final Map<String, ToDoubleFunction<Context>> NAMED = Map.of(
+            "population", c -> c.village().population(),
+            "homes", c -> c.village().homes(),
+            "free_homes", c -> Math.max(0, c.village().homes() - c.village().population()),
+            "food", c -> c.diet().nutritionIn(c.village().stockpile()),
+            "food_days", VillageMetrics::foodDays,
+            "day", c -> GameTime.day(c.village().simulatedUntil()));
+
+    private static final Map<String, BiFunction<Context, ResourceId, Double>> FAMILIES = Map.of(
+            "stock.", (c, id) -> (double) c.village().stockpile().amount(id),
+            "workers.", (c, id) -> (double) c.village().workforce().workers(id));
+
+    private final Context context;
+
+    private VillageMetrics(Context context) {
+        this.context = context;
+    }
+
+    public static VillageMetrics of(Village village, Diet diet) {
+        return new VillageMetrics(new Context(village, diet));
+    }
+
+    public static boolean isKnown(String name) {
+        return NAMED.containsKey(name) || FAMILIES.keySet().stream().anyMatch(prefix -> isFamilyMember(name, prefix));
+    }
+
+    @Override
+    public boolean knows(String name) {
+        return isKnown(name);
+    }
+
+    @Override
+    public double value(String name) {
+        var named = NAMED.get(name);
+        if (named != null) {
+            return named.applyAsDouble(context);
+        }
+        return FAMILIES.entrySet().stream()
+                .filter(family -> isFamilyMember(name, family.getKey()))
+                .findFirst()
+                .map(family -> family.getValue().apply(context, memberId(name, family.getKey())))
+                .orElseThrow(() -> new IllegalArgumentException("unknown metric: " + name));
+    }
+
+    private static ResourceId memberId(String name, String prefix) {
+        return ResourceId.parse(name.substring(prefix.length()));
+    }
+
+    private static boolean isFamilyMember(String name, String prefix) {
+        if (!name.startsWith(prefix)) {
+            return false;
+        }
+        try {
+            ResourceId.parse(name.substring(prefix.length()));
+            return true;
+        } catch (IllegalArgumentException invalidId) {
+            return false;
+        }
+    }
+
+    private static double foodDays(Context c) {
+        long need = c.diet().dailyNeed(c.village().population());
+        return need == 0 ? PLENTY_OF_DAYS : (double) c.diet().nutritionIn(c.village().stockpile()) / need;
+    }
+}

@@ -14,6 +14,7 @@ public final class Village {
     private final VillageSite site;
     private final Stockpile stockpile;
     private final Workforce workforce;
+    private final Policies policies = new Policies();
     private final SimRandom random;
     private int population;
     private int homes;
@@ -48,9 +49,11 @@ public final class Village {
         snapshot.stock().forEach(stockpile::deposit);
         var workforce = new Workforce();
         workforce.assign(snapshot.workforce());
-        return new Village(snapshot.id(), snapshot.name(), snapshot.site(), stockpile, workforce,
+        var village = new Village(snapshot.id(), snapshot.name(), snapshot.site(), stockpile, workforce,
                 SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.homes(),
                 snapshot.simulatedUntil());
+        village.policies.restore(snapshot.jobModifiers(), snapshot.rulesLastFired());
+        return village;
     }
 
     public VillageId id() {
@@ -77,6 +80,11 @@ public final class Village {
     public void updateHomes(int observedHomes) {
         requireNonNegative(observedHomes);
         homes = observedHomes;
+    }
+
+    /** Decisions taken by the village's rules (job priorities, rule cooldowns). */
+    public Policies policies() {
+        return policies;
     }
 
     public Workforce workforce() {
@@ -114,7 +122,7 @@ public final class Village {
 
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
-                random.state(), simulatedUntil);
+                policies.jobModifiers(), policies.lastFired(), random.state(), simulatedUntil);
     }
 
     private static void requireNonNegative(int amount) {
