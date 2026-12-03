@@ -24,3 +24,8 @@ neoForge {
         }
     }
 }
+
+// Forward the console to the dev server so commands can be typed (and scripted) in runServer.
+tasks.matching { it.name == 'runServer' }.configureEach {
+    standardInput = System.in
+}

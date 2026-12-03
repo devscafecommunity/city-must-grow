@@ -1,7 +1,13 @@
 plugins {
     id 'cmg-pure-java'
+    // Contract tests and in-memory fakes of the core ports, reused by adapter tests in common.
+    id 'java-test-fixtures'
 }
 
 dependencies {
     api project(':api')
+
+    testFixturesApi platform("org.junit:junit-bom:${junit_version}")
+    testFixturesApi 'org.junit.jupiter:junit-jupiter-api'
+    testFixturesApi "org.assertj:assertj-core:${assertj_version}"
 }

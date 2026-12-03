@@ -36,6 +36,14 @@ public final class Village {
         return new Village(id, name, new Stockpile(), random, 0, gameTime);
     }
 
+    /** Rebuilds a village from persisted state; the result shares nothing with the snapshot. */
+    public static Village restore(VillageSnapshot snapshot) {
+        var stockpile = new Stockpile();
+        snapshot.stock().forEach(stockpile::deposit);
+        return new Village(snapshot.id(), snapshot.name(), stockpile,
+                SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.simulatedUntil());
+    }
+
     public VillageId id() {
         return id;
     }

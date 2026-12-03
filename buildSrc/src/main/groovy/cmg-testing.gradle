@@ -1,0 +1,23 @@
+// Shared test stack. Test-only: never shipped in the mod jar.
+plugins {
+    id 'cmg-java'
+}
+
+dependencies {
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation "org.assertj:assertj-core:${assertj_version}"
+    testImplementation "com.tngtech.archunit:archunit-junit5:${archunit_version}"
+    testImplementation "net.jqwik:jqwik:${jqwik_version}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform {
+        includeEngines('junit-jupiter', 'jqwik', 'archunit')
+    }
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
