@@ -1,0 +1,17 @@
+package com.devscafe.citymustgrow.core.village;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import java.util.NavigableMap;
+
+/**
+ * Immutable copy of a village's state. Safe to hand to worker threads and to compare in tests:
+ * two villages with equal snapshots will evolve identically.
+ */
+public record VillageSnapshot(
+        VillageId id,
+        String name,
+        int population,
+        NavigableMap<ResourceId, Long> stock,
+        long randomState,
+        long simulatedUntil) {
+}

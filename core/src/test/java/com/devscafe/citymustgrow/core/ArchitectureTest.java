@@ -6,12 +6,21 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import java.security.SecureRandom;
+import java.util.Random;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Guards the dependency rules from docs/architecture.md for the pure Java modules. */
 @AnalyzeClasses(
         packages = {"com.devscafe.citymustgrow.api", "com.devscafe.citymustgrow.core"},
         importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
+
+    private static final String API = "com.devscafe.citymustgrow.api..";
+    private static final String KERNEL = "com.devscafe.citymustgrow.core.kernel..";
+    private static final String VILLAGE = "com.devscafe.citymustgrow.core.village..";
+    private static final String SIM = "com.devscafe.citymustgrow.core.sim..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -20,7 +29,35 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule api_never_depends_on_implementation = noClasses()
-            .that().resideInAPackage("com.devscafe.citymustgrow.api..")
+            .that().resideInAPackage(API)
             .should().dependOnClassesThat()
             .resideInAnyPackage("com.devscafe.citymustgrow.core..", "com.devscafe.citymustgrow.common..");
+
+    // Determinism: randomness only via SimRandom, time only via ports.
+
+    @ArchTest
+    static final ArchRule no_hidden_randomness = noClasses()
+            .should().dependOnClassesThat().areAssignableTo(Random.class)
+            .orShould().dependOnClassesThat().areAssignableTo(ThreadLocalRandom.class)
+            .orShould().dependOnClassesThat().areAssignableTo(SecureRandom.class)
+            .orShould().callMethod(Math.class, "random")
+            .orShould().callMethod(UUID.class, "randomUUID");
+
+    @ArchTest
+    static final ArchRule no_hidden_clock = noClasses()
+            .should().callMethod(System.class, "currentTimeMillis")
+            .orShould().callMethod(System.class, "nanoTime")
+            .orShould().dependOnClassesThat().resideInAPackage("java.time..");
+
+    // Layers inside core: kernel <- village <- sim.
+
+    @ArchTest
+    static final ArchRule kernel_is_the_bottom_layer = noClasses()
+            .that().resideInAPackage(KERNEL)
+            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM);
+
+    @ArchTest
+    static final ArchRule domain_does_not_depend_on_simulation = noClasses()
+            .that().resideInAPackage(VILLAGE)
+            .should().dependOnClassesThat().resideInAPackage(SIM);
 }

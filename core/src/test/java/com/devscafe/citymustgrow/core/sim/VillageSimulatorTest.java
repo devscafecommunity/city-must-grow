@@ -1,0 +1,120 @@
+package com.devscafe.citymustgrow.core.sim;
+
+import static com.devscafe.citymustgrow.core.sim.SimulationFixture.DAY;
+import static com.devscafe.citymustgrow.core.sim.SimulationFixture.FOOD;
+import static com.devscafe.citymustgrow.core.sim.SimulationFixture.simulator;
+import static com.devscafe.citymustgrow.core.sim.SimulationFixture.village;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.devscafe.citymustgrow.core.village.Village;
+import java.util.ArrayList;
+import java.util.List;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import net.jqwik.api.constraints.IntRange;
+import net.jqwik.api.constraints.Size;
+import org.junit.jupiter.api.Test;
+
+class VillageSimulatorTest {
+
+    @Test
+    void same_seed_same_history() {
+        var a = village(42, 10, 200);
+        var b = village(42, 10, 200);
+
+        simulator().advanceTo(a, 100 * DAY);
+        simulator().advanceTo(b, 100 * DAY);
+
+        assertThat(a.snapshot()).isEqualTo(b.snapshot());
+    }
+
+    @Test
+    void different_world_seeds_diverge() {
+        var a = village(1, 10, 200);
+        var b = village(2, 10, 200);
+
+        simulator().advanceTo(a, 100 * DAY);
+        simulator().advanceTo(b, 100 * DAY);
+
+        assertThat(a.snapshot()).isNotEqualTo(b.snapshot());
+    }
+
+    @Property(tries = 50)
+    void offline_catch_up_in_one_jump_equals_any_sequence_of_partial_updates(
+            @ForAll @Size(max = 12) List<@IntRange(min = 0, max = 60_000) Integer> steps) {
+        var stepped = village(7, 10, 100);
+        var jumped = village(7, 10, 100);
+        var simulator = simulator();
+
+        long now = 0;
+        for (int step : steps) {
+            now += step;
+            simulator.advanceTo(stepped, now);
+        }
+        simulator.advanceTo(jumped, now);
+
+        assertThat(stepped.snapshot()).isEqualTo(jumped.snapshot());
+    }
+
+    @Test
+    void partial_days_are_kept_for_the_next_update() {
+        var village = village(3, 5, 50);
+        var simulator = simulator();
+
+        assertThat(simulator.advanceTo(village, DAY + DAY / 2)).isEqualTo(1);
+        assertThat(simulator.advanceTo(village, 2 * DAY)).isEqualTo(1);
+        assertThat(village.simulatedUntil()).isEqualTo(2 * DAY);
+    }
+
+    @Test
+    void time_going_backwards_simulates_nothing() {
+        var village = village(3, 5, 50);
+        var simulator = simulator();
+        simulator.advanceTo(village, 5 * DAY);
+
+        assertThat(simulator.advanceTo(village, 2 * DAY)).isZero();
+        assertThat(village.simulatedUntil()).isEqualTo(5 * DAY);
+    }
+
+    @Test
+    void catch_up_is_capped_and_skips_the_excess() {
+        var village = village(3, 5, 50);
+
+        int simulated = SimulationFixture.simulator(30).advanceTo(village, 1_000 * DAY);
+
+        assertThat(simulated).isEqualTo(30);
+        assertThat(village.simulatedUntil()).isEqualTo(1_000 * DAY);
+    }
+
+    @Test
+    void systems_run_in_declared_order_every_day() {
+        var calls = new ArrayList<String>();
+        SimulationSystem first = (v, ctx) -> calls.add("first@" + ctx.day());
+        SimulationSystem second = (v, ctx) -> calls.add("second@" + ctx.day());
+
+        new VillageSimulator(List.of(first, second), 100).advanceTo(village(1, 1, 0), 2 * DAY);
+
+        assertThat(calls).containsExactly("first@0", "second@0", "first@1", "second@1");
+    }
+
+    @Test
+    void well_fed_village_grows_without_exploding() {
+        var village = village(42, 10, 500);
+
+        simulator().advanceTo(village, 30 * DAY);
+
+        assertThat(village.population()).isBetween(11, 40);
+        assertThat(village.stockpile().amount(FOOD)).isPositive();
+    }
+
+    @Test
+    void starving_village_shrinks_but_never_below_zero() {
+        Village village = village(42, 10, 0);
+        var noProduction = new VillageSimulator(List.of(
+                new FoodConsumption(FOOD, 1), new PopulationGrowth(FOOD, 3, 0.2)), 1_000);
+
+        noProduction.advanceTo(village, 60 * DAY);
+
+        assertThat(village.population()).isLessThan(10).isGreaterThanOrEqualTo(0);
+    }
+}

@@ -28,6 +28,18 @@ Os jars finais de cada loader incluem as classes de `api`, `core` e `common` —
 ser um único jar por loader. As únicas dependências em runtime são os próprios loaders
 (NeoForge; Fabric Loader + Fabric API).
 
+## Pacotes do core
+
+```
+core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta)
+core.village  Domínio: Village (aggregate), Stockpile, VillageSnapshot
+core.sim      VillageSimulator + SimulationSystem (um por responsabilidade)
+```
+
+Camadas: `kernel ← village ← sim` (verificado por ArchUnit). Aleatoriedade só via
+`SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
+`currentTimeMillis` e `java.time` são proibidos no core.
+
 ## Camadas de execução
 
 | Camada | Responsabilidade | Corre quando |
