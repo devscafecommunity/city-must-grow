@@ -36,7 +36,8 @@ public final class ServerRuntime {
             var dimension = DimensionRuntime.create(level, content, namer);
             dimensions.put(level.dimension(), dimension);
             scheduler.add(dimension::advanceNextVillage);
-            scheduler.add(Every.calls(settings.detectionPeriodTicks(), dimension::detectAroundPlayers));
+            scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, dimension::detectAroundPlayers));
+            scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime, dimension.physicalWork()::step));
         });
         return new ServerRuntime(dimensions, scheduler);
     }

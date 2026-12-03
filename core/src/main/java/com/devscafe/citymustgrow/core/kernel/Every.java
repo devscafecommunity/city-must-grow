@@ -1,30 +1,41 @@
 package com.devscafe.citymustgrow.core.kernel;
 
-/** Throttles a recurring job: runs it on the first call and then once every {@code period} calls. */
+import java.util.function.LongSupplier;
+
+/**
+ * Throttles a recurring job by elapsed game time: it runs on the first call and then whenever at
+ * least {@code period} ticks have passed since its last run. Measuring time (not calls) keeps the
+ * rate right when a busy {@link TickScheduler} reaches the job less often than every tick.
+ */
 public final class Every implements Runnable {
 
-    private final int period;
+    private final long period;
+    private final LongSupplier clock;
     private final Runnable work;
-    private int calls;
+    private boolean ranBefore;
+    private long lastRun;
 
-    private Every(int period, Runnable work) {
+    private Every(long period, LongSupplier clock, Runnable work) {
         this.period = period;
+        this.clock = clock;
         this.work = work;
     }
 
-    public static Runnable calls(int period, Runnable work) {
+    public static Runnable ticks(long period, LongSupplier clock, Runnable work) {
         if (period <= 0) {
             throw new IllegalArgumentException("period must be positive: " + period);
         }
-        return new Every(period, work);
+        return new Every(period, clock, work);
     }
 
     @Override
     public void run() {
-        boolean due = calls % period == 0;
-        calls = (calls + 1) % period;
-        if (due) {
-            work.run();
+        long now = clock.getAsLong();
+        if (ranBefore && now - lastRun < period) {
+            return;
         }
+        ranBefore = true;
+        lastRun = now;
+        work.run();
     }
 }

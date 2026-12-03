@@ -41,6 +41,7 @@ final class DetectionGameTests {
                     .toList();
             helper.assertTrue(matches.size() == 1, "expected exactly one village at the bell, got " + matches.size());
             helper.assertTrue(!matches.getFirst().name().isBlank(), "detected village should be named");
+            villages(helper).remove(matches.getFirst().id()); // do not shadow tests in later batches
         });
     }
 

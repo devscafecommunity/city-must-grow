@@ -52,7 +52,7 @@ public final class VillageCodecs {
     private static final Codec<NavigableMap<ResourceId, Policies.JobModifier>> JOB_MODIFIERS =
             Codec.unboundedMap(RESOURCE_ID, JOB_MODIFIER).xmap(VillageCodecs::sorted, map -> map);
 
-    private static final Codec<NavigableMap<ResourceId, Long>> RULES_LAST_FIRED =
+    private static final Codec<NavigableMap<ResourceId, Long>> LONG_BY_ID =
             Codec.unboundedMap(RESOURCE_ID, Codec.LONG).xmap(VillageCodecs::sorted, map -> map);
 
     private static final Codec<NavigableMap<ResourceId, Integer>> WORKFORCE =
@@ -67,8 +67,10 @@ public final class VillageCodecs {
             STOCK.optionalFieldOf("stock", sorted(Map.of())).forGetter(VillageSnapshot::stock),
             WORKFORCE.optionalFieldOf("workforce", sorted(Map.of())).forGetter(VillageSnapshot::workforce),
             JOB_MODIFIERS.optionalFieldOf("job_modifiers", sorted(Map.of())).forGetter(VillageSnapshot::jobModifiers),
-            RULES_LAST_FIRED.optionalFieldOf("rules_last_fired", sorted(Map.of()))
+            LONG_BY_ID.optionalFieldOf("rules_last_fired", sorted(Map.of()))
                     .forGetter(VillageSnapshot::rulesLastFired),
+            LONG_BY_ID.optionalFieldOf("work_delivered", sorted(Map.of()))
+                    .forGetter(VillageSnapshot::workDelivered),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));

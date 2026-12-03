@@ -64,6 +64,31 @@ class EconomySystemsTest {
     }
 
     @Test
+    void physical_deliveries_count_towards_the_day_instead_of_adding_to_it() {
+        var village = village(10, 10);
+        new WorkforceAllocation(ECONOMY).simulateDay(village, day());
+        // 5 woodcutters are expected to bring 20 logs; 15 (of any wood) were physically delivered
+        village.workLedger().recordDelivery(WOODCUTTER, 15);
+
+        new JobProduction(ECONOMY).simulateDay(village, day());
+
+        assertThat(village.stockpile().amount(LOG)).isEqualTo(5);
+        assertThat(village.stockpile().amount(BREAD)).isEqualTo(10);
+        assertThat(village.workLedger().delivered(WOODCUTTER)).isZero();
+    }
+
+    @Test
+    void delivering_more_than_expected_suppresses_abstract_production_entirely() {
+        var village = village(10, 10);
+        new WorkforceAllocation(ECONOMY).simulateDay(village, day());
+        village.workLedger().recordDelivery(WOODCUTTER, 64);
+
+        new JobProduction(ECONOMY).simulateDay(village, day());
+
+        assertThat(village.stockpile().amount(LOG)).isZero();
+    }
+
+    @Test
     void well_fed_villagers_all_stay() {
         var village = village(10, 10);
         village.stockpile().deposit(BREAD, 5);
