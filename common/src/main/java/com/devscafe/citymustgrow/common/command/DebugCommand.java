@@ -4,31 +4,40 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
+import com.devscafe.citymustgrow.common.world.LandscapeClassifier;
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
  * {@code /citymustgrow debug ...}: operator tools to inspect the simulation.
  *
  * <p>Server-side only, so every message is a literal component (vanilla clients have no
- * translation keys for this mod).
+ * translation keys for this mod). Commands that act on a dimension use the source's one, so
+ * {@code /execute in <dimension> run citymustgrow debug ...} works as expected.
  */
 public final class DebugCommand {
 
     /** Debug-founded villages start with a couple of settlers so growth can be observed. */
     private static final int STARTING_POPULATION = 2;
+    private static final String PREFIX = "[City Must Grow] ";
 
     private final Supplier<Optional<ServerRuntime>> runtime;
 
@@ -44,54 +53,88 @@ public final class DebugCommand {
                 .then(literal("debug")
                         .executes(ctx -> command.run(ctx, command::summary))
                         .then(literal("villages").executes(ctx -> command.run(ctx, command::villages)))
+                        .then(literal("scan").executes(ctx -> command.inDimension(ctx, command::scan)))
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
-                                        .executes(ctx -> command.run(ctx, command::found))))));
+                                        .executes(ctx -> command.inDimension(ctx, command::found))))));
     }
 
     @FunctionalInterface
-    private interface Action {
+    private interface ServerAction {
         int run(CommandContext<CommandSourceStack> context, ServerRuntime runtime);
     }
 
-    private int run(CommandContext<CommandSourceStack> context, Action action) {
+    @FunctionalInterface
+    private interface DimensionAction {
+        int run(CommandContext<CommandSourceStack> context, DimensionRuntime dimension);
+    }
+
+    private int run(CommandContext<CommandSourceStack> context, ServerAction action) {
         return runtime.get()
                 .map(server -> action.run(context, server))
                 .orElseGet(() -> fail(context, "City Must Grow is not running on this server"));
     }
 
+    private int inDimension(CommandContext<CommandSourceStack> context, DimensionAction action) {
+        return run(context, (ctx, server) -> server.dimension(ctx.getSource().getLevel().dimension())
+                .map(dimension -> action.run(ctx, dimension))
+                .orElseGet(() -> fail(ctx, "no City Must Grow data for this dimension")));
+    }
+
     private int summary(CommandContext<CommandSourceStack> context, ServerRuntime server) {
         var tick = server.lastTick();
-        return reply(context, "[City Must Grow] villages=%d | last tick: jobs=%d pending=%d time=%dus".formatted(
-                server.villages().all().size(), tick.jobsRun(), tick.jobsPending(), tick.elapsedNanos() / 1_000));
+        var perDimension = server.dimensions().stream()
+                .map(dimension -> dimension.level().dimension().identifier() + "=" + dimension.villages().all().size())
+                .collect(Collectors.joining(", "));
+        return reply(context, "villages: %s | last tick: jobs=%d pending=%d time=%dus".formatted(
+                perDimension, tick.jobsRun(), tick.jobsPending(), tick.elapsedNanos() / 1_000));
     }
 
     private int villages(CommandContext<CommandSourceStack> context, ServerRuntime server) {
-        var lines = server.villages().all().stream().map(DebugCommand::describe).collect(Collectors.joining("\n"));
-        return reply(context, lines.isEmpty() ? "[City Must Grow] no villages yet" : lines);
+        var lines = server.dimensions().stream()
+                .flatMap(dimension -> dimension.villages().all().stream()
+                        .map(village -> dimension.level().dimension().identifier() + " " + describe(village)))
+                .collect(Collectors.joining("\n"));
+        return reply(context, lines.isEmpty() ? "no villages yet" : lines);
     }
 
-    private int found(CommandContext<CommandSourceStack> context, ServerRuntime server) {
-        var village = server.founder().found(new VillageId(UUID.randomUUID()),
+    private int scan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
+        List<Village> found = dimension.detectAround(List.of(sourcePos(context)));
+        var names = found.stream().map(DebugCommand::describe).collect(Collectors.joining("\n"));
+        return reply(context, found.isEmpty() ? "scan found no new village" : "detected " + names);
+    }
+
+    private int found(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
+        var pos = sourcePos(context);
+        var site = VillageSite.at(SettlementScanner.position(pos),
+                LandscapeClassifier.classify(dimension.level().getBiome(pos)));
+        var village = dimension.founder().found(new VillageId(UUID.randomUUID()), site,
                 StringArgumentType.getString(context, "name"));
         village.growPopulation(STARTING_POPULATION);
-        server.villages().save(village);
-        return reply(context, "[City Must Grow] founded " + describe(village));
+        dimension.villages().save(village);
+        return reply(context, "founded " + describe(village));
+    }
+
+    private static BlockPos sourcePos(CommandContext<CommandSourceStack> context) {
+        return BlockPos.containing(context.getSource().getPosition());
     }
 
     private static String describe(Village village) {
-        return "%s (%s) pop=%d day=%d stock=%s".formatted(
-                village.name(), village.id().toString().substring(0, 8), village.population(),
+        var center = village.site().center();
+        return "%s (%s) %s @ %d %d %d pop=%d day=%d stock=%s".formatted(
+                village.name(), village.id().toString().substring(0, 8),
+                village.site().landscape().name().toLowerCase(Locale.ROOT),
+                center.x(), center.y(), center.z(), village.population(),
                 village.simulatedUntil() / VillageSimulator.TICKS_PER_DAY, village.stockpile().snapshot());
     }
 
     private static int reply(CommandContext<CommandSourceStack> context, String message) {
-        context.getSource().sendSuccess(() -> Component.literal(message), false);
+        context.getSource().sendSuccess(() -> Component.literal(PREFIX + message), false);
         return 1;
     }
 
     private static int fail(CommandContext<CommandSourceStack> context, String message) {
-        context.getSource().sendFailure(Component.literal(message));
+        context.getSource().sendFailure(Component.literal(PREFIX + message));
         return 0;
     }
 }

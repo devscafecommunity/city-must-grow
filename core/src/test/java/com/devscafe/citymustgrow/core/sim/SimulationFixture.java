@@ -1,8 +1,11 @@
 package com.devscafe.citymustgrow.core.sim;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,7 +19,7 @@ final class SimulationFixture {
     }
 
     static Village village(long worldSeed, int population, long food) {
-        var village = Village.found(new VillageId(new UUID(1, 2)), "Vale Verde", worldSeed, 0L);
+        var village = Village.found(new VillageId(new UUID(1, 2)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "Vale Verde", worldSeed, 0L);
         village.growPopulation(population);
         village.stockpile().deposit(FOOD, food);
         return village;

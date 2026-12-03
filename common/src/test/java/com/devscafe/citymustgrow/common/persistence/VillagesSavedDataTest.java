@@ -5,7 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.port.VillageRepositoryContract;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import org.junit.jupiter.api.Test;
@@ -27,7 +34,8 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         village.random().nextLong();
         village.markSimulatedUntil(72_000);
         data.save(village);
-        data.save(village(2, "Vale Verde"));
+        data.save(Village.found(new VillageId(new UUID(0, 2)),
+                VillageSite.at(new Position(-120, 71, 3_400), Landscape.MOUNTAIN), "Pedra Alta", 42L, 0L));
 
         var reloaded = roundTrip(data);
 
@@ -64,6 +72,23 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         Tag tag = VillagesSavedData.CODEC.encodeStart(NbtOps.INSTANCE, new VillagesSavedData()).getOrThrow();
 
         assertThat(tag.asCompound().orElseThrow().getIntOr("format", -1)).isEqualTo(VillagesSavedData.FORMAT);
+    }
+
+    @Test
+    void format_1_files_load_with_a_legacy_site() {
+        var legacy = (CompoundTag) VillageCodecs.SNAPSHOT
+                .encodeStart(NbtOps.INSTANCE, village(5, "Antiga").snapshot()).getOrThrow();
+        legacy.remove("site");
+        var file = new CompoundTag();
+        file.putInt("format", 1);
+        var list = new ListTag();
+        list.add(legacy);
+        file.put("villages", list);
+
+        var loaded = VillagesSavedData.CODEC.parse(NbtOps.INSTANCE, file).getOrThrow();
+
+        assertThat(loaded.all()).singleElement()
+                .satisfies(v -> assertThat(v.site()).isEqualTo(VillageCodecs.LEGACY_SITE));
     }
 
     private static VillagesSavedData roundTrip(VillagesSavedData data) {

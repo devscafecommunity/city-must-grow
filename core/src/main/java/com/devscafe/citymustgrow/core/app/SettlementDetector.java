@@ -1,0 +1,85 @@
+package com.devscafe.citymustgrow.core.app;
+
+import com.devscafe.citymustgrow.core.kernel.SimRandom;
+import com.devscafe.citymustgrow.core.naming.VillageNamer;
+import com.devscafe.citymustgrow.core.port.GameClock;
+import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Use case: turn observed settlements into villages.
+ *
+ * <p>A meeting point with at least {@link #MIN_HOMES} homes becomes a village unless another
+ * village center is closer than {@link #MIN_SPACING} blocks. Identity and name are derived
+ * from the world seed, the dimension and the position, so the same world always produces the
+ * same villages regardless of exploration order.
+ */
+public final class SettlementDetector {
+
+    public static final int MIN_HOMES = 3;
+    public static final int MIN_SPACING = 96;
+
+    private static final long NAME_SALT = 0x4E414D45L;
+    private static final long MIN_SPACING_SQUARED = (long) MIN_SPACING * MIN_SPACING;
+
+    private final VillageRepository repository;
+    private final VillageFounder founder;
+    private final VillageNamer namer;
+    private final long worldSeed;
+    private final long dimensionSalt;
+
+    public SettlementDetector(VillageRepository repository, GameClock clock, VillageNamer namer,
+                              long worldSeed, long dimensionSalt) {
+        this.repository = repository;
+        this.founder = new VillageFounder(repository, clock, worldSeed);
+        this.namer = namer;
+        this.worldSeed = worldSeed;
+        this.dimensionSalt = dimensionSalt;
+    }
+
+    /** Founds every new village among {@code candidates}; returns the villages created. */
+    public List<Village> detect(List<Settlement> candidates) {
+        var existing = repository.all();
+        var centers = new ArrayList<Position>(existing.stream().map(village -> village.site().center()).toList());
+        var names = new HashSet<String>(existing.stream().map(Village::name).toList());
+        var founded = new ArrayList<Village>();
+
+        var eligible = candidates.stream()
+                .filter(candidate -> candidate.homes() >= MIN_HOMES)
+                .sorted(Comparator.comparing(Settlement::meetingPoint))
+                .toList();
+        for (var candidate : eligible) {
+            if (!isFarFromAll(candidate.meetingPoint(), centers)) {
+                continue;
+            }
+            var village = found(candidate, names);
+            centers.add(candidate.meetingPoint());
+            names.add(village.name());
+            founded.add(village);
+        }
+        return founded;
+    }
+
+    private Village found(Settlement settlement, Set<String> takenNames) {
+        var random = SimRandom.seeded(worldSeed).fork(dimensionSalt).fork(settlement.meetingPoint().seedKey());
+        var id = new VillageId(new UUID(random.nextLong(), random.nextLong()));
+        var name = namer.name(settlement.landscape(), random.fork(NAME_SALT), takenNames);
+        var village = founder.found(id, VillageSite.at(settlement.meetingPoint(), settlement.landscape()), name);
+        village.growPopulation(settlement.residents());
+        repository.save(village);
+        return village;
+    }
+
+    private static boolean isFarFromAll(Position point, List<Position> centers) {
+        return centers.stream().allMatch(center -> center.horizontalDistanceSquared(point) >= MIN_SPACING_SQUARED);
+    }
+}

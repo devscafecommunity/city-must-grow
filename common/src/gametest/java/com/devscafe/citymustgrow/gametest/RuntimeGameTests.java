@@ -1,18 +1,24 @@
 package com.devscafe.citymustgrow.gametest;
 
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.execute;
+import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 /** The mod is loaded, wired to the server lifecycle and ticking on this loader. */
 final class RuntimeGameTests {
 
     private static final long DAY = VillageSimulator.TICKS_PER_DAY;
+    private static final int FAR_AWAY = 100_000;
 
     private RuntimeGameTests() {
     }
@@ -25,7 +31,8 @@ final class RuntimeGameTests {
     static void foundCommandStoresVillage(GameTestHelper helper) {
         var name = "GameTest " + UUID.randomUUID();
 
-        execute(helper, "citymustgrow debug found " + name);
+        // Far from the test grid, so this village can never shadow detection in other tests.
+        executeAt(helper, helper.absolutePos(BlockPos.ZERO).offset(FAR_AWAY, 0, 0), "citymustgrow debug found " + name);
 
         helper.assertTrue(villages(helper).all().stream().anyMatch(village -> village.name().equals(name)),
                 "founded village should be in the saved data");
@@ -35,7 +42,7 @@ final class RuntimeGameTests {
     static void simulationFollowsGameTime(GameTestHelper helper) {
         var level = helper.getLevel();
         long now = level.getGameTime();
-        var village = Village.found(new VillageId(UUID.randomUUID()), "Behind schedule", level.getSeed(), now - 3 * DAY);
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "Behind schedule", level.getSeed(), now - 3 * DAY);
         village.growPopulation(2);
         villages(helper).save(village);
 

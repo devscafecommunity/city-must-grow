@@ -10,6 +10,7 @@ import java.util.NavigableMap;
 public record VillageSnapshot(
         VillageId id,
         String name,
+        VillageSite site,
         int population,
         NavigableMap<ResourceId, Long> stock,
         long randomState,

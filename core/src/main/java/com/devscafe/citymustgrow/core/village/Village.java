@@ -11,15 +11,17 @@ public final class Village {
 
     private final VillageId id;
     private final String name;
+    private final VillageSite site;
     private final Stockpile stockpile;
     private final SimRandom random;
     private int population;
     private long simulatedUntil;
 
-    private Village(VillageId id, String name, Stockpile stockpile, SimRandom random,
+    private Village(VillageId id, String name, VillageSite site, Stockpile stockpile, SimRandom random,
                     int population, long simulatedUntil) {
         this.id = Objects.requireNonNull(id, "id");
         this.name = Objects.requireNonNull(name, "name");
+        this.site = Objects.requireNonNull(site, "site");
         this.stockpile = Objects.requireNonNull(stockpile, "stockpile");
         this.random = Objects.requireNonNull(random, "random");
         this.population = population;
@@ -30,17 +32,17 @@ public final class Village {
      * Founds a new, empty village. Its random stream is derived from the world seed and the
      * village id, so the same world always produces the same village history.
      */
-    public static Village found(VillageId id, String name, long worldSeed, long gameTime) {
+    public static Village found(VillageId id, VillageSite site, String name, long worldSeed, long gameTime) {
         var random = SimRandom.seeded(worldSeed).fork(id.value().getMostSignificantBits())
                 .fork(id.value().getLeastSignificantBits());
-        return new Village(id, name, new Stockpile(), random, 0, gameTime);
+        return new Village(id, name, site, new Stockpile(), random, 0, gameTime);
     }
 
     /** Rebuilds a village from persisted state; the result shares nothing with the snapshot. */
     public static Village restore(VillageSnapshot snapshot) {
         var stockpile = new Stockpile();
         snapshot.stock().forEach(stockpile::deposit);
-        return new Village(snapshot.id(), snapshot.name(), stockpile,
+        return new Village(snapshot.id(), snapshot.name(), snapshot.site(), stockpile,
                 SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.simulatedUntil());
     }
 
@@ -50,6 +52,10 @@ public final class Village {
 
     public String name() {
         return name;
+    }
+
+    public VillageSite site() {
+        return site;
     }
 
     public int population() {
@@ -86,7 +92,7 @@ public final class Village {
     }
 
     public VillageSnapshot snapshot() {
-        return new VillageSnapshot(id, name, population, stockpile.snapshot(), random.state(), simulatedUntil);
+        return new VillageSnapshot(id, name, site, population, stockpile.snapshot(), random.state(), simulatedUntil);
     }
 
     private static void requireNonNegative(int amount) {

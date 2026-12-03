@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.core.port.InMemoryVillageRepository;
 import com.devscafe.citymustgrow.core.port.ManualGameClock;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -24,7 +27,7 @@ class SimulationServiceTest {
     private final SimulationService service = new SimulationService(repository, clock, simulator);
 
     private Village add(long idBits, String name) {
-        var village = Village.found(new VillageId(new UUID(0, idBits)), name, 1L, 0L);
+        var village = Village.found(new VillageId(new UUID(0, idBits)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), name, 1L, 0L);
         repository.save(village);
         return village;
     }

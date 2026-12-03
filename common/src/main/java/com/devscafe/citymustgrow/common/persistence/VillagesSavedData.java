@@ -16,7 +16,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * {@link VillageRepository} adapter backed by vanilla {@link SavedData}
- * ({@code data/citymustgrow_villages.dat} in the dimension folder).
+ * ({@code data/citymustgrow_villages.dat} in each dimension's folder).
  *
  * <p>Saving a village only marks the data dirty; vanilla writes it with the world. The file
  * carries its own {@code format} number for future migrations of our schema. Vanilla data
@@ -25,7 +25,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class VillagesSavedData extends SavedData implements VillageRepository {
 
-    public static final int FORMAT = 1;
+    /** 1: initial. 2: villages gain a site (center + landscape); format-1 entries get a legacy site. */
+    public static final int FORMAT = 2;
 
     public static final Codec<VillagesSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),

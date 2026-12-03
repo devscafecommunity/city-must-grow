@@ -4,8 +4,11 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.UUID;
@@ -24,7 +27,7 @@ final class PersistenceGameTests {
     static void villagesSurviveDiskRoundTrip(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         var storage = server.overworld().getDataStorage();
-        var village = Village.found(new VillageId(UUID.randomUUID()), "Round Trip", 99L, 0L);
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "Round Trip", 99L, 0L);
         village.growPopulation(5);
         village.stockpile().deposit(ResourceId.parse("bread"), 42);
         villages(helper).save(village);
