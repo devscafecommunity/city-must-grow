@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Use case: keep every village's abstract simulation up to date with the game clock.
@@ -20,10 +21,14 @@ public final class SimulationService {
 
     private final VillageRepository repository;
     private final GameClock clock;
-    private final VillageSimulator simulator;
+    private final Supplier<VillageSimulator> simulator;
     private VillageId lastAdvanced;
 
-    public SimulationService(VillageRepository repository, GameClock clock, VillageSimulator simulator) {
+    /**
+     * @param simulator the simulator to use; asked on every advance so that reloaded content
+     *                  (economy, rules) takes effect without restarting
+     */
+    public SimulationService(VillageRepository repository, GameClock clock, Supplier<VillageSimulator> simulator) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.simulator = Objects.requireNonNull(simulator, "simulator");
@@ -34,7 +39,7 @@ public final class SimulationService {
     }
 
     private void advance(Village village) {
-        simulator.advanceTo(village, clock.gameTime());
+        simulator.get().advanceTo(village, clock.gameTime());
         repository.save(village);
         lastAdvanced = village.id();
     }

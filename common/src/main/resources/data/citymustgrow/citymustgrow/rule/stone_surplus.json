@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "when": "stock.minecraft:cobblestone > population * 128",
+  "priority": 0,
+  "cooldown": 3,
+  "do": [
+    {
+      "type": "citymustgrow:adjust_job_weight",
+      "job": "citymustgrow:miner",
+      "factor": 0.25,
+      "days": 3
+    }
+  ]
+}

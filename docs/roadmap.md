@@ -18,7 +18,7 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] Economia abstrata: empregos (fazendeiro, lenhador, mineiro), força de trabalho por peso,
       produção por trabalhador, dieta com valores de comida vanilla, crescimento limitado por camas
 - [x] Motor de regras `when/do` interno a ajustar prioridades (ex.: pouca comida → mais fazendeiros)
-- [ ] Economia e regras carregadas de data packs (`data/<ns>/citymustgrow/...`)
+- [x] Economia e regras carregadas de data packs (`data/<ns>/citymustgrow/...`), com `/reload`
 - [ ] Trabalho físico: villagers carregados cortam árvores, colhem e depositam num armazém real
 
 ## Fase 2 — Construção

@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "when": "stock.minecraft:oak_log > population * 64",
+  "priority": 0,
+  "cooldown": 3,
+  "do": [
+    {
+      "type": "citymustgrow:adjust_job_weight",
+      "job": "citymustgrow:woodcutter",
+      "factor": 0.25,
+      "days": 3
+    }
+  ]
+}

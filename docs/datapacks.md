@@ -1,0 +1,66 @@
+# Conteúdo por data pack
+
+Toda a economia e as regras das vilas vêm de data packs. O próprio mod traz o conteúdo por
+omissão como data pack embutido; qualquer data pack pode **acrescentar**, **substituir**
+(mesmo id) ou **desativar** (substituir por outro valor) cada entrada. Recarrega com `/reload`.
+
+Os ids vêm do caminho do ficheiro: `data/<namespace>/citymustgrow/<tipo>/<nome>.json` dá o id
+`<namespace>:<nome>`.
+
+## Empregos — `citymustgrow/job/`
+
+```json
+// data/minecraft/citymustgrow/job/farmer.json  ->  minecraft:farmer
+{ "weight": 0.5, "yields": { "minecraft:bread": 1.0, "minecraft:carrot": 2.0 } }
+```
+
+- `weight` (≥ 0): fatia da população que este emprego recebe (relativa aos outros).
+- `yields`: recursos produzidos por trabalhador por dia (frações são arredondadas de forma
+  estocástica e determinística).
+
+## Comida — `citymustgrow/food/`
+
+```json
+// data/minecraft/citymustgrow/food/bread.json  ->  minecraft:bread
+{ "nutrition": 4 }
+```
+
+Cada villager precisa de 2 pontos por dia. Come primeiro o alimento menos nutritivo.
+
+## Regras — `citymustgrow/rule/`
+
+```json
+// data/citymustgrow/citymustgrow/rule/famine.json  ->  citymustgrow:famine
+{
+  "format": 1,
+  "when": "food_days < 2",
+  "priority": 10,
+  "cooldown": 1,
+  "do": [
+    { "type": "citymustgrow:adjust_job_weight", "job": "minecraft:farmer", "factor": 3, "days": 2 }
+  ]
+}
+```
+
+- `when`: condição na linguagem de regras (ver `architecture.md`).
+- `priority` (defeito 0): maior aplica-se por último e ganha.
+- `cooldown` (dias, defeito 0).
+- `format` (defeito 1): ficheiros de um formato mais novo do que o suportado são recusados.
+
+Ações disponíveis:
+
+| `type` | Campos | Efeito |
+|---|---|---|
+| `citymustgrow:adjust_job_weight` | `job`, `factor`, `days` | Multiplica o peso do emprego durante `days` dias |
+
+## Erros
+
+- JSON ou condição inválidos: o ficheiro é ignorado e o erro aparece no log com a coluna
+  (`expected a number, a metric or '(' but input ended at column 13 in 'population >'`).
+- Regra que lê uma métrica que não existe: ignorada, com
+  `rule <id> reads unknown metrics: <nomes>` no log.
+- O resto do conteúdo carrega na mesma.
+- `/citymustgrow debug content` mostra o que está ativo.
+
+> O formato ainda é **interno** (pode mudar entre versões 0.x). Quando for público, terá
+> versionamento e compatibilidade garantidos.

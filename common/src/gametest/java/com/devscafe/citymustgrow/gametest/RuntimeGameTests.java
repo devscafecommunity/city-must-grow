@@ -20,12 +20,20 @@ final class RuntimeGameTests {
 
     private static final long DAY = VillageSimulator.TICKS_PER_DAY;
     private static final int FAR_AWAY = 100_000;
+    private static final int SHIPPED_RULES = 4;
 
     private RuntimeGameTests() {
     }
 
     static void runtimeAnswersDebugCommand(GameTestHelper helper) {
         helper.assertTrue(execute(helper, "citymustgrow debug") == 1, "debug command should report the running runtime");
+        helper.succeed();
+    }
+
+    /** The mod's own data pack content (jobs, foods, rules) reached the running simulation. */
+    static void shippedContentIsLoaded(GameTestHelper helper) {
+        int rules = execute(helper, "citymustgrow debug content");
+        helper.assertTrue(rules == SHIPPED_RULES, "expected " + SHIPPED_RULES + " rules from data packs, got " + rules);
         helper.succeed();
     }
 
