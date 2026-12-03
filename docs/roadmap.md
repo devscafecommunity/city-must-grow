@@ -1,0 +1,28 @@
+# Roadmap
+
+Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase.
+
+## Fase 0 — Fundações
+- [ ] Gradle multi-módulo (`api`, `core`, `common`, `fabric`, `neoforge`) a compilar nos dois loaders, CI
+- [ ] Sim Kernel mínimo: `Clock`, RNG determinístico por vila, scheduler com orçamento, fila de comandos
+- [ ] Domínio mínimo: `Village`, `Stockpile`, `Population`; porta `VillageRepository`
+- [ ] Testes-âncora: determinismo, catch-up offline, ArchUnit
+- [ ] Adaptador SavedData + composition root + deteção de vila por POIs + nome procedural
+- [ ] `/citymustgrow debug` (profiler e estado da vila)
+
+## Fase 1 — Economia mínima
+Lenhador, fazendeiro, armazém, consumo de comida, crescimento populacional. Motor de regras
+`when/do` interno.
+
+## Fase 2 — Construção
+Plano de lotes, construtor, 3–4 templates vanilla (casa, farm, armazém, poço). Planeador
+assíncrono.
+
+## Fase 3 — Defesa
+Alerta por vizinhança, guardas, esquadrões, protocolo de raid. Utility AI.
+
+## Fase 4 — Comércio com o jogador
+Mercado, preços dinâmicos, troca em grandes quantidades, reputação.
+
+## Fase 5 — Rede de vilas
+Estradas, caravanas, relações entre vilas. Pathfinding próprio se necessário.

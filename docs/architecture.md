@@ -1,0 +1,71 @@
+# Arquitetura
+
+Regra central: **o núcleo do mod não conhece o Minecraft.** Tudo o que toca em
+`net.minecraft`, mixins ou loaders vive nas bordas (portas e adaptadores / hexagonal),
+com SOLID aplicado por cima.
+
+## Módulos Gradle
+
+```
+api/        SPI pública de extensão. Java puro.
+core/       Domínio + aplicação + Sim Kernel. Java puro, zero Minecraft no classpath.
+common/     Adaptadores vanilla: SavedData, Brain, mixins, comandos, composition root.
+fabric/     Só bootstrap, eventos e config do Fabric.
+neoforge/   Só bootstrap, eventos e config do NeoForge.
+```
+
+Dependências permitidas (nunca no sentido inverso):
+
+```
+fabric / neoforge ──▶ common ──▶ core ──▶ api
+```
+
+`core` não tem Minecraft no classpath: violar a regra **não compila**. As regras mais finas
+(camadas internas, ausência de relógio/aleatoriedade escondidos) são verificadas com
+ArchUnit nos testes.
+
+Os jars finais de cada loader incluem as classes de `api`, `core` e `common` — continua a
+ser um único jar por loader, sem dependências em runtime.
+
+## Camadas de execução
+
+| Camada | Responsabilidade | Corre quando |
+|---|---|---|
+| Dados | Vila, população, armazém, lotes, ameaças, relações | Sempre (SavedData) |
+| Simulação abstrata | Produção, consumo, crescimento, preços, caravanas | Tick lento, também offline |
+| Agentes | Villagers a trabalhar, guardas, fuga e alerta | Só em chunks carregados |
+| Construção | Planeador urbano e colocação de blocos | Orçamento de blocos por tick |
+
+A verdade vive nos dados; as entidades são avatares. Ao voltar, a vila recupera o tempo
+perdido por cálculo (catch-up) — o mesmo código da simulação online, sem adaptadores.
+
+## SOLID na prática
+
+- **S** — um sistema, uma responsabilidade (`ProductionSystem`, `PricePolicy`, `ThreatMap`).
+  Nenhum sistema toca no mundo.
+- **O** — comportamento novo entra por implementações registadas e data packs.
+- **L** — *contract tests*: todas as implementações de um contrato passam a mesma bateria.
+- **I** — portas pequenas (`TerrainReader`, `BlockPlacer`, `VillageRepository`), nunca um
+  `WorldAccess` gigante.
+- **D** — o domínio depende de portas; `common` implementa-as. Ligação num único
+  composition root, sem singletons estáticos.
+
+## Threads
+
+- Estado: thread única (a do servidor). Nada de estado partilhado exposto fora dela.
+- Cálculo pesado (planeamento urbano, rotas, tática): snapshot imutável → pool de workers →
+  resultado volta como **comandos** (`Order`) numa fila aplicada com orçamento por tick.
+
+## Regras para adaptadores
+
+- Mixins e Brain behaviors são finos: lêem o jogo, chamam o core, executam o resultado.
+- Mixins mínimos, sem `@Overwrite`, `@Inject` com prioridade baixa.
+- A simulação devolve intenções (`Order.Flee`, `Order.BuildLot`); o adaptador executa-as.
+- Só se cria uma porta onde há fronteira real (Minecraft, loader, persistência).
+- Persistência própria via SavedData, sem Data Attachments de nenhum loader.
+
+## Extensão (Open/Closed)
+
+- Registos públicos em `api`: papéis, tipos de edifício, regras de preço, produtores.
+- Edifícios, tabelas económicas e regras de crescimento em JSON de data pack.
+- Eventos próprios canceláveis/modificáveis em `api`, alimentados por cada loader.
