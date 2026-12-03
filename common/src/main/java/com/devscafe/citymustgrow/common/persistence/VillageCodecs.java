@@ -1,14 +1,20 @@
 package com.devscafe.citymustgrow.common.persistence;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.village.VillageSnapshot;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 
 /** Vanilla {@link Codec}s for the core's value types: the bridge between domain and NBT. */
@@ -19,12 +25,28 @@ public final class VillageCodecs {
 
     public static final Codec<VillageId> VILLAGE_ID = UUIDUtil.CODEC.xmap(VillageId::new, VillageId::value);
 
+    public static final Codec<Position> POSITION = BlockPos.CODEC.xmap(
+            pos -> new Position(pos.getX(), pos.getY(), pos.getZ()),
+            position -> new BlockPos(position.x(), position.y(), position.z()));
+
+    public static final Codec<Landscape> LANDSCAPE = Codec.STRING.comapFlatMap(
+            VillageCodecs::parseLandscape, landscape -> landscape.name().toLowerCase(Locale.ROOT));
+
+    public static final Codec<VillageSite> SITE = RecordCodecBuilder.create(instance -> instance.group(
+            POSITION.fieldOf("center").forGetter(VillageSite::center),
+            LANDSCAPE.fieldOf("landscape").forGetter(VillageSite::landscape)
+    ).apply(instance, VillageSite::new));
+
+    /** Site assumed for villages saved by format 1, which had no site yet. */
+    static final VillageSite LEGACY_SITE = VillageSite.at(Position.ORIGIN, Landscape.PLAINS);
+
     private static final Codec<NavigableMap<ResourceId, Long>> STOCK = Codec.unboundedMap(RESOURCE_ID, Codec.LONG)
             .xmap(VillageCodecs::sorted, map -> map);
 
     public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
+            SITE.optionalFieldOf("site", LEGACY_SITE).forGetter(VillageSnapshot::site),
             Codec.INT.fieldOf("population").forGetter(VillageSnapshot::population),
             STOCK.optionalFieldOf("stock", sorted(Map.of())).forGetter(VillageSnapshot::stock),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
@@ -40,6 +62,14 @@ public final class VillageCodecs {
         } catch (IllegalArgumentException e) {
             return DataResult.error(e::getMessage);
         }
+    }
+
+    private static DataResult<Landscape> parseLandscape(String raw) {
+        return Arrays.stream(Landscape.values())
+                .filter(landscape -> landscape.name().equalsIgnoreCase(raw))
+                .findFirst()
+                .map(DataResult::success)
+                .orElseGet(() -> DataResult.error(() -> "unknown landscape: " + raw));
     }
 
     private static NavigableMap<ResourceId, Long> sorted(Map<ResourceId, Long> map) {

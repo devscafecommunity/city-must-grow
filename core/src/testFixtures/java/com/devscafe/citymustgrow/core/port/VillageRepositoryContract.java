@@ -2,8 +2,11 @@ package com.devscafe.citymustgrow.core.port;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +19,7 @@ public abstract class VillageRepositoryContract {
     protected abstract VillageRepository newRepository();
 
     protected static Village village(long idBits, String name) {
-        return Village.found(new VillageId(new UUID(0, idBits)), name, 42L, 0L);
+        return Village.found(new VillageId(new UUID(0, idBits)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), name, 42L, 0L);
     }
 
     @Test

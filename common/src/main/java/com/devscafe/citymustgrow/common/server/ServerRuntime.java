@@ -1,57 +1,59 @@
 package com.devscafe.citymustgrow.common.server;
 
-import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
-import com.devscafe.citymustgrow.core.app.SimulationService;
-import com.devscafe.citymustgrow.core.app.VillageFounder;
+import com.devscafe.citymustgrow.core.kernel.Every;
 import com.devscafe.citymustgrow.core.kernel.TickReport;
 import com.devscafe.citymustgrow.core.kernel.TickScheduler;
-import com.devscafe.citymustgrow.core.port.GameClock;
-import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.naming.VillageNamer;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 
 /**
- * Everything that lives exactly as long as one running server: the village repository, the
- * use cases and the scheduler that drives them. Built by {@link #start}, discarded on stop.
- *
- * <p>Villages are currently stored with the overworld; per-dimension storage arrives together
- * with village detection.
+ * Everything that lives exactly as long as one running server: one {@link DimensionRuntime}
+ * per dimension and the scheduler that drives them. Built by {@link #start}, discarded on stop.
  */
 public final class ServerRuntime {
 
-    private final VillageRepository villages;
-    private final VillageFounder founder;
+    private final Map<ResourceKey<Level>, DimensionRuntime> dimensions;
     private final TickScheduler scheduler;
     private TickReport lastTick = new TickReport(0, 0, 0);
 
-    private ServerRuntime(VillageRepository villages, VillageFounder founder, TickScheduler scheduler) {
-        this.villages = villages;
-        this.founder = founder;
+    private ServerRuntime(Map<ResourceKey<Level>, DimensionRuntime> dimensions, TickScheduler scheduler) {
+        this.dimensions = dimensions;
         this.scheduler = scheduler;
     }
 
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings) {
-        ServerLevel overworld = server.overworld();
-        VillagesSavedData villages = overworld.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
-        GameClock clock = overworld::getGameTime;
-
+        var namer = VillageNamer.defaults();
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos());
-        var simulation = new SimulationService(villages, clock, settings.simulator());
-        scheduler.add(simulation::advanceNext);
-
-        return new ServerRuntime(villages, new VillageFounder(villages, clock, overworld.getSeed()), scheduler);
+        var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
+        server.getAllLevels().forEach(level -> {
+            var dimension = DimensionRuntime.create(level, settings, namer);
+            dimensions.put(level.dimension(), dimension);
+            scheduler.add(dimension::advanceNextVillage);
+            scheduler.add(Every.calls(settings.detectionPeriodTicks(), dimension::detectAroundPlayers));
+        });
+        return new ServerRuntime(dimensions, scheduler);
     }
 
     public void tick() {
         lastTick = scheduler.tick();
     }
 
-    public VillageRepository villages() {
-        return villages;
+    public Collection<DimensionRuntime> dimensions() {
+        return dimensions.values();
     }
 
-    public VillageFounder founder() {
-        return founder;
+    public Optional<DimensionRuntime> dimension(ResourceKey<Level> key) {
+        return Optional.ofNullable(dimensions.get(key));
+    }
+
+    public int villageCount() {
+        return dimensions.values().stream().mapToInt(dimension -> dimension.villages().all().size()).sum();
     }
 
     public TickReport lastTick() {

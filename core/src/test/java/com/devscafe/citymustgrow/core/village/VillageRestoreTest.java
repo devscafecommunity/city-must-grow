@@ -10,7 +10,7 @@ class VillageRestoreTest {
 
     @Test
     void restoring_a_snapshot_reproduces_the_same_state_and_future() {
-        var original = Village.found(new VillageId(new UUID(4, 2)), "Porto Névoa", 77L, 100L);
+        var original = Village.found(new VillageId(new UUID(4, 2)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "Porto Névoa", 77L, 100L);
         original.growPopulation(6);
         original.stockpile().deposit(ResourceId.parse("bread"), 30);
         original.random().nextLong();
@@ -24,7 +24,7 @@ class VillageRestoreTest {
 
     @Test
     void restored_village_is_independent_of_the_snapshot_source() {
-        var original = Village.found(new VillageId(new UUID(4, 2)), "A", 1L, 0L);
+        var original = Village.found(new VillageId(new UUID(4, 2)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "A", 1L, 0L);
         var restored = Village.restore(original.snapshot());
 
         restored.stockpile().deposit(ResourceId.parse("bread"), 5);

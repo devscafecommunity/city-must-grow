@@ -27,7 +27,7 @@ public final class CityMustGrow {
 
     public void onServerStarted(MinecraftServer server) {
         runtime = ServerRuntime.start(server, SimulationSettings.defaults());
-        LOG.info("City Must Grow simulating {} villages", runtime.villages().all().size());
+        LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 
     public void onServerTick(MinecraftServer server) {

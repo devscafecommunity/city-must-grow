@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devscafe.citymustgrow.core.port.InMemoryVillageRepository;
 import com.devscafe.citymustgrow.core.port.ManualGameClock;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +23,7 @@ class VillageFounderTest {
         clock.advance(500);
         var id = new VillageId(new UUID(1, 1));
 
-        var village = founder.found(id, "Vale Verde");
+        var village = founder.found(id, VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "Vale Verde");
 
         assertThat(repository.find(id)).containsSame(village);
         assertThat(village.simulatedUntil()).isEqualTo(500);
@@ -30,14 +33,14 @@ class VillageFounderTest {
     @Test
     void the_same_id_cannot_be_founded_twice() {
         var id = new VillageId(new UUID(1, 1));
-        founder.found(id, "A");
+        founder.found(id, VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "A");
 
-        assertThatThrownBy(() -> founder.found(id, "B")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> founder.found(id, VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "B")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void names_must_not_be_blank() {
-        assertThatThrownBy(() -> founder.found(new VillageId(new UUID(1, 2)), "  "))
+        assertThatThrownBy(() -> founder.found(new VillageId(new UUID(1, 2)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS), "  "))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -35,10 +35,11 @@ core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, 
 core.village  Domínio: Village (aggregate), Stockpile, VillageSnapshot
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade)
 core.port     Portas: VillageRepository, GameClock (fakes + contract tests em testFixtures)
-core.app      Casos de uso: SimulationService, VillageFounder
+core.naming   VillageNamer (vocabulários por paisagem, determinístico)
+core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector
 ```
 
-Camadas: `kernel ← village ← (sim, port) ← app` (verificado por ArchUnit). Aleatoriedade só via
+Camadas: `kernel ← village ← (sim, port, naming) ← app` (verificado por ArchUnit). Aleatoriedade só via
 `SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
 `currentTimeMillis` e `java.time` são proibidos no core.
 
@@ -46,7 +47,8 @@ Camadas: `kernel ← village ← (sim, port) ← app` (verificado por ArchUnit).
 
 ```
 common.persistence  VillagesSavedData (SavedData + VillageRepository), VillageCodecs
-common.server       ServerRuntime (vive enquanto o servidor corre), SimulationSettings
+common.server       ServerRuntime + DimensionRuntime (um por dimensão), SimulationSettings
+common.world        SettlementScanner (POIs vanilla), LandscapeClassifier (tags de bioma)
 common.command      /citymustgrow debug
 CityMustGrow        composition root; os loaders só encaminham eventos
 ```
@@ -54,6 +56,10 @@ CityMustGrow        composition root; os loaders só encaminham eventos
 - Tempo da simulação = `gameTime` do overworld (monótono). `/time` e dormir não fazem
   avançar as vilas, o que evita exploits; `/tick sprint` sim.
 - Cada adaptador de porta herda o contract test da porta (ex.: `VillagesSavedDataTest`).
+- Deteção: a cada 100 ticks por dimensão, sinos (POI `meeting`) num raio de 64 blocos de cada
+  jogador; um sino com ≥ 3 camas num raio de 48 e sem outra vila a menos de 96 blocos vira
+  vila. Id e nome derivam de seed do mundo + dimensão + posição: o mesmo mundo gera sempre as
+  mesmas vilas, seja qual for a ordem de exploração.
 
 ## Camadas de execução
 
