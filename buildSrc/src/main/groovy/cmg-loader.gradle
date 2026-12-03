@@ -1,0 +1,65 @@
+// Loader module (fabric, neoforge): compiles the sources of every bundled module
+// into a single self-contained jar, so the mod ships with zero runtime dependencies.
+plugins {
+    id 'cmg-java'
+}
+
+def bundledModules = [':api', ':core', ':common']
+
+base {
+    archivesName = "${mod_id}-${project.name}-${minecraft_version}"
+}
+
+configurations {
+    bundleJava { canBeResolved = true; canBeConsumed = false }
+    bundleResources { canBeResolved = true; canBeConsumed = false }
+}
+
+dependencies {
+    bundledModules.each { path ->
+        compileOnly project(path)
+        bundleJava project(path: path, configuration: 'bundleJava')
+        bundleResources project(path: path, configuration: 'bundleResources')
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn(configurations.bundleJava)
+    source(configurations.bundleJava)
+}
+
+processResources {
+    dependsOn(configurations.bundleResources)
+    from(configurations.bundleResources)
+
+    var expandProps = [
+            'version'                      : version,
+            'minecraft_version'            : minecraft_version,
+            'minecraft_version_range'      : minecraft_version_range,
+            'fabric_loader_version'        : fabric_loader_version,
+            'fabric_version'               : fabric_version,
+            'neoforge_version'             : neoforge_version,
+            'neoforge_loader_version_range': neoforge_loader_version_range,
+            'mod_id'                       : mod_id,
+            'mod_name'                     : mod_name,
+            'mod_author'                   : mod_author,
+            'license'                      : license,
+            'description'                  : project.property('description'),
+            'java_version'                 : java_version
+    ]
+    filesMatching(['META-INF/neoforge.mods.toml', 'fabric.mod.json']) {
+        expand expandProps
+    }
+    inputs.properties(expandProps)
+}
+
+jar {
+    manifest {
+        attributes([
+                'Implementation-Title'  : mod_name,
+                'Implementation-Version': version,
+                'Implementation-Vendor' : mod_author,
+                'Built-On-Minecraft'    : minecraft_version
+        ])
+    }
+}

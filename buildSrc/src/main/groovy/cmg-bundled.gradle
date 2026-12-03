@@ -1,0 +1,21 @@
+// A module whose sources and resources are compiled into every loader jar.
+// Exposes them through the consumable 'bundleJava' / 'bundleResources' configurations.
+plugins {
+    id 'cmg-java'
+}
+
+configurations {
+    bundleJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+    bundleResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+
+artifacts {
+    bundleJava sourceSets.main.java.sourceDirectories.singleFile
+    bundleResources sourceSets.main.resources.sourceDirectories.singleFile
+}

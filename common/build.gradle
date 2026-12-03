@@ -1,0 +1,18 @@
+// Vanilla adapters shared by both loaders. Compiled against vanilla Minecraft only
+// (NeoForm + official Mojang mappings), never against a loader API.
+plugins {
+    id 'cmg-bundled'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
+}
+
+dependencies {
+    api project(':core')
+}
