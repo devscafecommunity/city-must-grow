@@ -6,14 +6,40 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// In-game tests (vanilla GameTest). Compiled into each loader's gametest mod, never shipped.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    gametestImplementation.extendsFrom(implementation)
+    bundleGametestJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+    bundleGametestResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+
+artifacts {
+    bundleGametestJava sourceSets.gametest.java.sourceDirectories.singleFile
+    bundleGametestResources sourceSets.gametest.resources.sourceDirectories.singleFile
+}
+
 neoForge {
     neoFormVersion = neo_form_version
     parchment {
         minecraftVersion = parchment_minecraft
         mappingsVersion = parchment_version
     }
-    // Vanilla classes on the test classpath too, for adapter tests (codecs, SavedData).
+    // Vanilla classes on the test and gametest classpaths too.
     addModdingDependenciesTo(sourceSets.test)
+    addModdingDependenciesTo(sourceSets.gametest)
 }
 
 dependencies {

@@ -1,0 +1,21 @@
+// Wires the shared GameTests from :common into a loader's existing 'gametest' source set.
+// Apply AFTER the loader has created that source set.
+configurations {
+    bundleGametestJava { canBeResolved = true; canBeConsumed = false }
+    bundleGametestResources { canBeResolved = true; canBeConsumed = false }
+}
+
+dependencies {
+    bundleGametestJava project(path: ':common', configuration: 'bundleGametestJava')
+    bundleGametestResources project(path: ':common', configuration: 'bundleGametestResources')
+}
+
+tasks.named('compileGametestJava', JavaCompile) {
+    dependsOn(configurations.bundleGametestJava)
+    source(configurations.bundleGametestJava)
+}
+
+tasks.named('processGametestResources', ProcessResources) {
+    dependsOn(configurations.bundleGametestResources)
+    from(configurations.bundleGametestResources)
+}

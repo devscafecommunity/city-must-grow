@@ -25,6 +25,20 @@ repositories {
     }
 }
 
+fabricApi {
+    // Creates the 'gametest' source set (a separate test-only mod) and the runGameTest task.
+    configureTests {
+        createSourceSet = true
+        modId = 'citymustgrow_gametest'
+        enableGameTests = true
+        enableClientGameTests = false
+        eula = true
+        clearRunDirectory = true
+    }
+}
+
+apply plugin: 'cmg-gametest'
+
 loom {
     runs {
         server {

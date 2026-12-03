@@ -10,7 +10,7 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] Testes-âncora: determinismo, catch-up offline, ArchUnit
 - [x] Adaptador SavedData (`VillagesSavedData`) + composition root + scheduler ligado ao tick do servidor (Fabric e NeoForge)
 - [ ] Deteção de vila por POIs + nome procedural
-- [ ] GameTests automáticos nos dois loaders
+- [x] GameTests automáticos nos dois loaders (`./gradlew gameTest`)
 - [x] `/citymustgrow debug` (profiler, `villages`, `found <nome>`)
 
 ## Fase 1 — Economia mínima

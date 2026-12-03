@@ -1,0 +1,16 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All-Rights-Reserved"
+
+[[mods]]
+modId = "citymustgrow_gametest"
+version = "0.0.0"
+displayName = "City Must Grow GameTests"
+description = "Test-only mod: registers the City Must Grow GameTests. Never shipped."
+
+[[dependencies.citymustgrow_gametest]]
+modId = "citymustgrow"
+type = "required"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"
