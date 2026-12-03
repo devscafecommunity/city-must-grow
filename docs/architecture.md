@@ -34,11 +34,26 @@ ser um único jar por loader. As únicas dependências em runtime são os própr
 core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta)
 core.village  Domínio: Village (aggregate), Stockpile, VillageSnapshot
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade)
+core.port     Portas: VillageRepository, GameClock (fakes + contract tests em testFixtures)
+core.app      Casos de uso: SimulationService, VillageFounder
 ```
 
-Camadas: `kernel ← village ← sim` (verificado por ArchUnit). Aleatoriedade só via
+Camadas: `kernel ← village ← (sim, port) ← app` (verificado por ArchUnit). Aleatoriedade só via
 `SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
 `currentTimeMillis` e `java.time` são proibidos no core.
+
+## Adaptadores (common)
+
+```
+common.persistence  VillagesSavedData (SavedData + VillageRepository), VillageCodecs
+common.server       ServerRuntime (vive enquanto o servidor corre), SimulationSettings
+common.command      /citymustgrow debug
+CityMustGrow        composition root; os loaders só encaminham eventos
+```
+
+- Tempo da simulação = `gameTime` do overworld (monótono). `/time` e dormir não fazem
+  avançar as vilas, o que evita exploits; `/tick sprint` sim.
+- Cada adaptador de porta herda o contract test da porta (ex.: `VillagesSavedDataTest`).
 
 ## Camadas de execução
 

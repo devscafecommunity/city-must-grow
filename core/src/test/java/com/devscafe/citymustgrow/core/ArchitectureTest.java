@@ -21,6 +21,8 @@ class ArchitectureTest {
     private static final String KERNEL = "com.devscafe.citymustgrow.core.kernel..";
     private static final String VILLAGE = "com.devscafe.citymustgrow.core.village..";
     private static final String SIM = "com.devscafe.citymustgrow.core.sim..";
+    private static final String PORT = "com.devscafe.citymustgrow.core.port..";
+    private static final String APP = "com.devscafe.citymustgrow.core.app..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -49,15 +51,20 @@ class ArchitectureTest {
             .orShould().callMethod(System.class, "nanoTime")
             .orShould().dependOnClassesThat().resideInAPackage("java.time..");
 
-    // Layers inside core: kernel <- village <- sim.
+    // Layers inside core: kernel <- village <- (sim, port) <- app.
 
     @ArchTest
     static final ArchRule kernel_is_the_bottom_layer = noClasses()
             .that().resideInAPackage(KERNEL)
-            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM);
+            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP);
 
     @ArchTest
     static final ArchRule domain_does_not_depend_on_simulation = noClasses()
             .that().resideInAPackage(VILLAGE)
-            .should().dependOnClassesThat().resideInAPackage(SIM);
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP);
+
+    @ArchTest
+    static final ArchRule only_the_application_layer_orchestrates = noClasses()
+            .that().resideInAnyPackage(SIM, PORT)
+            .should().dependOnClassesThat().resideInAPackage(APP);
 }

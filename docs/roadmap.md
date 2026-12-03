@@ -6,10 +6,12 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] Gradle multi-módulo (`api`, `core`, `common`, `fabric`, `neoforge`) a compilar nos dois loaders, CI
 - [x] Sim Kernel mínimo: RNG determinístico por vila (`SimRandom`), `TickScheduler` com orçamento, `CommandQueue`
 - [x] Domínio mínimo: `Village`, `Stockpile`, população; `VillageSimulator` (online ≡ catch-up offline)
-- [ ] Porta `VillageRepository` + relógio de jogo (entram com o adaptador SavedData)
+- [x] Portas `VillageRepository` e `GameClock`; casos de uso `SimulationService` e `VillageFounder`
 - [x] Testes-âncora: determinismo, catch-up offline, ArchUnit
-- [ ] Adaptador SavedData + composition root + deteção de vila por POIs + nome procedural
-- [ ] `/citymustgrow debug` (profiler e estado da vila)
+- [x] Adaptador SavedData (`VillagesSavedData`) + composition root + scheduler ligado ao tick do servidor (Fabric e NeoForge)
+- [ ] Deteção de vila por POIs + nome procedural
+- [ ] GameTests automáticos nos dois loaders
+- [x] `/citymustgrow debug` (profiler, `villages`, `found <nome>`)
 
 ## Fase 1 — Economia mínima
 Lenhador, fazendeiro, armazém, consumo de comida, crescimento populacional. Motor de regras

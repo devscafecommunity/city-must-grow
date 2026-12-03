@@ -2,6 +2,7 @@
 // (NeoForm + official Mojang mappings), never against a loader API.
 plugins {
     id 'cmg-bundled'
+    id 'cmg-testing'
     id 'net.neoforged.moddev'
 }
 
@@ -11,8 +12,11 @@ neoForge {
         minecraftVersion = parchment_minecraft
         mappingsVersion = parchment_version
     }
+    // Vanilla classes on the test classpath too, for adapter tests (codecs, SavedData).
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 dependencies {
     api project(':core')
+    testImplementation testFixtures(project(':core'))
 }
