@@ -353,6 +353,14 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 ### Desempenho
 - [ ] **R3.16 (P1)** Orçamento: máximo de entidades a reagir por tick, visão escalonada (sem raycasts de todos em todos os ticks), pathfinding de alarme limitado.
 
+### Clérigos (adição à Fase 3)
+- [ ] **R3.17 (P1)** Papel Clérigo na Utility AI com a ordem Heal: cura villagers e golems feridos da vila com efeitos vanilla (regeneração ou cura instantânea) e partículas. Alcance e cooldown configuráveis.
+- [ ] **R3.18 (P1)** Custo em stock por data pack (ex.: ingredientes de poção). Sem material o clérigo não cura e a vila regista a falta como necessidade visível.
+- [ ] **R3.19 (P1)** Segurança: só cura quando a ameaça junto ao ferido é baixa (mapa de ameaças), com prioridade por gravidade e por papel. Nunca deixa o ponto de reunião durante o alarme e fica protegido pelos guardas.
+- [ ] **R3.20 (P2)** Fora do âmbito, por decisão: curar zombie villagers (mexe no gossip e nos halls dos jogadores). Curar jogadores com boa reputação fica como opção de config, desligada por defeito.
+- [ ] **R3.21 (P2)** Clérigo morto ou ausente: a vila fica sem cura (modo básico) e o desempregado assume o posto livre. `debug` mostra a cobertura (clérigos vs. população).
+- [ ] **R3.22 (P2)** Testes: cenário determinístico de raid com baixas e cura, GameTest com cura durante alarme, propriedade de que o stock nunca fica negativo.
+
 ---
 
 ## Fase 4: Comércio com o jogador
