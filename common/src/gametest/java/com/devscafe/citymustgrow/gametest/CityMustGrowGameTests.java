@@ -35,7 +35,10 @@ public final class CityMustGrowGameTests {
             new Entry("storehouse_mirrors_the_stock", StorehouseGameTests::storehouseMirrorsTheStock),
             new Entry("lots_go_on_free_natural_ground", PlanningGameTests::lotsGoOnFreeNaturalGround),
             new Entry("terrain_tells_natural_ground_from_built_or_wet",
-                    PlanningGameTests::terrainTellsNaturalGroundFromBuiltOrWet));
+                    PlanningGameTests::terrainTellsNaturalGroundFromBuiltOrWet),
+            new Entry("villagers_build_a_vanilla_house", BuildingGameTests::villagersBuildAVanillaHouse),
+            new Entry("construction_turns_blocks_and_respects_builds",
+                    BuildingGameTests::constructionTurnsBlocksAndRespectsBuilds));
 
     private CityMustGrowGameTests() {
     }

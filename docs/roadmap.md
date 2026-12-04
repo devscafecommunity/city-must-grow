@@ -31,7 +31,8 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 ## Fase 2 — Construção
 - [x] Plano de lotes: a vila reserva terreno plano, seco e natural à volta da praça, deixando
       caminhos entre lotes (`/citymustgrow debug plan <w> <d>`, `debug lots`)
-- [ ] Construtor: um villager ergue um edifício num lote, bloco a bloco, com materiais do stock
+- [x] Construtor: um villager ergue um template vanilla num lote, bloco a bloco, virado para a
+      praça, com materiais pagos do stock (custos por data pack; `debug build <template>`)
 - [ ] 3–4 templates vanilla por bioma (casa, farm, armazém, poço) e decisão do que construir
 - [ ] Planeador assíncrono (fora da thread do servidor) quando o custo o justificar
 

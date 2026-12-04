@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.content;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.RuleAction;
@@ -18,7 +19,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 
 /**
- * JSON formats of the data pack content ({@code data/<ns>/citymustgrow/{job,food,rule}/*.json}).
+ * JSON formats of the data pack content ({@code data/<ns>/citymustgrow/{job,food,rule,material_cost}/*.json}).
  * Ids come from the file path, so the formats never repeat them.
  */
 public final class ContentCodecs {
@@ -38,6 +39,10 @@ public final class ContentCodecs {
     public record RuleSpec(int format, Condition when, int priority, int cooldown, List<RuleAction> actions) {
     }
 
+    /** {@code {"costs": {"minecraft:oak_planks": {"#minecraft:logs": 0.25}}}} */
+    public record MaterialCostSpec(Map<ResourceId, Map<MaterialKey, Double>> costs) {
+    }
+
     /** A rule action type: its {@code "type"} id, class and JSON codec. */
     public record ActionType<A extends RuleAction>(Identifier id, Class<A> type, MapCodec<A> codec) {
     }
@@ -51,6 +56,20 @@ public final class ContentCodecs {
     public static final Codec<FoodSpec> FOOD = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.fieldOf("nutrition").forGetter(FoodSpec::nutrition)
     ).apply(instance, FoodSpec::new));
+
+    private static final Codec<MaterialKey> MATERIAL_KEY = Codec.STRING.comapFlatMap(raw -> {
+        try {
+            return DataResult.success(MaterialKey.parse(raw));
+        } catch (IllegalArgumentException e) {
+            return DataResult.error(e::getMessage);
+        }
+    }, MaterialKey::toString);
+
+    public static final Codec<MaterialCostSpec> MATERIAL_COST = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.unboundedMap(VillageCodecs.RESOURCE_ID,
+                    Codec.unboundedMap(MATERIAL_KEY, Codec.doubleRange(0, Double.MAX_VALUE)))
+                    .fieldOf("costs").forGetter(MaterialCostSpec::costs)
+    ).apply(instance, MaterialCostSpec::new));
 
     private static final MapCodec<AdjustJobWeight> ADJUST_JOB_WEIGHT = RecordCodecBuilder.mapCodec(instance -> instance.group(
             VillageCodecs.RESOURCE_ID.fieldOf("job").forGetter(AdjustJobWeight::job),

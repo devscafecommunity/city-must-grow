@@ -16,6 +16,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.mojang.brigadier.CommandDispatcher;
+import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -29,6 +30,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -74,6 +76,13 @@ public final class DebugCommand {
                                         .then(argument("depth", IntegerArgumentType.integer(1, MAX_LOT_SIZE))
                                                 .executes(ctx -> command.inDimension(ctx, command::plan)))))
                         .then(literal("lots").executes(ctx -> command.inDimension(ctx, command::lots)))
+                        .then(literal("give")
+                                .then(argument("item", IdentifierArgument.id())
+                                        .then(argument("amount", IntegerArgumentType.integer(1))
+                                                .executes(ctx -> command.inDimension(ctx, command::give)))))
+                        .then(literal("build")
+                                .then(argument("template", IdentifierArgument.id())
+                                        .executes(ctx -> command.inDimension(ctx, command::build))))
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
                                         .executes(ctx -> command.inDimension(ctx, command::found))))));
@@ -175,6 +184,31 @@ public final class DebugCommand {
         });
     }
 
+    /** Puts goods in the nearest village's stock, as if its workers had brought them. */
+    private int give(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
+        var item = IdentifierArgument.getId(context, "item");
+        int amount = IntegerArgumentType.getInteger(context, "amount");
+        return withNearestVillage(context, dimension, village -> {
+            village.stockpile().deposit(ResourceId.of(item.getNamespace(), item.getPath()), amount);
+            dimension.villages().save(village);
+            return reply(context, "gave %d %s to %s".formatted(amount, item, village.name()));
+        });
+    }
+
+    /** Starts building a structure template (e.g. a vanilla village house) in the nearest village. */
+    private int build(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
+        var template = IdentifierArgument.getId(context, "template");
+        var blueprint = ResourceId.of(template.getNamespace(), template.getPath());
+        return withNearestVillage(context, dimension, village -> dimension.startConstruction(village, blueprint)
+                .map(outcome -> outcome == ConstructionService.Outcome.STARTED
+                        ? reply(context, "%s starts building %s (cost %s)".formatted(village.name(), template,
+                                dimension.costOf(blueprint).orElseThrow()))
+                        : fail(context, "%s cannot build %s: %s (cost %s, stock %s)".formatted(village.name(), template,
+                                outcome.name().toLowerCase(Locale.ROOT), dimension.costOf(blueprint).orElseThrow(),
+                                village.stockpile().snapshot())))
+                .orElseGet(() -> fail(context, "no structure template " + template)));
+    }
+
     private int withNearestVillage(CommandContext<CommandSourceStack> context, DimensionRuntime dimension,
                                    ToIntFunction<Village> action) {
         return dimension.nearestVillage(sourcePos(context), NEAREST_VILLAGE_RANGE)
@@ -205,12 +239,20 @@ public final class DebugCommand {
 
     private static String describe(Village village) {
         var center = village.site().center();
-        return "%s (%s) %s @ %d %d %d pop=%d/%d day=%d jobs=%s priorities=%s storehouse=%s stock=%s".formatted(
+        return "%s (%s) %s @ %d %d %d pop=%d/%d day=%d jobs=%s priorities=%s storehouse=%s building=%s stock=%s".formatted(
                 village.name(), village.id().toString().substring(0, 8),
                 village.site().landscape().name().toLowerCase(Locale.ROOT),
                 center.x(), center.y(), center.z(), village.population(), village.homes(),
                 village.simulatedUntil() / VillageSimulator.TICKS_PER_DAY,
-                village.workforce().assignments(), priorities(village), storehouse(village), village.stockpile().snapshot());
+                village.workforce().assignments(), priorities(village), storehouse(village), building(village),
+                village.stockpile().snapshot());
+    }
+
+    private static String building(Village village) {
+        return village.construction()
+                .map(site -> "%s at %d %d %d step %d".formatted(site.blueprint(), site.lot().origin().x(),
+                        site.lot().origin().y(), site.lot().origin().z(), site.stepsDone()))
+                .orElse("none");
     }
 
     private static String storehouse(Village village) {

@@ -2,16 +2,20 @@ package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.common.building.LevelItemGroups;
+import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.storehouse.LevelStorehouse;
 import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
 import com.devscafe.citymustgrow.core.app.SimulationService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.app.VillageFounder;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.GameClock;
@@ -20,7 +24,9 @@ import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,10 +43,12 @@ public final class DimensionRuntime {
     private final StorehouseKeeper storehouses;
     private final LotPlanning lotPlanning;
     private final LevelTerrain terrain;
+    private final TemplateBlueprints blueprints;
+    private final ContentHolder content;
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
-                             StorehouseKeeper storehouses) {
+                             StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -50,6 +58,8 @@ public final class DimensionRuntime {
         this.storehouses = storehouses;
         this.lotPlanning = new LotPlanning(villages, new LotPlanner(LotPlanner.Settings.defaults()));
         this.terrain = new LevelTerrain(level);
+        this.blueprints = blueprints;
+        this.content = content;
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer) {
@@ -58,12 +68,20 @@ public final class DimensionRuntime {
         long seed = level.getSeed();
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
+        var blueprints = new TemplateBlueprints(level.getServer());
+        Consumer<Village> finishBuilding = village -> constructions(villages, content).finish(village);
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt),
-                new PhysicalWork(level, villages),
-                storehouses);
+                new PhysicalWork(level, villages, blueprints, finishBuilding),
+                storehouses, blueprints, content);
+    }
+
+    /** Built on demand so reloaded material costs take effect at once. */
+    private static ConstructionService constructions(VillagesSavedData villages, ContentHolder content) {
+        return new ConstructionService(villages, new LotPlanner(LotPlanner.Settings.defaults()),
+                content.content().materials(), new LevelItemGroups());
     }
 
     public ServerLevel level() {
@@ -93,6 +111,17 @@ public final class DimensionRuntime {
     /** Reserves a lot of the given size in the village's plan, if the land around allows it. */
     public Optional<Lot> reserveLot(Village village, ResourceId building, int width, int depth) {
         return lotPlanning.reserve(village, building, width, depth, terrain);
+    }
+
+    /** Starts building a structure template in the village, if it can afford it and has room. */
+    public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId blueprintId) {
+        return blueprints.find(blueprintId)
+                .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
+    }
+
+    /** What a blueprint costs in raw village resources, or empty if there is no such template. */
+    public Optional<Map<MaterialKey, Long>> costOf(ResourceId blueprintId) {
+        return blueprints.find(blueprintId).map(loaded -> content.content().materials().costOf(loaded.blueprint().bill()));
     }
 
     /** Scheduler job: keep every village's warehouse chest in sync with its stock. */
