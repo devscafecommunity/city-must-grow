@@ -10,9 +10,12 @@ import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +31,7 @@ class StorehouseKeeperTest {
         final Map<Position, Map<ResourceId, Long>> chests = new HashMap<>();
         boolean loaded = true;
         boolean inUse;
+        Set<UUID> users = Set.of();
         boolean spotFree = true;
 
         @Override
@@ -49,7 +53,7 @@ class StorehouseKeeperTest {
             if (!chests.containsKey(chest)) {
                 return new Missing();
             }
-            return inUse ? new InUse() : new Present(Map.copyOf(chests.get(chest)), 27);
+            return inUse ? new InUse(users) : new Present(Map.copyOf(chests.get(chest)), 27);
         }
 
         @Override
@@ -70,7 +74,9 @@ class StorehouseKeeperTest {
 
     private final FakeWorld world = new FakeWorld();
     private final InMemoryVillageRepository repository = new InMemoryVillageRepository();
-    private final StorehouseKeeper keeper = new StorehouseKeeper(repository, world);
+    private final List<String> takes = new ArrayList<>();
+    private final StorehouseKeeper keeper = new StorehouseKeeper(repository, world,
+            (taken, takers, goods) -> takes.add(takers + " took " + goods));
     private final Village village = Village.found(new VillageId(new UUID(0, 7)), VillageSite.at(CENTER, Landscape.PLAINS),
             "Armazem", 1L, 0L);
 
@@ -196,5 +202,36 @@ class StorehouseKeeperTest {
         world.inUse = false;
         world.loaded = false;
         assertThat(keeper.settle(village)).isFalse();
+    }
+
+    @Test
+    void goods_missing_after_a_player_had_the_chest_open_are_reported_as_taken_by_them() {
+        var alex = new UUID(1, 1);
+        village.stockpile().deposit(OAK_LOG, 5);
+        village.stockpile().deposit(BREAD, 10);
+        keeper.keep(village);
+        world.inUse = true;
+        world.users = Set.of(alex);
+        keeper.keep(village);
+        world.chests.get(SPOT).put(BREAD, 4L);
+        world.inUse = false;
+
+        keeper.keep(village);
+
+        assertThat(takes).containsExactly(Set.of(alex) + " took " + Map.of(BREAD, 6L));
+        assertThat(village.stockpile().amount(BREAD)).isEqualTo(4);
+    }
+
+    @Test
+    void goods_gone_with_nobody_seen_at_the_chest_are_not_blamed_on_anyone() {
+        village.stockpile().deposit(OAK_LOG, 5);
+        village.stockpile().deposit(BREAD, 10);
+        keeper.keep(village);
+        world.chests.get(SPOT).put(BREAD, 4L);
+
+        keeper.keep(village);
+
+        assertThat(takes).isEmpty();
+        assertThat(village.stockpile().amount(BREAD)).isEqualTo(4);
     }
 }

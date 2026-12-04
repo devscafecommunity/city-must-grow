@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_market_post_has_a_merchant_who_opens_the_market",
+  "environment": "citymustgrow:market_slow",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 500
+}

@@ -4,11 +4,12 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
-import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
+import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.GrowthCouncil;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -16,6 +17,7 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -39,6 +41,8 @@ public final class LevelGrowth {
     private final LevelTerrain terrain;
     private final GrowthCouncil council = new GrowthCouncil();
     private final Map<VillageId, List<VillageGrowth.Attempt>> lastDecision = new HashMap<>();
+    /** Materials of the most urgent building each village could not afford at its last decision. */
+    private final Map<VillageId, Map<MaterialKey, Long>> wanted = new HashMap<>();
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -83,7 +87,26 @@ public final class LevelGrowth {
         var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), starter);
         attempts.forEach(attempt -> log(village, attempt));
         lastDecision.put(village.id(), attempts);
+        rememberWanted(village, attempts, loaded);
         return attempts;
+    }
+
+    /**
+     * The market wants the materials of the most urgent building the village could not afford
+     * (Phase 4 demand); once something starts, or nothing was short of materials, it wants none.
+     */
+    private void rememberWanted(Village village, List<VillageGrowth.Attempt> attempts, WorldContent loaded) {
+        boolean started = attempts.stream().anyMatch(attempt -> attempt.outcome() == Outcome.STARTED);
+        var unaffordable = started ? Optional.<VillageGrowth.Attempt>empty() : attempts.stream()
+                .filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD).findFirst();
+        unaffordable.flatMap(attempt -> blueprints.find(attempt.template()))
+                .map(found -> loaded.materials().costOf(found.blueprint().bill()))
+                .ifPresentOrElse(cost -> wanted.put(village.id(), Map.copyOf(cost)), () -> wanted.remove(village.id()));
+    }
+
+    /** What the village's market wants in stock for its next building (empty if nothing). */
+    public Map<MaterialKey, Long> materialsWanted(VillageId village) {
+        return wanted.getOrDefault(village, Map.of());
     }
 
     /** What the village tried at its last decision since the server started (empty if none). */

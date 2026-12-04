@@ -99,12 +99,18 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] Reputação por jogador e por vila (SavedData `citymustgrow_market`): trocas justas dão até 3% de
       bónus, só a partir do dia seguinte; histórico das últimas 16 trocas (`debug trades`)
 - [x] Preços base por data pack (`citymustgrow/price/*.json`, com `/reload`; `debug prices`)
-- [ ] Receitas próprias da vila (ex.: mineiros encontram esmeraldas) para a tesouraria não depender
-      só do que os jogadores compram
-- [ ] Tirar do baú do armazém sem pagar conta como roubo (baixa a reputação); hoje permite revender
-      à vila o que se lhe tirou
-- [ ] Procura dos edifícios (obra em curso, plantas por construir) e dias de consumo na meta de stock
-- [ ] Bloco/posto de mercado construído pela vila e villager mercador dedicado
+- [x] Receitas próprias: os ofícios têm `finds` por data pack (achados raros, sempre produzidos à
+      taxa diária porque o trabalho físico não os entrega); os mineiros encontram 0,15 esmeraldas por
+      dia cada, para a tesouraria
+- [x] Roubo: o que sai do baú do armazém enquanto um jogador o tem aberto conta como roubo (histórico
+      `STOLE`, reputação −3× o valor); com reputação negativa a vila não lhe compra nada (não se revende
+      o que se tirou) até voltar a comprar à vila
+- [x] Procura: a meta de stock soma os materiais do edifício que a vila precisa mas ainda não pode
+      pagar (última decisão de crescimento; tags valem para os itens da tag) e a parte de cada alimento
+      em 3 dias de consumo, por isso o que falta fica mais caro (a obra em curso já foi paga à cabeça)
+- [x] Posto de mercado: tipo de edifício `citymustgrow:market` (população ≥ 6, um template vanilla por
+      estilo) e um mercador dedicado (ator com persona `citymustgrow:merchant`) preso à banca; usá-lo
+      abre o mercado da vila sem agachar. Reposto se desaparecer
 
 ## Fase 5 — Rede de vilas
 - [x] Grafo de vizinhança por dimensão: vilas com centros a ≤ 512 blocos são vizinhas

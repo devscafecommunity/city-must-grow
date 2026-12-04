@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.app;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.port.StorehouseWorld;
 import com.devscafe.citymustgrow.core.port.StorehouseWorld.InUse;
 import com.devscafe.citymustgrow.core.port.StorehouseWorld.Missing;
@@ -26,10 +27,17 @@ public final class StorehouseKeeper {
 
     private final VillageRepository repository;
     private final StorehouseWorld world;
+    private final StorehouseTakes takes;
 
     public StorehouseKeeper(VillageRepository repository, StorehouseWorld world) {
+        this(repository, world, StorehouseTakes.NONE);
+    }
+
+    /** @param takes told when goods left the chest while known players had it open */
+    public StorehouseKeeper(VillageRepository repository, StorehouseWorld world, StorehouseTakes takes) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.world = Objects.requireNonNull(world, "world");
+        this.takes = Objects.requireNonNull(takes, "takes");
     }
 
     /** Scheduler job: keep every village's warehouse. */
@@ -57,7 +65,10 @@ public final class StorehouseKeeper {
         }
         boolean settled = switch (world.observe(storehouse.get().chest())) {
             case Unloaded unloaded -> false;
-            case InUse inUse -> false;
+            case InUse inUse -> {
+                storehouse.get().openedBy(inUse.users());
+                yield false;
+            }
             case Missing missing -> sync(village, storehouse.get());
             case Present present -> sync(village, storehouse.get());
         };
@@ -70,13 +81,21 @@ public final class StorehouseKeeper {
     private boolean sync(Village village, Storehouse storehouse) {
         return switch (world.observe(storehouse.chest())) {
             case Unloaded unloaded -> false;
-            case InUse inUse -> false;
+            case InUse inUse -> {
+                storehouse.openedBy(inUse.users());
+                yield false;
+            }
             case Missing missing -> {
                 village.loseStorehouse();
                 yield true;
             }
             case Present chest -> {
+                var missing = storehouse.missingFrom(chest.goods());
+                var takers = storehouse.takeUsers();
                 var display = storehouse.reconcile(village.stockpile(), chest.goods(), chest.slots(), world::stackSize);
+                if (!missing.isEmpty() && !takers.isEmpty()) {
+                    takes.taken(village, takers, missing);
+                }
                 world.show(storehouse.chest(), display);
                 yield true;
             }

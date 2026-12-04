@@ -17,7 +17,13 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BedPart;
 
-/** Vanilla POIs (bell + beds) turn into named villages, stored per dimension. */
+/**
+ * Vanilla POIs (bell + beds) turn into named villages, stored per dimension.
+ *
+ * <p>A bell only becomes a village with no other village within 96 blocks, so the bell test runs
+ * alone ({@code citymustgrow:detection_solo}): any test of the same batch that keeps a village
+ * of its own alive a while would otherwise stop the detection (the old flake of this test).
+ */
 final class DetectionGameTests {
 
     private static final BlockPos BELL = new BlockPos(0, 1, 0);

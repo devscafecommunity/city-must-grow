@@ -7,7 +7,9 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.function.ToIntFunction;
 
 /**
@@ -29,6 +31,8 @@ public final class Storehouse {
 
     private final Position chest;
     private final TreeMap<ResourceId, Long> shown = new TreeMap<>();
+    /** Players seen with the chest open since the last reconciliation (transient, never saved). */
+    private final Set<UUID> users = new HashSet<>();
 
     public Storehouse(Position chest) {
         this.chest = Objects.requireNonNull(chest, "chest");
@@ -50,6 +54,30 @@ public final class Storehouse {
 
     public State state() {
         return new State(chest, shown);
+    }
+
+    /** Remembers who has the chest open, to answer for what is missing once it closes. */
+    public void openedBy(Set<UUID> players) {
+        users.addAll(players);
+    }
+
+    /** Who had the chest open since the last reconciliation; forgets them. */
+    public Set<UUID> takeUsers() {
+        var seen = Set.copyOf(users);
+        users.clear();
+        return seen;
+    }
+
+    /** Plain goods the chest showed that are no longer in it, per item. */
+    public Map<ResourceId, Long> missingFrom(Map<ResourceId, Long> inChest) {
+        var missing = new TreeMap<ResourceId, Long>();
+        shown.forEach((item, amount) -> {
+            long gone = amount - inChest.getOrDefault(item, 0L);
+            if (gone > 0) {
+                missing.put(item, gone);
+            }
+        });
+        return missing;
     }
 
     /**

@@ -8,6 +8,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,6 +18,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.CompoundContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -76,7 +82,7 @@ public final class LevelStorehouse implements StorehouseWorld {
             return new Missing();
         }
         if (ChestBlockEntity.getOpenCount(level, pos) > 0) {
-            return new InUse();
+            return new InUse(usersOf(chest));
         }
         var goods = new HashMap<ResourceId, Long>();
         int slots = 0;
@@ -90,6 +96,16 @@ public final class LevelStorehouse implements StorehouseWorld {
             }
         }
         return new Present(goods, slots);
+    }
+
+    /** Players whose open screen is this chest (alone, or as half of a double chest). */
+    private Set<UUID> usersOf(ChestBlockEntity chest) {
+        return level.players().stream()
+                .filter(player -> player.containerMenu instanceof ChestMenu menu
+                        && (menu.getContainer() == chest
+                        || menu.getContainer() instanceof CompoundContainer both && both.contains(chest)))
+                .map(Player::getUUID)
+                .collect(Collectors.toSet());
     }
 
     @Override

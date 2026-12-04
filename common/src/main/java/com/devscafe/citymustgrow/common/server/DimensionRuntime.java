@@ -1,18 +1,19 @@
 package com.devscafe.citymustgrow.common.server;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.building.LevelGrowth;
+import com.devscafe.citymustgrow.common.building.LevelItemGroups;
+import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.common.network.NetworkRuntime;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
-import com.devscafe.citymustgrow.common.building.LevelGrowth;
-import com.devscafe.citymustgrow.common.building.LevelItemGroups;
-import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.storehouse.LevelStorehouse;
+import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
-import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
@@ -23,6 +24,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.GameClock;
+import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Collection;
@@ -52,11 +54,12 @@ public final class DimensionRuntime {
     private final LevelGrowth growth;
     private final LevelDefense defense;
     private final NetworkRuntime network;
+    private final LevelMerchants merchants;
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
-                             LevelDefense defense) {
+                             LevelDefense defense, LevelMerchants merchants) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -72,14 +75,16 @@ public final class DimensionRuntime {
                 new LotPlanner(LotPlanner.Settings.defaults()));
         this.defense = defense;
         this.network = NetworkRuntime.create(level, villages, content, storehouses::keep);
+        this.merchants = merchants;
     }
 
-    static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer, Personas personas) {
+    static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer, Personas personas,
+                                   StorehouseTakes takes) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         GameClock clock = level::getGameTime;
         long seed = level.getSeed();
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
-        var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
+        var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes);
         var blueprints = new TemplateBlueprints(level.getServer());
         Consumer<Village> finishBuilding = village -> constructions(villages, content).finish(village);
         var defense = new LevelDefense(level, villages, content::content, personas);
@@ -88,7 +93,7 @@ public final class DimensionRuntime {
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty),
-                storehouses, blueprints, content, defense);
+                storehouses, blueprints, content, defense, new LevelMerchants(level, villages, personas));
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
@@ -148,6 +153,11 @@ public final class DimensionRuntime {
     /** What a blueprint costs in raw village resources, or empty if there is no such template. */
     public Optional<Map<MaterialKey, Long>> costOf(ResourceId blueprintId) {
         return blueprints.find(blueprintId).map(loaded -> content.content().materials().costOf(loaded.blueprint().bill()));
+    }
+
+    /** Scheduler job: every village with a built market has its merchant at the stall. */
+    void keepMerchants() {
+        merchants.keep();
     }
 
     /** Scheduler job: keep every village's warehouse chest in sync with its stock. */

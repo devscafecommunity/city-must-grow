@@ -3,5 +3,8 @@
   "yields": {
     "minecraft:cobblestone": 12.0,
     "minecraft:coal": 1.0
+  },
+  "finds": {
+    "minecraft:emerald": 0.15
   }
 }

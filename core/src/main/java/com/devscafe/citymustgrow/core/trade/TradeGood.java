@@ -20,6 +20,12 @@ public record TradeGood(ResourceId item, double basePrice, long target, long tar
 
     /** The price curve for a village of this size. */
     public PriceCurve curve(int population) {
-        return new PriceCurve(basePrice, Math.clamp(target + targetPerVillager * population, 1, PriceCurve.MAX_TARGET));
+        return curve(population, 0);
+    }
+
+    /** The price curve for a village of this size that also wants {@code demand} more units (buildings, food days). */
+    public PriceCurve curve(int population, long demand) {
+        return new PriceCurve(basePrice,
+                Math.clamp(target + targetPerVillager * population + Math.max(0, demand), 1, PriceCurve.MAX_TARGET));
     }
 }

@@ -41,7 +41,7 @@ public final class CityMustGrow {
             new ContentReloadListener(content, settings.nutritionPerVillager());
     private final MarketPrices prices = new MarketPrices();
     private final PriceReloadListener priceReloadListener = new PriceReloadListener(prices);
-    private final Markets markets = new Markets(this::runtime, prices);
+    private final Markets markets = new Markets(this::runtime, prices, content::content);
     private final Personas personas = new Personas();
     private final PersonaReloadListener personaReloadListener = new PersonaReloadListener(personas);
     private ServerRuntime runtime;
@@ -75,7 +75,7 @@ public final class CityMustGrow {
     }
 
     public void onServerStarted(MinecraftServer server) {
-        runtime = ServerRuntime.start(server, settings, content, personas);
+        runtime = ServerRuntime.start(server, settings, content, personas, markets::takes);
         LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 

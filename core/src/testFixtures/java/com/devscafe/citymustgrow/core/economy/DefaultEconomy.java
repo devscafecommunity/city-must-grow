@@ -32,7 +32,8 @@ public final class DefaultEconomy {
                         new Yield(id("oak_log"), 6.0))),
                 new JobDefinition(MINER, 0.2, List.of(
                         new Yield(id("cobblestone"), 12.0),
-                        new Yield(id("coal"), 1.0)))), diet);
+                        new Yield(id("coal"), 1.0)),
+                        List.of(new Yield(id("emerald"), 0.15)))), diet);
     }
 
     private static ResourceId id(String path) {

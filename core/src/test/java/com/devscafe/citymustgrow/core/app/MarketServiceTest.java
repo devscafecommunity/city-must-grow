@@ -6,8 +6,8 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.InMemoryVillageRepository;
 import com.devscafe.citymustgrow.core.port.ManualGameClock;
-import com.devscafe.citymustgrow.core.trade.Deal;
 import com.devscafe.citymustgrow.core.trade.Deal.Status;
+import com.devscafe.citymustgrow.core.trade.Deal;
 import com.devscafe.citymustgrow.core.trade.InMemoryTradeLedger;
 import com.devscafe.citymustgrow.core.trade.Market;
 import com.devscafe.citymustgrow.core.trade.MarketTerms;
@@ -23,6 +23,7 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -151,5 +152,40 @@ class MarketServiceTest {
         village.stockpile().withdrawUpTo(IRON, 360); // 40 left, 100 is the reserve
         assertThat(service.quote(village, ALEX, IRON, 64).orElseThrow().buyLot()).isZero();
         assertThat(quote.treasury()).isZero();
+    }
+
+    @Test
+    void taking_from_the_warehouse_without_paying_is_theft_and_the_village_stops_buying_from_the_thief() {
+        village.stockpile().deposit(EMERALD, 500);
+
+        long worth = service.theft(village, ALEX, Map.of(IRON, 64L));
+        Deal resale = service.sell(village, ALEX, IRON, 64);
+
+        assertThat(worth).isPositive();
+        assertThat(ledger.history(village.id())).containsExactly(
+                new TradeRecord(0, ALEX, TradeRecord.Side.STOLE, IRON, 64, worth));
+        assertThat(ledger.standing(village.id(), ALEX).points()).isEqualTo(-MarketService.THEFT_PENALTY * worth);
+        assertThat(resale.status()).isEqualTo(Status.UNTRUSTED);
+        assertThat(village.stockpile().amount(IRON)).isZero();
+    }
+
+    @Test
+    void buying_from_the_village_earns_the_thiefs_trust_back() {
+        village.stockpile().deposit(EMERALD, 500);
+        village.stockpile().deposit(BREAD, 10_000);
+        long worth = service.theft(village, ALEX, Map.of(BREAD, 1L));
+        long spend = MarketService.THEFT_PENALTY * worth + 10;
+
+        var bought = service.buy(village, ALEX, BREAD, 10_000, spend);
+        clock.advance(24_000);
+
+        assertThat(bought.emeralds()).isGreaterThan(MarketService.THEFT_PENALTY * worth);
+        assertThat(service.sell(village, ALEX, IRON, 8).status()).isEqualTo(Status.DONE);
+    }
+
+    @Test
+    void goods_the_village_does_not_trade_are_not_counted() {
+        assertThat(service.theft(village, ALEX, Map.of(ResourceId.parse("dirt"), 64L))).isZero();
+        assertThat(ledger.history(village.id())).isEmpty();
     }
 }
