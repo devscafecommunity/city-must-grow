@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:players_trade_in_bulk_with_the_village",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 100
+}

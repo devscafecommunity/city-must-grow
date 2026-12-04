@@ -1,0 +1,26 @@
+{
+  "prices": {
+    "minecraft:bread": {"base": 0.17, "target": 64, "per_villager": 8},
+    "minecraft:wheat": {"base": 0.05, "target": 128, "per_villager": 8},
+    "minecraft:carrot": {"base": 0.045, "target": 128, "per_villager": 8},
+    "minecraft:potato": {"base": 0.04, "target": 128, "per_villager": 8},
+    "minecraft:beetroot": {"base": 0.067, "target": 64, "per_villager": 4},
+    "minecraft:apple": {"base": 0.1, "target": 64},
+    "minecraft:oak_log": {"base": 0.1, "target": 128, "per_villager": 8},
+    "minecraft:spruce_log": {"base": 0.1, "target": 128, "per_villager": 8},
+    "minecraft:birch_log": {"base": 0.1, "target": 128, "per_villager": 8},
+    "minecraft:cobblestone": {"base": 0.03, "target": 256, "per_villager": 16},
+    "minecraft:coal": {"base": 0.067, "target": 128, "per_villager": 8},
+    "minecraft:iron_ingot": {"base": 0.25, "target": 256, "per_villager": 16},
+    "minecraft:copper_ingot": {"base": 0.06, "target": 128},
+    "minecraft:gold_ingot": {"base": 0.4, "target": 64},
+    "minecraft:redstone": {"base": 0.06, "target": 128},
+    "minecraft:lapis_lazuli": {"base": 0.1, "target": 64},
+    "minecraft:diamond": {"base": 1.0, "target": 16},
+    "minecraft:leather": {"base": 0.17, "target": 64},
+    "minecraft:white_wool": {"base": 0.055, "target": 64},
+    "minecraft:string": {"base": 0.05, "target": 64},
+    "minecraft:torch": {"base": 0.04, "target": 64, "per_villager": 4},
+    "minecraft:glass": {"base": 0.05, "target": 128}
+  }
+}
