@@ -39,7 +39,7 @@ final class StorehouseGameTests {
 
     static void storehouseMirrorsTheStock(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
-                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.STONE));
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE)); // not quarryable rock
         var village = foundVillage(helper);
         village.stockpile().deposit(OAK_LOG, 5);
         village.stockpile().deposit(BREAD, 10);

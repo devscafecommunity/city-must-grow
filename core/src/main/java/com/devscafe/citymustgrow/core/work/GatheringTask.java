@@ -18,8 +18,9 @@ import java.util.function.Supplier;
  *
  * <p>Pure state machine over a {@link WorkSource} and the {@link WorkerBody} port; the adapter
  * calls {@link #step()} at a fixed rate. Walking has a timeout, so a blocked villager never hangs:
- * a worksite it cannot reach is avoided for a while (so it does not hide reachable ones behind
- * it), and a load that cannot be carried home is delivered anyway.
+ * a worksite it cannot reach is avoided for a while together with everything within three blocks
+ * of it (so an unreachable patch does not hide reachable work behind it), and a load that cannot
+ * be carried home is delivered anyway.
  */
 public final class GatheringTask {
 
@@ -40,6 +41,11 @@ public final class GatheringTask {
         public static Settings forCrops() {
             return new Settings(32, 2.5, 16, 40, 5, 4.0, 600);
         }
+
+        /** Reach 3: rock faces up to two blocks above the worker's feet. Stone comes in stacks. */
+        public static Settings forRock() {
+            return new Settings(32, 3.0, 32, 40, 5, 4.0, 600);
+        }
     }
 
     private final WorkSource source;
@@ -47,6 +53,8 @@ public final class GatheringTask {
     private final Position home;
     private final Consumer<Map<ResourceId, Integer>> delivery;
     private final Settings settings;
+    private static final int AVOID_RADIUS = 3;
+
     private final Map<Phase, Supplier<Phase>> handlers = new EnumMap<>(Phase.class);
     /** Unreachable worksite locations, with the step at which they may be tried again. */
     private final Map<Position, Long> avoided = new HashMap<>();
@@ -100,7 +108,7 @@ public final class GatheringTask {
         }
         avoided.values().removeIf(until -> until <= steps);
         var found = source.worksitesNear(home, settings.searchRadius())
-                .filter(candidate -> !avoided.containsKey(candidate.location()))
+                .filter(candidate -> !isAvoided(candidate.location()))
                 .findFirst();
         if (found.isPresent()) {
             site = found.get();
@@ -140,6 +148,12 @@ public final class GatheringTask {
         }
         body.walkTo(home);
         return Phase.RETURNING;
+    }
+
+    /** Unreachable places come in patches (across water, up a cliff): avoid the whole patch. */
+    private boolean isAvoided(Position location) {
+        long radius = (long) AVOID_RADIUS * AVOID_RADIUS;
+        return avoided.keySet().stream().anyMatch(place -> place.distanceSquared(location) <= radius);
     }
 
     private Phase rest() {

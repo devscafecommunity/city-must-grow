@@ -7,7 +7,6 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.work.Fields;
-import java.util.Comparator;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
@@ -35,10 +34,8 @@ public final class LevelFields implements Fields {
     @Override
     public Stream<Position> ripeCropsNear(Position around, int radius) {
         var center = toBlockPos(around);
-        return WorldScan.columnsAround(level, center, radius)
+        return WorldScan.columnsByDistance(level, center, radius)
                 .flatMap(column -> WorldScan.lowestInColumn(column, this::isRipeCrop).stream())
-                .sorted(Comparator.comparingDouble((BlockPos crop) -> crop.distSqr(center))
-                        .thenComparing(BlockPos::getX).thenComparing(BlockPos::getZ))
                 .map(SettlementScanner::position);
     }
 

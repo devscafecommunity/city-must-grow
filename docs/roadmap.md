@@ -25,7 +25,8 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       o trigo vira pão (3:1) na entrega
 - [x] Armazém real: um baú construído pela vila (2 troncos) espelha o `Stockpile`; o que os
       jogadores tiram sai do stock, o que põem entra, itens personalizados não são tocados
-- [ ] Trabalho físico de mineiros
+- [x] Trabalho físico (mineiros): extraem faces expostas de rocha natural longe do centro, sem
+      abrir buracos, sem rebaixar o chão e sem minar debaixo de construções
 
 ## Fase 2 — Construção
 Plano de lotes, construtor, 3–4 templates vanilla (casa, farm, armazém, poço). Planeador
