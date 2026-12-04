@@ -1,8 +1,10 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.Actor;
 import com.devscafe.citymustgrow.core.defense.Situation;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Comparator;
 import java.util.List;
@@ -19,17 +21,26 @@ import net.minecraft.world.entity.npc.villager.Villager;
 
 /**
  * What one village's defense sees this step: its villagers, its guards (iron golems), the hostiles
- * around it, and whether a raid is on or its bell is ringing.
+ * around it, whether a raid is on or its bell is ringing, and its watchtowers (its
+ * {@link #watchtowers()} lots, which see far and need no relay).
  */
 record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<IronGolem> guards,
-                    List<Mob> hostiles, boolean raid, boolean bellRinging) {
+                    List<Mob> hostiles, boolean raid, boolean bellRinging, List<Position> watchtowers) {
+
+    /** A village with no watchtower lots. */
+    VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<IronGolem> guards,
+                List<Mob> hostiles, boolean raid, boolean bellRinging) {
+        this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of());
+    }
+
+    static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
 
     /** Creepers are never a melee target for guards, even though they are watched and reported. */
     Situation situation(long now) {
         var meleeUnsafe = hostiles.stream().filter(Creeper.class::isInstance).map(Entity::getUUID)
                 .collect(Collectors.toSet());
         return new Situation(SettlementScanner.position(center), actors(civilians), actors(guards), actors(hostiles),
-                meleeUnsafe, raid, now);
+                meleeUnsafe, watchtowers, raid, now);
     }
 
     Map<UUID, Villager> civiliansById() {

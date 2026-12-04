@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -74,9 +75,13 @@ final class DefenseScan {
                 .limit(MAX_GUARDS)
                 .toList();
         var raid = level.getRaidAt(center);
+        var watchtowers = village.plan().lots().stream()
+                .filter(lot -> lot.building().equals(VillageWatch.WATCHTOWER))
+                .map(Lot::origin)
+                .toList();
         return new VillageWatch(village, center, VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS), guards,
                 VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES), raid != null && raid.isActive(),
-                bellRinging(center));
+                bellRinging(center), watchtowers);
     }
 
     /** Whether any of the village's bells (vanilla meeting points) is ringing. */

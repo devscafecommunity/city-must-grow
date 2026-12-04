@@ -33,7 +33,8 @@ public final class VillageDefense {
         if (situation.raid()) {
             soundAlarm(situation.now());
         }
-        var alert = network.propagate(situation.civilians(), situation.guards(), situation.hostiles());
+        var alert = network.propagate(situation.civilians(), situation.guards(), situation.hostiles(),
+                situation.watchtowers());
         threats.update(situation.hostiles(), alert.reported(), situation.now());
         boolean alarm = alarmed(situation.now());
         return new Orders(tactics.plan(situation, threats.known(), alarm, squad), civilians.orders(situation, alarm));

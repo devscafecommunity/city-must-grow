@@ -172,6 +172,7 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 ### CI e compatibilidade
 - [ ] **R0.16 (P2)** Matriz de versões 1.21.x no CI. Política para GameTests instáveis (retry limitado e relatório). Pelo menos um teste em servidor dedicado real.
 - [ ] **R0.17 (P3)** Lista/tag de entidades a ignorar por compatibilidade. Mixins sem `@Overwrite`, com audit no arranque dos testes.
+- [ ] **R0.18 (P1)** Grid de posicionamento dos GameTests: `WATCH_RADIUS` da Defesa (48) excede metade da estrutura `defense_area` (48x48), pelo que cada teste "vê" para lá dos seus próprios limites. Confirmado: ao adicionar qualquer teste extra ao projeto (mesmo sem relação com a Defesa), o grid interno do Minecraft reposiciona os vizinhos e dois testes de Defesa não relacionados (`guardsAnswerAVillagersWarning`, `civiliansFleeACreeperWithoutGuardsEngagingIt`) podem colidir com o vizinho e falhar por geometria, não por lógica — reproduzido isolando o novo teste do posto de vigia (PR dos postos de vigia): com ele desativado volta a 29/29 limpo, com ele ativo (30 testes) a colisão aparece. Corrigir aumentando o espaçamento entre instâncias ou reduzindo `WATCH_RADIUS`/aumentando a estrutura de teste; até lá, qualquer novo GameTest do projeto pode acionar este flake.
 
 ---
 

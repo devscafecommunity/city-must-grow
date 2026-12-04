@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.defense;
 import static com.devscafe.citymustgrow.core.defense.Actors.SETTINGS;
 import static com.devscafe.citymustgrow.core.defense.Actors.at;
 import static com.devscafe.citymustgrow.core.defense.Actors.id;
+import static com.devscafe.citymustgrow.core.defense.Actors.pos;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -87,5 +88,35 @@ class AlertNetworkTest {
         var alert = network.propagate(List.of(), List.of(at(50, 0, 0)), List.of(second, first));
 
         assertThat(alert.reported()).containsExactly(first, second);
+    }
+
+    @Test
+    void a_watchtower_reports_a_distant_hostile_with_no_relay_chain() {
+        var zombie = at(100, 1000, 0);
+        var watchtower = pos(1000, 0);
+
+        assertThat(network.propagate(List.of(), List.of(), List.of(zombie), List.of(watchtower)).reported())
+                .containsExactly(zombie);
+    }
+
+    @Test
+    void a_watchtower_warns_the_whole_village_not_just_a_local_group() {
+        var zombie = at(100, 1000, 0);
+        var farCivilian = at(1, -1000, 0);
+        var farGuard = at(50, -2000, 0);
+        var watchtower = pos(1000, 0);
+
+        var alert = network.propagate(List.of(farCivilian), List.of(farGuard), List.of(zombie), List.of(watchtower));
+
+        assertThat(alert.alertedCivilians()).containsExactly(id(1));
+        assertThat(alert.alertedGuards()).containsExactly(id(50));
+    }
+
+    @Test
+    void a_hostile_out_of_every_watchtowers_reach_is_not_reported_by_one() {
+        var zombie = at(100, 1000, 0);
+        var farTower = pos(2000, 0);
+
+        assertThat(network.propagate(List.of(), List.of(), List.of(zombie), List.of(farTower)).reported()).isEmpty();
     }
 }
