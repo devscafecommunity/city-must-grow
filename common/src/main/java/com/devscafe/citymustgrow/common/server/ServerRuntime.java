@@ -29,6 +29,8 @@ import net.minecraft.world.level.Level;
 public final class ServerRuntime {
 
     private final Map<ResourceKey<Level>, DimensionRuntime> dimensions;
+    /** The HUD's village status is refreshed once a second. */
+    private static final long STATUS_PERIOD_TICKS = 20;
     /** Merchants at their stalls are checked every 10 s. */
     private static final long MERCHANT_CHECK_TICKS = 200;
     private final TickScheduler scheduler;
@@ -52,6 +54,7 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime, dimension.physicalWork()::step));
             scheduler.add(Every.ticks(settings.storehouseSyncTicks(), level::getGameTime, dimension::keepStorehouses));
             scheduler.add(Every.ticks(MERCHANT_CHECK_TICKS, level::getGameTime, dimension::keepMerchants));
+            scheduler.add(Every.ticks(STATUS_PERIOD_TICKS, level::getGameTime, dimension::broadcastStatus));
             scheduler.add(Every.ticks(LevelGrowth.CHECK_PERIOD_TICKS, level::getGameTime, dimension.growth()::check));
             scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime, dimension.defense()::step));
             scheduler.add(dimension.network()::step);

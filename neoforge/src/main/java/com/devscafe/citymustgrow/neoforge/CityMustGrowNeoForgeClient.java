@@ -3,14 +3,22 @@ package com.devscafe.citymustgrow.neoforge;
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.client.CityMustGrowClient;
 import com.devscafe.citymustgrow.client.actor.ActorRenderer;
+import com.devscafe.citymustgrow.client.village.VillageHud;
+import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.VillageBook;
+import com.devscafe.citymustgrow.protocol.VillageStatus;
+import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -20,8 +28,14 @@ public final class CityMustGrowNeoForgeClient {
 
     public CityMustGrowNeoForgeClient(IEventBus modBus) {
         var client = new CityMustGrowClient();
-        modBus.addListener(RegisterClientPayloadHandlersEvent.class,
-                event -> event.register(Handshake.TYPE, (payload, context) -> client.onHandshake(payload)));
+        modBus.addListener(RegisterClientPayloadHandlersEvent.class, event -> {
+            event.register(Handshake.TYPE, (payload, context) -> client.onHandshake(payload));
+            event.register(VillageStatus.TYPE, (payload, context) -> client.onVillageStatus(payload));
+            event.register(VillageBook.TYPE, (payload, context) -> client.onVillageBook(payload));
+        });
+        modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(VillageKeys.OPEN_BOOK));
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> client.onDisconnect());
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new));

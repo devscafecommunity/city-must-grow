@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
+import com.devscafe.citymustgrow.common.info.VillageInfo;
 import com.devscafe.citymustgrow.common.network.NetworkRuntime;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
@@ -28,13 +29,19 @@ import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.protocol.VillageStatus;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -56,6 +63,8 @@ public final class DimensionRuntime {
     private final LevelDefense defense;
     private final NetworkRuntime network;
     private final LevelMerchants merchants;
+    /** Last HUD status sent to each player in this dimension. */
+    private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
@@ -159,6 +168,47 @@ public final class DimensionRuntime {
     /** What a blueprint costs in raw village resources, or empty if there is no such template. */
     public Optional<Map<MaterialKey, Long>> costOf(ResourceId blueprintId) {
         return blueprints.find(blueprintId).map(loaded -> content.content().materials().costOf(loaded.blueprint().bill()));
+    }
+
+    /** Percent of the building under construction done, if the village is building. */
+    public OptionalInt constructionProgress(Village village) {
+        return village.construction()
+                .flatMap(construction -> blueprints.find(construction.blueprint()).map(found -> {
+                    int total = found.blueprint().placements().size();
+                    return total == 0 ? 100 : Math.min(100, construction.stepsDone() * 100 / total);
+                }))
+                .map(OptionalInt::of)
+                .orElse(OptionalInt.empty());
+    }
+
+    /**
+     * Scheduler job: tells every player of this dimension which village they stand in (the HUD),
+     * when it changes, and once when they arrive in the dimension.
+     */
+    void broadcastStatus() {
+        var present = new HashSet<UUID>();
+        for (var player : level.players()) {
+            present.add(player.getUUID());
+            var status = nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
+                    .map(village -> VillageInfo.status(this, village))
+                    .orElse(VillageStatus.OUTSIDE);
+            if (!status.equals(statusSent.get(player.getUUID()))) {
+                player.connection.send(new ClientboundCustomPayloadPacket(status));
+                statusSent.put(player.getUUID(), status);
+            }
+        }
+        statusSent.keySet().retainAll(present);
+    }
+
+    /** The book of the village the player stands in, sent to them; false if they are in none. */
+    public boolean sendBook(ServerPlayer player) {
+        return nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
+                .map(village -> {
+                    player.connection.send(new ClientboundCustomPayloadPacket(
+                            VillageInfo.book(this, village, level.getGameTime())));
+                    return true;
+                })
+                .orElse(false);
     }
 
     /** Scheduler job: every village with a built market has its merchant at the stall. */

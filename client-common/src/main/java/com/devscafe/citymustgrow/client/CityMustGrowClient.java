@@ -1,6 +1,14 @@
 package com.devscafe.citymustgrow.client;
 
+import com.devscafe.citymustgrow.client.village.VillageBookScreen;
+import com.devscafe.citymustgrow.client.village.VillageHud;
+import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.VillageBook;
+import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,6 +21,8 @@ public final class CityMustGrowClient {
     private static final Logger LOG = LoggerFactory.getLogger("citymustgrow/client");
 
     private final ClientSession session = new ClientSession();
+    private volatile VillageStatus status = VillageStatus.OUTSIDE;
+    private final VillageHud hud = new VillageHud(() -> status);
 
     public void onHandshake(Handshake handshake) {
         session.onHandshake(handshake);
@@ -21,6 +31,35 @@ public final class CityMustGrowClient {
 
     public void onDisconnect() {
         session.onDisconnect();
+        status = VillageStatus.OUTSIDE;
+    }
+
+    /** The village the player stands in, as the server last said (the HUD). */
+    public void onVillageStatus(VillageStatus received) {
+        status = received;
+    }
+
+    /** The server answered a book request: show it. */
+    public void onVillageBook(VillageBook book) {
+        Minecraft.getInstance().setScreen(new VillageBookScreen(book));
+    }
+
+    /** Client tick: the book key asks the server for the book of the village the player stands in. */
+    public void onClientTick(Minecraft minecraft) {
+        while (VillageKeys.OPEN_BOOK.consumeClick()) {
+            var connection = minecraft.getConnection();
+            if (connection != null && minecraft.screen == null && session.connectedToCityMustGrow()) {
+                connection.send(new ServerboundCustomPayloadPacket(VillageBookRequest.INSTANCE));
+            }
+        }
+    }
+
+    public VillageHud hud() {
+        return hud;
+    }
+
+    public VillageStatus status() {
+        return status;
     }
 
     public ClientSession session() {

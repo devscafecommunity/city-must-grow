@@ -10,7 +10,11 @@ import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
+import com.devscafe.citymustgrow.protocol.VillageBook;
+import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -50,7 +54,7 @@ public final class CityMustGrowNeoForge {
                 event.setCancellationResult(result);
             }
         });
-        registerConnection(modBus);
+        registerConnection(modBus, mod);
         registerActor(modBus);
     }
 
@@ -69,11 +73,18 @@ public final class CityMustGrowNeoForge {
      * NeoForge refuses, during negotiation, clients without a non-optional channel of this mod or on
      * another {@code versioned} version, with its own message; the task then announces the server.
      */
-    private static void registerConnection(IEventBus modBus) {
-        // Client handler lives in CityMustGrowNeoForgeClient (RegisterClientPayloadHandlersEvent).
+    private static void registerConnection(IEventBus modBus, CityMustGrow mod) {
+        // Client handlers live in CityMustGrowNeoForgeClient (RegisterClientPayloadHandlersEvent).
         modBus.addListener(RegisterPayloadHandlersEvent.class, event -> event.registrar(CityMustGrowApi.MOD_ID)
                 .versioned(Integer.toString(ProtocolVersion.CURRENT))
-                .configurationToClient(Handshake.TYPE, Handshake.CODEC));
+                .configurationToClient(Handshake.TYPE, Handshake.CODEC)
+                .playToClient(VillageStatus.TYPE, VillageStatus.CODEC)
+                .playToClient(VillageBook.TYPE, VillageBook.CODEC)
+                .playToServer(VillageBookRequest.TYPE, VillageBookRequest.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onVillageBookRequest(player);
+                    }
+                }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));
     }
 }

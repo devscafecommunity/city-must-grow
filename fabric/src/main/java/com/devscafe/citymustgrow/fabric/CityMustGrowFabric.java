@@ -9,15 +9,19 @@ import com.devscafe.citymustgrow.common.connection.HandshakeTask;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.VillageBook;
+import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -44,6 +48,16 @@ public final class CityMustGrowFabric implements ModInitializer {
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
         registerConnection();
+        registerVillageInfo(mod);
+    }
+
+    /** The village HUD and book: status and book go to the client, the book request comes back. */
+    private static void registerVillageInfo(CityMustGrow mod) {
+        PayloadTypeRegistry.playS2C().register(VillageStatus.TYPE, VillageStatus.CODEC);
+        PayloadTypeRegistry.playS2C().register(VillageBook.TYPE, VillageBook.CODEC);
+        PayloadTypeRegistry.playC2S().register(VillageBookRequest.TYPE, VillageBookRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(VillageBookRequest.TYPE,
+                (payload, context) -> mod.onVillageBookRequest(context.player()));
     }
 
     /**
