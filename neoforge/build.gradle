@@ -28,6 +28,9 @@ neoForge {
     runs {
         configureEach {
             systemProperty('neoforge.enabledGameTestNamespaces', mod_id)
+            // No Swing server GUI or AWT window: nothing to minimize on dev boxes or CI.
+            systemProperty('java.awt.headless', 'true')
+            programArgument('--nogui')
             ideName = "NeoForge ${it.name.capitalize()} (${project.path})"
         }
         server {
