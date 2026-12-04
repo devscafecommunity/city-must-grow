@@ -2,23 +2,29 @@ package com.devscafe.citymustgrow.neoforge;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.CityMustGrow;
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 /** NeoForge bootstrap: forwards NeoForge events to the shared composition root. */
 @Mod(CityMustGrowApi.MOD_ID)
@@ -35,6 +41,8 @@ public final class CityMustGrowNeoForge {
                 event -> event.addListener(ContentReloadListener.ID, mod.reloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(PriceReloadListener.ID, mod.priceReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(PersonaReloadListener.ID, mod.personaReloadListener()));
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
             var result = mod.onEntityUse(event.getEntity(), event.getHand(), event.getTarget());
             if (result != InteractionResult.PASS) {
@@ -43,6 +51,18 @@ public final class CityMustGrowNeoForge {
             }
         });
         registerConnection(modBus);
+        registerActor(modBus);
+    }
+
+    /** The entity type can only be built inside NeoForge's registration window. */
+    private static void registerActor(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ENTITY_TYPE, helper -> {
+            var type = ActorType.create();
+            helper.register(ActorType.KEY, type);
+            ActorType.bind(type);
+        }));
+        modBus.addListener(EntityAttributeCreationEvent.class,
+                event -> event.put(ActorType.get(), Actor.createAttributes().build()));
     }
 
     /**

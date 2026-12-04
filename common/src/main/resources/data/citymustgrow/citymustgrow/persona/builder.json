@@ -1,0 +1,8 @@
+{
+  "name": "citymustgrow.persona.builder",
+  "clothes_color": "#B5803A",
+  "equipment": {
+    "mainhand": "minecraft:iron_axe",
+    "head": "minecraft:leather_helmet"
+  }
+}

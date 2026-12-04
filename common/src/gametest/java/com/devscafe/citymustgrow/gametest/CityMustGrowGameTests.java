@@ -59,7 +59,11 @@ public final class CityMustGrowGameTests {
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
             new Entry("roads_go_round_water_and_pave_only_natural_soil",
                     NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),
-            new Entry("road_ground_tells_open_from_rough_or_wet", NetworkGameTests::roadGroundTellsOpenFromRoughOrWet));
+            new Entry("road_ground_tells_open_from_rough_or_wet", NetworkGameTests::roadGroundTellsOpenFromRoughOrWet),
+            new Entry("a_guard_wears_its_persona", ActorGameTests::aGuardWearsItsPersona),
+            new Entry("a_guard_kills_a_husk", ActorGameTests::aGuardKillsAHusk),
+            new Entry("a_settler_never_picks_a_fight", ActorGameTests::aSettlerNeverPicksAFight),
+            new Entry("a_hundred_actors_tick_within_budget", ActorGameTests::aHundredActorsTickWithinBudget));
 
     private CityMustGrowGameTests() {
     }

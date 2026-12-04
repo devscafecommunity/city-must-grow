@@ -1,0 +1,14 @@
+{
+  "name": "citymustgrow.persona.guard",
+  "clothes_color": "#3C5A8C",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:chainmail_chestplate"
+  },
+  "scale": 1.05,
+  "max_health": 30,
+  "attack_damage": 2,
+  "combatant": true
+}
