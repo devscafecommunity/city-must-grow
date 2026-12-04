@@ -1,0 +1,24 @@
+{
+  "priority": 2,
+  "when": "population >= 6 and buildings.citymustgrow:market < 1",
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/houses/plains_armorer_house_1"
+    ],
+    "desert": [
+      "minecraft:village/desert/houses/desert_cartographer_house_1"
+    ],
+    "savanna": [
+      "minecraft:village/savanna/houses/savanna_cartographer_1"
+    ],
+    "snowy": [
+      "minecraft:village/snowy/houses/snowy_fletcher_house_1"
+    ],
+    "taiga": [
+      "minecraft:village/taiga/houses/taiga_cartographer_house_1"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/houses/plains_armorer_house_1"
+  ]
+}

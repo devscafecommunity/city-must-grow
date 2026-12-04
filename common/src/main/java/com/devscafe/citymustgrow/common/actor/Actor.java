@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.actor;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.protocol.ActorView;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -53,6 +54,8 @@ public final class Actor extends PathfinderMob implements ActorView {
     private static final int PARTICLE_CHANCE = 100;
 
     private Optional<ResourceId> persona = Optional.empty();
+    /** The village this actor serves (a hired guard, a merchant), if any. */
+    private Optional<VillageId> village = Optional.empty();
     private boolean combatant;
     private Optional<ParticleOptions> ambientParticle = Optional.empty();
     /** Game time until which the actor follows orders instead of strolling (transient). */
@@ -103,7 +106,8 @@ public final class Actor extends PathfinderMob implements ActorView {
      * Shown as "<persona> of <village>" (R3.26), for actors a village hired. Kept by vanilla as the
      * custom name; a later {@link #applyPersona} resets it to the persona's name alone.
      */
-    public void serve(String villageName, Persona persona) {
+    public void serve(VillageId village, String villageName, Persona persona) {
+        this.village = Optional.of(village);
         setCustomName(Component.translatable("citymustgrow.actor.of_village", Component.translatable(persona.nameKey()),
                 villageName));
     }
@@ -118,6 +122,10 @@ public final class Actor extends PathfinderMob implements ActorView {
 
     public boolean underOrders() {
         return level().getGameTime() <= ordersUntil;
+    }
+
+    public Optional<VillageId> village() {
+        return village;
     }
 
     public Optional<ResourceId> persona() {
@@ -187,6 +195,7 @@ public final class Actor extends PathfinderMob implements ActorView {
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         persona.ifPresent(id -> output.store("persona", VillageCodecs.RESOURCE_ID, id));
+        village.ifPresent(id -> output.store("village", VillageCodecs.VILLAGE_ID, id));
         output.putInt("clothes_color", clothesColor());
         output.putBoolean("combatant", combatant);
         ambientParticle.ifPresent(particle -> output.store("ambient_particle", ParticleTypes.CODEC, particle));
@@ -196,6 +205,7 @@ public final class Actor extends PathfinderMob implements ActorView {
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         persona = input.read("persona", VillageCodecs.RESOURCE_ID);
+        village = input.read("village", VillageCodecs.VILLAGE_ID);
         entityData.set(CLOTHES_COLOR, input.getIntOr("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR));
         combatant = input.getBooleanOr("combatant", false);
         ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);

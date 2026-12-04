@@ -4,6 +4,8 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /** Port: the warehouse chests of villages in the world. */
 public interface StorehouseWorld {
@@ -20,8 +22,20 @@ public interface StorehouseWorld {
     record Missing() implements Observation {
     }
 
-    /** A player has it open: wait, so items never move under their cursor. */
-    record InUse() implements Observation {
+    /**
+     * Players have it open ({@code users}, by UUID): wait, so items never move under their cursor.
+     * Whoever had it open answers for what is missing once they close it.
+     */
+    record InUse(Set<UUID> users) implements Observation {
+
+        public InUse {
+            users = Set.copyOf(users);
+        }
+
+        /** Nobody known (e.g. only a hopper or a mod holds it). */
+        public InUse() {
+            this(Set.of());
+        }
     }
 
     /**

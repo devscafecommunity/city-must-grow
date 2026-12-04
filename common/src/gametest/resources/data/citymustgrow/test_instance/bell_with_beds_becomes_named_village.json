@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:bell_with_beds_becomes_named_village",
-  "environment": "minecraft:default",
+  "environment": "citymustgrow:detection_solo",
   "structure": "minecraft:empty",
   "max_ticks": 100
 }

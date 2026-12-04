@@ -9,8 +9,14 @@
     "minecraft:blue_terracotta": {
       "minecraft:cobblestone": 1.0
     },
+    "minecraft:bricks": {
+      "minecraft:cobblestone": 1.0
+    },
     "minecraft:brown_terracotta": {
       "minecraft:cobblestone": 1.0
+    },
+    "minecraft:cartography_table": {
+      "#minecraft:logs": 1.0
     },
     "minecraft:chiseled_red_sandstone": {
       "minecraft:cobblestone": 1.0
@@ -35,6 +41,9 @@
     },
     "minecraft:cyan_terracotta": {
       "minecraft:cobblestone": 1.0
+    },
+    "minecraft:fletching_table": {
+      "#minecraft:logs": 1.0
     },
     "minecraft:glass": {
       "minecraft:coal": 0.125

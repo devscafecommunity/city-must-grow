@@ -89,6 +89,25 @@ class EconomySystemsTest {
     }
 
     @Test
+    void rare_finds_are_found_in_full_even_when_the_work_was_all_done_physically() {
+        var emerald = ResourceId.parse("emerald");
+        var economy = new Economy(List.of(new JobDefinition(WOODCUTTER, 1, List.of(new Yield(LOG, 4.0)),
+                List.of(new Yield(emerald, 0.5)))), new Diet(Map.of(BREAD, 4), 2));
+        var village = village(10, 10);
+        new WorkforceAllocation(economy).simulateDay(village, day());
+        long found = 0;
+        for (int day = 0; day < 100; day++) {
+            village.workLedger().recordDelivery(WOODCUTTER, 1_000);
+            new JobProduction(economy).simulateDay(village, new DayContext(day, SimRandom.seeded(day)));
+        }
+        found = village.stockpile().amount(emerald);
+
+        // 10 workers × 0.5 a day × 100 days, stochastically rounded day by day.
+        assertThat(village.stockpile().amount(LOG)).isZero();
+        assertThat(found).isBetween(450L, 550L);
+    }
+
+    @Test
     void well_fed_villagers_all_stay() {
         var village = village(10, 10);
         village.stockpile().deposit(BREAD, 5);

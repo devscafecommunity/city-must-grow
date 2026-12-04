@@ -1,12 +1,19 @@
 package com.devscafe.citymustgrow.common.trade;
 
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.building.LevelItemGroups;
+import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
 import com.devscafe.citymustgrow.common.storehouse.LevelStorehouse;
+import com.devscafe.citymustgrow.core.app.MarketDemand;
 import com.devscafe.citymustgrow.core.app.MarketService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
+import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Village;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -39,14 +46,19 @@ public final class Markets {
 
     private final Supplier<Optional<ServerRuntime>> runtime;
     private final MarketPrices prices;
+    private final Supplier<WorldContent> content;
 
-    public Markets(Supplier<Optional<ServerRuntime>> runtime, MarketPrices prices) {
+    public Markets(Supplier<Optional<ServerRuntime>> runtime, MarketPrices prices, Supplier<WorldContent> content) {
         this.runtime = runtime;
         this.prices = prices;
+        this.content = content;
     }
 
     /** Loader hook: {@code PASS} unless this use opened a market (then vanilla must not act). */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
+        if (target instanceof Actor merchant && player instanceof ServerPlayer trader) {
+            return fromMerchant(trader, hand, merchant);
+        }
         if (!(player instanceof ServerPlayer trader) || !(target instanceof Villager villager)
                 || !asksForMarket(trader, hand, villager)) {
             return InteractionResult.PASS;
@@ -54,6 +66,22 @@ public final class Markets {
         return nearestVillage(trader.level(), villager.blockPosition(), VILLAGER_RANGE)
                 .<InteractionResult>map(village -> {
                     open(trader, village, who -> villager.isAlive() && who.distanceToSqr(villager) <= VILLAGER_REACH * VILLAGER_REACH);
+                    return InteractionResult.SUCCESS;
+                })
+                .orElse(InteractionResult.PASS);
+    }
+
+    /** A village's merchant (Phase 4) opens its market on a plain use: no sneaking, it is what it is there for. */
+    private InteractionResult fromMerchant(ServerPlayer trader, InteractionHand hand, Actor merchant) {
+        if (hand != InteractionHand.MAIN_HAND || trader.isSpectator()
+                || merchant.persona().filter(LevelMerchants.MERCHANT::equals).isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        VillagesSavedData villages = trader.level().getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
+        return merchant.village().flatMap(villages::find)
+                .<InteractionResult>map(village -> {
+                    open(trader, village, who -> merchant.isAlive()
+                            && who.distanceToSqr(merchant) <= VILLAGER_REACH * VILLAGER_REACH);
                     return InteractionResult.SUCCESS;
                 })
                 .orElse(InteractionResult.PASS);
@@ -79,8 +107,32 @@ public final class Markets {
 
     public MarketService service(ServerLevel level) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
-        var warehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
-        return new MarketService(villages, ledger(level), level::getGameTime, prices::market, warehouses::settle);
+        var warehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes(level));
+        return new MarketService(villages, ledger(level), level::getGameTime, prices::market, warehouses::settle,
+                (village, item) -> MarketDemand.of(village, item, materialsWanted(level, village),
+                        content.get().economy().diet(), new LevelItemGroups()));
+    }
+
+    /** Materials for the village's next building it cannot afford yet, from its last growth decision. */
+    private Map<MaterialKey, Long> materialsWanted(ServerLevel level, Village village) {
+        return runtime.get()
+                .flatMap(server -> server.dimension(level.dimension()))
+                .map(dimension -> dimension.growth().materialsWanted(village.id()))
+                .orElse(Map.of());
+    }
+
+    /**
+     * What happens to players who took goods from a warehouse chest without paying: theft, on the
+     * village's books ({@link MarketService#theft}), and they are told so.
+     */
+    public StorehouseTakes takes(ServerLevel level) {
+        return (village, takers, goods) -> takers.forEach(taker -> {
+            long worth = service(level).theft(village, new TraderId(taker), goods);
+            if (worth > 0 && level.getPlayerByUUID(taker) instanceof ServerPlayer player) {
+                player.displayClientMessage(Component.literal(village.name() + " saw you take goods worth " + worth
+                        + " emeralds from its warehouse without paying: it will not buy from you for now"), true);
+            }
+        });
     }
 
     public static MarketSavedData ledger(ServerLevel level) {

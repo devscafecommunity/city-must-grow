@@ -60,7 +60,8 @@ public final class ContentLoader {
 
     static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
         var definitions = sorted(files.jobs()).entrySet().stream()
-                .map(entry -> new JobDefinition(entry.getKey(), entry.getValue().weight(), yields(entry.getValue())))
+                .map(entry -> new JobDefinition(entry.getKey(), entry.getValue().weight(),
+                        yields(entry.getValue().yields()), yields(entry.getValue().finds())))
                 .toList();
         var nutrition = new HashMap<ResourceId, Integer>();
         sorted(files.foods()).forEach((id, food) -> nutrition.put(id, food.nutrition()));
@@ -120,8 +121,8 @@ public final class ContentLoader {
         return new MaterialCosts(costs);
     }
 
-    private static List<Yield> yields(JobSpec job) {
-        return new TreeMap<>(job.yields()).entrySet().stream()
+    private static List<Yield> yields(Map<ResourceId, Double> perWorker) {
+        return new TreeMap<>(perWorker).entrySet().stream()
                 .map(entry -> new Yield(entry.getKey(), entry.getValue()))
                 .toList();
     }

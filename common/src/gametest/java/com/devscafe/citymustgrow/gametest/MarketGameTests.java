@@ -3,8 +3,15 @@ package com.devscafe.citymustgrow.gametest;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.trade.LevelMerchants;
+import com.devscafe.citymustgrow.common.trade.Markets;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.trade.TradeRecord;
+import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
@@ -12,6 +19,7 @@ import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
@@ -38,6 +46,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /**
  * The village market, driven through real packets of a connected (fake) player: sneak-using a
@@ -115,6 +124,90 @@ final class MarketGameTests {
         helper.assertTrue(fixture.displayItemsHeld() == 0 && fixture.count(Items.EMERALD) + fixture.stock(EMERALD) == emeraldTotal,
                 "disconnecting with the market open must not create items");
         helper.succeed();
+    }
+
+    /**
+     * Taking goods from the warehouse chest while it is open is theft: the village writes it down
+     * against the player, who then cannot sell those goods back to it.
+     */
+    static void takingFromTheWarehouseIsTheft(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Roubada");
+        fixture.village.stockpile().deposit(ResourceId.parse("oak_log"), 5);
+        fixture.village.stockpile().deposit(IRON, 64);
+        var trader = new TraderId(fixture.player.getUUID());
+        var ledger = Markets.ledger(helper.getLevel());
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(warehouse(helper, fixture.village)
+                        .filter(chest -> slotWith(chest, Items.IRON_INGOT) >= 0).isPresent(), "the warehouse should show the iron"))
+                .thenExecute(() -> fixture.player.openMenu(warehouse(helper, fixture.village).orElseThrow()))
+                .thenIdle(30) // seen with the chest open
+                .thenExecute(() -> {
+                    var chest = warehouse(helper, fixture.village).orElseThrow();
+                    fixture.player.getInventory().add(chest.removeItem(slotWith(chest, Items.IRON_INGOT), 64));
+                })
+                .thenIdle(30)
+                .thenExecute(fixture.player::closeContainer)
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(ledger.history(fixture.village.id()).stream()
+                                    .anyMatch(trade -> trade.side() == TradeRecord.Side.STOLE && trade.trader().equals(trader)),
+                            "the take should be on the village's books as theft");
+                    helper.assertTrue(ledger.standing(fixture.village.id(), trader).points() < 0,
+                            "the thief's standing should be below zero");
+                })
+                .thenExecute(() -> {
+                    long iron = fixture.count(Items.IRON_INGOT);
+                    fixture.openMarket();
+                    fixture.click(fixture.slotShowing(Items.IRON_INGOT), 0, ClickType.QUICK_MOVE); // try to sell it back
+                    helper.assertTrue(iron > 0 && fixture.count(Items.IRON_INGOT) == iron,
+                            "the village must not buy stolen goods back, player has " + fixture.count(Items.IRON_INGOT));
+                    fixture.player.closeContainer();
+                    fixture.close();
+                })
+                .thenSucceed();
+    }
+
+    /** A built market lot gets a merchant at the stall; a plain use on it opens the village's market. */
+    static void aMarketPostHasAMerchantWhoOpensTheMarket(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Posto");
+        var stall = new BlockPos(12, 1, 2);
+        fixture.village.plan().add(new Lot(LevelMerchants.MARKET,
+                SettlementScanner.position(helper.absolutePos(new BlockPos(11, 0, 1))), 3, 3));
+        villages(helper).save(fixture.village);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(merchantAt(helper, fixture.village, stall).isPresent(),
+                        "the village should staff its market post"))
+                .thenExecute(() -> {
+                    var merchant = merchantAt(helper, fixture.village, stall).orElseThrow();
+                    fixture.player.connection.handleInteract(
+                            ServerboundInteractPacket.createInteractionPacket(merchant, false, InteractionHand.MAIN_HAND));
+                    helper.assertTrue(fixture.player.containerMenu instanceof ChestMenu,
+                            "a plain use on the merchant should open the market");
+                    fixture.player.closeContainer();
+                    merchant.discard();
+                    fixture.close();
+                })
+                .thenSucceed();
+    }
+
+    private static Optional<Actor> merchantAt(GameTestHelper helper, Village village, BlockPos stall) {
+        return helper.getEntities(ActorType.get(), stall, 4).stream()
+                .filter(actor -> actor.village().filter(village.id()::equals).isPresent())
+                .filter(actor -> actor.persona().filter(LevelMerchants.MERCHANT::equals).isPresent())
+                .findFirst();
+    }
+
+    private static Optional<ChestBlockEntity> warehouse(GameTestHelper helper, Village village) {
+        return village.storehouse()
+                .map(storehouse -> new BlockPos(storehouse.chest().x(), storehouse.chest().y(), storehouse.chest().z()))
+                .map(pos -> helper.getLevel().getBlockEntity(pos))
+                .filter(ChestBlockEntity.class::isInstance)
+                .map(ChestBlockEntity.class::cast);
+    }
+
+    private static int slotWith(ChestBlockEntity chest, Item item) {
+        return IntStream.range(0, chest.getContainerSize()).filter(slot -> chest.getItem(slot).is(item)).findFirst().orElse(-1);
     }
 
     /** A village with a treasury, a villager of it and a connected player standing next to them. */

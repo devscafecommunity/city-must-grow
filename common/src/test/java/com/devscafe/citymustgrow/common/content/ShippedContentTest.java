@@ -65,7 +65,7 @@ class ShippedContentTest {
 
         assertThat(economy.jobs()).containsExactlyInAnyOrderElementsOf(reference.jobs().stream()
                 .map(job -> new JobDefinition(job.job(), job.weight(),
-                        job.yields().stream().sorted(Comparator.comparing(Yield::resource)).toList()))
+                        job.yields().stream().sorted(Comparator.comparing(Yield::resource)).toList(), job.finds()))
                 .toList());
         assertThat(economy.diet().nutrition()).isEqualTo(reference.diet().nutrition());
     }
@@ -80,6 +80,7 @@ class ShippedContentTest {
     private static final ResourceId STOREHOUSE = ResourceId.parse("citymustgrow:storehouse");
     private static final ResourceId WELL = ResourceId.parse("citymustgrow:well");
     private static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
+    private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
     private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
             Landscape.SNOWY, Landscape.DESERT);
@@ -181,11 +182,12 @@ class ShippedContentTest {
         return village;
     }
 
-    /** Pretends the village already has a storehouse, a well and a watchtower, so none is a pending need. */
+    /** Pretends the village already has a storehouse, a well, a watchtower and a market, so none is a pending need. */
     private static Village withAlreadySettledBuildings(Village village) {
         village.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
         village.plan().add(new Lot(WELL, new Position(-200, 64, -200), 1, 1));
         village.plan().add(new Lot(WATCHTOWER, new Position(-300, 64, -300), 1, 1));
+        village.plan().add(new Lot(MARKET, new Position(-400, 64, -400), 1, 1));
         return village;
     }
 

@@ -30,8 +30,8 @@ public final class ContentCodecs {
     /** Current rule file format; files declaring a newer one are rejected, not misread. */
     public static final int RULE_FORMAT = 1;
 
-    /** {@code {"weight": 0.5, "yields": {"minecraft:bread": 1.0}}} */
-    public record JobSpec(double weight, Map<ResourceId, Double> yields) {
+    /** {@code {"weight": 0.5, "yields": {"minecraft:bread": 1.0}, "finds": {"minecraft:emerald": 0.15}}} */
+    public record JobSpec(double weight, Map<ResourceId, Double> yields, Map<ResourceId, Double> finds) {
     }
 
     /** {@code {"nutrition": 4}} */
@@ -75,7 +75,9 @@ public final class ContentCodecs {
     public static final Codec<JobSpec> JOB = RecordCodecBuilder.create(instance -> instance.group(
             Codec.doubleRange(0, Double.MAX_VALUE).fieldOf("weight").forGetter(JobSpec::weight),
             Codec.unboundedMap(VillageCodecs.RESOURCE_ID, Codec.doubleRange(0, Double.MAX_VALUE))
-                    .optionalFieldOf("yields", Map.of()).forGetter(JobSpec::yields)
+                    .optionalFieldOf("yields", Map.of()).forGetter(JobSpec::yields),
+            Codec.unboundedMap(VillageCodecs.RESOURCE_ID, Codec.doubleRange(0, Double.MAX_VALUE))
+                    .optionalFieldOf("finds", Map.of()).forGetter(JobSpec::finds)
     ).apply(instance, JobSpec::new));
 
     public static final Codec<FoodSpec> FOOD = RecordCodecBuilder.create(instance -> instance.group(

@@ -1,19 +1,22 @@
 package com.devscafe.citymustgrow.common.server;
 
-import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.core.kernel.Every;
 import com.devscafe.citymustgrow.core.kernel.TickReport;
 import com.devscafe.citymustgrow.core.kernel.TickScheduler;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
+import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
 /**
@@ -23,6 +26,8 @@ import net.minecraft.world.level.Level;
 public final class ServerRuntime {
 
     private final Map<ResourceKey<Level>, DimensionRuntime> dimensions;
+    /** Merchants at their stalls are checked every 10 s. */
+    private static final long MERCHANT_CHECK_TICKS = 200;
     private final TickScheduler scheduler;
     private TickReport lastTick = new TickReport(0, 0, 0);
 
@@ -32,17 +37,18 @@ public final class ServerRuntime {
     }
 
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content,
-                                      Personas personas) {
+                                      Personas personas, Function<ServerLevel, StorehouseTakes> takes) {
         var namer = VillageNamer.defaults();
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos());
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
         server.getAllLevels().forEach(level -> {
-            var dimension = DimensionRuntime.create(level, content, namer, personas);
+            var dimension = DimensionRuntime.create(level, content, namer, personas, takes.apply(level));
             dimensions.put(level.dimension(), dimension);
             scheduler.add(dimension::advanceNextVillage);
             scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, dimension::detectAroundPlayers));
             scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime, dimension.physicalWork()::step));
             scheduler.add(Every.ticks(settings.storehouseSyncTicks(), level::getGameTime, dimension::keepStorehouses));
+            scheduler.add(Every.ticks(MERCHANT_CHECK_TICKS, level::getGameTime, dimension::keepMerchants));
             scheduler.add(Every.ticks(LevelGrowth.CHECK_PERIOD_TICKS, level::getGameTime, dimension.growth()::check));
             scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime, dimension.defense()::step));
             scheduler.add(dimension.network()::step);

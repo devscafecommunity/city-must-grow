@@ -186,7 +186,7 @@ public final class LevelDefense {
     private Optional<PathfinderMob> hireActor(VillageWatch watch, Persona persona) {
         return spawnNear(ActorType.get(), watch).map(actor -> {
             actor.applyPersona(persona);
-            actor.serve(watch.village().name(), persona);
+            actor.serve(watch.village().id(), watch.village().name(), persona);
             return actor;
         });
     }

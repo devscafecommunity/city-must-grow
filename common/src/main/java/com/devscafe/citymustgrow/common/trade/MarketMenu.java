@@ -58,7 +58,8 @@ final class MarketMenu extends ChestMenu {
             Status.WAREHOUSE_BUSY, "The village warehouse is in use, try again in a moment",
             Status.VILLAGE_CANNOT_PAY, "The village cannot pay for that now",
             Status.OUT_OF_STOCK, "The village has none to spare",
-            Status.CANNOT_AFFORD, "You cannot afford that"));
+            Status.CANNOT_AFFORD, "You cannot afford that",
+            Status.UNTRUSTED, "You stole from this village: it will not buy from you until you buy from it again"));
 
     private final ServerPlayer player;
     private final MarketSession session;

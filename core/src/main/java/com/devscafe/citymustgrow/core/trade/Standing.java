@@ -19,6 +19,17 @@ public record Standing(long points, long pending, long day) {
         return new Standing(settled.points, settled.pending + emeralds, Math.max(settled.day, today));
     }
 
+    /** Loses {@code emeralds} of standing at once (theft): points may go below zero. */
+    public Standing penalize(long emeralds, long today) {
+        var settled = settle(today);
+        return new Standing(settled.points - emeralds, settled.pending, Math.max(settled.day, today));
+    }
+
+    /** A thief: below zero, the village will not buy from this trader until it earns trust back. */
+    public boolean untrusted(long today) {
+        return settle(today).points < 0;
+    }
+
     /** Price bonus today: positive narrows the spread, negative widens it. */
     public int bonusBasisPoints(MarketTerms terms, long today) {
         return terms.clampBonus(settle(today).points / terms.emeraldsPerBonusBasisPoint());

@@ -12,7 +12,9 @@ public record Deal(Status status, ResourceId item, long quantity, long emeralds)
         WAREHOUSE_BUSY,
         VILLAGE_CANNOT_PAY,
         OUT_OF_STOCK,
-        CANNOT_AFFORD
+        CANNOT_AFFORD,
+        /** The trader stole from the village: it will not buy from them until trust is earned back. */
+        UNTRUSTED
     }
 
     public static Deal refused(Status status, ResourceId item) {
