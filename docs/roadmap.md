@@ -278,6 +278,49 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
 - [ ] **R2.15 (P2)** Planeamento incremental: teste de regressão ao orçamento medido hoje (2–8 ms), com alerta no profiler.
 - [ ] **R2.16 (P1)** Só overworld por defeito, com tolerância a alturas e biomas inválidos.
 
+### Sistema de colonos (adição à Fase 2)
+
+Princípio: a colonização é uma máquina de estados **abstrata e determinística**, em lockstep com a rede (online ≡ catch-up offline). O mundo físico só é tocado com chunks carregados. Nenhuma varredura custosa: usa o grafo de vizinhança já calculado e amostragem de terreno sem gerar chunks.
+Dependências: população e stock (Fase 1), `LotPlanner` e construtor (Fase 2), caravanas abstratas, afinidade e estradas (Fase 5).
+Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de colonos, fundação, rota.
+
+#### Elegibilidade e linhagem
+- [ ] **R2.17 (P1)** Linhagem: cada vila guarda `lineageId`, `geração` (A=0, B=1, C=2…) e `parentId`. Vilas naturais ou vanilla não têm linhagem. Estado em `citymustgrow_network` (SavedData), versionado (R0.1).
+- [ ] **R2.18 (P1)** Isolamento sem varreduras: a vila-raiz é isolada se o grafo de vizinhança (Fase 5) não tiver nenhuma vila de outra linhagem dentro do raio configurável. Aldeias vanilla nunca visitadas (que o mod não conhece): calcular posições potenciais pela matemática do `StructurePlacement` das aldeias, sem gerar chunks e sem `locate`. A validar num spike antes de depender disto.
+- [ ] **R2.19 (P1)** Paragem por contacto: se aparece no grafo uma vila de outra linhagem (ou natural), a linhagem fica `contactada` e deixa de expandir. Processos em curso: a caravana em trânsito chega e funda, mas não se iniciam novos.
+- [ ] **R2.20 (P1)** Limites: as gerações A e B têm regras base. A partir da terceira (C) os requisitos crescem por geração (população, pontuação mínima do sítio, nível do cartógrafo, reserva de stock, cooldown), com a geração de arranque da rampa configurável (`ramp_start_generation`, default 2 = C). Teto duro por linhagem (orçamento de vilas, default 8) e por região do mundo. Máximo de colónias filhas por vila (default 2).
+
+#### Cartógrafo
+- [ ] **R2.21 (P1)** Todas as vilas procuram ter um cartógrafo (profissão vanilla, mesa de cartografia, template vanilla da casa do cartógrafo) que gere o planeamento das obras. Sem cartógrafo a vila faz só expansões básicas (casas, quintas). Obras complexas (muros elaborados, expansões da praça, torres e postos de vigia, obras em paralelo) exigem cartógrafo: cada tipo de edifício por data pack ganha o campo `requires_cartographer_level` (default 0, para os tipos já existentes continuarem iguais). Flag de config para o modo legado, para não quebrar vilas já existentes.
+- [ ] **R2.22 (P1)** Vilas isoladas dão prioridade ao cartógrafo e a subi-lo ao nível 2 (obrigatório para explorar). A subida usa a mecânica vanilla (XP e nível do villager), alimentada por trabalho abstrato diário que consome papel do stock. O papel vem de cana-de-açúcar colhida pelos agricultores (extensão da R1.11, cana → papel como trigo → pão). O nível abre as ofertas vanilla desse nível.
+- [ ] **R2.23 (P2)** Cartógrafo morto ou ausente: o processo de colonização suspende (não cancela) até haver um de nível suficiente.
+
+#### Pesquisa de sítios
+- [ ] **R2.24 (P1)** Gatilho: população acima do limiar de excedente (mantendo o mínimo da origem depois de enviar colonos), stock mínimo (comida e kit), cartógrafo nível 2 e nenhum processo ativo.
+- [ ] **R2.25 (P1)** Amostragem sem carregar chunks: anel ou espiral de candidatos (espaçamento configurável), RNG determinístico por vila, altura e bioma obtidos do gerador (ruído), 5×5 amostras por candidato para medir planura. Incremental, com orçamento por tick, retomável após reinício. Porta `SiteProbe` no `core` (fake nos testes).
+- [ ] **R2.26 (P1)** Regras do sítio por data pack: bioma permitido (tag), sem oceano, rio ou pico, declive máximo, planura mínima, água, madeira e pedra a ≤ R blocos, solo cultivável, distância mínima a vilas conhecidas ou potenciais e máxima ≤ raio de vizinhança (para a rede ligar), sem estruturas vanilla, só overworld, rota sem oceano ou ravina (pontes ainda pendentes). Pontuação ponderada com limiar mínimo por geração.
+- [ ] **R2.27 (P2)** Memória de falhas: sítios rejeitados ficam em lista negra por vila com TTL. Backoff exponencial entre pesquisas falhadas e limite de pesquisas por dia.
+
+#### Caravana de colonos
+- [ ] **R2.28 (P1)** Composição por data pack: N villagers básicos, 1–2 guardas, lhamas de carga e kit inicial (comida para X dias, madeira, pedra, ferramentas). Custos reais debitados da origem (população e stock), que nunca desce abaixo do mínimo.
+- [ ] **R2.29 (P2)** Viagem abstrata reaproveitando as caravanas da Fase 5 (tempo ⌈distância/256⌉, risco pela segurança da rota). Perda total ou parcial registada. Versão física quando os dois extremos estão carregados (liga à R5.10).
+- [ ] **R2.30 (P1)** Colonos nunca vêm de villagers do jogador: só desempregados sem nome, sem trela, sem veículo e sem profissão, preferindo a população abstrata. Remoção física só com o chunk carregado.
+
+#### Fundação
+- [ ] **R2.31 (P1)** Fundação lazy: à chegada a vila é criada como dados (estado "fundada abstrata"), com linhagem, geração, população e stock. Materializa-se (sino, casas iniciais e armazém por templates, pelo construtor) quando os chunks carregam, em vários ticks e com orçamento. Sem forceload: a colónia espera até haver chunks carregados.
+- [ ] **R2.32 (P1)** Validação com terreno real na materialização: se o `LotPlanner` não achar lotes suficientes (mínimo K), desloca o centro dentro de um raio. Se falhar, a colónia falha: os colonos regressam à origem depois de um prazo, parte do kit perde-se e o sítio vai para a lista negra.
+- [ ] **R2.33 (P1)** Respeito pelos jogadores: evento cancelável `LotClaimCheck`, deteção de blocos não naturais no sítio, e fundação adiada se houver construção de jogador perto (R2.1, R2.2).
+- [ ] **R2.34 (P2)** Nome procedural e estandarte próprios, e sequência de fundação visível para quem estiver perto (partículas e sons).
+
+#### Rota e apoio inicial
+- [ ] **R2.35 (P1)** Ao fundar, criar a rota origem ↔ colónia: afinidade inicial ≥ limiar de estradas (3) e estrada planeada automaticamente (Fase 5). Acordo de apoio inicial: a origem envia comida com prioridade durante N dias.
+- [ ] **R2.36 (P2)** A colónia usa o estilo de templates do bioma local e herda a linhagem. Fica independente, mas mantém afinidade com a mãe.
+
+#### Estado, testes e controlo
+- [ ] **R2.37 (P1)** Máquina de estados persistente: ociosa, a preparar, a procurar, pronta, em trânsito, fundada (abstrata), materializada ou falhada. Comandos `debug colonize state|why|sites|force`.
+- [ ] **R2.38 (P1)** Testes no `core`: pontuação de sítios com terreno falso, máquina de estados e regras de linhagem (propriedades: nunca excede o teto, o contacto para a expansão, a geração está correta), determinismo e online ≡ offline em lockstep com a rede. GameTests: materialização em terreno bom e mau, chegada da caravana, claim a cancelar.
+- [ ] **R2.39 (P1)** Controlo de ritmo: `colonization.enabled` por dimensão, máximo de colónias por mundo, distância mínima ao spawn, no máximo 1 fundação por linhagem a cada N dias de jogo, orçamento no profiler.
+
 ---
 
 ## Fase 3: Defesa
