@@ -1,0 +1,24 @@
+{
+  "priority": 1,
+  "when": "population >= 8 and buildings.citymustgrow:watchtower < 1",
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/town_centers/plains_fountain_01"
+    ],
+    "desert": [
+      "minecraft:village/desert/houses/desert_tool_smith_1"
+    ],
+    "savanna": [
+      "minecraft:village/savanna/town_centers/savanna_meeting_point_4"
+    ],
+    "snowy": [
+      "minecraft:village/snowy/houses/snowy_fisher_cottage"
+    ],
+    "taiga": [
+      "minecraft:village/taiga/town_centers/taiga_meeting_point_2"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/town_centers/plains_fountain_01"
+  ]
+}

@@ -62,7 +62,7 @@ public final class ContentCodecs {
     public record DefenseSpec(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
                               ResourceId guardCostItem, long guardCostAmount, int villagersPerGuard, int maxGuards,
-                              long hireCooldownTicks) {
+                              long hireCooldownTicks, int watchtowerSightRadius) {
     }
 
     /** A rule action type: its {@code "type"} id, class and JSON codec. */
@@ -126,7 +126,8 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_LONG.optionalFieldOf("guard_cost_amount", 36L).forGetter(DefenseSpec::guardCostAmount),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("villagers_per_guard", 6).forGetter(DefenseSpec::villagersPerGuard),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_guards", 3).forGetter(DefenseSpec::maxGuards),
-            ExtraCodecs.POSITIVE_LONG.optionalFieldOf("hire_cooldown_ticks", 24_000L).forGetter(DefenseSpec::hireCooldownTicks)
+            ExtraCodecs.POSITIVE_LONG.optionalFieldOf("hire_cooldown_ticks", 24_000L).forGetter(DefenseSpec::hireCooldownTicks),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("watchtower_sight_radius", 40).forGetter(DefenseSpec::watchtowerSightRadius)
     ).apply(instance, DefenseSpec::new));
 
     private static final MapCodec<AdjustJobWeight> ADJUST_JOB_WEIGHT = RecordCodecBuilder.mapCodec(instance -> instance.group(

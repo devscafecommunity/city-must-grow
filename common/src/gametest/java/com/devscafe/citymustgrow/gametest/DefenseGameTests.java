@@ -3,10 +3,12 @@ package com.devscafe.citymustgrow.gametest;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
@@ -44,6 +46,7 @@ final class DefenseGameTests {
     private static final double RALLY_REACH = 8;
     /** Villagers count as gathered this close to the center. */
     private static final double GATHERED = 4.5;
+    private static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
 
     private DefenseGameTests() {
     }
@@ -160,6 +163,29 @@ final class DefenseGameTests {
                     "the creeper should never be engaged");
             helper.assertTrue(isNear(helper, guard, RALLY_REACH), "the guard should never leave the rally point for it");
             cleanUp(helper, village, List.of(guard, villager, creeper));
+        });
+    }
+
+    /**
+     * A watchtower lot sees far and needs no relay chain of villagers: with no villager anywhere
+     * near a husk well beyond vanilla golem sight, a golem still answers, because the tower
+     * reports the husk directly to the whole village.
+     */
+    static void aWatchtowerWarnsOfADistantHostile(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Atalaia Posto Teste");
+        village.plan().add(new Lot(WATCHTOWER, SettlementScanner.position(helper.absolutePos(CENTER.offset(10, 0, 0))), 1, 1));
+        villages(helper).save(village);
+        var guards = List.of(helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, -2)),
+                helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 2)));
+        var husk = helper.spawn(EntityType.HUSK, CENTER.offset(20, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+
+        helper.succeedWhen(() -> {
+            helper.assertFalse(husk.isAlive(), "the husk should have been killed by a guard the tower warned");
+            helper.assertTrue(husk.getLastHurtByMob() instanceof IronGolem, "a guard should have killed the husk");
+            cleanUp(helper, village, List.of(guards.get(0), guards.get(1)));
         });
     }
 

@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.defense;
 
+import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,6 +18,9 @@ import java.util.stream.Stream;
  * (or a guard sees it). A villager who sees danger alone still knows of it and runs, but the
  * guards do not hear of it: villages with a chain of villagers between the edge and the guards
  * react sooner.
+ *
+ * <p>A watchtower sees much farther and needs no relay: a hostile within its reach warns the whole
+ * village at once (every civilian and guard), as if it rang the bell.
  */
 public final class AlertNetwork {
 
@@ -26,12 +30,24 @@ public final class AlertNetwork {
         this.settings = settings;
     }
 
+    /** No watchtowers. */
     public Alert propagate(List<Actor> civilians, List<Actor> guards, List<Actor> hostiles) {
+        return propagate(civilians, guards, hostiles, List.of());
+    }
+
+    public Alert propagate(List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
+                           List<Position> watchtowers) {
         Set<UUID> guardIds = guards.stream().map(Actor::id).collect(Collectors.toSet());
         var unvisited = new ArrayList<>(Actor.byId(Stream.concat(civilians.stream(), guards.stream()).toList()));
         var alertedCivilians = new TreeSet<UUID>();
         var alertedGuards = new TreeSet<UUID>();
         var reported = new TreeSet<Actor>(Comparator.comparing(Actor::id));
+        var spotted = hostiles.stream().filter(hostile -> spottedByAWatchtower(hostile, watchtowers)).toList();
+        if (!spotted.isEmpty()) {
+            civilians.forEach(civilian -> alertedCivilians.add(civilian.id()));
+            guards.forEach(guard -> alertedGuards.add(guard.id()));
+            reported.addAll(spotted);
+        }
         while (!unvisited.isEmpty()) {
             var group = linkedTo(unvisited.removeFirst(), unvisited);
             var seen = hostiles.stream().filter(hostile -> group.stream().anyMatch(member -> sees(member, hostile))).toList();
@@ -69,5 +85,10 @@ public final class AlertNetwork {
 
     private boolean sees(Actor watcher, Actor hostile) {
         return watcher.isWithin(hostile.position(), settings.sightRadius());
+    }
+
+    private boolean spottedByAWatchtower(Actor hostile, List<Position> watchtowers) {
+        long reach = (long) settings.watchtowerSightRadius() * settings.watchtowerSightRadius();
+        return watchtowers.stream().anyMatch(tower -> tower.distanceSquared(hostile.position()) <= reach);
     }
 }

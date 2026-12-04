@@ -11,5 +11,6 @@
   "guard_cost_amount": 36,
   "villagers_per_guard": 6,
   "max_guards": 3,
-  "hire_cooldown_ticks": 24000
+  "hire_cooldown_ticks": 24000,
+  "watchtower_sight_radius": 40
 }
