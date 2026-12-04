@@ -36,11 +36,12 @@ core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, VillageSnaps
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
               RuleSystem → WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
 core.port     Portas: VillageRepository, GameClock (fakes + contract tests em testFixtures)
-core.economy  Economy, JobDefinition, Diet, WorkforcePlanner (dados + matemática pura)
+core.economy  Economy, JobDefinition, Diet, WorkforcePlanner, Recipe (dados + matemática pura)
 core.rules    Linguagem de regras (RuleParser), Rule/RuleBook, VillageMetrics, ações
 core.naming   VillageNamer (vocabulários por paisagem, determinístico)
-core.work     Trabalho físico como máquinas de estados puras: WoodcutterTask sobre as portas
-              Forest e WorkerBody (testadas com um mundo falso em memória)
+core.work     Trabalho físico como máquinas de estados puras: GatheringTask (genérica) sobre uma
+              WorkSource (TreeFelling/Forest, CropHarvesting/Fields) e WorkerBody;
+              WorkerAssignment (quem faz o quê). Testado com um mundo falso em memória
 core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector, VillageDeliveries
 ```
 
@@ -54,7 +55,8 @@ Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work)
 common.persistence  VillagesSavedData (SavedData + VillageRepository), VillageCodecs
 common.server       ServerRuntime + DimensionRuntime (um por dimensão), SimulationSettings
 common.world        SettlementScanner (POIs vanilla), LandscapeClassifier (tags de bioma)
-common.work         PhysicalWork (escolhe trabalhadores), LevelForest (Forest), VillagerBody (WorkerBody)
+common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields),
+                    VillagerBody (WorkerBody), WorldScan
 common.command      /citymustgrow debug
 CityMustGrow        composition root; os loaders só encaminham eventos
 ```
@@ -86,20 +88,28 @@ when: food_days < 2 and population > 3
 
 ## Trabalho físico
 
-Quando o centro de uma vila está a ser ticked (perto de um jogador), `PhysicalWork` escolhe
-villagers adultos desempregados num raio de 48 blocos, os mais próximos do centro primeiro,
-tantos quantos o `Workforce` da vila pede para lenhador. Cada um corre um `WoodcutterTask`
-(um passo a cada 10 ticks): procura árvore, anda, corta de cima para baixo, replanta, volta e
-entrega.
+Quando o centro de uma vila está a ser ticked (perto de um jogador), `PhysicalWork` dá os
+ofícios físicos (agricultor primeiro, depois lenhador) a villagers adultos desempregados num
+raio de 48 blocos, os mais próximos do centro primeiro, tantos quantos o `Workforce` pede.
+Quem já tem um ofício mantém-no enquanto for preciso (`WorkerAssignment`), para não trocar de
+trabalhador a meio de uma árvore. Cada um corre uma `GatheringTask` (um passo a cada 10 ticks):
+procura o local de trabalho mais próximo, anda, trabalha, segue para o próximo e volta a casa
+com a carga cheia ou quando não há mais nada.
 
-- Só árvores naturais: tronco assente em terra (tag `dirt`) com folhas não persistentes. Logs de
-  casas, cercas e construções de jogadores nunca são cortados.
-- Respeita a game rule `mob_griefing`; o andar usa o Brain vanilla (`walk_target`).
-- Contabilidade sem duplicação: a entrega entra no `Stockpile` e no `WorkLedger`; ao fim do dia,
-  `JobProduction` desconta o que já foi entregue e só produz o que falta. Quem entrega mais do
-  que o esperado não gera produção abstrata nesse dia.
+| Ofício | WorkSource | Local de trabalho | Processamento na entrega |
+|---|---|---|---|
+| `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo, replanta | — |
+| `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland; usa a loot table e replanta na idade 0 | 3 trigo → 1 pão |
+
+- Construções de jogadores nunca são cortadas; culturas jovens nunca são colhidas.
+- Respeita a game rule `mob_griefing`; o andar usa o Brain vanilla (`walk_target`) para um bloco
+  livre ao lado do alvo. Locais inalcançáveis são evitados durante 600 passos.
+- Contabilidade sem duplicação: a entrega entra no `Stockpile` e no `WorkLedger` (só bens
+  acabados contam: o trigo conta quando vira pão); ao fim do dia `JobProduction` só produz o que
+  faltar.
 - Tarefas são transitórias: se a vila descarrega ou o trabalhador deixa de ser preciso, o que ele
   leva é entregue na hora. O `WorkLedger` é persistido (formato 5 do SavedData).
+- Novo ofício = uma `WorkSource` no core + um adaptador + uma linha na tabela de `PhysicalWork`.
 
 ## Camadas de execução
 

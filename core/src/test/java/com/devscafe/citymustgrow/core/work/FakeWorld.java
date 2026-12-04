@@ -6,18 +6,25 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
-/** In-memory forest and worker body: the worker walks {@link #SPEED} blocks per step. */
-final class FakeWorld implements Forest, WorkerBody {
+/** In-memory forest, fields and worker body: the worker walks {@link #SPEED} blocks per step. */
+final class FakeWorld implements Forest, Fields, WorkerBody {
 
     static final int SPEED = 4;
     static final ResourceId OAK_LOG = ResourceId.parse("oak_log");
+    static final ResourceId WHEAT = ResourceId.parse("wheat");
 
     final Set<Position> logs = new HashSet<>();
     final List<Tree> trees = new ArrayList<>();
     final List<Tree> replanted = new ArrayList<>();
+    final Set<Position> ripeCrops = new HashSet<>();
+    final List<Position> harvested = new ArrayList<>();
+    /** Positions the worker cannot get closer to than {@link #SPEED} + 1 blocks. */
+    final Set<Position> unreachable = new HashSet<>();
     int searches;
     boolean stuck;
     Position position;
@@ -37,15 +44,21 @@ final class FakeWorld implements Forest, WorkerBody {
         return tree;
     }
 
+    Position ripenCrop(int x, int z) {
+        var crop = new Position(x, 64, z);
+        ripeCrops.add(crop);
+        return crop;
+    }
+
     // ---- Forest ---------------------------------------------------------------------------
 
     @Override
-    public Optional<Tree> findTree(Position around, int radius) {
+    public Stream<Tree> treesNear(Position around, int radius) {
         searches++;
         return trees.stream()
                 .filter(tree -> tree.logs().stream().anyMatch(logs::contains))
                 .filter(tree -> tree.base().horizontalDistanceSquared(around) <= (long) radius * radius)
-                .min(Comparator.comparingLong(tree -> tree.base().horizontalDistanceSquared(around)))
+                .sorted(Comparator.comparingLong(tree -> tree.base().horizontalDistanceSquared(around)))
                 .map(tree -> new Tree(tree.base(), tree.logs().stream().filter(logs::contains).toList(), tree.wood()));
     }
 
@@ -57,6 +70,26 @@ final class FakeWorld implements Forest, WorkerBody {
     @Override
     public void replant(Tree tree) {
         replanted.add(tree);
+    }
+
+    // ---- Fields ---------------------------------------------------------------------------
+
+    @Override
+    public Stream<Position> ripeCropsNear(Position around, int radius) {
+        searches++;
+        return ripeCrops.stream()
+                .filter(crop -> crop.horizontalDistanceSquared(around) <= (long) radius * radius)
+                .sorted(Comparator.comparingLong((Position crop) -> crop.horizontalDistanceSquared(around))
+                        .thenComparing(Position::x).thenComparing(Position::z));
+    }
+
+    @Override
+    public Map<ResourceId, Integer> harvest(Position crop) {
+        if (!ripeCrops.remove(crop)) {
+            return Map.of();
+        }
+        harvested.add(crop);
+        return Map.of(WHEAT, 1);
     }
 
     // ---- WorkerBody -----------------------------------------------------------------------
@@ -71,10 +104,13 @@ final class FakeWorld implements Forest, WorkerBody {
         if (stuck) {
             return;
         }
+        int keepAway = unreachable.contains(target) ? SPEED + 1 : 0;
+        int dx = target.x() - position.x();
+        int dz = target.z() - position.z();
         position = new Position(
-                position.x() + Integer.signum(target.x() - position.x()) * Math.min(SPEED, Math.abs(target.x() - position.x())),
+                position.x() + Integer.signum(dx) * Math.max(0, Math.min(SPEED, Math.abs(dx) - keepAway)),
                 target.y(),
-                position.z() + Integer.signum(target.z() - position.z()) * Math.min(SPEED, Math.abs(target.z() - position.z())));
+                position.z() + Integer.signum(dz) * Math.max(0, Math.min(SPEED, Math.abs(dz) - keepAway)));
     }
 
     @Override

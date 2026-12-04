@@ -1,5 +1,8 @@
 package com.devscafe.citymustgrow.common.work;
 
+import static com.devscafe.citymustgrow.common.work.WorldScan.itemId;
+import static com.devscafe.citymustgrow.common.work.WorldScan.toBlockPos;
+
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -13,10 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
@@ -35,8 +37,6 @@ public final class LevelForest implements Forest {
 
     private static final int MAX_LOGS = 64;
     private static final int MAX_TRUNK_SPREAD = 4;
-    private static final int SEARCH_BELOW = 12;
-    private static final int SEARCH_ABOVE = 20;
 
     /** Wood to sapling. Woods without a plantable sapling (mangrove, modded) are not replanted. */
     private static final Map<ResourceId, Block> SAPLINGS = Map.of(
@@ -56,18 +56,14 @@ public final class LevelForest implements Forest {
     }
 
     @Override
-    public Optional<Tree> findTree(Position around, int radius) {
+    public Stream<Tree> treesNear(Position around, int radius) {
         var center = toBlockPos(around);
-        return IntStream.rangeClosed(-radius, radius).boxed()
-                .flatMap(dx -> IntStream.rangeClosed(-radius, radius).mapToObj(dz -> center.offset(dx, 0, dz)))
-                .filter(column -> column.distSqr(center) <= (double) radius * radius)
-                .filter(level::isLoaded)
+        return WorldScan.columnsAround(level, center, radius)
                 .map(this::trunkBase)
                 .flatMap(Optional::stream)
                 .sorted(Comparator.comparingDouble(base -> base.distSqr(center)))
                 .map(this::naturalTree)
-                .flatMap(Optional::stream)
-                .findFirst();
+                .flatMap(Optional::stream);
     }
 
     @Override
@@ -78,7 +74,7 @@ public final class LevelForest implements Forest {
             return Optional.empty();
         }
         level.destroyBlock(pos, false);
-        return Optional.of(itemId(state));
+        return Optional.of(itemId(state.getBlock()));
     }
 
     @Override
@@ -99,11 +95,8 @@ public final class LevelForest implements Forest {
      * height band. Scanning (not the heightmap) also finds trees under overhangs and roofs.
      */
     private Optional<BlockPos> trunkBase(BlockPos column) {
-        return IntStream.rangeClosed(-SEARCH_BELOW, SEARCH_ABOVE)
-                .mapToObj(column::above)
-                .filter(pos -> level.getBlockState(pos).is(BlockTags.LOGS)
-                        && level.getBlockState(pos.below()).is(BlockTags.DIRT))
-                .findFirst();
+        return WorldScan.lowestInColumn(column, pos -> level.getBlockState(pos).is(BlockTags.LOGS)
+                && level.getBlockState(pos.below()).is(BlockTags.DIRT));
     }
 
     private Optional<Tree> naturalTree(BlockPos base) {
@@ -112,7 +105,7 @@ public final class LevelForest implements Forest {
             return Optional.empty();
         }
         var positions = logs.stream().map(SettlementScanner::position).toList();
-        return Optional.of(new Tree(SettlementScanner.position(base), positions, itemId(level.getBlockState(base))));
+        return Optional.of(new Tree(SettlementScanner.position(base), positions, itemId(level.getBlockState(base).getBlock())));
     }
 
     private List<BlockPos> connectedLogs(BlockPos base) {
@@ -147,16 +140,7 @@ public final class LevelForest implements Forest {
         return false;
     }
 
-    private static ResourceId itemId(BlockState state) {
-        var item = BuiltInRegistries.ITEM.getKey(state.getBlock().asItem());
-        return ResourceId.of(item.getNamespace(), item.getPath());
-    }
-
     private static ResourceId wood(String path) {
         return ResourceId.of(ResourceId.DEFAULT_NAMESPACE, path);
-    }
-
-    private static BlockPos toBlockPos(Position position) {
-        return new BlockPos(position.x(), position.y(), position.z());
     }
 }

@@ -2,15 +2,19 @@ package com.devscafe.citymustgrow.common.work;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.app.VillageDeliveries;
+import com.devscafe.citymustgrow.core.economy.Recipe;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
-import com.devscafe.citymustgrow.core.work.WoodcutterTask;
+import com.devscafe.citymustgrow.core.work.CropHarvesting;
+import com.devscafe.citymustgrow.core.work.GatheringTask;
+import com.devscafe.citymustgrow.core.work.TreeFelling;
+import com.devscafe.citymustgrow.core.work.WorkSource;
+import com.devscafe.citymustgrow.core.work.WorkerAssignment;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
@@ -21,42 +25,59 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Turns the abstract workforce into villagers doing real work, for villages whose center is
- * being ticked (near a player). Unemployed adult villagers around the center are picked as
- * woodcutters, closest to the center first (UUID breaks ties), as many as the workforce says. Everything a task brings home goes
- * through {@link VillageDeliveries}, so the daily abstract production only tops up the rest.
+ * being ticked (near a player). Unemployed adult villagers around the center are given the jobs
+ * of {@link #TRADES}, closest to the center first, as many as the workforce says; workers keep
+ * their job while it is still wanted ({@link WorkerAssignment}). Everything a task brings home
+ * goes through {@link VillageDeliveries}, so the daily abstract production only tops up the rest.
  *
  * <p>Tasks are transient: when a village unloads or a worker is no longer needed, its task is
  * stopped and whatever it carries is handed in.
  */
 public final class PhysicalWork {
 
+    public static final ResourceId FARMER = ResourceId.of(ResourceId.DEFAULT_NAMESPACE, "farmer");
     public static final ResourceId WOODCUTTER = ResourceId.of("citymustgrow", "woodcutter");
     /** Villagers this far from the center belong to the village. */
     public static final int VILLAGE_RADIUS = 48;
 
+    /** How each physical job is done: where it works, its tunables and how goods are processed. */
+    private record Trade(WorkSource source, GatheringTask.Settings settings, List<Recipe> recipes) {
+    }
+
+    private record Assignment(ResourceId job, GatheringTask task) {
+    }
+
     private final ServerLevel level;
     private final VillageRepository villages;
-    private final LevelForest forest;
-    private final Map<UUID, WoodcutterTask> tasks = new HashMap<>();
+    /** Jobs in staffing priority order: food first. */
+    private final Map<ResourceId, Trade> trades = new LinkedHashMap<>();
+    private final Map<UUID, Assignment> assignments = new HashMap<>();
 
     public PhysicalWork(ServerLevel level, VillageRepository villages) {
         this.level = level;
         this.villages = villages;
-        this.forest = new LevelForest(level);
+        trades.put(FARMER, new Trade(new CropHarvesting(new LevelFields(level)), GatheringTask.Settings.forCrops(),
+                List.of(Recipe.BREAD)));
+        trades.put(WOODCUTTER, new Trade(new TreeFelling(new LevelForest(level)), GatheringTask.Settings.forTrees(),
+                List.of()));
     }
 
     /** Scheduler job: refresh worker assignments and advance every task one step. */
     public void step() {
-        Set<UUID> assigned = new HashSet<>();
+        var staffed = new HashMap<UUID, Assignment>();
         villages.all().stream()
                 .filter(this::isActive)
-                .forEach(village -> assign(village, assigned));
-        stopTasksNotIn(assigned);
-        tasks.values().forEach(WoodcutterTask::step);
+                .forEach(village -> staff(village, staffed));
+        assignments.entrySet().stream()
+                .filter(entry -> staffed.get(entry.getKey()) != entry.getValue())
+                .forEach(entry -> entry.getValue().task().stop());
+        assignments.clear();
+        assignments.putAll(staffed);
+        assignments.values().forEach(assignment -> assignment.task().step());
     }
 
     public int activeWorkers() {
-        return tasks.size();
+        return assignments.size();
     }
 
     private boolean isActive(Village village) {
@@ -64,26 +85,35 @@ public final class PhysicalWork {
         return level.isPositionEntityTicking(new BlockPos(center.x(), center.y(), center.z()));
     }
 
-    private void assign(Village village, Set<UUID> assigned) {
-        int wanted = village.workforce().workers(WOODCUTTER);
-        unemployedAround(village).stream()
-                .filter(villager -> !assigned.contains(villager.getUUID()))
-                .limit(wanted)
-                .forEach(villager -> {
-                    assigned.add(villager.getUUID());
-                    tasks.computeIfAbsent(villager.getUUID(), id -> newTask(village, villager));
-                });
+    private void staff(Village village, Map<UUID, Assignment> staffed) {
+        var candidates = unemployedAround(village).stream()
+                .filter(villager -> !staffed.containsKey(villager.getUUID()))
+                .collect(Collectors.toMap(Villager::getUUID, villager -> villager, (a, b) -> a, LinkedHashMap::new));
+        var wanted = new LinkedHashMap<ResourceId, Integer>();
+        trades.keySet().forEach(job -> wanted.put(job, village.workforce().workers(job)));
+        var current = assignments.entrySet().stream()
+                .filter(entry -> candidates.containsKey(entry.getKey()))
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().job()));
+
+        WorkerAssignment.assign(wanted, current, List.copyOf(candidates.keySet()))
+                .forEach((id, job) -> staffed.put(id, keepOrStart(village, candidates.get(id), job)));
     }
 
-    private WoodcutterTask newTask(Village village, Villager villager) {
-        return new WoodcutterTask(forest, new VillagerBody(villager), village.site().center(),
-                VillageDeliveries.forJob(village, WOODCUTTER, villages), WoodcutterTask.Settings.defaults());
+    private Assignment keepOrStart(Village village, Villager villager, ResourceId job) {
+        var existing = assignments.get(villager.getUUID());
+        if (existing != null && existing.job().equals(job)) {
+            return existing;
+        }
+        var trade = trades.get(job);
+        var task = new GatheringTask(trade.source(), new VillagerBody(villager), village.site().center(),
+                VillageDeliveries.forJob(village, job, villages, trade.recipes()), trade.settings());
+        return new Assignment(job, task);
     }
 
     private List<Villager> unemployedAround(Village village) {
         var center = village.site().center();
-        var box = new AABB(new BlockPos(center.x(), center.y(), center.z())).inflate(VILLAGE_RADIUS);
         var centerPos = new BlockPos(center.x(), center.y(), center.z());
+        var box = new AABB(centerPos).inflate(VILLAGE_RADIUS);
         return level.getEntitiesOfClass(Villager.class, box, PhysicalWork::isUnemployedAdult).stream()
                 .sorted(Comparator.comparingDouble((Villager villager) -> villager.blockPosition().distSqr(centerPos))
                         .thenComparing(Villager::getUUID))
@@ -93,10 +123,5 @@ public final class PhysicalWork {
     private static boolean isUnemployedAdult(Villager villager) {
         return villager.isAlive() && !villager.isBaby()
                 && villager.getVillagerData().profession().is(VillagerProfession.NONE);
-    }
-
-    private void stopTasksNotIn(Set<UUID> assigned) {
-        var gone = tasks.keySet().stream().filter(id -> !assigned.contains(id)).collect(Collectors.toSet());
-        gone.forEach(id -> tasks.remove(id).stop());
     }
 }

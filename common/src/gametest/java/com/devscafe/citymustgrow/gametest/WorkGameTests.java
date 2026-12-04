@@ -13,15 +13,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 
 /**
- * Villagers really fell natural trees, replant them, and the logs reach the village economy.
+ * Villagers really work: a farmer harvests ripe crops (and only ripe ones) and replants them, a
+ * woodcutter fells natural trees (never player builds) and replants them; wheat reaches the
+ * village as bread and logs as logs.
  *
  * <p>A single scenario on purpose: woodcutters search 32 blocks around and test batches run side
  * by side, so separate work tests would lend each other villagers and trees. The test village and
@@ -36,16 +41,25 @@ final class WorkGameTests {
     private static final BlockPos TREE = new BlockPos(12, 1, 6);
     private static final int TRUNK_HEIGHT = 4;
     private static final ResourceId OAK_LOG = ResourceId.parse("oak_log");
+    private static final ResourceId BREAD = ResourceId.parse("bread");
+    private static final ResourceId WHEAT = ResourceId.parse("wheat");
+    /** Three ripe wheat (one bread), two ripe carrots and one young wheat plant. */
+    private static final List<BlockPos> RIPE_WHEAT = List.of(new BlockPos(1, 1, 6), new BlockPos(2, 1, 6), new BlockPos(3, 1, 6));
+    private static final List<BlockPos> RIPE_CARROTS = List.of(new BlockPos(2, 1, 7), new BlockPos(3, 1, 7));
+    private static final BlockPos YOUNG_WHEAT = new BlockPos(1, 1, 7);
+    private static final int YOUNG_AGE = 3;
 
     private WorkGameTests() {
     }
 
-    static void woodcutterFellsNaturalTreesButNeverPlayerBuilds(GameTestHelper helper) {
+    static void villagersWorkFieldsAndForestButNeverPlayerBuilds(GameTestHelper helper) {
         buildGround(helper);
         var build = plantTree(helper, BUILD, true);
         var tree = plantTree(helper, TREE, false);
-        var village = foundWoodcuttingVillage(helper, "Bosque Teste");
-        var woodcutter = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        plantField(helper);
+        var village = foundWorkingVillage(helper, "Bosque Teste");
+        var farmer = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var woodcutter = helper.spawn(EntityType.VILLAGER, CENTER.south());
 
         helper.succeedWhen(() -> {
             build.forEach(log -> helper.assertBlockPresent(Blocks.OAK_LOG, log));
@@ -54,14 +68,34 @@ final class WorkGameTests {
             helper.assertTrue(village.stockpile().amount(OAK_LOG) == TRUNK_HEIGHT,
                     "village should have received " + TRUNK_HEIGHT + " logs, has " + village.stockpile().amount(OAK_LOG));
             helper.assertTrue(village.workLedger().delivered(PhysicalWork.WOODCUTTER) == TRUNK_HEIGHT,
-                    "delivery should be recorded in the work ledger");
-            removeAfterTest(helper, village, woodcutter);
+                    "woodcutting should be recorded in the work ledger");
+
+            // Replanted crops may already have grown a stage by random ticks: "no longer ripe" it is.
+            Stream.concat(RIPE_WHEAT.stream(), RIPE_CARROTS.stream()).forEach(crop -> helper.assertBlockProperty(
+                    crop, CropBlock.AGE, age -> age < CropBlock.MAX_AGE, Component.literal("ripe crop not harvested")));
+            helper.assertBlockProperty(YOUNG_WHEAT, CropBlock.AGE, age -> age >= YOUNG_AGE,
+                    Component.literal("young crop must not be harvested"));
+            helper.assertTrue(village.stockpile().amount(BREAD) == 1 && village.stockpile().amount(WHEAT) == 0,
+                    "three wheat should have become one bread, stock is " + village.stockpile().snapshot());
+            helper.assertTrue(village.workLedger().delivered(PhysicalWork.FARMER) >= 1,
+                    "farming should be recorded in the work ledger");
+            removeAfterTest(helper, village, farmer, woodcutter);
         });
     }
 
-    private static void removeAfterTest(GameTestHelper helper, Village village, Villager villager) {
+    private static void removeAfterTest(GameTestHelper helper, Village village, Villager... villagers) {
         villages(helper).remove(village.id());
-        villager.discard();
+        List.of(villagers).forEach(Villager::discard);
+    }
+
+    private static void plantField(GameTestHelper helper) {
+        var ripeWheat = ((CropBlock) Blocks.WHEAT).getStateForAge(((CropBlock) Blocks.WHEAT).getMaxAge());
+        var ripeCarrots = ((CropBlock) Blocks.CARROTS).getStateForAge(((CropBlock) Blocks.CARROTS).getMaxAge());
+        Stream.of(RIPE_WHEAT.stream(), RIPE_CARROTS.stream(), Stream.of(YOUNG_WHEAT)).flatMap(crops -> crops)
+                .forEach(crop -> helper.setBlock(crop.below(), Blocks.FARMLAND));
+        RIPE_WHEAT.forEach(crop -> helper.setBlock(crop, ripeWheat));
+        RIPE_CARROTS.forEach(crop -> helper.setBlock(crop, ripeCarrots));
+        helper.setBlock(YOUNG_WHEAT, ((CropBlock) Blocks.WHEAT).getStateForAge(YOUNG_AGE));
     }
 
     /**
@@ -86,14 +120,14 @@ final class WorkGameTests {
         return trunk;
     }
 
-    private static Village foundWoodcuttingVillage(GameTestHelper helper, String name) {
+    private static Village foundWorkingVillage(GameTestHelper helper, String name) {
         var level = helper.getLevel();
         var center = SettlementScanner.position(helper.absolutePos(CENTER));
         var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(center, Landscape.FOREST),
                 name, level.getSeed(), level.getGameTime());
-        village.growPopulation(1);
-        village.updateHomes(1);
-        village.workforce().assign(Map.of(PhysicalWork.WOODCUTTER, 1));
+        village.growPopulation(2);
+        village.updateHomes(2);
+        village.workforce().assign(Map.of(PhysicalWork.FARMER, 1, PhysicalWork.WOODCUTTER, 1));
         villages(helper).save(village);
         return village;
     }
