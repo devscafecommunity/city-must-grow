@@ -39,6 +39,9 @@
     "minecraft:barrel": {
       "#minecraft:logs": 1.75
     },
+    "minecraft:bell": {
+      "minecraft:cobblestone": 8.0
+    },
     "minecraft:birch_button": {
       "#minecraft:logs": 0.25
     },
@@ -77,6 +80,9 @@
     },
     "minecraft:blast_furnace": {
       "minecraft:cobblestone": 8.0
+    },
+    "minecraft:cauldron": {
+      "minecraft:cobblestone": 6.0
     },
     "minecraft:cherry_button": {
       "#minecraft:logs": 0.25
@@ -327,6 +333,9 @@
     "minecraft:pale_oak_wood": {
       "#minecraft:logs": 1.0
     },
+    "minecraft:smithing_table": {
+      "#minecraft:logs": 2.0
+    },
     "minecraft:smoker": {
       "minecraft:cobblestone": 8.0
     },
@@ -392,6 +401,9 @@
     },
     "minecraft:stone_stairs": {
       "minecraft:cobblestone": 1.5
+    },
+    "minecraft:stonecutter": {
+      "minecraft:cobblestone": 4.0
     },
     "minecraft:stripped_acacia_log": {
       "#minecraft:logs": 1.0

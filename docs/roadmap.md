@@ -46,8 +46,15 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       reescrita com arrays). Decisão real com `LevelTerrain` (e2e NeoForge, terreno natural):
       2–8 ms, 1 vez por dia por vila ativa, e no máximo uma vila decide por verificação. O custo
       dominante é ler o terreno, que tem de ficar na thread do servidor
-- [ ] Armazém e poço como tipos de edifício (falta um template vanilla pequeno adequado)
-- [ ] Planeamento incremental (ler o terreno ao longo de vários ticks) se muitas vilas ativas o pedirem
+- [x] Armazém e poço como tipos de edifício: `citymustgrow:storehouse` (prioridade 3, uma vez por
+      vila) e `citymustgrow:well` (prioridade 2), reaproveitando templates vanilla fora do catálogo
+      de casas (masons/tool_smith/tannery/fisher_cottage para o armazém; fountain/meeting_point para
+      o poço, alguns com um 2º sino — inofensivo, qualquer sino da vila já toca o alarme na Fase 3).
+      Desert e snowy não têm meeting_point pequeno o suficiente (todos ultrapassam 9 blocos de lado):
+      usam o `default` (fonte de plains) tal como o formato já previa
+- [x] Planeamento incremental: **decisão por medição, fica síncrono por agora** (mesma conclusão do
+      item acima). Com uma vila a decidir por verificação e 2–8 ms já medidos, não há sinal de que
+      seja preciso; revisitar via R2.15 se o profiler um dia mostrar o contrário
 
 ## Fase 3 — Defesa
 - [x] Mapa de ameaças por vila e alerta por vizinhança: quem vê um hostil avisa quem está perto,

@@ -13,6 +13,8 @@ import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
@@ -47,6 +49,12 @@ final class GrowthGameTests {
     /** More villagers than any neighbouring test has beds: the village always lacks free beds. */
     private static final int CROWD = 50;
     private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
+    private static final ResourceId FARM = ResourceId.parse("citymustgrow:farm");
+    private static final ResourceId STOREHOUSE = ResourceId.parse("citymustgrow:storehouse");
+    private static final ResourceId WELL = ResourceId.parse("citymustgrow:well");
+    /** Lots far outside the test area, only to satisfy a building-count condition: never built. */
+    private static final Position ELSEWHERE_1 = new Position(10_000, 1, 10_000);
+    private static final Position ELSEWHERE_2 = new Position(10_100, 1, 10_100);
     private static final MaterialKey LOGS = MaterialKey.parse("#minecraft:logs");
     private static final MaterialKey COBBLESTONE = MaterialKey.parse("minecraft:cobblestone");
     /** Raw materials (logs + cobblestone) any shipped house must cost, whatever its style. */
@@ -84,6 +92,70 @@ final class GrowthGameTests {
             growth.countHomes(village);
             helper.assertTrue(village.homes() > before, "the new bed should count: homes " + before + " -> "
                     + village.homes());
+            villages(helper).remove(village.id());
+            builder.discard();
+        });
+    }
+
+    static void aSettledVillageBuildsAStorehouseOnceFedAndHoused(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundVillage(helper, Landscape.PLAINS, "Armazem Teste");
+        village.growPopulation(4);
+        placeBed(helper, new BlockPos(4, 1, 4));
+        placeBed(helper, new BlockPos(7, 1, 4));
+        placeBed(helper, new BlockPos(4, 1, 7));
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 200);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 200);
+        village.stockpile().deposit(ResourceId.parse("coal"), 20);
+        village.stockpile().deposit(ResourceId.parse("bread"), 40);
+        village.plan().add(new Lot(FARM, ELSEWHERE_1, 1, 1)); // already has a farm: no farm need
+        var growth = growth(helper);
+        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+
+        // Bed POIs are registered a tick after the blocks; count homes once they have settled.
+        helper.runAfterDelay(2, () -> {
+            growth.countHomes(village);
+            var attempts = growth.decide(village);
+            boolean builtStorehouse = !attempts.isEmpty() && attempts.getFirst().building().equals(STOREHOUSE)
+                    && attempts.getFirst().outcome() == Outcome.STARTED;
+            helper.assertTrue(builtStorehouse, "a storehouse should start, got " + attempts);
+        });
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(village.construction().isEmpty(), "the storehouse should finish");
+            villages(helper).remove(village.id());
+            builder.discard();
+        });
+    }
+
+    /** With a storehouse already built, a bigger village's next unmet need is the well. */
+    static void aPopulousVillageBuildsAWellOnceStorehouseIsSecure(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundVillage(helper, Landscape.PLAINS, "Poco Teste");
+        village.growPopulation(6);
+        placeBed(helper, new BlockPos(4, 1, 4));
+        placeBed(helper, new BlockPos(7, 1, 4));
+        placeBed(helper, new BlockPos(4, 1, 7));
+        placeBed(helper, new BlockPos(7, 1, 7));
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 200);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 200);
+        village.stockpile().deposit(ResourceId.parse("coal"), 20);
+        village.stockpile().deposit(ResourceId.parse("bread"), 60);
+        village.plan().add(new Lot(FARM, ELSEWHERE_1, 1, 1));
+        village.plan().add(new Lot(STOREHOUSE, ELSEWHERE_2, 1, 1));
+        var growth = growth(helper);
+        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+
+        helper.runAfterDelay(2, () -> {
+            growth.countHomes(village);
+            var attempts = growth.decide(village);
+            boolean builtWell = !attempts.isEmpty() && attempts.getFirst().building().equals(WELL)
+                    && attempts.getFirst().outcome() == Outcome.STARTED;
+            helper.assertTrue(builtWell, "a well should start, got " + attempts);
+        });
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(village.construction().isEmpty(), "the well should finish");
             villages(helper).remove(village.id());
             builder.discard();
         });

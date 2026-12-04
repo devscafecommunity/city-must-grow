@@ -51,6 +51,9 @@
     "minecraft:ice": {
       "minecraft:cobblestone": 0.25
     },
+    "minecraft:light_blue_glazed_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
     "minecraft:light_blue_terracotta": {
       "minecraft:cobblestone": 1.0
     },

@@ -1,0 +1,18 @@
+{
+  "priority": 2,
+  "when": "population >= 6 and buildings.citymustgrow:well < 1",
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/town_centers/plains_fountain_01"
+    ],
+    "savanna": [
+      "minecraft:village/savanna/town_centers/savanna_meeting_point_4"
+    ],
+    "taiga": [
+      "minecraft:village/taiga/town_centers/taiga_meeting_point_2"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/town_centers/plains_fountain_01"
+  ]
+}
