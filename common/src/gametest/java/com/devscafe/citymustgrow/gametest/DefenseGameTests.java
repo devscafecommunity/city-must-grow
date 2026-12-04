@@ -32,6 +32,11 @@ import net.minecraft.world.level.block.Blocks;
  * detection test (no new village within 96 blocks of another) nor pull other tests' villagers
  * to their rally points.
  *
+ * <p>Tests of one batch stand side by side, 53 blocks apart, and every villager or golem belongs to
+ * the nearest active village center. So each scenario keeps its center and its villagers well
+ * inside its own ground; the one that cannot ({@link #guardsAnswerAVillagersWarning}, whose center
+ * sits at the west edge) runs alone, in {@code citymustgrow:defense_solo} (same noon and weather).
+ *
  * <p>Hostiles are husks (they do not burn in daylight; the test server runs on normal difficulty)
  * and are kept still with NoAI, so the geometry of each scenario holds.
  */
@@ -56,6 +61,10 @@ final class DefenseGameTests {
      * husk 10 blocks past the last one: the golems are 42 blocks from it, far beyond vanilla golem
      * sight (16), so only the villagers' warning, passed from one to the next, can send them in
      * time. One golem kills the husk, the other never leaves the center.
+     *
+     * <p>Runs in its own batch ({@code citymustgrow:defense_solo}): with the center at the west edge,
+     * this village is the nearest one to the east half of the test next to it and would take over
+     * that test's villagers (and hear of its hostiles).
      */
     static void guardsAnswerAVillagersWarning(GameTestHelper helper) {
         buildFloor(helper);
@@ -152,8 +161,9 @@ final class DefenseGameTests {
         buildFloor(helper);
         var village = foundVillage(helper, "Creeper Teste");
         var guard = helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 2));
-        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(20, 0, 0));
-        var creeper = helper.spawn(EntityType.CREEPER, CENTER.offset(20, 0, 4));
+        // 12 blocks out, not at the edge: nearer its own center than any neighbouring test's.
+        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(12, 0, 0));
+        var creeper = helper.spawn(EntityType.CREEPER, CENTER.offset(12, 0, 4));
         creeper.setNoAi(true);
         creeper.setPersistenceRequired();
 
