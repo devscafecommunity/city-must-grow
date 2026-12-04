@@ -153,7 +153,9 @@ public final class GuardTactics {
 
     /** Under alarm a third of the guards (at least one); otherwise one, unless it is the only guard. */
     private static int reserveSize(int guards, boolean alarm) {
-        return alarm ? Math.max(1, guards / RESERVE_SHARE_UNDER_ALARM) : Math.min(1, guards - 1);
+        // Never more than there are: a village whose last guard just fell has no reserve at all.
+        int wanted = alarm ? Math.max(1, guards / RESERVE_SHARE_UNDER_ALARM) : Math.min(1, guards - 1);
+        return Math.clamp(wanted, 0, guards);
     }
 
     /** The reserve already holds its points: the next guard at one of them is worth less there. */

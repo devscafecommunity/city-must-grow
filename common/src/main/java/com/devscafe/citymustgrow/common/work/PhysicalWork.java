@@ -29,6 +29,7 @@ import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.phys.AABB;
@@ -156,8 +157,14 @@ public final class PhysicalWork {
                 .toList();
     }
 
+    /**
+     * Adults with no profession that are not on their way to one: a villager whose brain found a free
+     * workstation (a lectern, a cartography table...) is left to vanilla, or work would keep it busy
+     * forever and it would never take the job (first playtest: no librarians, no cartographers).
+     */
     private static boolean isUnemployedAdult(Villager villager) {
         return villager.isAlive() && !villager.isBaby()
-                && villager.getVillagerData().profession().is(VillagerProfession.NONE);
+                && villager.getVillagerData().profession().is(VillagerProfession.NONE)
+                && !villager.getBrain().hasMemoryValue(MemoryModuleType.POTENTIAL_JOB_SITE);
     }
 }

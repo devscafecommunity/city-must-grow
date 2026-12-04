@@ -267,7 +267,33 @@ final class DefenseGameTests {
         });
     }
 
-    /** An actor of the guard persona at {@code relative}, on the village's roster as if it had hired it. */
+    /**
+     * The crash of the first playtest: a village's only guard (an iron golem) dies while the village
+     * still knows of a threat. The defense must go on with no guard at all, and the server with it.
+     */
+    static void aVillageOutlivesItsLastGuard(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Ultimo Guarda Teste");
+        var golem = helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 2));
+        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(6, 0, 0));
+        villager.setNoAi(true);
+        var husk = helper.spawn(EntityType.HUSK, CENTER.offset(12, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        husk.setInvulnerable(true);
+
+        helper.startSequence()
+                .thenIdle(40) // the threat is reported to the golem and remembered
+                .thenExecute(() -> golem.kill(helper.getLevel()))
+                .thenIdle(60) // several defense steps with a known threat and no guard left
+                .thenExecute(() -> {
+                    helper.assertTrue(helper.getLevel().getServer().isRunning(), "the server must keep running");
+                    cleanUp(helper, village, List.of(villager, husk));
+                })
+                .thenSucceed();
+    }
+
+        /** An actor of the guard persona at {@code relative}, on the village's roster as if it had hired it. */
     private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
         helper.assertTrue(executeAt(helper, helper.absolutePos(relative),
                 "citymustgrow debug actor " + GuardRecruitment.GUARD_PERSONA) == 1, "debug actor should spawn a guard");

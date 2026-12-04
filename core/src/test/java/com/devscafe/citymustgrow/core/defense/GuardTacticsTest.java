@@ -195,6 +195,17 @@ class GuardTacticsTest {
     }
 
     @Test
+    void a_village_whose_last_guard_fell_plans_nothing_and_does_not_fail() {
+        // The crash of the first playtest: an iron golem (the only guard) died with a threat still known.
+        var threats = List.of(threat(100, 10, 0));
+
+        assertThat(new GuardTactics(SETTINGS).plan(situation(List.of(), List.of(at(1, 5, 0)), false), threats, false,
+                new Squad())).isEmpty();
+        assertThat(new GuardTactics(SETTINGS).plan(situation(List.of(), List.of(at(1, 5, 0)), true), threats, true,
+                new Squad())).isEmpty();
+    }
+
+    @Test
     void a_melee_unsafe_threat_is_never_intercepted() {
         var guard = at(50, 1, 0);
         var creeper = threat(100, 10, 0);
