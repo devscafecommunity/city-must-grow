@@ -3,7 +3,5 @@
   "entity.citymustgrow.actor": "Ator",
   "citymustgrow.persona.guard": "Guarda",
   "citymustgrow.persona.builder": "Construtor",
-  "citymustgrow.persona.settler": "Colono",
-  "citymustgrow.actor.of_village": "%s de %s",
-  "citymustgrow.persona.merchant": "Mercador"
+  "citymustgrow.persona.settler": "Colono"
 }
