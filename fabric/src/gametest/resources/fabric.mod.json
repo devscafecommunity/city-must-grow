@@ -7,10 +7,14 @@
     "entrypoints": {
         "main": [
             "com.devscafe.citymustgrow.fabric.gametest.CityMustGrowFabricGameTests"
+        ],
+        "fabric-client-gametest": [
+            "com.devscafe.citymustgrow.fabric.gametest.CityMustGrowClientGameTest"
         ]
     },
     "depends": {
         "citymustgrow": "*",
-        "fabric-gametest-api-v1": "*"
+        "fabric-gametest-api-v1": "*",
+        "fabric-client-gametest-api-v1": "*"
     }
 }

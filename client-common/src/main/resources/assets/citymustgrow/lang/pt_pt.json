@@ -1,3 +1,7 @@
 {
-  "citymustgrow.connection.missing_client": "Este servidor usa o City Must Grow (protocolo v%s). Instala a mesma versão do mod para entrar."
+  "citymustgrow.connection.missing_client": "Este servidor usa o City Must Grow (protocolo v%s). Instala a mesma versão do mod para entrar.",
+  "entity.citymustgrow.actor": "Ator",
+  "citymustgrow.persona.guard": "Guarda",
+  "citymustgrow.persona.builder": "Construtor",
+  "citymustgrow.persona.settler": "Colono"
 }
