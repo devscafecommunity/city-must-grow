@@ -3,6 +3,5 @@
   "entity.citymustgrow.actor": "Actor",
   "citymustgrow.persona.guard": "Guard",
   "citymustgrow.persona.builder": "Builder",
-  "citymustgrow.persona.settler": "Settler",
-  "citymustgrow.actor.of_village": "%s of %s"
+  "citymustgrow.persona.settler": "Settler"
 }

@@ -55,8 +55,6 @@ public final class Actor extends PathfinderMob implements ActorView {
     private Optional<ResourceId> persona = Optional.empty();
     private boolean combatant;
     private Optional<ParticleOptions> ambientParticle = Optional.empty();
-    /** Game time until which the actor follows orders instead of strolling (transient). */
-    private long ordersUntil = Long.MIN_VALUE;
 
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
@@ -99,27 +97,6 @@ public final class Actor extends PathfinderMob implements ActorView {
         return actor;
     }
 
-    /**
-     * Shown as "<persona> of <village>" (R3.26), for actors a village hired. Kept by vanilla as the
-     * custom name; a later {@link #applyPersona} resets it to the persona's name alone.
-     */
-    public void serve(String villageName, Persona persona) {
-        setCustomName(Component.translatable("citymustgrow.actor.of_village", Component.translatable(persona.nameKey()),
-                villageName));
-    }
-
-    /**
-     * The defense gave this actor an order (move, hold, fight): it stops strolling on its own until
-     * {@code until}, so the order is not undone between two defense steps (R3.31).
-     */
-    public void followOrdersUntil(long until) {
-        ordersUntil = Math.max(ordersUntil, until);
-    }
-
-    public boolean underOrders() {
-        return level().getGameTime() <= ordersUntil;
-    }
-
     public Optional<ResourceId> persona() {
         return persona;
     }
@@ -143,18 +120,7 @@ public final class Actor extends PathfinderMob implements ActorView {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, true));
-        // Strolls only off duty: under orders the defense decides where it walks.
-        goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.6) {
-            @Override
-            public boolean canUse() {
-                return !underOrders() && super.canUse();
-            }
-
-            @Override
-            public boolean canContinueToUse() {
-                return !underOrders() && super.canContinueToUse();
-            }
-        });
+        goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.6));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         // Only combatants pick fights; the others keep out of them, even when hit.
