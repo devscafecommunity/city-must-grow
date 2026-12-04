@@ -1,0 +1,22 @@
+// Client-only presentation: rendering, screens, HUD overlays. Compiled against vanilla
+// Minecraft only (client classes included), never against a loader API. Never touches game
+// state directly: reacts to what the server sends over `protocol`.
+plugins {
+    id 'cmg-bundled'
+    id 'cmg-testing'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
+    addModdingDependenciesTo(sourceSets.test)
+}
+
+dependencies {
+    api project(':core')
+    api project(':protocol')
+}

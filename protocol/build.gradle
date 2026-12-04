@@ -1,0 +1,21 @@
+// Versioned client<->server messages. Compiled against vanilla Minecraft only (NeoForm +
+// official Mojang mappings), never against a loader API: the same payload and codec work
+// identically on Fabric and NeoForge.
+plugins {
+    id 'cmg-bundled'
+    id 'cmg-testing'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
+    addModdingDependenciesTo(sourceSets.test)
+}
+
+dependencies {
+    api project(':core')
+}
