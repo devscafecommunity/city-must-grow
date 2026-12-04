@@ -95,4 +95,18 @@ class SimulationServiceTest {
         assertThat(saved).containsExactly(village.id());
         assertThat(village.simulatedUntil()).isEqualTo(2 * DAY);
     }
+
+    @Test
+    void the_world_is_synced_into_a_village_right_before_it_is_simulated() {
+        var order = new ArrayList<String>();
+        var village = add(1, "A");
+        var sim = new VillageSimulator(List.of((v, day) -> order.add("simulate " + v.name())), 100);
+        var withSync = new SimulationService(repository, clock, () -> sim, v -> order.add("sync " + v.name()));
+        clock.advance(DAY);
+
+        withSync.advanceNext();
+
+        assertThat(order).containsExactly("sync A", "simulate A");
+        assertThat(village.simulatedUntil()).isEqualTo(DAY);
+    }
 }

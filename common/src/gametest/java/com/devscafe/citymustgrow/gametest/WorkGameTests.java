@@ -5,6 +5,7 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -65,8 +66,10 @@ final class WorkGameTests {
             build.forEach(log -> helper.assertBlockPresent(Blocks.OAK_LOG, log));
             tree.forEach(log -> helper.assertBlockNotPresent(Blocks.OAK_LOG, log));
             helper.assertBlockPresent(Blocks.OAK_SAPLING, TREE);
-            helper.assertTrue(village.stockpile().amount(OAK_LOG) == TRUNK_HEIGHT,
-                    "village should have received " + TRUNK_HEIGHT + " logs, has " + village.stockpile().amount(OAK_LOG));
+            // The village may already have spent two logs on its warehouse chest.
+            long logs = village.stockpile().amount(OAK_LOG)
+                    + village.storehouse().map(chest -> (long) StorehouseKeeper.CHEST_COST_LOGS).orElse(0L);
+            helper.assertTrue(logs == TRUNK_HEIGHT, "village should have received " + TRUNK_HEIGHT + " logs, has " + logs);
             helper.assertTrue(village.workLedger().delivered(PhysicalWork.WOODCUTTER) == TRUNK_HEIGHT,
                     "woodcutting should be recorded in the work ledger");
 

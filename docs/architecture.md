@@ -32,17 +32,18 @@ ser um único jar por loader. As únicas dependências em runtime são os própr
 
 ```
 core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta)
-core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, VillageSnapshot
+core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, VillageSnapshot
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
               RuleSystem → WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
-core.port     Portas: VillageRepository, GameClock (fakes + contract tests em testFixtures)
+core.port     Portas: VillageRepository, GameClock, StorehouseWorld (fakes + contract tests em testFixtures)
 core.economy  Economy, JobDefinition, Diet, WorkforcePlanner, Recipe (dados + matemática pura)
 core.rules    Linguagem de regras (RuleParser), Rule/RuleBook, VillageMetrics, ações
 core.naming   VillageNamer (vocabulários por paisagem, determinístico)
 core.work     Trabalho físico como máquinas de estados puras: GatheringTask (genérica) sobre uma
               WorkSource (TreeFelling/Forest, CropHarvesting/Fields) e WorkerBody;
               WorkerAssignment (quem faz o quê). Testado com um mundo falso em memória
-core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector, VillageDeliveries
+core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector, VillageDeliveries,
+              StorehouseKeeper
 ```
 
 Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work) ← app` (verificado por ArchUnit). Aleatoriedade só via
@@ -55,6 +56,7 @@ Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work)
 common.persistence  VillagesSavedData (SavedData + VillageRepository), VillageCodecs
 common.server       ServerRuntime + DimensionRuntime (um por dimensão), SimulationSettings
 common.world        SettlementScanner (POIs vanilla), LandscapeClassifier (tags de bioma)
+common.storehouse   LevelStorehouse (StorehouseWorld: baús vanilla)
 common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields),
                     VillagerBody (WorkerBody), WorldScan
 common.command      /citymustgrow debug
@@ -110,6 +112,22 @@ com a carga cheia ou quando não há mais nada.
 - Tarefas são transitórias: se a vila descarrega ou o trabalhador deixa de ser preciso, o que ele
   leva é entregue na hora. O `WorkLedger` é persistido (formato 5 do SavedData).
 - Novo ofício = uma `WorkSource` no core + um adaptador + uma linha na tabela de `PhysicalWork`.
+
+## Armazém (baú da vila)
+
+O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
+
+- Construção: sem baú, a vila constrói um a 2–3 blocos do centro quando tem 2 troncos de sobra
+  (um baú vanilla custa 8 tábuas) e um jogador está perto. Respeita `mob_griefing`.
+- A cada segundo (`StorehouseKeeper`), e sempre imediatamente antes de a vila ser simulada:
+  diferença entre o que o baú mostrava e o que tem agora → levantamentos saem do stock,
+  doações entram; depois o baú é reescrito com os maiores stocks que couberem.
+- Só pilhas simples (sem componentes) são da vila; itens com nome, encantamentos ou desgaste
+  pertencem a quem os pôs e nunca são lidos nem reescritos.
+- Baú aberto por um jogador ou chunk descarregado: nada muda. Baú partido ou desaparecido: o que
+  mostrava saiu da vila (foi largado no mundo), sem duplicação. A sincronização antes de simular
+  evita que um jogador tire pão que a vila já comeu nesse dia.
+- Persistido no SavedData, formato 6 (posição + último conteúdo mostrado).
 
 ## Camadas de execução
 

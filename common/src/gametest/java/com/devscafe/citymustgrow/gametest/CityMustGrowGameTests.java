@@ -31,7 +31,8 @@ public final class CityMustGrowGameTests {
             new Entry("villages_are_stored_per_dimension", DetectionGameTests::villagesAreStoredPerDimension),
             new Entry("shipped_content_is_loaded", RuntimeGameTests::shippedContentIsLoaded),
             new Entry("villagers_work_fields_and_forest_but_never_player_builds",
-                    WorkGameTests::villagersWorkFieldsAndForestButNeverPlayerBuilds));
+                    WorkGameTests::villagersWorkFieldsAndForestButNeverPlayerBuilds),
+            new Entry("storehouse_mirrors_the_stock", StorehouseGameTests::storehouseMirrorsTheStock));
 
     private CityMustGrowGameTests() {
     }
