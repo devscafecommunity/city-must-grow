@@ -1,4 +1,5 @@
 {
+  "shelter": true,
   "priority": 10,
   "when": "free_homes < 2",
   "templates": {

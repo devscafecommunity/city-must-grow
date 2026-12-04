@@ -17,11 +17,15 @@ import java.util.UUID;
  *                    explode)
  * @param watchtowers positions that see far and need no relay: a hostile near one warns the
  *                    whole village at once
+ * @param shelters    built houses (and other sturdy buildings) villagers can hide in, besides the
+ *                    rally point: several refuges in a big village
  * @param raid        whether a raid is going on at the village
+ * @param night       whether it is night: calm guards then split between rounds and rest
  * @param now         game time
  */
 public record Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
-                        Set<UUID> meleeUnsafe, List<Position> watchtowers, boolean raid, long now) {
+                        Set<UUID> meleeUnsafe, List<Position> watchtowers, List<Position> shelters, boolean raid,
+                        boolean night, long now) {
 
     public Situation {
         civilians = List.copyOf(civilians);
@@ -29,17 +33,24 @@ public record Situation(Position rally, List<Actor> civilians, List<Actor> guard
         hostiles = List.copyOf(hostiles);
         meleeUnsafe = Set.copyOf(meleeUnsafe);
         watchtowers = List.copyOf(watchtowers);
+        shelters = List.copyOf(shelters);
+    }
+
+    /** No shelters, by day. */
+    public Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
+                     Set<UUID> meleeUnsafe, List<Position> watchtowers, boolean raid, long now) {
+        this(rally, civilians, guards, hostiles, meleeUnsafe, watchtowers, List.of(), raid, false, now);
     }
 
     /** No watchtowers. */
     public Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
                      Set<UUID> meleeUnsafe, boolean raid, long now) {
-        this(rally, civilians, guards, hostiles, meleeUnsafe, List.of(), raid, now);
+        this(rally, civilians, guards, hostiles, meleeUnsafe, List.of(), List.of(), raid, false, now);
     }
 
     /** No hostile among {@code hostiles} is unsafe to melee, no watchtowers. */
     public Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles, boolean raid,
                      long now) {
-        this(rally, civilians, guards, hostiles, Set.of(), List.of(), raid, now);
+        this(rally, civilians, guards, hostiles, Set.of(), List.of(), List.of(), raid, false, now);
     }
 }

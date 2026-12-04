@@ -56,6 +56,7 @@ final class DefenseGameTests {
     /** Villagers count as gathered this close to the center. */
     private static final double GATHERED = 4.5;
     private static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
+    private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
 
     private DefenseGameTests() {
     }
@@ -187,6 +188,75 @@ final class DefenseGameTests {
             helper.assertTrue(guards.stream().anyMatch(guard -> isNear(helper, guard, WEST_CENTER, RALLY_REACH)),
                     "one actor must stay with the villagers at the center");
             cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
+        });
+    }
+
+    /**
+     * A villager in danger runs to the nearest safe refuge: a built house of the village (a shelter
+     * lot), not the far-away center. The husk stands next to the villager, away from the house.
+     */
+    static void aVillagerTakesRefugeInTheNearestHouse(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Abrigo Teste");
+        var houseOrigin = new BlockPos(36, 0, 16);
+        village.plan().add(new Lot(HOUSE, SettlementScanner.position(helper.absolutePos(houseOrigin)), 7, 7));
+        villages(helper).save(village);
+        var houseCenter = houseOrigin.offset(3, 1, 3);
+        var villager = helper.spawn(EntityType.VILLAGER, new BlockPos(38, 1, 28));
+        var husk = helper.spawn(EntityType.HUSK, new BlockPos(38, 1, 33));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(isNear(helper, villager, houseCenter, GATHERED), "the villager should hide in the house");
+            cleanUp(helper, village, List.of(villager, husk));
+        });
+    }
+
+    /**
+     * On a calm night two hired guards take turns: one walks the round (around the center, there is
+     * no house), the other rests at the center. Runs in {@code citymustgrow:night}.
+     */
+    static void guardsWalkTheNightRoundAndRestInTurns(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Ronda Teste");
+        var guards = List.of(hireActorGuard(helper, village, CENTER.offset(0, 0, -2)),
+                hireActorGuard(helper, village, CENTER.offset(0, 0, 2)));
+
+        // Checked every tick, not at one: a hostile spawning in the dark may interrupt the round a while.
+        helper.succeedWhen(() -> {
+            helper.assertTrue(guards.stream().anyMatch(guard -> !isNear(helper, guard, CENTER, 10)),
+                    "one guard should be out on the night round");
+            helper.assertTrue(guards.stream().anyMatch(guard -> isNear(helper, guard, CENTER, RALLY_REACH)),
+                    "the other guard should rest at the center");
+            cleanUp(helper, village, List.copyOf(guards));
+        });
+    }
+
+    /**
+     * A village with no guard of its own sounds its alarm; the calm village 40 blocks east, with two
+     * hired guards, lends one, which comes to hold the village in trouble, and keeps the other.
+     * Both centers sit at the edges, so it runs alone ({@code citymustgrow:defense_solo_reinforce}).
+     */
+    static void aNeighbourLendsAGuardToAVillageInTrouble(GameTestHelper helper) {
+        buildFloor(helper);
+        var needy = foundVillage(helper, "Aflita Teste", WEST_CENTER);
+        var lenderCenter = WEST_CENTER.offset(40, 0, 0);
+        var lender = foundVillage(helper, "Vizinha Teste", lenderCenter);
+        var guards = List.of(hireActorGuard(helper, lender, lenderCenter.offset(0, 0, -2)),
+                hireActorGuard(helper, lender, lenderCenter.offset(0, 0, 2)));
+        helper.runAfterDelay(1, () -> helper.assertTrue(
+                executeAt(helper, helper.absolutePos(WEST_CENTER), "citymustgrow debug alarm") == 1,
+                "debug alarm should sound the needy village's alarm"));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(guards.stream().anyMatch(guard -> isNear(helper, guard, WEST_CENTER, RALLY_REACH)),
+                    "a lent guard should hold the village in trouble");
+            // The one kept patrols freely at home by day: it just must not have come too.
+            helper.assertTrue(guards.stream().filter(guard -> isNear(helper, guard, WEST_CENTER, 20)).count() == 1,
+                    "the neighbour lends one guard and keeps the other");
+            villages(helper).remove(lender.id());
+            cleanUp(helper, needy, List.copyOf(guards));
         });
     }
 

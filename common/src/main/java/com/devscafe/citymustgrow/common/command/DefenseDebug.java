@@ -54,10 +54,11 @@ public final class DefenseDebug {
         var defense = view.dimension().defense();
         return defense.report(view.village().id())
                 .map(report -> {
-                    reply(context, "%s: alarm=%s squad=%s hired=%d\nthreats: %s\nguards: %s\nvillagers: %s".formatted(
+                    reply(context, ("%s: alarm=%s squad=%s hired=%d borrowed=%d shelters=%d\nthreats: %s\nguards: %s"
+                            + "\nvillagers: %s").formatted(
                             view.village().name(), report.alarm() ? "on" : "off",
                             report.squad().name().toLowerCase(Locale.ROOT),
-                            defense.hiredGuards(view.village().id()).size(),
+                            defense.hiredGuards(view.village().id()).size(), report.borrowed().size(), report.shelters(),
                             report.threats().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]")),
                             report.guards().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]")),
                             report.civilians().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]"))));
@@ -68,7 +69,7 @@ public final class DefenseDebug {
 
     private static int alarm(CommandContext<CommandSourceStack> context, VillageDefenseView view) {
         view.dimension().defense().soundAlarm(view.village());
-        return reply(context, view.village().name() + " sounds the alarm: villagers gather at the center");
+        return reply(context, view.village().name() + " sounds the alarm: villagers take refuge, guards hold");
     }
 
     private record VillageDefenseView(DimensionRuntime dimension, Village village) {
@@ -95,7 +96,9 @@ public final class DefenseDebug {
             case GuardOrder.Intercept intercept -> "intercepts " + short8(intercept.threat()) + " @ " + describe(intercept.at());
             case GuardOrder.Muster muster -> "musters @ " + describe(muster.point());
             case GuardOrder.Escort escort -> "escorts " + short8(escort.civilian());
-            case GuardOrder.HoldRally hold -> "holds the rally point";
+            case GuardOrder.HoldRally hold -> "holds " + describe(hold.rally());
+            case GuardOrder.Round round -> "on night round to " + describe(round.waypoint());
+            case GuardOrder.Rest rest -> "rests @ " + describe(rest.at());
             case GuardOrder.Patrol patrol -> "patrols";
         };
     }
@@ -103,7 +106,7 @@ public final class DefenseDebug {
     private static String describe(CivilianOrder order) {
         var villager = short8(order.civilian()) + " ";
         return villager + switch (order) {
-            case CivilianOrder.Shelter shelter -> "shelters";
+            case CivilianOrder.Shelter shelter -> "shelters @ " + describe(shelter.rally());
             case CivilianOrder.FleeFrom flee -> "flees from " + describe(flee.danger());
         };
     }

@@ -4,14 +4,18 @@ import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.actor.Persona;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.content.WorldContent;
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.defense.Actor;
 import com.devscafe.citymustgrow.core.defense.CivilianOrder;
 import com.devscafe.citymustgrow.core.defense.GuardOrder;
+import com.devscafe.citymustgrow.core.defense.Reinforcements;
 import com.devscafe.citymustgrow.core.defense.Squad;
 import com.devscafe.citymustgrow.core.defense.Threat;
 import com.devscafe.citymustgrow.core.defense.VillageDefense;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -49,7 +53,7 @@ public final class LevelDefense {
 
     /** The last decision for one village, for debug commands and tests. */
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
-                         List<CivilianOrder> civilians) {
+                         List<CivilianOrder> civilians, List<UUID> borrowed, int shelters) {
     }
 
     private final ServerLevel level;
@@ -61,6 +65,8 @@ public final class LevelDefense {
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
+    /** This step's loans: lent guard → village it helps. */
+    private Map<UUID, VillageId> loans = Map.of();
 
     public LevelDefense(ServerLevel level, VillageRepository villages, Supplier<WorldContent> content,
                         Personas personas) {
@@ -69,19 +75,56 @@ public final class LevelDefense {
         this.content = content;
         this.personas = personas;
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
-        this.scan = new DefenseScan(level, rosters);
+        this.scan = new DefenseScan(level, rosters, content);
     }
 
     /** Scheduler job. */
     public void step() {
         long now = level.getGameTime();
         var busy = new HashSet<UUID>();
-        var watches = scan.watch(villages.all());
+        var watches = reinforce(scan.watch(villages.all()), now);
         watches.forEach(watch -> defend(watch, now, busy));
         var active = watches.stream().map(watch -> watch.village().id()).toList();
         defenses.keySet().retainAll(active);
         reports.keySet().retainAll(active);
         offDuty = busy;
+    }
+
+    /**
+     * Neighbours lend hired guards to villages in trouble ({@link Reinforcements}, recomputed every
+     * step): a lent guard leaves its village's watch for the one it helps, where it takes that
+     * village's orders; when the trouble is over it is back in its own watch and walks home.
+     */
+    private List<VillageWatch> reinforce(List<VillageWatch> watches, long now) {
+        var posts = watches.stream().map(watch -> {
+            var defense = defense(watch.village().id());
+            var hired = Set.copyOf(rosters.hired(watch.village().id()));
+            var lendable = watch.guards().stream()
+                    .filter(guard -> hired.contains(guard.getUUID()))
+                    .map(guard -> new Actor(guard.getUUID(), SettlementScanner.position(guard.blockPosition())))
+                    .toList();
+            return new Reinforcements.Post(watch.village().id(), SettlementScanner.position(watch.center()), lendable,
+                    watch.guards().size(), defense.threats().size(),
+                    defense.alarmed(now) || watch.raid() || watch.bellRinging());
+        }).toList();
+        var loans = Reinforcements.plan(posts, content.get().defense().reinforceRadius());
+        this.loans = loans;
+        if (loans.isEmpty()) {
+            return watches;
+        }
+        var lentGuards = new HashMap<UUID, PathfinderMob>();
+        watches.forEach(watch -> watch.guards().stream().filter(guard -> loans.containsKey(guard.getUUID()))
+                .forEach(guard -> lentGuards.put(guard.getUUID(), guard)));
+        return watches.stream().map(watch -> {
+            var guards = new ArrayList<PathfinderMob>(watch.guards().stream()
+                    .filter(guard -> !loans.containsKey(guard.getUUID())).toList());
+            loans.forEach((guard, helped) -> {
+                if (helped.equals(watch.village().id())) {
+                    guards.add(lentGuards.get(guard));
+                }
+            });
+            return watch.withGuards(guards);
+        }).toList();
     }
 
     /** Whether the villager is following a defense order (fleeing, sheltering) right now. */
@@ -96,6 +139,12 @@ public final class LevelDefense {
 
     public Optional<Report> report(VillageId village) {
         return Optional.ofNullable(reports.get(village));
+    }
+
+    /** Guards neighbours lent to the village this step. */
+    public List<UUID> borrowedBy(VillageId village) {
+        return loans.entrySet().stream().filter(loan -> loan.getValue().equals(village)).map(Map.Entry::getKey)
+                .sorted().toList();
     }
 
     public List<UUID> hiredGuards(VillageId village) {
@@ -114,7 +163,7 @@ public final class LevelDefense {
         orders.civilians().forEach(order -> CivilianCommands.carryOut(order, civilians.get(order.civilian())));
         orders.civilians().forEach(order -> busy.add(order.civilian()));
         reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
-                orders.guards(), orders.civilians()));
+                orders.guards(), orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size()));
         recruit(watch, now);
     }
 

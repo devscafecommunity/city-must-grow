@@ -40,6 +40,8 @@ final class GuardCommands {
             case GuardOrder.Muster muster -> muster(golem, muster.point());
             case GuardOrder.Escort escort -> walkTo(golem, escort.at(), WALK);
             case GuardOrder.HoldRally hold -> holdRally(golem, hold.rally());
+            case GuardOrder.Round round -> walkTo(golem, round.waypoint(), WALK);
+            case GuardOrder.Rest rest -> walkTo(golem, rest.at(), WALK);
             case GuardOrder.Patrol patrol -> {
                 // Vanilla life: strolling around the village, defending what it sees.
             }

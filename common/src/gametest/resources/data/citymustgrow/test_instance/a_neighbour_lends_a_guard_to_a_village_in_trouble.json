@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_neighbour_lends_a_guard_to_a_village_in_trouble",
+  "environment": "citymustgrow:defense_solo_reinforce",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 800
+}

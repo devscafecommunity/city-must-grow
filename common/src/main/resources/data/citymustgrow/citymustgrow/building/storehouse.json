@@ -1,4 +1,5 @@
 {
+  "shelter": true,
   "priority": 3,
   "when": "population >= 4 and buildings.citymustgrow:storehouse < 1",
   "templates": {

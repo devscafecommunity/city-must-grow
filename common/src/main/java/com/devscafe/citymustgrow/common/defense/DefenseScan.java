@@ -1,5 +1,8 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.common.content.WorldContent;
+import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -10,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -50,10 +54,12 @@ final class DefenseScan {
 
     private final ServerLevel level;
     private final DefenseSavedData rosters;
+    private final Supplier<WorldContent> content;
 
-    DefenseScan(ServerLevel level, DefenseSavedData rosters) {
+    DefenseScan(ServerLevel level, DefenseSavedData rosters, Supplier<WorldContent> content) {
         this.level = level;
         this.rosters = rosters;
+        this.content = content;
     }
 
     List<VillageWatch> watch(Collection<Village> villages) {
@@ -84,7 +90,25 @@ final class DefenseScan {
                 .toList();
         return new VillageWatch(village, center, VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS), guards,
                 VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES), raid != null && raid.isActive(),
-                bellRinging(center), watchtowers);
+                bellRinging(center), watchtowers, shelters(village), level.isDarkOutside());
+    }
+
+    /**
+     * Where villagers can hide: the middle of every built lot of a shelter type (houses, the
+     * storehouse), one block above its ground. The lot still under construction does not count.
+     */
+    private List<Position> shelters(Village village) {
+        var shelterTypes = content.get().buildings().stream()
+                .filter(BuildingType::shelter)
+                .map(BuildingType::id)
+                .collect(Collectors.toSet());
+        var building = village.construction().map(Construction::lot);
+        return village.plan().lots().stream()
+                .filter(lot -> shelterTypes.contains(lot.building()))
+                .filter(lot -> building.map(underway -> !underway.equals(lot)).orElse(true))
+                .map(lot -> new Position(lot.origin().x() + lot.width() / 2, lot.origin().y() + 1,
+                        lot.origin().z() + lot.depth() / 2))
+                .toList();
     }
 
     /** Whether any of the village's bells (vanilla meeting points) is ringing. */
