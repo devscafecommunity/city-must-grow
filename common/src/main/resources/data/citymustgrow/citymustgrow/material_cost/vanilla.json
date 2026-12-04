@@ -1,0 +1,454 @@
+{
+  "costs": {
+    "minecraft:acacia_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:acacia_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:acacia_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:acacia_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:acacia_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:acacia_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:acacia_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:acacia_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:acacia_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:acacia_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:acacia_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:acacia_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:barrel": {
+      "#minecraft:logs": 1.75
+    },
+    "minecraft:birch_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:birch_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:birch_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:birch_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:birch_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:birch_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:birch_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:birch_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:birch_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:birch_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:birch_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:birch_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:blast_furnace": {
+      "minecraft:cobblestone": 8.0
+    },
+    "minecraft:cherry_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:cherry_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:cherry_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:cherry_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:cherry_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:cherry_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:cherry_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:cherry_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:cherry_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:cherry_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:cherry_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:cherry_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:chest": {
+      "#minecraft:logs": 2.0
+    },
+    "minecraft:cobblestone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:cobblestone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:cobblestone_stairs": {
+      "minecraft:cobblestone": 1.5
+    },
+    "minecraft:cobblestone_wall": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:crafting_table": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:dark_oak_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:dark_oak_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:dark_oak_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:dark_oak_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:dark_oak_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:dark_oak_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:dark_oak_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:dark_oak_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:dark_oak_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:dark_oak_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:dark_oak_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:dark_oak_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:furnace": {
+      "minecraft:cobblestone": 8.0
+    },
+    "minecraft:jungle_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:jungle_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:jungle_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:jungle_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:jungle_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:jungle_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:jungle_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:jungle_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:jungle_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:jungle_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:jungle_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:jungle_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:ladder": {
+      "#minecraft:logs": 0.15
+    },
+    "minecraft:lantern": {
+      "minecraft:coal": 0.25
+    },
+    "minecraft:mangrove_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:mangrove_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:mangrove_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:mangrove_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:mangrove_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:mangrove_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:mangrove_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:mangrove_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:mangrove_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:mangrove_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:mangrove_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:mangrove_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:mossy_cobblestone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:mossy_stone_bricks": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:oak_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:oak_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:oak_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:oak_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:oak_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:oak_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:oak_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:oak_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:oak_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:oak_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:oak_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:oak_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:pale_oak_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:pale_oak_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:pale_oak_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:pale_oak_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:pale_oak_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:pale_oak_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:pale_oak_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:pale_oak_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:pale_oak_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:pale_oak_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:pale_oak_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:pale_oak_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:smoker": {
+      "minecraft:cobblestone": 8.0
+    },
+    "minecraft:smooth_stone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:smooth_stone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:spruce_button": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:spruce_door": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:spruce_fence": {
+      "#minecraft:logs": 0.42
+    },
+    "minecraft:spruce_fence_gate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:spruce_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:spruce_planks": {
+      "#minecraft:logs": 0.25
+    },
+    "minecraft:spruce_pressure_plate": {
+      "#minecraft:logs": 0.5
+    },
+    "minecraft:spruce_sign": {
+      "#minecraft:logs": 0.55
+    },
+    "minecraft:spruce_slab": {
+      "#minecraft:logs": 0.125
+    },
+    "minecraft:spruce_stairs": {
+      "#minecraft:logs": 0.375
+    },
+    "minecraft:spruce_trapdoor": {
+      "#minecraft:logs": 0.75
+    },
+    "minecraft:spruce_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:stone_brick_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:stone_brick_stairs": {
+      "minecraft:cobblestone": 1.5
+    },
+    "minecraft:stone_brick_wall": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:stone_bricks": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:stone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:stone_stairs": {
+      "minecraft:cobblestone": 1.5
+    },
+    "minecraft:stripped_acacia_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_acacia_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_birch_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_birch_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_cherry_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_cherry_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_dark_oak_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_dark_oak_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_jungle_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_jungle_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_mangrove_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_mangrove_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_oak_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_oak_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_pale_oak_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_pale_oak_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_spruce_log": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:stripped_spruce_wood": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:torch": {
+      "minecraft:coal": 0.25
+    }
+  }
+}

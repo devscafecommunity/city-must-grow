@@ -1,7 +1,10 @@
 package com.devscafe.citymustgrow.common.work;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.building.LevelConstruction;
+import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.core.app.VillageDeliveries;
+import com.devscafe.citymustgrow.core.building.BuilderTask;
 import com.devscafe.citymustgrow.core.economy.Recipe;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -11,12 +14,17 @@ import com.devscafe.citymustgrow.core.work.Quarrying;
 import com.devscafe.citymustgrow.core.work.TreeFelling;
 import com.devscafe.citymustgrow.core.work.WorkSource;
 import com.devscafe.citymustgrow.core.work.WorkerAssignment;
+import com.devscafe.citymustgrow.core.work.WorkerTask;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -25,44 +33,53 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Turns the abstract workforce into villagers doing real work, for villages whose center is
- * being ticked (near a player). Unemployed adult villagers around the center are given the jobs
- * of {@link #TRADES}, closest to the center first, as many as the workforce says; workers keep
- * their job while it is still wanted ({@link WorkerAssignment}). Everything a task brings home
- * goes through {@link VillageDeliveries}, so the daily abstract production only tops up the rest.
+ * Turns villages' needs into villagers doing real work, for villages whose center is being ticked
+ * (near a player). Unemployed adult villagers around the center are given the jobs of the trade
+ * table, in its order, as many as each trade wants; workers keep their job while it is still
+ * wanted ({@link WorkerAssignment}). Gathered goods go through {@link VillageDeliveries}, so the
+ * daily abstract production only tops up the rest; builders work on the village's construction.
  *
  * <p>Tasks are transient: when a village unloads or a worker is no longer needed, its task is
  * stopped and whatever it carries is handed in.
  */
 public final class PhysicalWork {
 
+    public static final ResourceId BUILDER = ResourceId.of("citymustgrow", "builder");
     public static final ResourceId FARMER = ResourceId.of(ResourceId.DEFAULT_NAMESPACE, "farmer");
     public static final ResourceId WOODCUTTER = ResourceId.of("citymustgrow", "woodcutter");
     public static final ResourceId MINER = ResourceId.of("citymustgrow", "miner");
     /** Villagers this far from the center belong to the village. */
     public static final int VILLAGE_RADIUS = 48;
 
-    /** How each physical job is done: where it works, its tunables and how goods are processed. */
-    private record Trade(WorkSource source, GatheringTask.Settings settings, List<Recipe> recipes) {
+    /** A job: how many workers a village wants for it and how one of them starts working. */
+    private record Trade(ToIntFunction<Village> wanted, BiFunction<Village, Villager, Optional<WorkerTask>> start) {
     }
 
-    private record Assignment(ResourceId job, GatheringTask task) {
+    private record Assignment(ResourceId job, WorkerTask task) {
     }
 
     private final ServerLevel level;
     private final VillageRepository villages;
-    /** Jobs in staffing priority order: food first. */
+    private final TemplateBlueprints blueprints;
+    private final LevelConstruction construction;
+    private final Consumer<Village> onBuilt;
+    /** Jobs in staffing priority order: building first, then food. */
     private final Map<ResourceId, Trade> trades = new LinkedHashMap<>();
     private final Map<UUID, Assignment> assignments = new HashMap<>();
 
-    public PhysicalWork(ServerLevel level, VillageRepository villages) {
+    public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
+                        Consumer<Village> onBuilt) {
         this.level = level;
         this.villages = villages;
-        trades.put(FARMER, new Trade(new CropHarvesting(new LevelFields(level)), GatheringTask.Settings.forCrops(),
+        this.blueprints = blueprints;
+        this.construction = new LevelConstruction(level, blueprints);
+        this.onBuilt = onBuilt;
+        trades.put(BUILDER, new Trade(village -> village.construction().isPresent() ? 1 : 0, this::startBuilding));
+        trades.put(FARMER, gathering(FARMER, new CropHarvesting(new LevelFields(level)), GatheringTask.Settings.forCrops(),
                 List.of(Recipe.BREAD)));
-        trades.put(WOODCUTTER, new Trade(new TreeFelling(new LevelForest(level)), GatheringTask.Settings.forTrees(),
-                List.of()));
-        trades.put(MINER, new Trade(new Quarrying(new LevelRock(level)), GatheringTask.Settings.forRock(), List.of()));
+        trades.put(WOODCUTTER, gathering(WOODCUTTER, new TreeFelling(new LevelForest(level)),
+                GatheringTask.Settings.forTrees(), List.of()));
+        trades.put(MINER, gathering(MINER, new Quarrying(new LevelRock(level)), GatheringTask.Settings.forRock(), List.of()));
     }
 
     /** Scheduler job: refresh worker assignments and advance every task one step. */
@@ -83,6 +100,18 @@ public final class PhysicalWork {
         return assignments.size();
     }
 
+    private Trade gathering(ResourceId job, WorkSource source, GatheringTask.Settings settings, List<Recipe> recipes) {
+        return new Trade(village -> village.workforce().workers(job), (village, villager) -> Optional.of(
+                new GatheringTask(source, new VillagerBody(villager), village.site().center(),
+                        VillageDeliveries.forJob(village, job, villages, recipes), settings)));
+    }
+
+    private Optional<WorkerTask> startBuilding(Village village, Villager villager) {
+        return village.construction().flatMap(site -> blueprints.find(site.blueprint())
+                .map(loaded -> new BuilderTask(site, loaded.blueprint(), construction, new VillagerBody(villager),
+                        () -> villages.save(village), () -> onBuilt.accept(village))));
+    }
+
     private boolean isActive(Village village) {
         var center = village.site().center();
         return level.isPositionEntityTicking(new BlockPos(center.x(), center.y(), center.z()));
@@ -93,24 +122,23 @@ public final class PhysicalWork {
                 .filter(villager -> !staffed.containsKey(villager.getUUID()))
                 .collect(Collectors.toMap(Villager::getUUID, villager -> villager, (a, b) -> a, LinkedHashMap::new));
         var wanted = new LinkedHashMap<ResourceId, Integer>();
-        trades.keySet().forEach(job -> wanted.put(job, village.workforce().workers(job)));
+        trades.forEach((job, trade) -> wanted.put(job, trade.wanted().applyAsInt(village)));
         var current = assignments.entrySet().stream()
                 .filter(entry -> candidates.containsKey(entry.getKey()))
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().job()));
 
         WorkerAssignment.assign(wanted, current, List.copyOf(candidates.keySet()))
-                .forEach((id, job) -> staffed.put(id, keepOrStart(village, candidates.get(id), job)));
+                .forEach((id, job) -> keepOrStart(village, candidates.get(id), job)
+                        .ifPresent(assignment -> staffed.put(id, assignment)));
     }
 
-    private Assignment keepOrStart(Village village, Villager villager, ResourceId job) {
+    /** The worker's current task if it is still doing this job, otherwise a fresh one. */
+    private Optional<Assignment> keepOrStart(Village village, Villager villager, ResourceId job) {
         var existing = assignments.get(villager.getUUID());
-        if (existing != null && existing.job().equals(job)) {
-            return existing;
+        if (existing != null && existing.job().equals(job) && !existing.task().finished()) {
+            return Optional.of(existing);
         }
-        var trade = trades.get(job);
-        var task = new GatheringTask(trade.source(), new VillagerBody(villager), village.site().center(),
-                VillageDeliveries.forJob(village, job, villages, trade.recipes()), trade.settings());
-        return new Assignment(job, task);
+        return trades.get(job).start().apply(village, villager).map(task -> new Assignment(job, task));
     }
 
     private List<Villager> unemployedAround(Village village) {

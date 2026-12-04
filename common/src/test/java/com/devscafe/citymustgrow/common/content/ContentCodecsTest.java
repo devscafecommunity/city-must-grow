@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.content;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
@@ -71,9 +72,27 @@ class ContentCodecsTest {
         var problems = new ArrayList<String>();
 
         var content = ContentLoader.assemble(Map.of(), Map.of(),
-                Map.of(Identifier.fromNamespaceAndPath("pack", "moody"), bad), 2, problems::add);
+                Map.of(Identifier.fromNamespaceAndPath("pack", "moody"), bad), Map.of(), 2, problems::add);
 
         assertThat(content.rules().rules()).isEmpty();
         assertThat(problems).singleElement().asString().contains("pack:moody").contains("mood");
+    }
+
+    @Test
+    void material_costs_take_item_and_tag_keys_and_later_files_override_earlier_ones() {
+        var base = ContentCodecs.MATERIAL_COST.parse(JsonOps.INSTANCE, json("""
+                {"costs": {"minecraft:oak_planks": {"#minecraft:logs": 0.25}, "minecraft:cobblestone": {"minecraft:cobblestone": 1}}}
+                """)).getOrThrow();
+        var override = ContentCodecs.MATERIAL_COST.parse(JsonOps.INSTANCE, json("""
+                {"costs": {"minecraft:cobblestone": {"minecraft:cobblestone": 2}}}
+                """)).getOrThrow();
+
+        var content = ContentLoader.assemble(Map.of(), Map.of(), Map.of(),
+                Map.of(Identifier.fromNamespaceAndPath("a", "base"), base, Identifier.fromNamespaceAndPath("b", "override"), override),
+                2, problem -> { });
+
+        var costs = content.materials().costOf(Map.of(ResourceId.parse("oak_planks"), 8L, ResourceId.parse("cobblestone"), 3L));
+        assertThat(costs).containsEntry(MaterialKey.parse("#minecraft:logs"), 2L)
+                .containsEntry(MaterialKey.parse("minecraft:cobblestone"), 6L);
     }
 }

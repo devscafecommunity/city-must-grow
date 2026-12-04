@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.persistence;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Policies;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -74,6 +75,13 @@ public final class VillageCodecs {
             ExtraCodecs.POSITIVE_INT.fieldOf("depth").forGetter(Lot::depth)
     ).apply(instance, Lot::new));
 
+    public static final Codec<Construction.State> CONSTRUCTION = RecordCodecBuilder.create(instance -> instance.group(
+            LOT.fieldOf("lot").forGetter(Construction.State::lot),
+            RESOURCE_ID.fieldOf("blueprint").forGetter(Construction.State::blueprint),
+            Codec.intRange(0, 3).fieldOf("rotation").forGetter(Construction.State::rotation),
+            ExtraCodecs.NON_NEGATIVE_INT.fieldOf("steps_done").forGetter(Construction.State::stepsDone)
+    ).apply(instance, Construction.State::new));
+
     public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
@@ -89,6 +97,7 @@ public final class VillageCodecs {
                     .forGetter(VillageSnapshot::workDelivered),
             STOREHOUSE.optionalFieldOf("storehouse").forGetter(VillageSnapshot::storehouse),
             LOT.listOf().optionalFieldOf("lots", List.of()).forGetter(VillageSnapshot::lots),
+            CONSTRUCTION.optionalFieldOf("construction").forGetter(VillageSnapshot::construction),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));

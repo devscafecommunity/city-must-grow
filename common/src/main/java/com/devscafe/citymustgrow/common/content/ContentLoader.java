@@ -3,10 +3,13 @@ package com.devscafe.citymustgrow.common.content;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.FoodSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.JobSpec;
+import com.devscafe.citymustgrow.common.content.ContentCodecs.MaterialCostSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.RuleSpec;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
+import com.devscafe.citymustgrow.core.economy.MaterialCosts;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.rules.Rule;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
@@ -29,6 +32,7 @@ public final class ContentLoader {
     public static final FileToIdConverter JOBS = FileToIdConverter.json("citymustgrow/job");
     public static final FileToIdConverter FOODS = FileToIdConverter.json("citymustgrow/food");
     public static final FileToIdConverter RULES = FileToIdConverter.json("citymustgrow/rule");
+    public static final FileToIdConverter MATERIAL_COSTS = FileToIdConverter.json("citymustgrow/material_cost");
 
     private ContentLoader() {
     }
@@ -41,11 +45,13 @@ public final class ContentLoader {
         var jobs = scan(resources, JOBS, ContentCodecs.JOB);
         var foods = scan(resources, FOODS, ContentCodecs.FOOD);
         var rules = scan(resources, RULES, ContentCodecs.RULE);
-        return assemble(jobs, foods, rules, nutritionPerVillager, problems);
+        var materials = scan(resources, MATERIAL_COSTS, ContentCodecs.MATERIAL_COST);
+        return assemble(jobs, foods, rules, materials, nutritionPerVillager, problems);
     }
 
     static WorldContent assemble(Map<Identifier, JobSpec> jobs, Map<Identifier, FoodSpec> foods,
-                                 Map<Identifier, RuleSpec> rules, int nutritionPerVillager, Consumer<String> problems) {
+                                 Map<Identifier, RuleSpec> rules, Map<Identifier, MaterialCostSpec> materials,
+                                 int nutritionPerVillager, Consumer<String> problems) {
         var definitions = sorted(jobs).entrySet().stream()
                 .map(entry -> new JobDefinition(entry.getKey(), entry.getValue().weight(), yields(entry.getValue())))
                 .toList();
@@ -55,7 +61,15 @@ public final class ContentLoader {
                 .map(entry -> new Rule(entry.getKey(), entry.getValue().when(), entry.getValue().actions(),
                         entry.getValue().priority(), entry.getValue().cooldown()))
                 .toList(), VillageMetrics::isKnown, problems);
-        return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book);
+        return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
+                materialCosts(materials));
+    }
+
+    /** All cost files merged in id order: a later file overrides an item's cost from an earlier one. */
+    private static MaterialCosts materialCosts(Map<Identifier, MaterialCostSpec> files) {
+        var costs = new TreeMap<ResourceId, Map<MaterialKey, Double>>();
+        sorted(files).values().forEach(file -> costs.putAll(file.costs()));
+        return new MaterialCosts(costs);
     }
 
     private static List<Yield> yields(JobSpec job) {

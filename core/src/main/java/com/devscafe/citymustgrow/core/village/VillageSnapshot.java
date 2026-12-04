@@ -22,6 +22,7 @@ public record VillageSnapshot(
         NavigableMap<ResourceId, Long> workDelivered,
         Optional<Storehouse.State> storehouse,
         List<Lot> lots,
+        Optional<Construction.State> construction,
         long randomState,
         long simulatedUntil) {
 }

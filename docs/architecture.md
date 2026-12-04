@@ -36,18 +36,20 @@ core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, 
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
               RuleSystem → WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
 core.port     Portas: VillageRepository, GameClock, StorehouseWorld (fakes + contract tests em testFixtures)
-core.economy  Economy, JobDefinition, Diet, WorkforcePlanner, Recipe (dados + matemática pura)
+core.economy  Economy, JobDefinition, Diet, WorkforcePlanner, Recipe, MaterialCosts/MaterialKey,
+              Payment (dados + matemática pura)
 core.rules    Linguagem de regras (RuleParser), Rule/RuleBook, VillageMetrics, ações
 core.naming   VillageNamer (vocabulários por paisagem, determinístico)
 core.work     Trabalho físico como máquinas de estados puras: GatheringTask (genérica) sobre uma
               WorkSource (TreeFelling/Forest, CropHarvesting/Fields, Quarrying/Rock) e WorkerBody;
               WorkerAssignment (quem faz o quê). Testado com um mundo falso em memória
 core.planning Planeamento urbano puro: LotPlanner sobre a porta Terrain
+core.building Blueprint/Placement, BuildOrder, Orientation, BuilderTask sobre a porta ConstructionWorld
 core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector, VillageDeliveries,
-              StorehouseKeeper, LotPlanning
+              StorehouseKeeper, LotPlanning, ConstructionService
 ```
 
-Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work, planning) ← app` (verificado por ArchUnit). Aleatoriedade só via
+Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work, planning) ← building ← app` (verificado por ArchUnit). Aleatoriedade só via
 `SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
 `currentTimeMillis` e `java.time` são proibidos no core.
 
@@ -59,6 +61,7 @@ common.server       ServerRuntime + DimensionRuntime (um por dimensão), Simulat
 common.world        SettlementScanner (POIs vanilla), LandscapeClassifier (tags de bioma)
 common.storehouse   LevelStorehouse (StorehouseWorld: baús vanilla)
 common.planning     LevelTerrain (Terrain: heightmap + tags de chão natural)
+common.building     TemplateBlueprints (templates NBT → Blueprint), LevelConstruction, LevelItemGroups
 common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields), LevelRock (Rock),
                     VillagerBody (WorkerBody), WorldScan
 common.command      /citymustgrow debug
@@ -156,6 +159,29 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
 - Os lotes ficam no `VillagePlan` da vila (SavedData formato 7). Debug: `/citymustgrow debug plan
   <largura> <profundidade>` reserva e desenha o contorno com partículas; `debug lots` lista e
   desenha os lotes da vila mais próxima.
+
+## Construção
+
+- **Plantas** vêm de structure templates (`data/<ns>/structure/**.nbt`), por omissão as peças das
+  vilas vanilla (`minecraft:village/plains/houses/...`). Jigsaws viram o seu `final_state`,
+  `structure_void` é ignorado, e o primeiro jigsaw horizontal (a ligação à rua) marca a frente.
+  Dados de block entities e entidades não são copiados (baús vazios, sem villagers).
+- **Custo**: `data/<ns>/citymustgrow/material_cost/*.json`
+  (`{"costs": {"minecraft:oak_planks": {"#minecraft:logs": 0.25}}}`); chaves `#tag` aceitam
+  qualquer membro (qualquer tronco), pagos do que houver mais. Itens sem custo são grátis.
+  Ficheiros posteriores (por id) sobrepõem-se aos anteriores.
+- **Início** (`ConstructionService`): uma obra de cada vez; só se a vila pode pagar tudo e há lote;
+  paga à cabeça, reserva o lote e roda a planta para a frente ficar virada para a praça (plantas
+  oblongas só rodam 180° para caberem no lote).
+- **Obra** (`BuildOrder` + `BuilderTask`): primeiro aterra 2 camadas por baixo do lote, depois sobe
+  camada a camada, limpando (ar) antes de encher. Um bloco por passo; passos sem efeito não gastam
+  turno. O progresso vive na `Construction` (SavedData formato 8): outro construtor, ou o mesmo
+  após reinício, continua onde parou; lote descarregado espera.
+- **Segurança** (`LevelConstruction`): só substitui ar, plantas, fluidos, folhas e chão natural;
+  qualquer outra coisa no caminho fica e o passo é saltado. Sem updates de vizinhos (como a
+  colocação vanilla de estruturas). Respeita `mob_griefing`.
+- O construtor é o primeiro ofício na tabela do `PhysicalWork` (1 trabalhador enquanto houver obra).
+- Debug: `/citymustgrow debug build <template>` e `/citymustgrow debug give <item> <n>`.
 
 ## Camadas de execução
 

@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * of it (so an unreachable patch does not hide reachable work behind it), and a load that cannot
  * be carried home is delivered anyway.
  */
-public final class GatheringTask {
+public final class GatheringTask implements WorkerTask {
 
     public enum Phase { SEARCHING, WALKING, WORKING, RETURNING }
 
@@ -79,6 +79,7 @@ public final class GatheringTask {
         handlers.put(Phase.RETURNING, this::returnHome);
     }
 
+    @Override
     public void step() {
         steps++;
         var next = handlers.get(phase).get();
@@ -87,6 +88,7 @@ public final class GatheringTask {
     }
 
     /** The worker leaves the job (reassigned, unloaded): whatever it carries is handed in. */
+    @Override
     public void stop() {
         deliverCarried();
         site = null;

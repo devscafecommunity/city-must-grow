@@ -20,6 +20,7 @@ public final class Village {
     private final VillagePlan plan = new VillagePlan();
     private final SimRandom random;
     private Storehouse storehouse;
+    private Construction construction;
     private int population;
     private int homes;
     private long simulatedUntil;
@@ -60,6 +61,7 @@ public final class Village {
         village.workLedger.restore(snapshot.workDelivered());
         village.storehouse = snapshot.storehouse().map(Storehouse::restore).orElse(null);
         village.plan.restore(snapshot.lots());
+        village.construction = snapshot.construction().map(Construction::restore).orElse(null);
         return village;
     }
 
@@ -102,6 +104,22 @@ public final class Village {
     /** Where the village's buildings go. */
     public VillagePlan plan() {
         return plan;
+    }
+
+    /** The building currently going up, if any (one at a time). */
+    public Optional<Construction> construction() {
+        return Optional.ofNullable(construction);
+    }
+
+    public void startConstruction(Construction started) {
+        if (construction != null) {
+            throw new IllegalStateException(name + " is already building " + construction.blueprint());
+        }
+        construction = Objects.requireNonNull(started, "started");
+    }
+
+    public void finishConstruction() {
+        construction = null;
     }
 
     /** The village's warehouse chest in the world, once it has built one. */
@@ -158,6 +176,7 @@ public final class Village {
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
                 policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse().map(Storehouse::state), plan.lots(),
+                construction().map(Construction::state),
                 random.state(), simulatedUntil);
     }
 

@@ -64,3 +64,15 @@ Ações disponíveis:
 
 > O formato ainda é **interno** (pode mudar entre versões 0.x). Quando for público, terá
 > versionamento e compatibilidade garantidos.
+
+## Custos de material (`citymustgrow/material_cost/*.json`)
+
+```json
+{"costs": {"minecraft:oak_planks": {"#minecraft:logs": 0.25},
+           "minecraft:cobblestone_stairs": {"minecraft:cobblestone": 1.5}}}
+```
+
+O custo de uma planta é a soma dos custos dos seus blocos sólidos, arredondada para cima por
+material. `#tag` aceita qualquer item da tag. Itens sem entrada são grátis. Ficheiros com id
+maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow:vanilla`
+(madeiras, pedra, tochas).
