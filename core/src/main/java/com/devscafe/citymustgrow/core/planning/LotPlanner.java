@@ -1,14 +1,13 @@
 package com.devscafe.citymustgrow.core.planning;
 
 import com.devscafe.citymustgrow.api.ResourceId;
-import com.devscafe.citymustgrow.core.planning.Terrain.Column;
 import com.devscafe.citymustgrow.core.planning.Terrain.Surface;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillagePlan;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -43,27 +42,35 @@ public final class LotPlanner {
             .thenComparingInt(candidate -> candidate.lot().origin().z());
 
     private final Settings settings;
+    /** Lot-center offsets within the village radius, ring by ring; they depend on the settings only. */
+    private final List<int[][]> rings;
 
     public LotPlanner(Settings settings) {
         this.settings = settings;
+        this.rings = offsetsByRing(settings);
     }
 
     public Optional<Lot> plan(ResourceId building, int width, int depth, Position center, VillagePlan plan, Terrain terrain) {
-        var memo = new HashMap<Long, Column>();
-        Terrain cached = (x, z) -> memo.computeIfAbsent(key(x, z), unused -> terrain.column(x, z));
+        var ground = new Ground(terrain, center, settings.maxRadius() + Math.max(width, depth));
         var existing = plan.lots();
-        return offsetsByRing().stream()
-                .map(ring -> ring.stream()
-                        .map(offset -> candidate(building, width, depth, center, offset, existing, cached))
-                        .flatMap(Optional::stream)
-                        .min(PREFERENCE))
-                .flatMap(Optional::stream)
-                .findFirst()
-                .map(Candidate::lot);
+        var heights = new int[width * depth];
+        for (var ring : rings) {
+            Candidate best = null;
+            for (var offset : ring) {
+                var candidate = candidate(building, width, depth, center, offset, existing, ground, heights);
+                if (candidate != null && (best == null || PREFERENCE.compare(candidate, best) < 0)) {
+                    best = candidate;
+                }
+            }
+            if (best != null) {
+                return Optional.of(best.lot());
+            }
+        }
+        return Optional.empty();
     }
 
     /** Lot-center offsets within the village radius, grouped in rings two steps wide. */
-    private List<List<int[]>> offsetsByRing() {
+    private static List<int[][]> offsetsByRing(Settings settings) {
         int radius = settings.maxRadius();
         int ringWidth = 2 * settings.step();
         var offsets = IntStream.rangeClosed(-radius / settings.step(), radius / settings.step()).boxed()
@@ -74,45 +81,85 @@ public final class LotPlanner {
         var rings = new TreeMap<Integer, List<int[]>>();
         offsets.forEach(offset -> rings.computeIfAbsent((int) (Math.sqrt(distanceSquared(offset)) / ringWidth),
                 ring -> new ArrayList<>()).add(offset));
-        return List.copyOf(rings.values());
+        return rings.values().stream().map(ring -> ring.toArray(int[][]::new)).toList();
     }
 
-    private Optional<Candidate> candidate(ResourceId building, int width, int depth, Position center, int[] offset,
-                                          List<Lot> existing, Terrain terrain) {
+    /** The lot centered at {@code offset}, levelled, or null if it cannot go there. */
+    private Candidate candidate(ResourceId building, int width, int depth, Position center, int[] offset,
+                                List<Lot> existing, Ground ground, int[] heights) {
         var origin = new Position(center.x() + offset[0] - width / 2, center.y(), center.z() + offset[1] - depth / 2);
         var footprint = new Lot(building, origin, width, depth);
         long plaza = (long) settings.plazaRadius() * settings.plazaRadius();
         if (footprint.distanceSquaredTo(center) < plaza
-                || existing.stream().anyMatch(lot -> lot.overlaps(footprint, settings.pathMargin()))) {
-            return Optional.empty();
+                || existing.stream().anyMatch(lot -> lot.overlaps(footprint, settings.pathMargin()))
+                || !ground.read(origin.x(), origin.z(), width, depth, heights)) {
+            return null;
         }
-        return ground(footprint, terrain).map(heights -> {
-            int base = heights[heights.length / 2];
-            long cost = IntStream.of(heights).mapToLong(height -> Math.abs(height - base)).sum();
-            var lot = new Lot(building, new Position(origin.x(), base, origin.z()), width, depth);
-            return new Candidate(lot, cost, distanceSquared(offset));
-        });
-    }
-
-    /** Sorted ground heights of the lot, if it is all buildable and flat enough. */
-    private Optional<int[]> ground(Lot lot, Terrain terrain) {
-        var columns = IntStream.range(0, lot.width()).boxed()
-                .flatMap(dx -> IntStream.range(0, lot.depth())
-                        .mapToObj(dz -> terrain.column(lot.origin().x() + dx, lot.origin().z() + dz)))
-                .toList();
-        if (columns.stream().anyMatch(column -> column.surface() != Surface.BUILDABLE)) {
-            return Optional.empty();
+        Arrays.sort(heights);
+        if (heights[heights.length - 1] - heights[0] > settings.maxHeightSpread()) {
+            return null;
         }
-        int[] heights = columns.stream().mapToInt(Column::groundY).sorted().toArray();
-        boolean flatEnough = heights[heights.length - 1] - heights[0] <= settings.maxHeightSpread();
-        return flatEnough ? Optional.of(heights) : Optional.empty();
+        int base = heights[heights.length / 2];
+        long cost = 0;
+        for (int height : heights) {
+            cost += Math.abs(height - base);
+        }
+        return new Candidate(new Lot(building, new Position(origin.x(), base, origin.z()), width, depth), cost,
+                distanceSquared(offset));
     }
 
     private static long distanceSquared(int[] offset) {
         return (long) offset[0] * offset[0] + (long) offset[1] * offset[1];
     }
 
-    private static long key(int x, int z) {
-        return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
+    /**
+     * The terrain around the center, each column read from the world at most once and kept in flat
+     * arrays: planning looks at every column many times (once per candidate lot covering it).
+     */
+    private static final class Ground {
+
+        private static final byte UNREAD = 0;
+        private static final Surface[] SURFACES = Surface.values();
+
+        private final Terrain terrain;
+        private final int minX;
+        private final int minZ;
+        private final int size;
+        private final int[] groundY;
+        /** {@code 1 + surface ordinal}, or {@link #UNREAD}. */
+        private final byte[] surface;
+
+        Ground(Terrain terrain, Position center, int reach) {
+            this.terrain = terrain;
+            this.minX = center.x() - reach;
+            this.minZ = center.z() - reach;
+            this.size = 2 * reach + 1;
+            this.groundY = new int[size * size];
+            this.surface = new byte[size * size];
+        }
+
+        /** Fills {@code heights} with the area's ground heights; false as soon as a column is not buildable. */
+        boolean read(int x0, int z0, int width, int depth, int[] heights) {
+            int filled = 0;
+            for (int dx = 0; dx < width; dx++) {
+                for (int dz = 0; dz < depth; dz++) {
+                    int index = index(x0 + dx, z0 + dz);
+                    if (surface[index] == UNREAD) {
+                        var column = terrain.column(x0 + dx, z0 + dz);
+                        groundY[index] = column.groundY();
+                        surface[index] = (byte) (1 + column.surface().ordinal());
+                    }
+                    if (SURFACES[surface[index] - 1] != Surface.BUILDABLE) {
+                        return false;
+                    }
+                    heights[filled++] = groundY[index];
+                }
+            }
+            return true;
+        }
+
+        private int index(int x, int z) {
+            return (x - minX) * size + (z - minZ);
+        }
     }
 }
