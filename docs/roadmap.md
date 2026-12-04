@@ -200,6 +200,58 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 - [ ] **R1.15 (P1)** Harness de equilíbrio no `core`: cenários-padrão (sem terra, sem madeira, ilha, deserto) simulados 100–300 dias, com limites aceitáveis de população e stock como testes de regressão.
 - [ ] **R1.16 (P2)** `debug economy`: percentagem da produção física vs. abstrata e divergências. Garantia de nunca contar duas vezes.
 
+### Contratos de troca e ofícios (sub-fase da Fase 1)
+
+Princípio: o contrato automatiza **o que o vanilla já vende**. Itens melhores (encantados, de nível alto) vêm
+de **pedidos** feitos pessoalmente aos villagers. Os raros entram na vila por **lotes de caravana** e são
+transformados pelos **ofícios** ao longo dos dias.
+Dependências: mercado e reputação (Fase 4), caravanas abstratas (Fase 5), proteção dos villagers (Fase 3).
+Ordem sugerida: ofícios, lotes de caravana, contratos, pedidos.
+
+Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
+- **Quem faz**: o contrato liga-se a um ofício (armeiro, ferreiro, bibliotecário…). O nível máximo do
+  contrato é o nível do melhor villager vivo e empregado desse ofício na vila. Para trocar por ferramentas
+  de diamante, a vila precisa de um mestre armeiro de verdade — o mestre sobe pelo método vanilla, e a
+  defesa (Fase 3) passa a proteger algo valioso.
+- **Com quê**: os itens saem do `Stockpile` da vila. Ferro vem dos mineiros. Diamante não vem de nenhum
+  trabalhador: entra por importação (lotes de caravana, Fase 5) ou por encomenda do jogador (entrega de
+  matéria-prima ao ofício). Sem stock o contrato pausa, e a escassez sobe o preço pela curva da Fase 4.
+- **Quanto**: teto de trocas por dia de jogo (≈ 24/dia no nível 1, equivalente a um villager com 2
+  reabastecimentos; sobe até ~3× com o nível). Afina-se com o harness de equilíbrio (R1.15).
+- **Quão depressa evolui**: o contrato ganha XP por uso, como um villager, mas só até ao teto do travão 1.
+  O diamante exige primeiro volume de trocas nos níveis baixos.
+
+#### Contratos (automação com funis)
+- [ ] **R1.17 (P1)** Contrato = barril físico vanilla com componentes de dados (ID único, vila, ofício). O ID fica registado no SavedData e um segundo item com o mesmo ID (cópia ou dupe) é recusado. Ligado ao mercado de uma vila, dentro do raio.
+- [ ] **R1.18 (P1)** Processamento em lotes por intervalo, nunca por evento de funil: o ritmo é o do contrato (ponto de partida ≈ 24 trocas/dia de jogo no nível 1, a afinar com o R1.15), independente da velocidade dos funis.
+- [ ] **R1.19 (P1)** Transação atómica: simular a inserção da saída. Se não couber, não consome a entrada. Nunca consumir sem entregar.
+- [ ] **R1.20 (P1)** Só processa com o chunk carregado, como uma farm (sem catch-up offline). O buffer fica no contentor físico; corta uma classe inteira de exploits de produção offline.
+- [ ] **R1.21 (P1)** Lista branca de pagamento (itens "limpos", ver R4.1). Os bens de saída nunca são aceites como pagamento. Shulkers e containers com conteúdo são recusados.
+- [ ] **R1.22 (P1)** Invariantes testadas: contrato → mercado nunca dá lucro (incluindo o ciclo entre vilas), o contrato nunca excede o stock da vila, teto diário por contrato e por jogador/vila, máximo de contratos ativos por jogador e por vila (ex.: 3), limite por chunk (lag).
+- [ ] **R1.23 (P2)** Níveis 1–5 por XP de uso, limitados pelo nível do melhor villager vivo e empregado do ofício. Catálogo derivado das ofertas reais dos villagers da vila, só itens como no vanilla (sem melhorias): nível 1 ferramentas de pedra/pão/papel (reputação mínima, villager ≥ nível 1); 2–3 ferro, armas e armaduras simples, livros de nível baixo (XP do contrato, villager ≥ nível 2–3); 4–5 diamante e livros de nível alto (mestre na vila, stock de matéria-prima rara, XP alto). Encantamentos seguem a lógica vanilla, catálogo sorteado por vila e rotativo (por semana de jogo, com seed); Mending fica com slot raro e preço alto.
+- [ ] **R1.24 (P2)** Arrendamento com renovação em esmeraldas (sumidouro, ver R4.7). Contrato suspenso e recuperável se o contentor for destruído ou movido (pistões, explosões). `debug contracts`.
+- [ ] **R1.25 (P2)** Ecrã de estado 9×6 (só leitura): nível, usos de hoje, XP, stock em falta, motivo da pausa. Aberto pelo servidor, como o mercado.
+- [ ] **R1.26 (P1)** GameTests com funis a alimentar e a extrair, remoção do contentor a meio da transação, contratos em cadeia (saída de um como entrada de outro) e cópia do item.
+
+#### Lotes especiais de caravana
+- [ ] **R1.27 (P1)** Depois de a vila desbloquear caravanas, cada viagem pode trazer um lote especial ganho "no caminho", nos dois sentidos (sorteios independentes). O conteúdo vem de tabelas por data pack e a vila de origem não precisa de o ter: é um buff bidirecional (a caravana sai quase vazia de X para Y e pode ganhar o lote em qualquer sentido da viagem).
+- [ ] **R1.28 (P1)** Raro mas regular: probabilidade por viagem com proteção contra azar (zero durante um cooldown mínimo, sobe até ficar garantida numa janela). RNG determinístico por rota. Condicionantes: distância, estrada construída, afinidade, segurança da rota.
+- [ ] **R1.29 (P1)** Orçamento global de raros por rede e por vila (crescimento sublinear com o número de vilas) e teto de stock bruto por vila, para redes grandes não inundarem tudo de itens raros.
+- [ ] **R1.30 (P2)** Absorção: a vila destino compra o lote até ao limite da tesouraria e da procura (os villagers negoceiam o item lá). O sobrante regressa na caravana e soma-se ao lote ganho no regresso — se Y não negociar tudo e X também ganhar um buff no regresso, X fica com o dobro. Sem ping-pong infinito: o preço cai com o stock, há teto de stock e orçamento global.
+- [ ] **R1.31 (P2)** Arbitragem: com preços brutos baixos em glut numa vila, correr o agente de teste da R4.6 entre as duas vilas e decidir tetos.
+
+#### Ofícios (transformação)
+- [ ] **R1.32 (P1)** Cadeias de produção por data pack: receita entrada → saída, tempo, ofício e nível exigidos. O bruto fica em stock alguns dias (janela barata para o jogador comprar) antes de os artesãos o consumirem — permite comprar matéria-prima rara mais barata antes de virar item acabado.
+- [ ] **R1.33 (P2)** Só produz villager vivo, empregado e do nível exigido. Sem mestre a cadeia pára. Produção física opcional (o villager vai ao posto), com fallback abstrato.
+- [ ] **R1.34 (P2)** Prioridade do consumo: necessidades da vila (guardas, obras) antes de excedentes para o mercado.
+
+#### Pedidos aos villagers
+- [ ] **R1.35 (P1)** Ecrã de pedidos próprio, aberto a partir do ecrã do villager (sem itens novos). O jogador entrega materiais reais (ex.: ferro a um ferreiro) e paga uma taxa; o villager devolve o item melhorado (ferramenta/arma encantada, como no vanilla). Fila limitada por villager, entregas guardadas no SavedData e recolhidas no ecrã.
+- [ ] **R1.36 (P1)** Encantamentos dentro dos intervalos vanilla do nível do villager (`enchant_with_levels`), nunca acima — a base segue o vanilla, mas com margem de ajuste balanceada por mod. Pagar mais move a qualidade dentro do intervalo. Distribuição truncada (sem anomalias), teto semanal por villager e por jogador.
+- [ ] **R1.37 (P2)** Mending garantido no último nível (opção de preço alto). Outros encantamentos raros por tabela de data pack.
+- [ ] **R1.38 (P2)** Taxa base derivada dos preços vanilla. Materiais entregues são consumidos (sumidouro). Invariante: o pedido nunca sai mais barato do que a rota vanilla equivalente.
+- [ ] **R1.39 (P3)** Coexistência com as trocas vanilla: os contratos não alteram as ofertas vanilla dos villagers. É a única via para itens acima do que o contrato automatizado oferece.
+
 ---
 
 ## Fase 2: Construção
@@ -313,6 +365,9 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 - [ ] **R5.13 (P2)** Parâmetros da rede por data pack (pendente), validados como na R1.3.
 
 ---
+
+## Notas de visão (fora do roadmap atual)
+- **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
 
 ## Primeiro lote sugerido (P1 de maior risco)
 Dados e arranque: R0.1, R0.2, R0.4, R0.8, R0.11, R0.13.
