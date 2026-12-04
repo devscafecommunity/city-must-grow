@@ -85,4 +85,31 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [ ] Bloco/posto de mercado construído pela vila e villager mercador dedicado
 
 ## Fase 5 — Rede de vilas
-Estradas, caravanas, relações entre vilas. Pathfinding próprio se necessário.
+- [x] Grafo de vizinhança por dimensão: vilas com centros a ≤ 512 blocos são vizinhas
+      (`Neighbourhood`, recalculado a partir das vilas, sem estado a manter)
+- [x] Relações: afinidade por par de vilas, +1 por caravana entregue (máx. 100); afinidade maior
+      dá caravanas maiores e prioridade na partilha do excedente
+- [x] Acordo de troca: excedente/défice a partir do stock e do consumo (comida em pontos de
+      nutrição, reserva de 6 dias, pede até 3; materiais dos ofícios, guarda 64, pede até 32);
+      uma vila nunca envia o que precisa e conta o que já vem a caminho
+- [x] Caravanas abstratas: uma vez por dia de jogo; os bens saem do stock, ficam em trânsito
+      ⌈distância / 256⌉ dias (mín. 1) e chegam depois; regressam a casa se o destino desaparecer.
+      Rede em lockstep com as vilas: online ≡ catch-up offline (testado com jqwik), com teto de
+      60 dias como a simulação
+- [x] Estado próprio em `citymustgrow_network` (SavedData): relógio da rede, afinidades,
+      caravanas em trânsito e estradas planeadas
+- [x] Estradas: o comércio constrói estradas (afinidade ≥ 3); A* em grelha de 4 blocos sobre a
+      porta `RoadGround`, contorna água, falésias (> 1 bloco por coluna) e construções; terreno
+      não carregado conta como aberto
+- [x] Pavimento: `dirt_path` com 3 de largura, só sobre grama/terra natural com o topo livre
+      (ervas pisadas, flores não), só em chunks com entidades a correr, com `mob_griefing`,
+      longe 8 blocos das praças; 32 colunas por segundo
+- [x] Debug: `/citymustgrow debug network` (vizinhos, afinidade, estradas, caravanas),
+      `debug network trade`, `debug network arrive`, `debug network road`
+- [ ] Caravana física: um villager e um lama a percorrer a estrada quando os dois extremos estão
+      carregados
+- [ ] Replanear estradas planeadas às cegas (terreno não carregado) quando o terreno for
+      conhecido; pontes sobre rios
+- [ ] Parâmetros da rede por data pack (raio, reservas, capacidade) e procura de materiais a partir
+      das obras planeadas
+- [ ] Relações que também descem (raids, roubo) e efeitos noutras fases (preços, defesa mútua)
