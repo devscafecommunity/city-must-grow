@@ -1,0 +1,152 @@
+package com.devscafe.citymustgrow.core.app;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.port.InMemoryVillageRepository;
+import com.devscafe.citymustgrow.core.port.ManualGameClock;
+import com.devscafe.citymustgrow.core.trade.Deal;
+import com.devscafe.citymustgrow.core.trade.Deal.Status;
+import com.devscafe.citymustgrow.core.trade.InMemoryTradeLedger;
+import com.devscafe.citymustgrow.core.trade.Market;
+import com.devscafe.citymustgrow.core.trade.MarketTerms;
+import com.devscafe.citymustgrow.core.trade.PriceCurve;
+import com.devscafe.citymustgrow.core.trade.PriceList;
+import com.devscafe.citymustgrow.core.trade.TradeGood;
+import com.devscafe.citymustgrow.core.trade.TradeRecord;
+import com.devscafe.citymustgrow.core.trade.TraderId;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class MarketServiceTest {
+
+    private static final ResourceId IRON = ResourceId.parse("iron_ingot");
+    private static final ResourceId BREAD = ResourceId.parse("bread");
+    private static final ResourceId EMERALD = Market.CURRENCY;
+    private static final TraderId ALEX = new TraderId(new UUID(1, 1));
+
+    private final InMemoryVillageRepository villages = new InMemoryVillageRepository();
+    private final InMemoryTradeLedger ledger = new InMemoryTradeLedger();
+    private final ManualGameClock clock = new ManualGameClock();
+    private final List<Village> settled = new ArrayList<>();
+    private boolean warehouseFree = true;
+    private final Market market = new Market(new PriceList(List.of(
+            new TradeGood(IRON, 0.25, 400, 0), new TradeGood(BREAD, 0.2, 64, 0))), MarketTerms.DEFAULT);
+    private final MarketService service = new MarketService(villages, ledger, clock, () -> market, village -> {
+        settled.add(village);
+        return warehouseFree;
+    });
+    private final Village village = Village.found(new VillageId(new UUID(0, 9)),
+            VillageSite.at(new Position(0, 64, 0), Landscape.PLAINS), "Feira", 1L, 0L);
+
+    @Test
+    void a_sale_moves_goods_into_the_stock_and_emeralds_out_of_the_treasury() {
+        village.stockpile().deposit(EMERALD, 500);
+
+        Deal deal = service.sell(village, ALEX, IRON, 640);
+
+        assertThat(deal).isEqualTo(new Deal(Status.DONE, IRON, 640, 171));
+        assertThat(village.stockpile().amount(IRON)).isEqualTo(640);
+        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(500 - 171);
+        assertThat(villages.find(village.id())).isPresent();
+        assertThat(ledger.history(village.id())).containsExactly(new TradeRecord(0, ALEX, TradeRecord.Side.SOLD, IRON, 640, 171));
+    }
+
+    @Test
+    void a_purchase_moves_goods_out_of_the_stock_and_emeralds_into_the_treasury() {
+        village.stockpile().deposit(IRON, 1_000);
+
+        Deal deal = service.buy(village, ALEX, IRON, 64, 50);
+
+        assertThat(deal.status()).isEqualTo(Status.DONE);
+        assertThat(deal.quantity()).isEqualTo(64);
+        assertThat(village.stockpile().amount(IRON)).isEqualTo(1_000 - 64);
+        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(deal.emeralds());
+        assertThat(ledger.history(village.id())).extracting(TradeRecord::side).containsExactly(TradeRecord.Side.BOUGHT);
+    }
+
+    @Test
+    void the_village_never_pays_more_than_its_treasury() {
+        village.stockpile().deposit(EMERALD, 10);
+
+        Deal deal = service.sell(village, ALEX, IRON, 640);
+
+        assertThat(deal.quantity()).isBetween(1L, 639L);
+        assertThat(deal.emeralds()).isLessThanOrEqualTo(10);
+        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(10 - deal.emeralds());
+        assertThat(service.sell(village, ALEX, IRON, 640).status()).isIn(Status.DONE, Status.VILLAGE_CANNOT_PAY);
+    }
+
+    @Test
+    void refusals_change_nothing() {
+        village.stockpile().deposit(BREAD, 10);
+
+        assertThat(service.sell(village, ALEX, ResourceId.parse("dirt"), 64).status()).isEqualTo(Status.NOT_TRADED_HERE);
+        assertThat(service.sell(village, ALEX, IRON, 0).status()).isEqualTo(Status.NOTHING_OFFERED);
+        assertThat(service.sell(village, ALEX, IRON, 64).status()).isEqualTo(Status.VILLAGE_CANNOT_PAY);
+        assertThat(service.buy(village, ALEX, BREAD, 5, 100).status()).isEqualTo(Status.OUT_OF_STOCK);
+        assertThat(service.buy(village, ALEX, IRON, 5, 100).status()).isEqualTo(Status.OUT_OF_STOCK);
+        village.stockpile().deposit(IRON, 500);
+        assertThat(service.buy(village, ALEX, IRON, 5, 0).status()).isEqualTo(Status.CANNOT_AFFORD);
+
+        assertThat(village.stockpile().amount(EMERALD)).isZero();
+        assertThat(village.stockpile().amount(BREAD)).isEqualTo(10);
+        assertThat(ledger.history(village.id())).isEmpty();
+    }
+
+    @Test
+    void no_trade_while_the_warehouse_chest_cannot_be_settled() {
+        village.stockpile().deposit(EMERALD, 500);
+        warehouseFree = false;
+
+        assertThat(service.sell(village, ALEX, IRON, 64).status()).isEqualTo(Status.WAREHOUSE_BUSY);
+        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(500);
+        assertThat(village.stockpile().amount(IRON)).isZero();
+    }
+
+    @Test
+    void the_warehouse_is_settled_before_and_after_every_trade() {
+        village.stockpile().deposit(EMERALD, 500);
+
+        service.sell(village, ALEX, IRON, 64);
+
+        assertThat(settled).containsExactly(village, village);
+    }
+
+    @Test
+    void fair_trading_earns_a_better_price_from_the_next_day() {
+        village.stockpile().deposit(EMERALD, 100_000);
+        village.stockpile().deposit(IRON, 400);
+        long before = service.quote(village, ALEX, IRON, 64).orElseThrow().sellValue();
+        service.sell(village, ALEX, IRON, 64);
+        village.stockpile().withdrawUpTo(IRON, 64);
+        ledger.record(village.id(), new TradeRecord(0, ALEX, TradeRecord.Side.SOLD, IRON, 1, 0),
+                ledger.standing(village.id(), ALEX).earn(20_000, 0));
+
+        assertThat(service.quote(village, ALEX, IRON, 64).orElseThrow().sellValue()).isEqualTo(before);
+        clock.advance(GameTime.TICKS_PER_DAY);
+        assertThat(service.quote(village, ALEX, IRON, 64).orElseThrow().sellValue()).isGreaterThan(before);
+        assertThat(service.quote(village, ALEX, IRON, 64).orElseThrow().bonusBasisPoints()).isEqualTo(MarketTerms.DEFAULT.maxBonusBasisPoints());
+    }
+
+    @Test
+    void quotes_show_what_a_lot_would_fetch_now() {
+        village.stockpile().deposit(IRON, 400);
+
+        var quote = service.quote(village, ALEX, IRON, 64).orElseThrow();
+
+        assertThat(quote.stock()).isEqualTo(400);
+        assertThat(quote.unitPrice()).isEqualTo(0.25);
+        assertThat(quote.sellValue()).isEqualTo(13);
+        assertThat(quote.buyCost()).isEqualTo(market.purchaseCost(new PriceCurve(0.25, 400), 400, 64, 0));
+        assertThat(quote.treasury()).isZero();
+    }
+}

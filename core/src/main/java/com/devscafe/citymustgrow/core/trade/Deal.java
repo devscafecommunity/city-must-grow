@@ -1,0 +1,25 @@
+package com.devscafe.citymustgrow.core.trade;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+
+/** What a trade request came to: how many units changed hands for how many emeralds, or why none did. */
+public record Deal(Status status, ResourceId item, long quantity, long emeralds) {
+
+    public enum Status {
+        DONE,
+        NOT_TRADED_HERE,
+        NOTHING_OFFERED,
+        WAREHOUSE_BUSY,
+        VILLAGE_CANNOT_PAY,
+        OUT_OF_STOCK,
+        CANNOT_AFFORD
+    }
+
+    public static Deal refused(Status status, ResourceId item) {
+        return new Deal(status, item, 0, 0);
+    }
+
+    public boolean done() {
+        return status == Status.DONE;
+    }
+}
