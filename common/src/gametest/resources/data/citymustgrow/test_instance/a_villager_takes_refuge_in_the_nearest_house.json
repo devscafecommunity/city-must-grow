@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_villager_takes_refuge_in_the_nearest_house",
+  "environment": "citymustgrow:defense",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 400
+}

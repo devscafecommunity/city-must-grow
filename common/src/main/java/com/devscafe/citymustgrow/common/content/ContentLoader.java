@@ -82,7 +82,7 @@ public final class ContentLoader {
         var spec = defense.get(defense.lastKey());
         return new DefenseSettings(spec.sightRadius(), spec.relayRadius(), spec.dangerRadius(),
                 spec.threatMemoryTicks(), spec.squadThreshold(), spec.musterRadius(), spec.alarmTicks(),
-                spec.utilityRange(), spec.watchtowerSightRadius());
+                spec.utilityRange(), spec.watchtowerSightRadius(), spec.reinforceRadius());
     }
 
     private static GuardRecruitment guardRecruitment(TreeMap<ResourceId, DefenseSpec> defense) {
@@ -99,7 +99,7 @@ public final class ContentLoader {
         return sorted(files).entrySet().stream()
                 .filter(entry -> knowsAll(entry.getKey(), entry.getValue().when(), problems))
                 .map(entry -> new BuildingType(entry.getKey(), entry.getValue().priority(), entry.getValue().when(),
-                        entry.getValue().templates(), entry.getValue().fallback()))
+                        entry.getValue().templates(), entry.getValue().fallback(), entry.getValue().shelter()))
                 .toList();
     }
 

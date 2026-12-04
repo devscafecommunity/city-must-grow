@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:guards_walk_the_night_round_and_rest_in_turns",
+  "environment": "citymustgrow:night",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 400
+}

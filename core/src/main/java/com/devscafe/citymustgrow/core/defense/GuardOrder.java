@@ -24,6 +24,14 @@ public sealed interface GuardOrder {
     record HoldRally(UUID guard, Position rally) implements GuardOrder {
     }
 
+    /** Night round: walk to the next {@code waypoint} of the village's route. */
+    record Round(UUID guard, Position waypoint) implements GuardOrder {
+    }
+
+    /** Off duty for the night: stay put at {@code at}, a refuge, instead of wandering off. */
+    record Rest(UUID guard, Position at) implements GuardOrder {
+    }
+
     /** Nothing to do: the guard goes about its vanilla life. */
     record Patrol(UUID guard) implements GuardOrder {
     }

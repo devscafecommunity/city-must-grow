@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What villagers do about danger. Under alarm (bell or raid) every villager gathers at the rally
- * point, where the guards hold. Otherwise only villagers with a hostile close by react: they run
- * to the rally point, or straight away from the hostile when the rally point itself is overrun.
- * Everyone else goes on with their lives.
+ * What villagers do about danger. Under alarm (bell or raid) every villager takes refuge: in the
+ * nearest safe {@link Refuges refuge} (a built house or the rally point, where the guards hold).
+ * Otherwise only villagers with a hostile close by react: they run to the nearest safe refuge, or
+ * straight away from the hostile when no refuge is safe. Everyone else goes on with their lives.
  */
 public final class CivilianProtocol {
 
@@ -22,17 +22,17 @@ public final class CivilianProtocol {
     public List<CivilianOrder> orders(Situation situation, boolean alarm) {
         var civilians = Actor.byId(situation.civilians());
         if (alarm) {
+            // Under alarm the rally point is where the guards are: better than nowhere even if overrun.
             return civilians.stream()
-                    .<CivilianOrder>map(civilian -> new CivilianOrder.Shelter(civilian.id(), situation.rally()))
+                    .<CivilianOrder>map(civilian -> new CivilianOrder.Shelter(civilian.id(),
+                            Refuges.nearestSafe(civilian, situation, settings.dangerRadius()).orElse(situation.rally())))
                     .toList();
         }
-        boolean rallyOverrun = situation.hostiles().stream()
-                .anyMatch(hostile -> hostile.isWithin(situation.rally(), settings.dangerRadius()));
         return civilians.stream()
                 .flatMap(civilian -> nearestDanger(civilian, situation.hostiles())
-                        .<CivilianOrder>map(danger -> rallyOverrun
-                                ? new CivilianOrder.FleeFrom(civilian.id(), danger.position())
-                                : new CivilianOrder.Shelter(civilian.id(), situation.rally()))
+                        .<CivilianOrder>map(danger -> Refuges.nearestSafe(civilian, situation, settings.dangerRadius())
+                                .<CivilianOrder>map(refuge -> new CivilianOrder.Shelter(civilian.id(), refuge))
+                                .orElseGet(() -> new CivilianOrder.FleeFrom(civilian.id(), danger.position())))
                         .stream())
                 .toList();
     }

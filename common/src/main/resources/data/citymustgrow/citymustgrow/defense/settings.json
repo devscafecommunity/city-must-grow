@@ -13,5 +13,6 @@
   "max_guards": 3,
   "hire_cooldown_ticks": 24000,
   "watchtower_sight_radius": 40,
-  "guard_persona": "citymustgrow:guard"
+  "guard_persona": "citymustgrow:guard",
+  "reinforce_radius": 160
 }

@@ -48,10 +48,11 @@ public final class ContentCodecs {
 
     /**
      * {@code {"priority": 10, "when": "free_homes < 2", "templates": {"plains": [...]}, "default": [...]}}:
-     * a kind of building, when a village needs it and the structure templates it may use.
+     * a kind of building, when a village needs it and the structure templates it may use;
+     * {@code "shelter": true} for the ones villagers hide in once built.
      */
     public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                               List<ResourceId> fallback) {
+                               List<ResourceId> fallback, boolean shelter) {
     }
 
     /**
@@ -63,7 +64,8 @@ public final class ContentCodecs {
     public record DefenseSpec(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
                               ResourceId guardCostItem, long guardCostAmount, int villagersPerGuard, int maxGuards,
-                              long hireCooldownTicks, int watchtowerSightRadius, ResourceId guardPersona) {
+                              long hireCooldownTicks, int watchtowerSightRadius, ResourceId guardPersona,
+                              int reinforceRadius) {
     }
 
     /** A rule action type: its {@code "type"} id, class and JSON codec. */
@@ -110,7 +112,8 @@ public final class ContentCodecs {
             CONDITION.fieldOf("when").forGetter(BuildingSpec::when),
             Codec.unboundedMap(LANDSCAPE, VillageCodecs.RESOURCE_ID.listOf())
                     .optionalFieldOf("templates", Map.of()).forGetter(BuildingSpec::templates),
-            VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback)
+            VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback),
+            Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter)
     ).apply(instance, BuildingSpec::new));
 
     public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
@@ -130,7 +133,8 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_LONG.optionalFieldOf("hire_cooldown_ticks", 24_000L).forGetter(DefenseSpec::hireCooldownTicks),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("watchtower_sight_radius", 40).forGetter(DefenseSpec::watchtowerSightRadius),
             VillageCodecs.RESOURCE_ID.optionalFieldOf("guard_persona", GuardRecruitment.GUARD_PERSONA)
-                    .forGetter(DefenseSpec::guardPersona)
+                    .forGetter(DefenseSpec::guardPersona),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("reinforce_radius", 160).forGetter(DefenseSpec::reinforceRadius)
     ).apply(instance, DefenseSpec::new));
 
     private static final MapCodec<AdjustJobWeight> ADJUST_JOB_WEIGHT = RecordCodecBuilder.mapCodec(instance -> instance.group(

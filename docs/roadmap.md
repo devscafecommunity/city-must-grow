@@ -71,13 +71,21 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       guardas guardam-no (`/citymustgrow debug alarm`, `debug threats`)
 - [x] Contratação: vilas com população e ferro no stock contratam um golem (36 lingotes, 1 por dia)
 - [x] Postos de vigia que avistam perigos de longe e avisam a vila (lote `citymustgrow:watchtower`)
-- [ ] Ponto de reunião numa casa/abrigo (hoje é o sino/centro) e vários pontos em vilas grandes
+- [x] Abrigos e vários pontos de reunião: casas e armazém construídos (`"shelter": true` no tipo de
+      edifício) são refúgios; quem está em perigo (ou sob alarme) vai para o refúgio seguro mais
+      próximo (sem hostil a menos do raio de perigo), senão foge; os guardas da reserva e os restantes
+      sob alarme espalham-se pelos refúgios com mais villagers. Sem casas fica tudo no centro
 - [x] Creepers: fuga dos civis sem os guardas os atacarem corpo a corpo
 - [x] Afinação da Utility AI por data pack (raios, esquadrão, alarme, custo e persona do guarda)
 - [x] Guardas comuns são **atores** (`citymustgrow:actor`, persona `citymustgrow:guard`) contratados
       pela vila (12 lingotes de ferro), com o nome "Guarda de <vila>" e comandados pela mesma Utility AI;
       os golems naturais continuam guardas e o golem só é contratado se a persona não existir
-- [ ] Guardas a dormir/rondas noturnas e reforço em vilas vizinhas (Fase 5)
+- [x] Noite: sem ameaças, metade dos guardas faz a ronda pelos refúgios (ou à volta do centro) e a
+      outra metade descansa num refúgio, trocando todas as noites; um guarda sozinho faz sempre a ronda
+- [x] Reforço entre vilas vizinhas: uma vila sob alarme ou com mais ameaças do que guardas recebe um
+      guarda contratado de cada vila vizinha calma a ≤ `reinforce_radius` (160) que tenha ≥ 2 guardas,
+      até 2; o empréstimo é recalculado a cada passo e acaba quando a vila acalma (`debug threats`
+      mostra `borrowed` e `shelters`). A afinidade entre vilas entra na Fase 5
 
 ## Fase 4 — Comércio com o jogador
 - [x] Mercado da vila num ecrã de baú vanilla (9x6) aberto pelo servidor: agachar + usar um villager

@@ -1,6 +1,12 @@
 package com.devscafe.citymustgrow.core.defense;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * The defense of one village, step by step: warnings spread ({@link AlertNetwork}), the village
@@ -18,6 +24,11 @@ public final class VillageDefense {
     private final GuardTactics tactics;
     private final CivilianProtocol civilians;
     private final Squad squad = new Squad();
+    /** Villagers sent to a refuge keep going there this long after the danger is out of sight (10 s). */
+    static final long SHELTER_HOLD_TICKS = 200;
+    /** Last refuge order per villager and until when it holds: no turning back halfway (R3.10). */
+    private final Map<UUID, CivilianOrder.Shelter> sheltering = new HashMap<>();
+    private final Map<UUID, Long> shelterUntil = new HashMap<>();
     private boolean alarmSounded;
     private long alarmUntil;
 
@@ -37,7 +48,45 @@ public final class VillageDefense {
                 situation.watchtowers());
         threats.update(situation.hostiles(), alert.reported(), situation.now());
         boolean alarm = alarmed(situation.now());
-        return new Orders(tactics.plan(situation, threats.known(), alarm, squad), civilians.orders(situation, alarm));
+        var civilianOrders = keepSheltering(situation, civilians.orders(situation, alarm), alarm);
+        var guardOrders = tactics.plan(situation, threats.known(), alarm, squad,
+                Refuges.holdPoints(situation, civilianOrders));
+        return new Orders(guardOrders, civilianOrders);
+    }
+
+    /**
+     * Fresh orders win; a villager without one but still within its refuge hold keeps walking there,
+     * so leaving the danger radius halfway does not send it back to its life outside. Only danger
+     * holds: the alarm already sends everyone, and when it ends everyone is free at once.
+     */
+    private List<CivilianOrder> keepSheltering(Situation situation, List<CivilianOrder> fresh, boolean alarm) {
+        if (alarm) {
+            sheltering.clear();
+            shelterUntil.clear();
+            return fresh;
+        }
+        long now = situation.now();
+        var orders = new ArrayList<>(fresh);
+        var ordered = new HashSet<UUID>();
+        for (var order : fresh) {
+            ordered.add(order.civilian());
+            if (order instanceof CivilianOrder.Shelter shelter) {
+                sheltering.put(shelter.civilian(), shelter);
+                shelterUntil.put(shelter.civilian(), now + SHELTER_HOLD_TICKS);
+            } else {
+                sheltering.remove(order.civilian());
+                shelterUntil.remove(order.civilian());
+            }
+        }
+        var present = new HashSet<UUID>();
+        situation.civilians().forEach(civilian -> present.add(civilian.id()));
+        shelterUntil.entrySet().removeIf(hold -> hold.getValue() < now || !present.contains(hold.getKey()));
+        sheltering.keySet().retainAll(shelterUntil.keySet());
+        sheltering.values().stream()
+                .filter(shelter -> !ordered.contains(shelter.civilian()))
+                .sorted(Comparator.comparing(CivilianOrder::civilian))
+                .forEach(orders::add);
+        return orders;
     }
 
     /** Starts (or prolongs) the alarm from {@code now}. */
