@@ -1,0 +1,56 @@
+package com.devscafe.citymustgrow.common.defense;
+
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.defense.Actor;
+import com.devscafe.citymustgrow.core.defense.Situation;
+import com.devscafe.citymustgrow.core.village.Village;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.Villager;
+
+/**
+ * What one village's defense sees this step: its villagers, its guards (iron golems), the hostiles
+ * around it, and whether a raid is on or its bell is ringing.
+ */
+record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<IronGolem> guards,
+                    List<Mob> hostiles, boolean raid, boolean bellRinging) {
+
+    Situation situation(long now) {
+        return new Situation(SettlementScanner.position(center), actors(civilians), actors(guards), actors(hostiles), raid, now);
+    }
+
+    Map<UUID, Villager> civiliansById() {
+        return byId(civilians);
+    }
+
+    Map<UUID, IronGolem> guardsById() {
+        return byId(guards);
+    }
+
+    private static List<Actor> actors(List<? extends Entity> entities) {
+        return entities.stream()
+                .map(entity -> new Actor(entity.getUUID(), SettlementScanner.position(entity.blockPosition())))
+                .toList();
+    }
+
+    private static <E extends Entity> Map<UUID, E> byId(List<E> entities) {
+        return entities.stream().collect(Collectors.toMap(Entity::getUUID, Function.identity(), (a, b) -> a));
+    }
+
+    /** Entities nearest the center first (ties by id), at most {@code limit}: the scan budget. */
+    static <E extends Entity> List<E> nearestFirst(List<E> entities, BlockPos center, int limit) {
+        return entities.stream()
+                .sorted(Comparator.comparingDouble((E entity) -> entity.blockPosition().distSqr(center))
+                        .thenComparing(Entity::getUUID))
+                .limit(limit)
+                .toList();
+    }
+}

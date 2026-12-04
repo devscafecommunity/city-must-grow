@@ -248,3 +248,109 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   dominado pela leitura do terreno; o `LotPlanner` puro custa < 0,5 ms (lê cada coluna uma vez para
   arrays e guarda os anéis de candidatos). Fica na thread do servidor; ver roadmap.
 
+## Defesa
+
+Núcleo em `core.defense` (Java puro, determinístico; só vê o domínio `village`). Um passo de
+defesa por vila ativa (`VillageDefense.step(Situation)`) a cada 10 ticks:
+
+1. **Alerta por vizinhança** (`AlertNetwork`): quem vê um hostil (raio 16) avisa quem está a
+   ≤ 12 blocos, que avisa os seus vizinhos, e assim por diante (componentes ligados, por id). Um
+   hostil é *reportado* quando o aviso chega a um guarda (ou um guarda o vê). Um villager isolado
+   sabe do perigo e foge, mas os guardas não ficam a saber.
+2. **Mapa de ameaças** (`ThreatMap`): o que foi reportado fica conhecido na última posição
+   reportada (os guardas continuam a caçá-lo quando os villagers o perdem de vista); esquece-se
+   quando morre, sai da área vigiada ou passa 200 ticks sem novo aviso.
+3. **Utility AI dos guardas** (`GuardTactics`): cada ação tem um score — intercetar (perigo da
+   ameaça × proximidade; o perigo cresce perto do centro e de civis expostos), escoltar um civil
+   exposto, guardar o ponto de reunião, patrulhar (base baixa). Três passos:
+   *reserva* (sempre ≥ 1 guarda com os civis havendo perigo, ⅓ sob alarme — o guarda que menos
+   falta faz noutro sítio), *guloso* (o melhor par guarda/ação, com retornos decrescentes para o
+   mesmo trabalho e escoltas exclusivas) e *esquadrão* (`Squad`: com ≥ 2 ameaças os intercetores
+   reúnem-se no membro mais perto do centro e só então atacam juntos a ameaça mais perigosa; não
+   voltam a reunir-se por se espalharem no combate). Empates por id.
+4. **Civis** (`CivilianProtocol`): com um hostil a ≤ 8 blocos, vão para o ponto de reunião; se o
+   próprio ponto está tomado, fogem para longe do hostil. Sob **alarme** (raid ativa, sino tocado
+   ou `debug alarm`, 600 ticks), todos se reúnem no ponto (o centro da vila, onde está o sino).
+5. **Contratação** (`GuardRecruitment`): 1 guarda por 6 villagers (máx. 3); com ferro no stock
+   a vila paga 36 lingotes e ganha um iron golem; no máximo uma contratação por dia.
+
+Adaptadores em `common.defense`:
+
+| Classe | Papel |
+|---|---|
+| `DefenseScan` | Só vilas com o centro a ser ticked; caixas à volta do centro, os mais perto primeiro (orçamento: 48 civis, 8 guardas, 24 hostis). Villagers e golems pertencem ao centro mais próximo; hostis (`Enemy`, sem creepers) são partilhados. Lê `ServerLevel.getRaidAt` e os sinos da vila (POIs de reunião a ≤ 32 blocos) a tocar. |
+| `GuardCommands` | Iron golems vanilla: `setTarget` quando a ameaça está a ≤ 16 blocos, senão navegação até lá; o guarda da reserva pode lutar perto mas volta quando se afasta > 6 blocos. Os goals vanilla fazem o combate. |
+| `CivilianCommands` | Villagers vanilla pela memória `walk_target` (como `VillagerBody`); fuga com `LandRandomPos.getPosAway`. |
+| `LevelDefense` | Job do scheduler por dimensão; os villagers com uma ordem ficam fora de serviço para o `PhysicalWork`. |
+| `DefenseSavedData` | `citymustgrow_defense.dat`: golems contratados e última contratação, por vila. Ameaças, alarme e esquadrões são transitórios. |
+
+Porque guardas = iron golems: são entidades vanilla que já sabem lutar (goals de alvo e corpo a
+corpo), os clientes vanilla conhecem-nos e não é preciso mexer no Brain dos villagers (que não
+atacam). O mod só escolhe o alvo e o sítio; os golems de jogadores nunca são recrutados.
+Debug: `/citymustgrow debug threats` (ameaças, alarme, esquadrão e ordens da vila mais próxima)
+e `debug alarm`.
+## Comércio com o jogador (`core.trade`)
+
+- **Núcleo puro** (`core.trade`, regra própria no `ArchitectureTest`: só vê `kernel` e `village`; só
+  `app` o usa). `PriceCurve` dá o preço unitário `p(s) = 2·base·T/(T+s)`: o dobro do preço base
+  sem stock, o preço base na meta `T = target + per_villager × população`, a cair para zero com o
+  excesso. O valor de um lote é o integral de `p` sobre o stock que move, a partir de uma única
+  função cumulativa arredondada a micro-esmeraldas (`StrictMath.log1p`): os valores somam-se
+  exatamente, por isso partir uma venda em lotes nunca rende mais do que vendê-la de uma vez.
+- **`Market`** converte em esmeraldas inteiras: vendas arredondadas para baixo, compras para cima
+  (mínimo 1), com spread de 10% de cada lado (`MarketTerms`). O bónus de reputação (até 3%) é
+  sempre menor do que o spread, por isso comprar e revender nunca dá lucro. Limites por pesquisa
+  binária: tesouraria (a vila não paga o que não tem), reserva (25% da meta nunca se vende) e a
+  bolsa do comprador.
+- **Reputação** (`Standing`): esmeraldas de troca justa; o que se ganha num dia só conta a partir
+  do dia seguinte (todos os lotes de um dia veem o mesmo bónus). Porta `TradeLedger`, adaptador
+  `MarketSavedData` (`data/citymustgrow_market.dat` por dimensão, formato 1) com reputação por
+  jogador e vila e as últimas 16 trocas. O `VillagesSavedData` não mudou.
+- **Caso de uso** `MarketService` (`core.app`): o mercado é o `Stockpile`; as esmeraldas da vila
+  são a tesouraria. Antes de cada troca assenta o baú do armazém (`StorehouseKeeper.settle`: o que
+  se tirou conta já) e depois volta a assentá-lo (nunca mostra o que já se vendeu); com o baú
+  aberto ou descarregado não há troca. Só mexe no stock; o adaptador move os itens do jogador nas
+  quantidades exatas do `Deal`.
+- **UI** (`common.trade`): `MarketMenu` é um `ChestMenu` 9x6 vanilla aberto pelo servidor, sem
+  nada no cliente. Escolhido em vez de um baú físico porque o contentor de display não existe no
+  mundo (sem funis, quebras nem drops) e porque `clicked` nunca corre a lógica vanilla de slots:
+  nenhum tipo de clique move uma pilha e o cursor fica sempre vazio; o vanilla reenvia ao cliente
+  o que ele previu mal. Cliques em bens são ordens (tabela `Click → Order`): esquerdo vende uma
+  pilha, shift-esquerdo vende tudo, direito compra uma pilha, shift-direito compra 10 pilhas
+  (limitado ao espaço livre). Só pilhas simples (sem componentes) contam, como no armazém.
+- **Entrada**: agachar + usar um villager adulto a ≤ 64 blocos do centro de uma vila
+  (Fabric `UseEntityCallback`, NeoForge `PlayerInteractEvent.EntityInteract`, ambos para
+  `CityMustGrow.onEntityUse`; sem mixins); o uso normal mantém o comércio vanilla. Debug:
+  `/citymustgrow debug prices|trades|market` (`MarketDebug`, registado à parte; o Brigadier junta-o
+  à árvore `debug`).
+
+## Rede de vilas (Fase 5)
+
+```
+core.network  VillageNetwork (aggregate por dimensão: afinidades, caravanas, estradas), Link,
+              Neighbourhood, TradeNeeds + TradeAgreement (o quê trocar), NetworkDay (um dia),
+              Caravan, Road/RoadPoint, RoadPlanner (A*) sobre a porta RoadGround, NetworkStore (porta)
+core.app      NetworkService (dias da rede em lockstep com as vilas), RoadPlanning
+common.network      NetworkRuntime (job do scheduler), LevelRoadGround, LevelRoads (dirt_path)
+common.persistence  NetworkSavedData (citymustgrow_network.dat, formato próprio)
+common.command      NetworkDebug (/citymustgrow debug network ...)
+```
+
+- **Camadas**: `core.network` só vê `village`, `economy` e `kernel`; nada abaixo de `app` depende
+  dele (ArchUnit). Tem a sua própria porta de terreno (`RoadGround`, com `UNKNOWN` para chunks não
+  carregados) em vez de reutilizar `planning.Terrain`, que trata o desconhecido como bloqueado.
+- **Abstrato vs físico**: as trocas são sempre abstratas (stock → caravana → stock) e correm com
+  as vilas carregadas ou não; só o pavimento das estradas é físico, e só onde há jogador perto.
+- **Online ≡ offline**: antes de trocar no dia `d`, o `NetworkService` avança cada vila até ao fim
+  desse dia (`VillageSimulator.advanceTo`, idempotente); depois corre o `NetworkDay`. Assim a ordem
+  "dia da vila → dia da rede" é a mesma num salto de 20 dias ou em 20 passos. O
+  `SimulationService` continua a avançar as vilas entre dias da rede. O job da rede corre a cada
+  tick; só se o scheduler o atrasasse mais ticks do que a distância entre o fim do dia da rede e o
+  fim do dia de uma vila é que essa vila podia simular o dia seguinte antes da troca (janela de
+  poucos ticks, documentada e aceite).
+- **Conservação**: os bens só passam de um stock para uma caravana e de uma caravana para um
+  stock (propriedade jqwik); uma caravana cujo destino desapareceu volta a casa.
+- **Ordem determinística**: as faixas servem-se por afinidade (maior primeiro), distância e id;
+  dentro de cada faixa, primeiro do menor id para o maior.
+- **Desempenho**: o grafo é O(n²) por dia, com n vilas da dimensão; o planeamento de estradas é
+  limitado a 20 000 nós e a uma estrada a cada 10 s; o pavimento a 32 colunas por segundo.

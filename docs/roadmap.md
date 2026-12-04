@@ -50,10 +50,66 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [ ] Planeamento incremental (ler o terreno ao longo de vários ticks) se muitas vilas ativas o pedirem
 
 ## Fase 3 — Defesa
-Alerta por vizinhança, guardas, esquadrões, protocolo de raid. Utility AI.
+- [x] Mapa de ameaças por vila e alerta por vizinhança: quem vê um hostil avisa quem está perto,
+      de villager em villager, até chegar aos guardas; quem está em perigo foge para o centro
+- [x] Guardas = iron golems vanilla da vila (nunca os construídos por jogadores), comandados por
+      uma Utility AI (intercetar, escoltar, guardar o ponto de reunião, patrulhar); fica sempre
+      pelo menos um guarda com os civis
+- [x] Esquadrões: contra várias ameaças os guardas reúnem-se antes de atacar e atacam juntos
+- [x] Protocolo de raid: raid ativa ou sino tocado dão alarme; os villagers reúnem-se no sino e os
+      guardas guardam-no (`/citymustgrow debug alarm`, `debug threats`)
+- [x] Contratação: vilas com população e ferro no stock contratam um golem (36 lingotes, 1 por dia)
+- [ ] Postos de vigia que avistam perigos de longe e avisam a vila
+- [ ] Ponto de reunião numa casa/abrigo (hoje é o sino/centro) e vários pontos em vilas grandes
+- [ ] Creepers: fuga dos civis sem os guardas os atacarem corpo a corpo
+- [ ] Afinação da Utility AI por data pack (pesos, raios, custo do guarda)
+- [ ] Guardas a dormir/rondas noturnas e reforço em vilas vizinhas (Fase 5)
 
 ## Fase 4 — Comércio com o jogador
-Mercado, preços dinâmicos, troca em grandes quantidades, reputação.
+- [x] Mercado da vila num ecrã de baú vanilla (9x6) aberto pelo servidor: agachar + usar um villager
+      adulto da vila (`debug market` para operadores); clicar vende/compra uma pilha, shift vende
+      tudo / compra 10 pilhas; nenhum clique mexe em itens (anti-dupe testado com pacotes reais)
+- [x] Economia real: o que o jogador vende entra no `Stockpile`, o que compra sai; as esmeraldas da
+      vila são a tesouraria (a vila não paga o que não tem e guarda uma reserva de 25% da meta)
+- [x] Preço marginal por oferta e procura (`p(s) = 2·base·T/(T+s)`, meta `T` cresce com a população),
+      integral exata em micro-esmeraldas: partir um lote nunca rende mais, comprar e revender nunca
+      dá lucro (testes de propriedade); spread de 10% de cada lado
+- [x] Reputação por jogador e por vila (SavedData `citymustgrow_market`): trocas justas dão até 3% de
+      bónus, só a partir do dia seguinte; histórico das últimas 16 trocas (`debug trades`)
+- [x] Preços base por data pack (`citymustgrow/price/*.json`, com `/reload`; `debug prices`)
+- [ ] Receitas próprias da vila (ex.: mineiros encontram esmeraldas) para a tesouraria não depender
+      só do que os jogadores compram
+- [ ] Tirar do baú do armazém sem pagar conta como roubo (baixa a reputação); hoje permite revender
+      à vila o que se lhe tirou
+- [ ] Procura dos edifícios (obra em curso, plantas por construir) e dias de consumo na meta de stock
+- [ ] Bloco/posto de mercado construído pela vila e villager mercador dedicado
 
 ## Fase 5 — Rede de vilas
-Estradas, caravanas, relações entre vilas. Pathfinding próprio se necessário.
+- [x] Grafo de vizinhança por dimensão: vilas com centros a ≤ 512 blocos são vizinhas
+      (`Neighbourhood`, recalculado a partir das vilas, sem estado a manter)
+- [x] Relações: afinidade por par de vilas, +1 por caravana entregue (máx. 100); afinidade maior
+      dá caravanas maiores e prioridade na partilha do excedente
+- [x] Acordo de troca: excedente/défice a partir do stock e do consumo (comida em pontos de
+      nutrição, reserva de 6 dias, pede até 3; materiais dos ofícios, guarda 64, pede até 32);
+      uma vila nunca envia o que precisa e conta o que já vem a caminho
+- [x] Caravanas abstratas: uma vez por dia de jogo; os bens saem do stock, ficam em trânsito
+      ⌈distância / 256⌉ dias (mín. 1) e chegam depois; regressam a casa se o destino desaparecer.
+      Rede em lockstep com as vilas: online ≡ catch-up offline (testado com jqwik), com teto de
+      60 dias como a simulação
+- [x] Estado próprio em `citymustgrow_network` (SavedData): relógio da rede, afinidades,
+      caravanas em trânsito e estradas planeadas
+- [x] Estradas: o comércio constrói estradas (afinidade ≥ 3); A* em grelha de 4 blocos sobre a
+      porta `RoadGround`, contorna água, falésias (> 1 bloco por coluna) e construções; terreno
+      não carregado conta como aberto
+- [x] Pavimento: `dirt_path` com 3 de largura, só sobre grama/terra natural com o topo livre
+      (ervas pisadas, flores não), só em chunks com entidades a correr, com `mob_griefing`,
+      longe 8 blocos das praças; 32 colunas por segundo
+- [x] Debug: `/citymustgrow debug network` (vizinhos, afinidade, estradas, caravanas),
+      `debug network trade`, `debug network arrive`, `debug network road`
+- [ ] Caravana física: um villager e um lama a percorrer a estrada quando os dois extremos estão
+      carregados
+- [ ] Replanear estradas planeadas às cegas (terreno não carregado) quando o terreno for
+      conhecido; pontes sobre rios
+- [ ] Parâmetros da rede por data pack (raio, reservas, capacidade) e procura de materiais a partir
+      das obras planeadas
+- [ ] Relações que também descem (raids, roubo) e efeitos noutras fases (preços, defesa mútua)

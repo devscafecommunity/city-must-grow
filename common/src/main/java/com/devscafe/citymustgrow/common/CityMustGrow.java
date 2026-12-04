@@ -2,16 +2,24 @@ package com.devscafe.citymustgrow.common;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.command.DebugCommand;
+import com.devscafe.citymustgrow.common.command.MarketDebug;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
 import com.devscafe.citymustgrow.common.server.SimulationSettings;
+import com.devscafe.citymustgrow.common.trade.MarketPrices;
+import com.devscafe.citymustgrow.common.trade.Markets;
+import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
 import com.mojang.brigadier.CommandDispatcher;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,6 +36,9 @@ public final class CityMustGrow {
             WorldContent.empty(settings.nutritionPerVillager()), settings.maxCatchUpDays());
     private final ContentReloadListener reloadListener =
             new ContentReloadListener(content, settings.nutritionPerVillager());
+    private final MarketPrices prices = new MarketPrices();
+    private final PriceReloadListener priceReloadListener = new PriceReloadListener(prices);
+    private final Markets markets = new Markets(this::runtime, prices);
     private ServerRuntime runtime;
 
     public CityMustGrow(LoaderPlatform platform) {
@@ -37,6 +48,16 @@ public final class CityMustGrow {
     /** Data pack listener; loaders register it under {@link ContentReloadListener#ID}. */
     public PreparableReloadListener reloadListener() {
         return reloadListener;
+    }
+
+    /** Market prices listener; loaders register it under {@link PriceReloadListener#ID}. */
+    public PreparableReloadListener priceReloadListener() {
+        return priceReloadListener;
+    }
+
+    /** Loader hook for players using an entity: sneak + use on a villager opens its village's market. */
+    public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
+        return markets.onEntityUse(player, hand, target);
     }
 
     public void onServerStarted(MinecraftServer server) {
@@ -54,6 +75,7 @@ public final class CityMustGrow {
 
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         DebugCommand.register(dispatcher, this::runtime, content::content);
+        MarketDebug.register(dispatcher, markets);
     }
 
     private Optional<ServerRuntime> runtime() {

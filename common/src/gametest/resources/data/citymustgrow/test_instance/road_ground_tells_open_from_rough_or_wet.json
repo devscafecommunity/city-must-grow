@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:road_ground_tells_open_from_rough_or_wet",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:plan_area",
+  "max_ticks": 100
+}

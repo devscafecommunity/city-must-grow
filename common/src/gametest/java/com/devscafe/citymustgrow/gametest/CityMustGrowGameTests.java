@@ -42,7 +42,17 @@ public final class CityMustGrowGameTests {
             new Entry("a_crowded_village_builds_a_house_of_its_style", GrowthGameTests::aCrowdedVillageBuildsAHouseOfItsStyle),
             new Entry("a_settled_village_builds_nothing", GrowthGameTests::aSettledVillageBuildsNothing),
             new Entry("shipped_templates_are_buildable_at_a_fair_price",
-                    GrowthGameTests::shippedTemplatesAreBuildableAtAFairPrice));
+                    GrowthGameTests::shippedTemplatesAreBuildableAtAFairPrice),
+            new Entry("guards_answer_a_villagers_warning", DefenseGameTests::guardsAnswerAVillagersWarning),
+            new Entry("a_bell_sounds_the_alarm", DefenseGameTests::aBellSoundsTheAlarm),
+            new Entry("alarm_command_gathers_the_village", DefenseGameTests::alarmCommandGathersTheVillage),
+            new Entry("a_village_hires_a_guard_with_its_iron", DefenseGameTests::aVillageHiresAGuardWithItsIron),
+            new Entry("players_trade_in_bulk_with_the_village", MarketGameTests::playersTradeInBulkWithTheVillage),
+            new Entry("market_menu_never_leaks_items", MarketGameTests::marketMenuNeverLeaksItems),
+            new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
+            new Entry("roads_go_round_water_and_pave_only_natural_soil",
+                    NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),
+            new Entry("road_ground_tells_open_from_rough_or_wet", NetworkGameTests::roadGroundTellsOpenFromRoughOrWet));
 
     private CityMustGrowGameTests() {
     }

@@ -105,4 +105,22 @@ Custos: o mod traz também `citymustgrow:village_styles` (arenito, terracota, ge
 pedregulho; vidro em carvão; compostor em troncos) e `citymustgrow:free`, que lista com `{}` o que é
 grátis de propósito (terra, areia, culturas, lã, camas). Um GameTest verifica que todos os blocos
 dos templates enviados têm entrada num destes ficheiros.
+## Preços do mercado (`citymustgrow/price/*.json`)
+
+```json
+// data/citymustgrow/citymustgrow/price/vanilla.json
+{"prices": {"minecraft:iron_ingot": {"base": 0.25, "target": 256, "per_villager": 16},
+            "minecraft:diamond": {"base": 1.0, "target": 16}}}
+```
+
+- `base` (> 0, ≤ 1000): esmeraldas por unidade quando a vila tem exatamente o stock que quer.
+- `target` (defeito 64) + `per_villager` × população (defeito 0), cada um e o total ≤ 10 000 000:
+  o stock que a vila quer. Sem
+  stock o preço é o dobro de `base`; com o dobro da meta, dois terços; e continua a descer.
+- A vila compra 10% abaixo e vende 10% acima desse preço; a reputação do jogador aproxima até 3%.
+  Nunca vende os últimos 25% da meta.
+- Itens sem entrada não se trocam. `minecraft:emerald` é a moeda: uma entrada para ela é ignorada
+  com um erro no log. Ficheiros com id maior sobrepõem-se ao preço de um item definido antes.
+- O mod traz `citymustgrow:vanilla` (22 bens: comida, troncos, pedra, minérios, lã, couro...).
+  `/citymustgrow debug prices` mostra os preços atuais da vila mais próxima.
 

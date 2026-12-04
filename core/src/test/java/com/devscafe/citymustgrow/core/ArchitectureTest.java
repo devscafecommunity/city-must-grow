@@ -29,6 +29,9 @@ class ArchitectureTest {
     private static final String WORK = "com.devscafe.citymustgrow.core.work..";
     private static final String PLANNING = "com.devscafe.citymustgrow.core.planning..";
     private static final String BUILDING = "com.devscafe.citymustgrow.core.building..";
+    private static final String DEFENSE = "com.devscafe.citymustgrow.core.defense..";
+    private static final String TRADE = "com.devscafe.citymustgrow.core.trade..";
+    private static final String NETWORK = "com.devscafe.citymustgrow.core.network..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -57,17 +60,17 @@ class ArchitectureTest {
             .orShould().callMethod(System.class, "nanoTime")
             .orShould().dependOnClassesThat().resideInAPackage("java.time..");
 
-    // Layers inside core: kernel <- village <- economy <- rules <- (sim, port, naming, work, planning) <- building <- app.
+    // Layers inside core: kernel <- village <- economy <- rules <- (sim, port, naming, work, planning, defense) <- building <- app.
 
     @ArchTest
     static final ArchRule kernel_is_the_bottom_layer = noClasses()
             .that().resideInAPackage(KERNEL)
-            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING);
+            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING, DEFENSE);
 
     @ArchTest
     static final ArchRule domain_does_not_depend_on_simulation = noClasses()
             .that().resideInAPackage(VILLAGE)
-            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING);
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING, DEFENSE);
 
     @ArchTest
     static final ArchRule economy_is_pure_data_and_math = noClasses()
@@ -95,7 +98,37 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, PLANNING);
 
     @ArchTest
+    static final ArchRule defense_decides_from_the_domain_alone = noClasses()
+            .that().resideInAPackage(DEFENSE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, ECONOMY, WORK, PLANNING, BUILDING);
+
+    @ArchTest
+    static final ArchRule the_village_network_sees_domain_and_economy_only = noClasses()
+            .that().resideInAPackage(NETWORK)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, NAMING, RULES, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_depends_on_the_network = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE)
+            .should().dependOnClassesThat().resideInAPackage(NETWORK);
+
+    @ArchTest
     static final ArchRule only_the_application_layer_orchestrates = noClasses()
-            .that().resideInAnyPackage(SIM, PORT, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING)
+            .that().resideInAnyPackage(SIM, PORT, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING, DEFENSE, NETWORK)
             .should().dependOnClassesThat().resideInAPackage(APP);
+
+    // Trade: pricing and reputation are pure math over the domain; only the application layer uses them.
+
+    @ArchTest
+    static final ArchRule trade_only_sees_the_kernel_and_the_domain = noClasses()
+            .that().resideInAPackage(TRADE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, NETWORK);
+
+    @ArchTest
+    static final ArchRule only_the_application_layer_trades = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE)
+            .should().dependOnClassesThat().resideInAPackage(TRADE);
 }

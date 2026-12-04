@@ -20,7 +20,10 @@ public final class Stockpile {
 
     public void deposit(ResourceId resource, long quantity) {
         requireNonNegative(quantity);
-        amounts.merge(Objects.requireNonNull(resource), quantity, Long::sum);
+        Objects.requireNonNull(resource);
+        if (quantity > 0) {
+            amounts.merge(resource, quantity, Long::sum);
+        }
     }
 
     /** Removes as much as available, up to {@code quantity}; returns the amount removed. */
