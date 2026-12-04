@@ -2,6 +2,11 @@
 
 Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase.
 
+> **Decisão de arquitetura pendente de fecho**: o mod está a transitar de só-servidor para
+> servidor e cliente. Ver [`docs/decisions/server-client-transition.md`](decisions/server-client-transition.md)
+> para o contexto, o impacto nos itens abaixo (secção 8) e as decisões em aberto (variante,
+> versão mínima, política de remoção).
+
 ## Fase 0 — Fundações
 - [x] Gradle multi-módulo (`api`, `core`, `common`, `fabric`, `neoforge`) a compilar nos dois loaders, CI
 - [x] Sim Kernel mínimo: RNG determinístico por vila (`SimRandom`), `TickScheduler` com orçamento, `CommandQueue`
