@@ -1,0 +1,177 @@
+package com.devscafe.citymustgrow.gametest;
+
+import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
+import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.building.LevelGrowth;
+import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
+import com.devscafe.citymustgrow.common.content.ContentLoader;
+import com.devscafe.citymustgrow.common.content.WorldContent;
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
+import com.devscafe.citymustgrow.core.planning.LotPlanner;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BedPart;
+
+/**
+ * Villages decide what to build from the shipped building types: a crowded desert village raises a
+ * desert house and gains its bed, a settled one builds nothing, and every shipped template is
+ * buildable at a fair price.
+ *
+ * <p>The two village tests run in their own environment ({@code citymustgrow:isolated}), so in a
+ * batch of their own: a village living for a whole construction would otherwise sit within
+ * {@code SettlementDetector.MIN_SPACING} of the detection test's bell and stop it founding a village.
+ */
+final class GrowthGameTests {
+
+    private static final BlockPos CENTER = new BlockPos(12, 1, 12);
+    /** The barrier roof sits right above the 12-high build_area structure. */
+    private static final int ROOF = 12;
+    /** Small radius so the lot stays inside the 24x24 test area. */
+    private static final LotPlanner.Settings SETTINGS = new LotPlanner.Settings(8, 3, 1, 2, 1);
+    /** More villagers than any neighbouring test has beds: the village always lacks free beds. */
+    private static final int CROWD = 50;
+    private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
+    private static final MaterialKey LOGS = MaterialKey.parse("#minecraft:logs");
+    private static final MaterialKey COBBLESTONE = MaterialKey.parse("minecraft:cobblestone");
+    /** Raw materials (logs + cobblestone) any shipped house must cost, whatever its style. */
+    private static final long CHEAPEST_HOUSE = 50;
+    private static final long DEAREST_HOUSE = 180;
+    private static final int MAX_FOOTPRINT = 9;
+    private static final int MAX_HEIGHT = 10;
+
+    private GrowthGameTests() {
+    }
+
+    static void aCrowdedVillageBuildsAHouseOfItsStyle(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundVillage(helper, Landscape.DESERT, "Cresce Teste");
+        village.growPopulation(CROWD);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 120);
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 10);
+        village.stockpile().deposit(ResourceId.parse("coal"), 4);
+        var growth = growth(helper);
+        growth.countHomes(village);
+        int before = village.homes();
+
+        var attempts = growth.decide(village);
+
+        boolean desertHouse = !attempts.isEmpty() && attempts.getFirst().building().equals(HOUSE)
+                && attempts.getFirst().outcome() == Outcome.STARTED
+                && attempts.getFirst().template().path().startsWith("village/desert/houses/");
+        if (!desertHouse) {
+            villages(helper).remove(village.id()); // a leftover village would shadow detection tests
+        }
+        helper.assertTrue(desertHouse, "a desert house should start, got " + attempts);
+        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        helper.succeedWhen(() -> {
+            helper.assertTrue(village.construction().isEmpty(), "the house should be finished");
+            growth.countHomes(village);
+            helper.assertTrue(village.homes() > before, "the new bed should count: homes " + before + " -> "
+                    + village.homes());
+            villages(helper).remove(village.id());
+            builder.discard();
+        });
+    }
+
+    static void aSettledVillageBuildsNothing(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundVillage(helper, Landscape.PLAINS, "Sossego Teste");
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 200);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 200);
+        placeBed(helper, new BlockPos(4, 1, 4));
+        placeBed(helper, new BlockPos(7, 1, 4));
+        var center = helper.absolutePos(CENTER);
+
+        helper.succeedWhen(() -> {
+            // Bed POIs are registered a tick after the blocks; until then the village still lacks beds.
+            helper.assertTrue(executeAt(helper, center, "citymustgrow debug needs") == 0, "no need once the beds count");
+            helper.assertTrue(executeAt(helper, center, "citymustgrow debug grow") == 0, "nothing should start");
+            helper.assertTrue(village.construction().isEmpty() && village.plan().lots().isEmpty(),
+                    "a settled village reserves no lot");
+            villages(helper).remove(village.id());
+        });
+    }
+
+    /** Every template of the shipped building types loads, fits a lot, and has a priced bill. */
+    static void shippedTemplatesAreBuildableAtAFairPrice(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var content = shippedContent(helper);
+        var blueprints = new TemplateBlueprints(server);
+        var problems = new ArrayList<String>();
+        for (var type : content.buildings()) {
+            for (var landscape : Landscape.values()) {
+                for (var template : type.templatesFor(landscape)) {
+                    blueprints.find(template).ifPresentOrElse(loaded -> {
+                        var blueprint = loaded.blueprint();
+                        if (Math.max(blueprint.width(), blueprint.depth()) > MAX_FOOTPRINT || blueprint.height() > MAX_HEIGHT) {
+                            problems.add(template + " is too big");
+                        }
+                        blueprint.bill().keySet().stream()
+                                .filter(item -> !content.materials().perItem().containsKey(item))
+                                .forEach(item -> problems.add(template + " uses unpriced " + item));
+                        var cost = content.materials().costOf(blueprint.bill());
+                        long raw = cost.getOrDefault(LOGS, 0L) + cost.getOrDefault(COBBLESTONE, 0L);
+                        if (type.id().equals(HOUSE) && (raw < CHEAPEST_HOUSE || raw > DEAREST_HOUSE)) {
+                            problems.add(template + " costs " + cost);
+                        }
+                    }, () -> problems.add("no template " + template));
+                }
+            }
+        }
+        helper.assertTrue(problems.isEmpty(), problems.stream().distinct().limit(6).toList().toString());
+        helper.succeed();
+    }
+
+    private static LevelGrowth growth(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var content = shippedContent(helper);
+        return new LevelGrowth(level, villages(helper), new TemplateBlueprints(level.getServer()), () -> content,
+                new LotPlanner(SETTINGS));
+    }
+
+    private static WorldContent shippedContent(GameTestHelper helper) {
+        return ContentLoader.load(helper.getLevel().getServer().getResourceManager(), 2, problem -> {
+            throw helper.assertionException(Component.literal("shipped content problem: " + problem));
+        });
+    }
+
+    private static void prepareGround(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+    }
+
+    /** Both halves at absolute positions: relative ones are mirrored, which would split the bed. */
+    private static void placeBed(GameTestHelper helper, BlockPos relativeFoot) {
+        var foot = helper.absolutePos(relativeFoot);
+        var bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
+        helper.getLevel().setBlockAndUpdate(foot, bed.setValue(BedBlock.PART, BedPart.FOOT));
+        helper.getLevel().setBlockAndUpdate(foot.north(), bed.setValue(BedBlock.PART, BedPart.HEAD));
+    }
+
+    private static Village foundVillage(GameTestHelper helper, Landscape landscape, String name) {
+        var level = helper.getLevel();
+        var center = SettlementScanner.position(helper.absolutePos(CENTER));
+        var village = Village.found(new VillageId(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8))),
+                VillageSite.at(center, landscape), name, level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        return village;
+    }
+}

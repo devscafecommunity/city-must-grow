@@ -1,16 +1,17 @@
 package com.devscafe.citymustgrow.common.content;
 
 import com.devscafe.citymustgrow.api.ResourceId;
-import com.devscafe.citymustgrow.common.content.ContentCodecs.FoodSpec;
+import com.devscafe.citymustgrow.common.content.ContentCodecs.BuildingSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.JobSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.MaterialCostSpec;
-import com.devscafe.citymustgrow.common.content.ContentCodecs.RuleSpec;
+import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.MaterialCosts;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
+import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Rule;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
@@ -33,6 +35,7 @@ public final class ContentLoader {
     public static final FileToIdConverter FOODS = FileToIdConverter.json("citymustgrow/food");
     public static final FileToIdConverter RULES = FileToIdConverter.json("citymustgrow/rule");
     public static final FileToIdConverter MATERIAL_COSTS = FileToIdConverter.json("citymustgrow/material_cost");
+    public static final FileToIdConverter BUILDINGS = FileToIdConverter.json("citymustgrow/building");
 
     private ContentLoader() {
     }
@@ -42,27 +45,45 @@ public final class ContentLoader {
      * unknown metrics are reported to {@code problems} and skipped too.
      */
     public static WorldContent load(ResourceManager resources, int nutritionPerVillager, Consumer<String> problems) {
-        var jobs = scan(resources, JOBS, ContentCodecs.JOB);
-        var foods = scan(resources, FOODS, ContentCodecs.FOOD);
-        var rules = scan(resources, RULES, ContentCodecs.RULE);
-        var materials = scan(resources, MATERIAL_COSTS, ContentCodecs.MATERIAL_COST);
-        return assemble(jobs, foods, rules, materials, nutritionPerVillager, problems);
+        return assemble(new ContentFiles(
+                scan(resources, JOBS, ContentCodecs.JOB),
+                scan(resources, FOODS, ContentCodecs.FOOD),
+                scan(resources, RULES, ContentCodecs.RULE),
+                scan(resources, MATERIAL_COSTS, ContentCodecs.MATERIAL_COST),
+                scan(resources, BUILDINGS, ContentCodecs.BUILDING)), nutritionPerVillager, problems);
     }
 
-    static WorldContent assemble(Map<Identifier, JobSpec> jobs, Map<Identifier, FoodSpec> foods,
-                                 Map<Identifier, RuleSpec> rules, Map<Identifier, MaterialCostSpec> materials,
-                                 int nutritionPerVillager, Consumer<String> problems) {
-        var definitions = sorted(jobs).entrySet().stream()
+    static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
+        var definitions = sorted(files.jobs()).entrySet().stream()
                 .map(entry -> new JobDefinition(entry.getKey(), entry.getValue().weight(), yields(entry.getValue())))
                 .toList();
         var nutrition = new HashMap<ResourceId, Integer>();
-        sorted(foods).forEach((id, food) -> nutrition.put(id, food.nutrition()));
-        var book = RuleBook.ofValid(sorted(rules).entrySet().stream()
+        sorted(files.foods()).forEach((id, food) -> nutrition.put(id, food.nutrition()));
+        var book = RuleBook.ofValid(sorted(files.rules()).entrySet().stream()
                 .map(entry -> new Rule(entry.getKey(), entry.getValue().when(), entry.getValue().actions(),
                         entry.getValue().priority(), entry.getValue().cooldown()))
                 .toList(), VillageMetrics::isKnown, problems);
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
-                materialCosts(materials));
+                materialCosts(files.materials()), buildings(files.buildings(), problems));
+    }
+
+    /** Building types whose condition reads unknown metrics are reported and skipped, like rules. */
+    private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files, Consumer<String> problems) {
+        return sorted(files).entrySet().stream()
+                .filter(entry -> knowsAll(entry.getKey(), entry.getValue().when(), problems))
+                .map(entry -> new BuildingType(entry.getKey(), entry.getValue().priority(), entry.getValue().when(),
+                        entry.getValue().templates(), entry.getValue().fallback()))
+                .toList();
+    }
+
+    private static boolean knowsAll(ResourceId id, Condition when, Consumer<String> problems) {
+        var variables = new TreeSet<String>();
+        when.collectVariables(variables);
+        var unknown = variables.stream().filter(name -> !VillageMetrics.isKnown(name)).toList();
+        if (!unknown.isEmpty()) {
+            problems.accept("building " + id + " reads unknown metrics " + unknown);
+        }
+        return unknown.isEmpty();
     }
 
     /** All cost files merged in id order: a later file overrides an item's cost from an earlier one. */

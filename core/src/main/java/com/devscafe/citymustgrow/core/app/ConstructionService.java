@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.app;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.building.Blueprint;
 import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.economy.ItemGroups;
@@ -19,7 +20,7 @@ import java.util.Objects;
  */
 public final class ConstructionService {
 
-    public enum Outcome { STARTED, BUSY, CANNOT_AFFORD, NO_ROOM }
+    public enum Outcome { STARTED, BUSY, CANNOT_AFFORD, NO_ROOM, NO_TEMPLATE }
 
     private final VillageRepository repository;
     private final LotPlanner planner;
@@ -33,7 +34,13 @@ public final class ConstructionService {
         this.groups = Objects.requireNonNull(groups, "groups");
     }
 
+    /** Starts a building known only by its blueprint (the lot is recorded under the blueprint id). */
     public Outcome start(Village village, Blueprint blueprint, Terrain terrain) {
+        return start(village, blueprint.id(), blueprint, terrain);
+    }
+
+    /** Starts a building of kind {@code building} (e.g. {@code citymustgrow:house}) from {@code blueprint}. */
+    public Outcome start(Village village, ResourceId building, Blueprint blueprint, Terrain terrain) {
         if (village.construction().isPresent()) {
             return Outcome.BUSY;
         }
@@ -42,7 +49,7 @@ public final class ConstructionService {
             return Outcome.CANNOT_AFFORD;
         }
         var center = village.site().center();
-        var lot = planner.plan(blueprint.id(), blueprint.width(), blueprint.depth(), center, village.plan(), terrain);
+        var lot = planner.plan(building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain);
         if (lot.isEmpty()) {
             return Outcome.NO_ROOM;
         }

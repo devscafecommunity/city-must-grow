@@ -2,16 +2,30 @@ package com.devscafe.citymustgrow.common.content;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.app.VillageGrowth;
+import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.Yield;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackType;
@@ -57,5 +71,109 @@ class ShippedContentTest {
     @Test
     void rules_match_the_reference_rules() throws URISyntaxException {
         assertThat(loadShipped(new ArrayList<>()).rules().rules()).isEqualTo(DefaultRules.book().rules());
+    }
+
+    private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
+    private static final ResourceId FARM = ResourceId.parse("citymustgrow:farm");
+    /** Landscapes with a vanilla village style of their own; the rest build like plains. */
+    private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
+            Landscape.SNOWY, Landscape.DESERT);
+
+    private static BuildingType building(WorldContent content, ResourceId id) {
+        return content.buildings().stream().filter(type -> type.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void houses_and_farms_have_vanilla_templates_in_every_village_style() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        for (var id : List.of(HOUSE, FARM)) {
+            var type = building(content, id);
+            for (var landscape : Landscape.values()) {
+                var style = STYLED.contains(landscape) ? landscape : Landscape.PLAINS;
+                var prefix = "village/" + style.name().toLowerCase(Locale.ROOT) + "/houses/";
+                assertThat(type.templatesFor(landscape)).as(id + " in " + landscape).isNotEmpty()
+                        .allSatisfy(template -> assertThat(template.path()).startsWith(prefix));
+            }
+        }
+    }
+
+    @Test
+    void a_crowded_village_needs_a_house_first_and_a_hungry_one_a_farm() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var diet = content.economy().diet();
+
+        var crowded = village(4, 4, 100);
+        var hungry = village(2, 6, 0);
+
+        assertThat(VillageGrowth.needs(crowded, content.buildings(), diet)).extracting(BuildingType::id)
+                .startsWith(HOUSE);
+        assertThat(VillageGrowth.needs(hungry, content.buildings(), diet)).extracting(BuildingType::id)
+                .containsExactly(FARM);
+    }
+
+    @Test
+    void farms_are_needed_when_food_runs_low_or_there_are_too_few_for_the_population() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var diet = content.economy().diet();
+
+        var hungryWithAFarm = withFarms(village(2, 6, 0), 1);
+        var fedButBig = withFarms(village(8, 12, 1_000), 1);
+        var fedWithFarms = withFarms(village(8, 12, 1_000), 2);
+
+        assertThat(VillageGrowth.needs(hungryWithAFarm, content.buildings(), diet)).extracting(BuildingType::id)
+                .containsExactly(FARM);
+        assertThat(VillageGrowth.needs(fedButBig, content.buildings(), diet)).extracting(BuildingType::id)
+                .containsExactly(FARM);
+        assertThat(VillageGrowth.needs(fedWithFarms, content.buildings(), diet)).isEmpty();
+    }
+
+    @Test
+    void a_fed_village_with_spare_beds_and_enough_farms_needs_nothing() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        var settled = village(0, 4, 100);
+
+        assertThat(VillageGrowth.needs(settled, content.buildings(), content.economy().diet())).isEmpty();
+    }
+
+    @Test
+    void village_style_blocks_are_paid_in_what_villages_produce() throws URISyntaxException {
+        var materials = loadShipped(new ArrayList<>()).materials();
+        var cobblestone = MaterialKey.parse("minecraft:cobblestone");
+
+        for (var stone : List.of("smooth_sandstone", "cut_sandstone", "sandstone_slab", "sandstone_stairs",
+                "sandstone_wall", "terracotta", "white_terracotta", "red_terracotta", "packed_ice", "blue_ice")) {
+            assertThat(materials.costOf(Map.of(ResourceId.parse(stone), 4L))).as(stone).containsKey(cobblestone);
+        }
+        assertThat(materials.costOf(Map.of(ResourceId.parse("glass_pane"), 3L))).as("glass")
+                .containsKey(MaterialKey.parse("minecraft:coal"));
+        assertThat(materials.costOf(Map.of(ResourceId.parse("composter"), 1L))).as("composter")
+                .containsKey(MaterialKey.parse("#minecraft:logs"));
+    }
+
+    @Test
+    void natural_ground_and_crops_are_free_on_purpose() throws URISyntaxException {
+        var materials = loadShipped(new ArrayList<>()).materials();
+
+        for (var free : List.of("dirt", "grass_block", "sand", "farmland", "wheat_seeds", "snow", "white_wool")) {
+            assertThat(materials.perItem()).as(free).containsEntry(ResourceId.parse(free), Map.of());
+        }
+    }
+
+    private static Village withFarms(Village village, int farms) {
+        for (int i = 0; i < farms; i++) {
+            village.plan().add(new Lot(FARM, new Position(20 * i, 64, 40), 7, 9));
+        }
+        return village;
+    }
+
+    private static Village village(int population, int homes, long bread) {
+        var village = Village.found(new VillageId(new UUID(0, 9)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS),
+                "Teste", 1L, 0L);
+        village.growPopulation(population);
+        village.updateHomes(homes);
+        village.stockpile().deposit(ResourceId.parse("bread"), bread);
+        return village;
     }
 }

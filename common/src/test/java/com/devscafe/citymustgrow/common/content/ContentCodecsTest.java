@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
+import com.devscafe.citymustgrow.core.village.Landscape;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
@@ -71,8 +72,8 @@ class ContentCodecsTest {
                 """)).getOrThrow();
         var problems = new ArrayList<String>();
 
-        var content = ContentLoader.assemble(Map.of(), Map.of(),
-                Map.of(Identifier.fromNamespaceAndPath("pack", "moody"), bad), Map.of(), 2, problems::add);
+        var content = ContentLoader.assemble(
+                ContentFiles.NONE.withRules(Map.of(Identifier.fromNamespaceAndPath("pack", "moody"), bad)), 2, problems::add);
 
         assertThat(content.rules().rules()).isEmpty();
         assertThat(problems).singleElement().asString().contains("pack:moody").contains("mood");
@@ -87,12 +88,49 @@ class ContentCodecsTest {
                 {"costs": {"minecraft:cobblestone": {"minecraft:cobblestone": 2}}}
                 """)).getOrThrow();
 
-        var content = ContentLoader.assemble(Map.of(), Map.of(), Map.of(),
-                Map.of(Identifier.fromNamespaceAndPath("a", "base"), base, Identifier.fromNamespaceAndPath("b", "override"), override),
+        var content = ContentLoader.assemble(ContentFiles.NONE.withMaterials(
+                Map.of(Identifier.fromNamespaceAndPath("a", "base"), base, Identifier.fromNamespaceAndPath("b", "override"), override)),
                 2, problem -> { });
 
         var costs = content.materials().costOf(Map.of(ResourceId.parse("oak_planks"), 8L, ResourceId.parse("cobblestone"), 3L));
         assertThat(costs).containsEntry(MaterialKey.parse("#minecraft:logs"), 2L)
                 .containsEntry(MaterialKey.parse("minecraft:cobblestone"), 6L);
+    }
+
+    @Test
+    void building_types_read_templates_by_landscape_with_a_default() {
+        var spec = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"priority": 10, "when": "free_homes < 2",
+                 "templates": {"plains": ["minecraft:village/plains/houses/plains_small_house_1"]},
+                 "default": ["minecraft:village/plains/houses/plains_small_house_2"]}
+                """)).getOrThrow();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(
+                Map.of(Identifier.fromNamespaceAndPath("citymustgrow", "house"), spec)), 2, problem -> { });
+
+        var house = content.buildings().getFirst();
+        assertThat(house.id()).isEqualTo(ResourceId.parse("citymustgrow:house"));
+        assertThat(house.priority()).isEqualTo(10);
+        assertThat(house.templatesFor(Landscape.PLAINS))
+                .containsExactly(ResourceId.parse("village/plains/houses/plains_small_house_1"));
+        assertThat(house.templatesFor(Landscape.DESERT))
+                .containsExactly(ResourceId.parse("village/plains/houses/plains_small_house_2"));
+    }
+
+    @Test
+    void unknown_landscapes_are_rejected_and_unknown_metrics_reported() {
+        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"when": "free_homes < 2", "templates": {"moon": []}}
+                """)).error()).isPresent();
+        var moody = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"when": "mood < 2", "default": ["minecraft:a"]}
+                """)).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(
+                Map.of(Identifier.fromNamespaceAndPath("pack", "temple"), moody)), 2, problems::add);
+
+        assertThat(content.buildings()).isEmpty();
+        assertThat(problems).singleElement().asString().contains("pack:temple").contains("mood");
     }
 }

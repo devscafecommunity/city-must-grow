@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
+import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.RuleAction;
 import com.devscafe.citymustgrow.core.rules.RuleParser;
@@ -13,13 +14,14 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 
 /**
- * JSON formats of the data pack content ({@code data/<ns>/citymustgrow/{job,food,rule,material_cost}/*.json}).
+ * JSON formats of the data pack content ({@code data/<ns>/citymustgrow/{job,food,rule,material_cost,building}/*.json}).
  * Ids come from the file path, so the formats never repeat them.
  */
 public final class ContentCodecs {
@@ -41,6 +43,14 @@ public final class ContentCodecs {
 
     /** {@code {"costs": {"minecraft:oak_planks": {"#minecraft:logs": 0.25}}}} */
     public record MaterialCostSpec(Map<ResourceId, Map<MaterialKey, Double>> costs) {
+    }
+
+    /**
+     * {@code {"priority": 10, "when": "free_homes < 2", "templates": {"plains": [...]}, "default": [...]}}:
+     * a kind of building, when a village needs it and the structure templates it may use.
+     */
+    public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
+                               List<ResourceId> fallback) {
     }
 
     /** A rule action type: its {@code "type"} id, class and JSON codec. */
@@ -71,6 +81,25 @@ public final class ContentCodecs {
                     .fieldOf("costs").forGetter(MaterialCostSpec::costs)
     ).apply(instance, MaterialCostSpec::new));
 
+    private static final Codec<Landscape> LANDSCAPE = Codec.STRING.comapFlatMap(raw -> {
+        try {
+            return DataResult.success(Landscape.valueOf(raw.toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException e) {
+            return DataResult.error(() -> "unknown landscape " + raw);
+        }
+    }, landscape -> landscape.name().toLowerCase(Locale.ROOT));
+
+    private static final Codec<Condition> CONDITION = Codec.STRING.flatXmap(ContentCodecs::parseCondition,
+            condition -> DataResult.error(() -> "conditions are read-only"));
+
+    public static final Codec<BuildingSpec> BUILDING = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.optionalFieldOf("priority", 0).forGetter(BuildingSpec::priority),
+            CONDITION.fieldOf("when").forGetter(BuildingSpec::when),
+            Codec.unboundedMap(LANDSCAPE, VillageCodecs.RESOURCE_ID.listOf())
+                    .optionalFieldOf("templates", Map.of()).forGetter(BuildingSpec::templates),
+            VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback)
+    ).apply(instance, BuildingSpec::new));
+
     private static final MapCodec<AdjustJobWeight> ADJUST_JOB_WEIGHT = RecordCodecBuilder.mapCodec(instance -> instance.group(
             VillageCodecs.RESOURCE_ID.fieldOf("job").forGetter(AdjustJobWeight::job),
             Codec.doubleRange(0, Double.MAX_VALUE).fieldOf("factor").forGetter(AdjustJobWeight::factor),
@@ -84,9 +113,6 @@ public final class ContentCodecs {
 
     public static final Codec<RuleAction> ACTION = Identifier.CODEC.partialDispatch("type",
             ContentCodecs::typeOf, ContentCodecs::codecOf);
-
-    private static final Codec<Condition> CONDITION = Codec.STRING.flatXmap(ContentCodecs::parseCondition,
-            condition -> DataResult.error(() -> "rule conditions are read-only"));
 
     public static final Codec<RuleSpec> RULE = RecordCodecBuilder.<RuleSpec>create(instance -> instance.group(
             Codec.INT.optionalFieldOf("format", RULE_FORMAT).forGetter(RuleSpec::format),

@@ -76,6 +76,8 @@ public final class DebugCommand {
                                         .then(argument("depth", IntegerArgumentType.integer(1, MAX_LOT_SIZE))
                                                 .executes(ctx -> command.inDimension(ctx, command::plan)))))
                         .then(literal("lots").executes(ctx -> command.inDimension(ctx, command::lots)))
+                        .then(literal("needs").executes(ctx -> command.inDimension(ctx, GrowthDebug::needs)))
+                        .then(literal("grow").executes(ctx -> command.inDimension(ctx, GrowthDebug::grow)))
                         .then(literal("give")
                                 .then(argument("item", IdentifierArgument.id())
                                         .then(argument("amount", IntegerArgumentType.integer(1))

@@ -1,0 +1,25 @@
+{
+  "priority": 5,
+  "when": "food_days < 3 or buildings.citymustgrow:farm * 4 < population",
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/houses/plains_small_farm_1"
+    ],
+    "taiga": [
+      "minecraft:village/taiga/houses/taiga_small_farm_1"
+    ],
+    "savanna": [
+      "minecraft:village/savanna/houses/savanna_small_farm"
+    ],
+    "snowy": [
+      "minecraft:village/snowy/houses/snowy_farm_1",
+      "minecraft:village/snowy/houses/snowy_farm_2"
+    ],
+    "desert": [
+      "minecraft:village/desert/houses/desert_farm_1"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/houses/plains_small_farm_1"
+  ]
+}

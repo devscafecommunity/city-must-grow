@@ -90,9 +90,9 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, ECONOMY, WORK, BUILDING);
 
     @ArchTest
-    static final ArchRule building_sees_domain_economy_and_worker_ports_only = noClasses()
+    static final ArchRule building_sees_domain_economy_rules_and_worker_ports_only = noClasses()
             .that().resideInAPackage(BUILDING)
-            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, PLANNING);
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, PLANNING);
 
     @ArchTest
     static final ArchRule only_the_application_layer_orchestrates = noClasses()
