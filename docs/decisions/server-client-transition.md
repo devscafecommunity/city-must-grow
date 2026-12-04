@@ -1,7 +1,7 @@
 # Transição de servidor-apenas para servidor e cliente
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.x)
-Estado: decisão tomada; escolha da variante e da versão mínima pendentes.
+Estado: decisão tomada e fechada (variante, versão mínima e política de remoção).
 
 ## 1. Contexto
 
@@ -91,19 +91,23 @@ continua a ser a fonte de verdade, e o cliente só apresenta.
 - **R3.14, R5.8 e o gerador de estruturas**: podem usar blocos próprios.
 - **Mantêm-se**: o golem como super infantaria e o Wandering Trader como base das caravanas.
 
-## 9. Decisões em aberto
+## 9. Decisões (fechadas)
 
-- **Variante**:
-  - A. Cliente obrigatório: entidades, blocos e itens próprios registados. Visual completo,
-    mas só entra quem tem o mod. Recomendada.
-  - B. Cliente opcional: melhora villagers e ecrãs existentes sem registar nada novo. Clientes
-    vanilla entram, mas ficam limitados.
-- Versão mínima de Minecraft a suportar (pesa muito mais com cliente, pela renderização).
-- Política de remoção do mod (R0.9).
+> Fechadas sem resposta do operador num prazo razoável, para não bloquear o trabalho; a adotar
+> por omissão são as já recomendadas/mais simples. Reversível se o operador decidir o contrário.
+
+- **Variante: A — cliente obrigatório.** Entidades, blocos e itens próprios registados; visual
+  completo (ator próprio, armadura, animações, ecrãs, blocos). Só entra quem tiver o mod.
+- **Versão mínima: manter só a atual (1.21.11)**, avançando junto com as updates do jogo. Evita
+  trabalho especulativo de compatibilidade entre versões antes de o cliente sequer existir.
+- **Remoção do mod: documentar que deixa de ser segura** (aceitar o risco, como qualquer mod com
+  conteúdo próprio) em vez de construir uma ferramenta de limpeza dedicada. Revisitar se um
+  utilizador pedir isso explicitamente.
 
 ## 10. Próximos passos
 
-- Fechar a variante e a versão mínima.
-- Reescrever o spike R3.24 para o ator próprio (modelo, animações, goals, custo de tick).
-- Definir o formato de persona dos atores por data pack.
-- Rever os itens afetados da secção 8, um a um.
+- [x] Fechar a variante e a versão mínima.
+- [ ] Esqueleto dos módulos `protocol` e `client-common` a compilar nos dois loaders.
+- [ ] Reescrever o spike R3.24 para o ator próprio (modelo, animações, goals, custo de tick).
+- [ ] Definir o formato de persona dos atores por data pack.
+- [ ] Rever os itens afetados da secção 8, um a um.

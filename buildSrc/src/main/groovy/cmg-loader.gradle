@@ -4,7 +4,7 @@ plugins {
     id 'cmg-java'
 }
 
-def bundledModules = [':api', ':core', ':common']
+def bundledModules = [':api', ':core', ':common', ':protocol', ':client-common']
 
 base {
     archivesName = "${mod_id}-${project.name}-${minecraft_version}"

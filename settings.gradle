@@ -30,6 +30,10 @@ include('api')
 include('core')
 // Vanilla adapters, shared by both loaders.
 include('common')
+// Versioned client<->server messages, vanilla-only, shared by both loaders.
+include('protocol')
+// Rendering, screens and other client-only presentation; never touches game state.
+include('client-common')
 // Thin loader bootstraps.
 include('fabric')
 include('neoforge')
