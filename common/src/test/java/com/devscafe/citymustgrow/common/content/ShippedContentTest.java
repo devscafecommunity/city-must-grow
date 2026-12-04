@@ -75,6 +75,8 @@ class ShippedContentTest {
 
     private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
     private static final ResourceId FARM = ResourceId.parse("citymustgrow:farm");
+    private static final ResourceId STOREHOUSE = ResourceId.parse("citymustgrow:storehouse");
+    private static final ResourceId WELL = ResourceId.parse("citymustgrow:well");
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
     private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
             Landscape.SNOWY, Landscape.DESERT);
@@ -118,8 +120,8 @@ class ShippedContentTest {
         var diet = content.economy().diet();
 
         var hungryWithAFarm = withFarms(village(2, 6, 0), 1);
-        var fedButBig = withFarms(village(8, 12, 1_000), 1);
-        var fedWithFarms = withFarms(village(8, 12, 1_000), 2);
+        var fedButBig = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 1));
+        var fedWithFarms = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2));
 
         assertThat(VillageGrowth.needs(hungryWithAFarm, content.buildings(), diet)).extracting(BuildingType::id)
                 .containsExactly(FARM);
@@ -165,6 +167,13 @@ class ShippedContentTest {
         for (int i = 0; i < farms; i++) {
             village.plan().add(new Lot(FARM, new Position(20 * i, 64, 40), 7, 9));
         }
+        return village;
+    }
+
+    /** Pretends the village already has a storehouse and a well, so neither is a pending need. */
+    private static Village withAlreadySettledBuildings(Village village) {
+        village.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
+        village.plan().add(new Lot(WELL, new Position(-200, 64, -200), 1, 1));
         return village;
     }
 

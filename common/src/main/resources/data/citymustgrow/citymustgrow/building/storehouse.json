@@ -1,0 +1,24 @@
+{
+  "priority": 3,
+  "when": "population >= 4 and buildings.citymustgrow:storehouse < 1",
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/houses/plains_masons_house_1"
+    ],
+    "desert": [
+      "minecraft:village/desert/houses/desert_tool_smith_1"
+    ],
+    "savanna": [
+      "minecraft:village/savanna/houses/savanna_tannery_1"
+    ],
+    "snowy": [
+      "minecraft:village/snowy/houses/snowy_fisher_cottage"
+    ],
+    "taiga": [
+      "minecraft:village/taiga/houses/taiga_tannery_1"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/houses/plains_masons_house_1"
+  ]
+}

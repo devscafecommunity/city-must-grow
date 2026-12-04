@@ -46,6 +46,12 @@ tasks.named('runGameTest') {
 
 loom {
     runs {
+        // No Swing server GUI or AWT window on any run (dev server, gameTest): headless CI/dev boxes
+        // don't have a display, and on a desktop it is one more window to minimize for nothing.
+        configureEach {
+            vmArg('-Djava.awt.headless=true')
+            programArg('--nogui')
+        }
         server {
             server()
             setConfigName('Fabric Server')
