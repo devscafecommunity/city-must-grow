@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "function": "citymustgrow:the_bell_gathers_villagers_and_guards_hold_the_rally",
+  "function": "citymustgrow:a_bell_sounds_the_alarm",
   "environment": "citymustgrow:defense",
   "structure": "citymustgrow:defense_area",
   "max_ticks": 1200

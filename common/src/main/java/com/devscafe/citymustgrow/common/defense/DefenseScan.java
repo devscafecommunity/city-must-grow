@@ -15,6 +15,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
@@ -24,7 +26,8 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Reads the world around the villages whose center is being ticked (a player is near), with a
- * budget: only entities in a box around each center, nearest first, are looked at.
+ * budget: only entities in a box around each center, nearest first, are looked at. Any of the
+ * village's bells ringing (the player, or vanilla villagers seeing raiders) sounds its alarm.
  *
  * <p>Villagers and iron golems belong to the nearest village center, so neighbouring villages
  * never give orders to the same entity; golems a village hired stay its own wherever they are.
@@ -73,7 +76,14 @@ final class DefenseScan {
         var raid = level.getRaidAt(center);
         return new VillageWatch(village, center, VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS), guards,
                 VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES), raid != null && raid.isActive(),
-                level.getBlockEntity(center) instanceof BellBlockEntity bell && bell.shaking);
+                bellRinging(center));
+    }
+
+    /** Whether any of the village's bells (vanilla meeting points) is ringing. */
+    private boolean bellRinging(BlockPos center) {
+        return level.getPoiManager()
+                .findAll(type -> type.is(PoiTypes.MEETING), pos -> true, center, MEMBER_RADIUS, PoiManager.Occupancy.ANY)
+                .anyMatch(pos -> level.getBlockEntity(pos) instanceof BellBlockEntity bell && bell.shaking);
     }
 
     /** The village's hired golems that are still around; the ones that are gone are dismissed. */

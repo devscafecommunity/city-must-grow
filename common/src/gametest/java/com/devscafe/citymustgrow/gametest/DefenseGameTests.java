@@ -23,8 +23,7 @@ import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Village defense in the real game, on the 48x8x48 {@code citymustgrow:defense_area} with the
- * village center in the middle, so neighbouring tests stay out of the village's reach.
+ * Village defense in the real game, on the 48x8x48 {@code citymustgrow:defense_area}.
  *
  * <p>The tests run in their own environment ({@code citymustgrow:defense}: noon, clear weather), so
  * in their own batch: villagers are awake, and the defense villages neither shadow the village
@@ -32,12 +31,15 @@ import net.minecraft.world.level.block.Blocks;
  * to their rally points.
  *
  * <p>Hostiles are husks (they do not burn in daylight; the test server runs on normal difficulty)
- * and are kept still with NoAI, so the geometry of each scenario holds: the guards stand too far
- * away to notice the husk by themselves and only learn of it through the villagers.
+ * and are kept still with NoAI, so the geometry of each scenario holds.
  */
 final class DefenseGameTests {
 
     private static final BlockPos CENTER = new BlockPos(24, 1, 24);
+    /** Village center for the warning test, so the husk can stand far beyond golem sight. */
+    private static final BlockPos WEST_CENTER = new BlockPos(4, 1, 24);
+    /** A bell of the village, away from its center. */
+    private static final BlockPos BELL = new BlockPos(40, 1, 8);
     /** Guards hold the rally point within this distance (the adapter's leash plus some slack). */
     private static final double RALLY_REACH = 8;
     /** Villagers count as gathered this close to the center. */
@@ -47,47 +49,57 @@ final class DefenseGameTests {
     }
 
     /**
-     * Two golems by the center, a villager 11 blocks east, a husk 12 blocks further: the golems
-     * are 23 blocks from it, beyond vanilla golem sight (16), so only the villager's warning can
-     * send them. One golem kills the husk, the other never leaves the villagers.
+     * Two golems by a village center on the west side, villagers every 11 blocks eastwards and a
+     * husk 10 blocks past the last one: the golems are 42 blocks from it, far beyond vanilla golem
+     * sight (16), so only the villagers' warning, passed from one to the next, can send them in
+     * time. One golem kills the husk, the other never leaves the center.
      */
     static void guardsAnswerAVillagersWarning(GameTestHelper helper) {
         buildFloor(helper);
-        var village = foundVillage(helper, "Atalaia Teste");
-        var guards = List.of(helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(-1, 0, -2)),
-                helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(-1, 0, 2)));
-        var lookout = helper.spawn(EntityType.VILLAGER, CENTER.offset(10, 0, 0));
-        var husk = helper.spawn(EntityType.HUSK, CENTER.offset(22, 0, 0));
+        var village = foundVillage(helper, "Atalaia Teste", WEST_CENTER);
+        var guards = List.of(helper.spawn(EntityType.IRON_GOLEM, WEST_CENTER.offset(0, 0, -2)),
+                helper.spawn(EntityType.IRON_GOLEM, WEST_CENTER.offset(0, 0, 2)));
+        var lookouts = List.of(helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(10, 0, 4)),
+                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(21, 0, 4)),
+                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(32, 0, 4)));
+        // Lookouts stand still, off the golems' way: wandering villagers would break the chain at
+        // random, and a villager without AI is a wall to a golem.
+        lookouts.forEach(lookout -> lookout.setNoAi(true));
+        var husk = helper.spawn(EntityType.HUSK, WEST_CENTER.offset(42, 0, 0));
         husk.setNoAi(true);
         husk.setPersistenceRequired();
 
         helper.succeedWhen(() -> {
             helper.assertFalse(husk.isAlive(), "the husk should have been killed by the guards");
             helper.assertTrue(husk.getLastHurtByMob() instanceof IronGolem, "a guard should have killed the husk");
-            helper.assertTrue(guards.stream().anyMatch(golem -> isNear(helper, golem, RALLY_REACH)),
+            helper.assertTrue(guards.stream().anyMatch(golem -> isNear(helper, golem, WEST_CENTER, RALLY_REACH)),
                     "one guard must stay with the villagers at the center");
-            cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookout));
+            cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
         });
     }
 
-    /** Ringing the bell sounds the alarm: villagers gather at the bell and the guards hold it. */
-    static void theBellGathersVillagersAndGuardsHoldTheRally(GameTestHelper helper) {
+    /**
+     * Ringing a bell of the village sounds the alarm: villagers gather at the village center and
+     * both guards hold it. The bell stands away from the center on purpose: vanilla villagers and
+     * golems are drawn to bells (meeting points) by themselves, the center only by the alarm.
+     */
+    static void aBellSoundsTheAlarm(GameTestHelper helper) {
         buildFloor(helper);
-        helper.setBlock(CENTER, Blocks.BELL);
-        var village = foundVillage(helper, "Sino Teste");
+        helper.setBlock(BELL, Blocks.BELL);
+        var village = foundVillage(helper, "Sino Teste", CENTER);
         var villagers = List.of(helper.spawn(EntityType.VILLAGER, CENTER.offset(12, 0, 0)),
                 helper.spawn(EntityType.VILLAGER, CENTER.offset(0, 0, -12)),
                 helper.spawn(EntityType.VILLAGER, CENTER.offset(-10, 0, 8)));
         var golems = List.of(helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(14, 0, 8)),
                 helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(-12, 0, -10)));
-        helper.runAfterDelay(1, () -> ((BellBlock) Blocks.BELL)
-                .attemptToRing(helper.getLevel(), helper.absolutePos(CENTER), Direction.NORTH));
+        helper.runAfterDelay(2, () -> ((BellBlock) Blocks.BELL)
+                .attemptToRing(helper.getLevel(), helper.absolutePos(BELL), Direction.NORTH));
 
         helper.succeedWhen(() -> {
-            villagers.forEach(villager -> helper.assertTrue(isNear(helper, villager, GATHERED),
-                    "every villager should gather at the bell"));
-            helper.assertTrue(golems.stream().anyMatch(golem -> isNear(helper, golem, RALLY_REACH)),
-                    "a guard should hold the rally point");
+            villagers.forEach(villager -> helper.assertTrue(isNear(helper, villager, CENTER, GATHERED),
+                    "every villager should gather at the village center"));
+            golems.forEach(golem -> helper.assertTrue(isNear(helper, golem, CENTER, RALLY_REACH),
+                    "the guards should hold the rally point"));
             cleanUp(helper, village, List.of(villagers.get(0), villagers.get(1), villagers.get(2), golems.get(0), golems.get(1)));
         });
     }
@@ -129,7 +141,11 @@ final class DefenseGameTests {
     }
 
     private static boolean isNear(GameTestHelper helper, Entity entity, double distance) {
-        var center = helper.absolutePos(CENTER);
+        return isNear(helper, entity, CENTER, distance);
+    }
+
+    private static boolean isNear(GameTestHelper helper, Entity entity, BlockPos relativeCenter, double distance) {
+        var center = helper.absolutePos(relativeCenter);
         double dx = entity.getX() - (center.getX() + 0.5);
         double dz = entity.getZ() - (center.getZ() + 0.5);
         return dx * dx + dz * dz <= distance * distance;
@@ -141,8 +157,12 @@ final class DefenseGameTests {
     }
 
     private static Village foundVillage(GameTestHelper helper, String name) {
+        return foundVillage(helper, name, CENTER);
+    }
+
+    private static Village foundVillage(GameTestHelper helper, String name, BlockPos relativeCenter) {
         var level = helper.getLevel();
-        var center = SettlementScanner.position(helper.absolutePos(CENTER));
+        var center = SettlementScanner.position(helper.absolutePos(relativeCenter));
         var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(center, Landscape.PLAINS),
                 name, level.getSeed(), level.getGameTime());
         villages(helper).save(village);

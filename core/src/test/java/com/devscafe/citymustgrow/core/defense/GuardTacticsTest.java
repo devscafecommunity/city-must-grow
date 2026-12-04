@@ -51,6 +51,15 @@ class GuardTacticsTest {
     }
 
     @Test
+    void a_far_threat_is_still_hunted_while_another_guard_holds_the_rally_point() {
+        var orders = plan(List.of(at(50, 0, -2), at(51, 0, 2)), List.of(), List.of(threat(100, 42, 0)), false);
+
+        assertThat(orders).containsExactly(
+                new GuardOrder.HoldRally(id(50), RALLY),
+                new GuardOrder.Intercept(id(51), id(100), pos(42, 0)));
+    }
+
+    @Test
     void the_threat_closest_to_the_village_comes_first() {
         var guard = at(50, 0, 20);
         var orders = plan(List.of(guard), List.of(), List.of(threat(100, 0, 30), threat(101, 0, 10)), false);

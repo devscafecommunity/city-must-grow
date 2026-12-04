@@ -72,13 +72,14 @@ public final class GuardTactics {
         var picture = new Picture(situation, threats.stream().sorted(Comparator.comparing(Threat::id)).toList(), alarm);
         var orders = new TreeMap<UUID, GuardOrder>();
         var free = new ArrayList<>(guards);
-        reserve(picture, free, orders);
-        assignGreedily(picture, free, orders);
+        int reserve = reserve(picture, free, orders);
+        assignGreedily(picture, free, orders, reserve);
         formSquad(picture, guards, orders, squad);
         return List.copyOf(orders.values());
     }
 
-    private void reserve(Picture picture, List<Actor> free, Map<UUID, GuardOrder> orders) {
+    /** Puts the reserve at the rally point; returns how many guards it took. */
+    private int reserve(Picture picture, List<Actor> free, Map<UUID, GuardOrder> orders) {
         var reserve = free.stream()
                 .sorted(Comparator.comparingDouble((Actor guard) -> -picture.reluctanceToLeave(guard))
                         .thenComparing(Actor::id))
@@ -86,6 +87,7 @@ public final class GuardTactics {
                 .toList();
         reserve.forEach(guard -> orders.put(guard.id(), new GuardOrder.HoldRally(guard.id(), picture.rally())));
         free.removeAll(reserve);
+        return reserve.size();
     }
 
     /** Under alarm a third of the guards (at least one); otherwise one, unless it is the only guard. */
@@ -93,8 +95,9 @@ public final class GuardTactics {
         return alarm ? Math.max(1, guards / RESERVE_SHARE_UNDER_ALARM) : Math.min(1, guards - 1);
     }
 
-    private void assignGreedily(Picture picture, List<Actor> free, Map<UUID, GuardOrder> orders) {
-        var taken = new HashMap<Object, Integer>();
+    /** The reserve already holds the rally point: the next guard there is worth less. */
+    private void assignGreedily(Picture picture, List<Actor> free, Map<UUID, GuardOrder> orders, int reserve) {
+        var taken = new HashMap<Object, Integer>(Map.of(new Rally(), reserve));
         while (!free.isEmpty()) {
             var best = free.stream()
                     .flatMap(guard -> picture.options(guard).stream().map(option -> new Choice(guard, option)))

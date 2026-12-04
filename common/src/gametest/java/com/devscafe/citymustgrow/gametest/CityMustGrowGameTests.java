@@ -44,8 +44,7 @@ public final class CityMustGrowGameTests {
             new Entry("shipped_templates_are_buildable_at_a_fair_price",
                     GrowthGameTests::shippedTemplatesAreBuildableAtAFairPrice),
             new Entry("guards_answer_a_villagers_warning", DefenseGameTests::guardsAnswerAVillagersWarning),
-            new Entry("the_bell_gathers_villagers_and_guards_hold_the_rally",
-                    DefenseGameTests::theBellGathersVillagersAndGuardsHoldTheRally),
+            new Entry("a_bell_sounds_the_alarm", DefenseGameTests::aBellSoundsTheAlarm),
             new Entry("alarm_command_gathers_the_village", DefenseGameTests::alarmCommandGathersTheVillage),
             new Entry("a_village_hires_a_guard_with_its_iron", DefenseGameTests::aVillageHiresAGuardWithItsIron));
 
