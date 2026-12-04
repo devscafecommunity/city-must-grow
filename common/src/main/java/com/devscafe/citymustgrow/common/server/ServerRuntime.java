@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.server;
 
+import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
@@ -13,6 +14,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -39,7 +42,7 @@ public final class ServerRuntime {
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content,
                                       Personas personas, Function<ServerLevel, StorehouseTakes> takes) {
         var namer = VillageNamer.defaults();
-        var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos());
+        var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos(), ServerRuntime::jobFailed);
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
         server.getAllLevels().forEach(level -> {
             var dimension = DimensionRuntime.create(level, content, namer, personas, takes.apply(level));
@@ -54,6 +57,22 @@ public final class ServerRuntime {
             scheduler.add(dimension.network()::step);
         });
         return new ServerRuntime(dimensions, scheduler);
+    }
+
+    /** Failures already logged with their stack trace, by message: a failing job is told once, not every tick. */
+    private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
+
+    /**
+     * A City Must Grow job failed: logged (with its stack trace the first time) and skipped, so a bug
+     * in one system never stops the server. The other systems go on.
+     */
+    private static void jobFailed(RuntimeException failure) {
+        String key = failure.getClass().getName() + ": " + failure.getMessage();
+        if (REPORTED.add(key)) {
+            CityMustGrow.LOG.error("A City Must Grow job failed and was skipped; the game goes on", failure);
+        } else {
+            CityMustGrow.LOG.debug("City Must Grow job failed again: {}", key);
+        }
     }
 
     public void tick() {

@@ -398,23 +398,23 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 - [ ] **R3.22 (P2)** Testes: cenário determinístico de raid com baixas e cura, GameTest com cura durante alarme, propriedade de que o stock nunca fica negativo.
 
 ### Guardas villager e super infantaria (adição à Fase 3)
-- [ ] **R3.23 (P1)** Decisão de plataforma (revista com a transição para cliente): guardas comuns são **atores** (`citymustgrow:actor`, entidade própria com modelo derivado do villager/illager), os iron golems passam a super infantaria (elite, poucos e caros) e as caravanas usam o Wandering Trader (ver R5.14). Nenhum disfarce.
+- [x] **R3.23 (P1)** Decisão de plataforma (revista com a transição para cliente): guardas comuns são **atores** (`citymustgrow:actor`, entidade própria com modelo derivado do villager/illager), os iron golems passam a super infantaria (elite, poucos e caros) e as caravanas usam o Wandering Trader (ver R5.14). Nenhum disfarce.
 - [x] **R3.24 (P1)** Spike (pré-requisito) do ator próprio, na versão alvo: (a) tipo de entidade registado nos dois loaders, (b) modelo derivado do vanilla com armadura e itens nas mãos visíveis, (c) animação de golpe, (d) goals próprios leves em vez do `Brain`, (e) persona por data pack, (f) custo de tick com 100 atores. Feito: ver `docs/decisions/server-client-transition.md` §12.
-- [ ] **R3.25 (P1)** Exclusões por tipo de entidade: o ator não é `Villager`, por isso não conta como população, não reclama camas nem postos, não procria, não negoceia e não conta como mestre de ofício (R1.23), sem hooks. Os trabalhadores continuam villagers.
+- [x] **R3.25 (P1)** Exclusões por tipo de entidade (feito pelo tipo: a defesa conta civis por `Villager`, a deteção e o trabalho físico também; R1.23 terá de filtrar da mesma forma): o ator não é `Villager`, por isso não conta como população, não reclama camas nem postos, não procria, não negoceia e não conta como mestre de ofício (R1.23), sem hooks. Os trabalhadores continuam villagers.
 - [ ] **R3.26 (P1)** Identidade visual vanilla pela persona: arquétipo (arqueiro, soldado, pesado) e patente por equipamento, escala, cor e insígnia no item de cabeça; nome visível "Guarda de <vila>". Sem profissão nem distintivo de nível vanilla.
 - [ ] **R3.27 (P1)** Equipamento real do stock: espada, arco, escudo e armadura vêm do `Stockpile` (ofícios, R1.32). Arma e escudo nas mãos e armadura nos slots, todos visíveis e com proteção real. Drops suprimidos. Desgaste opcional que consome stock.
-- [ ] **R3.28 (P1)** Combate com atributos vanilla: o ator tem `attack_damage` e usa o golpe normal de mob (dano e encantamentos do item, knockback, animação de golpe do modelo). Sem partículas a camuflar.
+- [x] **R3.28 (P1)** Combate com atributos vanilla: o ator tem `attack_damage` e usa o golpe normal de mob (dano e encantamentos do item, knockback, animação de golpe do modelo). Sem partículas a camuflar.
 - [ ] **R3.29 (P2)** À distância: seta vanilla lançada com o arco do ator (força e encantamentos do item), pickup desativado, munição do stock ou configurável, com a pose de arco do modelo.
 - [ ] **R3.30 (P2)** Escudo real na mão secundária, com redução de dano frontal vanilla.
-- [ ] **R3.31 (P1)** Goals de guarda: atividades próprias (patrulha, escolta, formação, alarme) comandadas pelas ordens da Utility AI, num conjunto de goals leve (sem `Brain`, sem pânico, sono, reprodução, emprego nem trocas). Testes de cenário.
+- [x] **R3.31 (P1)** Goals de guarda (feito: as ordens da Utility AI — intercetar, escoltar, reunir, guardar o ponto, patrulhar — aplicam-se a atores e golems; sob ordem o ator não passeia sozinho; GameTest `a_hired_actor_guard_answers_a_villagers_warning`): atividades próprias (patrulha, escolta, formação, alarme) comandadas pelas ordens da Utility AI, num conjunto de goals leve (sem `Brain`, sem pânico, sono, reprodução, emprego nem trocas). Testes de cenário.
 - [ ] **R3.32 (P2)** Trabalhadores com a ferramenta visível na mão (machado, enxada, picareta), extensão barata da Fase 1.
 - [ ] **R3.33 (P2)** Golem como super infantaria: poucos, caros, ligados ao nível da vila, com atributos por nível e limite por população. A Utility AI diferencia a linha comum (atores) da elite (golems).
 
 Hipóteses do modo só servidor (revistas na transição para cliente):
 - [x] **H3.1** ~~Partículas como animação de ataque~~. Deixou de ser necessária: o modelo do ator tem animação de golpe real.
 - [x] **H3.2** ~~Escudo flutuante em `ItemDisplay`~~. Deixou de ser necessária: o escudo renderiza na mão secundária do ator.
-- [ ] **H3.3** Ator "coringa": passa a ser o tipo de entidade `citymustgrow:actor`, com persona por data pack. Reutilizável para guardas, construtores, colonos, escoltas e emissários.
-- [ ] **H3.4** Goals próprios leves no ator em vez do `Brain` do villager (sem mixins). Custo medido no spike R3.24.
+- [x] **H3.3** Ator "coringa": passa a ser o tipo de entidade `citymustgrow:actor`, com persona por data pack. Reutilizável para guardas, construtores, colonos, escoltas e emissários.
+- [x] **H3.4** Goals próprios leves no ator em vez do `Brain` do villager (sem mixins). Custo medido no spike R3.24.
 
 ---
 

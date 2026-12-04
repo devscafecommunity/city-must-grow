@@ -54,6 +54,7 @@ public final class CityMustGrowGameTests {
             new Entry("civilians_flee_a_creeper_without_guards_engaging_it",
                     DefenseGameTests::civiliansFleeACreeperWithoutGuardsEngagingIt),
             new Entry("a_watchtower_warns_of_a_distant_hostile", DefenseGameTests::aWatchtowerWarnsOfADistantHostile),
+            new Entry("a_village_outlives_its_last_guard", DefenseGameTests::aVillageOutlivesItsLastGuard),
             new Entry("a_hired_actor_guard_answers_a_villagers_warning",
                     DefenseGameTests::aHiredActorGuardAnswersAVillagersWarning),
             new Entry("a_villager_takes_refuge_in_the_nearest_house", DefenseGameTests::aVillagerTakesRefugeInTheNearestHouse),

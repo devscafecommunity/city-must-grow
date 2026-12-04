@@ -87,4 +87,20 @@ class TickSchedulerTest {
     void empty_scheduler_reports_nothing_run() {
         assertThat(new TickScheduler(timer, 10).tick().jobsRun()).isZero();
     }
+
+    @Test
+    void a_failing_job_is_reported_and_the_others_still_run() {
+        var failures = new ArrayList<RuntimeException>();
+        var scheduler = new TickScheduler(timer, 1_000, failures::add);
+        scheduler.add(() -> {
+            throw new IllegalStateException("broken system");
+        });
+        scheduler.add(job("b", 100));
+
+        scheduler.tick();
+        scheduler.tick();
+
+        assertThat(failures).hasSize(2).allMatch(failure -> failure.getMessage().equals("broken system"));
+        assertThat(log).containsExactly("b", "b");
+    }
 }
