@@ -5,5 +5,6 @@
   "citymustgrow.persona.builder": "Builder",
   "citymustgrow.persona.settler": "Settler",
   "citymustgrow.actor.of_village": "%s of %s",
-  "citymustgrow.persona.merchant": "Merchant"
+  "citymustgrow.persona.merchant": "Merchant",
+  "citymustgrow.persona.caravaneer": "Caravaneer"
 }

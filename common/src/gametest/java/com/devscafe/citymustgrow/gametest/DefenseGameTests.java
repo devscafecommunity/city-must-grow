@@ -7,8 +7,10 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
+import com.devscafe.citymustgrow.common.persistence.NetworkSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.network.Link;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -234,8 +236,9 @@ final class DefenseGameTests {
     }
 
     /**
-     * A village with no guard of its own sounds its alarm; the calm village 40 blocks east, with two
-     * hired guards, lends one, which comes to hold the village in trouble, and keeps the other.
+     * A village with no guard of its own sounds its alarm; the calm village 40 blocks east, a friend
+     * (affinity 1, the least for mutual defense), with two hired guards, lends one, which comes to
+     * hold the village in trouble, and keeps the other.
      * Both centers sit at the edges, so it runs alone ({@code citymustgrow:defense_solo_reinforce}).
      */
     static void aNeighbourLendsAGuardToAVillageInTrouble(GameTestHelper helper) {
@@ -243,6 +246,8 @@ final class DefenseGameTests {
         var needy = foundVillage(helper, "Aflita Teste", WEST_CENTER);
         var lenderCenter = WEST_CENTER.offset(40, 0, 0);
         var lender = foundVillage(helper, "Vizinha Teste", lenderCenter);
+        var network = helper.getLevel().getDataStorage().computeIfAbsent(NetworkSavedData.TYPE);
+        network.network().restoreAffinity(Link.between(needy.id(), lender.id()), 1);
         var guards = List.of(hireActorGuard(helper, lender, lenderCenter.offset(0, 0, -2)),
                 hireActorGuard(helper, lender, lenderCenter.offset(0, 0, 2)));
         helper.runAfterDelay(1, () -> helper.assertTrue(
@@ -255,6 +260,8 @@ final class DefenseGameTests {
             // The one kept patrols freely at home by day: it just must not have come too.
             helper.assertTrue(guards.stream().filter(guard -> isNear(helper, guard, WEST_CENTER, 20)).count() == 1,
                     "the neighbour lends one guard and keeps the other");
+            network.network().forget(lender.id());
+            network.network().forget(needy.id());
             villages(helper).remove(lender.id());
             cleanUp(helper, needy, List.copyOf(guards));
         });

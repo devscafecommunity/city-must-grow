@@ -1,7 +1,9 @@
 package com.devscafe.citymustgrow.core.app;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.network.Caravan;
 import com.devscafe.citymustgrow.core.network.NetworkDay;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.network.NetworkStore;
@@ -13,9 +15,11 @@ import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -36,8 +40,9 @@ public final class NetworkService {
     private final GameClock clock;
     private final Supplier<VillageSimulator> simulator;
     private final Supplier<Economy> economy;
-    private final NetworkSettings settings;
+    private final Supplier<NetworkSettings> settings;
     private final Consumer<Village> syncFromWorld;
+    private final BiFunction<Village, ResourceId, Long> works;
 
     /**
      * @param economy       asked on every advance so reloaded data packs (foods, jobs) take effect
@@ -46,6 +51,17 @@ public final class NetworkService {
     public NetworkService(VillageRepository repository, NetworkStore store, GameClock clock,
                           Supplier<VillageSimulator> simulator, Supplier<Economy> economy, NetworkSettings settings,
                           Consumer<Village> syncFromWorld) {
+        this(repository, store, clock, simulator, economy, () -> settings, syncFromWorld, (village, material) -> 0L);
+    }
+
+    /**
+     * @param settings asked on every use, so a reloaded data pack ({@code citymustgrow/network}) takes effect
+     * @param works    units of a material each village's next building still lacks (asked for, kept)
+     */
+    public NetworkService(VillageRepository repository, NetworkStore store, GameClock clock,
+                          Supplier<VillageSimulator> simulator, Supplier<Economy> economy,
+                          Supplier<NetworkSettings> settings, Consumer<Village> syncFromWorld,
+                          BiFunction<Village, ResourceId, Long> works) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.store = Objects.requireNonNull(store, "store");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -53,6 +69,32 @@ public final class NetworkService {
         this.economy = Objects.requireNonNull(economy, "economy");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.syncFromWorld = Objects.requireNonNull(syncFromWorld, "syncFromWorld");
+        this.works = Objects.requireNonNull(works, "works");
+    }
+
+    /**
+     * A caravan on the road reached its destination ahead of its day (it was walked there for real):
+     * it is delivered now. False if it was no longer on the road.
+     */
+    public boolean deliverNow(Caravan caravan) {
+        var villages = repository.all();
+        int arrived = day().deliver(store.network(), villages(villages), caravan::equals);
+        villages.forEach(repository::save);
+        store.changed();
+        return arrived > 0;
+    }
+
+    /** A caravan on the road was attacked and robbed ({@link NetworkDay#rob}); returns the goods lost. */
+    public Map<ResourceId, Long> rob(Caravan caravan) {
+        var villages = repository.all();
+        var lost = day().rob(store.network(), villages(villages), caravan);
+        villages.forEach(repository::save);
+        store.changed();
+        return lost;
+    }
+
+    public NetworkSettings settings() {
+        return settings.get();
     }
 
     /** Runs every network day that has ended; returns how many were run (skipped days excluded). */
@@ -68,7 +110,7 @@ public final class NetworkService {
         if (pending <= 0) {
             return 0;
         }
-        network.skipTo(network.nextDay() + Math.max(0, pending - settings.maxCatchUpDays()));
+        network.skipTo(network.nextDay() + Math.max(0, pending - settings.get().maxCatchUpDays()));
         var day = day();
         int run = 0;
         while (network.nextDay() < today) {
@@ -116,7 +158,8 @@ public final class NetworkService {
     }
 
     private NetworkDay day() {
-        return new NetworkDay(TradeNeeds.of(economy.get(), settings), settings);
+        var current = settings.get();
+        return new NetworkDay(TradeNeeds.of(economy.get(), current, works), current);
     }
 
     private static NavigableMap<VillageId, Village> villages(List<Village> villages) {

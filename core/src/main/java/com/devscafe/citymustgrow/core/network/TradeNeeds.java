@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 
 /**
  * What a village can spare and what it lacks, read from its stock and its mouths to feed.
@@ -18,6 +19,8 @@ import java.util.Map;
  * {@link NetworkSettings#foodWantDays()}. Materials are the other goods the economy's jobs produce
  * (logs, stone...): a village keeps {@link NetworkSettings#materialKeep()} of each and asks for up to
  * {@link NetworkSettings#materialWant()}. Anything else (a player's diamonds) is never traded.
+ * A village that cannot afford its next building also asks for (and keeps) what it lacks for it
+ * ({@code works}): trade feeds construction.
  */
 public final class TradeNeeds {
 
@@ -25,11 +28,14 @@ public final class TradeNeeds {
     private final List<ResourceId> foodsByValue;
     private final List<ResourceId> materials;
     private final NetworkSettings settings;
+    private final BiFunction<Village, ResourceId, Long> works;
 
-    private TradeNeeds(Diet diet, List<ResourceId> materials, NetworkSettings settings) {
+    private TradeNeeds(Diet diet, List<ResourceId> materials, NetworkSettings settings,
+                       BiFunction<Village, ResourceId, Long> works) {
         this.diet = diet;
         this.materials = List.copyOf(materials);
         this.settings = settings;
+        this.works = works;
         this.foodsByValue = diet.nutrition().keySet().stream()
                 .sorted(Comparator.comparing((ResourceId food) -> -diet.nutrition().get(food))
                         .thenComparing(Comparator.naturalOrder()))
@@ -37,6 +43,11 @@ public final class TradeNeeds {
     }
 
     public static TradeNeeds of(Economy economy, NetworkSettings settings) {
+        return of(economy, settings, (village, material) -> 0L);
+    }
+
+    /** @param works units of a material the village's next building still lacks */
+    public static TradeNeeds of(Economy economy, NetworkSettings settings, BiFunction<Village, ResourceId, Long> works) {
         var diet = economy.diet();
         var materials = economy.jobs().stream()
                 .map(JobDefinition::yields)
@@ -46,7 +57,7 @@ public final class TradeNeeds {
                 .distinct()
                 .sorted()
                 .toList();
-        return new TradeNeeds(diet, materials, settings);
+        return new TradeNeeds(diet, materials, settings, works);
     }
 
     /** Foods, most nutritious first: a caravan's room is best used by bread, not carrots. */
@@ -74,11 +85,13 @@ public final class TradeNeeds {
     }
 
     long materialSurplus(Village village, ResourceId material) {
-        return Math.max(0, village.stockpile().amount(material) - settings.materialKeep());
+        long keep = Math.max(settings.materialKeep(), works.apply(village, material));
+        return Math.max(0, village.stockpile().amount(material) - keep);
     }
 
     long materialShortfall(Village village, ResourceId material, Map<ResourceId, Long> incoming) {
-        return Math.max(0, settings.materialWant() - village.stockpile().amount(material) - incoming.getOrDefault(material, 0L));
+        long want = Math.max(settings.materialWant(), works.apply(village, material));
+        return Math.max(0, want - village.stockpile().amount(material) - incoming.getOrDefault(material, 0L));
     }
 
     private long reserve(Village village, int days) {

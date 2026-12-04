@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_caravaneer_killed_on_the_road_robs_the_caravan",
+  "environment": "citymustgrow:network_walk_robbed",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 1200
+}

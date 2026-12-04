@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:roads_bridge_a_river_with_planks_paid_by_the_villages",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:plan_area",
+  "max_ticks": 100
+}

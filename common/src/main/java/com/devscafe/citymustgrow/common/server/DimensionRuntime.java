@@ -16,6 +16,7 @@ import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
+import com.devscafe.citymustgrow.core.app.MarketDemand;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
 import com.devscafe.citymustgrow.core.app.SimulationService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
@@ -59,7 +60,7 @@ public final class DimensionRuntime {
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
-                             LevelDefense defense, LevelMerchants merchants) {
+                             LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -71,10 +72,9 @@ public final class DimensionRuntime {
         this.terrain = new LevelTerrain(level);
         this.blueprints = blueprints;
         this.content = content;
-        this.growth = new LevelGrowth(level, villages, blueprints, content::content,
-                new LotPlanner(LotPlanner.Settings.defaults()));
+        this.growth = growth;
         this.defense = defense;
-        this.network = NetworkRuntime.create(level, villages, content, storehouses::keep);
+        this.network = network;
         this.merchants = merchants;
     }
 
@@ -87,13 +87,19 @@ public final class DimensionRuntime {
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes);
         var blueprints = new TemplateBlueprints(level.getServer());
         Consumer<Village> finishBuilding = village -> constructions(villages, content).finish(village);
-        var defense = new LevelDefense(level, villages, content::content, personas);
+        var growth = new LevelGrowth(level, villages, blueprints, content::content,
+                new LotPlanner(LotPlanner.Settings.defaults()));
+        var groups = new LevelItemGroups();
+        var network = NetworkRuntime.create(level, villages, content, storehouses::keep,
+                (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),
+                personas);
+        var defense = new LevelDefense(level, villages, content::content, personas, network);
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty),
-                storehouses, blueprints, content, defense, new LevelMerchants(level, villages, personas));
+                storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas));
     }
 
     /** Built on demand so reloaded material costs take effect at once. */

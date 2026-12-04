@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.ToIntBiFunction;
 
 /**
  * Neighbouring villages lend guards to one in trouble. Recomputed every step from scratch (no state
@@ -15,6 +16,8 @@ import java.util.UUID;
  * has guards of its own; calm villages within {@code radius} that have at least two guards lend
  * one each (the hired guard nearest the village in need), up to {@link #MAX_PER_VILLAGE}. When the
  * trouble is over the loan simply stops and the guard walks home with its village's orders.
+ * Only friends help: a lender needs at least {@code minAffinity} with the village in need (Phase 5
+ * relations), and the dearest friends come first.
  */
 public final class Reinforcements {
 
@@ -47,8 +50,14 @@ public final class Reinforcements {
     private Reinforcements() {
     }
 
-    /** Lent guard id → village it goes to help. */
+    /** Lent guard id → village it goes to help; any neighbour helps. */
     public static Map<UUID, VillageId> plan(List<Post> posts, int radius) {
+        return plan(posts, radius, (one, other) -> 0, 0);
+    }
+
+    /** Lent guard id → village it goes to help, among neighbours with at least {@code minAffinity}. */
+    public static Map<UUID, VillageId> plan(List<Post> posts, int radius, ToIntBiFunction<VillageId, VillageId> affinity,
+                                            int minAffinity) {
         long reach = (long) radius * radius;
         var byId = new TreeMap<VillageId, Post>();
         posts.forEach(post -> byId.put(post.village(), post));
@@ -63,7 +72,9 @@ public final class Reinforcements {
                     .filter(Post::calm)
                     .filter(lender -> lender.ownGuards() - lent.getOrDefault(lender.village(), 0) >= 2)
                     .filter(lender -> lender.rally().horizontalDistanceSquared(needy.rally()) <= reach)
-                    .sorted(Comparator.comparingLong((Post lender) -> lender.rally().horizontalDistanceSquared(needy.rally()))
+                    .filter(lender -> affinity.applyAsInt(lender.village(), needy.village()) >= minAffinity)
+                    .sorted(Comparator.comparingInt((Post lender) -> -affinity.applyAsInt(lender.village(), needy.village()))
+                            .thenComparingLong(lender -> lender.rally().horizontalDistanceSquared(needy.rally()))
                             .thenComparing(Post::village))
                     .toList();
             int received = 0;

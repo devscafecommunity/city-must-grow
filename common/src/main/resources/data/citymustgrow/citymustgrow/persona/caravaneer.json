@@ -1,0 +1,8 @@
+{
+  "name": "citymustgrow.persona.caravaneer",
+  "clothes_color": "#9C6B3A",
+  "equipment": {
+    "mainhand": "minecraft:lead",
+    "head": "minecraft:leather_helmet"
+  }
+}

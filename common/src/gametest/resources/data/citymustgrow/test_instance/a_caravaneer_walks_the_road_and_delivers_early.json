@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_caravaneer_walks_the_road_and_delivers_early",
+  "environment": "citymustgrow:network_walk",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 1200
+}

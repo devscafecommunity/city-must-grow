@@ -27,7 +27,8 @@ public final class MarketDemand {
         return forBuildings(wanted, item, groups) + forFood(village, item, diet);
     }
 
-    static long forBuildings(Map<MaterialKey, Long> wanted, ResourceId item, ItemGroups groups) {
+    /** Units of {@code item} the building the village cannot afford yet still needs (items and tags). */
+    public static long forBuildings(Map<MaterialKey, Long> wanted, ResourceId item, ItemGroups groups) {
         return wanted.entrySet().stream()
                 .filter(want -> switch (want.getKey()) {
                     case MaterialKey.Item one -> one.id().equals(item);

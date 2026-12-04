@@ -30,4 +30,14 @@ class StandingTest {
         assertThat(new Standing(1_000_000, 0, 0).bonusBasisPoints(terms, 1)).isEqualTo(terms.maxBonusBasisPoints());
         assertThat(new Standing(-1_000_000, 0, 0).bonusBasisPoints(terms, 1)).isEqualTo(-terms.maxBonusBasisPoints());
     }
+
+    @Test
+    void standing_with_allies_counts_too_but_never_past_the_cap() {
+        var terms = MarketTerms.DEFAULT;
+        var standing = new Standing(80, 0, 0);
+
+        assertThat(standing.bonusBasisPoints(terms, 1, 800)).isGreaterThan(standing.bonusBasisPoints(terms, 1));
+        assertThat(standing.bonusBasisPoints(terms, 1, 1_000_000)).isEqualTo(terms.maxBonusBasisPoints());
+        assertThat(Standing.NEW.bonusBasisPoints(terms, 1, -1_000_000)).isEqualTo(-terms.maxBonusBasisPoints());
+    }
 }

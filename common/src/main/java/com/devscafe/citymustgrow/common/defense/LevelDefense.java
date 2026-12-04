@@ -62,6 +62,7 @@ public final class LevelDefense {
     private final DefenseScan scan;
     private final Supplier<WorldContent> content;
     private final Personas personas;
+    private final Allies allies;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
@@ -70,6 +71,12 @@ public final class LevelDefense {
 
     public LevelDefense(ServerLevel level, VillageRepository villages, Supplier<WorldContent> content,
                         Personas personas) {
+        this(level, villages, content, personas, Allies.NONE);
+    }
+
+    public LevelDefense(ServerLevel level, VillageRepository villages, Supplier<WorldContent> content,
+                        Personas personas, Allies allies) {
+        this.allies = allies;
         this.level = level;
         this.villages = villages;
         this.content = content;
@@ -107,7 +114,15 @@ public final class LevelDefense {
                     watch.guards().size(), defense.threats().size(),
                     defense.alarmed(now) || watch.raid() || watch.bellRinging());
         }).toList();
-        var loans = Reinforcements.plan(posts, content.get().defense().reinforceRadius());
+        var loans = Reinforcements.plan(posts, content.get().defense().reinforceRadius(), allies::affinity,
+                allies.mutualDefenseAffinity());
+        var lenders = new HashMap<UUID, VillageId>();
+        posts.forEach(post -> post.hired().forEach(guard -> lenders.put(guard.id(), post.village())));
+        loans.forEach((guard, helped) -> {
+            if (!helped.equals(this.loans.get(guard))) {
+                allies.helped(lenders.get(guard), helped);
+            }
+        });
         this.loans = loans;
         if (loans.isEmpty()) {
             return watches;

@@ -58,6 +58,8 @@ public final class Actor extends PathfinderMob implements ActorView {
     private Optional<VillageId> village = Optional.empty();
     private boolean combatant;
     private Optional<ParticleOptions> ambientParticle = Optional.empty();
+    /** A passing figure (a caravaneer on the road): never saved with the world, the network owns it. */
+    private boolean ephemeral;
     /** Game time until which the actor follows orders instead of strolling (transient). */
     private long ordersUntil = Long.MIN_VALUE;
 
@@ -118,6 +120,16 @@ public final class Actor extends PathfinderMob implements ActorView {
      */
     public void followOrdersUntil(long until) {
         ordersUntil = Math.max(ordersUntil, until);
+    }
+
+    /** Never saved with its chunk: something else (the caravan on the road) is the source of truth. */
+    public void makeEphemeral() {
+        ephemeral = true;
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return !ephemeral && super.shouldBeSaved();
     }
 
     public boolean underOrders() {

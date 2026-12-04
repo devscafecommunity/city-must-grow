@@ -4,12 +4,13 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
+import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
-import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.RuleAction;
 import com.devscafe.citymustgrow.core.rules.RuleParser;
 import com.devscafe.citymustgrow.core.rules.RuleSyntaxException;
+import com.devscafe.citymustgrow.core.village.Landscape;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
@@ -117,6 +118,49 @@ public final class ContentCodecs {
             VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback),
             Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter)
     ).apply(instance, BuildingSpec::new));
+
+    /**
+     * Tuning of the village network ({@code citymustgrow/network/*.json}), every field optional with
+     * the shipped defaults; see {@link NetworkSettings} for what each means. Inconsistent values (asking
+     * for more than is kept) are rejected and the file skipped.
+     */
+    public static final Codec<NetworkSettings> NETWORK = RecordCodecBuilder.create(instance -> {
+        var defaults = NetworkSettings.defaults();
+        return instance.group(
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("neighbour_radius", defaults.neighbourRadius())
+                        .forGetter(NetworkSettings::neighbourRadius),
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("blocks_per_day", defaults.blocksPerDay())
+                        .forGetter(NetworkSettings::blocksPerDay),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("food_keep_days", defaults.foodKeepDays())
+                        .forGetter(NetworkSettings::foodKeepDays),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("food_want_days", defaults.foodWantDays())
+                        .forGetter(NetworkSettings::foodWantDays),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("material_keep", defaults.materialKeep())
+                        .forGetter(NetworkSettings::materialKeep),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("material_want", defaults.materialWant())
+                        .forGetter(NetworkSettings::materialWant),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("base_capacity", defaults.baseCapacity())
+                        .forGetter(NetworkSettings::baseCapacity),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("capacity_per_affinity", defaults.capacityPerAffinity())
+                        .forGetter(NetworkSettings::capacityPerAffinity),
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_affinity", defaults.maxAffinity())
+                        .forGetter(NetworkSettings::maxAffinity),
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_catch_up_days", defaults.maxCatchUpDays())
+                        .forGetter(NetworkSettings::maxCatchUpDays),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("plaza_clearance", defaults.plazaClearance())
+                        .forGetter(NetworkSettings::plazaClearance),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("road_affinity", defaults.roadAffinity())
+                        .forGetter(NetworkSettings::roadAffinity),
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("affinity_decay_days", defaults.affinityDecayDays())
+                        .forGetter(NetworkSettings::affinityDecayDays),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("caravan_loss_affinity", defaults.caravanLossAffinity())
+                        .forGetter(NetworkSettings::caravanLossAffinity),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("mutual_defense_affinity", defaults.mutualDefenseAffinity())
+                        .forGetter(NetworkSettings::mutualDefenseAffinity),
+                Codec.intRange(0, 10_000).optionalFieldOf("allied_standing_basis_points", defaults.alliedStandingBasisPoints())
+                        .forGetter(NetworkSettings::alliedStandingBasisPoints)
+        ).apply(instance, NetworkSettings::new);
+    });
 
     public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("sight_radius", 16).forGetter(DefenseSpec::sightRadius),

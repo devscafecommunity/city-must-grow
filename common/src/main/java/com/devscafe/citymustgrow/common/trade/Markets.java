@@ -10,7 +10,9 @@ import com.devscafe.citymustgrow.core.app.MarketDemand;
 import com.devscafe.citymustgrow.core.app.MarketService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.StorehouseTakes;
+import com.devscafe.citymustgrow.core.trade.MarketTerms;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Map;
@@ -110,7 +112,31 @@ public final class Markets {
         var warehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes(level));
         return new MarketService(villages, ledger(level), level::getGameTime, prices::market, warehouses::settle,
                 (village, item) -> MarketDemand.of(village, item, materialsWanted(level, village),
-                        content.get().economy().diet(), new LevelItemGroups()));
+                        content.get().economy().diet(), new LevelItemGroups()),
+                (village, trader) -> alliedPoints(level, village, trader));
+    }
+
+    /**
+     * The share ({@code allied_standing_basis_points}) of the trader's standing with this village's
+     * allies (affinity of at least {@code road_affinity}): good names and thieves are known among friends.
+     */
+    private long alliedPoints(ServerLevel level, Village village, TraderId trader) {
+        var settings = content.get().network();
+        var ledger = ledger(level);
+        long today = level.getGameTime() / GameTime.TICKS_PER_DAY;
+        return runtime.get()
+                .flatMap(server -> server.dimension(level.dimension()))
+                .map(dimension -> {
+                    var network = dimension.network();
+                    VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
+                    long points = villages.all().stream()
+                            .filter(other -> !other.id().equals(village.id()))
+                            .filter(other -> network.affinity(village.id(), other.id()) >= settings.roadAffinity())
+                            .mapToLong(other -> ledger.standing(other.id(), trader).settle(today).points())
+                            .sum();
+                    return points * settings.alliedStandingBasisPoints() / MarketTerms.WHOLE;
+                })
+                .orElse(0L);
     }
 
     /** Materials for the village's next building it cannot afford yet, from its last growth decision. */

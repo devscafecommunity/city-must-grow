@@ -90,7 +90,8 @@ final class NetworkGameTests {
     static void roadsGoRoundWaterAndPaveOnlyNaturalSoil(GameTestHelper helper) {
         clearRoof(helper);
         floor(helper, 0, 23, 0, 23, Blocks.GRASS_BLOCK);
-        floor(helper, 9, 13, 5, 17, Blocks.WATER);
+        // 11 wide along the road: more than a bridge spans (8), so the road must go round.
+        floor(helper, 6, 16, 5, 17, Blocks.WATER);
         var from = helper.absolutePos(new BlockPos(2, 0, 11));
         var to = helper.absolutePos(new BlockPos(21, 0, 11));
         var level = helper.getLevel();
@@ -132,7 +133,7 @@ final class NetworkGameTests {
                 Map.entry(Blocks.GRASS_BLOCK, Ground.OPEN), Map.entry(Blocks.DIRT_PATH, Ground.OPEN),
                 Map.entry(Blocks.SAND, Ground.OPEN), Map.entry(Blocks.STONE, Ground.OPEN),
                 Map.entry(Blocks.GRAVEL, Ground.OPEN), Map.entry(Blocks.WATER, Ground.WATER),
-                Map.entry(Blocks.LAVA, Ground.WATER), Map.entry(Blocks.OAK_PLANKS, Ground.ROUGH),
+                Map.entry(Blocks.LAVA, Ground.LAVA), Map.entry(Blocks.OAK_PLANKS, Ground.ROUGH),
                 Map.entry(Blocks.OAK_LOG, Ground.ROUGH), Map.entry(Blocks.COBBLESTONE, Ground.ROUGH));
         var ground = new LevelRoadGround(helper.getLevel());
         var x = new int[] {2};
@@ -145,6 +146,39 @@ final class NetworkGameTests {
             helper.assertTrue(read.ground() == expected && read.y() == absolute.getY(),
                     block.getName().getString() + " should read as " + expected + " at " + absolute.getY() + ", got " + read);
         });
+        helper.succeed();
+    }
+
+    /**
+     * A river four blocks wide across the whole ground: the planned road bridges it (no way round),
+     * and paving lays an oak plank deck on the water, each patch of deck paid for (one log lays a
+     * column and its neighbours, so a three-wide deck costs about a log every other column).
+     */
+    static void roadsBridgeARiverWithPlanksPaidByTheVillages(GameTestHelper helper) {
+        clearRoof(helper);
+        floor(helper, 0, 23, 0, 23, Blocks.GRASS_BLOCK);
+        floor(helper, 10, 13, 0, 23, Blocks.WATER);
+        var from = helper.absolutePos(new BlockPos(2, 0, 11));
+        var to = helper.absolutePos(new BlockPos(21, 0, 11));
+        var level = helper.getLevel();
+
+        var road = new RoadPlanner(RoadPlanner.Settings.defaults())
+                .plan(position(from), position(to), new LevelRoadGround(level))
+                .orElseThrow(() -> helper.assertionException(Component.literal("a road should bridge the river")));
+        var paid = new int[] {0};
+        var roads = new LevelRoads(level);
+        road.columns().forEach(point -> roads.pave(point, () -> {
+            paid[0]++;
+            return true;
+        }));
+
+        var deck = road.columns().stream()
+                .filter(point -> level.getBlockState(new BlockPos(point.x(), from.getY(), point.z())).is(Blocks.OAK_PLANKS))
+                .count();
+        helper.assertTrue(deck >= 4, "the river should be bridged with planks, deck columns " + deck);
+        helper.assertTrue(paid[0] > 0 && paid[0] <= deck, "the deck should be paid for, " + paid[0] + " logs for "
+                + deck + " columns");
+        helper.assertTrue(helper.getBlockState(new BlockPos(11, 0, 0)).is(Blocks.WATER), "the river flows on off the road");
         helper.succeed();
     }
 
