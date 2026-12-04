@@ -23,7 +23,9 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       naturais, replantam e entregam a madeira; a produção abstrata só completa o que faltar
 - [x] Trabalho físico (agricultores): colhem culturas maduras em farmland, replantam e entregam;
       o trigo vira pão (3:1) na entrega
-- [ ] Trabalho físico de mineiros; armazém real (baú) espelhado no `Stockpile`
+- [x] Armazém real: um baú construído pela vila (2 troncos) espelha o `Stockpile`; o que os
+      jogadores tiram sai do stock, o que põem entra, itens personalizados não são tocados
+- [ ] Trabalho físico de mineiros
 
 ## Fase 2 — Construção
 Plano de lotes, construtor, 3–4 templates vanilla (casa, farm, armazém, poço). Planeador

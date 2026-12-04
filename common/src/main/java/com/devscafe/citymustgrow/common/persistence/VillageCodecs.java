@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Policies;
 import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Storehouse;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.village.VillageSnapshot;
@@ -58,6 +59,11 @@ public final class VillageCodecs {
     private static final Codec<NavigableMap<ResourceId, Integer>> WORKFORCE =
             Codec.unboundedMap(RESOURCE_ID, Codec.INT).xmap(VillageCodecs::sorted, map -> map);
 
+    public static final Codec<Storehouse.State> STOREHOUSE = RecordCodecBuilder.create(instance -> instance.group(
+            POSITION.fieldOf("chest").forGetter(Storehouse.State::chest),
+            LONG_BY_ID.optionalFieldOf("shown", sorted(Map.of())).forGetter(Storehouse.State::shown)
+    ).apply(instance, Storehouse.State::new));
+
     public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
@@ -71,6 +77,7 @@ public final class VillageCodecs {
                     .forGetter(VillageSnapshot::rulesLastFired),
             LONG_BY_ID.optionalFieldOf("work_delivered", sorted(Map.of()))
                     .forGetter(VillageSnapshot::workDelivered),
+            STOREHOUSE.optionalFieldOf("storehouse").forGetter(VillageSnapshot::storehouse),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));

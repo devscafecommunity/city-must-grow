@@ -30,8 +30,9 @@ public final class VillagesSavedData extends SavedData implements VillageReposit
      * site. 3: homes and workforce (absent in older files: 0 homes, empty workforce).
      * 4: rule policies (job modifiers, rule cooldowns); absent means none.
      * 5: work delivered physically since the last simulated day; absent means none.
+     * 6: warehouse chest (position + goods last shown in it); absent means none yet.
      */
-    public static final int FORMAT = 5;
+    public static final int FORMAT = 6;
 
     public static final Codec<VillagesSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),

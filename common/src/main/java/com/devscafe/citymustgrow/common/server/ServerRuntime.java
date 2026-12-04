@@ -38,6 +38,7 @@ public final class ServerRuntime {
             scheduler.add(dimension::advanceNextVillage);
             scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, dimension::detectAroundPlayers));
             scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime, dimension.physicalWork()::step));
+            scheduler.add(Every.ticks(settings.storehouseSyncTicks(), level::getGameTime, dimension::keepStorehouses));
         });
         return new ServerRuntime(dimensions, scheduler);
     }

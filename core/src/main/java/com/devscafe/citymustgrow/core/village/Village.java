@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.village;
 
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Aggregate root of a village: the single source of truth that entities in the world only
@@ -17,6 +18,7 @@ public final class Village {
     private final Policies policies = new Policies();
     private final WorkLedger workLedger = new WorkLedger();
     private final SimRandom random;
+    private Storehouse storehouse;
     private int population;
     private int homes;
     private long simulatedUntil;
@@ -55,6 +57,7 @@ public final class Village {
                 snapshot.simulatedUntil());
         village.policies.restore(snapshot.jobModifiers(), snapshot.rulesLastFired());
         village.workLedger.restore(snapshot.workDelivered());
+        village.storehouse = snapshot.storehouse().map(Storehouse::restore).orElse(null);
         return village;
     }
 
@@ -94,6 +97,24 @@ public final class Village {
         return workLedger;
     }
 
+    /** The village's warehouse chest in the world, once it has built one. */
+    public Optional<Storehouse> storehouse() {
+        return Optional.ofNullable(storehouse);
+    }
+
+    public Storehouse establishStorehouse(Position chest) {
+        storehouse = new Storehouse(chest);
+        return storehouse;
+    }
+
+    /** The warehouse chest is gone, and with it everything it showed. */
+    public void loseStorehouse() {
+        if (storehouse != null) {
+            storehouse.lose(stockpile);
+            storehouse = null;
+        }
+    }
+
     public Workforce workforce() {
         return workforce;
     }
@@ -129,7 +150,8 @@ public final class Village {
 
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
-                policies.jobModifiers(), policies.lastFired(), workLedger.entries(), random.state(), simulatedUntil);
+                policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse().map(Storehouse::state),
+                random.state(), simulatedUntil);
     }
 
     private static void requireNonNegative(int amount) {

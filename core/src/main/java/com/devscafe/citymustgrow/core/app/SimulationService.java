@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -22,6 +23,7 @@ public final class SimulationService {
     private final VillageRepository repository;
     private final GameClock clock;
     private final Supplier<VillageSimulator> simulator;
+    private final Consumer<Village> syncFromWorld;
     private VillageId lastAdvanced;
 
     /**
@@ -29,9 +31,19 @@ public final class SimulationService {
      *                  (economy, rules) takes effect without restarting
      */
     public SimulationService(VillageRepository repository, GameClock clock, Supplier<VillageSimulator> simulator) {
+        this(repository, clock, simulator, village -> { });
+    }
+
+    /**
+     * @param syncFromWorld applied to a village right before it is simulated, so that changes made
+     *                      in the world (goods taken from its warehouse) count before it eats or builds
+     */
+    public SimulationService(VillageRepository repository, GameClock clock, Supplier<VillageSimulator> simulator,
+                             Consumer<Village> syncFromWorld) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.simulator = Objects.requireNonNull(simulator, "simulator");
+        this.syncFromWorld = Objects.requireNonNull(syncFromWorld, "syncFromWorld");
     }
 
     public void advanceNext() {
@@ -39,6 +51,7 @@ public final class SimulationService {
     }
 
     private void advance(Village village) {
+        syncFromWorld.accept(village);
         simulator.get().advanceTo(village, clock.gameTime());
         repository.save(village);
         lastAdvanced = village.id();

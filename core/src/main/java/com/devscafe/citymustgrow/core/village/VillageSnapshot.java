@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.village;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.NavigableMap;
+import java.util.Optional;
 
 /**
  * Immutable copy of a village's state. Safe to hand to worker threads and to compare in tests:
@@ -18,6 +19,7 @@ public record VillageSnapshot(
         NavigableMap<ResourceId, Policies.JobModifier> jobModifiers,
         NavigableMap<ResourceId, Long> rulesLastFired,
         NavigableMap<ResourceId, Long> workDelivered,
+        Optional<Storehouse.State> storehouse,
         long randomState,
         long simulatedUntil) {
 }
