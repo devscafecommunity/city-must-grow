@@ -105,6 +105,15 @@ class LotPlannerTest {
     }
 
     @Test
+    void a_single_mound_inside_the_lot_makes_it_too_steep_wherever_it_sits() {
+        // Flat ground with a 5-block mound every 3 columns: every 5x5 lot has one somewhere inside.
+        var mounds = new FakeTerrain((x, z) -> new Column(Math.floorMod(x, 3) == 1 && Math.floorMod(z, 3) == 1 ? 68 : 63,
+                Surface.BUILDABLE));
+
+        assertThat(planner.plan(HOUSE, 5, 5, CENTER, plan, mounds)).isEmpty();
+    }
+
+    @Test
     void within_the_same_distance_the_flattest_spot_wins() {
         // A bumpy ring around the plaza, except one perfectly flat patch to the south.
         var terrain = new FakeTerrain((x, z) -> new Column(z > 6 && Math.abs(x) <= 4 ? 64 : 64 + Math.floorMod(x + z, 2),

@@ -1,0 +1,51 @@
+{
+  "priority": 10,
+  "when": "free_homes < 2",
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/houses/plains_small_house_1",
+      "minecraft:village/plains/houses/plains_small_house_2",
+      "minecraft:village/plains/houses/plains_small_house_3",
+      "minecraft:village/plains/houses/plains_small_house_4",
+      "minecraft:village/plains/houses/plains_small_house_6",
+      "minecraft:village/plains/houses/plains_small_house_7"
+    ],
+    "taiga": [
+      "minecraft:village/taiga/houses/taiga_small_house_2",
+      "minecraft:village/taiga/houses/taiga_small_house_3",
+      "minecraft:village/taiga/houses/taiga_small_house_4",
+      "minecraft:village/taiga/houses/taiga_small_house_5"
+    ],
+    "savanna": [
+      "minecraft:village/savanna/houses/savanna_small_house_1",
+      "minecraft:village/savanna/houses/savanna_small_house_2",
+      "minecraft:village/savanna/houses/savanna_small_house_3",
+      "minecraft:village/savanna/houses/savanna_small_house_6",
+      "minecraft:village/savanna/houses/savanna_small_house_7",
+      "minecraft:village/savanna/houses/savanna_small_house_8"
+    ],
+    "snowy": [
+      "minecraft:village/snowy/houses/snowy_small_house_2",
+      "minecraft:village/snowy/houses/snowy_small_house_3",
+      "minecraft:village/snowy/houses/snowy_small_house_6",
+      "minecraft:village/snowy/houses/snowy_small_house_7"
+    ],
+    "desert": [
+      "minecraft:village/desert/houses/desert_small_house_1",
+      "minecraft:village/desert/houses/desert_small_house_2",
+      "minecraft:village/desert/houses/desert_small_house_3",
+      "minecraft:village/desert/houses/desert_small_house_4",
+      "minecraft:village/desert/houses/desert_small_house_5",
+      "minecraft:village/desert/houses/desert_small_house_7",
+      "minecraft:village/desert/houses/desert_small_house_8"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/houses/plains_small_house_1",
+    "minecraft:village/plains/houses/plains_small_house_2",
+    "minecraft:village/plains/houses/plains_small_house_3",
+    "minecraft:village/plains/houses/plains_small_house_4",
+    "minecraft:village/plains/houses/plains_small_house_6",
+    "minecraft:village/plains/houses/plains_small_house_7"
+  ]
+}

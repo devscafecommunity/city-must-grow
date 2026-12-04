@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -42,6 +43,16 @@ class VillageMetricsTest {
         assertThat(metrics.value("stock.oak_log")).isEqualTo(12);
         assertThat(metrics.value("workers.minecraft:farmer")).isEqualTo(3);
         assertThat(metrics.value("workers.citymustgrow:miner")).isZero();
+    }
+
+    @Test
+    void counts_planned_buildings_by_kind() {
+        var house = ResourceId.parse("citymustgrow:house");
+        village.plan().add(new Lot(house, new Position(10, 0, 0), 5, 5));
+        village.plan().add(new Lot(house, new Position(-10, 0, 0), 5, 5));
+
+        assertThat(metrics.value("buildings.citymustgrow:house")).isEqualTo(2);
+        assertThat(metrics.value("buildings.citymustgrow:farm")).isZero();
     }
 
     @Test

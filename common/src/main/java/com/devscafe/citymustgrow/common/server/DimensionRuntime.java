@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
@@ -45,6 +46,7 @@ public final class DimensionRuntime {
     private final LevelTerrain terrain;
     private final TemplateBlueprints blueprints;
     private final ContentHolder content;
+    private final LevelGrowth growth;
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
@@ -60,6 +62,8 @@ public final class DimensionRuntime {
         this.terrain = new LevelTerrain(level);
         this.blueprints = blueprints;
         this.content = content;
+        this.growth = new LevelGrowth(level, villages, blueprints, content::content,
+                new LotPlanner(LotPlanner.Settings.defaults()));
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer) {
@@ -94,6 +98,10 @@ public final class DimensionRuntime {
 
     public VillageFounder founder() {
         return founder;
+    }
+
+    public LevelGrowth growth() {
+        return growth;
     }
 
     public PhysicalWork physicalWork() {

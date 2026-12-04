@@ -93,4 +93,15 @@ class ConstructionServiceTest {
         assertThat(village.construction()).isEmpty();
         assertThat(village.plan().lots()).hasSize(1);
     }
+
+    @Test
+    void the_lot_records_the_kind_of_building() {
+        village.stockpile().deposit(OAK_LOG, 3);
+        var house = ResourceId.parse("citymustgrow:house");
+
+        service.start(village, house, SHED, FLAT);
+
+        assertThat(village.plan().lots()).singleElement().extracting(lot -> lot.building()).isEqualTo(house);
+        assertThat(village.construction().orElseThrow().blueprint()).isEqualTo(SHED.id());
+    }
 }

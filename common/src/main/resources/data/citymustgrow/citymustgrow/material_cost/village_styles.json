@@ -1,0 +1,136 @@
+{
+  "costs": {
+    "minecraft:black_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:blue_ice": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:blue_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:brown_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:chiseled_red_sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:chiseled_sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:composter": {
+      "#minecraft:logs": 0.875
+    },
+    "minecraft:cut_red_sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:cut_red_sandstone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:cut_sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:cut_sandstone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:cyan_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:glass": {
+      "minecraft:coal": 0.125
+    },
+    "minecraft:glass_pane": {
+      "minecraft:coal": 0.05
+    },
+    "minecraft:gray_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:green_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:ice": {
+      "minecraft:cobblestone": 0.25
+    },
+    "minecraft:light_blue_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:light_gray_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:lime_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:magenta_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:orange_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:packed_ice": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:pink_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:purple_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:red_sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:red_sandstone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:red_sandstone_stairs": {
+      "minecraft:cobblestone": 1.5
+    },
+    "minecraft:red_sandstone_wall": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:red_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:sandstone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:sandstone_stairs": {
+      "minecraft:cobblestone": 1.5
+    },
+    "minecraft:sandstone_wall": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:smooth_red_sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:smooth_red_sandstone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:smooth_red_sandstone_stairs": {
+      "minecraft:cobblestone": 1.5
+    },
+    "minecraft:smooth_sandstone": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:smooth_sandstone_slab": {
+      "minecraft:cobblestone": 0.5
+    },
+    "minecraft:smooth_sandstone_stairs": {
+      "minecraft:cobblestone": 1.5
+    },
+    "minecraft:snow_block": {
+      "minecraft:cobblestone": 0.25
+    },
+    "minecraft:terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:white_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:yellow_terracotta": {
+      "minecraft:cobblestone": 1.0
+    }
+  }
+}

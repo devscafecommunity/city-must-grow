@@ -30,7 +30,8 @@ public final class VillageMetrics implements Metrics {
 
     private static final Map<String, BiFunction<Context, ResourceId, Double>> FAMILIES = Map.of(
             "stock.", (c, id) -> (double) c.village().stockpile().amount(id),
-            "workers.", (c, id) -> (double) c.village().workforce().workers(id));
+            "workers.", (c, id) -> (double) c.village().workforce().workers(id),
+            "buildings.", (c, id) -> (double) c.village().plan().lots().stream().filter(lot -> lot.building().equals(id)).count());
 
     private final Context context;
 
