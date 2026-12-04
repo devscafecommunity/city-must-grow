@@ -270,7 +270,7 @@ defesa por vila ativa (`VillageDefense.step(Situation)`) a cada 10 ticks:
    voltam a reunir-se por se espalharem no combate). Empates por id.
 4. **Civis** (`CivilianProtocol`): com um hostil a ≤ 8 blocos, vão para o ponto de reunião; se o
    próprio ponto está tomado, fogem para longe do hostil. Sob **alarme** (raid ativa, sino tocado
-   ou `debug alarm`, 600 ticks), todos se reúnem no ponto (o centro da vila, o sino).
+   ou `debug alarm`, 600 ticks), todos se reúnem no ponto (o centro da vila, onde está o sino).
 5. **Contratação** (`GuardRecruitment`): 1 guarda por 6 villagers (máx. 3); com ferro no stock
    a vila paga 36 lingotes e ganha um iron golem; no máximo uma contratação por dia.
 
@@ -278,7 +278,7 @@ Adaptadores em `common.defense`:
 
 | Classe | Papel |
 |---|---|
-| `DefenseScan` | Só vilas com o centro a ser ticked; caixas à volta do centro, os mais perto primeiro (orçamento: 48 civis, 8 guardas, 24 hostis). Villagers e golems pertencem ao centro mais próximo; hostis (`Enemy`, sem creepers) são partilhados. Lê `ServerLevel.getRaidAt` e o `BellBlockEntity` do centro. |
+| `DefenseScan` | Só vilas com o centro a ser ticked; caixas à volta do centro, os mais perto primeiro (orçamento: 48 civis, 8 guardas, 24 hostis). Villagers e golems pertencem ao centro mais próximo; hostis (`Enemy`, sem creepers) são partilhados. Lê `ServerLevel.getRaidAt` e os sinos da vila (POIs de reunião a ≤ 32 blocos) a tocar. |
 | `GuardCommands` | Iron golems vanilla: `setTarget` quando a ameaça está a ≤ 16 blocos, senão navegação até lá; o guarda da reserva pode lutar perto mas volta quando se afasta > 6 blocos. Os goals vanilla fazem o combate. |
 | `CivilianCommands` | Villagers vanilla pela memória `walk_target` (como `VillagerBody`); fuga com `LandRandomPos.getPosAway`. |
 | `LevelDefense` | Job do scheduler por dimensão; os villagers com uma ordem ficam fora de serviço para o `PhysicalWork`. |
