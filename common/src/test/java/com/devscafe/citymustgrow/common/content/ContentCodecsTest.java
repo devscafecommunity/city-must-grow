@@ -139,12 +139,12 @@ class ContentCodecsTest {
     @Test
     void defense_tuning_is_optional_and_a_later_file_overrides_an_earlier_one() {
         var base = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("""
-                {"danger_radius": 20, "guard_cost_amount": 10}
+                {"danger_radius": 20, "guard_cost": [{"item": "minecraft:emerald", "amount": 10}]}
                 """)).getOrThrow();
         var override = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{}")).getOrThrow();
 
         assertThat(base.dangerRadius()).isEqualTo(20);
-        assertThat(base.guardCostAmount()).isEqualTo(10);
+        assertThat(base.guardCost()).containsExactly(new GuardRecruitment.Price(ResourceId.parse("emerald"), 10));
         assertThat(override).isEqualTo(ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{}")).getOrThrow());
 
         var content = ContentLoader.assemble(ContentFiles.NONE.withDefense(

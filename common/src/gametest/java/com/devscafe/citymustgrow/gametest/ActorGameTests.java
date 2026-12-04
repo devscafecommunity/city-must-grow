@@ -106,7 +106,10 @@ final class ActorGameTests {
                 == CROWD, "debug actor should spawn the crowd");
 
         helper.runAtTickTime(WARM_UP_TICKS + MEASURED_TICKS, () -> {
-            var actors = helper.getEntities(ActorType.get(), CENTER, NEAR * 2);
+            // Only the crowd it spawned: a village left over by another test may have raised a guard nearby.
+            var actors = helper.getEntities(ActorType.get(), CENTER, NEAR * 2).stream()
+                    .filter(actor -> actor.village().isEmpty())
+                    .toList();
             double meanMs = mean(server.getTickTimesNanos()) / 1e6;
             CityMustGrow.LOG.info("[spike R3.24] {} actors: mean server tick {} ms (baseline {} ms)", actors.size(),
                     String.format("%.2f", meanMs), String.format("%.2f", baseline / 1e6));

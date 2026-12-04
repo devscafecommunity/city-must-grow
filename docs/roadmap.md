@@ -70,6 +70,17 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] Protocolo de raid: raid ativa ou sino tocado dão alarme; os villagers reúnem-se no sino e os
       guardas guardam-no (`/citymustgrow debug alarm`, `debug threats`)
 - [x] Contratação: vilas com população e ferro no stock contratam um golem (36 lingotes, 1 por dia)
+- [x] Depois do 1.º teste em jogo: toda a vila com ≥ 2 villagers forma o 1.º guarda sem custo (as vilas
+      naturais não têm ferro); os seguintes pagam-se com ferro (12) ou, sem ele, esmeraldas (6), e os
+      mineiros também encontram ferro (0,25/dia). `guard_cost` no data pack é uma lista de alternativas
+- [x] Centro da vila (`citymustgrow:town_hall`, templo/biblioteca vanilla por estilo, prioridade máxima,
+      junto ao sino): depois de construído é o ponto de reunião e abrigo, para os villagers se agruparem
+      onde é fácil defendê-los
+- [x] Fuga com cobertura: quem ouve o aviso (cadeia de villagers) vai para o refúgio mesmo sem guardas;
+      um villager cujo caminho para o centro passa perto de um hostil fica exposto e um guarda põe-se
+      nesse caminho, entre o hostil e a rota de fuga
+- [x] Rondas à volta da vila (anel de 8 pontos a 24 blocos): de dia 1 guarda em cada 3 (sempre o 1.º),
+      de noite metade, a outra metade descansa no centro
 - [x] Postos de vigia que avistam perigos de longe e avisam a vila (lote `citymustgrow:watchtower`)
 - [x] Abrigos e vários pontos de reunião: casas e armazém construídos (`"shelter": true` no tipo de
       edifício) são refúgios; quem está em perigo (ou sob alarme) vai para o refúgio seguro mais

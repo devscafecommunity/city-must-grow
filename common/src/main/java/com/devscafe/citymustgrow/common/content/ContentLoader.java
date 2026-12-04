@@ -100,7 +100,7 @@ public final class ContentLoader {
             return GuardRecruitment.defaults();
         }
         var spec = defense.get(defense.lastKey());
-        return new GuardRecruitment(spec.guardCostItem(), spec.guardCostAmount(), spec.villagersPerGuard(),
+        return new GuardRecruitment(spec.guardCost(), spec.villagersPerGuard(),
                 spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
     }
 

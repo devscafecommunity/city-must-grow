@@ -26,18 +26,19 @@ import net.minecraft.world.entity.npc.villager.Villager;
  */
 record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                     List<Mob> hostiles, boolean raid, boolean bellRinging, List<Position> watchtowers,
-                    List<Position> shelters, boolean night) {
+                    List<Position> shelters, boolean night, Position rally) {
 
     /** A village with no watchtower lots nor shelters, by day. */
     VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                 List<Mob> hostiles, boolean raid, boolean bellRinging) {
-        this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of(), List.of(), false);
+        this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of(), List.of(), false,
+                SettlementScanner.position(center));
     }
 
     /** The same watch with other guards (lent to or borrowed from neighbours). */
     VillageWatch withGuards(List<PathfinderMob> otherGuards) {
         return new VillageWatch(village, center, civilians, otherGuards, hostiles, raid, bellRinging, watchtowers,
-                shelters, night);
+                shelters, night, rally);
     }
 
     static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
@@ -46,7 +47,7 @@ record VillageWatch(Village village, BlockPos center, List<Villager> civilians, 
     Situation situation(long now) {
         var meleeUnsafe = hostiles.stream().filter(Creeper.class::isInstance).map(Entity::getUUID)
                 .collect(Collectors.toSet());
-        return new Situation(SettlementScanner.position(center), actors(civilians), actors(guards), actors(hostiles),
+        return new Situation(rally, actors(civilians), actors(guards), actors(hostiles),
                 meleeUnsafe, watchtowers, shelters, raid, night, now);
     }
 

@@ -48,7 +48,8 @@ public final class VillageDefense {
                 situation.watchtowers());
         threats.update(situation.hostiles(), alert.reported(), situation.now());
         boolean alarm = alarmed(situation.now());
-        var civilianOrders = keepSheltering(situation, civilians.orders(situation, alarm), alarm);
+        var civilianOrders = keepSheltering(situation,
+                civilians.orders(situation, alarm, alert.alertedCivilians()), alarm);
         var guardOrders = tactics.plan(situation, threats.known(), alarm, squad,
                 Refuges.holdPoints(situation, civilianOrders));
         return new Orders(guardOrders, civilianOrders);

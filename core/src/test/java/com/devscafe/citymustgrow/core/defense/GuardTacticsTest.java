@@ -27,10 +27,12 @@ class GuardTacticsTest {
     private final Squad squad = new Squad();
 
     @Test
-    void with_nothing_to_fear_guards_patrol() {
+    void with_nothing_to_fear_one_guard_walks_the_round_around_the_village_and_the_others_patrol() {
         var orders = plan(List.of(at(50, 3, 0), at(51, 9, 9)), List.of(), List.of(), false);
 
-        assertThat(orders).containsExactly(new GuardOrder.Patrol(id(50)), new GuardOrder.Patrol(id(51)));
+        assertThat(orders).hasSize(2);
+        assertThat(orders.get(0)).isInstanceOf(GuardOrder.Round.class);
+        assertThat(orders.get(1)).isEqualTo(new GuardOrder.Patrol(id(51)));
     }
 
     @Test
@@ -76,9 +78,31 @@ class GuardTacticsTest {
 
         assertThat(orders).hasSize(3).contains(new GuardOrder.HoldRally(id(50), RALLY));
         assertThat(orders).filteredOn(GuardOrder.Intercept.class::isInstance).hasSize(1);
+        // The villager runs home (west); the guard covers it from the threat, a step east of it.
         assertThat(orders).filteredOn(GuardOrder.Escort.class::isInstance).singleElement()
                 .extracting(order -> ((GuardOrder.Escort) order).civilian(), order -> ((GuardOrder.Escort) order).at())
-                .containsExactly(id(1), pos(24, 0));
+                .containsExactly(id(1), pos(26, 0));
+    }
+
+    @Test
+    void the_guard_at_the_rally_point_stays_rather_than_one_out_on_its_round() {
+        // One guard at the center, the other on the far side of the ring, away from the threat.
+        var orders = plan(List.of(at(50, -24, 0), at(51, 1, 0)), List.of(), List.of(threat(100, 42, 0)), false);
+
+        assertThat(orders).contains(new GuardOrder.HoldRally(id(51), RALLY));
+    }
+
+    @Test
+    void a_guard_covers_the_way_home_where_a_threat_lies_beside_it() {
+        // The villager is far from the threat, but its way home (x 30 to 0) passes 4 blocks from it.
+        var fleeing = at(1, 30, 0);
+        // One guard holds the rally point, one goes for the threat, the third covers the way.
+        var orders = plan(List.of(at(50, 1, 0), at(51, 2, 0), at(52, 3, 0)), List.of(fleeing),
+                List.of(threat(100, 15, 4)), false);
+
+        assertThat(orders).filteredOn(GuardOrder.Escort.class::isInstance).singleElement()
+                .extracting(order -> ((GuardOrder.Escort) order).at())
+                .isEqualTo(pos(15, 2));
     }
 
     @Test

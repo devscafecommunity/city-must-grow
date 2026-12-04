@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -88,11 +89,19 @@ final class DefenseGameTests {
         husk.setNoAi(true);
         husk.setPersistenceRequired();
 
+        // Checked every tick while the husk lives: once it is dead the village is calm and a guard
+        // may well leave the center for its day round.
+        var leftAlone = new AtomicBoolean();
+        helper.onEachTick(() -> {
+            if (husk.isAlive() && helper.getTick() > 100
+                    && guards.stream().noneMatch(golem -> isNear(helper, golem, WEST_CENTER, RALLY_REACH))) {
+                leftAlone.set(true);
+            }
+        });
         helper.succeedWhen(() -> {
             helper.assertFalse(husk.isAlive(), "the husk should have been killed by the guards");
             helper.assertTrue(husk.getLastHurtByMob() instanceof IronGolem, "a guard should have killed the husk");
-            helper.assertTrue(guards.stream().anyMatch(golem -> isNear(helper, golem, WEST_CENTER, RALLY_REACH)),
-                    "one guard must stay with the villagers at the center");
+            helper.assertFalse(leftAlone.get(), "one guard must stay with the villagers at the center during the fight");
             cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
         });
     }
@@ -139,7 +148,7 @@ final class DefenseGameTests {
         });
     }
 
-    /** A village big enough for a guard, with the iron for it, hires an actor of the guard persona. */
+    /** A settled village raises its first guard (for free), an actor of the guard persona. */
     static void aVillageHiresAGuardWithItsIron(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Ferro Teste");
@@ -151,7 +160,8 @@ final class DefenseGameTests {
         helper.succeedWhen(() -> {
             var hired = rosters.hired(village.id());
             helper.assertTrue(hired.size() == 1, "the village should have hired one guard, has " + hired);
-            helper.assertTrue(village.stockpile().amount(GuardRecruitment.IRON) == 0, "the guard is paid with the iron");
+            helper.assertTrue(village.stockpile().amount(GuardRecruitment.IRON) == GuardRecruitment.IRON_COST,
+                    "a village's first guard is raised for free: the iron stays in stock");
             var guard = helper.getLevel().getEntity(hired.getFirst());
             helper.assertTrue(guard instanceof Actor actor && actor.isAlive() && isNear(helper, actor, 12)
                             && actor.persona().equals(Optional.of(GuardRecruitment.GUARD_PERSONA)),
@@ -184,11 +194,17 @@ final class DefenseGameTests {
         husk.setNoAi(true);
         husk.setPersistenceRequired();
 
+        var leftAlone = new AtomicBoolean();
+        helper.onEachTick(() -> {
+            if (husk.isAlive() && helper.getTick() > 100
+                    && guards.stream().noneMatch(guard -> isNear(helper, guard, WEST_CENTER, RALLY_REACH))) {
+                leftAlone.set(true);
+            }
+        });
         helper.succeedWhen(() -> {
             helper.assertFalse(husk.isAlive(), "the husk should have been killed by a hired actor");
             helper.assertTrue(husk.getLastHurtByMob() instanceof Actor, "a hired actor should be the one that killed it");
-            helper.assertTrue(guards.stream().anyMatch(guard -> isNear(helper, guard, WEST_CENTER, RALLY_REACH)),
-                    "one actor must stay with the villagers at the center");
+            helper.assertFalse(leftAlone.get(), "one actor must stay with the villagers at the center during the fight");
             cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
         });
     }

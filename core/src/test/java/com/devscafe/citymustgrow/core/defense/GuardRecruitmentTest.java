@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.defense;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.core.defense.GuardRecruitment.Price;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -10,56 +11,77 @@ import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Villages hire iron golems as guards, paying the iron they would be built from. */
+/** Villages hire guards: the first one for free, then with iron or, failing that, emeralds. */
 class GuardRecruitmentTest {
 
     private final GuardRecruitment recruitment = GuardRecruitment.defaults();
 
     @Test
-    void bigger_villages_want_more_guards_up_to_a_cap() {
-        assertThat(recruitment.wanted(5)).isZero();
-        assertThat(recruitment.wanted(6)).isEqualTo(1);
+    void a_settled_village_wants_one_guard_and_bigger_ones_more_up_to_a_cap() {
+        assertThat(recruitment.wanted(1)).isZero();
+        assertThat(recruitment.wanted(GuardRecruitment.SETTLED_POPULATION)).isEqualTo(1);
+        assertThat(recruitment.wanted(5)).isEqualTo(1);
         assertThat(recruitment.wanted(12)).isEqualTo(2);
         assertThat(recruitment.wanted(100)).isEqualTo(GuardRecruitment.MAX_GUARDS);
     }
 
     @Test
-    void a_short_handed_village_with_iron_hires_a_guard_and_pays_for_it() {
-        var village = village(6, GuardRecruitment.IRON_COST + 1);
+    void the_first_guard_is_raised_for_free_even_by_a_village_without_iron() {
+        var village = village(3, 0, 0);
 
-        assertThat(recruitment.tryHire(village, 0, Long.MAX_VALUE)).isTrue();
-        assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(1);
+        assertThat(recruitment.tryHire(village, 0, Long.MAX_VALUE, false))
+                .hasValue(new Price(GuardRecruitment.IRON, 0));
     }
 
     @Test
-    void no_iron_no_guard() {
-        var village = village(6, GuardRecruitment.IRON_COST - 1);
+    void later_guards_are_paid_with_iron_first() {
+        var village = village(12, GuardRecruitment.IRON_COST + 1, 50);
 
-        assertThat(recruitment.tryHire(village, 0, Long.MAX_VALUE)).isFalse();
+        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true))
+                .hasValue(new Price(GuardRecruitment.IRON, GuardRecruitment.IRON_COST));
+        assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(1);
+        assertThat(village.stockpile().amount(GuardRecruitment.EMERALD)).isEqualTo(50);
+    }
+
+    @Test
+    void without_iron_the_treasury_pays_in_emeralds() {
+        var village = village(12, 0, GuardRecruitment.EMERALD_COST);
+
+        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true))
+                .hasValue(new Price(GuardRecruitment.EMERALD, GuardRecruitment.EMERALD_COST));
+        assertThat(village.stockpile().amount(GuardRecruitment.EMERALD)).isZero();
+    }
+
+    @Test
+    void no_iron_nor_emeralds_no_guard() {
+        var village = village(12, GuardRecruitment.IRON_COST - 1, GuardRecruitment.EMERALD_COST - 1);
+
+        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true)).isEmpty();
         assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(GuardRecruitment.IRON_COST - 1);
     }
 
     @Test
     void a_village_with_enough_guards_keeps_its_iron() {
-        var village = village(6, GuardRecruitment.IRON_COST);
+        var village = village(6, GuardRecruitment.IRON_COST, 0);
 
-        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE)).isFalse();
+        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true)).isEmpty();
         assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(GuardRecruitment.IRON_COST);
     }
 
     @Test
     void at_most_one_guard_is_hired_per_day() {
-        var village = village(12, 2 * GuardRecruitment.IRON_COST);
+        var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
 
-        assertThat(recruitment.tryHire(village, 0, GuardRecruitment.HIRE_COOLDOWN_TICKS - 1)).isFalse();
-        assertThat(recruitment.tryHire(village, 0, GuardRecruitment.HIRE_COOLDOWN_TICKS)).isTrue();
+        assertThat(recruitment.tryHire(village, 0, GuardRecruitment.HIRE_COOLDOWN_TICKS - 1, true)).isEmpty();
+        assertThat(recruitment.tryHire(village, 0, GuardRecruitment.HIRE_COOLDOWN_TICKS, true)).isPresent();
     }
 
-    private static Village village(int population, long iron) {
+    private static Village village(int population, long iron, long emeralds) {
         var village = Village.found(new VillageId(new UUID(0, 1)), VillageSite.at(Position.ORIGIN, Landscape.PLAINS),
                 "Guarda", 1L, 0L);
         village.growPopulation(population);
         village.stockpile().deposit(GuardRecruitment.IRON, iron);
+        village.stockpile().deposit(GuardRecruitment.EMERALD, emeralds);
         return village;
     }
 }

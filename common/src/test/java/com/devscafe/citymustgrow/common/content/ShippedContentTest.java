@@ -82,6 +82,7 @@ class ShippedContentTest {
     private static final ResourceId WELL = ResourceId.parse("citymustgrow:well");
     private static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
     private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
+    private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
     private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
             Landscape.SNOWY, Landscape.DESERT);
@@ -110,8 +111,8 @@ class ShippedContentTest {
         var content = loadShipped(new ArrayList<>());
         var diet = content.economy().diet();
 
-        var crowded = village(4, 4, 100);
-        var hungry = village(2, 6, 0);
+        var crowded = withTownHall(village(4, 4, 100));
+        var hungry = withTownHall(village(2, 6, 0));
 
         assertThat(VillageGrowth.needs(crowded, content.buildings(), diet)).extracting(BuildingType::id)
                 .startsWith(HOUSE);
@@ -124,7 +125,7 @@ class ShippedContentTest {
         var content = loadShipped(new ArrayList<>());
         var diet = content.economy().diet();
 
-        var hungryWithAFarm = withFarms(village(2, 6, 0), 1);
+        var hungryWithAFarm = withTownHall(withFarms(village(2, 6, 0), 1));
         var fedButBig = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 1));
         var fedWithFarms = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2));
 
@@ -133,6 +134,18 @@ class ShippedContentTest {
         assertThat(VillageGrowth.needs(fedButBig, content.buildings(), diet)).extracting(BuildingType::id)
                 .containsExactly(FARM);
         assertThat(VillageGrowth.needs(fedWithFarms, content.buildings(), diet)).isEmpty();
+    }
+
+    @Test
+    void a_settled_village_builds_its_town_hall_before_anything_else() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        var crowdedAndHungry = village(4, 4, 0);
+
+        assertThat(VillageGrowth.needs(crowdedAndHungry, content.buildings(), content.economy().diet()))
+                .extracting(BuildingType::id).startsWith(TOWN_HALL);
+        assertThat(VillageGrowth.needs(withTownHall(crowdedAndHungry), content.buildings(), content.economy().diet()))
+                .extracting(BuildingType::id).doesNotContain(TOWN_HALL);
     }
 
     @Test
@@ -188,12 +201,19 @@ class ShippedContentTest {
         return village;
     }
 
-    /** Pretends the village already has a storehouse, a well, a watchtower and a market, so none is a pending need. */
+    /** Pretends the village already has its town hall, so it is not the pending need. */
+    private static Village withTownHall(Village village) {
+        village.plan().add(new Lot(TOWN_HALL, new Position(-600, 64, -600), 1, 1));
+        return village;
+    }
+
+    /** Pretends the village already has a storehouse, a well, a watchtower, a market and a town hall, so none is a pending need. */
     private static Village withAlreadySettledBuildings(Village village) {
         village.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
         village.plan().add(new Lot(WELL, new Position(-200, 64, -200), 1, 1));
         village.plan().add(new Lot(WATCHTOWER, new Position(-300, 64, -300), 1, 1));
         village.plan().add(new Lot(MARKET, new Position(-400, 64, -400), 1, 1));
+        village.plan().add(new Lot(TOWN_HALL, new Position(-500, 64, -500), 1, 1));
         return village;
     }
 
