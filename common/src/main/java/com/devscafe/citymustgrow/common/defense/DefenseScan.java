@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
@@ -30,8 +31,9 @@ import net.minecraft.world.phys.AABB;
  * village's bells ringing (the player, or vanilla villagers seeing raiders) sounds its alarm.
  *
  * <p>Villagers and iron golems belong to the nearest village center, so neighbouring villages
- * never give orders to the same entity; golems a village hired stay its own wherever they are.
- * Golems built by players are never drafted. Hostiles are shared: a zombie between two villages
+ * never give orders to the same entity; guards a village hired (actors) stay its own wherever they
+ * are. Golems built by players are never drafted, nor are actors nobody hired (they keep to their
+ * own goals). Hostiles are shared: a zombie between two villages
  * threatens both. Creepers are reported and watched (civilians still flee them) but guards are
  * never sent to melee one, in {@link VillageWatch#situation}.
  */
@@ -71,7 +73,8 @@ final class DefenseScan {
                 && !golem.isPlayerCreated() && !hiredAnywhere.contains(golem.getUUID()) && ownedBy(golem, village, active));
         var hostiles = level.getEntitiesOfClass(Mob.class, new AABB(center).inflate(WATCH_RADIUS, VERTICAL_REACH, WATCH_RADIUS),
                 DefenseScan::isThreat);
-        var guards = Stream.concat(hired(village).stream(), VillageWatch.nearestFirst(natural, center, MAX_GUARDS).stream())
+        var guards = Stream.concat(hired(village).stream(),
+                        VillageWatch.nearestFirst(natural, center, MAX_GUARDS).stream().map(PathfinderMob.class::cast))
                 .limit(MAX_GUARDS)
                 .toList();
         var raid = level.getRaidAt(center);
@@ -91,14 +94,17 @@ final class DefenseScan {
                 .anyMatch(pos -> level.getBlockEntity(pos) instanceof BellBlockEntity bell && bell.shaking);
     }
 
-    /** The village's hired golems that are still around; the ones that are gone are dismissed. */
-    private List<IronGolem> hired(Village village) {
+    /**
+     * The village's hired guards (actors, or golems hired before actors existed) that are still
+     * around; the ones that are gone are dismissed.
+     */
+    private List<PathfinderMob> hired(Village village) {
         var present = rosters.hired(village.id()).stream()
                 .map(level::getEntity)
                 .filter(Objects::nonNull)
                 .filter(Entity::isAlive)
-                .filter(IronGolem.class::isInstance)
-                .map(IronGolem.class::cast)
+                .filter(PathfinderMob.class::isInstance)
+                .map(PathfinderMob.class::cast)
                 .toList();
         var presentIds = present.stream().map(Entity::getUUID).collect(Collectors.toSet());
         rosters.hired(village.id()).stream()

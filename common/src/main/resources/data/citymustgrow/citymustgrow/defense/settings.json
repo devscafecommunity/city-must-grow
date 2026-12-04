@@ -8,9 +8,10 @@
   "alarm_ticks": 600,
   "utility_range": 64,
   "guard_cost_item": "minecraft:iron_ingot",
-  "guard_cost_amount": 36,
+  "guard_cost_amount": 12,
   "villagers_per_guard": 6,
   "max_guards": 3,
   "hire_cooldown_ticks": 24000,
-  "watchtower_sight_radius": 40
+  "watchtower_sight_radius": 40,
+  "guard_persona": "citymustgrow:guard"
 }

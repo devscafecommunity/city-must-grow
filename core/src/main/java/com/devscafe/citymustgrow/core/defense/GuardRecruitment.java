@@ -4,22 +4,27 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Village;
 
 /**
- * When a village hires a guard (an iron golem), paying the iron it is made of from its stock: one
- * guard per {@code villagersPerGuard} villagers, at most {@code maxGuards}, and at most one hire
- * per {@code cooldownTicks} so a guard lost far away is not paid for twice in a row.
+ * When a village hires a guard, paying its gear from its stock: one guard per
+ * {@code villagersPerGuard} villagers, at most {@code maxGuards}, and at most one hire per
+ * {@code cooldownTicks} so a guard lost far away is not paid for twice in a row.
+ *
+ * <p>Common guards are actors of the {@code persona} (R3.23): the adapter falls back to an iron
+ * golem only when no such persona is loaded. Golems as elite infantry come later (R3.33).
  */
-public record GuardRecruitment(ResourceId currency, long cost, int villagersPerGuard, int maxGuards, long cooldownTicks) {
+public record GuardRecruitment(ResourceId currency, long cost, int villagersPerGuard, int maxGuards, long cooldownTicks,
+                               ResourceId persona) {
 
     public static final ResourceId IRON = ResourceId.parse("iron_ingot");
-    /** Four iron blocks, as a golem is built by hand. */
-    public static final long IRON_COST = 36;
+    /** An iron sword (2), an iron helmet (5), a shield (1) and the rest of the kit: well below a golem's 36. */
+    public static final long IRON_COST = 12;
+    public static final ResourceId GUARD_PERSONA = ResourceId.parse("citymustgrow:guard");
     public static final int MAX_GUARDS = 3;
     public static final int VILLAGERS_PER_GUARD = 6;
     /** One Minecraft day. */
     public static final long HIRE_COOLDOWN_TICKS = 24_000;
 
     public static GuardRecruitment defaults() {
-        return new GuardRecruitment(IRON, IRON_COST, VILLAGERS_PER_GUARD, MAX_GUARDS, HIRE_COOLDOWN_TICKS);
+        return new GuardRecruitment(IRON, IRON_COST, VILLAGERS_PER_GUARD, MAX_GUARDS, HIRE_COOLDOWN_TICKS, GUARD_PERSONA);
     }
 
     public int wanted(int population) {

@@ -54,6 +54,8 @@ public final class CityMustGrowGameTests {
             new Entry("civilians_flee_a_creeper_without_guards_engaging_it",
                     DefenseGameTests::civiliansFleeACreeperWithoutGuardsEngagingIt),
             new Entry("a_watchtower_warns_of_a_distant_hostile", DefenseGameTests::aWatchtowerWarnsOfADistantHostile),
+            new Entry("a_hired_actor_guard_answers_a_villagers_warning",
+                    DefenseGameTests::aHiredActorGuardAnswersAVillagersWarning),
             new Entry("players_trade_in_bulk_with_the_village", MarketGameTests::playersTradeInBulkWithTheVillage),
             new Entry("market_menu_never_leaks_items", MarketGameTests::marketMenuNeverLeaksItems),
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),

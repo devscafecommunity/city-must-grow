@@ -91,7 +91,7 @@ public final class ContentLoader {
         }
         var spec = defense.get(defense.lastKey());
         return new GuardRecruitment(spec.guardCostItem(), spec.guardCostAmount(), spec.villagersPerGuard(),
-                spec.maxGuards(), spec.hireCooldownTicks());
+                spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
     }
 
     /** Building types whose condition reads unknown metrics are reported and skipped, like rules. */
