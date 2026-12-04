@@ -1,0 +1,176 @@
+package com.devscafe.citymustgrow.common.actor;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.protocol.ActorView;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+/**
+ * The mod's own actor ({@code citymustgrow:actor}): one generic humanoid with a villager's head
+ * whose role comes from its {@link Persona} (guard, builder, settler, escort, envoy).
+ *
+ * <p>Deliberately not a {@code Villager} nor an {@code Enemy}: it never counts as population, claims
+ * no bed or workstation, does not breed or trade, iron golems leave it alone and villagers do not
+ * panic at it, all without hooks. It runs a handful of vanilla goals instead of a {@code Brain}.
+ * Combatants fight hostiles with the plain mob melee (held weapon's damage, knockback, swing
+ * animation); creepers are never engaged, like iron golems do.
+ */
+public final class Actor extends PathfinderMob implements ActorView {
+
+    private static final EntityDataAccessor<Integer> CLOTHES_COLOR =
+            SynchedEntityData.defineId(Actor.class, EntityDataSerializers.INT);
+    /** About one ambient particle burst every five seconds. */
+    private static final int PARTICLE_CHANCE = 100;
+
+    private Optional<ResourceId> persona = Optional.empty();
+    private boolean combatant;
+    private Optional<ParticleOptions> ambientParticle = Optional.empty();
+
+    public Actor(EntityType<? extends Actor> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, PersonaFiles.DEFAULT_MAX_HEALTH)
+                .add(Attributes.ATTACK_DAMAGE, PersonaFiles.DEFAULT_ATTACK_DAMAGE)
+                .add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.FOLLOW_RANGE, 24);
+    }
+
+    /** Takes on the persona: name, clothes, equipment (never dropped), scale and strength. */
+    public void applyPersona(Persona persona) {
+        this.persona = Optional.of(persona.id());
+        this.combatant = persona.combatant();
+        this.ambientParticle = persona.ambientParticle();
+        entityData.set(CLOTHES_COLOR, persona.clothesColor());
+        setCustomName(Component.translatable(persona.nameKey()));
+        setCustomNameVisible(true);
+        for (var slot : EquipmentSlot.values()) {
+            var item = persona.equipment().get(slot);
+            setItemSlot(slot, item == null ? ItemStack.EMPTY : new ItemStack(item));
+            setDropChance(slot, 0);
+        }
+        setBase(Attributes.SCALE, persona.scale());
+        setBase(Attributes.MAX_HEALTH, persona.maxHealth());
+        setBase(Attributes.ATTACK_DAMAGE, persona.attackDamage());
+        setHealth(getMaxHealth());
+    }
+
+    /** A new actor of this persona at {@code pos}, already in the world. */
+    public static Actor spawn(ServerLevel level, Persona persona, BlockPos pos) {
+        var actor = new Actor(ActorType.get(), level);
+        actor.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
+        actor.applyPersona(persona);
+        level.addFreshEntity(actor);
+        return actor;
+    }
+
+    public Optional<ResourceId> persona() {
+        return persona;
+    }
+
+    public boolean combatant() {
+        return combatant;
+    }
+
+    @Override
+    public int clothesColor() {
+        return entityData.get(CLOTHES_COLOR);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CLOTHES_COLOR, ActorView.DEFAULT_CLOTHES_COLOR);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, true));
+        goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.6));
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
+        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        // Only combatants pick fights; the others keep out of them, even when hit.
+        targetSelector.addGoal(1, new HurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return combatant && super.canUse();
+            }
+        });
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Mob.class, 5, true, false,
+                (target, level) -> combatant && target instanceof Enemy && !(target instanceof Creeper)));
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (level() instanceof ServerLevel server && ambientParticle.isPresent()
+                && getRandom().nextInt(PARTICLE_CHANCE) == 0) {
+            server.sendParticles(ambientParticle.get(), getX(), getY() + getBbHeight() * 0.8, getZ(),
+                    2, getBbWidth() / 2, 0.2, getBbWidth() / 2, 0);
+        }
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) {
+        return false;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        persona.ifPresent(id -> output.store("persona", VillageCodecs.RESOURCE_ID, id));
+        output.putInt("clothes_color", clothesColor());
+        output.putBoolean("combatant", combatant);
+        ambientParticle.ifPresent(particle -> output.store("ambient_particle", ParticleTypes.CODEC, particle));
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        persona = input.read("persona", VillageCodecs.RESOURCE_ID);
+        entityData.set(CLOTHES_COLOR, input.getIntOr("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR));
+        combatant = input.getBooleanOr("combatant", false);
+        ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);
+    }
+
+    private void setBase(Holder<Attribute> attribute, double value) {
+        var instance = getAttribute(attribute);
+        if (instance != null) {
+            instance.setBaseValue(value);
+        }
+    }
+}

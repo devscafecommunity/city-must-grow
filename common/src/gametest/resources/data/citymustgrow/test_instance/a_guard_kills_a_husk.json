@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_guard_kills_a_husk",
+  "environment": "citymustgrow:actors",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 400
+}

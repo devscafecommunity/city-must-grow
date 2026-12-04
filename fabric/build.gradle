@@ -31,7 +31,8 @@ fabricApi {
         createSourceSet = true
         modId = 'citymustgrow_gametest'
         enableGameTests = true
-        enableClientGameTests = false
+        // Real client against a real dedicated server: handshake and actor rendering. Needs a display.
+        enableClientGameTests = true
         eula = true
         clearRunDirectory = true
     }

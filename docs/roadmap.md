@@ -159,11 +159,11 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 
 ### Nomes
 - [ ] **R0.6 (P2)** Nomes únicos por mundo. Renomear o sino numa bigorna renomeia a vila (e a vila deixa de gerar nome). Listas de nomes por paisagem em data pack.
-- [ ] **R0.7 (P2)** Texto para clientes vanilla: sem chaves de tradução próprias. Mensagens e livros usam texto literal, com idioma configurável por servidor.
+- [ ] **R0.7 (P2)** Textos com chaves de tradução próprias (`assets/citymustgrow/lang`, en_us e pt_pt), já que o cliente tem sempre o mod. Só a mensagem de recusa a clientes sem o mod usa texto de recurso (fallback), porque esse cliente não tem as traduções.
 
 ### Operação
 - [ ] **R0.8 (P1)** Config única e idêntica nos dois loaders (mesmo ficheiro, formato e chaves), recarregável. Interruptores por sistema (economia, construção, defesa, comércio, rede), por dimensão e por vila.
-- [ ] **R0.9 (P1)** Remoção segura do mod: nada próprio registado no vanilla, baús do armazém e sinos nomeados continuam válidos. Checklist manual de remoção documentada.
+- [ ] **R0.9 (P1)** Remoção do mod (política fechada, ver `docs/decisions/server-client-transition.md` §9): não é segura, como em qualquer mod com conteúdo próprio, e entidades, blocos e itens próprios desaparecem. Documentar no README o que se perde (atores, contratos, blocos próprios) e o que fica válido (baús do armazém, sinos, estado em SavedData migrável). Sem ferramenta de limpeza.
 - [ ] **R0.10 (P2)** Permissões dos comandos separadas: consulta (`villages`, `network`) vs. alteração (`found`, `grow`, `trade`). Autocompletar de vilas e templates.
 
 ### Kernel e determinismo
@@ -234,7 +234,7 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
   O diamante exige primeiro volume de trocas nos níveis baixos.
 
 #### Contratos (automação com funis)
-- [ ] **R1.17 (P1)** Contrato = barril físico vanilla com componentes de dados (ID único, vila, ofício). O ID fica registado no SavedData e um segundo item com o mesmo ID (cópia ou dupe) é recusado. Ligado ao mercado de uma vila, dentro do raio.
+- [ ] **R1.17 (P1)** Contrato = bloco próprio (`citymustgrow:contract`) com aspeto vanilla (barril com faixa) e block entity com ID único, vila e ofício. O ID fica registado no SavedData e um segundo contrato com o mesmo ID (cópia ou dupe) é recusado. Ecrã próprio com metades reais de entrada e saída (ver R1.25). Ligado ao mercado de uma vila, dentro do raio.
 - [ ] **R1.18 (P1)** Processamento em lotes por intervalo, nunca por evento de funil: o ritmo é o do contrato (ponto de partida ≈ 24 trocas/dia de jogo no nível 1, a afinar com o R1.15), independente da velocidade dos funis.
 - [ ] **R1.19 (P1)** Transação atómica: simular a inserção da saída. Se não couber, não consome a entrada. Nunca consumir sem entregar.
 - [ ] **R1.20 (P1)** Só processa com o chunk carregado, como uma farm (sem catch-up offline). O buffer fica no contentor físico; corta uma classe inteira de exploits de produção offline.
@@ -242,7 +242,7 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
 - [ ] **R1.22 (P1)** Invariantes testadas: contrato → mercado nunca dá lucro (incluindo o ciclo entre vilas), o contrato nunca excede o stock da vila, teto diário por contrato e por jogador/vila, máximo de contratos ativos por jogador e por vila (ex.: 3), limite por chunk (lag).
 - [ ] **R1.23 (P2)** Níveis 1–5 por XP de uso, limitados pelo nível do melhor villager vivo e empregado do ofício. Catálogo derivado das ofertas reais dos villagers da vila, só itens como no vanilla (sem melhorias): nível 1 ferramentas de pedra/pão/papel (reputação mínima, villager ≥ nível 1); 2–3 ferro, armas e armaduras simples, livros de nível baixo (XP do contrato, villager ≥ nível 2–3); 4–5 diamante e livros de nível alto (mestre na vila, stock de matéria-prima rara, XP alto). Encantamentos seguem a lógica vanilla, catálogo sorteado por vila e rotativo (por semana de jogo, com seed); Mending fica com slot raro e preço alto.
 - [ ] **R1.24 (P2)** Arrendamento com renovação em esmeraldas (sumidouro, ver R4.7). Contrato suspenso e recuperável se o contentor for destruído ou movido (pistões, explosões). `debug contracts`.
-- [ ] **R1.25 (P2)** Ecrã de estado 9×6 (só leitura): nível, usos de hoje, XP, stock em falta, motivo da pausa. Aberto pelo servidor, como o mercado.
+- [ ] **R1.25 (P2)** Ecrã próprio do contrato (cliente), com os sprites vanilla: metades de entrada e saída, nível, usos de hoje, XP, stock em falta e motivo da pausa. O servidor envia o estado por payload versionado (`protocol`) e decide tudo; o ecrã só apresenta.
 - [ ] **R1.26 (P1)** GameTests com funis a alimentar e a extrair, remoção do contentor a meio da transação, contratos em cadeia (saída de um como entrada de outro) e cópia do item.
 
 #### Lotes especiais de caravana
@@ -258,7 +258,7 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
 - [ ] **R1.34 (P2)** Prioridade do consumo: necessidades da vila (guardas, obras) antes de excedentes para o mercado.
 
 #### Pedidos aos villagers
-- [ ] **R1.35 (P1)** Ecrã de pedidos próprio, aberto a partir do ecrã do villager (sem itens novos). O jogador entrega materiais reais (ex.: ferro a um ferreiro) e paga uma taxa; o villager devolve o item melhorado (ferramenta/arma encantada, como no vanilla). Fila limitada por villager, entregas guardadas no SavedData e recolhidas no ecrã.
+- [ ] **R1.35 (P1)** Ecrã de pedidos próprio (cliente), aberto a partir do ecrã do villager. O jogador entrega materiais reais (ex.: ferro a um ferreiro) e paga uma taxa; o villager devolve o item melhorado (ferramenta/arma encantada, como no vanilla). Fila limitada por villager, entregas guardadas no SavedData e recolhidas no ecrã. Estado e ações por payloads versionados; o servidor valida tudo.
 - [ ] **R1.36 (P1)** Encantamentos dentro dos intervalos vanilla do nível do villager (`enchant_with_levels`), nunca acima — a base segue o vanilla, mas com margem de ajuste balanceada por mod. Pagar mais move a qualidade dentro do intervalo. Distribuição truncada (sem anomalias), teto semanal por villager e por jogador.
 - [ ] **R1.37 (P2)** Mending garantido no último nível (opção de preço alto). Outros encantamentos raros por tabela de data pack.
 - [ ] **R1.38 (P2)** Taxa base derivada dos preços vanilla. Materiais entregues são consumidos (sumidouro). Invariante: o pedido nunca sai mais barato do que a rota vanilla equivalente.
@@ -359,7 +359,7 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 - [ ] **R3.13 (P2)** Jogadores que ajudam na defesa ganham reputação (liga à Fase 4). Aviso por actionbar aos jogadores próximos quando a vila é atacada.
 
 ### Pendentes, detalhados
-- [ ] **R3.14 (P2)** Posto de vigia como tipo de edifício por data pack, no ponto alto do plano. Vigia com profissão vanilla, raio de deteção maior, aviso em cadeia.
+- [ ] **R3.14 (P2)** Posto de vigia como tipo de edifício por data pack, no ponto alto do plano (feito como lote `citymustgrow:watchtower`, raio próprio). Pode usar blocos próprios na paleta. Vigia como ator com persona de vigia.
 - [ ] **R3.15 (P3)** Abrigo: escolher a casa mais robusta e próxima, com fallback para o sino.
 
 ### Desempenho
@@ -374,23 +374,23 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 - [ ] **R3.22 (P2)** Testes: cenário determinístico de raid com baixas e cura, GameTest com cura durante alarme, propriedade de que o stock nunca fica negativo.
 
 ### Guardas villager e super infantaria (adição à Fase 3)
-- [ ] **R3.23 (P1)** Decisão de plataforma: guardas comuns são villagers marcados (atores), os iron golems passam a super infantaria (elite, poucos e caros) e as caravanas usam o Wandering Trader (ver R5.14). Nenhuma entidade nova, nenhum disfarce.
-- [ ] **R3.24 (P1)** Spike (pré-requisito), em Java e na versão alvo: (a) render de espada, arco e besta na mão principal, (b) render do item de cabeça, (c) profissão sem posto de trabalho mantida por XP/nível, (d) dano aplicado diretamente sem atributo de ataque, (e) lista dos comportamentos do Brain a suprimir, (f) efeito do swing no modelo, (g) custo de tick com 100 guardas.
-- [ ] **R3.25 (P1)** Marcação e exclusões: dado persistente de "ator-guarda". Não conta como população, não reclama camas nem postos, não procria, não negoceia, não conta como mestre de ofício nos contratos (R1.23). Os hooks de outros mods ignoram-no por tag.
-- [ ] **R3.26 (P1)** Identidade visual vanilla: arquétipo pela profissão (arqueiro = flecheiro, soldado = armeiro de armas, pesado = armeiro), patente pelo distintivo de nível (pedra a diamante), nome visível "Guarda de <vila>". A profissão sem posto mantém-se por XP/nível.
-- [ ] **R3.27 (P1)** Equipamento real do stock: espada, arco, escudo e armadura vêm do `Stockpile` (ofícios, R1.32). Arma na mão principal visível, armadura nos slots (proteção real, invisível), item de cabeça como insígnia visível. Drops suprimidos. Desgaste opcional que consome stock.
-- [ ] **R3.28 (P1)** Combate sem atributo vanilla: o melee calcula o dano dos modificadores do item e aplica-o diretamente, com knockback manual, atraso curto de aviso, partículas de varrimento e som para compensar a falta de animação.
-- [ ] **R3.29 (P2)** À distância: seta vanilla lançada com o arco do guarda (força e encantamentos do item), pickup desativado, munição do stock ou configurável, som de arco.
-- [ ] **R3.30 (P2)** Escudo lógico: redução de dano frontal com som de bloqueio. A mão secundária provavelmente não renderiza (confirmar no spike).
-- [ ] **R3.31 (P1)** Brain de guarda: atividades próprias (patrulha, escolta, formação, alarme) comandadas pelas ordens da Utility AI. Suprimir pânico, sono (ou ronda noturna), reprodução, procura de emprego e trocas. Testes de cenário.
+- [ ] **R3.23 (P1)** Decisão de plataforma (revista com a transição para cliente): guardas comuns são **atores** (`citymustgrow:actor`, entidade própria com modelo derivado do villager/illager), os iron golems passam a super infantaria (elite, poucos e caros) e as caravanas usam o Wandering Trader (ver R5.14). Nenhum disfarce.
+- [x] **R3.24 (P1)** Spike (pré-requisito) do ator próprio, na versão alvo: (a) tipo de entidade registado nos dois loaders, (b) modelo derivado do vanilla com armadura e itens nas mãos visíveis, (c) animação de golpe, (d) goals próprios leves em vez do `Brain`, (e) persona por data pack, (f) custo de tick com 100 atores. Feito: ver `docs/decisions/server-client-transition.md` §12.
+- [ ] **R3.25 (P1)** Exclusões por tipo de entidade: o ator não é `Villager`, por isso não conta como população, não reclama camas nem postos, não procria, não negoceia e não conta como mestre de ofício (R1.23), sem hooks. Os trabalhadores continuam villagers.
+- [ ] **R3.26 (P1)** Identidade visual vanilla pela persona: arquétipo (arqueiro, soldado, pesado) e patente por equipamento, escala, cor e insígnia no item de cabeça; nome visível "Guarda de <vila>". Sem profissão nem distintivo de nível vanilla.
+- [ ] **R3.27 (P1)** Equipamento real do stock: espada, arco, escudo e armadura vêm do `Stockpile` (ofícios, R1.32). Arma e escudo nas mãos e armadura nos slots, todos visíveis e com proteção real. Drops suprimidos. Desgaste opcional que consome stock.
+- [ ] **R3.28 (P1)** Combate com atributos vanilla: o ator tem `attack_damage` e usa o golpe normal de mob (dano e encantamentos do item, knockback, animação de golpe do modelo). Sem partículas a camuflar.
+- [ ] **R3.29 (P2)** À distância: seta vanilla lançada com o arco do ator (força e encantamentos do item), pickup desativado, munição do stock ou configurável, com a pose de arco do modelo.
+- [ ] **R3.30 (P2)** Escudo real na mão secundária, com redução de dano frontal vanilla.
+- [ ] **R3.31 (P1)** Goals de guarda: atividades próprias (patrulha, escolta, formação, alarme) comandadas pelas ordens da Utility AI, num conjunto de goals leve (sem `Brain`, sem pânico, sono, reprodução, emprego nem trocas). Testes de cenário.
 - [ ] **R3.32 (P2)** Trabalhadores com a ferramenta visível na mão (machado, enxada, picareta), extensão barata da Fase 1.
-- [ ] **R3.33 (P2)** Golem como super infantaria: poucos, caros, ligados ao nível da vila, com atributos por nível e limite por população. A Utility AI diferencia a linha comum (villagers) da elite (golems).
+- [ ] **R3.33 (P2)** Golem como super infantaria: poucos, caros, ligados ao nível da vila, com atributos por nível e limite por população. A Utility AI diferencia a linha comum (atores) da elite (golems).
 
-Hipóteses a avaliar no spike (sem veredito):
-- [ ] **H3.1** Partículas como animação de ataque: varrimento, crítico ou nuvem por tipo de arma, e um aviso de golpe junto à mão. Sempre com som, porque o jogador pode reduzir as partículas nas opções. Orçamento de partículas por tick.
-- [ ] **H3.2** Escudo flutuante: `ItemDisplay` efémero à frente do guarda, só em postura de defesa, sem caixa de colisão e nunca guardado no mundo (descartado ao descarregar e ao parar o servidor). Atualizar só quando o guarda muda de direção, e medir os pacotes.
-- [ ] **H3.3** Villager "coringa" (ator em branco): villager sem profissão, com marca de ator e persona por data pack (nome e cor, item na mão, item de cabeça, escala, partículas, efeitos, tipo de bioma como identidade da vila). Reutilizável para guardas, construtores, colonos, escoltas e emissários. A avaliar: sem profissão não há distintivo de nível, por isso a patente passa para nome, escala e insígnia.
-- [ ] **H3.4** Otimização do Brain "por fora": LOD de sensores, decisões no core fora da thread e Brain enxuto para atores. Medir a base primeiro. Pode exigir um mixin pequeno no fornecedor do Brain, a rever no spike.
+Hipóteses do modo só servidor (revistas na transição para cliente):
+- [x] **H3.1** ~~Partículas como animação de ataque~~. Deixou de ser necessária: o modelo do ator tem animação de golpe real.
+- [x] **H3.2** ~~Escudo flutuante em `ItemDisplay`~~. Deixou de ser necessária: o escudo renderiza na mão secundária do ator.
+- [ ] **H3.3** Ator "coringa": passa a ser o tipo de entidade `citymustgrow:actor`, com persona por data pack. Reutilizável para guardas, construtores, colonos, escoltas e emissários.
+- [ ] **H3.4** Goals próprios leves no ator em vez do `Brain` do villager (sem mixins). Custo medido no spike R3.24.
 
 ---
 
@@ -413,7 +413,7 @@ Hipóteses a avaliar no spike (sem veredito):
 - [ ] **R4.10 (P2)** Roubo no armazém (pendente): detetar retiradas sem pagamento, com opção de pagar ao retirar.
 
 ### Interface
-- [ ] **R4.11 (P2)** Categorias, páginas e ordenação no ecrã 9×6. Textos por idioma configurável (clientes vanilla).
+- [ ] **R4.11 (P2)** Ecrã de mercado próprio (cliente) com categorias, páginas, pesquisa e ordenação, nos sprites vanilla e com chaves de tradução. Substitui o ecrã 9×6 de baú; o `MarketMenu` atual mantém-se como fonte de verdade do lado do servidor (nunca perde itens).
 - [ ] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado.
 
 ### Escala
@@ -435,7 +435,7 @@ Hipóteses a avaliar no spike (sem veredito):
 ### Estradas
 - [ ] **R5.6 (P2)** Rede em árvore (MST) com reaproveitamento de troços existentes, em vez de malha completa.
 - [ ] **R5.7 (P1)** Estradas respeitam terreno de jogadores e claims (evento) e estruturas. Reparação de danos e pausa durante raids.
-- [ ] **R5.8 (P2)** Lanternas ou postes espaçados e placas de cruzamento (nome e distância) com sinais vanilla.
+- [ ] **R5.8 (P2)** Lanternas ou postes espaçados e placas de cruzamento (nome e distância). Pode usar blocos próprios com aspeto vanilla (poste de luz) além dos sinais vanilla.
 - [ ] **R5.9 (P2)** Pavimento por bioma por data pack. Pontes sobre água (pendente) com custo em madeira.
 
 ### Caravana física

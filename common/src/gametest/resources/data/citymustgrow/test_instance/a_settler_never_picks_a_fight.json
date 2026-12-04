@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_settler_never_picks_a_fight",
+  "environment": "citymustgrow:actors",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 200
+}

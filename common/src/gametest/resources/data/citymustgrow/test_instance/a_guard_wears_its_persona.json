@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_guard_wears_its_persona",
+  "environment": "citymustgrow:actors",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 20
+}
