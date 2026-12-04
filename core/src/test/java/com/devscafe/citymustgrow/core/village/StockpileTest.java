@@ -65,6 +65,14 @@ class StockpileTest {
         assertThat(stock.snapshot()).containsExactly(java.util.Map.entry(BREAD, 1L));
     }
 
+    @Test
+    void depositing_nothing_leaves_no_empty_entry() {
+        var stock = new Stockpile();
+        stock.deposit(LOG, 0);
+
+        assertThat(stock.snapshot()).isEmpty();
+    }
+
     @Property
     void stock_is_never_negative(@ForAll @LongRange(max = 1_000) long in, @ForAll @LongRange(max = 2_000) long out) {
         var stock = new Stockpile();

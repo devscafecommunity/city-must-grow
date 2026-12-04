@@ -48,7 +48,11 @@ public final class CityMustGrowGameTests {
             new Entry("alarm_command_gathers_the_village", DefenseGameTests::alarmCommandGathersTheVillage),
             new Entry("a_village_hires_a_guard_with_its_iron", DefenseGameTests::aVillageHiresAGuardWithItsIron),
             new Entry("players_trade_in_bulk_with_the_village", MarketGameTests::playersTradeInBulkWithTheVillage),
-            new Entry("market_menu_never_leaks_items", MarketGameTests::marketMenuNeverLeaksItems));
+            new Entry("market_menu_never_leaks_items", MarketGameTests::marketMenuNeverLeaksItems),
+            new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
+            new Entry("roads_go_round_water_and_pave_only_natural_soil",
+                    NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),
+            new Entry("road_ground_tells_open_from_rough_or_wet", NetworkGameTests::roadGroundTellsOpenFromRoughOrWet));
 
     private CityMustGrowGameTests() {
     }

@@ -324,3 +324,33 @@ e `debug alarm`.
   `/citymustgrow debug prices|trades|market` (`MarketDebug`, registado à parte; o Brigadier junta-o
   à árvore `debug`).
 
+## Rede de vilas (Fase 5)
+
+```
+core.network  VillageNetwork (aggregate por dimensão: afinidades, caravanas, estradas), Link,
+              Neighbourhood, TradeNeeds + TradeAgreement (o quê trocar), NetworkDay (um dia),
+              Caravan, Road/RoadPoint, RoadPlanner (A*) sobre a porta RoadGround, NetworkStore (porta)
+core.app      NetworkService (dias da rede em lockstep com as vilas), RoadPlanning
+common.network      NetworkRuntime (job do scheduler), LevelRoadGround, LevelRoads (dirt_path)
+common.persistence  NetworkSavedData (citymustgrow_network.dat, formato próprio)
+common.command      NetworkDebug (/citymustgrow debug network ...)
+```
+
+- **Camadas**: `core.network` só vê `village`, `economy` e `kernel`; nada abaixo de `app` depende
+  dele (ArchUnit). Tem a sua própria porta de terreno (`RoadGround`, com `UNKNOWN` para chunks não
+  carregados) em vez de reutilizar `planning.Terrain`, que trata o desconhecido como bloqueado.
+- **Abstrato vs físico**: as trocas são sempre abstratas (stock → caravana → stock) e correm com
+  as vilas carregadas ou não; só o pavimento das estradas é físico, e só onde há jogador perto.
+- **Online ≡ offline**: antes de trocar no dia `d`, o `NetworkService` avança cada vila até ao fim
+  desse dia (`VillageSimulator.advanceTo`, idempotente); depois corre o `NetworkDay`. Assim a ordem
+  "dia da vila → dia da rede" é a mesma num salto de 20 dias ou em 20 passos. O
+  `SimulationService` continua a avançar as vilas entre dias da rede. O job da rede corre a cada
+  tick; só se o scheduler o atrasasse mais ticks do que a distância entre o fim do dia da rede e o
+  fim do dia de uma vila é que essa vila podia simular o dia seguinte antes da troca (janela de
+  poucos ticks, documentada e aceite).
+- **Conservação**: os bens só passam de um stock para uma caravana e de uma caravana para um
+  stock (propriedade jqwik); uma caravana cujo destino desapareceu volta a casa.
+- **Ordem determinística**: as faixas servem-se por afinidade (maior primeiro), distância e id;
+  dentro de cada faixa, primeiro do menor id para o maior.
+- **Desempenho**: o grafo é O(n²) por dia, com n vilas da dimensão; o planeamento de estradas é
+  limitado a 20 000 nós e a uma estrada a cada 10 s; o pavimento a 32 colunas por segundo.

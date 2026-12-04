@@ -43,6 +43,7 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(settings.storehouseSyncTicks(), level::getGameTime, dimension::keepStorehouses));
             scheduler.add(Every.ticks(LevelGrowth.CHECK_PERIOD_TICKS, level::getGameTime, dimension.growth()::check));
             scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime, dimension.defense()::step));
+            scheduler.add(dimension.network()::step);
         });
         return new ServerRuntime(dimensions, scheduler);
     }
