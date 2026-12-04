@@ -15,20 +15,20 @@ import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.npc.villager.Villager;
 
 /**
- * What one village's defense sees this step: its villagers, its guards (iron golems), the hostiles
+ * What one village's defense sees this step: its villagers, its guards (hired actors and iron golems), the hostiles
  * around it, whether a raid is on or its bell is ringing, and its watchtowers (its
  * {@link #watchtowers()} lots, which see far and need no relay).
  */
-record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<IronGolem> guards,
+record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                     List<Mob> hostiles, boolean raid, boolean bellRinging, List<Position> watchtowers) {
 
     /** A village with no watchtower lots. */
-    VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<IronGolem> guards,
+    VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                 List<Mob> hostiles, boolean raid, boolean bellRinging) {
         this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of());
     }
@@ -47,7 +47,7 @@ record VillageWatch(Village village, BlockPos center, List<Villager> civilians, 
         return byId(civilians);
     }
 
-    Map<UUID, IronGolem> guardsById() {
+    Map<UUID, PathfinderMob> guardsById() {
         return byId(guards);
     }
 

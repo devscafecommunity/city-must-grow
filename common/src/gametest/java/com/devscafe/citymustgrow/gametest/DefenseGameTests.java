@@ -4,6 +4,8 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
@@ -14,10 +16,12 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.golem.IronGolem;
@@ -132,7 +136,7 @@ final class DefenseGameTests {
         });
     }
 
-    /** A village big enough for a guard, with the iron for it, hires an iron golem. */
+    /** A village big enough for a guard, with the iron for it, hires an actor of the guard persona. */
     static void aVillageHiresAGuardWithItsIron(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Ferro Teste");
@@ -145,11 +149,55 @@ final class DefenseGameTests {
             var hired = rosters.hired(village.id());
             helper.assertTrue(hired.size() == 1, "the village should have hired one guard, has " + hired);
             helper.assertTrue(village.stockpile().amount(GuardRecruitment.IRON) == 0, "the guard is paid with the iron");
-            var golem = helper.getLevel().getEntity(hired.getFirst());
-            helper.assertTrue(golem instanceof IronGolem && golem.isAlive() && isNear(helper, golem, 12),
-                    "the hired guard should be an iron golem near the center");
-            cleanUp(helper, village, List.of(Objects.requireNonNull(golem)));
+            var guard = helper.getLevel().getEntity(hired.getFirst());
+            helper.assertTrue(guard instanceof Actor actor && actor.isAlive() && isNear(helper, actor, 12)
+                            && actor.persona().equals(Optional.of(GuardRecruitment.GUARD_PERSONA)),
+                    "the hired guard should be a guard actor near the center");
+            helper.assertTrue(guard.getCustomName() != null
+                            && guard.getCustomName().getContents() instanceof TranslatableContents name
+                            && name.getKey().equals("citymustgrow.actor.of_village"),
+                    "the hired guard is named after the village it serves");
+            cleanUp(helper, village, List.of(Objects.requireNonNull(guard)));
         });
+    }
+
+    /**
+     * The warning scenario with an actor the village hired instead of golems (R3.31): the husk is 42
+     * blocks away, far beyond the actor's own sight (follow range 24), so only the defense's
+     * Utility AI, warned from villager to villager, can send it. Its center sits at the west edge too, so
+     * it runs alone, in {@code citymustgrow:defense_solo_actor}: one edge-centered scenario per batch.
+     */
+    static void aHiredActorGuardAnswersAVillagersWarning(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Atalaia Ator Teste", WEST_CENTER);
+        // Two guards, like the golem version: one answers, the other stays with the villagers.
+        var guards = List.of(hireActorGuard(helper, village, WEST_CENTER.offset(0, 0, -2)),
+                hireActorGuard(helper, village, WEST_CENTER.offset(0, 0, 2)));
+        var lookouts = List.of(helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(10, 0, 4)),
+                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(21, 0, 4)),
+                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(32, 0, 4)));
+        lookouts.forEach(lookout -> lookout.setNoAi(true));
+        var husk = helper.spawn(EntityType.HUSK, WEST_CENTER.offset(42, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+
+        helper.succeedWhen(() -> {
+            helper.assertFalse(husk.isAlive(), "the husk should have been killed by a hired actor");
+            helper.assertTrue(husk.getLastHurtByMob() instanceof Actor, "a hired actor should be the one that killed it");
+            helper.assertTrue(guards.stream().anyMatch(guard -> isNear(helper, guard, WEST_CENTER, RALLY_REACH)),
+                    "one actor must stay with the villagers at the center");
+            cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
+        });
+    }
+
+    /** An actor of the guard persona at {@code relative}, on the village's roster as if it had hired it. */
+    private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
+        helper.assertTrue(executeAt(helper, helper.absolutePos(relative),
+                "citymustgrow debug actor " + GuardRecruitment.GUARD_PERSONA) == 1, "debug actor should spawn a guard");
+        var guard = helper.getEntities(ActorType.get(), relative, 1).getFirst();
+        helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE)
+                .hire(village.id(), guard.getUUID(), helper.getLevel().getGameTime());
+        return guard;
     }
 
     /**

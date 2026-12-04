@@ -75,7 +75,7 @@ public final class CityMustGrow {
     }
 
     public void onServerStarted(MinecraftServer server) {
-        runtime = ServerRuntime.start(server, settings, content);
+        runtime = ServerRuntime.start(server, settings, content, personas);
         LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 

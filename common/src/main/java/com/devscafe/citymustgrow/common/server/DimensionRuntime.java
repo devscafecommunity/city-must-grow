@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.server;
 
+import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.common.network.NetworkRuntime;
@@ -73,7 +74,7 @@ public final class DimensionRuntime {
         this.network = NetworkRuntime.create(level, villages, content, storehouses::keep);
     }
 
-    static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer) {
+    static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer, Personas personas) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         GameClock clock = level::getGameTime;
         long seed = level.getSeed();
@@ -81,7 +82,7 @@ public final class DimensionRuntime {
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
         var blueprints = new TemplateBlueprints(level.getServer());
         Consumer<Village> finishBuilding = village -> constructions(villages, content).finish(village);
-        var defense = new LevelDefense(level, villages, content::content);
+        var defense = new LevelDefense(level, villages, content::content, personas);
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_hired_actor_guard_answers_a_villagers_warning",
+  "environment": "citymustgrow:defense_solo_actor",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 800
+}

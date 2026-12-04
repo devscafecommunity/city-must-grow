@@ -70,10 +70,13 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] Protocolo de raid: raid ativa ou sino tocado dão alarme; os villagers reúnem-se no sino e os
       guardas guardam-no (`/citymustgrow debug alarm`, `debug threats`)
 - [x] Contratação: vilas com população e ferro no stock contratam um golem (36 lingotes, 1 por dia)
-- [ ] Postos de vigia que avistam perigos de longe e avisam a vila
+- [x] Postos de vigia que avistam perigos de longe e avisam a vila (lote `citymustgrow:watchtower`)
 - [ ] Ponto de reunião numa casa/abrigo (hoje é o sino/centro) e vários pontos em vilas grandes
-- [ ] Creepers: fuga dos civis sem os guardas os atacarem corpo a corpo
-- [ ] Afinação da Utility AI por data pack (pesos, raios, custo do guarda)
+- [x] Creepers: fuga dos civis sem os guardas os atacarem corpo a corpo
+- [x] Afinação da Utility AI por data pack (raios, esquadrão, alarme, custo e persona do guarda)
+- [x] Guardas comuns são **atores** (`citymustgrow:actor`, persona `citymustgrow:guard`) contratados
+      pela vila (12 lingotes de ferro), com o nome "Guarda de <vila>" e comandados pela mesma Utility AI;
+      os golems naturais continuam guardas e o golem só é contratado se a persona não existir
 - [ ] Guardas a dormir/rondas noturnas e reforço em vilas vizinhas (Fase 5)
 
 ## Fase 4 — Comércio com o jogador
@@ -176,7 +179,7 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 ### CI e compatibilidade
 - [ ] **R0.16 (P2)** Matriz de versões 1.21.x no CI. Política para GameTests instáveis (retry limitado e relatório). Pelo menos um teste em servidor dedicado real.
 - [ ] **R0.17 (P3)** Lista/tag de entidades a ignorar por compatibilidade. Mixins sem `@Overwrite`, com audit no arranque dos testes.
-- [ ] **R0.18 (P1)** Grid de posicionamento dos GameTests: `WATCH_RADIUS` da Defesa (48) excede metade da estrutura `defense_area` (48x48), pelo que cada teste "vê" para lá dos seus próprios limites. Confirmado: ao adicionar qualquer teste extra ao projeto (mesmo sem relação com a Defesa), o grid interno do Minecraft reposiciona os vizinhos e dois testes de Defesa não relacionados (`guardsAnswerAVillagersWarning`, `civiliansFleeACreeperWithoutGuardsEngagingIt`) podem colidir com o vizinho e falhar por geometria, não por lógica — reproduzido isolando o novo teste do posto de vigia (PR dos postos de vigia): com ele desativado volta a 29/29 limpo, com ele ativo (30 testes) a colisão aparece. Corrigir aumentando o espaçamento entre instâncias ou reduzindo `WATCH_RADIUS`/aumentando a estrutura de teste; até lá, qualquer novo GameTest do projeto pode acionar este flake.
+- [x] **R0.18 (P1)** Resolvido no #27: cada cenário mantém o centro e os villagers longe das bordas, e os que têm o centro na borda correm sozinhos no seu lote (`defense_solo`, `defense_solo_actor`). Grid de posicionamento dos GameTests: `WATCH_RADIUS` da Defesa (48) excede metade da estrutura `defense_area` (48x48), pelo que cada teste "vê" para lá dos seus próprios limites. Confirmado: ao adicionar qualquer teste extra ao projeto (mesmo sem relação com a Defesa), o grid interno do Minecraft reposiciona os vizinhos e dois testes de Defesa não relacionados (`guardsAnswerAVillagersWarning`, `civiliansFleeACreeperWithoutGuardsEngagingIt`) podem colidir com o vizinho e falhar por geometria, não por lógica — reproduzido isolando o novo teste do posto de vigia (PR dos postos de vigia): com ele desativado volta a 29/29 limpo, com ele ativo (30 testes) a colisão aparece. Corrigir aumentando o espaçamento entre instâncias ou reduzindo `WATCH_RADIUS`/aumentando a estrutura de teste; até lá, qualquer novo GameTest do projeto pode acionar este flake.
 
 ---
 

@@ -1,5 +1,8 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.actor.Persona;
+import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.core.defense.CivilianOrder;
 import com.devscafe.citymustgrow.core.defense.GuardOrder;
@@ -21,13 +24,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.SpawnUtil;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
 
 /**
  * Defense of the villages of one dimension (scheduler job). Each step it reads every active
  * village's surroundings ({@link DefenseScan}), lets the village's {@link VillageDefense} decide,
  * and carries the orders out on vanilla golems and villagers. Villagers following an order are off
  * duty, so physical work does not send them back to their trees meanwhile. Villages short of
- * guards hire an iron golem with iron from their stock, at a cost and pace tuned by data pack
+ * guards hire one with iron from their stock: an actor of the guard persona (R3.23), or an iron golem
+ * if that persona is not loaded, at a cost and pace tuned by data pack
  * ({@code citymustgrow/defense}, see {@link com.devscafe.citymustgrow.common.content.ContentCodecs.DefenseSpec}).
  *
  * <p>Threat memory, alarms and squads are transient (rebuilt in seconds after a restart); hired
@@ -52,14 +57,17 @@ public final class LevelDefense {
     private final DefenseSavedData rosters;
     private final DefenseScan scan;
     private final Supplier<WorldContent> content;
+    private final Personas personas;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
 
-    public LevelDefense(ServerLevel level, VillageRepository villages, Supplier<WorldContent> content) {
+    public LevelDefense(ServerLevel level, VillageRepository villages, Supplier<WorldContent> content,
+                        Personas personas) {
         this.level = level;
         this.villages = villages;
         this.content = content;
+        this.personas = personas;
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
         this.scan = new DefenseScan(level, rosters);
     }
@@ -117,11 +125,26 @@ public final class LevelDefense {
         if (!recruitment.tryHire(village, watch.guards().size(), sinceLastHire)) {
             return;
         }
-        SpawnUtil.trySpawnMob(EntityType.IRON_GOLEM, EntitySpawnReason.MOB_SUMMONED, level, watch.center(),
-                        GOLEM_SPAWN_ATTEMPTS, GOLEM_SPAWN_RANGE, GOLEM_SPAWN_HEIGHT, SpawnUtil.Strategy.ON_TOP_OF_COLLIDER, false)
-                .ifPresentOrElse(golem -> rosters.hire(village.id(), golem.getUUID(), now),
+        personas.get(recruitment.persona())
+                .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
+                .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
+                .ifPresentOrElse(guard -> rosters.hire(village.id(), guard.getUUID(), now),
                         () -> village.stockpile().deposit(recruitment.currency(), recruitment.cost()));
         villages.save(village);
+    }
+
+    /** A new actor of the persona near the center, named after the village it serves. */
+    private Optional<PathfinderMob> hireActor(VillageWatch watch, Persona persona) {
+        return spawnNear(ActorType.get(), watch).map(actor -> {
+            actor.applyPersona(persona);
+            actor.serve(watch.village().name(), persona);
+            return actor;
+        });
+    }
+
+    private <T extends PathfinderMob> Optional<T> spawnNear(EntityType<T> type, VillageWatch watch) {
+        return SpawnUtil.trySpawnMob(type, EntitySpawnReason.MOB_SUMMONED, level, watch.center(),
+                GOLEM_SPAWN_ATTEMPTS, GOLEM_SPAWN_RANGE, GOLEM_SPAWN_HEIGHT, SpawnUtil.Strategy.ON_TOP_OF_COLLIDER, false);
     }
 
     private VillageDefense defense(VillageId village) {
