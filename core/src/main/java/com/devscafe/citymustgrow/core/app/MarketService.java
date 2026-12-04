@@ -50,6 +50,7 @@ public final class MarketService {
     private final Supplier<Market> market;
     private final Predicate<Village> settleWarehouse;
     private final BiFunction<Village, ResourceId, Long> demand;
+    private final BiFunction<Village, TraderId, Long> alliedPoints;
 
     /**
      * @param market          asked on every call, so reloaded prices take effect at once
@@ -63,12 +64,23 @@ public final class MarketService {
     /** @param demand units the village wants of a good beyond its target ({@link MarketDemand}) */
     public MarketService(VillageRepository villages, TradeLedger ledger, GameClock clock, Supplier<Market> market,
                          Predicate<Village> settleWarehouse, BiFunction<Village, ResourceId, Long> demand) {
+        this(villages, ledger, clock, market, settleWarehouse, demand, (village, trader) -> 0L);
+    }
+
+    /**
+     * @param alliedPoints standing points the trader brings from the village's allies (Phase 5
+     *                     relations): a good name, or a thief's, travels between friends
+     */
+    public MarketService(VillageRepository villages, TradeLedger ledger, GameClock clock, Supplier<Market> market,
+                         Predicate<Village> settleWarehouse, BiFunction<Village, ResourceId, Long> demand,
+                         BiFunction<Village, TraderId, Long> alliedPoints) {
         this.villages = Objects.requireNonNull(villages, "villages");
         this.ledger = Objects.requireNonNull(ledger, "ledger");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.market = Objects.requireNonNull(market, "market");
         this.settleWarehouse = Objects.requireNonNull(settleWarehouse, "settleWarehouse");
         this.demand = Objects.requireNonNull(demand, "demand");
+        this.alliedPoints = Objects.requireNonNull(alliedPoints, "alliedPoints");
     }
 
     /** One trade request: the good, the market, and the trader's standing today. */
@@ -94,7 +106,8 @@ public final class MarketService {
     /** The trader's price bonus with this village today. */
     public int bonusBasisPoints(Village village, TraderId trader) {
         var current = market.get();
-        return ledger.standing(village.id(), trader).bonusBasisPoints(current.terms(), today());
+        return ledger.standing(village.id(), trader).bonusBasisPoints(current.terms(), today(),
+                alliedPoints.apply(village, trader));
     }
 
     /**
@@ -189,7 +202,7 @@ public final class MarketService {
         var standing = ledger.standing(village.id(), trader);
         return current.prices().find(item).map(good -> new Terms(current, good,
                 good.curve(village.population(), demand.apply(village, item)), today,
-                standing, standing.bonusBasisPoints(current.terms(), today)));
+                standing, standing.bonusBasisPoints(current.terms(), today, alliedPoints.apply(village, trader))));
     }
 
     private long today() {

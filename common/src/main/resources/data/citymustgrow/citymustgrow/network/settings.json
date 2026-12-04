@@ -1,0 +1,18 @@
+{
+  "neighbour_radius": 512,
+  "blocks_per_day": 256,
+  "food_keep_days": 6,
+  "food_want_days": 3,
+  "material_keep": 64,
+  "material_want": 32,
+  "base_capacity": 32,
+  "capacity_per_affinity": 4,
+  "max_affinity": 100,
+  "max_catch_up_days": 60,
+  "plaza_clearance": 8,
+  "road_affinity": 3,
+  "affinity_decay_days": 7,
+  "caravan_loss_affinity": 3,
+  "mutual_defense_affinity": 1,
+  "allied_standing_basis_points": 2500
+}

@@ -10,8 +10,10 @@ public interface RoadGround {
         OPEN(1, true),
         /** Buildings, trees, crops: crossed only when there is no way round. */
         ROUGH(8, true),
-        /** Water or lava: a road never crosses it (no bridges yet). */
-        WATER(0, false),
+        /** Water: crossed only by a short bridge (see {@link RoadPlanner.Settings#maxBridge()}). */
+        WATER(6, false),
+        /** Lava: never crossed. */
+        LAVA(0, false),
         /** Not loaded: assumed open, height unknown; paved later, when someone is there. */
         UNKNOWN(1, true);
 

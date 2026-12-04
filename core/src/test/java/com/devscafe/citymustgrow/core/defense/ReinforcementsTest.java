@@ -69,4 +69,16 @@ class ReinforcementsTest {
 
         assertThat(loans).hasSize(Reinforcements.MAX_PER_VILLAGE).containsOnlyKeys(id(20), id(30));
     }
+
+    @Test
+    void only_friends_lend_guards_and_the_dearest_comes_first() {
+        var friendly = calm(NEIGHBOUR, 120, List.of(at(20, 120, 0)), 2);
+        var stranger = calm(OTHER, 40, List.of(at(30, 40, 0)), 2);
+        var posts = List.of(needy(3, true), friendly, stranger);
+
+        var loans = Reinforcements.plan(posts, RADIUS,
+                (one, other) -> one.equals(NEIGHBOUR) || other.equals(NEIGHBOUR) ? 5 : 0, 1);
+
+        assertThat(loans).containsOnlyKeys(id(20));
+    }
 }

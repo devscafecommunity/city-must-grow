@@ -96,7 +96,7 @@ class PersonaFilesTest {
 
             assertThat(personas).containsOnlyKeys(ResourceId.parse("citymustgrow:guard"),
                     ResourceId.parse("citymustgrow:builder"), ResourceId.parse("citymustgrow:settler"),
-                    ResourceId.parse("citymustgrow:merchant"));
+                    ResourceId.parse("citymustgrow:merchant"), ResourceId.parse("citymustgrow:caravaneer"));
             assertThat(personas.values()).filteredOn(Persona::combatant).extracting(Persona::id)
                     .containsExactly(ResourceId.parse("citymustgrow:guard"));
             assertThat(personas.get(ResourceId.parse("citymustgrow:guard")).equipment())

@@ -32,6 +32,14 @@ public record Standing(long points, long pending, long day) {
 
     /** Price bonus today: positive narrows the spread, negative widens it. */
     public int bonusBasisPoints(MarketTerms terms, long today) {
-        return terms.clampBonus(settle(today).points / terms.emeraldsPerBonusBasisPoint());
+        return bonusBasisPoints(terms, today, 0);
+    }
+
+    /**
+     * Price bonus today counting {@code alliedPoints} too (the share of the trader's standing with
+     * this village's allies): still within the market's bonus cap, so never an arbitrage.
+     */
+    public int bonusBasisPoints(MarketTerms terms, long today, long alliedPoints) {
+        return terms.clampBonus((settle(today).points + alliedPoints) / terms.emeraldsPerBonusBasisPoint());
     }
 }

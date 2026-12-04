@@ -14,6 +14,7 @@ import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.MaterialCosts;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
+import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Rule;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
@@ -40,6 +41,7 @@ public final class ContentLoader {
     public static final FileToIdConverter MATERIAL_COSTS = FileToIdConverter.json("citymustgrow/material_cost");
     public static final FileToIdConverter BUILDINGS = FileToIdConverter.json("citymustgrow/building");
     public static final FileToIdConverter DEFENSE = FileToIdConverter.json("citymustgrow/defense");
+    public static final FileToIdConverter NETWORK = FileToIdConverter.json("citymustgrow/network");
 
     private ContentLoader() {
     }
@@ -55,7 +57,8 @@ public final class ContentLoader {
                 scan(resources, RULES, ContentCodecs.RULE),
                 scan(resources, MATERIAL_COSTS, ContentCodecs.MATERIAL_COST),
                 scan(resources, BUILDINGS, ContentCodecs.BUILDING),
-                scan(resources, DEFENSE, ContentCodecs.DEFENSE)), nutritionPerVillager, problems);
+                scan(resources, DEFENSE, ContentCodecs.DEFENSE),
+                scan(resources, NETWORK, ContentCodecs.NETWORK)), nutritionPerVillager, problems);
     }
 
     static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
@@ -72,7 +75,13 @@ public final class ContentLoader {
         var defense = sorted(files.defense());
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
                 materialCosts(files.materials()), buildings(files.buildings(), problems),
-                defenseSettings(defense), guardRecruitment(defense));
+                defenseSettings(defense), guardRecruitment(defense), networkSettings(files.network()));
+    }
+
+    /** No network file: the shipped defaults. The last file wins. */
+    private static NetworkSettings networkSettings(Map<Identifier, NetworkSettings> network) {
+        var byId = sorted(network);
+        return byId.isEmpty() ? NetworkSettings.defaults() : byId.get(byId.lastKey());
     }
 
     /** No defense file (or an empty data pack): the shipped defaults. The last file wins. */

@@ -7,9 +7,12 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.NavigableSet;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 /**
@@ -25,6 +28,10 @@ public final class VillageNetwork {
     private final TreeMap<Link, Integer> affinity = new TreeMap<>();
     private final List<Caravan> caravans = new ArrayList<>();
     private final TreeMap<Link, Road> roads = new TreeMap<>();
+    /** Day of the last caravan delivered between two villages: relations fade without trade. */
+    private final TreeMap<Link, Long> lastContact = new TreeMap<>();
+    /** Roads planned across land nobody had loaded yet: re-planned once it is known. */
+    private final TreeSet<Link> blindRoads = new TreeSet<>();
     private long nextDay = NOT_STARTED;
 
     public static VillageNetwork restore(NetworkSnapshot snapshot) {
@@ -33,6 +40,8 @@ public final class VillageNetwork {
         network.affinity.putAll(snapshot.affinity());
         network.caravans.addAll(snapshot.caravans());
         network.roads.putAll(snapshot.roads());
+        network.lastContact.putAll(snapshot.lastContact());
+        network.blindRoads.addAll(snapshot.blindRoads());
         return network;
     }
 
@@ -64,6 +73,39 @@ public final class VillageNetwork {
 
     void strengthen(Link link, int max) {
         affinity.put(link, Math.min(max, affinity(link) + 1));
+    }
+
+    /** Raises or lowers a relation, within {@code 0..max} (help in a fight, a robbed caravan). */
+    public void adjustAffinity(Link link, int delta, int max) {
+        affinity.put(link, Math.clamp((long) affinity(link) + delta, 0, max));
+    }
+
+    /** Day of the last caravan delivered between the two villages, if any. */
+    public OptionalLong lastContact(Link link) {
+        var day = lastContact.get(link);
+        return day == null ? OptionalLong.empty() : OptionalLong.of(day);
+    }
+
+    void touch(Link link, long day) {
+        lastContact.merge(link, day, Math::max);
+    }
+
+    /**
+     * Relations without a caravan for {@code decayDays} lose a point, then another every
+     * {@code decayDays} more. A relation never met before starts counting today.
+     */
+    void fade(long day, int decayDays) {
+        for (var link : List.copyOf(affinity.keySet())) {
+            long since = day - lastContact.computeIfAbsent(link, unseen -> day);
+            if (since > 0 && since % decayDays == 0 && affinity(link) > 0) {
+                affinity.put(link, affinity(link) - 1);
+            }
+        }
+    }
+
+    /** Takes a caravan off the road (it arrived early, or was robbed); false if it was not on it. */
+    public boolean remove(Caravan caravan) {
+        return caravans.remove(caravan);
     }
 
     /** Caravans on the road, in the order they left. */
@@ -101,12 +143,25 @@ public final class VillageNetwork {
 
     public void addRoad(Link link, Road road) {
         roads.put(link, road);
+        blindRoads.remove(link);
+    }
+
+    /** A road planned partly across unloaded land: kept, but re-planned once the land is known. */
+    public void addBlindRoad(Link link, Road road) {
+        roads.put(link, road);
+        blindRoads.add(link);
+    }
+
+    public NavigableSet<Link> blindRoads() {
+        return Collections.unmodifiableNavigableSet(blindRoads);
     }
 
     /** Drops the relations and roads of villages that no longer exist. Caravans still finish their trip. */
     void keepOnly(Set<VillageId> alive) {
         affinity.keySet().removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
         roads.keySet().removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
+        lastContact.keySet().removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
+        blindRoads.removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
     }
 
     /** Erases a village from the network: its relations, roads and every caravan to or from it. */
@@ -114,9 +169,11 @@ public final class VillageNetwork {
         affinity.keySet().removeIf(link -> link.involves(village));
         roads.keySet().removeIf(link -> link.involves(village));
         caravans.removeIf(caravan -> caravan.involves(village));
+        lastContact.keySet().removeIf(link -> link.involves(village));
+        blindRoads.removeIf(link -> link.involves(village));
     }
 
     public NetworkSnapshot snapshot() {
-        return new NetworkSnapshot(nextDay, affinity, caravans, roads);
+        return new NetworkSnapshot(nextDay, affinity, caravans, roads, lastContact, blindRoads);
     }
 }

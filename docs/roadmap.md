@@ -134,13 +134,20 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       longe 8 blocos das praças; 32 colunas por segundo
 - [x] Debug: `/citymustgrow debug network` (vizinhos, afinidade, estradas, caravanas),
       `debug network trade`, `debug network arrive`, `debug network road`
-- [ ] Caravana física: um villager e um lama a percorrer a estrada quando os dois extremos estão
-      carregados
-- [ ] Replanear estradas planeadas às cegas (terreno não carregado) quando o terreno for
-      conhecido; pontes sobre rios
-- [ ] Parâmetros da rede por data pack (raio, reservas, capacidade) e procura de materiais a partir
-      das obras planeadas
-- [ ] Relações que também descem (raids, roubo) e efeitos noutras fases (preços, defesa mútua)
+- [x] Caravana física: com as duas vilas carregadas e estrada entre elas, um caravaneiro (ator com
+      persona `citymustgrow:caravaneer`) puxa um lama pela estrada; ao chegar entrega logo (antes do dia),
+      morto pelo caminho a caravana é roubada (metade perdida, afinidade −3), se a estrada descarrega
+      segue abstrata. O registo da caravana é a única verdade dos bens (nunca duplica); as figuras nunca
+      são guardadas com o mundo
+- [x] Estradas planeadas às cegas (terreno por carregar) ficam marcadas e são replaneadas quando todo
+      o traçado é conhecido; pontes: a estrada atravessa até 8 colunas de água seguidas (mais caro do que
+      um desvio curto, nunca lava) e o pavimento põe um tabuleiro de tábuas de carvalho, um tronco das
+      vilas por coluna
+- [x] Parâmetros da rede por data pack (`citymustgrow/network/*.json`, todos os campos, com `/reload`)
+      e procura das obras: a vila pede e guarda o que falta ao edifício que ainda não pode pagar
+- [x] Relações que descem: −1 por cada 7 dias sem caravana e −3 por caravana assaltada. Efeitos:
+      só vilas com afinidade ≥ 1 emprestam guardas (e ajudar dá +1), e 25% da reputação de um jogador nas
+      vilas aliadas (afinidade ≥ 3) conta no mercado (boa fama e fama de ladrão viajam entre amigos)
 
 ---
 

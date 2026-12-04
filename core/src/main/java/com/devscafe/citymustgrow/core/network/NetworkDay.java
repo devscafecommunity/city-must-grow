@@ -1,12 +1,15 @@
 package com.devscafe.citymustgrow.core.network;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 
 /**
@@ -29,6 +32,7 @@ public final class NetworkDay {
     public int run(VillageNetwork network, NavigableMap<VillageId, Village> villages, long day) {
         deliver(network, villages, caravan -> caravan.arrivalDay() <= day);
         network.keepOnly(villages.keySet());
+        network.fade(day, settings.affinityDecayDays());
         return trade(network, villages, day, village -> true);
     }
 
@@ -37,6 +41,32 @@ public final class NetworkDay {
         var arrived = network.arrivals(due);
         arrived.forEach(caravan -> unload(network, villages, caravan));
         return arrived.size();
+    }
+
+    /**
+     * A caravan was attacked on the road and robbed: it is off the road, half its goods (rounded
+     * down, per good) reach the destination anyway, and the relation loses
+     * {@link NetworkSettings#caravanLossAffinity()} points. Returns the goods lost.
+     */
+    public Map<ResourceId, Long> rob(VillageNetwork network, NavigableMap<VillageId, Village> villages, Caravan caravan) {
+        if (!network.remove(caravan)) {
+            return Map.of();
+        }
+        var saved = new TreeMap<ResourceId, Long>();
+        var lost = new TreeMap<ResourceId, Long>();
+        caravan.goods().forEach((good, n) -> {
+            if (n / 2 > 0) {
+                saved.put(good, n / 2);
+            }
+            lost.put(good, n - n / 2);
+        });
+        if (!saved.isEmpty()) {
+            unload(network, villages, Caravan.of(caravan.from(), caravan.to(), saved, caravan.departureDay(),
+                    caravan.arrivalDay()), false);
+        }
+        network.adjustAffinity(Link.between(caravan.from(), caravan.to()), -settings.caravanLossAffinity(),
+                settings.maxAffinity());
+        return lost;
     }
 
     /** Only the trading half of a day, for the villages accepted by {@code senders}. */
@@ -72,10 +102,19 @@ public final class NetworkDay {
 
     /** At the destination; back home if it is gone; lost only if both villages are. */
     private void unload(VillageNetwork network, NavigableMap<VillageId, Village> villages, Caravan caravan) {
+        unload(network, villages, caravan, true);
+    }
+
+    private void unload(VillageNetwork network, NavigableMap<VillageId, Village> villages, Caravan caravan,
+                        boolean befriends) {
+        var link = Link.between(caravan.from(), caravan.to());
         Optional.ofNullable(villages.get(caravan.to()))
                 .ifPresentOrElse(destination -> {
                     caravan.goods().forEach(destination.stockpile()::deposit);
-                    network.strengthen(Link.between(caravan.from(), caravan.to()), settings.maxAffinity());
+                    if (befriends) {
+                        network.strengthen(link, settings.maxAffinity());
+                    }
+                    network.touch(link, caravan.arrivalDay());
                 }, () -> Optional.ofNullable(villages.get(caravan.from()))
                         .ifPresent(home -> caravan.goods().forEach(home.stockpile()::deposit)));
     }

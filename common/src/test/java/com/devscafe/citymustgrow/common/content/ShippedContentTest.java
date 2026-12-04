@@ -9,8 +9,9 @@ import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
-import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
+import com.devscafe.citymustgrow.core.economy.Yield;
+import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -173,6 +174,11 @@ class ShippedContentTest {
 
         assertThat(content.defense()).isEqualTo(DefenseSettings.defaults());
         assertThat(content.recruitment()).isEqualTo(GuardRecruitment.defaults());
+    }
+
+    @Test
+    void shipped_network_settings_match_the_hardcoded_defaults() throws URISyntaxException {
+        assertThat(loadShipped(new ArrayList<>()).network()).isEqualTo(NetworkSettings.defaults());
     }
 
     private static Village withFarms(Village village, int farms) {

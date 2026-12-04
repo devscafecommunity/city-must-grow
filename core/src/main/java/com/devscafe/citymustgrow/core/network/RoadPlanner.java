@@ -15,7 +15,9 @@ import java.util.Set;
 
 /**
  * Plans a road between two village centers with A* on a coarse grid ({@link Settings#step()}
- * blocks), checking every column in between: no water, no step higher than
+ * blocks), checking every column in between: water only as a bridge of at most
+ * {@link Settings#maxBridge()} columns in a row (dearer than open land, so detours win when there
+ * are any), never lava, no step higher than
  * {@link Settings#maxClimb()} between neighbouring columns, buildings and trees only when there is
  * no way round. Unloaded land is assumed open. Pure and deterministic (ties broken by position);
  * the search gives up after {@link Settings#maxNodes()} expansions so one plan has a bounded cost.
@@ -27,11 +29,17 @@ public final class RoadPlanner {
      * @param maxClimb  highest step a road takes between neighbouring columns
      * @param climbCost extra cost per block climbed, so flat detours win over hills
      * @param maxNodes  expansions before giving up
+     * @param maxBridge most water columns in a row a road bridges (a river, never a lake)
      */
-    public record Settings(int step, int maxClimb, int climbCost, int maxNodes) {
+    public record Settings(int step, int maxClimb, int climbCost, int maxNodes, int maxBridge) {
 
         public static Settings defaults() {
-            return new Settings(4, 1, 5, 20_000);
+            return new Settings(4, 1, 5, 20_000, 8);
+        }
+
+        /** No bridges. */
+        public Settings(int step, int maxClimb, int climbCost, int maxNodes) {
+            this(step, maxClimb, climbCost, maxNodes, 0);
         }
     }
 
@@ -39,7 +47,12 @@ public final class RoadPlanner {
     private static final int DIAGONAL = 14;
     private static final int[][] MOVES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
-    private record Node(int x, int z, long cost, long estimate) {
+    /** {@code wet}: water columns in a row the road has just crossed to get here (bridge so far). */
+    private record Node(int x, int z, long cost, long estimate, int wet) {
+    }
+
+    /** One move: its cost and the bridge length at its end; {@code null} when impassable. */
+    private record Step(long cost, int wet) {
     }
 
     private static final Comparator<Node> ORDER = Comparator.comparingLong(Node::estimate)
@@ -61,7 +74,7 @@ public final class RoadPlanner {
         var parent = new HashMap<RoadPoint, RoadPoint>();
         Set<RoadPoint> closed = new HashSet<>();
         var start = new RoadPoint(from.x(), from.z());
-        open.add(new Node(start.x(), start.z(), 0, heuristic(start, goal)));
+        open.add(new Node(start.x(), start.z(), 0, heuristic(start, goal), 0));
         best.put(start, 0L);
         while (!open.isEmpty() && closed.size() < settings.maxNodes()) {
             var node = open.poll();
@@ -74,32 +87,51 @@ public final class RoadPlanner {
             }
             for (var move : MOVES) {
                 var next = new RoadPoint(here.x() + move[0] * settings.step(), here.z() + move[1] * settings.step());
-                long stepCost = moveCost(here, next, move[0] != 0 && move[1] != 0, cached);
-                long cost = node.cost() + stepCost;
-                if (stepCost >= 0 && !closed.contains(next) && cost < best.getOrDefault(next, Long.MAX_VALUE)) {
+                var step = move(here, next, move[0] != 0 && move[1] != 0, node.wet(), cached);
+                if (step == null) {
+                    continue;
+                }
+                long cost = node.cost() + step.cost();
+                if (!closed.contains(next) && cost < best.getOrDefault(next, Long.MAX_VALUE)) {
                     best.put(next, cost);
                     parent.put(next, here);
-                    open.add(new Node(next.x(), next.z(), cost, cost + heuristic(next, goal)));
+                    open.add(new Node(next.x(), next.z(), cost, cost + heuristic(next, goal), step.wet()));
                 }
             }
         }
         return Optional.empty();
     }
 
-    /** Cost of walking the columns from {@code from} to {@code to}, or -1 if the way is impassable. */
-    private long moveCost(RoadPoint from, RoadPoint to, boolean diagonal, RoadGround ground) {
+    /**
+     * Walking the columns from {@code from} to {@code to}, already {@code wet} columns into a
+     * bridge: water extends the bridge (never past {@link Settings#maxBridge()}), land ends it;
+     * a bank is never too steep to land a bridge on. {@code null} if the way is impassable.
+     */
+    private Step move(RoadPoint from, RoadPoint to, boolean diagonal, int wet, RoadGround ground) {
         var line = Road.line(from, to);
         long cost = 0;
+        int bridge = wet;
+        int unit = diagonal ? DIAGONAL : STRAIGHT;
         for (int i = 1; i < line.size(); i++) {
             var previous = ground.cell(line.get(i - 1).x(), line.get(i - 1).z());
             var cell = ground.cell(line.get(i).x(), line.get(i).z());
-            int climb = previous.ground().known() && cell.ground().known() ? Math.abs(cell.y() - previous.y()) : 0;
-            if (!cell.ground().passable() || climb > settings.maxClimb()) {
-                return -1;
+            if (cell.ground() == RoadGround.Ground.WATER) {
+                if (++bridge > settings.maxBridge()) {
+                    return null;
+                }
+                cost += (long) unit * cell.ground().cost();
+                continue;
             }
-            cost += (long) (diagonal ? DIAGONAL : STRAIGHT) * cell.ground().cost() + (long) climb * settings.climbCost();
+            boolean fromBridge = bridge > 0;
+            bridge = 0;
+            int climb = !fromBridge && previous.ground().known() && cell.ground().known()
+                    ? Math.abs(cell.y() - previous.y()) : 0;
+            if (!cell.ground().passable() || climb > settings.maxClimb()) {
+                return null;
+            }
+            cost += (long) unit * cell.ground().cost() + (long) climb * settings.climbCost();
         }
-        return cost;
+        return new Step(cost, bridge);
     }
 
     /** Octile distance in blocks: never more than the real cost, so A* finds the cheapest road. */

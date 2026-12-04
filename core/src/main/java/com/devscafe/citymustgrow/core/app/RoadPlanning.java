@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -29,14 +30,50 @@ public final class RoadPlanning {
     private final VillageRepository repository;
     private final NetworkStore store;
     private final RoadPlanner planner;
-    private final NetworkSettings settings;
+    private final Supplier<NetworkSettings> settings;
     private final Set<Link> attempted = new HashSet<>();
+    private int nextBlind;
 
     public RoadPlanning(VillageRepository repository, NetworkStore store, RoadPlanner planner, NetworkSettings settings) {
+        this(repository, store, planner, () -> settings);
+    }
+
+    /** @param settings asked on every use, so a reloaded data pack takes effect */
+    public RoadPlanning(VillageRepository repository, NetworkStore store, RoadPlanner planner,
+                        Supplier<NetworkSettings> settings) {
         this.repository = repository;
         this.store = store;
         this.planner = planner;
         this.settings = settings;
+    }
+
+    /**
+     * Re-plans one road that was planned blind (across land nobody had loaded), once every column
+     * of it is known: the route then follows the real ground (a lake found on the way, a hill).
+     * Roads are taken in turn; returns the link if one was re-planned.
+     */
+    public Optional<Link> replanNextBlind(RoadGround ground) {
+        var network = store.network();
+        var blind = List.copyOf(network.blindRoads());
+        if (blind.isEmpty()) {
+            return Optional.empty();
+        }
+        var link = blind.get(Math.floorMod(nextBlind++, blind.size()));
+        var current = network.road(link);
+        if (current.isEmpty() || current.get().columns().stream()
+                .anyMatch(point -> !ground.cell(point.x(), point.z()).ground().known())) {
+            return Optional.empty();
+        }
+        var villages = byId();
+        if (!villages.containsKey(link.first()) || !villages.containsKey(link.second())) {
+            return Optional.empty();
+        }
+        if (plan(link, villages, ground).isEmpty()) {
+            // No way across the real ground: keep the old road (paved where it can be), stop trying.
+            network.addRoad(link, current.get());
+            store.changed();
+        }
+        return Optional.of(link);
     }
 
     /** Plans the first missing road between friends (in link order); returns its link if a road was found. */
@@ -44,7 +81,7 @@ public final class RoadPlanning {
         var network = store.network();
         var villages = byId();
         return lanes(villages)
-                .filter(link -> network.affinity(link) >= settings.roadAffinity())
+                .filter(link -> network.affinity(link) >= settings.get().roadAffinity())
                 .filter(link -> network.road(link).isEmpty() && !attempted.contains(link))
                 .findFirst()
                 .flatMap(link -> {
@@ -66,7 +103,13 @@ public final class RoadPlanning {
     private Optional<Link> plan(Link link, Map<VillageId, Village> villages, RoadGround ground) {
         return planner.plan(villages.get(link.first()).site().center(), villages.get(link.second()).site().center(), ground)
                 .map(road -> {
-                    store.network().addRoad(link, road);
+                    boolean blind = road.columns().stream()
+                            .anyMatch(point -> !ground.cell(point.x(), point.z()).ground().known());
+                    if (blind) {
+                        store.network().addBlindRoad(link, road);
+                    } else {
+                        store.network().addRoad(link, road);
+                    }
                     store.changed();
                     return link;
                 });
@@ -77,7 +120,7 @@ public final class RoadPlanning {
     }
 
     private Stream<Link> lanes(Map<VillageId, Village> villages) {
-        return Neighbourhood.of(List.copyOf(villages.values()), settings.neighbourRadius()).lanes().stream()
+        return Neighbourhood.of(List.copyOf(villages.values()), settings.get().neighbourRadius()).lanes().stream()
                 .map(Neighbourhood.Lane::link);
     }
 }

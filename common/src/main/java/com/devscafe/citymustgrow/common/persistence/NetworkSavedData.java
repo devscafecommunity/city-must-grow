@@ -15,7 +15,9 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -29,19 +31,24 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class NetworkSavedData extends SavedData implements NetworkStore {
 
-    /** 1: initial (network clock, affinities, caravans on the road, planned roads). */
-    public static final int FORMAT = 1;
+    /**
+     * 1: initial (network clock, affinities, caravans on the road, planned roads).
+     * 2: relations remember the day of their last caravan ({@code last_contact}), roads whether
+     *    they were planned blind ({@code blind}); both optional, so format 1 files load as is.
+     */
+    public static final int FORMAT = 2;
 
-    private record Relation(VillageId first, VillageId second, int affinity) {
+    private record Relation(VillageId first, VillageId second, int affinity, Optional<Long> lastContact) {
     }
 
-    private record PlannedRoad(VillageId first, VillageId second, List<Integer> points) {
+    private record PlannedRoad(VillageId first, VillageId second, List<Integer> points, boolean blind) {
     }
 
     private static final Codec<Relation> RELATION = RecordCodecBuilder.create(instance -> instance.group(
             VillageCodecs.VILLAGE_ID.fieldOf("a").forGetter(Relation::first),
             VillageCodecs.VILLAGE_ID.fieldOf("b").forGetter(Relation::second),
-            Codec.INT.fieldOf("affinity").forGetter(Relation::affinity)
+            Codec.INT.fieldOf("affinity").forGetter(Relation::affinity),
+            Codec.LONG.optionalFieldOf("last_contact").forGetter(Relation::lastContact)
     ).apply(instance, Relation::new));
 
     private static final Codec<Map<ResourceId, Long>> GOODS = Codec.unboundedMap(VillageCodecs.RESOURCE_ID, Codec.LONG);
@@ -58,7 +65,8 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
     private static final Codec<PlannedRoad> ROAD = RecordCodecBuilder.<PlannedRoad>create(instance -> instance.group(
             VillageCodecs.VILLAGE_ID.fieldOf("a").forGetter(PlannedRoad::first),
             VillageCodecs.VILLAGE_ID.fieldOf("b").forGetter(PlannedRoad::second),
-            Codec.INT.listOf().fieldOf("points").forGetter(PlannedRoad::points)
+            Codec.INT.listOf().fieldOf("points").forGetter(PlannedRoad::points),
+            Codec.BOOL.optionalFieldOf("blind", false).forGetter(PlannedRoad::blind)
     ).apply(instance, PlannedRoad::new)).validate(road -> road.points().size() >= 4 && road.points().size() % 2 == 0
             ? DataResult.success(road) : DataResult.error(() -> "a road needs pairs of coordinates: " + road.points()));
 
@@ -101,25 +109,36 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
     private static NetworkSavedData decode(int format, long nextDay, List<Relation> relations, List<Caravan> caravans,
                                            List<PlannedRoad> roads) {
         var affinity = new TreeMap<Link, Integer>();
-        relations.forEach(relation -> affinity.put(Link.between(relation.first(), relation.second()), relation.affinity()));
+        var lastContact = new TreeMap<Link, Long>();
+        relations.forEach(relation -> {
+            var link = Link.between(relation.first(), relation.second());
+            affinity.put(link, relation.affinity());
+            relation.lastContact().ifPresent(day -> lastContact.put(link, day));
+        });
+        var blind = new TreeSet<Link>();
+        roads.stream().filter(PlannedRoad::blind).forEach(road -> blind.add(Link.between(road.first(), road.second())));
         var planned = new TreeMap<Link, Road>();
         roads.forEach(road -> planned.put(Link.between(road.first(), road.second()), new Road(IntStream
                 .range(0, road.points().size() / 2)
                 .mapToObj(i -> new RoadPoint(road.points().get(2 * i), road.points().get(2 * i + 1)))
                 .toList())));
-        return new NetworkSavedData(VillageNetwork.restore(new NetworkSnapshot(nextDay, affinity, caravans, planned)));
+        return new NetworkSavedData(VillageNetwork.restore(
+                new NetworkSnapshot(nextDay, affinity, caravans, planned, lastContact, blind)));
     }
 
     private List<Relation> relations() {
         return network.snapshot().affinity().entrySet().stream()
-                .map(entry -> new Relation(entry.getKey().first(), entry.getKey().second(), entry.getValue()))
+                .map(entry -> new Relation(entry.getKey().first(), entry.getKey().second(), entry.getValue(),
+                        network.lastContact(entry.getKey()).isPresent()
+                                ? Optional.of(network.lastContact(entry.getKey()).getAsLong()) : Optional.empty()))
                 .toList();
     }
 
     private List<PlannedRoad> roads() {
         return network.roads().entrySet().stream()
                 .map(entry -> new PlannedRoad(entry.getKey().first(), entry.getKey().second(), entry.getValue().waypoints()
-                        .stream().flatMap(point -> Stream.of(point.x(), point.z())).toList()))
+                        .stream().flatMap(point -> Stream.of(point.x(), point.z())).toList(),
+                        network.blindRoads().contains(entry.getKey())))
                 .toList();
     }
 }

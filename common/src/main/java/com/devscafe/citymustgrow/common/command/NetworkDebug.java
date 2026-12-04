@@ -55,14 +55,19 @@ public final class NetworkDebug {
                 .filter(lane -> lane.link().involves(village.id()))
                 .toList();
         var neighbours = lanes.stream()
-                .map(lane -> "  %s: %d blocks, affinity %d, road %s".formatted(name(dimension, lane.link().other(village.id())),
-                        lane.distance(), network.affinity(lane.link()), network.road(lane.link()).isPresent() ? "planned" : "none"))
+                .map(lane -> "  %s: %d blocks, affinity %d, road %s, last caravan %s".formatted(
+                        name(dimension, lane.link().other(village.id())), lane.distance(), network.affinity(lane.link()),
+                        network.road(lane.link()).isEmpty() ? "none"
+                                : network.blindRoads().contains(lane.link()) ? "planned blind" : "planned",
+                        network.lastContact(lane.link()).isPresent() ? "day " + network.lastContact(lane.link()).getAsLong()
+                                : "never"))
                 .collect(Collectors.joining("\n"));
         var caravans = network.caravans().stream()
                 .filter(caravan -> caravan.involves(village.id()))
                 .map(caravan -> "  " + describe(dimension, caravan))
                 .collect(Collectors.joining("\n"));
-        reply(context, "%s, network day %d\nneighbours:\n%s\ncaravans:\n%s".formatted(village.name(), network.nextDay(),
+        reply(context, "%s, network day %d, %d caravans walking\nneighbours:\n%s\ncaravans:\n%s".formatted(village.name(),
+                network.nextDay(), dimension.network().caravansWalking(),
                 neighbours.isEmpty() ? "  none" : neighbours, caravans.isEmpty() ? "  none" : caravans));
         return lanes.size();
     }
