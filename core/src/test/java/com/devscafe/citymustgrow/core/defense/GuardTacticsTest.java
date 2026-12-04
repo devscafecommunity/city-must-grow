@@ -41,13 +41,13 @@ class GuardTacticsTest {
 
     @Test
     void one_guard_always_stays_with_the_civilians() {
-        var nearRally = at(50, 2, 0);
-        var forward = at(51, 15, 0);
+        var nearRally = at(51, 2, 0);
+        var forward = at(50, 15, 0);
         var orders = plan(List.of(forward, nearRally), List.of(), List.of(threat(100, 30, 0)), false);
 
         assertThat(orders).containsExactly(
-                new GuardOrder.HoldRally(id(50), RALLY),
-                new GuardOrder.Intercept(id(51), id(100), pos(30, 0)));
+                new GuardOrder.Intercept(id(50), id(100), pos(30, 0)),
+                new GuardOrder.HoldRally(id(51), RALLY));
     }
 
     @Test
@@ -69,6 +69,21 @@ class GuardTacticsTest {
         assertThat(orders).filteredOn(GuardOrder.Escort.class::isInstance).singleElement()
                 .extracting(order -> ((GuardOrder.Escort) order).civilian(), order -> ((GuardOrder.Escort) order).at())
                 .containsExactly(id(1), pos(24, 0));
+    }
+
+    @Test
+    void a_villager_in_danger_gets_one_escort_not_a_crowd() {
+        var guards = List.of(at(50, 1, 0), at(51, 33, 1), at(52, 33, -1), at(53, 34, 2), at(54, 34, -2));
+        var orders = plan(guards, List.of(at(1, 34, 0)), List.of(threat(100, 40, 0)), false);
+
+        assertThat(orders).filteredOn(GuardOrder.Escort.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    void ties_between_threats_break_by_id() {
+        var orders = plan(List.of(at(50, 0, 0)), List.of(), List.of(threat(101, 20, 0), threat(100, -20, 0)), false);
+
+        assertThat(orders).containsExactly(new GuardOrder.Intercept(id(50), id(100), pos(-20, 0)));
     }
 
     @Test

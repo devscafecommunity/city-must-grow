@@ -149,8 +149,14 @@ final class DefenseGameTests {
         return village;
     }
 
+    /**
+     * Removes the village, the entities and the blocks: the next batch reuses this ground, and a
+     * bell left behind would become a village there (and block the detection test's own).
+     */
     private static void cleanUp(GameTestHelper helper, Village village, List<Entity> entities) {
         villages(helper).remove(village.id());
         entities.forEach(Entity::discard);
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 1, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
     }
 }

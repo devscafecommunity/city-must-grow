@@ -27,7 +27,8 @@ class VillageDefenseTest {
 
     @Test
     void villagers_out_of_danger_go_on_with_their_lives() {
-        var orders = defense.step(situation(List.of(at(1, 20, 0), at(2, 0, 3)), List.of(GUARD),
+        var seesItFromAfar = at(2, 13, 0);
+        var orders = defense.step(situation(List.of(at(1, 20, 0), seesItFromAfar, at(3, 0, 3)), List.of(GUARD),
                 List.of(at(100, 25, 0)), 0));
 
         assertThat(orders.civilians()).extracting(CivilianOrder::civilian).containsExactly(id(1));
