@@ -4,16 +4,19 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
 import com.devscafe.citymustgrow.common.world.LandscapeClassifier;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import java.util.List;
@@ -21,11 +24,15 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 
 /**
  * {@code /citymustgrow debug ...}: operator tools to inspect the simulation.
@@ -39,6 +46,10 @@ public final class DebugCommand {
     /** Debug-founded villages start with a couple of settlers so growth can be observed. */
     private static final int STARTING_POPULATION = 2;
     private static final String PREFIX = "[City Must Grow] ";
+    private static final int MAX_LOT_SIZE = 32;
+    /** Debug commands act on the closest village within this many blocks of the source. */
+    private static final int NEAREST_VILLAGE_RANGE = 128;
+    private static final ResourceId DEBUG_BUILDING = ResourceId.of("citymustgrow", "debug");
 
     private final Supplier<Optional<ServerRuntime>> runtime;
     private final Supplier<WorldContent> content;
@@ -58,6 +69,11 @@ public final class DebugCommand {
                         .then(literal("villages").executes(ctx -> command.run(ctx, command::villages)))
                         .then(literal("content").executes(command::content))
                         .then(literal("scan").executes(ctx -> command.inDimension(ctx, command::scan)))
+                        .then(literal("plan")
+                                .then(argument("width", IntegerArgumentType.integer(1, MAX_LOT_SIZE))
+                                        .then(argument("depth", IntegerArgumentType.integer(1, MAX_LOT_SIZE))
+                                                .executes(ctx -> command.inDimension(ctx, command::plan)))))
+                        .then(literal("lots").executes(ctx -> command.inDimension(ctx, command::lots)))
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
                                         .executes(ctx -> command.inDimension(ctx, command::found))))));
@@ -132,6 +148,55 @@ public final class DebugCommand {
         village.updateHomes(SettlementScanner.homesAround(dimension.level(), pos));
         dimension.villages().save(village);
         return reply(context, "founded " + describe(village));
+    }
+
+    private int plan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
+        int width = IntegerArgumentType.getInteger(context, "width");
+        int depth = IntegerArgumentType.getInteger(context, "depth");
+        return withNearestVillage(context, dimension, village -> dimension.reserveLot(village, DEBUG_BUILDING, width, depth)
+                .map(lot -> {
+                    outline(dimension.level(), lot);
+                    return reply(context, "reserved lot %dx%d at %d %d %d in %s".formatted(lot.width(), lot.depth(),
+                            lot.origin().x(), lot.origin().y(), lot.origin().z(), village.name()));
+                })
+                .orElseGet(() -> fail(context, "no room for a %dx%d lot around %s".formatted(width, depth, village.name()))));
+    }
+
+    private int lots(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
+        return withNearestVillage(context, dimension, village -> {
+            var lots = village.plan().lots();
+            lots.forEach(lot -> outline(dimension.level(), lot));
+            var lines = lots.stream()
+                    .map(lot -> "%s %dx%d at %d %d %d".formatted(lot.building(), lot.width(), lot.depth(),
+                            lot.origin().x(), lot.origin().y(), lot.origin().z()))
+                    .collect(Collectors.joining("\n"));
+            reply(context, village.name() + ": " + (lots.isEmpty() ? "no lots planned" : "\n" + lines));
+            return lots.size();
+        });
+    }
+
+    private int withNearestVillage(CommandContext<CommandSourceStack> context, DimensionRuntime dimension,
+                                   ToIntFunction<Village> action) {
+        return dimension.nearestVillage(sourcePos(context), NEAREST_VILLAGE_RANGE)
+                .map(action::applyAsInt)
+                .orElseGet(() -> fail(context, "no village within " + NEAREST_VILLAGE_RANGE + " blocks"));
+    }
+
+    /** Shows the lot's border with particles, just above its levelled ground. */
+    private static void outline(ServerLevel level, Lot lot) {
+        double y = lot.origin().y() + 1.2;
+        IntStream.rangeClosed(lot.origin().x(), lot.maxX()).forEach(x -> {
+            spark(level, x, y, lot.origin().z());
+            spark(level, x, y, lot.maxZ());
+        });
+        IntStream.rangeClosed(lot.origin().z(), lot.maxZ()).forEach(z -> {
+            spark(level, lot.origin().x(), y, z);
+            spark(level, lot.maxX(), y, z);
+        });
+    }
+
+    private static void spark(ServerLevel level, int x, double y, int z) {
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x + 0.5, y, z + 0.5, 2, 0.1, 0.1, 0.1, 0.0);
     }
 
     private static BlockPos sourcePos(CommandContext<CommandSourceStack> context) {

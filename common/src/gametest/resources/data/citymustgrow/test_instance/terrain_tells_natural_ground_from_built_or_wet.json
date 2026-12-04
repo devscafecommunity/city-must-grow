@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:terrain_tells_natural_ground_from_built_or_wet",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:plan_area",
+  "max_ticks": 100
+}

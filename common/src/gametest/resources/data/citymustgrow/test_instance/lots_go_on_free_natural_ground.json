@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:lots_go_on_free_natural_ground",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:plan_area",
+  "max_ticks": 100
+}

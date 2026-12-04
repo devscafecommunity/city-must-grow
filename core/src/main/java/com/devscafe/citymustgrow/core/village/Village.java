@@ -17,6 +17,7 @@ public final class Village {
     private final Workforce workforce;
     private final Policies policies = new Policies();
     private final WorkLedger workLedger = new WorkLedger();
+    private final VillagePlan plan = new VillagePlan();
     private final SimRandom random;
     private Storehouse storehouse;
     private int population;
@@ -58,6 +59,7 @@ public final class Village {
         village.policies.restore(snapshot.jobModifiers(), snapshot.rulesLastFired());
         village.workLedger.restore(snapshot.workDelivered());
         village.storehouse = snapshot.storehouse().map(Storehouse::restore).orElse(null);
+        village.plan.restore(snapshot.lots());
         return village;
     }
 
@@ -95,6 +97,11 @@ public final class Village {
     /** Work physically delivered since the last simulated day. */
     public WorkLedger workLedger() {
         return workLedger;
+    }
+
+    /** Where the village's buildings go. */
+    public VillagePlan plan() {
+        return plan;
     }
 
     /** The village's warehouse chest in the world, once it has built one. */
@@ -150,7 +157,7 @@ public final class Village {
 
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
-                policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse().map(Storehouse::state),
+                policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse().map(Storehouse::state), plan.lots(),
                 random.state(), simulatedUntil);
     }
 
