@@ -361,6 +361,25 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 - [ ] **R3.21 (P2)** Clérigo morto ou ausente: a vila fica sem cura (modo básico) e o desempregado assume o posto livre. `debug` mostra a cobertura (clérigos vs. população).
 - [ ] **R3.22 (P2)** Testes: cenário determinístico de raid com baixas e cura, GameTest com cura durante alarme, propriedade de que o stock nunca fica negativo.
 
+### Guardas villager e super infantaria (adição à Fase 3)
+- [ ] **R3.23 (P1)** Decisão de plataforma: guardas comuns são villagers marcados (atores), os iron golems passam a super infantaria (elite, poucos e caros) e as caravanas usam o Wandering Trader (ver R5.14). Nenhuma entidade nova, nenhum disfarce.
+- [ ] **R3.24 (P1)** Spike (pré-requisito), em Java e na versão alvo: (a) render de espada, arco e besta na mão principal, (b) render do item de cabeça, (c) profissão sem posto de trabalho mantida por XP/nível, (d) dano aplicado diretamente sem atributo de ataque, (e) lista dos comportamentos do Brain a suprimir, (f) efeito do swing no modelo, (g) custo de tick com 100 guardas.
+- [ ] **R3.25 (P1)** Marcação e exclusões: dado persistente de "ator-guarda". Não conta como população, não reclama camas nem postos, não procria, não negoceia, não conta como mestre de ofício nos contratos (R1.23). Os hooks de outros mods ignoram-no por tag.
+- [ ] **R3.26 (P1)** Identidade visual vanilla: arquétipo pela profissão (arqueiro = flecheiro, soldado = armeiro de armas, pesado = armeiro), patente pelo distintivo de nível (pedra a diamante), nome visível "Guarda de <vila>". A profissão sem posto mantém-se por XP/nível.
+- [ ] **R3.27 (P1)** Equipamento real do stock: espada, arco, escudo e armadura vêm do `Stockpile` (ofícios, R1.32). Arma na mão principal visível, armadura nos slots (proteção real, invisível), item de cabeça como insígnia visível. Drops suprimidos. Desgaste opcional que consome stock.
+- [ ] **R3.28 (P1)** Combate sem atributo vanilla: o melee calcula o dano dos modificadores do item e aplica-o diretamente, com knockback manual, atraso curto de aviso, partículas de varrimento e som para compensar a falta de animação.
+- [ ] **R3.29 (P2)** À distância: seta vanilla lançada com o arco do guarda (força e encantamentos do item), pickup desativado, munição do stock ou configurável, som de arco.
+- [ ] **R3.30 (P2)** Escudo lógico: redução de dano frontal com som de bloqueio. A mão secundária provavelmente não renderiza (confirmar no spike).
+- [ ] **R3.31 (P1)** Brain de guarda: atividades próprias (patrulha, escolta, formação, alarme) comandadas pelas ordens da Utility AI. Suprimir pânico, sono (ou ronda noturna), reprodução, procura de emprego e trocas. Testes de cenário.
+- [ ] **R3.32 (P2)** Trabalhadores com a ferramenta visível na mão (machado, enxada, picareta), extensão barata da Fase 1.
+- [ ] **R3.33 (P2)** Golem como super infantaria: poucos, caros, ligados ao nível da vila, com atributos por nível e limite por população. A Utility AI diferencia a linha comum (villagers) da elite (golems).
+
+Hipóteses a avaliar no spike (sem veredito):
+- [ ] **H3.1** Partículas como animação de ataque: varrimento, crítico ou nuvem por tipo de arma, e um aviso de golpe junto à mão. Sempre com som, porque o jogador pode reduzir as partículas nas opções. Orçamento de partículas por tick.
+- [ ] **H3.2** Escudo flutuante: `ItemDisplay` efémero à frente do guarda, só em postura de defesa, sem caixa de colisão e nunca guardado no mundo (descartado ao descarregar e ao parar o servidor). Atualizar só quando o guarda muda de direção, e medir os pacotes.
+- [ ] **H3.3** Villager "coringa" (ator em branco): villager sem profissão, com marca de ator e persona por data pack (nome e cor, item na mão, item de cabeça, escala, partículas, efeitos, tipo de bioma como identidade da vila). Reutilizável para guardas, construtores, colonos, escoltas e emissários. A avaliar: sem profissão não há distintivo de nível, por isso a patente passa para nome, escala e insígnia.
+- [ ] **H3.4** Otimização do Brain "por fora": LOD de sensores, decisões no core fora da thread e Brain enxuto para atores. Medir a base primeiro. Pode exigir um mixin pequeno no fornecedor do Brain, a rever no spike.
+
 ---
 
 ## Fase 4: Comércio com o jogador
