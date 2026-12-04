@@ -17,6 +17,7 @@ public record VillageSnapshot(
         NavigableMap<ResourceId, Integer> workforce,
         NavigableMap<ResourceId, Policies.JobModifier> jobModifiers,
         NavigableMap<ResourceId, Long> rulesLastFired,
+        NavigableMap<ResourceId, Long> workDelivered,
         long randomState,
         long simulatedUntil) {
 }

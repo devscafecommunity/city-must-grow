@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
 import com.devscafe.citymustgrow.core.app.SimulationService;
@@ -23,14 +24,16 @@ public final class DimensionRuntime {
     private final VillageFounder founder;
     private final SimulationService simulation;
     private final SettlementDetector detector;
+    private final PhysicalWork physicalWork;
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
-                             SimulationService simulation, SettlementDetector detector) {
+                             SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
         this.simulation = simulation;
         this.detector = detector;
+        this.physicalWork = physicalWork;
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer) {
@@ -41,7 +44,8 @@ public final class DimensionRuntime {
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator),
-                new SettlementDetector(villages, clock, namer, seed, dimensionSalt));
+                new SettlementDetector(villages, clock, namer, seed, dimensionSalt),
+                new PhysicalWork(level, villages));
     }
 
     public ServerLevel level() {
@@ -54,6 +58,10 @@ public final class DimensionRuntime {
 
     public VillageFounder founder() {
         return founder;
+    }
+
+    public PhysicalWork physicalWork() {
+        return physicalWork;
     }
 
     void advanceNextVillage() {

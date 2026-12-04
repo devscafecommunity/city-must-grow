@@ -39,6 +39,11 @@ fabricApi {
 
 apply plugin: 'cmg-gametest'
 
+// Every GameTest run starts from a fresh world, so leftovers can never influence results.
+tasks.named('runGameTest') {
+    doFirst { delete(layout.buildDirectory.dir('run/gameTest/world')) }
+}
+
 loom {
     runs {
         server {

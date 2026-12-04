@@ -88,7 +88,8 @@ public final class DebugCommand {
     private int summary(CommandContext<CommandSourceStack> context, ServerRuntime server) {
         var tick = server.lastTick();
         var perDimension = server.dimensions().stream()
-                .map(dimension -> dimension.level().dimension().identifier() + "=" + dimension.villages().all().size())
+                .map(dimension -> dimension.level().dimension().identifier() + "=" + dimension.villages().all().size()
+                        + " (" + dimension.physicalWork().activeWorkers() + " working)")
                 .collect(Collectors.joining(", "));
         return reply(context, "villages: %s | last tick: jobs=%d pending=%d time=%dus".formatted(
                 perDimension, tick.jobsRun(), tick.jobsPending(), tick.elapsedNanos() / 1_000));

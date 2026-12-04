@@ -29,7 +29,9 @@ public final class CityMustGrowGameTests {
             new Entry("villages_survive_disk_round_trip", PersistenceGameTests::villagesSurviveDiskRoundTrip),
             new Entry("bell_with_beds_becomes_named_village", DetectionGameTests::bellWithBedsBecomesNamedVillage),
             new Entry("villages_are_stored_per_dimension", DetectionGameTests::villagesAreStoredPerDimension),
-            new Entry("shipped_content_is_loaded", RuntimeGameTests::shippedContentIsLoaded));
+            new Entry("shipped_content_is_loaded", RuntimeGameTests::shippedContentIsLoaded),
+            new Entry("woodcutter_fells_natural_trees_but_never_player_builds",
+                    WorkGameTests::woodcutterFellsNaturalTreesButNeverPlayerBuilds));
 
     private CityMustGrowGameTests() {
     }

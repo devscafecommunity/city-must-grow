@@ -19,7 +19,9 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       produção por trabalhador, dieta com valores de comida vanilla, crescimento limitado por camas
 - [x] Motor de regras `when/do` interno a ajustar prioridades (ex.: pouca comida → mais fazendeiros)
 - [x] Economia e regras carregadas de data packs (`data/<ns>/citymustgrow/...`), com `/reload`
-- [ ] Trabalho físico: villagers carregados cortam árvores, colhem e depositam num armazém real
+- [x] Trabalho físico (lenhadores): villagers desempregados de vilas carregadas cortam árvores
+      naturais, replantam e entregam a madeira; a produção abstrata só completa o que faltar
+- [ ] Trabalho físico de fazendeiros e mineiros; armazém real (baú) espelhado no `Stockpile`
 
 ## Fase 2 — Construção
 Plano de lotes, construtor, 3–4 templates vanilla (casa, farm, armazém, poço). Planeador

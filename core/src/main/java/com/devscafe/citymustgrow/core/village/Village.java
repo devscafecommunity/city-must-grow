@@ -15,6 +15,7 @@ public final class Village {
     private final Stockpile stockpile;
     private final Workforce workforce;
     private final Policies policies = new Policies();
+    private final WorkLedger workLedger = new WorkLedger();
     private final SimRandom random;
     private int population;
     private int homes;
@@ -53,6 +54,7 @@ public final class Village {
                 SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.homes(),
                 snapshot.simulatedUntil());
         village.policies.restore(snapshot.jobModifiers(), snapshot.rulesLastFired());
+        village.workLedger.restore(snapshot.workDelivered());
         return village;
     }
 
@@ -85,6 +87,11 @@ public final class Village {
     /** Decisions taken by the village's rules (job priorities, rule cooldowns). */
     public Policies policies() {
         return policies;
+    }
+
+    /** Work physically delivered since the last simulated day. */
+    public WorkLedger workLedger() {
+        return workLedger;
     }
 
     public Workforce workforce() {
@@ -122,7 +129,7 @@ public final class Village {
 
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
-                policies.jobModifiers(), policies.lastFired(), random.state(), simulatedUntil);
+                policies.jobModifiers(), policies.lastFired(), workLedger.entries(), random.state(), simulatedUntil);
     }
 
     private static void requireNonNegative(int amount) {
