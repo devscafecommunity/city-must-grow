@@ -44,8 +44,11 @@ class PriceFilesTest {
     void rejects_prices_that_are_not_positive() {
         var result = PriceFiles.FILE.parse(JsonOps.INSTANCE, GsonHelper.parse("""
                 {"prices": {"minecraft:iron_ingot": {"base": 0}}}"""));
+        var tooDear = PriceFiles.FILE.parse(JsonOps.INSTANCE, GsonHelper.parse("""
+                {"prices": {"minecraft:iron_ingot": {"base": 5000}}}"""));
 
         assertThat(result.isError()).isTrue();
+        assertThat(tooDear.isError()).isTrue();
     }
 
     @Test

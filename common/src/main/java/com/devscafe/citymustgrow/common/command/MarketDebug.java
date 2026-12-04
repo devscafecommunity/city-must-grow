@@ -52,8 +52,9 @@ public final class MarketDebug {
         var trader = context.getSource().getPlayer() == null ? NOBODY : new TraderId(context.getSource().getPlayer().getUUID());
         var lines = service.market().prices().goods().stream()
                 .flatMap(good -> service.quote(village, trader, good.item(), 64).stream())
-                .map(quote -> "%s stock=%d price=%s sell64=%d buy64=%d".formatted(quote.item(), quote.stock(),
-                        String.format(Locale.ROOT, "%.3f", quote.unitPrice()), quote.sellValue(), quote.buyCost()))
+                .map(quote -> "%s stock=%d price=%s sell%d=%d buy%d=%d".formatted(quote.item(), quote.stock(),
+                        String.format(Locale.ROOT, "%.3f", quote.unitPrice()), quote.lot(), quote.sellValue(),
+                        quote.buyLot(), quote.buyCost()))
                 .toList();
         reply(context, "%s treasury=%d emeralds, %d goods:\n%s".formatted(village.name(),
                 village.stockpile().amount(Market.CURRENCY), lines.size(), String.join("\n", lines)));

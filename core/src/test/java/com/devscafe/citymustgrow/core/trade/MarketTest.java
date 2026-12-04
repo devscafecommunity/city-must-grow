@@ -141,4 +141,33 @@ class MarketTest {
 
         assertThat(paidInLots).isGreaterThanOrEqualTo(market.purchaseCost(any, total, total, bonus));
     }
+
+    @Property
+    void the_most_extreme_valid_prices_never_overflow(@ForAll @DoubleRange(min = 1, max = PriceCurve.MAX_BASE_PRICE) double base,
+                                                      @ForAll @LongRange(min = 1, max = PriceCurve.MAX_TARGET) long target,
+                                                      @ForAll @LongRange(max = 1_000_000_000_000_000L) long stock,
+                                                      @ForAll @LongRange(min = 1, max = 1_000_000) long quantity) {
+        var any = new PriceCurve(base, target);
+
+        long sale = market.saleValue(any, stock, quantity, MAX_BONUS);
+        long cost = market.purchaseCost(any, stock + quantity, quantity, MAX_BONUS);
+
+        assertThat(sale).isNotNegative().isLessThanOrEqualTo(cost);
+    }
+
+    @Test
+    void the_dearest_good_in_the_largest_lot_still_fits_in_a_long() {
+        var dearest = new PriceCurve(PriceCurve.MAX_BASE_PRICE, PriceCurve.MAX_TARGET);
+
+        assertThat(market.saleValue(dearest, 0, 1_000_000, MAX_BONUS)).isPositive();
+        assertThat(market.purchaseCost(dearest, 1_000_000, 1_000_000, -MAX_BONUS)).isPositive();
+    }
+
+    @Test
+    void a_huge_village_still_gets_a_bounded_curve() {
+        var good = new TradeGood(IRON, 0.25, PriceCurve.MAX_TARGET, PriceCurve.MAX_TARGET);
+
+        assertThat(good.curve(Integer.MAX_VALUE).target()).isEqualTo(PriceCurve.MAX_TARGET);
+        assertThatThrownBy(() -> new TradeGood(IRON, 0.25, 0, PriceCurve.MAX_TARGET + 1)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

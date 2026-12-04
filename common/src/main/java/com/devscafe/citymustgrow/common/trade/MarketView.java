@@ -61,7 +61,7 @@ final class MarketView {
         lore.add("Village stock: " + quote.stock());
         lore.add("Price now: " + String.format(Locale.ROOT, "%.3f", quote.unitPrice()) + " emeralds each");
         lore.add("Sell " + quote.lot() + ": get " + quote.sellValue() + " emeralds");
-        lore.add(quote.buyCost() > 0 ? "Buy " + quote.lot() + ": pay " + quote.buyCost() + " emeralds" : "None to spare for sale");
+        lore.add(quote.buyLot() > 0 ? "Buy " + quote.buyLot() + ": pay " + quote.buyCost() + " emeralds" : "None to spare for sale");
         var stack = new ItemStack(line.item());
         stack.set(DataComponents.LORE, lore(lore));
         return stack;

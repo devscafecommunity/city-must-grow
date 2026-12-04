@@ -13,17 +13,20 @@ package com.devscafe.citymustgrow.core.trade;
 public record PriceCurve(double basePrice, long target) {
 
     public static final long MICROS_PER_EMERALD = 1_000_000L;
+    /** Bounds that keep every value inside a {@code long}: at most 1000 emeralds a unit, 10 million units wanted. */
+    public static final double MAX_BASE_PRICE = 1_000;
+    public static final long MAX_TARGET = 10_000_000L;
 
     public PriceCurve {
         requireBasePrice(basePrice);
-        if (target < 1) {
-            throw new IllegalArgumentException("target stock must be >= 1: " + target);
+        if (target < 1 || target > MAX_TARGET) {
+            throw new IllegalArgumentException("target stock must be within 1.." + MAX_TARGET + ": " + target);
         }
     }
 
     static double requireBasePrice(double basePrice) {
-        if (!(basePrice > 0) || !Double.isFinite(basePrice)) {
-            throw new IllegalArgumentException("base price must be a positive number: " + basePrice);
+        if (!(basePrice > 0) || basePrice > MAX_BASE_PRICE) {
+            throw new IllegalArgumentException("base price must be within 0.." + MAX_BASE_PRICE + ": " + basePrice);
         }
         return basePrice;
     }

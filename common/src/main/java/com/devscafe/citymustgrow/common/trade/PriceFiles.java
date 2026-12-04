@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.trade;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.trade.Market;
+import com.devscafe.citymustgrow.core.trade.PriceCurve;
 import com.devscafe.citymustgrow.core.trade.PriceList;
 import com.devscafe.citymustgrow.core.trade.TradeGood;
 import com.mojang.serialization.Codec;
@@ -17,7 +18,6 @@ import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
-import net.minecraft.util.ExtraCodecs;
 
 /**
  * Market prices from data packs: {@code data/<ns>/citymustgrow/price/*.json}, read like the rest of
@@ -37,14 +37,15 @@ public final class PriceFiles {
     public record PriceFile(Map<ResourceId, PriceSpec> prices) {
     }
 
-    private static final Codec<Double> POSITIVE_PRICE = Codec.DOUBLE.validate(price -> price > 0 && Double.isFinite(price)
+    private static final Codec<Double> POSITIVE_PRICE = Codec.DOUBLE.validate(price -> price > 0 && price <= PriceCurve.MAX_BASE_PRICE
             ? DataResult.success(price)
-            : DataResult.error(() -> "price must be a positive number: " + price));
+            : DataResult.error(() -> "price must be within 0.." + PriceCurve.MAX_BASE_PRICE + ": " + price));
+    private static final Codec<Integer> TARGET = Codec.intRange(0, (int) PriceCurve.MAX_TARGET);
 
     public static final Codec<PriceSpec> PRICE = RecordCodecBuilder.create(instance -> instance.group(
             POSITIVE_PRICE.fieldOf("base").forGetter(PriceSpec::base),
-            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("target", DEFAULT_TARGET).forGetter(PriceSpec::target),
-            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("per_villager", 0).forGetter(PriceSpec::perVillager)
+            TARGET.optionalFieldOf("target", DEFAULT_TARGET).forGetter(PriceSpec::target),
+            TARGET.optionalFieldOf("per_villager", 0).forGetter(PriceSpec::perVillager)
     ).apply(instance, PriceSpec::new));
 
     public static final Codec<PriceFile> FILE = RecordCodecBuilder.create(instance -> instance.group(

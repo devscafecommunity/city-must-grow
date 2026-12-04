@@ -64,10 +64,10 @@ public final class MarketService {
     public Optional<Quote> quote(Village village, TraderId trader, ResourceId item, long lot) {
         return terms(village, trader, item).map(terms -> {
             long stock = village.stockpile().amount(item);
-            long spare = Math.max(0, stock - terms.market().reserve(terms.curve()));
+            long buyLot = Math.min(lot, Math.max(0, stock - terms.market().reserve(terms.curve())));
             return new Quote(item, lot, stock, terms.curve().unitPrice(stock),
                     terms.market().saleValue(terms.curve(), stock, lot, terms.bonus()),
-                    terms.market().purchaseCost(terms.curve(), stock, Math.min(lot, spare), terms.bonus()),
+                    buyLot, terms.market().purchaseCost(terms.curve(), stock, buyLot, terms.bonus()),
                     treasury(village), terms.bonus());
         });
     }

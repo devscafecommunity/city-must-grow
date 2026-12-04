@@ -37,6 +37,8 @@ class PriceCurveTest {
         assertThatThrownBy(() -> new PriceCurve(0, 10)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PriceCurve(Double.NaN, 10)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PriceCurve(1, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PriceCurve(PriceCurve.MAX_BASE_PRICE + 1, 10)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PriceCurve(1, PriceCurve.MAX_TARGET + 1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> iron.cumulativeMicros(-1)).isInstanceOf(IllegalArgumentException.class);
     }
 

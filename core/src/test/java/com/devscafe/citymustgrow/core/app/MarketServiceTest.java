@@ -146,7 +146,10 @@ class MarketServiceTest {
         assertThat(quote.stock()).isEqualTo(400);
         assertThat(quote.unitPrice()).isEqualTo(0.25);
         assertThat(quote.sellValue()).isEqualTo(13);
+        assertThat(quote.buyLot()).isEqualTo(64);
         assertThat(quote.buyCost()).isEqualTo(market.purchaseCost(new PriceCurve(0.25, 400), 400, 64, 0));
+        village.stockpile().withdrawUpTo(IRON, 360); // 40 left, 100 is the reserve
+        assertThat(service.quote(village, ALEX, IRON, 64).orElseThrow().buyLot()).isZero();
         assertThat(quote.treasury()).isZero();
     }
 }

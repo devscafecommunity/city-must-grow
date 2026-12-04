@@ -12,14 +12,14 @@ public record TradeGood(ResourceId item, double basePrice, long target, long tar
 
     public TradeGood {
         Objects.requireNonNull(item, "item");
-        if (target < 0 || targetPerVillager < 0) {
-            throw new IllegalArgumentException("targets must be >= 0 for " + item);
+        if (target < 0 || targetPerVillager < 0 || target > PriceCurve.MAX_TARGET || targetPerVillager > PriceCurve.MAX_TARGET) {
+            throw new IllegalArgumentException("targets must be within 0.." + PriceCurve.MAX_TARGET + " for " + item);
         }
         PriceCurve.requireBasePrice(basePrice);
     }
 
     /** The price curve for a village of this size. */
     public PriceCurve curve(int population) {
-        return new PriceCurve(basePrice, Math.max(1, target + targetPerVillager * population));
+        return new PriceCurve(basePrice, Math.clamp(target + targetPerVillager * population, 1, PriceCurve.MAX_TARGET));
     }
 }

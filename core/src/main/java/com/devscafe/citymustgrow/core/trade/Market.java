@@ -37,7 +37,7 @@ public final class Market {
     /** Emeralds the village pays for {@code quantity} units added to {@code stock}. */
     public long saleValue(PriceCurve curve, long stock, long quantity, int bonusBasisPoints) {
         long factor = MarketTerms.WHOLE - terms.spreadBasisPoints() + terms.clampBonus(bonusBasisPoints);
-        return Math.floorDiv(Math.multiplyExact(curve.valueMicros(stock, stock + quantity), factor), SCALE);
+        return scaleDown(curve.valueMicros(stock, stock + quantity), factor);
     }
 
     /** Emeralds the village charges for {@code quantity} units taken from {@code stock}. */
@@ -46,7 +46,7 @@ public final class Market {
             return 0;
         }
         long factor = MarketTerms.WHOLE + terms.spreadBasisPoints() - terms.clampBonus(bonusBasisPoints);
-        return Math.max(1, Math.ceilDiv(Math.multiplyExact(curve.valueMicros(stock - quantity, stock), factor), SCALE));
+        return Math.max(1, scaleUp(curve.valueMicros(stock - quantity, stock), factor));
     }
 
     /** Stock the village keeps for itself and never sells. */
@@ -63,6 +63,19 @@ public final class Market {
     public long buyable(PriceCurve curve, long stock, long wanted, long budget, int bonusBasisPoints) {
         long spare = Math.max(0, stock - reserve(curve));
         return largest(Math.min(wanted, spare), quantity -> purchaseCost(curve, stock, quantity, bonusBasisPoints) <= budget);
+    }
+
+    /**
+     * {@code floor(micros × factor / SCALE)} without overflow: the whole emeralds and the remainder
+     * are scaled apart, which is exact because {@code factor} is below {@code SCALE}.
+     */
+    private static long scaleDown(long micros, long factor) {
+        return Math.floorDiv(micros, SCALE) * factor + Math.floorDiv(Math.floorMod(micros, SCALE) * factor, SCALE);
+    }
+
+    /** {@code ceil(micros × factor / SCALE)} without overflow. */
+    private static long scaleUp(long micros, long factor) {
+        return Math.floorDiv(micros, SCALE) * factor + Math.ceilDiv(Math.floorMod(micros, SCALE) * factor, SCALE);
     }
 
     /** Largest {@code q} in {@code [0, max]} that {@code fits}, for predicates that only turn false as q grows. */

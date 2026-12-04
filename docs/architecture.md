@@ -289,3 +289,38 @@ corpo), os clientes vanilla conhecem-nos e não é preciso mexer no Brain dos vi
 atacam). O mod só escolhe o alvo e o sítio; os golems de jogadores nunca são recrutados.
 Debug: `/citymustgrow debug threats` (ameaças, alarme, esquadrão e ordens da vila mais próxima)
 e `debug alarm`.
+## Comércio com o jogador (`core.trade`)
+
+- **Núcleo puro** (`core.trade`, regra própria no `ArchitectureTest`: só vê `kernel` e `village`; só
+  `app` o usa). `PriceCurve` dá o preço unitário `p(s) = 2·base·T/(T+s)`: o dobro do preço base
+  sem stock, o preço base na meta `T = target + per_villager × população`, a cair para zero com o
+  excesso. O valor de um lote é o integral de `p` sobre o stock que move, a partir de uma única
+  função cumulativa arredondada a micro-esmeraldas (`StrictMath.log1p`): os valores somam-se
+  exatamente, por isso partir uma venda em lotes nunca rende mais do que vendê-la de uma vez.
+- **`Market`** converte em esmeraldas inteiras: vendas arredondadas para baixo, compras para cima
+  (mínimo 1), com spread de 10% de cada lado (`MarketTerms`). O bónus de reputação (até 3%) é
+  sempre menor do que o spread, por isso comprar e revender nunca dá lucro. Limites por pesquisa
+  binária: tesouraria (a vila não paga o que não tem), reserva (25% da meta nunca se vende) e a
+  bolsa do comprador.
+- **Reputação** (`Standing`): esmeraldas de troca justa; o que se ganha num dia só conta a partir
+  do dia seguinte (todos os lotes de um dia veem o mesmo bónus). Porta `TradeLedger`, adaptador
+  `MarketSavedData` (`data/citymustgrow_market.dat` por dimensão, formato 1) com reputação por
+  jogador e vila e as últimas 16 trocas. O `VillagesSavedData` não mudou.
+- **Caso de uso** `MarketService` (`core.app`): o mercado é o `Stockpile`; as esmeraldas da vila
+  são a tesouraria. Antes de cada troca assenta o baú do armazém (`StorehouseKeeper.settle`: o que
+  se tirou conta já) e depois volta a assentá-lo (nunca mostra o que já se vendeu); com o baú
+  aberto ou descarregado não há troca. Só mexe no stock; o adaptador move os itens do jogador nas
+  quantidades exatas do `Deal`.
+- **UI** (`common.trade`): `MarketMenu` é um `ChestMenu` 9x6 vanilla aberto pelo servidor, sem
+  nada no cliente. Escolhido em vez de um baú físico porque o contentor de display não existe no
+  mundo (sem funis, quebras nem drops) e porque `clicked` nunca corre a lógica vanilla de slots:
+  nenhum tipo de clique move uma pilha e o cursor fica sempre vazio; o vanilla reenvia ao cliente
+  o que ele previu mal. Cliques em bens são ordens (tabela `Click → Order`): esquerdo vende uma
+  pilha, shift-esquerdo vende tudo, direito compra uma pilha, shift-direito compra 10 pilhas
+  (limitado ao espaço livre). Só pilhas simples (sem componentes) contam, como no armazém.
+- **Entrada**: agachar + usar um villager adulto a ≤ 64 blocos do centro de uma vila
+  (Fabric `UseEntityCallback`, NeoForge `PlayerInteractEvent.EntityInteract`, ambos para
+  `CityMustGrow.onEntityUse`; sem mixins); o uso normal mantém o comércio vanilla. Debug:
+  `/citymustgrow debug prices|trades|market` (`MarketDebug`, registado à parte; o Brigadier junta-o
+  à árvore `debug`).
+

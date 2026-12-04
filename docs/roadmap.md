@@ -66,7 +66,23 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [ ] Guardas a dormir/rondas noturnas e reforço em vilas vizinhas (Fase 5)
 
 ## Fase 4 — Comércio com o jogador
-Mercado, preços dinâmicos, troca em grandes quantidades, reputação.
+- [x] Mercado da vila num ecrã de baú vanilla (9x6) aberto pelo servidor: agachar + usar um villager
+      adulto da vila (`debug market` para operadores); clicar vende/compra uma pilha, shift vende
+      tudo / compra 10 pilhas; nenhum clique mexe em itens (anti-dupe testado com pacotes reais)
+- [x] Economia real: o que o jogador vende entra no `Stockpile`, o que compra sai; as esmeraldas da
+      vila são a tesouraria (a vila não paga o que não tem e guarda uma reserva de 25% da meta)
+- [x] Preço marginal por oferta e procura (`p(s) = 2·base·T/(T+s)`, meta `T` cresce com a população),
+      integral exata em micro-esmeraldas: partir um lote nunca rende mais, comprar e revender nunca
+      dá lucro (testes de propriedade); spread de 10% de cada lado
+- [x] Reputação por jogador e por vila (SavedData `citymustgrow_market`): trocas justas dão até 3% de
+      bónus, só a partir do dia seguinte; histórico das últimas 16 trocas (`debug trades`)
+- [x] Preços base por data pack (`citymustgrow/price/*.json`, com `/reload`; `debug prices`)
+- [ ] Receitas próprias da vila (ex.: mineiros encontram esmeraldas) para a tesouraria não depender
+      só do que os jogadores compram
+- [ ] Tirar do baú do armazém sem pagar conta como roubo (baixa a reputação); hoje permite revender
+      à vila o que se lhe tirou
+- [ ] Procura dos edifícios (obra em curso, plantas por construir) e dias de consumo na meta de stock
+- [ ] Bloco/posto de mercado construído pela vila e villager mercador dedicado
 
 ## Fase 5 — Rede de vilas
 Estradas, caravanas, relações entre vilas. Pathfinding próprio se necessário.
