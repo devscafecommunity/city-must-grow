@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.village;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import java.util.List;
 import java.util.NavigableMap;
 import java.util.Optional;
 
@@ -20,6 +21,7 @@ public record VillageSnapshot(
         NavigableMap<ResourceId, Long> rulesLastFired,
         NavigableMap<ResourceId, Long> workDelivered,
         Optional<Storehouse.State> storehouse,
+        List<Lot> lots,
         long randomState,
         long simulatedUntil) {
 }

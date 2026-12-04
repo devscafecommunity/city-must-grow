@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Policies;
 import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Storehouse;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
@@ -13,10 +14,12 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.core.UUIDUtil;
 
 /** Vanilla {@link Codec}s for the core's value types: the bridge between domain and NBT. */
@@ -64,6 +67,13 @@ public final class VillageCodecs {
             LONG_BY_ID.optionalFieldOf("shown", sorted(Map.of())).forGetter(Storehouse.State::shown)
     ).apply(instance, Storehouse.State::new));
 
+    public static final Codec<Lot> LOT = RecordCodecBuilder.create(instance -> instance.group(
+            RESOURCE_ID.fieldOf("building").forGetter(Lot::building),
+            POSITION.fieldOf("origin").forGetter(Lot::origin),
+            ExtraCodecs.POSITIVE_INT.fieldOf("width").forGetter(Lot::width),
+            ExtraCodecs.POSITIVE_INT.fieldOf("depth").forGetter(Lot::depth)
+    ).apply(instance, Lot::new));
+
     public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
@@ -78,6 +88,7 @@ public final class VillageCodecs {
             LONG_BY_ID.optionalFieldOf("work_delivered", sorted(Map.of()))
                     .forGetter(VillageSnapshot::workDelivered),
             STOREHOUSE.optionalFieldOf("storehouse").forGetter(VillageSnapshot::storehouse),
+            LOT.listOf().optionalFieldOf("lots", List.of()).forGetter(VillageSnapshot::lots),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));

@@ -29,8 +29,11 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       abrir buracos, sem rebaixar o chão e sem minar debaixo de construções
 
 ## Fase 2 — Construção
-Plano de lotes, construtor, 3–4 templates vanilla (casa, farm, armazém, poço). Planeador
-assíncrono.
+- [x] Plano de lotes: a vila reserva terreno plano, seco e natural à volta da praça, deixando
+      caminhos entre lotes (`/citymustgrow debug plan <w> <d>`, `debug lots`)
+- [ ] Construtor: um villager ergue um edifício num lote, bloco a bloco, com materiais do stock
+- [ ] 3–4 templates vanilla por bioma (casa, farm, armazém, poço) e decisão do que construir
+- [ ] Planeador assíncrono (fora da thread do servidor) quando o custo o justificar
 
 ## Fase 3 — Defesa
 Alerta por vizinhança, guardas, esquadrões, protocolo de raid. Utility AI.

@@ -32,7 +32,7 @@ ser um único jar por loader. As únicas dependências em runtime são os própr
 
 ```
 core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta)
-core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, VillageSnapshot
+core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, VillagePlan/Lot, VillageSnapshot
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
               RuleSystem → WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
 core.port     Portas: VillageRepository, GameClock, StorehouseWorld (fakes + contract tests em testFixtures)
@@ -42,11 +42,12 @@ core.naming   VillageNamer (vocabulários por paisagem, determinístico)
 core.work     Trabalho físico como máquinas de estados puras: GatheringTask (genérica) sobre uma
               WorkSource (TreeFelling/Forest, CropHarvesting/Fields, Quarrying/Rock) e WorkerBody;
               WorkerAssignment (quem faz o quê). Testado com um mundo falso em memória
+core.planning Planeamento urbano puro: LotPlanner sobre a porta Terrain
 core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector, VillageDeliveries,
-              StorehouseKeeper
+              StorehouseKeeper, LotPlanning
 ```
 
-Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work) ← app` (verificado por ArchUnit). Aleatoriedade só via
+Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work, planning) ← app` (verificado por ArchUnit). Aleatoriedade só via
 `SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
 `currentTimeMillis` e `java.time` são proibidos no core.
 
@@ -57,6 +58,7 @@ common.persistence  VillagesSavedData (SavedData + VillageRepository), VillageCo
 common.server       ServerRuntime + DimensionRuntime (um por dimensão), SimulationSettings
 common.world        SettlementScanner (POIs vanilla), LandscapeClassifier (tags de bioma)
 common.storehouse   LevelStorehouse (StorehouseWorld: baús vanilla)
+common.planning     LevelTerrain (Terrain: heightmap + tags de chão natural)
 common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields), LevelRock (Rock),
                     VillagerBody (WorkerBody), WorldScan
 common.command      /citymustgrow debug
@@ -137,6 +139,23 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
   mostrava saiu da vila (foi largado no mundo), sem duplicação. A sincronização antes de simular
   evita que um jogador tire pão que a vila já comeu nesse dia.
 - Persistido no SavedData, formato 6 (posição + último conteúdo mostrado).
+
+## Plano de lotes
+
+`LotPlanner` (core, puro) escolhe onde vai o próximo edifício:
+
+- Candidatos em anéis à volta do centro, de dentro para fora (a vila cresce compacta à volta da
+  praça). Dentro do anel ganha o lote que exige menos terra movida, depois o mais perto, depois
+  x, z: determinístico.
+- Válido se: fora da praça (raio 5), a 2 blocos (um caminho) de qualquer outro lote, só chão
+  natural (`LevelTerrain`: terra, areia, pedra, terracota, neve, gelo, gravilha; nada de água,
+  lava, troncos, tábuas, caminhos ou construções) e com desnível ≤ 2. O lote é nivelado na
+  altura mediana.
+- Cada coluna do terreno é lida no máximo uma vez por planeamento; chunks descarregados contam
+  como bloqueados.
+- Os lotes ficam no `VillagePlan` da vila (SavedData formato 7). Debug: `/citymustgrow debug plan
+  <largura> <profundidade>` reserva e desenha o contorno com partículas; `debug lots` lista e
+  desenha os lotes da vila mais próxima.
 
 ## Camadas de execução
 

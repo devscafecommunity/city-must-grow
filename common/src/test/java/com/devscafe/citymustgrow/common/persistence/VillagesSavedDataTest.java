@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.port.VillageRepositoryContract;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -38,6 +39,7 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         village.policies().recordFired(ResourceId.parse("citymustgrow:famine"), 3);
         village.workLedger().recordDelivery(ResourceId.parse("citymustgrow:woodcutter"), 11);
         village.stockpile().deposit(ResourceId.parse("bread"), 4);
+        village.plan().add(new Lot(ResourceId.parse("citymustgrow:house"), new Position(8, 64, -3), 5, 7));
         village.establishStorehouse(new Position(3, 70, -2))
                 .reconcile(village.stockpile(), Map.of(), 27, item -> 64);
         village.random().nextLong();
