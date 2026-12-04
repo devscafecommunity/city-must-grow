@@ -225,3 +225,26 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
 - Registos públicos em `api`: papéis, tipos de edifício, regras de preço, produtores.
 - Edifícios, tabelas económicas e regras de crescimento em JSON de data pack.
 - Eventos próprios canceláveis/modificáveis em `api`, alimentados por cada loader.
+
+## Crescimento (o que construir)
+
+- **Core**: `BuildingType` (id, prioridade, condição na linguagem de regras, templates por
+  `Landscape` + `default`). `VillageGrowth.needs` filtra os tipos cuja condição se verifica e
+  ordena-os por prioridade; `VillageGrowth.grow` tenta-os por ordem (uma obra de cada vez) até um
+  arrancar: uma necessidade sem dinheiro ou sem espaço não bloqueia a seguinte. O template é
+  escolhido de forma determinística pela vila e pelo número de lotes (as ruas não ficam iguais).
+- `GrowthCouncil`: no máximo uma decisão por dia por vila, nunca no dia em que a vila é vista, e
+  uma vila por verificação (`nextToMeet`), para não somar várias decisões no mesmo tick.
+- Métrica nova `buildings.<id>`: lotes do plano com esse tipo de edifício (o lote guarda o tipo,
+  não o template).
+- **Adaptador** `LevelGrowth` (job de `DimensionRuntime`, a cada 1200 ticks): para vilas com o
+  centro ativo, reconta as camas pelos POIs de casa (`SettlementScanner.homesAround`: as vilas de
+  comando não têm sino e as casas novas registam POIs um tick depois) e, se o conselho reunir,
+  decide. O `Starter` carrega o template (`TemplateBlueprints`, `NO_TEMPLATE` se faltar) e chama
+  `ConstructionService.start(village, tipo, planta, LevelTerrain)`. Decisões a `info` (arranque) e
+  `debug` (recusas).
+- Camadas: `building` pode depender de `rules` (condições dos tipos de edifício).
+- **Custo medido** (`debug grow` imprime o tempo): 2–8 ms por decisão em terreno natural,
+  dominado pela leitura do terreno; o `LotPlanner` puro custa < 0,5 ms (lê cada coluna uma vez para
+  arrays e guarda os anéis de candidatos). Fica na thread do servidor; ver roadmap.
+

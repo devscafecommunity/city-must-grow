@@ -76,3 +76,33 @@ O custo de uma planta é a soma dos custos dos seus blocos sólidos, arredondada
 material. `#tag` aceita qualquer item da tag. Itens sem entrada são grátis. Ficheiros com id
 maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow:vanilla`
 (madeiras, pedra, tochas).
+
+## Edifícios — `citymustgrow/building/`
+
+```json
+// data/citymustgrow/citymustgrow/building/house.json  ->  citymustgrow:house
+{
+  "priority": 10,
+  "when": "free_homes < 2",
+  "templates": {
+    "desert": ["minecraft:village/desert/houses/desert_small_house_1"],
+    "plains": ["minecraft:village/plains/houses/plains_small_house_1"]
+  },
+  "default": ["minecraft:village/plains/houses/plains_small_house_1"]
+}
+```
+
+- `when`: condição na linguagem de regras. Métricas úteis: `free_homes`, `food_days`,
+  `population` e `buildings.<id>` (lotes deste tipo, por exemplo `buildings.citymustgrow:farm`).
+- `priority` (defeito 0): a necessidade mais alta é tentada primeiro; se não houver materiais ou
+  espaço, tenta-se a seguinte.
+- `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,
+  `desert`, `savanna`, `jungle`, `swamp`, `mountain`, `coast`); `default` serve as restantes.
+- O mod traz `citymustgrow:house` e `citymustgrow:farm` com casas/quintas vanilla pequenas.
+- Tipos que leem métricas desconhecidas são ignorados com aviso no log, como as regras.
+
+Custos: o mod traz também `citymustgrow:village_styles` (arenito, terracota, gelo e neve em
+pedregulho; vidro em carvão; compostor em troncos) e `citymustgrow:free`, que lista com `{}` o que é
+grátis de propósito (terra, areia, culturas, lã, camas). Um GameTest verifica que todos os blocos
+dos templates enviados têm entrada num destes ficheiros.
+

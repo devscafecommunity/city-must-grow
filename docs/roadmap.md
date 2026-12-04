@@ -33,8 +33,21 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       caminhos entre lotes (`/citymustgrow debug plan <w> <d>`, `debug lots`)
 - [x] Construtor: um villager ergue um template vanilla num lote, bloco a bloco, virado para a
       praça, com materiais pagos do stock (custos por data pack; `debug build <template>`)
-- [ ] 3–4 templates vanilla por bioma (casa, farm, armazém, poço) e decisão do que construir
-- [ ] Planeador assíncrono (fora da thread do servidor) quando o custo o justificar
+- [x] Crescimento: a vila decide sozinha o que construir (uma vez por dia, vilas ativas). Tipos de
+      edifício por data pack (`citymustgrow/building`: casa se `free_homes < 2`, quinta se faltar
+      comida ou houver menos de 1 quinta por 4 villagers), com 4–7 templates vanilla pequenos por
+      estilo (plains, taiga, savanna, snowy, desert; os outros biomas usam plains). As camas contam-se
+      dos POIs todos os minutos (`debug needs`, `debug grow`)
+- [x] Custos equilibrados: arenito, terracota, gelo e vidro passam a custar pedregulho/carvão (a casa
+      do deserto custa ~72–92 de pedregulho, a de plains ~80–118 de troncos+pedregulho); chão natural,
+      culturas, lã e camas são grátis de propósito (`material_cost/free.json`)
+- [x] Planeador assíncrono: **resolvido por medição, fica síncrono**. `LotPlanner.plan` puro
+      (terreno falso, raio 48): 0,04–0,5 ms por lote, 0,16 ms sem espaço (era 41 ms antes da
+      reescrita com arrays). Decisão real com `LevelTerrain` (e2e NeoForge, terreno natural):
+      2–8 ms, 1 vez por dia por vila ativa, e no máximo uma vila decide por verificação. O custo
+      dominante é ler o terreno, que tem de ficar na thread do servidor
+- [ ] Armazém e poço como tipos de edifício (falta um template vanilla pequeno adequado)
+- [ ] Planeamento incremental (ler o terreno ao longo de vários ticks) se muitas vilas ativas o pedirem
 
 ## Fase 3 — Defesa
 Alerta por vizinhança, guardas, esquadrões, protocolo de raid. Utility AI.
