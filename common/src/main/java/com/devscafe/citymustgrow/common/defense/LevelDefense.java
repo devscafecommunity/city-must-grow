@@ -1,0 +1,127 @@
+package com.devscafe.citymustgrow.common.defense;
+
+import com.devscafe.citymustgrow.core.defense.CivilianOrder;
+import com.devscafe.citymustgrow.core.defense.DefenseSettings;
+import com.devscafe.citymustgrow.core.defense.GuardOrder;
+import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.defense.Squad;
+import com.devscafe.citymustgrow.core.defense.Threat;
+import com.devscafe.citymustgrow.core.defense.VillageDefense;
+import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.SpawnUtil;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+
+/**
+ * Defense of the villages of one dimension (scheduler job). Each step it reads every active
+ * village's surroundings ({@link DefenseScan}), lets the village's {@link VillageDefense} decide,
+ * and carries the orders out on vanilla golems and villagers. Villagers following an order are off
+ * duty, so physical work does not send them back to their trees meanwhile. Villages short of
+ * guards hire an iron golem with iron from their stock ({@link GuardRecruitment}).
+ *
+ * <p>Threat memory, alarms and squads are transient (rebuilt in seconds after a restart); hired
+ * guards are persisted in {@link DefenseSavedData}.
+ */
+public final class LevelDefense {
+
+    /** Defense acts every half second, like physical work. */
+    public static final int STEP_TICKS = 10;
+    private static final int GOLEM_SPAWN_ATTEMPTS = 10;
+    private static final int GOLEM_SPAWN_RANGE = 8;
+    private static final int GOLEM_SPAWN_HEIGHT = 6;
+
+    /** The last decision for one village, for debug commands and tests. */
+    public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
+                         List<CivilianOrder> civilians) {
+    }
+
+    private final ServerLevel level;
+    private final VillageRepository villages;
+    private final DefenseSavedData rosters;
+    private final DefenseScan scan;
+    private final DefenseSettings settings = DefenseSettings.defaults();
+    private final GuardRecruitment recruitment = GuardRecruitment.defaults();
+    private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
+    private final Map<VillageId, Report> reports = new HashMap<>();
+    private Set<UUID> offDuty = Set.of();
+
+    public LevelDefense(ServerLevel level, VillageRepository villages) {
+        this.level = level;
+        this.villages = villages;
+        this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
+        this.scan = new DefenseScan(level, rosters);
+    }
+
+    /** Scheduler job. */
+    public void step() {
+        long now = level.getGameTime();
+        var busy = new HashSet<UUID>();
+        var watches = scan.watch(villages.all());
+        watches.forEach(watch -> defend(watch, now, busy));
+        var active = watches.stream().map(watch -> watch.village().id()).toList();
+        defenses.keySet().retainAll(active);
+        reports.keySet().retainAll(active);
+        offDuty = busy;
+    }
+
+    /** Whether the villager is following a defense order (fleeing, sheltering) right now. */
+    public boolean isOffDuty(UUID villager) {
+        return offDuty.contains(villager);
+    }
+
+    /** Sounds the alarm in the village, as its bell would. */
+    public void soundAlarm(Village village) {
+        defense(village.id()).soundAlarm(level.getGameTime());
+    }
+
+    public Optional<Report> report(VillageId village) {
+        return Optional.ofNullable(reports.get(village));
+    }
+
+    public List<UUID> hiredGuards(VillageId village) {
+        return rosters.hired(village);
+    }
+
+    private void defend(VillageWatch watch, long now, Set<UUID> busy) {
+        var defense = defense(watch.village().id());
+        if (watch.bellRinging()) {
+            defense.soundAlarm(now);
+        }
+        var orders = defense.step(watch.situation(now));
+        var guards = watch.guardsById();
+        var civilians = watch.civiliansById();
+        orders.guards().forEach(order -> GuardCommands.carryOut(order, guards.get(order.guard()), level));
+        orders.civilians().forEach(order -> CivilianCommands.carryOut(order, civilians.get(order.civilian())));
+        orders.civilians().forEach(order -> busy.add(order.civilian()));
+        reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
+                orders.guards(), orders.civilians()));
+        recruit(watch, now);
+    }
+
+    private void recruit(VillageWatch watch, long now) {
+        var village = watch.village();
+        long sinceLastHire = rosters.lastHire(village.id()).stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
+        if (!recruitment.tryHire(village, watch.guards().size(), sinceLastHire)) {
+            return;
+        }
+        SpawnUtil.trySpawnMob(EntityType.IRON_GOLEM, EntitySpawnReason.MOB_SUMMONED, level, watch.center(),
+                        GOLEM_SPAWN_ATTEMPTS, GOLEM_SPAWN_RANGE, GOLEM_SPAWN_HEIGHT, SpawnUtil.Strategy.ON_TOP_OF_COLLIDER, false)
+                .ifPresentOrElse(golem -> rosters.hire(village.id(), golem.getUUID(), now),
+                        () -> village.stockpile().deposit(recruitment.currency(), recruitment.cost()));
+        villages.save(village);
+    }
+
+    private VillageDefense defense(VillageId village) {
+        return defenses.computeIfAbsent(village, id -> new VillageDefense(settings));
+    }
+}

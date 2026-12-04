@@ -88,6 +88,7 @@ public final class DebugCommand {
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
                                         .executes(ctx -> command.inDimension(ctx, command::found))))));
+        DefenseDebug.register(dispatcher, runtime);
     }
 
     @FunctionalInterface

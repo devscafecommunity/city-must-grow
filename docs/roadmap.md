@@ -50,7 +50,20 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [ ] Planeamento incremental (ler o terreno ao longo de vários ticks) se muitas vilas ativas o pedirem
 
 ## Fase 3 — Defesa
-Alerta por vizinhança, guardas, esquadrões, protocolo de raid. Utility AI.
+- [x] Mapa de ameaças por vila e alerta por vizinhança: quem vê um hostil avisa quem está perto,
+      de villager em villager, até chegar aos guardas; quem está em perigo foge para o centro
+- [x] Guardas = iron golems vanilla da vila (nunca os construídos por jogadores), comandados por
+      uma Utility AI (intercetar, escoltar, guardar o ponto de reunião, patrulhar); fica sempre
+      pelo menos um guarda com os civis
+- [x] Esquadrões: contra várias ameaças os guardas reúnem-se antes de atacar e atacam juntos
+- [x] Protocolo de raid: raid ativa ou sino tocado dão alarme; os villagers reúnem-se no sino e os
+      guardas guardam-no (`/citymustgrow debug alarm`, `debug threats`)
+- [x] Contratação: vilas com população e ferro no stock contratam um golem (36 lingotes, 1 por dia)
+- [ ] Postos de vigia que avistam perigos de longe e avisam a vila
+- [ ] Ponto de reunião numa casa/abrigo (hoje é o sino/centro) e vários pontos em vilas grandes
+- [ ] Creepers: fuga dos civis sem os guardas os atacarem corpo a corpo
+- [ ] Afinação da Utility AI por data pack (pesos, raios, custo do guarda)
+- [ ] Guardas a dormir/rondas noturnas e reforço em vilas vizinhas (Fase 5)
 
 ## Fase 4 — Comércio com o jogador
 Mercado, preços dinâmicos, troca em grandes quantidades, reputação.

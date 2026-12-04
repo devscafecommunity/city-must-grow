@@ -1,0 +1,128 @@
+package com.devscafe.citymustgrow.common.command;
+
+import static net.minecraft.commands.Commands.literal;
+
+import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.server.DimensionRuntime;
+import com.devscafe.citymustgrow.common.server.ServerRuntime;
+import com.devscafe.citymustgrow.core.defense.CivilianOrder;
+import com.devscafe.citymustgrow.core.defense.GuardOrder;
+import com.devscafe.citymustgrow.core.defense.Threat;
+import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.function.ToIntBiFunction;
+import java.util.stream.Collectors;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+
+/**
+ * {@code /citymustgrow debug threats} and {@code debug alarm}: what the nearest village's defense
+ * knows and decided, and a way to sound its alarm as the bell would. Registered next to
+ * {@link DebugCommand} (Brigadier merges the {@code debug} node), so the defense keeps its commands
+ * to itself.
+ */
+public final class DefenseDebug {
+
+    private static final String PREFIX = "[City Must Grow] ";
+    private static final int NEAREST_VILLAGE_RANGE = 128;
+
+    private final Supplier<Optional<ServerRuntime>> runtime;
+
+    private DefenseDebug(Supplier<Optional<ServerRuntime>> runtime) {
+        this.runtime = runtime;
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, Supplier<Optional<ServerRuntime>> runtime) {
+        var command = new DefenseDebug(runtime);
+        dispatcher.register(literal(CityMustGrowApi.MOD_ID)
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(literal("debug")
+                        .then(literal("threats").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::threats)))
+                        .then(literal("alarm").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::alarm)))));
+    }
+
+    /** Lists the village's known threats and last orders; the result is the number of known threats. */
+    private static int threats(CommandContext<CommandSourceStack> context, VillageDefenseView view) {
+        var defense = view.dimension().defense();
+        return defense.report(view.village().id())
+                .map(report -> {
+                    reply(context, "%s: alarm=%s squad=%s hired=%d\nthreats: %s\nguards: %s\nvillagers: %s".formatted(
+                            view.village().name(), report.alarm() ? "on" : "off",
+                            report.squad().name().toLowerCase(Locale.ROOT),
+                            defense.hiredGuards(view.village().id()).size(),
+                            report.threats().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]")),
+                            report.guards().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]")),
+                            report.civilians().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]"))));
+                    return report.threats().size();
+                })
+                .orElseGet(() -> fail(context, view.village().name() + " is not being defended (no player near)"));
+    }
+
+    private static int alarm(CommandContext<CommandSourceStack> context, VillageDefenseView view) {
+        view.dimension().defense().soundAlarm(view.village());
+        return reply(context, view.village().name() + " sounds the alarm: villagers gather at the center");
+    }
+
+    private record VillageDefenseView(DimensionRuntime dimension, Village village) {
+    }
+
+    private int withNearestVillage(CommandContext<CommandSourceStack> context,
+                                   ToIntBiFunction<CommandContext<CommandSourceStack>, VillageDefenseView> action) {
+        var source = context.getSource();
+        return runtime.get()
+                .flatMap(server -> server.dimension(source.getLevel().dimension()))
+                .map(dimension -> dimension.nearestVillage(BlockPos.containing(source.getPosition()), NEAREST_VILLAGE_RANGE)
+                        .map(village -> action.applyAsInt(context, new VillageDefenseView(dimension, village)))
+                        .orElseGet(() -> fail(context, "no village within " + NEAREST_VILLAGE_RANGE + " blocks")))
+                .orElseGet(() -> fail(context, "City Must Grow is not running in this dimension"));
+    }
+
+    private static String describe(Threat threat) {
+        return short8(threat.id()) + " @ " + describe(threat.position());
+    }
+
+    private static String describe(GuardOrder order) {
+        var guard = short8(order.guard()) + " ";
+        return guard + switch (order) {
+            case GuardOrder.Intercept intercept -> "intercepts " + short8(intercept.threat()) + " @ " + describe(intercept.at());
+            case GuardOrder.Muster muster -> "musters @ " + describe(muster.point());
+            case GuardOrder.Escort escort -> "escorts " + short8(escort.civilian());
+            case GuardOrder.HoldRally hold -> "holds the rally point";
+            case GuardOrder.Patrol patrol -> "patrols";
+        };
+    }
+
+    private static String describe(CivilianOrder order) {
+        var villager = short8(order.civilian()) + " ";
+        return villager + switch (order) {
+            case CivilianOrder.Shelter shelter -> "shelters";
+            case CivilianOrder.FleeFrom flee -> "flees from " + describe(flee.danger());
+        };
+    }
+
+    private static String describe(Position position) {
+        return position.x() + " " + position.y() + " " + position.z();
+    }
+
+    private static String short8(UUID id) {
+        return id.toString().substring(0, 8);
+    }
+
+    private static int reply(CommandContext<CommandSourceStack> context, String message) {
+        context.getSource().sendSuccess(() -> Component.literal(PREFIX + message), false);
+        return 1;
+    }
+
+    private static int fail(CommandContext<CommandSourceStack> context, String message) {
+        context.getSource().sendFailure(Component.literal(PREFIX + message));
+        return 0;
+    }
+}

@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.common.content.ContentHolder;
+import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
@@ -47,10 +48,12 @@ public final class DimensionRuntime {
     private final TemplateBlueprints blueprints;
     private final ContentHolder content;
     private final LevelGrowth growth;
+    private final LevelDefense defense;
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
-                             StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content) {
+                             StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
+                             LevelDefense defense) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -64,6 +67,7 @@ public final class DimensionRuntime {
         this.content = content;
         this.growth = new LevelGrowth(level, villages, blueprints, content::content,
                 new LotPlanner(LotPlanner.Settings.defaults()));
+        this.defense = defense;
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer) {
@@ -74,12 +78,13 @@ public final class DimensionRuntime {
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
         var blueprints = new TemplateBlueprints(level.getServer());
         Consumer<Village> finishBuilding = village -> constructions(villages, content).finish(village);
+        var defense = new LevelDefense(level, villages);
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt),
-                new PhysicalWork(level, villages, blueprints, finishBuilding),
-                storehouses, blueprints, content);
+                new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty),
+                storehouses, blueprints, content, defense);
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
@@ -106,6 +111,10 @@ public final class DimensionRuntime {
 
     public PhysicalWork physicalWork() {
         return physicalWork;
+    }
+
+    public LevelDefense defense() {
+        return defense;
     }
 
     /** The village whose center is closest to {@code pos}, within {@code maxDistance} blocks. */
