@@ -161,6 +161,7 @@ public final class GuardTactics {
 
         Threat mostDangerous() {
             return threats.stream()
+                    .filter(threat -> !situation.meleeUnsafe().contains(threat.id()))
                     .min(Comparator.comparingDouble((Threat threat) -> -danger.get(threat.id())).thenComparing(Threat::id))
                     .orElseThrow();
         }
@@ -180,7 +181,8 @@ public final class GuardTactics {
         }
 
         private Stream<Option> intercepts(Actor guard) {
-            return threats.stream().map(threat -> new Option(threat.id(), false,
+            return threats.stream().filter(threat -> !situation.meleeUnsafe().contains(threat.id()))
+                    .map(threat -> new Option(threat.id(), false,
                     INTERCEPT_WEIGHT * danger.get(threat.id()) * nearness(guard.position(), threat.position()),
                     new GuardOrder.Intercept(guard.id(), threat.id(), threat.position())));
         }

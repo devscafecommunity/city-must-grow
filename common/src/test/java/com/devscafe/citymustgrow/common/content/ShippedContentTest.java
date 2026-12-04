@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.defense.DefenseSettings;
+import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.Yield;
@@ -161,6 +163,14 @@ class ShippedContentTest {
         for (var free : List.of("dirt", "grass_block", "sand", "farmland", "wheat_seeds", "snow", "white_wool")) {
             assertThat(materials.perItem()).as(free).containsEntry(ResourceId.parse(free), Map.of());
         }
+    }
+
+    @Test
+    void shipped_defense_settings_match_the_hardcoded_defaults() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        assertThat(content.defense()).isEqualTo(DefenseSettings.defaults());
+        assertThat(content.recruitment()).isEqualTo(GuardRecruitment.defaults());
     }
 
     private static Village withFarms(Village village, int farms) {

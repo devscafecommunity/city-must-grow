@@ -1,0 +1,15 @@
+{
+  "sight_radius": 16,
+  "relay_radius": 12,
+  "danger_radius": 8,
+  "threat_memory_ticks": 200,
+  "squad_threshold": 2,
+  "muster_radius": 5,
+  "alarm_ticks": 600,
+  "utility_range": 64,
+  "guard_cost_item": "minecraft:iron_ingot",
+  "guard_cost_amount": 36,
+  "villagers_per_guard": 6,
+  "max_guards": 3,
+  "hire_cooldown_ticks": 24000
+}

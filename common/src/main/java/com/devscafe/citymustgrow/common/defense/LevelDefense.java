@@ -1,9 +1,8 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.core.defense.CivilianOrder;
-import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardOrder;
-import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.defense.Squad;
 import com.devscafe.citymustgrow.core.defense.Threat;
 import com.devscafe.citymustgrow.core.defense.VillageDefense;
@@ -17,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.SpawnUtil;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -27,10 +27,12 @@ import net.minecraft.world.entity.EntityType;
  * village's surroundings ({@link DefenseScan}), lets the village's {@link VillageDefense} decide,
  * and carries the orders out on vanilla golems and villagers. Villagers following an order are off
  * duty, so physical work does not send them back to their trees meanwhile. Villages short of
- * guards hire an iron golem with iron from their stock ({@link GuardRecruitment}).
+ * guards hire an iron golem with iron from their stock, at a cost and pace tuned by data pack
+ * ({@code citymustgrow/defense}, see {@link com.devscafe.citymustgrow.common.content.ContentCodecs.DefenseSpec}).
  *
  * <p>Threat memory, alarms and squads are transient (rebuilt in seconds after a restart); hired
- * guards are persisted in {@link DefenseSavedData}.
+ * guards are persisted in {@link DefenseSavedData}. A village's tuning is read once, the first time
+ * it is seen: a {@code /reload} tunes newly founded or reloaded villages, not ones already tracked.
  */
 public final class LevelDefense {
 
@@ -49,15 +51,15 @@ public final class LevelDefense {
     private final VillageRepository villages;
     private final DefenseSavedData rosters;
     private final DefenseScan scan;
-    private final DefenseSettings settings = DefenseSettings.defaults();
-    private final GuardRecruitment recruitment = GuardRecruitment.defaults();
+    private final Supplier<WorldContent> content;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
 
-    public LevelDefense(ServerLevel level, VillageRepository villages) {
+    public LevelDefense(ServerLevel level, VillageRepository villages, Supplier<WorldContent> content) {
         this.level = level;
         this.villages = villages;
+        this.content = content;
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
         this.scan = new DefenseScan(level, rosters);
     }
@@ -110,6 +112,7 @@ public final class LevelDefense {
 
     private void recruit(VillageWatch watch, long now) {
         var village = watch.village();
+        var recruitment = content.get().recruitment();
         long sinceLastHire = rosters.lastHire(village.id()).stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
         if (!recruitment.tryHire(village, watch.guards().size(), sinceLastHire)) {
             return;
@@ -122,6 +125,6 @@ public final class LevelDefense {
     }
 
     private VillageDefense defense(VillageId village) {
-        return defenses.computeIfAbsent(village, id -> new VillageDefense(settings));
+        return defenses.computeIfAbsent(village, id -> new VillageDefense(content.get().defense()));
     }
 }

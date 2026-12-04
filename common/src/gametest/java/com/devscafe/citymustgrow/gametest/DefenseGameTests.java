@@ -140,6 +140,29 @@ final class DefenseGameTests {
         });
     }
 
+    /**
+     * A creeper near a villager is reported like any hostile (the villager shelters at the
+     * center), but it is never a melee target: the guard never leaves the rally point for it and
+     * the creeper is never hurt.
+     */
+    static void civiliansFleeACreeperWithoutGuardsEngagingIt(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Creeper Teste");
+        var guard = helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 2));
+        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(20, 0, 0));
+        var creeper = helper.spawn(EntityType.CREEPER, CENTER.offset(20, 0, 4));
+        creeper.setNoAi(true);
+        creeper.setPersistenceRequired();
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(isNear(helper, villager, GATHERED), "the villager should shelter at the center");
+            helper.assertTrue(creeper.isAlive() && creeper.getHealth() >= creeper.getMaxHealth(),
+                    "the creeper should never be engaged");
+            helper.assertTrue(isNear(helper, guard, RALLY_REACH), "the guard should never leave the rally point for it");
+            cleanUp(helper, village, List.of(guard, villager, creeper));
+        });
+    }
+
     private static boolean isNear(GameTestHelper helper, Entity entity, double distance) {
         return isNear(helper, entity, CENTER, distance);
     }

@@ -53,6 +53,18 @@ public final class ContentCodecs {
                                List<ResourceId> fallback) {
     }
 
+    /**
+     * Tuning of the Utility AI and guard recruitment, every field optional with the shipped
+     * defaults: {@code {"sight_radius": 16, "danger_radius": 8, "guard_cost_item": "iron_ingot",
+     * "guard_cost_amount": 36, ...}}. See {@link com.devscafe.citymustgrow.core.defense.DefenseSettings}
+     * and {@link com.devscafe.citymustgrow.core.defense.GuardRecruitment} for what each means.
+     */
+    public record DefenseSpec(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
+                              int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
+                              ResourceId guardCostItem, long guardCostAmount, int villagersPerGuard, int maxGuards,
+                              long hireCooldownTicks) {
+    }
+
     /** A rule action type: its {@code "type"} id, class and JSON codec. */
     public record ActionType<A extends RuleAction>(Identifier id, Class<A> type, MapCodec<A> codec) {
     }
@@ -99,6 +111,23 @@ public final class ContentCodecs {
                     .optionalFieldOf("templates", Map.of()).forGetter(BuildingSpec::templates),
             VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback)
     ).apply(instance, BuildingSpec::new));
+
+    public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("sight_radius", 16).forGetter(DefenseSpec::sightRadius),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("relay_radius", 12).forGetter(DefenseSpec::relayRadius),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("danger_radius", 8).forGetter(DefenseSpec::dangerRadius),
+            ExtraCodecs.POSITIVE_LONG.optionalFieldOf("threat_memory_ticks", 200L).forGetter(DefenseSpec::threatMemoryTicks),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("squad_threshold", 2).forGetter(DefenseSpec::squadThreshold),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("muster_radius", 5).forGetter(DefenseSpec::musterRadius),
+            ExtraCodecs.POSITIVE_LONG.optionalFieldOf("alarm_ticks", 600L).forGetter(DefenseSpec::alarmTicks),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("utility_range", 64).forGetter(DefenseSpec::utilityRange),
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("guard_cost_item", ResourceId.parse("iron_ingot"))
+                    .forGetter(DefenseSpec::guardCostItem),
+            ExtraCodecs.POSITIVE_LONG.optionalFieldOf("guard_cost_amount", 36L).forGetter(DefenseSpec::guardCostAmount),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("villagers_per_guard", 6).forGetter(DefenseSpec::villagersPerGuard),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_guards", 3).forGetter(DefenseSpec::maxGuards),
+            ExtraCodecs.POSITIVE_LONG.optionalFieldOf("hire_cooldown_ticks", 24_000L).forGetter(DefenseSpec::hireCooldownTicks)
+    ).apply(instance, DefenseSpec::new));
 
     private static final MapCodec<AdjustJobWeight> ADJUST_JOB_WEIGHT = RecordCodecBuilder.mapCodec(instance -> instance.group(
             VillageCodecs.RESOURCE_ID.fieldOf("job").forGetter(AdjustJobWeight::job),
