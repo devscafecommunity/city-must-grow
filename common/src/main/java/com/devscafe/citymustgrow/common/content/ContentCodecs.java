@@ -58,13 +58,13 @@ public final class ContentCodecs {
 
     /**
      * Tuning of the Utility AI and guard recruitment, every field optional with the shipped
-     * defaults: {@code {"sight_radius": 16, "danger_radius": 8, "guard_cost_item": "iron_ingot",
-     * "guard_cost_amount": 36, ...}}. See {@link com.devscafe.citymustgrow.core.defense.DefenseSettings}
+     * defaults: {@code {"sight_radius": 16, "danger_radius": 8, "guard_cost": [{"item": "iron_ingot",
+     * "amount": 12}, {"item": "emerald", "amount": 6}], ...}} (the first price the stock affords pays). See {@link com.devscafe.citymustgrow.core.defense.DefenseSettings}
      * and {@link com.devscafe.citymustgrow.core.defense.GuardRecruitment} for what each means.
      */
     public record DefenseSpec(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
-                              ResourceId guardCostItem, long guardCostAmount, int villagersPerGuard, int maxGuards,
+                              List<GuardRecruitment.Price> guardCost, int villagersPerGuard, int maxGuards,
                               long hireCooldownTicks, int watchtowerSightRadius, ResourceId guardPersona,
                               int reinforceRadius) {
     }
@@ -162,6 +162,12 @@ public final class ContentCodecs {
         ).apply(instance, NetworkSettings::new);
     });
 
+    /** {@code {"item": "minecraft:iron_ingot", "amount": 12}}: one way to pay for a guard. */
+    private static final Codec<GuardRecruitment.Price> GUARD_PRICE = RecordCodecBuilder.create(instance -> instance.group(
+            VillageCodecs.RESOURCE_ID.fieldOf("item").forGetter(GuardRecruitment.Price::item),
+            ExtraCodecs.POSITIVE_LONG.fieldOf("amount").forGetter(GuardRecruitment.Price::amount)
+    ).apply(instance, GuardRecruitment.Price::new));
+
     public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("sight_radius", 16).forGetter(DefenseSpec::sightRadius),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("relay_radius", 12).forGetter(DefenseSpec::relayRadius),
@@ -171,9 +177,8 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("muster_radius", 5).forGetter(DefenseSpec::musterRadius),
             ExtraCodecs.POSITIVE_LONG.optionalFieldOf("alarm_ticks", 600L).forGetter(DefenseSpec::alarmTicks),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("utility_range", 64).forGetter(DefenseSpec::utilityRange),
-            VillageCodecs.RESOURCE_ID.optionalFieldOf("guard_cost_item", ResourceId.parse("iron_ingot"))
-                    .forGetter(DefenseSpec::guardCostItem),
-            ExtraCodecs.POSITIVE_LONG.optionalFieldOf("guard_cost_amount", GuardRecruitment.IRON_COST).forGetter(DefenseSpec::guardCostAmount),
+            GUARD_PRICE.listOf(1, Integer.MAX_VALUE).optionalFieldOf("guard_cost", GuardRecruitment.defaults().prices())
+                    .forGetter(DefenseSpec::guardCost),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("villagers_per_guard", 6).forGetter(DefenseSpec::villagersPerGuard),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_guards", 3).forGetter(DefenseSpec::maxGuards),
             ExtraCodecs.POSITIVE_LONG.optionalFieldOf("hire_cooldown_ticks", 24_000L).forGetter(DefenseSpec::hireCooldownTicks),

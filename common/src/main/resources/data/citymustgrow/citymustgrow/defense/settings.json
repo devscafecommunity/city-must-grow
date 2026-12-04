@@ -7,8 +7,16 @@
   "muster_radius": 5,
   "alarm_ticks": 600,
   "utility_range": 64,
-  "guard_cost_item": "minecraft:iron_ingot",
-  "guard_cost_amount": 12,
+  "guard_cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 12
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 6
+    }
+  ],
   "villagers_per_guard": 6,
   "max_guards": 3,
   "hire_cooldown_ticks": 24000,

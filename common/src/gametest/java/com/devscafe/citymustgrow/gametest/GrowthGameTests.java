@@ -62,6 +62,10 @@ final class GrowthGameTests {
     private static final long DEAREST_HOUSE = 180;
     private static final int MAX_FOOTPRINT = 9;
     private static final int MAX_HEIGHT = 10;
+    /** The town hall is the village's one landmark: a bigger temple or library is fine. */
+    private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
+    private static final int MAX_HALL_FOOTPRINT = 13;
+    private static final int MAX_HALL_HEIGHT = 14;
 
     private GrowthGameTests() {
     }
@@ -79,9 +83,10 @@ final class GrowthGameTests {
 
         var attempts = growth.decide(village);
 
-        boolean desertHouse = !attempts.isEmpty() && attempts.getFirst().building().equals(HOUSE)
-                && attempts.getFirst().outcome() == Outcome.STARTED
-                && attempts.getFirst().template().path().startsWith("village/desert/houses/");
+        // The town hall comes first but this village cannot afford it yet: the house is what starts.
+        var started = attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst();
+        boolean desertHouse = started.isPresent() && started.get().building().equals(HOUSE)
+                && started.get().template().path().startsWith("village/desert/houses/");
         if (!desertHouse) {
             villages(helper).remove(village.id()); // a leftover village would shadow detection tests
         }
@@ -191,7 +196,9 @@ final class GrowthGameTests {
                 for (var template : type.templatesFor(landscape)) {
                     blueprints.find(template).ifPresentOrElse(loaded -> {
                         var blueprint = loaded.blueprint();
-                        if (Math.max(blueprint.width(), blueprint.depth()) > MAX_FOOTPRINT || blueprint.height() > MAX_HEIGHT) {
+                        boolean hall = type.id().equals(TOWN_HALL);
+                        if (Math.max(blueprint.width(), blueprint.depth()) > (hall ? MAX_HALL_FOOTPRINT : MAX_FOOTPRINT)
+                                || blueprint.height() > (hall ? MAX_HALL_HEIGHT : MAX_HEIGHT)) {
                             problems.add(template + " is too big");
                         }
                         blueprint.bill().keySet().stream()
@@ -206,7 +213,7 @@ final class GrowthGameTests {
                 }
             }
         }
-        helper.assertTrue(problems.isEmpty(), problems.stream().distinct().limit(6).toList().toString());
+        helper.assertTrue(problems.isEmpty(), problems.stream().distinct().limit(40).toList().toString());
         helper.succeed();
     }
 

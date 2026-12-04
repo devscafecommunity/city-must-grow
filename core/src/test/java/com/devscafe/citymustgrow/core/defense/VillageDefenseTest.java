@@ -26,12 +26,21 @@ class VillageDefenseTest {
     }
 
     @Test
-    void villagers_out_of_danger_go_on_with_their_lives() {
-        var seesItFromAfar = at(2, 13, 0);
-        var orders = defense.step(situation(List.of(at(1, 20, 0), seesItFromAfar, at(3, 0, 3)), List.of(GUARD),
+    void villagers_who_hear_the_warning_take_refuge_and_the_others_go_on_with_their_lives() {
+        var hearsIt = at(2, 13, 0);
+        var outOfEarshot = at(3, 0, 3);
+        var orders = defense.step(situation(List.of(at(1, 20, 0), hearsIt, outOfEarshot), List.of(GUARD),
                 List.of(at(100, 25, 0)), 0));
 
-        assertThat(orders.civilians()).extracting(CivilianOrder::civilian).containsExactly(id(1));
+        assertThat(orders.civilians()).extracting(CivilianOrder::civilian).containsExactly(id(1), id(2));
+    }
+
+    @Test
+    void warned_villagers_take_refuge_even_in_a_village_without_guards() {
+        var orders = defense.step(situation(List.of(at(1, 20, 0), at(2, 10, 0)), List.of(), List.of(at(100, 30, 0)), 0));
+
+        assertThat(orders.civilians()).containsExactly(new CivilianOrder.Shelter(id(1), RALLY),
+                new CivilianOrder.Shelter(id(2), RALLY));
     }
 
     @Test
@@ -54,7 +63,7 @@ class VillageDefenseTest {
     void without_a_chain_of_villagers_the_guards_never_hear_of_it() {
         var orders = defense.step(situation(List.of(at(1, 40, 0)), List.of(GUARD), List.of(at(100, 45, 0)), 0));
 
-        assertThat(orders.guards()).containsExactly(new GuardOrder.Patrol(id(50)));
+        assertThat(orders.guards()).singleElement().isNotInstanceOf(GuardOrder.Intercept.class);
         assertThat(orders.civilians()).extracting(CivilianOrder::civilian).containsExactly(id(1));
     }
 

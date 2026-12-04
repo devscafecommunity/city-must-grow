@@ -185,15 +185,17 @@ public final class LevelDefense {
     private void recruit(VillageWatch watch, long now) {
         var village = watch.village();
         var recruitment = content.get().recruitment();
-        long sinceLastHire = rosters.lastHire(village.id()).stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
-        if (!recruitment.tryHire(village, watch.guards().size(), sinceLastHire)) {
+        var lastHire = rosters.lastHire(village.id());
+        long sinceLastHire = lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
+        var paid = recruitment.tryHire(village, watch.guards().size(), sinceLastHire, lastHire.isPresent());
+        if (paid.isEmpty()) {
             return;
         }
         personas.get(recruitment.persona())
                 .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
                 .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
                 .ifPresentOrElse(guard -> rosters.hire(village.id(), guard.getUUID(), now),
-                        () -> village.stockpile().deposit(recruitment.currency(), recruitment.cost()));
+                        () -> village.stockpile().deposit(paid.get().item(), paid.get().amount()));
         villages.save(village);
     }
 

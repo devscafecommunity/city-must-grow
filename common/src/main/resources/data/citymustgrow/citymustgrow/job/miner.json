@@ -5,6 +5,7 @@
     "minecraft:coal": 1.0
   },
   "finds": {
-    "minecraft:emerald": 0.15
+    "minecraft:emerald": 0.15,
+    "minecraft:iron_ingot": 0.25
   }
 }

@@ -16,7 +16,7 @@ public sealed interface GuardOrder {
     record Muster(UUID guard, Position point) implements GuardOrder {
     }
 
-    /** Stay with a villager in danger. */
+    /** Cover a villager's way to safety: stand {@code at} its path, between it and the threat. */
     record Escort(UUID guard, UUID civilian, Position at) implements GuardOrder {
     }
 

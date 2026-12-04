@@ -94,11 +94,12 @@ class SheltersAndNightTest {
     }
 
     @Test
-    void calm_days_leave_the_guards_to_their_vanilla_life() {
-        var orders = new VillageDefense(SETTINGS).step(situation(List.of(), List.of(at(50, 0, 0), at(51, 1, 0)),
-                List.of(), List.of(EAST_HOUSE), false, NOON));
+    void calm_days_send_one_guard_in_three_on_the_round_and_leave_the_others_to_their_vanilla_life() {
+        var orders = new VillageDefense(SETTINGS).step(situation(List.of(),
+                List.of(at(50, 0, 0), at(51, 1, 0), at(52, 2, 0), at(53, 3, 0)), List.of(), List.of(EAST_HOUSE), false, NOON));
 
-        assertThat(orders.guards()).containsExactly(new GuardOrder.Patrol(id(50)), new GuardOrder.Patrol(id(51)));
+        assertThat(orders.guards()).extracting(order -> order.getClass().getSimpleName())
+                .containsExactly("Round", "Patrol", "Patrol", "Round");
     }
 
     @Test
@@ -128,8 +129,9 @@ class SheltersAndNightTest {
         var later = tactics.plan(situation(List.of(), guard, List.of(), List.of(), true, NIGHT + GuardTactics.ROUND_LEG_TICKS),
                 List.of(), false, new Squad());
 
-        assertThat(route).hasSize(4).allMatch(point -> point.distanceSquared(RALLY)
-                == (long) GuardTactics.ROUND_RADIUS * GuardTactics.ROUND_RADIUS);
+        // A ring around the village, not a walk between houses.
+        assertThat(route).hasSize(GuardTactics.ROUND_POINTS).allMatch(point -> Math.abs(
+                Math.sqrt(point.distanceSquared(RALLY)) - GuardTactics.ROUND_RADIUS) < 1);
         assertThat(now).singleElement().isInstanceOf(GuardOrder.Round.class);
         assertThat(((GuardOrder.Round) now.getFirst()).waypoint())
                 .isNotEqualTo(((GuardOrder.Round) later.getFirst()).waypoint());

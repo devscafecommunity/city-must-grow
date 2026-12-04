@@ -9,6 +9,12 @@
     "minecraft:blue_terracotta": {
       "minecraft:cobblestone": 1.0
     },
+    "minecraft:bookshelf": {
+      "#minecraft:logs": 1.5
+    },
+    "minecraft:brewing_stand": {
+      "minecraft:cobblestone": 3.0
+    },
     "minecraft:bricks": {
       "minecraft:cobblestone": 1.0
     },
@@ -59,6 +65,9 @@
     },
     "minecraft:ice": {
       "minecraft:cobblestone": 0.25
+    },
+    "minecraft:lectern": {
+      "#minecraft:logs": 2.0
     },
     "minecraft:light_blue_glazed_terracotta": {
       "minecraft:cobblestone": 1.0
@@ -138,8 +147,17 @@
     "minecraft:terracotta": {
       "minecraft:cobblestone": 1.0
     },
+    "minecraft:white_glazed_terracotta": {
+      "minecraft:cobblestone": 1.0
+    },
+    "minecraft:white_stained_glass_pane": {
+      "minecraft:coal": 0.05
+    },
     "minecraft:white_terracotta": {
       "minecraft:cobblestone": 1.0
+    },
+    "minecraft:yellow_stained_glass_pane": {
+      "minecraft:coal": 0.05
     },
     "minecraft:yellow_terracotta": {
       "minecraft:cobblestone": 1.0
