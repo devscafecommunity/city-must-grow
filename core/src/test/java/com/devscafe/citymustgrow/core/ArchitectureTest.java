@@ -111,10 +111,11 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule trade_only_sees_the_kernel_and_the_domain = noClasses()
             .that().resideInAPackage(TRADE)
-            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING);
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE);
 
     @ArchTest
     static final ArchRule only_the_application_layer_trades = noClasses()
-            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING)
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE)
             .should().dependOnClassesThat().resideInAPackage(TRADE);
 }
