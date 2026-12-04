@@ -2,13 +2,21 @@ package com.devscafe.citymustgrow.fabric;
 
 import com.devscafe.citymustgrow.client.CityMustGrowClient;
 import com.devscafe.citymustgrow.client.actor.ActorRenderer;
+import com.devscafe.citymustgrow.client.village.VillageHud;
+import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.VillageBook;
+import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 
 /** Fabric client bootstrap: forwards Fabric client networking events to the shared client root. */
@@ -32,5 +40,12 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> client.onDisconnect());
         // Public on Fabric through Fabric API's transitive access wideners.
         EntityRenderers.<Actor>register(ActorType.get(), ActorRenderer::new);
+        ClientPlayNetworking.registerGlobalReceiver(VillageStatus.TYPE,
+                (payload, context) -> client.onVillageStatus(payload));
+        ClientPlayNetworking.registerGlobalReceiver(VillageBook.TYPE,
+                (payload, context) -> client.onVillageBook(payload));
+        HudElementRegistry.addLast(VillageHud.ID, client.hud()::render);
+        KeyBindingHelper.registerKeyBinding(VillageKeys.OPEN_BOOK);
+        ClientTickEvents.END_CLIENT_TICK.register(client::onClientTick);
     }
 }

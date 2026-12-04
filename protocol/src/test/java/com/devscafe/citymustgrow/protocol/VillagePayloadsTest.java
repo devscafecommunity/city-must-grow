@@ -1,0 +1,76 @@
+package com.devscafe.citymustgrow.protocol;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.netty.buffer.Unpooled;
+import java.util.List;
+import net.minecraft.network.FriendlyByteBuf;
+import org.junit.jupiter.api.Test;
+
+class VillagePayloadsTest {
+
+    private static FriendlyByteBuf buffer() {
+        return new FriendlyByteBuf(Unpooled.buffer());
+    }
+
+    @Test
+    void a_village_status_survives_the_wire() {
+        var status = new VillageStatus(true, "Pedra Alta", 8, 10, 2, true, 3, "citymustgrow:town_hall", 40);
+        var buffer = buffer();
+
+        VillageStatus.CODEC.encode(buffer, status);
+
+        assertThat(VillageStatus.CODEC.decode(buffer)).isEqualTo(status);
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(status.constructing()).isTrue();
+        assertThat(VillageStatus.OUTSIDE.inside()).isFalse();
+    }
+
+    @Test
+    void a_village_book_survives_the_wire_with_every_section() {
+        var book = new VillageBook("Pedra Alta", 12, 8, 10, 37,
+                List.of(new VillageBook.Count("minecraft:farmer", 3), new VillageBook.Count("citymustgrow:woodcutter", 2)),
+                List.of(new VillageBook.Count("minecraft:bread", 64), new VillageBook.Count("minecraft:oak_log", 20)),
+                List.of("citymustgrow:town_hall", "citymustgrow:house"),
+                List.of(new VillageBook.Count("#minecraft:logs", 40)),
+                "citymustgrow:house", 55, new VillageBook.Defense(2, 1, false, 0, 3, true),
+                List.of(new VillageBook.Neighbour("Vale Fundo", 180, 4, true)), 1);
+        var buffer = buffer();
+
+        VillageBook.CODEC.encode(buffer, book);
+
+        assertThat(VillageBook.CODEC.decode(buffer)).isEqualTo(book);
+        assertThat(buffer.readableBytes()).isZero();
+    }
+
+    @Test
+    void an_empty_book_survives_the_wire_too() {
+        var book = new VillageBook("Ermo", 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), "", 0,
+                new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0);
+        var buffer = buffer();
+
+        VillageBook.CODEC.encode(buffer, book);
+
+        assertThat(VillageBook.CODEC.decode(buffer)).isEqualTo(book);
+    }
+
+    @Test
+    void a_list_claiming_to_be_huge_is_refused_before_anything_is_allocated() {
+        var buffer = buffer();
+        buffer.writeVarInt(Wire.MAX_LIST + 1);
+
+        assertThatThrownBy(() -> Wire.readList(buffer, VillageBook.Count.CODEC)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void the_book_request_carries_nothing_and_every_channel_is_versioned() {
+        var buffer = buffer();
+
+        VillageBookRequest.CODEC.encode(buffer, VillageBookRequest.INSTANCE);
+
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(List.of(VillageStatus.TYPE.id(), VillageBook.TYPE.id(), VillageBookRequest.TYPE.id()))
+                .allMatch(id -> id.getPath().endsWith("/v" + ProtocolVersion.CURRENT));
+    }
+}

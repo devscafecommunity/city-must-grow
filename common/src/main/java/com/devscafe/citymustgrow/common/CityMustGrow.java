@@ -17,7 +17,9 @@ import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
 import com.mojang.brigadier.CommandDispatcher;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -81,6 +83,17 @@ public final class CityMustGrow {
 
     public void onServerTick(MinecraftServer server) {
         runtime().ifPresent(ServerRuntime::tick);
+    }
+
+    /** Loader hook: a player asked for the book of the village they stand in. */
+    public void onVillageBookRequest(ServerPlayer player) {
+        boolean sent = runtime()
+                .flatMap(server -> server.dimension(player.level().dimension()))
+                .map(dimension -> dimension.sendBook(player))
+                .orElse(false);
+        if (!sent) {
+            player.displayClientMessage(Component.translatable("citymustgrow.book.no_village"), true);
+        }
     }
 
     public void onServerStopped() {

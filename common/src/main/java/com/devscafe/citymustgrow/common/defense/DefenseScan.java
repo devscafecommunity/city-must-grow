@@ -1,6 +1,6 @@
 package com.devscafe.citymustgrow.common.defense;
 
-import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.village.Construction;
@@ -44,8 +44,6 @@ import net.minecraft.world.phys.AABB;
  */
 final class DefenseScan {
 
-    /** The village's heart: once built, its rally point (Phase 3, after the first playtest). */
-    static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     /** Hostiles this far from the center are watched. */
     static final int WATCH_RADIUS = 48;
     /** Villagers and golems this far from the center belong to the village. */
@@ -98,14 +96,7 @@ final class DefenseScan {
 
     /** The town hall once built (the village's heart, where everyone gathers), else the bell / center. */
     static Position rally(Village village) {
-        var building = village.construction().map(Construction::lot);
-        return village.plan().lots().stream()
-                .filter(lot -> lot.building().equals(TOWN_HALL))
-                .filter(lot -> building.map(underway -> !underway.equals(lot)).orElse(true))
-                .findFirst()
-                .map(lot -> new Position(lot.origin().x() + lot.width() / 2, lot.origin().y() + 1,
-                        lot.origin().z() + lot.depth() / 2))
-                .orElse(village.site().center());
+        return TownHall.middle(village).orElse(village.site().center());
     }
 
     /**
