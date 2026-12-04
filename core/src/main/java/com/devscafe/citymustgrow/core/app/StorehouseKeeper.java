@@ -44,6 +44,29 @@ public final class StorehouseKeeper {
         }
     }
 
+    /**
+     * Brings the chest in line with the stock right now, without building one. Returns false
+     * while that is impossible (chest unloaded or open): anything that moves stock players can
+     * see in the chest (a trade) must then wait, or the chest would show goods the village no
+     * longer has.
+     */
+    public boolean settle(Village village) {
+        var storehouse = village.storehouse();
+        if (storehouse.isEmpty()) {
+            return true;
+        }
+        boolean settled = switch (world.observe(storehouse.get().chest())) {
+            case Unloaded unloaded -> false;
+            case InUse inUse -> false;
+            case Missing missing -> sync(village, storehouse.get());
+            case Present present -> sync(village, storehouse.get());
+        };
+        if (settled) {
+            repository.save(village);
+        }
+        return settled;
+    }
+
     private boolean sync(Village village, Storehouse storehouse) {
         return switch (world.observe(storehouse.chest())) {
             case Unloaded unloaded -> false;

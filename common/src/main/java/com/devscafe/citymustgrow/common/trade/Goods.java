@@ -1,0 +1,26 @@
+package com.devscafe.citymustgrow.common.trade;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import java.util.Optional;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+
+/** Translation between core resource ids and vanilla items. */
+final class Goods {
+
+    private Goods() {
+    }
+
+    static Optional<Item> item(ResourceId id) {
+        return Optional.ofNullable(Identifier.tryBuild(id.namespace(), id.path()))
+                .flatMap(BuiltInRegistries.ITEM::getOptional)
+                .filter(item -> item != Items.AIR);
+    }
+
+    static ResourceId id(Item item) {
+        var key = BuiltInRegistries.ITEM.getKey(item);
+        return ResourceId.of(key.getNamespace(), key.getPath());
+    }
+}

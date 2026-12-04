@@ -161,4 +161,40 @@ class StorehouseKeeperTest {
 
         assertThat(repository.find(village.id())).containsSame(village);
     }
+
+    @Test
+    void settling_without_a_chest_neither_builds_one_nor_blocks() {
+        village.stockpile().deposit(OAK_LOG, 5);
+
+        assertThat(keeper.settle(village)).isTrue();
+        assertThat(village.storehouse()).isEmpty();
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(5);
+    }
+
+    @Test
+    void settling_applies_takes_at_once_and_shows_the_stock_left() {
+        village.stockpile().deposit(OAK_LOG, 2);
+        village.stockpile().deposit(BREAD, 10);
+        keeper.keep(village);
+        world.chests.get(SPOT).put(BREAD, 7L);
+
+        assertThat(keeper.settle(village)).isTrue();
+        assertThat(village.stockpile().amount(BREAD)).isEqualTo(7);
+
+        village.stockpile().withdrawUpTo(BREAD, 5);
+        assertThat(keeper.settle(village)).isTrue();
+        assertThat(world.chests.get(SPOT)).containsEntry(BREAD, 2L);
+    }
+
+    @Test
+    void a_chest_in_use_or_unloaded_cannot_be_settled() {
+        village.stockpile().deposit(OAK_LOG, 2);
+        keeper.keep(village);
+
+        world.inUse = true;
+        assertThat(keeper.settle(village)).isFalse();
+        world.inUse = false;
+        world.loaded = false;
+        assertThat(keeper.settle(village)).isFalse();
+    }
 }

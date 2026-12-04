@@ -30,6 +30,7 @@ class ArchitectureTest {
     private static final String PLANNING = "com.devscafe.citymustgrow.core.planning..";
     private static final String BUILDING = "com.devscafe.citymustgrow.core.building..";
     private static final String DEFENSE = "com.devscafe.citymustgrow.core.defense..";
+    private static final String TRADE = "com.devscafe.citymustgrow.core.trade..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -104,4 +105,17 @@ class ArchitectureTest {
     static final ArchRule only_the_application_layer_orchestrates = noClasses()
             .that().resideInAnyPackage(SIM, PORT, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING, DEFENSE)
             .should().dependOnClassesThat().resideInAPackage(APP);
+
+    // Trade: pricing and reputation are pure math over the domain; only the application layer uses them.
+
+    @ArchTest
+    static final ArchRule trade_only_sees_the_kernel_and_the_domain = noClasses()
+            .that().resideInAPackage(TRADE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE);
+
+    @ArchTest
+    static final ArchRule only_the_application_layer_trades = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE)
+            .should().dependOnClassesThat().resideInAPackage(TRADE);
 }
