@@ -1,6 +1,6 @@
 // Client-only presentation: rendering, screens, HUD overlays. Compiled against vanilla
 // Minecraft only (client classes included), never against a loader API. Never touches game
-// state directly: reacts to what the server sends over `protocol`.
+// state directly: reacts to what the server sends over `protocol`, its only project dependency.
 plugins {
     id 'cmg-bundled'
     id 'cmg-testing'
@@ -17,6 +17,5 @@ neoForge {
 }
 
 dependencies {
-    api project(':core')
     api project(':protocol')
 }

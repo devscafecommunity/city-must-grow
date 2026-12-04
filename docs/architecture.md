@@ -10,6 +10,8 @@ com SOLID aplicado por cima.
 api/        SPI pública de extensão. Java puro.
 core/       Domínio + aplicação + Sim Kernel. Java puro, zero Minecraft no classpath.
 common/     Adaptadores vanilla: SavedData, Brain, mixins, comandos, composition root.
+protocol/   Payloads cliente<->servidor e codecs, em canais versionados. Só vanilla.
+client-common/  Apresentação só de cliente (ecrãs, renderização). Só vanilla + protocol.
 fabric/     Só bootstrap, eventos e config do Fabric.
 neoforge/   Só bootstrap, eventos e config do NeoForge.
 ```
@@ -18,13 +20,20 @@ Dependências permitidas (nunca no sentido inverso):
 
 ```
 fabric / neoforge ──▶ common ──▶ core ──▶ api
+         │              └────▶ protocol ──▶ api
+         └──▶ client-common ──▶ protocol
 ```
+
+`client-common` nunca vê `core` nem `common`: o cliente só apresenta o que o servidor envia.
+Como os loaders compilam tudo numa só unidade, essa fronteira e a de `common` nunca tocar em
+classes de cliente (`net.minecraft.client`) são verificadas com ArchUnit em cada módulo.
 
 `core` não tem Minecraft no classpath: violar a regra **não compila**. As regras mais finas
 (camadas internas, ausência de relógio/aleatoriedade escondidos) são verificadas com
 ArchUnit nos testes.
 
-Os jars finais de cada loader incluem as classes de `api`, `core` e `common` — continua a
+Os jars finais de cada loader incluem as classes de `api`, `core`, `common`, `protocol` e
+`client-common` — continua a
 ser um único jar por loader. As únicas dependências em runtime são os próprios loaders
 (NeoForge; Fabric Loader + Fabric API).
 

@@ -1,9 +1,10 @@
 /**
- * Versioned messages exchanged between server and client (e.g. a village's actors, their
- * personas, and the state screens need to render), and the codecs that (de)serialize them.
+ * Payloads exchanged between server and client and their codecs: vanilla
+ * {@link net.minecraft.network.protocol.common.custom.CustomPacketPayload} records with a
+ * {@link net.minecraft.network.codec.StreamCodec}, on channels versioned by
+ * {@link com.devscafe.citymustgrow.protocol.ProtocolVersion}.
  *
- * <p>Pure payload shapes and vanilla network codecs only: no loader-specific networking API
- * (Fabric's or NeoForge's registration differs) and no rendering. {@code client-common} and the
- * two loader modules wire these messages to their own networking channel registration.
+ * <p>Pure payload shapes only: no loader networking API (each loader registers these on its own
+ * channel registry), no game logic and no rendering.
  */
 package com.devscafe.citymustgrow.protocol;

@@ -17,5 +17,5 @@ neoForge {
 }
 
 dependencies {
-    api project(':core')
+    api project(':api')
 }
