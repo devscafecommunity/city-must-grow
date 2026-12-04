@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
+import com.devscafe.citymustgrow.common.network.NetworkRuntime;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
@@ -49,6 +50,7 @@ public final class DimensionRuntime {
     private final ContentHolder content;
     private final LevelGrowth growth;
     private final LevelDefense defense;
+    private final NetworkRuntime network;
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
@@ -68,6 +70,7 @@ public final class DimensionRuntime {
         this.growth = new LevelGrowth(level, villages, blueprints, content::content,
                 new LotPlanner(LotPlanner.Settings.defaults()));
         this.defense = defense;
+        this.network = NetworkRuntime.create(level, villages, content, storehouses::keep);
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer) {
@@ -115,6 +118,11 @@ public final class DimensionRuntime {
 
     public LevelDefense defense() {
         return defense;
+    }
+
+    /** Relations, caravans and roads between the villages of this dimension. */
+    public NetworkRuntime network() {
+        return network;
     }
 
     /** The village whose center is closest to {@code pos}, within {@code maxDistance} blocks. */

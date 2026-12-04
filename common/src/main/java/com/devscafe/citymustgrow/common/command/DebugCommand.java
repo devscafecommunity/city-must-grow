@@ -78,6 +78,7 @@ public final class DebugCommand {
                         .then(literal("lots").executes(ctx -> command.inDimension(ctx, command::lots)))
                         .then(literal("needs").executes(ctx -> command.inDimension(ctx, GrowthDebug::needs)))
                         .then(literal("grow").executes(ctx -> command.inDimension(ctx, GrowthDebug::grow)))
+                        .then(NetworkDebug.command(runtime))
                         .then(literal("give")
                                 .then(argument("item", IdentifierArgument.id())
                                         .then(argument("amount", IntegerArgumentType.integer(1))
