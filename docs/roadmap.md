@@ -113,3 +113,333 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [ ] Parâmetros da rede por data pack (raio, reservas, capacidade) e procura de materiais a partir
       das obras planeadas
 - [ ] Relações que também descem (raids, roubo) e efeitos noutras fases (preços, defesa mútua)
+
+---
+
+# Roadmap: refinamentos por fase
+
+Este ficheiro não acrescenta fases. Cada fase mantém os seus itens `[ ]` já existentes e ganha aqui
+sub-refinamentos, numerados (`R<fase>.<n>`) para poderem ser referidos em commits e issues.
+
+Prioridades:
+- **P1**: evita corrupção de dados, grief, exploit ou comportamento errado em multiplayer.
+- **P2**: qualidade e coerência do comportamento.
+- **P3**: polimento.
+
+Os refinamentos partem só do roadmap. Alguns podem já estar tratados no código: risque-os.
+
+## Critério de pronto de um refinamento
+- [ ] Teste: unitário ou de propriedade no `core`, e GameTest se tocar na borda
+- [ ] Observável: aparece no profiler ou num `debug` (e explica o porquê quando decide)
+- [ ] Parametrizável: valores em data pack ou config, com default razoável
+- [ ] Multiplayer: pensado para vários jogadores a agir ao mesmo tempo
+- [ ] Reversível: desligável por interruptor de config, sem apagar dados
+
+---
+
+## Fase 0: Fundações
+
+### Dados e ciclo de vida
+- [ ] **R0.1 (P1)** Versão do esquema nos três SavedData (`villages`, `market`, `network`), com migrações encadeadas e teste que carrega ficheiros de versões antigas guardados como fixtures.
+- [ ] **R0.2 (P1)** Leitura tolerante: campo em falta ou inválido usa o default e regista aviso, nunca impede o arranque. Vila com dados irrecuperáveis é isolada, não apagada.
+- [ ] **R0.3 (P1)** Ciclo de vida da vila: ativa, dormente, abandonada, dissolvida. Sem sino, camas ou villagers a vila fica dormente e depois abandonada (prazo configurável). Fusão quando duas vilas passam a partilhar POIs, sem duplicar stock.
+- [ ] **R0.4 (P1)** Falsos positivos na deteção: trading halls, farms de villagers e conversões de zombie villager não podem virar "vila". Mínimos configuráveis de camas e sino, e villagers com acesso real às camas. Comando `debug why-not-village <pos>`.
+- [ ] **R0.5 (P2)** Revalidação incremental dos POIs (sem varrer tudo): sino movido, centro recalculado com histerese.
+
+### Nomes
+- [ ] **R0.6 (P2)** Nomes únicos por mundo. Renomear o sino numa bigorna renomeia a vila (e a vila deixa de gerar nome). Listas de nomes por paisagem em data pack.
+- [ ] **R0.7 (P2)** Texto para clientes vanilla: sem chaves de tradução próprias. Mensagens e livros usam texto literal, com idioma configurável por servidor.
+
+### Operação
+- [ ] **R0.8 (P1)** Config única e idêntica nos dois loaders (mesmo ficheiro, formato e chaves), recarregável. Interruptores por sistema (economia, construção, defesa, comércio, rede), por dimensão e por vila.
+- [ ] **R0.9 (P1)** Remoção segura do mod: nada próprio registado no vanilla, baús do armazém e sinos nomeados continuam válidos. Checklist manual de remoção documentada.
+- [ ] **R0.10 (P2)** Permissões dos comandos separadas: consulta (`villages`, `network`) vs. alteração (`found`, `grow`, `trade`). Autocompletar de vilas e templates.
+
+### Kernel e determinismo
+- [ ] **R0.11 (P1)** `TickScheduler`: back-off automático quando o TPS desce, fila justa entre vilas (sem starvation), contador de tarefas adiadas.
+- [ ] **R0.12 (P2)** Profiler com percentis (p50/p95/p99) por sistema, aviso no log quando o orçamento é ultrapassado N vezes seguidas, export CSV.
+- [ ] **R0.13 (P1)** Determinismo auditável: seed por vila derivada de ID estável (não da ordem de carregamento). Teste que simula com ordens de inserção diferentes e compara snapshots. Regra ArchUnit contra iteração de `HashMap`/`HashSet` no `core`.
+- [ ] **R0.14 (P2)** Catch-up: testar e documentar o teto de 60 dias e guardar os "dias não simulados" por vila para diagnóstico.
+- [ ] **R0.15 (P2)** Escrita atómica no save. Teste que interrompe o servidor a meio de uma obra ou caravana e verifica a consistência no arranque seguinte.
+
+### CI e compatibilidade
+- [ ] **R0.16 (P2)** Matriz de versões 1.21.x no CI. Política para GameTests instáveis (retry limitado e relatório). Pelo menos um teste em servidor dedicado real.
+- [ ] **R0.17 (P3)** Lista/tag de entidades a ignorar por compatibilidade. Mixins sem `@Overwrite`, com audit no arranque dos testes.
+
+---
+
+## Fase 1: Economia mínima
+
+### Regras e dados
+- [ ] **R1.1 (P1)** Regras `when/do` com histerese e cooldown: uma regra não desfaz outra em ciclo (flip-flop de empregos). Ordem de avaliação determinística, profundidade limitada.
+- [ ] **R1.2 (P2)** `debug rules why <vila>`: regras avaliadas, condições e porque dispararam ou não.
+- [ ] **R1.3 (P1)** Data packs: validação ao carregar com ficheiro, campo e motivo. `/reload` atómico (se falhar mantém a configuração anterior e avisa). Campo `format` por ficheiro.
+
+### População e trabalho
+- [ ] **R1.4 (P2)** Emprego estável por villager (UUID): mudança com inércia mínima de dias, preferindo quem já tem profissão vanilla compatível.
+- [ ] **R1.5 (P1)** Escassez com consequência: fome prolongada leva a racionamento, decrescimento (villagers partem) e eventos no registo da vila. Hoje só há limite de crescimento.
+- [ ] **R1.6 (P2)** Dieta com bónus de variedade e alimentos de outros mods via tag.
+
+### Lenhadores
+- [ ] **R1.7 (P1)** Só árvores naturais fora das zonas dos jogadores: ignorar árvores junto a construções, com blocos não naturais à volta, folhas colocadas (`persistent=true`) ou dentro de claims (evento cancelável).
+- [ ] **R1.8 (P2)** Sustentabilidade: replantio por espécie (guardar saplings), densidade mínima no raio, nunca desbastar tudo. Árvores gigantes, mangais e cogumelos tratados ou ignorados de forma explícita.
+- [ ] **R1.9 (P2)** Robustez de pathing: timeout por alvo, lista negra temporária de alvos inalcançáveis, tratamento de árvore que cai sobre construção.
+
+### Agricultores
+- [ ] **R1.10 (P1)** Só farmland da vila (lotes de quinta e raio do centro). Quintas de jogadores não são colhidas sem consentimento (config), com forma de marcar dentro/fora.
+- [ ] **R1.11 (P2)** Culturas completas (trigo, cenoura, batata, beterraba) com replantio e conversões próprias, e farmland hidratado.
+
+### Armazém
+- [ ] **R1.12 (P1)** Reconciliação do espelho à prova de corridas: jogador e vila a mexer no mesmo tick, funis à volta, baú destruído (o stock mantém-se e a vila reconstrói), baú duplo. Teste de propriedade com sequências aleatórias: `Stockpile` ≡ conteúdo físico.
+- [ ] **R1.13 (P2)** Vários armazéns por vila com atribuição por proximidade. Limite de slots, com o excedente a ficar só no abstrato.
+
+### Mineiros
+- [ ] **R1.14 (P1)** Segurança: nunca expor lava, água ou cavernas novas, nem minar em chunks de fronteira. Política explícita de minérios (ferro e carvão alimentam contratação e custos; ouro e diamante ficam de fora).
+
+### Equilíbrio
+- [ ] **R1.15 (P1)** Harness de equilíbrio no `core`: cenários-padrão (sem terra, sem madeira, ilha, deserto) simulados 100–300 dias, com limites aceitáveis de população e stock como testes de regressão.
+- [ ] **R1.16 (P2)** `debug economy`: percentagem da produção física vs. abstrata e divergências. Garantia de nunca contar duas vezes.
+
+### Contratos de troca e ofícios (sub-fase da Fase 1)
+
+Princípio: o contrato automatiza **o que o vanilla já vende**. Itens melhores (encantados, de nível alto) vêm
+de **pedidos** feitos pessoalmente aos villagers. Os raros entram na vila por **lotes de caravana** e são
+transformados pelos **ofícios** ao longo dos dias.
+Dependências: mercado e reputação (Fase 4), caravanas abstratas (Fase 5), proteção dos villagers (Fase 3).
+Ordem sugerida: ofícios, lotes de caravana, contratos, pedidos.
+
+Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
+- **Quem faz**: o contrato liga-se a um ofício (armeiro, ferreiro, bibliotecário…). O nível máximo do
+  contrato é o nível do melhor villager vivo e empregado desse ofício na vila. Para trocar por ferramentas
+  de diamante, a vila precisa de um mestre armeiro de verdade — o mestre sobe pelo método vanilla, e a
+  defesa (Fase 3) passa a proteger algo valioso.
+- **Com quê**: os itens saem do `Stockpile` da vila. Ferro vem dos mineiros. Diamante não vem de nenhum
+  trabalhador: entra por importação (lotes de caravana, Fase 5) ou por encomenda do jogador (entrega de
+  matéria-prima ao ofício). Sem stock o contrato pausa, e a escassez sobe o preço pela curva da Fase 4.
+- **Quanto**: teto de trocas por dia de jogo (≈ 24/dia no nível 1, equivalente a um villager com 2
+  reabastecimentos; sobe até ~3× com o nível). Afina-se com o harness de equilíbrio (R1.15).
+- **Quão depressa evolui**: o contrato ganha XP por uso, como um villager, mas só até ao teto do travão 1.
+  O diamante exige primeiro volume de trocas nos níveis baixos.
+
+#### Contratos (automação com funis)
+- [ ] **R1.17 (P1)** Contrato = barril físico vanilla com componentes de dados (ID único, vila, ofício). O ID fica registado no SavedData e um segundo item com o mesmo ID (cópia ou dupe) é recusado. Ligado ao mercado de uma vila, dentro do raio.
+- [ ] **R1.18 (P1)** Processamento em lotes por intervalo, nunca por evento de funil: o ritmo é o do contrato (ponto de partida ≈ 24 trocas/dia de jogo no nível 1, a afinar com o R1.15), independente da velocidade dos funis.
+- [ ] **R1.19 (P1)** Transação atómica: simular a inserção da saída. Se não couber, não consome a entrada. Nunca consumir sem entregar.
+- [ ] **R1.20 (P1)** Só processa com o chunk carregado, como uma farm (sem catch-up offline). O buffer fica no contentor físico; corta uma classe inteira de exploits de produção offline.
+- [ ] **R1.21 (P1)** Lista branca de pagamento (itens "limpos", ver R4.1). Os bens de saída nunca são aceites como pagamento. Shulkers e containers com conteúdo são recusados.
+- [ ] **R1.22 (P1)** Invariantes testadas: contrato → mercado nunca dá lucro (incluindo o ciclo entre vilas), o contrato nunca excede o stock da vila, teto diário por contrato e por jogador/vila, máximo de contratos ativos por jogador e por vila (ex.: 3), limite por chunk (lag).
+- [ ] **R1.23 (P2)** Níveis 1–5 por XP de uso, limitados pelo nível do melhor villager vivo e empregado do ofício. Catálogo derivado das ofertas reais dos villagers da vila, só itens como no vanilla (sem melhorias): nível 1 ferramentas de pedra/pão/papel (reputação mínima, villager ≥ nível 1); 2–3 ferro, armas e armaduras simples, livros de nível baixo (XP do contrato, villager ≥ nível 2–3); 4–5 diamante e livros de nível alto (mestre na vila, stock de matéria-prima rara, XP alto). Encantamentos seguem a lógica vanilla, catálogo sorteado por vila e rotativo (por semana de jogo, com seed); Mending fica com slot raro e preço alto.
+- [ ] **R1.24 (P2)** Arrendamento com renovação em esmeraldas (sumidouro, ver R4.7). Contrato suspenso e recuperável se o contentor for destruído ou movido (pistões, explosões). `debug contracts`.
+- [ ] **R1.25 (P2)** Ecrã de estado 9×6 (só leitura): nível, usos de hoje, XP, stock em falta, motivo da pausa. Aberto pelo servidor, como o mercado.
+- [ ] **R1.26 (P1)** GameTests com funis a alimentar e a extrair, remoção do contentor a meio da transação, contratos em cadeia (saída de um como entrada de outro) e cópia do item.
+
+#### Lotes especiais de caravana
+- [ ] **R1.27 (P1)** Depois de a vila desbloquear caravanas, cada viagem pode trazer um lote especial ganho "no caminho", nos dois sentidos (sorteios independentes). O conteúdo vem de tabelas por data pack e a vila de origem não precisa de o ter: é um buff bidirecional (a caravana sai quase vazia de X para Y e pode ganhar o lote em qualquer sentido da viagem).
+- [ ] **R1.28 (P1)** Raro mas regular: probabilidade por viagem com proteção contra azar (zero durante um cooldown mínimo, sobe até ficar garantida numa janela). RNG determinístico por rota. Condicionantes: distância, estrada construída, afinidade, segurança da rota.
+- [ ] **R1.29 (P1)** Orçamento global de raros por rede e por vila (crescimento sublinear com o número de vilas) e teto de stock bruto por vila, para redes grandes não inundarem tudo de itens raros.
+- [ ] **R1.30 (P2)** Absorção: a vila destino compra o lote até ao limite da tesouraria e da procura (os villagers negoceiam o item lá). O sobrante regressa na caravana e soma-se ao lote ganho no regresso — se Y não negociar tudo e X também ganhar um buff no regresso, X fica com o dobro. Sem ping-pong infinito: o preço cai com o stock, há teto de stock e orçamento global.
+- [ ] **R1.31 (P2)** Arbitragem: com preços brutos baixos em glut numa vila, correr o agente de teste da R4.6 entre as duas vilas e decidir tetos.
+
+#### Ofícios (transformação)
+- [ ] **R1.32 (P1)** Cadeias de produção por data pack: receita entrada → saída, tempo, ofício e nível exigidos. O bruto fica em stock alguns dias (janela barata para o jogador comprar) antes de os artesãos o consumirem — permite comprar matéria-prima rara mais barata antes de virar item acabado.
+- [ ] **R1.33 (P2)** Só produz villager vivo, empregado e do nível exigido. Sem mestre a cadeia pára. Produção física opcional (o villager vai ao posto), com fallback abstrato.
+- [ ] **R1.34 (P2)** Prioridade do consumo: necessidades da vila (guardas, obras) antes de excedentes para o mercado.
+
+#### Pedidos aos villagers
+- [ ] **R1.35 (P1)** Ecrã de pedidos próprio, aberto a partir do ecrã do villager (sem itens novos). O jogador entrega materiais reais (ex.: ferro a um ferreiro) e paga uma taxa; o villager devolve o item melhorado (ferramenta/arma encantada, como no vanilla). Fila limitada por villager, entregas guardadas no SavedData e recolhidas no ecrã.
+- [ ] **R1.36 (P1)** Encantamentos dentro dos intervalos vanilla do nível do villager (`enchant_with_levels`), nunca acima — a base segue o vanilla, mas com margem de ajuste balanceada por mod. Pagar mais move a qualidade dentro do intervalo. Distribuição truncada (sem anomalias), teto semanal por villager e por jogador.
+- [ ] **R1.37 (P2)** Mending garantido no último nível (opção de preço alto). Outros encantamentos raros por tabela de data pack.
+- [ ] **R1.38 (P2)** Taxa base derivada dos preços vanilla. Materiais entregues são consumidos (sumidouro). Invariante: o pedido nunca sai mais barato do que a rota vanilla equivalente.
+- [ ] **R1.39 (P3)** Coexistência com as trocas vanilla: os contratos não alteram as ofertas vanilla dos villagers. É a única via para itens acima do que o contrato automatizado oferece.
+
+---
+
+## Fase 2: Construção
+
+### Lotes
+- [ ] **R2.1 (P1)** Revalidar o lote antes de construir (terreno mudou, jogador construiu, árvore cresceu). Reservas com expiração. Nunca sobre blocos não naturais.
+- [ ] **R2.2 (P1)** Respeitar o que já existe: bounding boxes de estruturas vanilla (templos, minas, cidade antiga…) e evento cancelável `LotClaimCheck` para claims de terceiros.
+- [ ] **R2.3 (P2)** Terraformação leve (≤ 2 blocos) com custo em materiais, fundações onde o desnível o exija, atenção a água e lava vizinhas.
+- [ ] **R2.4 (P2)** Caminhos entre lotes construídos de facto. Crescimento orgânico: radial a partir da praça, preferindo lotes junto a ruas existentes.
+
+### Construtor
+- [ ] **R2.5 (P1)** Obra persistente: progresso bloco a bloco guardado e sobrevive a reinício. Construtor morto ou ausente é reatribuído. Obra abandonada é cancelada com política de reembolso.
+- [ ] **R2.6 (P1)** Materiais insuficientes a meio: pausa com prazo e depois cancelamento. Nunca deixar edifício meio construído para sempre.
+- [ ] **R2.7 (P2)** Ordem realista (fundação, paredes, telhado, interior), ritmo por dificuldade, partículas e som por bloco, andaimes opcionais.
+- [ ] **R2.8 (P2)** Estado de blocos correto (rotação/espelho, portas, camas de duas metades, waterlogging). Validação pós-obra: porta, cama, telhado, caminho até à praça.
+- [ ] **R2.9 (P1)** Iluminação e anti-spawn: lotes e ruas com luz mínima verificada, para a vila não gerar mobs lá dentro.
+- [ ] **R2.10 (P1)** POIs depois de construir: a cama conta como POI e é adotada. `free_homes` só sobe quando a cama está livre e alcançável.
+
+### Crescimento
+- [ ] **R2.11 (P1)** Limite de obras simultâneas por vila e por servidor. Sem obras durante alarme, raid ou noite com ameaça. Reserva de materiais para a defesa.
+- [ ] **R2.12 (P2)** Prioridade por necessidade e custo, com histerese (sem construir e demolir). `debug grow why` com o raciocínio.
+- [ ] **R2.13 (P2)** Mais biomas por data pack (jungle, swamp, mesa, cherry), com variedade (processors de blocos aleatórios, cores de cama e lã por vila, estandarte próprio).
+- [ ] **R2.14 (P3)** Variantes por tamanho e por idade da vila, com degradação estética opcional (musgo, ruína).
+- [ ] **R2.15 (P2)** Planeamento incremental: teste de regressão ao orçamento medido hoje (2–8 ms), com alerta no profiler.
+- [ ] **R2.16 (P1)** Só overworld por defeito, com tolerância a alturas e biomas inválidos.
+
+### Sistema de colonos (adição à Fase 2)
+
+Princípio: a colonização é uma máquina de estados **abstrata e determinística**, em lockstep com a rede (online ≡ catch-up offline). O mundo físico só é tocado com chunks carregados. Nenhuma varredura custosa: usa o grafo de vizinhança já calculado e amostragem de terreno sem gerar chunks.
+Dependências: população e stock (Fase 1), `LotPlanner` e construtor (Fase 2), caravanas abstratas, afinidade e estradas (Fase 5).
+Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de colonos, fundação, rota.
+
+#### Elegibilidade e linhagem
+- [ ] **R2.17 (P1)** Linhagem: cada vila guarda `lineageId`, `geração` (A=0, B=1, C=2…) e `parentId`. Vilas naturais ou vanilla não têm linhagem. Estado em `citymustgrow_network` (SavedData), versionado (R0.1).
+- [ ] **R2.18 (P1)** Isolamento sem varreduras: a vila-raiz é isolada se o grafo de vizinhança (Fase 5) não tiver nenhuma vila de outra linhagem dentro do raio configurável. Aldeias vanilla nunca visitadas (que o mod não conhece): calcular posições potenciais pela matemática do `StructurePlacement` das aldeias, sem gerar chunks e sem `locate`. A validar num spike antes de depender disto.
+- [ ] **R2.19 (P1)** Paragem por contacto: se aparece no grafo uma vila de outra linhagem (ou natural), a linhagem fica `contactada` e deixa de expandir. Processos em curso: a caravana em trânsito chega e funda, mas não se iniciam novos.
+- [ ] **R2.20 (P1)** Limites: as gerações A e B têm regras base. A partir da terceira (C) os requisitos crescem por geração (população, pontuação mínima do sítio, nível do cartógrafo, reserva de stock, cooldown), com a geração de arranque da rampa configurável (`ramp_start_generation`, default 2 = C). Teto duro por linhagem (orçamento de vilas, default 8) e por região do mundo. Máximo de colónias filhas por vila (default 2).
+
+#### Cartógrafo
+- [ ] **R2.21 (P1)** Todas as vilas procuram ter um cartógrafo (profissão vanilla, mesa de cartografia, template vanilla da casa do cartógrafo) que gere o planeamento das obras. Sem cartógrafo a vila faz só expansões básicas (casas, quintas). Obras complexas (muros elaborados, expansões da praça, torres e postos de vigia, obras em paralelo) exigem cartógrafo: cada tipo de edifício por data pack ganha o campo `requires_cartographer_level` (default 0, para os tipos já existentes continuarem iguais). Flag de config para o modo legado, para não quebrar vilas já existentes.
+- [ ] **R2.22 (P1)** Vilas isoladas dão prioridade ao cartógrafo e a subi-lo ao nível 2 (obrigatório para explorar). A subida usa a mecânica vanilla (XP e nível do villager), alimentada por trabalho abstrato diário que consome papel do stock. O papel vem de cana-de-açúcar colhida pelos agricultores (extensão da R1.11, cana → papel como trigo → pão). O nível abre as ofertas vanilla desse nível.
+- [ ] **R2.23 (P2)** Cartógrafo morto ou ausente: o processo de colonização suspende (não cancela) até haver um de nível suficiente.
+
+#### Pesquisa de sítios
+- [ ] **R2.24 (P1)** Gatilho: população acima do limiar de excedente (mantendo o mínimo da origem depois de enviar colonos), stock mínimo (comida e kit), cartógrafo nível 2 e nenhum processo ativo.
+- [ ] **R2.25 (P1)** Amostragem sem carregar chunks: anel ou espiral de candidatos (espaçamento configurável), RNG determinístico por vila, altura e bioma obtidos do gerador (ruído), 5×5 amostras por candidato para medir planura. Incremental, com orçamento por tick, retomável após reinício. Porta `SiteProbe` no `core` (fake nos testes).
+- [ ] **R2.26 (P1)** Regras do sítio por data pack: bioma permitido (tag), sem oceano, rio ou pico, declive máximo, planura mínima, água, madeira e pedra a ≤ R blocos, solo cultivável, distância mínima a vilas conhecidas ou potenciais e máxima ≤ raio de vizinhança (para a rede ligar), sem estruturas vanilla, só overworld, rota sem oceano ou ravina (pontes ainda pendentes). Pontuação ponderada com limiar mínimo por geração.
+- [ ] **R2.27 (P2)** Memória de falhas: sítios rejeitados ficam em lista negra por vila com TTL. Backoff exponencial entre pesquisas falhadas e limite de pesquisas por dia.
+
+#### Caravana de colonos
+- [ ] **R2.28 (P1)** Composição por data pack: N villagers básicos, 1–2 guardas, lhamas de carga e kit inicial (comida para X dias, madeira, pedra, ferramentas). Custos reais debitados da origem (população e stock), que nunca desce abaixo do mínimo.
+- [ ] **R2.29 (P2)** Viagem abstrata reaproveitando as caravanas da Fase 5 (tempo ⌈distância/256⌉, risco pela segurança da rota). Perda total ou parcial registada. Versão física quando os dois extremos estão carregados (liga à R5.10).
+- [ ] **R2.30 (P1)** Colonos nunca vêm de villagers do jogador: só desempregados sem nome, sem trela, sem veículo e sem profissão, preferindo a população abstrata. Remoção física só com o chunk carregado.
+
+#### Fundação
+- [ ] **R2.31 (P1)** Fundação lazy: à chegada a vila é criada como dados (estado "fundada abstrata"), com linhagem, geração, população e stock. Materializa-se (sino, casas iniciais e armazém por templates, pelo construtor) quando os chunks carregam, em vários ticks e com orçamento. Sem forceload: a colónia espera até haver chunks carregados.
+- [ ] **R2.32 (P1)** Validação com terreno real na materialização: se o `LotPlanner` não achar lotes suficientes (mínimo K), desloca o centro dentro de um raio. Se falhar, a colónia falha: os colonos regressam à origem depois de um prazo, parte do kit perde-se e o sítio vai para a lista negra.
+- [ ] **R2.33 (P1)** Respeito pelos jogadores: evento cancelável `LotClaimCheck`, deteção de blocos não naturais no sítio, e fundação adiada se houver construção de jogador perto (R2.1, R2.2).
+- [ ] **R2.34 (P2)** Nome procedural e estandarte próprios, e sequência de fundação visível para quem estiver perto (partículas e sons).
+
+#### Rota e apoio inicial
+- [ ] **R2.35 (P1)** Ao fundar, criar a rota origem ↔ colónia: afinidade inicial ≥ limiar de estradas (3) e estrada planeada automaticamente (Fase 5). Acordo de apoio inicial: a origem envia comida com prioridade durante N dias.
+- [ ] **R2.36 (P2)** A colónia usa o estilo de templates do bioma local e herda a linhagem. Fica independente, mas mantém afinidade com a mãe.
+
+#### Estado, testes e controlo
+- [ ] **R2.37 (P1)** Máquina de estados persistente: ociosa, a preparar, a procurar, pronta, em trânsito, fundada (abstrata), materializada ou falhada. Comandos `debug colonize state|why|sites|force`.
+- [ ] **R2.38 (P1)** Testes no `core`: pontuação de sítios com terreno falso, máquina de estados e regras de linhagem (propriedades: nunca excede o teto, o contacto para a expansão, a geração está correta), determinismo e online ≡ offline em lockstep com a rede. GameTests: materialização em terreno bom e mau, chegada da caravana, claim a cancelar.
+- [ ] **R2.39 (P1)** Controlo de ritmo: `colonization.enabled` por dimensão, máximo de colónias por mundo, distância mínima ao spawn, no máximo 1 fundação por linhagem a cada N dias de jogo, orçamento no profiler.
+
+---
+
+## Fase 3: Defesa
+
+### Alerta
+- [ ] **R3.1 (P1)** Filtro de ameaças: ignorar mobs presos (mob farms, jaulas), atrás de vidro, passivos ou neutros e os que não alcançam a vila. Linha de visão e raio configuráveis, ameaças com TTL.
+- [ ] **R3.2 (P1)** Alarme sem oscilação: entrada e saída com histerese, cooldown dos gritos, propagação com número máximo de saltos.
+- [ ] **R3.3 (P2)** Mobs de outros mods via tags `#citymustgrow:threats` e `#citymustgrow:ignored`.
+
+### Guardas
+- [ ] **R3.4 (P1)** Leash: o guarda não persegue além de um raio máximo do centro e regressa. Nunca abandona os civis.
+- [ ] **R3.5 (P2)** Manutenção: a vila repara golems danificados com ferro do stock. Recontratação prioritária após baixas. Limite de guardas por população.
+- [ ] **R3.6 (P2)** Vínculo persistente à vila (UUID) que sobrevive a reinício e descarga. Golems órfãos são reatribuídos.
+- [ ] **R3.7 (P1)** Jogadores: guardas não atacam jogadores acima de um limiar de reputação, de forma coerente com o comportamento vanilla (hostil a quem matou villagers).
+
+### Esquadrões e Utility AI
+- [ ] **R3.8 (P2)** Formação em estrangulamentos (portões, ruas estreitas) a partir do plano de lotes. Líder estável, reagrupamento quando alguém cai.
+- [ ] **R3.9 (P2)** Retirada tática com vida baixa até ao ponto de reunião para reparação. Alvos prioritários.
+- [ ] **R3.10 (P1)** Utility AI estável: compromisso mínimo de ticks por ação (sem thrash), curvas testadas por cenários determinísticos (replay), `debug ai why <golem>`.
+
+### Raid e pós-ataque
+- [ ] **R3.11 (P2)** Raid por ondas: reagrupar entre ondas, contar baixas, recuperação pós-raid (reposição de guardas, pausa breve no crescimento).
+- [ ] **R3.12 (P1)** Reparação de danos: registar blocos destruídos nos edifícios da vila (creepers, ravagers) e reconstruir a partir do template, com custo do stock. Reaproveita o construtor da Fase 2.
+- [ ] **R3.13 (P2)** Jogadores que ajudam na defesa ganham reputação (liga à Fase 4). Aviso por actionbar aos jogadores próximos quando a vila é atacada.
+
+### Pendentes, detalhados
+- [ ] **R3.14 (P2)** Posto de vigia como tipo de edifício por data pack, no ponto alto do plano. Vigia com profissão vanilla, raio de deteção maior, aviso em cadeia.
+- [ ] **R3.15 (P3)** Abrigo: escolher a casa mais robusta e próxima, com fallback para o sino.
+
+### Desempenho
+- [ ] **R3.16 (P1)** Orçamento: máximo de entidades a reagir por tick, visão escalonada (sem raycasts de todos em todos os ticks), pathfinding de alarme limitado.
+
+### Clérigos (adição à Fase 3)
+- [ ] **R3.17 (P1)** Papel Clérigo na Utility AI com a ordem Heal: cura villagers e golems feridos da vila com efeitos vanilla (regeneração ou cura instantânea) e partículas. Alcance e cooldown configuráveis.
+- [ ] **R3.18 (P1)** Custo em stock por data pack (ex.: ingredientes de poção). Sem material o clérigo não cura e a vila regista a falta como necessidade visível.
+- [ ] **R3.19 (P1)** Segurança: só cura quando a ameaça junto ao ferido é baixa (mapa de ameaças), com prioridade por gravidade e por papel. Nunca deixa o ponto de reunião durante o alarme e fica protegido pelos guardas.
+- [ ] **R3.20 (P2)** Fora do âmbito, por decisão: curar zombie villagers (mexe no gossip e nos halls dos jogadores). Curar jogadores com boa reputação fica como opção de config, desligada por defeito.
+- [ ] **R3.21 (P2)** Clérigo morto ou ausente: a vila fica sem cura (modo básico) e o desempregado assume o posto livre. `debug` mostra a cobertura (clérigos vs. população).
+- [ ] **R3.22 (P2)** Testes: cenário determinístico de raid com baixas e cura, GameTest com cura durante alarme, propriedade de que o stock nunca fica negativo.
+
+### Guardas villager e super infantaria (adição à Fase 3)
+- [ ] **R3.23 (P1)** Decisão de plataforma: guardas comuns são villagers marcados (atores), os iron golems passam a super infantaria (elite, poucos e caros) e as caravanas usam o Wandering Trader (ver R5.14). Nenhuma entidade nova, nenhum disfarce.
+- [ ] **R3.24 (P1)** Spike (pré-requisito), em Java e na versão alvo: (a) render de espada, arco e besta na mão principal, (b) render do item de cabeça, (c) profissão sem posto de trabalho mantida por XP/nível, (d) dano aplicado diretamente sem atributo de ataque, (e) lista dos comportamentos do Brain a suprimir, (f) efeito do swing no modelo, (g) custo de tick com 100 guardas.
+- [ ] **R3.25 (P1)** Marcação e exclusões: dado persistente de "ator-guarda". Não conta como população, não reclama camas nem postos, não procria, não negoceia, não conta como mestre de ofício nos contratos (R1.23). Os hooks de outros mods ignoram-no por tag.
+- [ ] **R3.26 (P1)** Identidade visual vanilla: arquétipo pela profissão (arqueiro = flecheiro, soldado = armeiro de armas, pesado = armeiro), patente pelo distintivo de nível (pedra a diamante), nome visível "Guarda de <vila>". A profissão sem posto mantém-se por XP/nível.
+- [ ] **R3.27 (P1)** Equipamento real do stock: espada, arco, escudo e armadura vêm do `Stockpile` (ofícios, R1.32). Arma na mão principal visível, armadura nos slots (proteção real, invisível), item de cabeça como insígnia visível. Drops suprimidos. Desgaste opcional que consome stock.
+- [ ] **R3.28 (P1)** Combate sem atributo vanilla: o melee calcula o dano dos modificadores do item e aplica-o diretamente, com knockback manual, atraso curto de aviso, partículas de varrimento e som para compensar a falta de animação.
+- [ ] **R3.29 (P2)** À distância: seta vanilla lançada com o arco do guarda (força e encantamentos do item), pickup desativado, munição do stock ou configurável, som de arco.
+- [ ] **R3.30 (P2)** Escudo lógico: redução de dano frontal com som de bloqueio. A mão secundária provavelmente não renderiza (confirmar no spike).
+- [ ] **R3.31 (P1)** Brain de guarda: atividades próprias (patrulha, escolta, formação, alarme) comandadas pelas ordens da Utility AI. Suprimir pânico, sono (ou ronda noturna), reprodução, procura de emprego e trocas. Testes de cenário.
+- [ ] **R3.32 (P2)** Trabalhadores com a ferramenta visível na mão (machado, enxada, picareta), extensão barata da Fase 1.
+- [ ] **R3.33 (P2)** Golem como super infantaria: poucos, caros, ligados ao nível da vila, com atributos por nível e limite por população. A Utility AI diferencia a linha comum (villagers) da elite (golems).
+
+Hipóteses a avaliar no spike (sem veredito):
+- [ ] **H3.1** Partículas como animação de ataque: varrimento, crítico ou nuvem por tipo de arma, e um aviso de golpe junto à mão. Sempre com som, porque o jogador pode reduzir as partículas nas opções. Orçamento de partículas por tick.
+- [ ] **H3.2** Escudo flutuante: `ItemDisplay` efémero à frente do guarda, só em postura de defesa, sem caixa de colisão e nunca guardado no mundo (descartado ao descarregar e ao parar o servidor). Atualizar só quando o guarda muda de direção, e medir os pacotes.
+- [ ] **H3.3** Villager "coringa" (ator em branco): villager sem profissão, com marca de ator e persona por data pack (nome e cor, item na mão, item de cabeça, escala, partículas, efeitos, tipo de bioma como identidade da vila). Reutilizável para guardas, construtores, colonos, escoltas e emissários. A avaliar: sem profissão não há distintivo de nível, por isso a patente passa para nome, escala e insígnia.
+- [ ] **H3.4** Otimização do Brain "por fora": LOD de sensores, decisões no core fora da thread e Brain enxuto para atores. Medir a base primeiro. Pode exigir um mixin pequeno no fornecedor do Brain, a rever no spike.
+
+---
+
+## Fase 4: Comércio com o jogador
+
+### Segurança do mercado
+- [ ] **R4.1 (P1)** Itens com componentes: política explícita (aceitar só itens "limpos", itens danificados pagos proporcionalmente, recusar containers com conteúdo, tabela para encantados e nomeados). Testes de propriedade.
+- [ ] **R4.2 (P1)** Concorrência: dois jogadores no mesmo mercado, validação atómica no momento do clique. Fechar a UI se a vila desaparece, o jogador morre ou se afasta. Limite de cliques por segundo.
+- [ ] **R4.3 (P1)** Fracionários: o resto em micro-esmeraldas fica guardado por jogador e vila, sem perder valor nem dar lucro por arredondamento.
+- [ ] **R4.4 (P1)** Auditoria: registo de transações em ficheiro com rotação (jogador, vila, item, quantidade, preço) e `debug trades` com filtros, só para operadores.
+- [ ] **R4.5 (P2)** Inventário cheio: recusar a compra sem largar itens no chão, com mensagem clara.
+
+### Economia
+- [ ] **R4.6 (P1)** Arbitragem entre vilas: teste com agente que compra numa e vende noutra, e decisão sobre o lucro aceitável (tetos diários ou spread).
+- [ ] **R4.7 (P2)** Fontes e sumidouros da tesouraria simulados a longo prazo (receitas próprias, manutenção da vila), sem inflação nem falência permanente.
+- [ ] **R4.8 (P2)** Procura visível: necessidades (obra, guardas) aparecem como prémio de preço, com explicação na lore do item (base, stock, meta).
+
+### Reputação
+- [ ] **R4.9 (P2)** Decaimento lento até ao neutro, limites, penalizações (roubo, ataques a villagers e golems) e perdão. Uma só fonte de verdade documentada face ao Gossip vanilla.
+- [ ] **R4.10 (P2)** Roubo no armazém (pendente): detetar retiradas sem pagamento, com opção de pagar ao retirar.
+
+### Interface
+- [ ] **R4.11 (P2)** Categorias, páginas e ordenação no ecrã 9×6. Textos por idioma configurável (clientes vanilla).
+- [ ] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado.
+
+### Escala
+- [ ] **R4.13 (P2)** Teste de carga: N jogadores simulados a negociar na mesma vila e em vilas diferentes, sem deadlocks e com stock nunca negativo.
+
+---
+
+## Fase 5: Rede de vilas
+
+### Grafo e estado
+- [ ] **R5.1 (P2)** Vizinhança com índice espacial (grelha) em vez de O(n²), limite de vizinhos por vila, histerese. Teste de desempenho com 500 vilas.
+- [ ] **R5.2 (P1)** Estado da rede: compactação (caravanas entregues, estradas concluídas), versão do esquema com migração, teto de tamanho.
+
+### Acordos e relações
+- [ ] **R5.3 (P1)** Acordos estáveis: sem ciclos (A→B→A), equivalência de valor pelos preços base da Fase 4, prioridade a vilas em crise sobre a afinidade, vila pequena nunca esgotada.
+- [ ] **R5.4 (P2)** Afinidade com decaimento sem comércio e relações descendentes (raids, roubo) como contrapeso.
+- [ ] **R5.5 (P2)** Risco das caravanas: probabilidade de perda dependente da segurança da rota (RNG determinístico), escolta por guardas, perdas registadas.
+
+### Estradas
+- [ ] **R5.6 (P2)** Rede em árvore (MST) com reaproveitamento de troços existentes, em vez de malha completa.
+- [ ] **R5.7 (P1)** Estradas respeitam terreno de jogadores e claims (evento) e estruturas. Reparação de danos e pausa durante raids.
+- [ ] **R5.8 (P2)** Lanternas ou postes espaçados e placas de cruzamento (nome e distância) com sinais vanilla.
+- [ ] **R5.9 (P2)** Pavimento por bioma por data pack. Pontes sobre água (pendente) com custo em madeira.
+
+### Caravana física
+- [ ] **R5.10 (P1)** Ciclo de vida explícito (abstrata → física → abstrata) com estado único para nunca duplicar bens. Despawn seguro em chunks descarregados. Morte leva a perda parcial e efeito na afinidade.
+- [ ] **R5.11 (P3)** Comércio com a caravana física (liga à Fase 4) e escolta pelo jogador com reputação.
+
+### Legibilidade
+- [ ] **R5.12 (P2)** Mapa vanilla preenchido com banners nomeados das vilas e estradas (funciona em cliente vanilla).
+- [ ] **R5.13 (P2)** Parâmetros da rede por data pack (pendente), validados como na R1.3.
+
+---
+
+## Notas de visão (fora do roadmap atual)
+- **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
+
+## Primeiro lote sugerido (P1 de maior risco)
+Dados e arranque: R0.1, R0.2, R0.4, R0.8, R0.11, R0.13.
+Anti-grief e exploit: R1.7, R1.10, R1.12, R2.2, R4.1, R4.2, R4.3.
+Comportamento estável: R1.1, R1.3, R2.5, R3.1, R3.10.
