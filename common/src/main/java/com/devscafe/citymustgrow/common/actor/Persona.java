@@ -1,0 +1,34 @@
+package com.devscafe.citymustgrow.common.actor;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+
+/**
+ * Who an actor is: one generic entity type, many roles (guard, builder, settler, escort, envoy),
+ * each defined by data pack ({@code data/<ns>/citymustgrow/persona/<name>.json}).
+ *
+ * <p>Everything visual travels on what vanilla already syncs (custom name, equipment, the
+ * {@code scale} attribute) plus the clothes color: the client needs no copy of the personas.
+ *
+ * @param id              the file's id, e.g. {@code citymustgrow:guard}
+ * @param nameKey         translation key of the name shown above the actor
+ * @param clothesColor    RGB the robe and sleeves are dyed with
+ * @param equipment       item per slot, visible and protecting like a player's
+ * @param scale           vanilla {@code scale} attribute (rank, archetype)
+ * @param maxHealth       vanilla {@code max_health}
+ * @param attackDamage    vanilla {@code attack_damage}, before the held weapon's modifiers
+ * @param combatant       whether it picks fights with hostiles (guards) or keeps out of them
+ * @param ambientParticle shown around the actor now and then, if any
+ */
+public record Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
+                      float scale, double maxHealth, double attackDamage, boolean combatant,
+                      Optional<ParticleOptions> ambientParticle) {
+
+    public Persona {
+        equipment = Map.copyOf(equipment);
+    }
+}

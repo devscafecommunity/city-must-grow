@@ -1,0 +1,9 @@
+{
+  "name": "citymustgrow.persona.settler",
+  "clothes_color": "#6E8A3F",
+  "equipment": {
+    "mainhand": "minecraft:wooden_hoe"
+  },
+  "scale": 0.95,
+  "ambient_particle": {"type": "minecraft:happy_villager"}
+}

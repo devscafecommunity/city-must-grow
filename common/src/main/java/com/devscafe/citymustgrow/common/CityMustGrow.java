@@ -1,6 +1,9 @@
 package com.devscafe.citymustgrow.common;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
+import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.command.ActorDebug;
 import com.devscafe.citymustgrow.common.command.DebugCommand;
 import com.devscafe.citymustgrow.common.command.MarketDebug;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
@@ -39,6 +42,8 @@ public final class CityMustGrow {
     private final MarketPrices prices = new MarketPrices();
     private final PriceReloadListener priceReloadListener = new PriceReloadListener(prices);
     private final Markets markets = new Markets(this::runtime, prices);
+    private final Personas personas = new Personas();
+    private final PersonaReloadListener personaReloadListener = new PersonaReloadListener(personas);
     private ServerRuntime runtime;
 
     public CityMustGrow(LoaderPlatform platform) {
@@ -53,6 +58,15 @@ public final class CityMustGrow {
     /** Market prices listener; loaders register it under {@link PriceReloadListener#ID}. */
     public PreparableReloadListener priceReloadListener() {
         return priceReloadListener;
+    }
+
+    /** Actor personas listener; loaders register it under {@link PersonaReloadListener#ID}. */
+    public PreparableReloadListener personaReloadListener() {
+        return personaReloadListener;
+    }
+
+    public Personas personas() {
+        return personas;
     }
 
     /** Loader hook for players using an entity: sneak + use on a villager opens its village's market. */
@@ -76,6 +90,7 @@ public final class CityMustGrow {
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         DebugCommand.register(dispatcher, this::runtime, content::content);
         MarketDebug.register(dispatcher, markets);
+        ActorDebug.register(dispatcher, personas);
     }
 
     private Optional<ServerRuntime> runtime() {

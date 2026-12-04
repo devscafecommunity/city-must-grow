@@ -25,6 +25,9 @@ fabric / neoforge ──▶ common ──▶ core ──▶ api
 ```
 
 `client-common` nunca vê `core` nem `common`: o cliente só apresenta o que o servidor envia.
+O contrato entre os dois lados vive em `protocol`: payloads versionados e o que o cliente pode
+saber de uma entidade própria (ex.: `ActorView`, implementada pelo `Actor` do servidor e lida
+pelo `ActorRenderer`, genérico sobre ela).
 Como os loaders compilam tudo numa só unidade, essa fronteira e a de `common` nunca tocar em
 classes de cliente (`net.minecraft.client`) são verificadas com ArchUnit em cada módulo.
 
