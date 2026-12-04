@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:alarm_command_gathers_the_village",
+  "environment": "citymustgrow:defense",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 900
+}

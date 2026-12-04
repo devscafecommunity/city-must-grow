@@ -248,3 +248,44 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   dominado pela leitura do terreno; o `LotPlanner` puro custa < 0,5 ms (lê cada coluna uma vez para
   arrays e guarda os anéis de candidatos). Fica na thread do servidor; ver roadmap.
 
+## Defesa
+
+Núcleo em `core.defense` (Java puro, determinístico; só vê o domínio `village`). Um passo de
+defesa por vila ativa (`VillageDefense.step(Situation)`) a cada 10 ticks:
+
+1. **Alerta por vizinhança** (`AlertNetwork`): quem vê um hostil (raio 16) avisa quem está a
+   ≤ 12 blocos, que avisa os seus vizinhos, e assim por diante (componentes ligados, por id). Um
+   hostil é *reportado* quando o aviso chega a um guarda (ou um guarda o vê). Um villager isolado
+   sabe do perigo e foge, mas os guardas não ficam a saber.
+2. **Mapa de ameaças** (`ThreatMap`): o que foi reportado fica conhecido na última posição
+   reportada (os guardas continuam a caçá-lo quando os villagers o perdem de vista); esquece-se
+   quando morre, sai da área vigiada ou passa 200 ticks sem novo aviso.
+3. **Utility AI dos guardas** (`GuardTactics`): cada ação tem um score — intercetar (perigo da
+   ameaça × proximidade; o perigo cresce perto do centro e de civis expostos), escoltar um civil
+   exposto, guardar o ponto de reunião, patrulhar (base baixa). Três passos:
+   *reserva* (sempre ≥ 1 guarda com os civis havendo perigo, ⅓ sob alarme — o guarda que menos
+   falta faz noutro sítio), *guloso* (o melhor par guarda/ação, com retornos decrescentes para o
+   mesmo trabalho e escoltas exclusivas) e *esquadrão* (`Squad`: com ≥ 2 ameaças os intercetores
+   reúnem-se no membro mais perto do centro e só então atacam juntos a ameaça mais perigosa; não
+   voltam a reunir-se por se espalharem no combate). Empates por id.
+4. **Civis** (`CivilianProtocol`): com um hostil a ≤ 8 blocos, vão para o ponto de reunião; se o
+   próprio ponto está tomado, fogem para longe do hostil. Sob **alarme** (raid ativa, sino tocado
+   ou `debug alarm`, 600 ticks), todos se reúnem no ponto (o centro da vila, onde está o sino).
+5. **Contratação** (`GuardRecruitment`): 1 guarda por 6 villagers (máx. 3); com ferro no stock
+   a vila paga 36 lingotes e ganha um iron golem; no máximo uma contratação por dia.
+
+Adaptadores em `common.defense`:
+
+| Classe | Papel |
+|---|---|
+| `DefenseScan` | Só vilas com o centro a ser ticked; caixas à volta do centro, os mais perto primeiro (orçamento: 48 civis, 8 guardas, 24 hostis). Villagers e golems pertencem ao centro mais próximo; hostis (`Enemy`, sem creepers) são partilhados. Lê `ServerLevel.getRaidAt` e os sinos da vila (POIs de reunião a ≤ 32 blocos) a tocar. |
+| `GuardCommands` | Iron golems vanilla: `setTarget` quando a ameaça está a ≤ 16 blocos, senão navegação até lá; o guarda da reserva pode lutar perto mas volta quando se afasta > 6 blocos. Os goals vanilla fazem o combate. |
+| `CivilianCommands` | Villagers vanilla pela memória `walk_target` (como `VillagerBody`); fuga com `LandRandomPos.getPosAway`. |
+| `LevelDefense` | Job do scheduler por dimensão; os villagers com uma ordem ficam fora de serviço para o `PhysicalWork`. |
+| `DefenseSavedData` | `citymustgrow_defense.dat`: golems contratados e última contratação, por vila. Ameaças, alarme e esquadrões são transitórios. |
+
+Porque guardas = iron golems: são entidades vanilla que já sabem lutar (goals de alvo e corpo a
+corpo), os clientes vanilla conhecem-nos e não é preciso mexer no Brain dos villagers (que não
+atacam). O mod só escolhe o alvo e o sítio; os golems de jogadores nunca são recrutados.
+Debug: `/citymustgrow debug threats` (ameaças, alarme, esquadrão e ordens da vila mais próxima)
+e `debug alarm`.

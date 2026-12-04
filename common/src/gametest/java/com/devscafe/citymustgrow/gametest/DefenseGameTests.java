@@ -1,0 +1,182 @@
+package com.devscafe.citymustgrow.gametest;
+
+import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
+import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
+
+import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Blocks;
+
+/**
+ * Village defense in the real game, on the 48x8x48 {@code citymustgrow:defense_area}.
+ *
+ * <p>The tests run in their own environment ({@code citymustgrow:defense}: noon, clear weather), so
+ * in their own batch: villagers are awake, and the defense villages neither shadow the village
+ * detection test (no new village within 96 blocks of another) nor pull other tests' villagers
+ * to their rally points.
+ *
+ * <p>Hostiles are husks (they do not burn in daylight; the test server runs on normal difficulty)
+ * and are kept still with NoAI, so the geometry of each scenario holds.
+ */
+final class DefenseGameTests {
+
+    private static final BlockPos CENTER = new BlockPos(24, 1, 24);
+    /** Village center for the warning test, so the husk can stand far beyond golem sight. */
+    private static final BlockPos WEST_CENTER = new BlockPos(4, 1, 24);
+    /** A bell of the village, away from its center. */
+    private static final BlockPos BELL = new BlockPos(40, 1, 8);
+    /** Guards hold the rally point within this distance (the adapter's leash plus some slack). */
+    private static final double RALLY_REACH = 8;
+    /** Villagers count as gathered this close to the center. */
+    private static final double GATHERED = 4.5;
+
+    private DefenseGameTests() {
+    }
+
+    /**
+     * Two golems by a village center on the west side, villagers every 11 blocks eastwards and a
+     * husk 10 blocks past the last one: the golems are 42 blocks from it, far beyond vanilla golem
+     * sight (16), so only the villagers' warning, passed from one to the next, can send them in
+     * time. One golem kills the husk, the other never leaves the center.
+     */
+    static void guardsAnswerAVillagersWarning(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Atalaia Teste", WEST_CENTER);
+        var guards = List.of(helper.spawn(EntityType.IRON_GOLEM, WEST_CENTER.offset(0, 0, -2)),
+                helper.spawn(EntityType.IRON_GOLEM, WEST_CENTER.offset(0, 0, 2)));
+        var lookouts = List.of(helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(10, 0, 4)),
+                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(21, 0, 4)),
+                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(32, 0, 4)));
+        // Lookouts stand still, off the golems' way: wandering villagers would break the chain at
+        // random, and a villager without AI is a wall to a golem.
+        lookouts.forEach(lookout -> lookout.setNoAi(true));
+        var husk = helper.spawn(EntityType.HUSK, WEST_CENTER.offset(42, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+
+        helper.succeedWhen(() -> {
+            helper.assertFalse(husk.isAlive(), "the husk should have been killed by the guards");
+            helper.assertTrue(husk.getLastHurtByMob() instanceof IronGolem, "a guard should have killed the husk");
+            helper.assertTrue(guards.stream().anyMatch(golem -> isNear(helper, golem, WEST_CENTER, RALLY_REACH)),
+                    "one guard must stay with the villagers at the center");
+            cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
+        });
+    }
+
+    /**
+     * Ringing a bell of the village sounds the alarm: villagers gather at the village center and
+     * both guards hold it. The bell stands away from the center on purpose: vanilla villagers and
+     * golems are drawn to bells (meeting points) by themselves, the center only by the alarm.
+     */
+    static void aBellSoundsTheAlarm(GameTestHelper helper) {
+        buildFloor(helper);
+        helper.setBlock(BELL, Blocks.BELL);
+        var village = foundVillage(helper, "Sino Teste", CENTER);
+        var villagers = List.of(helper.spawn(EntityType.VILLAGER, CENTER.offset(12, 0, 0)),
+                helper.spawn(EntityType.VILLAGER, CENTER.offset(0, 0, -12)),
+                helper.spawn(EntityType.VILLAGER, CENTER.offset(-10, 0, 8)));
+        var golems = List.of(helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(14, 0, 8)),
+                helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(-12, 0, -10)));
+        helper.runAfterDelay(2, () -> ((BellBlock) Blocks.BELL)
+                .attemptToRing(helper.getLevel(), helper.absolutePos(BELL), Direction.NORTH));
+
+        helper.succeedWhen(() -> {
+            villagers.forEach(villager -> helper.assertTrue(isNear(helper, villager, CENTER, GATHERED),
+                    "every villager should gather at the village center"));
+            golems.forEach(golem -> helper.assertTrue(isNear(helper, golem, CENTER, RALLY_REACH),
+                    "the guards should hold the rally point"));
+            cleanUp(helper, village, List.of(villagers.get(0), villagers.get(1), villagers.get(2), golems.get(0), golems.get(1)));
+        });
+    }
+
+    /** {@code /citymustgrow debug alarm} works like the bell; {@code debug threats} reports. */
+    static void alarmCommandGathersTheVillage(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Alarme Teste");
+        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(-12, 0, -6));
+        helper.runAfterDelay(1, () -> helper.assertTrue(executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug alarm") == 1,
+                "debug alarm should sound the nearest village's alarm"));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(isNear(helper, villager, GATHERED), "the villager should gather at the center");
+            helper.assertTrue(executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug threats") == 0,
+                    "debug threats should report a defended village with no threats");
+            cleanUp(helper, village, List.of(villager));
+        });
+    }
+
+    /** A village big enough for a guard, with the iron for it, hires an iron golem. */
+    static void aVillageHiresAGuardWithItsIron(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Ferro Teste");
+        village.growPopulation(GuardRecruitment.VILLAGERS_PER_GUARD);
+        village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
+        villages(helper).save(village);
+        var rosters = helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
+
+        helper.succeedWhen(() -> {
+            var hired = rosters.hired(village.id());
+            helper.assertTrue(hired.size() == 1, "the village should have hired one guard, has " + hired);
+            helper.assertTrue(village.stockpile().amount(GuardRecruitment.IRON) == 0, "the guard is paid with the iron");
+            var golem = helper.getLevel().getEntity(hired.getFirst());
+            helper.assertTrue(golem instanceof IronGolem && golem.isAlive() && isNear(helper, golem, 12),
+                    "the hired guard should be an iron golem near the center");
+            cleanUp(helper, village, List.of(Objects.requireNonNull(golem)));
+        });
+    }
+
+    private static boolean isNear(GameTestHelper helper, Entity entity, double distance) {
+        return isNear(helper, entity, CENTER, distance);
+    }
+
+    private static boolean isNear(GameTestHelper helper, Entity entity, BlockPos relativeCenter, double distance) {
+        var center = helper.absolutePos(relativeCenter);
+        double dx = entity.getX() - (center.getX() + 0.5);
+        double dz = entity.getZ() - (center.getZ() + 0.5);
+        return dx * dx + dz * dz <= distance * distance;
+    }
+
+    private static void buildFloor(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 0, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE));
+    }
+
+    private static Village foundVillage(GameTestHelper helper, String name) {
+        return foundVillage(helper, name, CENTER);
+    }
+
+    private static Village foundVillage(GameTestHelper helper, String name, BlockPos relativeCenter) {
+        var level = helper.getLevel();
+        var center = SettlementScanner.position(helper.absolutePos(relativeCenter));
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(center, Landscape.PLAINS),
+                name, level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        return village;
+    }
+
+    /**
+     * Removes the village, the entities and the blocks: the next batch reuses this ground, and a
+     * bell left behind would become a village there (and block the detection test's own).
+     */
+    private static void cleanUp(GameTestHelper helper, Village village, List<Entity> entities) {
+        villages(helper).remove(village.id());
+        entities.forEach(Entity::discard);
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 1, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+    }
+}

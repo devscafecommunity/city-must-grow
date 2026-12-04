@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
@@ -39,8 +40,8 @@ import net.minecraft.world.phys.AABB;
  * wanted ({@link WorkerAssignment}). Gathered goods go through {@link VillageDeliveries}, so the
  * daily abstract production only tops up the rest; builders work on the village's construction.
  *
- * <p>Tasks are transient: when a village unloads or a worker is no longer needed, its task is
- * stopped and whatever it carries is handed in.
+ * <p>Tasks are transient: when a village unloads, a worker is no longer needed or goes off duty
+ * (running from danger), its task is stopped and whatever it carries is handed in.
  */
 public final class PhysicalWork {
 
@@ -63,17 +64,20 @@ public final class PhysicalWork {
     private final TemplateBlueprints blueprints;
     private final LevelConstruction construction;
     private final Consumer<Village> onBuilt;
+    /** Villagers busy with something more urgent (running from danger) are not put to work. */
+    private final Predicate<UUID> offDuty;
     /** Jobs in staffing priority order: building first, then food. */
     private final Map<ResourceId, Trade> trades = new LinkedHashMap<>();
     private final Map<UUID, Assignment> assignments = new HashMap<>();
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
-                        Consumer<Village> onBuilt) {
+                        Consumer<Village> onBuilt, Predicate<UUID> offDuty) {
         this.level = level;
         this.villages = villages;
         this.blueprints = blueprints;
         this.construction = new LevelConstruction(level, blueprints);
         this.onBuilt = onBuilt;
+        this.offDuty = offDuty;
         trades.put(BUILDER, new Trade(village -> village.construction().isPresent() ? 1 : 0, this::startBuilding));
         trades.put(FARMER, gathering(FARMER, new CropHarvesting(new LevelFields(level)), GatheringTask.Settings.forCrops(),
                 List.of(Recipe.BREAD)));
@@ -145,7 +149,8 @@ public final class PhysicalWork {
         var center = village.site().center();
         var centerPos = new BlockPos(center.x(), center.y(), center.z());
         var box = new AABB(centerPos).inflate(VILLAGE_RADIUS);
-        return level.getEntitiesOfClass(Villager.class, box, PhysicalWork::isUnemployedAdult).stream()
+        return level.getEntitiesOfClass(Villager.class, box, villager -> isUnemployedAdult(villager)
+                        && !offDuty.test(villager.getUUID())).stream()
                 .sorted(Comparator.comparingDouble((Villager villager) -> villager.blockPosition().distSqr(centerPos))
                         .thenComparing(Villager::getUUID))
                 .toList();

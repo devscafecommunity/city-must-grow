@@ -1,0 +1,30 @@
+package com.devscafe.citymustgrow.core.defense;
+
+import com.devscafe.citymustgrow.core.village.Position;
+import java.util.UUID;
+
+/** An intention for one guard; the adapter turns it into targets and movement. */
+public sealed interface GuardOrder {
+
+    UUID guard();
+
+    /** Go and fight a threat, last reported {@code at}. */
+    record Intercept(UUID guard, UUID threat, Position at) implements GuardOrder {
+    }
+
+    /** Join the squad at {@code point} before attacking. */
+    record Muster(UUID guard, Position point) implements GuardOrder {
+    }
+
+    /** Stay with a villager in danger. */
+    record Escort(UUID guard, UUID civilian, Position at) implements GuardOrder {
+    }
+
+    /** Stay at the rally point, with the villagers gathered there. */
+    record HoldRally(UUID guard, Position rally) implements GuardOrder {
+    }
+
+    /** Nothing to do: the guard goes about its vanilla life. */
+    record Patrol(UUID guard) implements GuardOrder {
+    }
+}

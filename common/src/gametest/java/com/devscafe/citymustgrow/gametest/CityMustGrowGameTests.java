@@ -42,7 +42,11 @@ public final class CityMustGrowGameTests {
             new Entry("a_crowded_village_builds_a_house_of_its_style", GrowthGameTests::aCrowdedVillageBuildsAHouseOfItsStyle),
             new Entry("a_settled_village_builds_nothing", GrowthGameTests::aSettledVillageBuildsNothing),
             new Entry("shipped_templates_are_buildable_at_a_fair_price",
-                    GrowthGameTests::shippedTemplatesAreBuildableAtAFairPrice));
+                    GrowthGameTests::shippedTemplatesAreBuildableAtAFairPrice),
+            new Entry("guards_answer_a_villagers_warning", DefenseGameTests::guardsAnswerAVillagersWarning),
+            new Entry("a_bell_sounds_the_alarm", DefenseGameTests::aBellSoundsTheAlarm),
+            new Entry("alarm_command_gathers_the_village", DefenseGameTests::alarmCommandGathersTheVillage),
+            new Entry("a_village_hires_a_guard_with_its_iron", DefenseGameTests::aVillageHiresAGuardWithItsIron));
 
     private CityMustGrowGameTests() {
     }
