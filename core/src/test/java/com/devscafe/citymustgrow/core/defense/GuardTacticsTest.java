@@ -10,6 +10,7 @@ import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
@@ -191,6 +192,44 @@ class GuardTacticsTest {
         assertThat(orders).extracting(GuardOrder::guard)
                 .containsExactlyElementsOf(guards.stream().map(Actor::id).sorted().toList());
         assertThat(orders).anyMatch(GuardOrder.HoldRally.class::isInstance);
+    }
+
+    @Test
+    void a_melee_unsafe_threat_is_never_intercepted() {
+        var guard = at(50, 1, 0);
+        var creeper = threat(100, 10, 0);
+        var situation = new Situation(RALLY, List.of(), List.of(guard), List.of(), Set.of(id(100)), false, 0);
+
+        var orders = tactics.plan(situation, List.of(creeper), false, squad);
+
+        assertThat(orders).containsExactly(new GuardOrder.HoldRally(id(50), RALLY));
+    }
+
+    @Test
+    void guards_still_intercept_other_threats_while_ignoring_a_melee_unsafe_one() {
+        var guard = at(50, 20, 0);
+        var creeper = threat(100, 20, 0);
+        var zombie = threat(101, 25, 0);
+        var situation = new Situation(RALLY, List.of(), List.of(guard), List.of(), Set.of(id(100)), false, 0);
+
+        var orders = tactics.plan(situation, List.of(creeper, zombie), false, squad);
+
+        assertThat(orders).containsExactly(new GuardOrder.Intercept(id(50), id(101), pos(25, 0)));
+    }
+
+    @Test
+    void a_squad_never_targets_a_melee_unsafe_threat_even_with_several_threats_known() {
+        var reserve = at(50, 1, 0);
+        var threats = List.of(threat(100, 40, 0), threat(101, 40, 10));
+        var situation = new Situation(RALLY, List.of(), List.of(reserve, at(51, 10, 0), at(52, 12, 2)), List.of(),
+                Set.of(id(100)), false, 0);
+
+        var orders = tactics.plan(situation, threats, false, squad);
+
+        assertThat(orders).noneMatch(order -> order instanceof GuardOrder.Intercept intercept
+                && intercept.threat().equals(id(100)));
+        assertThat(orders).filteredOn(GuardOrder.Intercept.class::isInstance)
+                .allSatisfy(order -> assertThat(((GuardOrder.Intercept) order).threat()).isEqualTo(id(101)));
     }
 
     private List<GuardOrder> plan(List<Actor> guards, List<Actor> civilians, List<Threat> threats, boolean alarm) {

@@ -3,6 +3,8 @@ package com.devscafe.citymustgrow.common.content;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.defense.DefenseSettings;
+import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
 import com.devscafe.citymustgrow.core.village.Landscape;
@@ -132,5 +134,32 @@ class ContentCodecsTest {
 
         assertThat(content.buildings()).isEmpty();
         assertThat(problems).singleElement().asString().contains("pack:temple").contains("mood");
+    }
+
+    @Test
+    void defense_tuning_is_optional_and_a_later_file_overrides_an_earlier_one() {
+        var base = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("""
+                {"danger_radius": 20, "guard_cost_amount": 10}
+                """)).getOrThrow();
+        var override = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{}")).getOrThrow();
+
+        assertThat(base.dangerRadius()).isEqualTo(20);
+        assertThat(base.guardCostAmount()).isEqualTo(10);
+        assertThat(override).isEqualTo(ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{}")).getOrThrow());
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withDefense(
+                Map.of(Identifier.fromNamespaceAndPath("a", "base"), base,
+                        Identifier.fromNamespaceAndPath("b", "override"), override)), 2, problem -> { });
+
+        assertThat(content.defense()).isEqualTo(DefenseSettings.defaults());
+        assertThat(content.recruitment()).isEqualTo(GuardRecruitment.defaults());
+    }
+
+    @Test
+    void no_defense_file_falls_back_to_the_hardcoded_defaults() {
+        var content = ContentLoader.assemble(ContentFiles.NONE, 2, problem -> { });
+
+        assertThat(content.defense()).isEqualTo(DefenseSettings.defaults());
+        assertThat(content.recruitment()).isEqualTo(GuardRecruitment.defaults());
     }
 }

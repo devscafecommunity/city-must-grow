@@ -2,9 +2,12 @@ package com.devscafe.citymustgrow.common.content;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.BuildingSpec;
+import com.devscafe.citymustgrow.common.content.ContentCodecs.DefenseSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.JobSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.MaterialCostSpec;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.defense.DefenseSettings;
+import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
@@ -36,6 +39,7 @@ public final class ContentLoader {
     public static final FileToIdConverter RULES = FileToIdConverter.json("citymustgrow/rule");
     public static final FileToIdConverter MATERIAL_COSTS = FileToIdConverter.json("citymustgrow/material_cost");
     public static final FileToIdConverter BUILDINGS = FileToIdConverter.json("citymustgrow/building");
+    public static final FileToIdConverter DEFENSE = FileToIdConverter.json("citymustgrow/defense");
 
     private ContentLoader() {
     }
@@ -50,7 +54,8 @@ public final class ContentLoader {
                 scan(resources, FOODS, ContentCodecs.FOOD),
                 scan(resources, RULES, ContentCodecs.RULE),
                 scan(resources, MATERIAL_COSTS, ContentCodecs.MATERIAL_COST),
-                scan(resources, BUILDINGS, ContentCodecs.BUILDING)), nutritionPerVillager, problems);
+                scan(resources, BUILDINGS, ContentCodecs.BUILDING),
+                scan(resources, DEFENSE, ContentCodecs.DEFENSE)), nutritionPerVillager, problems);
     }
 
     static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
@@ -63,8 +68,30 @@ public final class ContentLoader {
                 .map(entry -> new Rule(entry.getKey(), entry.getValue().when(), entry.getValue().actions(),
                         entry.getValue().priority(), entry.getValue().cooldown()))
                 .toList(), VillageMetrics::isKnown, problems);
+        var defense = sorted(files.defense());
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
-                materialCosts(files.materials()), buildings(files.buildings(), problems));
+                materialCosts(files.materials()), buildings(files.buildings(), problems),
+                defenseSettings(defense), guardRecruitment(defense));
+    }
+
+    /** No defense file (or an empty data pack): the shipped defaults. The last file wins. */
+    private static DefenseSettings defenseSettings(TreeMap<ResourceId, DefenseSpec> defense) {
+        if (defense.isEmpty()) {
+            return DefenseSettings.defaults();
+        }
+        var spec = defense.get(defense.lastKey());
+        return new DefenseSettings(spec.sightRadius(), spec.relayRadius(), spec.dangerRadius(),
+                spec.threatMemoryTicks(), spec.squadThreshold(), spec.musterRadius(), spec.alarmTicks(),
+                spec.utilityRange());
+    }
+
+    private static GuardRecruitment guardRecruitment(TreeMap<ResourceId, DefenseSpec> defense) {
+        if (defense.isEmpty()) {
+            return GuardRecruitment.defaults();
+        }
+        var spec = defense.get(defense.lastKey());
+        return new GuardRecruitment(spec.guardCostItem(), spec.guardCostAmount(), spec.villagersPerGuard(),
+                spec.maxGuards(), spec.hireCooldownTicks());
     }
 
     /** Building types whose condition reads unknown metrics are reported and skipped, like rules. */

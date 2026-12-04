@@ -18,7 +18,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
@@ -32,7 +31,8 @@ import net.minecraft.world.phys.AABB;
  * <p>Villagers and iron golems belong to the nearest village center, so neighbouring villages
  * never give orders to the same entity; golems a village hired stay its own wherever they are.
  * Golems built by players are never drafted. Hostiles are shared: a zombie between two villages
- * threatens both. Creepers are left out, like vanilla golems leave them alone (they explode).
+ * threatens both. Creepers are reported and watched (civilians still flee them) but guards are
+ * never sent to melee one, in {@link VillageWatch#situation}.
  */
 final class DefenseScan {
 
@@ -104,7 +104,7 @@ final class DefenseScan {
     }
 
     private static boolean isThreat(Mob mob) {
-        return mob.isAlive() && mob instanceof Enemy && !(mob instanceof Creeper);
+        return mob.isAlive() && mob instanceof Enemy;
     }
 
     /** Whether {@code village} is the active village nearest to the entity (ties: lowest id). */

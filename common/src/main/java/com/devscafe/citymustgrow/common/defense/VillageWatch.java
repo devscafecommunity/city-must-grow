@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.npc.villager.Villager;
 
 /**
@@ -23,8 +24,12 @@ import net.minecraft.world.entity.npc.villager.Villager;
 record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<IronGolem> guards,
                     List<Mob> hostiles, boolean raid, boolean bellRinging) {
 
+    /** Creepers are never a melee target for guards, even though they are watched and reported. */
     Situation situation(long now) {
-        return new Situation(SettlementScanner.position(center), actors(civilians), actors(guards), actors(hostiles), raid, now);
+        var meleeUnsafe = hostiles.stream().filter(Creeper.class::isInstance).map(Entity::getUUID)
+                .collect(Collectors.toSet());
+        return new Situation(SettlementScanner.position(center), actors(civilians), actors(guards), actors(hostiles),
+                meleeUnsafe, raid, now);
     }
 
     Map<UUID, Villager> civiliansById() {

@@ -81,7 +81,7 @@ public final class DimensionRuntime {
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
         var blueprints = new TemplateBlueprints(level.getServer());
         Consumer<Village> finishBuilding = village -> constructions(villages, content).finish(village);
-        var defense = new LevelDefense(level, villages);
+        var defense = new LevelDefense(level, villages, content::content);
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),
