@@ -10,14 +10,15 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
+/** A {@link GatheringTask} over {@link TreeFelling}: the woodcutter. */
 class WoodcutterTaskTest {
 
     private static final Position HOME = new Position(0, 64, 0);
+    private static final GatheringTask.Settings SETTINGS = GatheringTask.Settings.forTrees();
 
     private final FakeWorld world = new FakeWorld(HOME);
     private final List<Map<ResourceId, Integer>> deliveries = new ArrayList<>();
-    private final WoodcutterTask task = new WoodcutterTask(world, world, HOME, deliveries::add,
-            WoodcutterTask.Settings.defaults());
+    private final GatheringTask task = new GatheringTask(new TreeFelling(world), world, HOME, deliveries::add, SETTINGS);
 
     private void run(int steps) {
         for (int i = 0; i < steps; i++) {
@@ -38,18 +39,38 @@ class WoodcutterTaskTest {
         assertThat(world.logs).isEmpty();
         assertThat(world.replanted).extracting(Tree::base).containsExactly(tree.base());
         assertThat(deliveries).containsExactly(Map.of(FakeWorld.OAK_LOG, 5));
-        assertThat(task.phase()).isEqualTo(WoodcutterTask.Phase.SEARCHING);
+        assertThat(task.phase()).isEqualTo(GatheringTask.Phase.SEARCHING);
     }
 
     @Test
     void returns_home_when_carrying_a_full_load_and_comes_back_for_the_rest() {
-        var capacity = WoodcutterTask.Settings.defaults().carryCapacity();
-        world.plantTree(12, 0, capacity + 4);
+        world.plantTree(12, 0, SETTINGS.carryCapacity() + 4);
 
         run(120);
 
-        assertThat(deliveries).extracting(d -> d.get(FakeWorld.OAK_LOG)).containsExactly(capacity, 4);
+        assertThat(deliveries).extracting(d -> d.get(FakeWorld.OAK_LOG)).containsExactly(SETTINGS.carryCapacity(), 4);
         assertThat(world.logs).isEmpty();
+    }
+
+    @Test
+    void a_tree_exactly_as_big_as_a_full_load_is_still_replanted() {
+        var tree = world.plantTree(8, 0, SETTINGS.carryCapacity());
+
+        run(80);
+
+        assertThat(world.logs).isEmpty();
+        assertThat(world.replanted).extracting(Tree::base).containsExactly(tree.base());
+    }
+
+    @Test
+    void fells_neighbouring_trees_before_walking_home() {
+        world.plantTree(20, 0, 3);
+        world.plantTree(22, 0, 3);
+
+        run(80);
+
+        assertThat(world.logs).isEmpty();
+        assertThat(deliveries).containsExactly(Map.of(FakeWorld.OAK_LOG, 6));
     }
 
     @Test
@@ -67,7 +88,7 @@ class WoodcutterTaskTest {
     void without_trees_it_waits_between_searches() {
         run(50);
 
-        assertThat(world.searches).isLessThanOrEqualTo(50 / WoodcutterTask.Settings.defaults().searchCooldownSteps() + 1);
+        assertThat(world.searches).isLessThanOrEqualTo(50 / SETTINGS.searchCooldownSteps() + 1);
         assertThat(deliveries).isEmpty();
     }
 
@@ -76,10 +97,22 @@ class WoodcutterTaskTest {
         world.plantTree(30, 0, 3);
         world.stuck = true;
 
-        run(WoodcutterTask.Settings.defaults().walkTimeoutSteps() + 2);
+        run(SETTINGS.walkTimeoutSteps() + 2);
 
-        assertThat(task.phase()).isEqualTo(WoodcutterTask.Phase.SEARCHING);
+        assertThat(task.phase()).isEqualTo(GatheringTask.Phase.SEARCHING);
         assertThat(world.logs).hasSize(3);
+    }
+
+    @Test
+    void an_unreachable_tree_does_not_block_the_reachable_ones_behind_it() {
+        var blocked = world.plantTree(6, 0, 3);
+        world.unreachable.add(blocked.base());
+        world.plantTree(16, 0, 2);
+
+        run(SETTINGS.walkTimeoutSteps() + 60);
+
+        assertThat(delivered()).isEqualTo(2);
+        assertThat(world.logs).containsExactlyInAnyOrderElementsOf(blocked.logs());
     }
 
     @Test
@@ -88,14 +121,14 @@ class WoodcutterTaskTest {
         run(6); // reach and fell the small tree
         world.stuck = true;
 
-        run(WoodcutterTask.Settings.defaults().walkTimeoutSteps() + 2);
+        run(SETTINGS.walkTimeoutSteps() + 5); // finish the site, look for more, then the walk home times out
 
         assertThat(delivered()).isEqualTo(2);
     }
 
     @Test
     void ignores_trees_beyond_the_search_radius() {
-        world.plantTree(WoodcutterTask.Settings.defaults().searchRadius() + 10, 0, 3);
+        world.plantTree(SETTINGS.searchRadius() + 10, 0, 3);
 
         run(30);
 

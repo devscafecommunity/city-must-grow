@@ -30,8 +30,8 @@ public final class CityMustGrowGameTests {
             new Entry("bell_with_beds_becomes_named_village", DetectionGameTests::bellWithBedsBecomesNamedVillage),
             new Entry("villages_are_stored_per_dimension", DetectionGameTests::villagesAreStoredPerDimension),
             new Entry("shipped_content_is_loaded", RuntimeGameTests::shippedContentIsLoaded),
-            new Entry("woodcutter_fells_natural_trees_but_never_player_builds",
-                    WorkGameTests::woodcutterFellsNaturalTreesButNeverPlayerBuilds));
+            new Entry("villagers_work_fields_and_forest_but_never_player_builds",
+                    WorkGameTests::villagersWorkFieldsAndForestButNeverPlayerBuilds));
 
     private CityMustGrowGameTests() {
     }
