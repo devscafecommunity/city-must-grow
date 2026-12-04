@@ -26,8 +26,9 @@ import net.minecraft.world.level.block.LeavesBlock;
 
 /**
  * Villagers really work: a farmer harvests ripe crops (and only ripe ones) and replants them, a
- * woodcutter fells natural trees (never player builds) and replants them; wheat reaches the
- * village as bread and logs as logs.
+ * woodcutter fells natural trees (never player builds) and replants them, a miner quarries a
+ * natural cliff (never the floor, never under a build, never next to the center); wheat reaches
+ * the village as bread, logs as logs and stone as cobblestone.
  *
  * <p>A single scenario on purpose: woodcutters search 32 blocks around and test batches run side
  * by side, so separate work tests would lend each other villagers and trees. The test village and
@@ -49,6 +50,16 @@ final class WorkGameTests {
     private static final List<BlockPos> RIPE_CARROTS = List.of(new BlockPos(2, 1, 7), new BlockPos(3, 1, 7));
     private static final BlockPos YOUNG_WHEAT = new BlockPos(1, 1, 7);
     private static final int YOUNG_AGE = 3;
+    /** A natural stone cliff, 2 deep, 4 wide, 3 high, far enough from the center to be quarried. */
+    private static final List<BlockPos> CLIFF = BlockPos.betweenClosedStream(new BlockPos(13, 1, 0), new BlockPos(14, 3, 3))
+            .map(BlockPos::immutable).toList();
+    /** Holds up planks (something built): must never be mined. */
+    private static final BlockPos HOLDS_A_BUILD = new BlockPos(14, 3, 3);
+    /** Exposed stone next to the village center: the village's own ground is left alone. */
+    private static final BlockPos NEAR_CENTER = new BlockPos(0, 1, 0);
+    /** A one-block step in the ground: walking ground is never lowered. */
+    private static final BlockPos STEP = new BlockPos(14, 1, 7);
+    private static final ResourceId COBBLESTONE = ResourceId.parse("cobblestone");
 
     private WorkGameTests() {
     }
@@ -58,9 +69,11 @@ final class WorkGameTests {
         var build = plantTree(helper, BUILD, true);
         var tree = plantTree(helper, TREE, false);
         plantField(helper);
+        buildCliff(helper);
         var village = foundWorkingVillage(helper, "Bosque Teste");
         var farmer = helper.spawn(EntityType.VILLAGER, CENTER.east());
         var woodcutter = helper.spawn(EntityType.VILLAGER, CENTER.south());
+        var miner = helper.spawn(EntityType.VILLAGER, CENTER.north());
 
         helper.succeedWhen(() -> {
             build.forEach(log -> helper.assertBlockPresent(Blocks.OAK_LOG, log));
@@ -82,13 +95,34 @@ final class WorkGameTests {
                     "three wheat should have become one bread, stock is " + village.stockpile().snapshot());
             helper.assertTrue(village.workLedger().delivered(PhysicalWork.FARMER) >= 1,
                     "farming should be recorded in the work ledger");
-            removeAfterTest(helper, village, farmer, woodcutter);
+
+            CLIFF.stream().filter(block -> !block.equals(HOLDS_A_BUILD))
+                    .forEach(block -> helper.assertBlockNotPresent(Blocks.STONE, block));
+            helper.assertBlockPresent(Blocks.STONE, HOLDS_A_BUILD);
+            helper.assertBlockPresent(Blocks.OAK_PLANKS, HOLDS_A_BUILD.above());
+            CLIFF.stream().map(block -> block.atY(0)).forEach(floor -> helper.assertBlockPresent(Blocks.STONE, floor));
+            helper.assertBlockPresent(Blocks.STONE, NEAR_CENTER);
+            helper.assertBlockPresent(Blocks.STONE, STEP);
+            helper.assertTrue(village.workLedger().delivered(PhysicalWork.MINER) == CLIFF.size() - 1,
+                    "every quarried block should be delivered, ledger has " + village.workLedger().delivered(PhysicalWork.MINER));
+            helper.assertTrue(village.stockpile().amount(COBBLESTONE) == CLIFF.size() - 1, "stone becomes cobblestone");
+            removeAfterTest(helper, village, farmer, woodcutter, miner);
         });
     }
 
     private static void removeAfterTest(GameTestHelper helper, Village village, Villager... villagers) {
         villages(helper).remove(village.id());
         List.of(villagers).forEach(Villager::discard);
+    }
+
+    private static void buildCliff(GameTestHelper helper) {
+        CLIFF.forEach(block -> {
+            helper.setBlock(block, Blocks.STONE);
+            helper.setBlock(block.atY(0), Blocks.STONE);
+        });
+        helper.setBlock(HOLDS_A_BUILD.above(), Blocks.OAK_PLANKS);
+        helper.setBlock(NEAR_CENTER, Blocks.STONE);
+        helper.setBlock(STEP, Blocks.STONE);
     }
 
     private static void plantField(GameTestHelper helper) {
@@ -107,7 +141,7 @@ final class WorkGameTests {
      * structure size, so anything outside it would overlap the neighbouring tests.
      */
     private static void buildGround(GameTestHelper helper) {
-        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(14, 0, 8))
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
     }
 
@@ -128,9 +162,9 @@ final class WorkGameTests {
         var center = SettlementScanner.position(helper.absolutePos(CENTER));
         var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(center, Landscape.FOREST),
                 name, level.getSeed(), level.getGameTime());
-        village.growPopulation(2);
-        village.updateHomes(2);
-        village.workforce().assign(Map.of(PhysicalWork.FARMER, 1, PhysicalWork.WOODCUTTER, 1));
+        village.growPopulation(3);
+        village.updateHomes(3);
+        village.workforce().assign(Map.of(PhysicalWork.FARMER, 1, PhysicalWork.WOODCUTTER, 1, PhysicalWork.MINER, 1));
         villages(helper).save(village);
         return village;
     }

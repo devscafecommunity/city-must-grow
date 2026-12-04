@@ -12,17 +12,19 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /** In-memory forest, fields and worker body: the worker walks {@link #SPEED} blocks per step. */
-final class FakeWorld implements Forest, Fields, WorkerBody {
+final class FakeWorld implements Forest, Fields, Rock, WorkerBody {
 
     static final int SPEED = 4;
     static final ResourceId OAK_LOG = ResourceId.parse("oak_log");
     static final ResourceId WHEAT = ResourceId.parse("wheat");
+    static final ResourceId COBBLESTONE = ResourceId.parse("cobblestone");
 
     final Set<Position> logs = new HashSet<>();
     final List<Tree> trees = new ArrayList<>();
     final List<Tree> replanted = new ArrayList<>();
     final Set<Position> ripeCrops = new HashSet<>();
     final List<Position> harvested = new ArrayList<>();
+    final Set<Position> rock = new HashSet<>();
     /** Positions the worker cannot get closer to than {@link #SPEED} + 1 blocks. */
     final Set<Position> unreachable = new HashSet<>();
     int searches;
@@ -92,6 +94,22 @@ final class FakeWorld implements Forest, Fields, WorkerBody {
         return Map.of(WHEAT, 1);
     }
 
+    // ---- Rock -----------------------------------------------------------------------------
+
+    @Override
+    public Stream<Position> minableRockNear(Position around, int radius) {
+        searches++;
+        return rock.stream()
+                .filter(block -> block.horizontalDistanceSquared(around) <= (long) radius * radius)
+                .sorted(Comparator.comparingLong((Position block) -> block.horizontalDistanceSquared(around))
+                        .thenComparing(Position::x).thenComparing(Position::z).thenComparing(Position::y));
+    }
+
+    @Override
+    public Map<ResourceId, Integer> mine(Position block) {
+        return rock.remove(block) ? Map.of(COBBLESTONE, 1) : Map.of();
+    }
+
     // ---- WorkerBody -----------------------------------------------------------------------
 
     @Override
@@ -115,6 +133,6 @@ final class FakeWorld implements Forest, Fields, WorkerBody {
 
     @Override
     public boolean isNear(Position target, double distance) {
-        return position.horizontalDistanceSquared(target) <= distance * distance;
+        return position.distanceSquared(target) <= distance * distance;
     }
 }

@@ -40,7 +40,7 @@ core.economy  Economy, JobDefinition, Diet, WorkforcePlanner, Recipe (dados + ma
 core.rules    Linguagem de regras (RuleParser), Rule/RuleBook, VillageMetrics, ações
 core.naming   VillageNamer (vocabulários por paisagem, determinístico)
 core.work     Trabalho físico como máquinas de estados puras: GatheringTask (genérica) sobre uma
-              WorkSource (TreeFelling/Forest, CropHarvesting/Fields) e WorkerBody;
+              WorkSource (TreeFelling/Forest, CropHarvesting/Fields, Quarrying/Rock) e WorkerBody;
               WorkerAssignment (quem faz o quê). Testado com um mundo falso em memória
 core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector, VillageDeliveries,
               StorehouseKeeper
@@ -57,7 +57,7 @@ common.persistence  VillagesSavedData (SavedData + VillageRepository), VillageCo
 common.server       ServerRuntime + DimensionRuntime (um por dimensão), SimulationSettings
 common.world        SettlementScanner (POIs vanilla), LandscapeClassifier (tags de bioma)
 common.storehouse   LevelStorehouse (StorehouseWorld: baús vanilla)
-common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields),
+common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields), LevelRock (Rock),
                     VillagerBody (WorkerBody), WorldScan
 common.command      /citymustgrow debug
 CityMustGrow        composition root; os loaders só encaminham eventos
@@ -102,10 +102,19 @@ com a carga cheia ou quando não há mais nada.
 |---|---|---|---|
 | `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo, replanta | — |
 | `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland; usa a loot table e replanta na idade 0 | 3 trigo → 1 pão |
+| `citymustgrow:miner` | `Quarrying` | rocha natural (`#base_stone_overworld`, minérios de carvão/ferro/cobre) numa face exposta, a ≥ 8 blocos do centro | — |
+
+Regras do mineiro: só blocos ao lado de um sítio onde o villager consegue estar (pés até 2
+blocos abaixo); por cima só pode haver ar, rocha ou terra (nunca mina debaixo de construções);
+rocha descoberta só é extraída acima dos pés de quem a extrai, portanto chão e degraus nunca são
+rebaixados e nunca se abrem buracos — corta encostas e falésias.
 
 - Construções de jogadores nunca são cortadas; culturas jovens nunca são colhidas.
 - Respeita a game rule `mob_griefing`; o andar usa o Brain vanilla (`walk_target`) para um bloco
-  livre ao lado do alvo. Locais inalcançáveis são evitados durante 600 passos.
+  livre ao lado do alvo (à mesma altura ou até 2 blocos abaixo); as distâncias contam a altura.
+  Locais inalcançáveis são evitados durante 600 passos, junto com tudo num raio de 3 blocos.
+- As procuras percorrem colunas da mais próxima para a mais longe, de forma preguiçosa
+  (`WorldScan.columnsByDistance`): param no primeiro resultado em vez de varrer o raio inteiro.
 - Contabilidade sem duplicação: a entrega entra no `Stockpile` e no `WorkLedger` (só bens
   acabados contam: o trigo conta quando vira pão); ao fim do dia `JobProduction` só produz o que
   faltar.

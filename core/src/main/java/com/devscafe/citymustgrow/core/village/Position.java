@@ -17,6 +17,11 @@ public record Position(int x, int y, int z) implements Comparable<Position> {
         return dx * dx + dz * dz;
     }
 
+    public long distanceSquared(Position other) {
+        long dy = (long) y - other.y;
+        return horizontalDistanceSquared(other) + dy * dy;
+    }
+
     /** Stable 64-bit key, used to derive deterministic identities from positions. */
     public long seedKey() {
         return ((long) x << 38) ^ ((long) z << 12) ^ (y & 0xFFFL);

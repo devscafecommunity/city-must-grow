@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.work.CropHarvesting;
 import com.devscafe.citymustgrow.core.work.GatheringTask;
+import com.devscafe.citymustgrow.core.work.Quarrying;
 import com.devscafe.citymustgrow.core.work.TreeFelling;
 import com.devscafe.citymustgrow.core.work.WorkSource;
 import com.devscafe.citymustgrow.core.work.WorkerAssignment;
@@ -37,6 +38,7 @@ public final class PhysicalWork {
 
     public static final ResourceId FARMER = ResourceId.of(ResourceId.DEFAULT_NAMESPACE, "farmer");
     public static final ResourceId WOODCUTTER = ResourceId.of("citymustgrow", "woodcutter");
+    public static final ResourceId MINER = ResourceId.of("citymustgrow", "miner");
     /** Villagers this far from the center belong to the village. */
     public static final int VILLAGE_RADIUS = 48;
 
@@ -60,6 +62,7 @@ public final class PhysicalWork {
                 List.of(Recipe.BREAD)));
         trades.put(WOODCUTTER, new Trade(new TreeFelling(new LevelForest(level)), GatheringTask.Settings.forTrees(),
                 List.of()));
+        trades.put(MINER, new Trade(new Quarrying(new LevelRock(level)), GatheringTask.Settings.forRock(), List.of()));
     }
 
     /** Scheduler job: refresh worker assignments and advance every task one step. */

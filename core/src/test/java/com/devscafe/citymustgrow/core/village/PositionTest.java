@@ -16,4 +16,13 @@ class PositionTest {
         assertThat(new Position(0, 9, 1)).isLessThan(new Position(1, 0, 0));
         assertThat(new Position(0, 9, 0)).isLessThan(new Position(0, 0, 1));
     }
+
+    @Test
+    void distance_counts_height_too() {
+        var feet = new Position(0, 64, 0);
+
+        assertThat(feet.distanceSquared(new Position(0, 69, 0))).isEqualTo(25);
+        assertThat(feet.distanceSquared(new Position(1, 66, 2))).isEqualTo(9);
+        assertThat(feet.horizontalDistanceSquared(new Position(0, 69, 0))).isZero();
+    }
 }

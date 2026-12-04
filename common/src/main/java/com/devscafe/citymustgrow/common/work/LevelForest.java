@@ -10,7 +10,6 @@ import com.devscafe.citymustgrow.core.work.Forest;
 import com.devscafe.citymustgrow.core.work.Tree;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -58,10 +57,9 @@ public final class LevelForest implements Forest {
     @Override
     public Stream<Tree> treesNear(Position around, int radius) {
         var center = toBlockPos(around);
-        return WorldScan.columnsAround(level, center, radius)
+        return WorldScan.columnsByDistance(level, center, radius)
                 .map(this::trunkBase)
                 .flatMap(Optional::stream)
-                .sorted(Comparator.comparingDouble(base -> base.distSqr(center)))
                 .map(this::naturalTree)
                 .flatMap(Optional::stream);
     }
