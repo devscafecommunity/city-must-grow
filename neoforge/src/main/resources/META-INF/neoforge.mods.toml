@@ -9,8 +9,8 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "${mod_author}"
 description = '''${description}'''
-# Server-side only: vanilla clients can join without the mod installed.
-displayTest = "IGNORE_SERVER_VERSION"
+# Required on both sides (default displayTest MATCH_VERSION): custom entities, blocks and screens
+# need the mod on the client. Joining is gated by the versioned payload channel (see Handshake).
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"

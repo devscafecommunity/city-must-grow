@@ -107,7 +107,24 @@ continua a ser a fonte de verdade, e o cliente só apresenta.
 ## 10. Próximos passos
 
 - [x] Fechar a variante e a versão mínima.
-- [ ] Esqueleto dos módulos `protocol` e `client-common` a compilar nos dois loaders.
+- [x] Esqueleto dos módulos `protocol` e `client-common` a compilar nos dois loaders.
+- [x] Ligação versionada: o servidor recusa clientes sem o mod ou noutra versão do protocolo
+  (secção 11).
 - [ ] Reescrever o spike R3.24 para o ator próprio (modelo, animações, goals, custo de tick).
 - [ ] Definir o formato de persona dos atores por data pack.
 - [ ] Rever os itens afetados da secção 8, um a um.
+
+## 11. Ligação entre cliente e servidor
+
+- Cada canal tem a versão do protocolo no id (`citymustgrow:<nome>/v<versão>`, ver
+  `ProtocolVersion`). Mudar a forma de um payload obriga a subir `ProtocolVersion.CURRENT`.
+- O primeiro payload é o `Handshake`, enviado pelo servidor na fase de configuração por uma
+  `ConfigurationTask` vanilla (`HandshakeTask`), a mesma nos dois loaders.
+- **NeoForge**: o canal é obrigatório e `versioned`, por isso a negociação do NeoForge recusa
+  clientes vanilla ou noutra versão, com a mensagem dele. O `displayTest` volta ao padrão
+  (`MATCH_VERSION`).
+- **Fabric**: não há versões de canal; na configuração, se o cliente não consegue receber o
+  `Handshake` desta versão, o servidor desliga-o com `ClientRequirement.missingClient()`.
+- No cliente, `ClientSession` guarda se o servidor atual tem o mod (e a versão do protocolo),
+  para ecrãs e renderização não mostrarem nada num servidor sem City Must Grow.
+- Um cliente com o mod pode entrar em servidores sem o mod; só não recebe nada.
