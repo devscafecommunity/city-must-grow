@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.trade.Markets;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.trade.OrderLimiter;
 import com.devscafe.citymustgrow.core.trade.TradeRecord;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Landscape;
@@ -113,6 +114,63 @@ final class MarketGameTests {
 
     private static MarketOffer.Good good(MarketOffer offer, String item) {
         return offer.goods().stream().filter(good -> good.item().equals(item)).findFirst().orElseThrow();
+    }
+
+    /**
+     * Only plain goods trade (R4.1): damaged, named, enchanted or container-with-contents stacks of
+     * the very item being sold are refused and stay in the inventory, untouched.
+     */
+    static void onlyPlainItemsAreTraded(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Limpa");
+        var named = new ItemStack(Items.IRON_INGOT, 5);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Special"));
+        var damaged = new ItemStack(Items.IRON_SWORD);
+        damaged.setDamageValue(10);
+        var enchanted = new ItemStack(Items.DIAMOND, 3);
+        enchanted.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        var shulker = new ItemStack(Items.SHULKER_BOX);
+        shulker.set(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents
+                .fromItems(List.of(new ItemStack(Items.DIAMOND, 10))));
+        for (var stack : List.of(named, damaged, enchanted, shulker)) {
+            fixture.player.getInventory().add(stack);
+        }
+        fixture.openMarket();
+        long emeralds = fixture.count(Items.EMERALD);
+        long treasury = fixture.stock(EMERALD);
+
+        for (var item : List.of("minecraft:iron_ingot", "minecraft:iron_sword", "minecraft:diamond",
+                "minecraft:shulker_box")) {
+            fixture.order(item, true, 0);
+            fixture.order(item, true, 3);
+        }
+
+        helper.assertTrue(fixture.count(Items.IRON_INGOT) == 5 && fixture.count(Items.IRON_SWORD) == 1
+                        && fixture.count(Items.DIAMOND) == 3 && fixture.count(Items.SHULKER_BOX) == 1,
+                "non-plain stacks must stay with the player");
+        helper.assertTrue(fixture.count(Items.EMERALD) == emeralds && fixture.stock(EMERALD) == treasury
+                        && fixture.stock(IRON) == 0 && fixture.stock(ResourceId.parse("diamond")) == 0,
+                "nothing may change hands for non-plain stacks");
+        fixture.close();
+        helper.succeed();
+    }
+
+    /** More orders than the click-rate limit allows within a second are refused, and nothing moves. */
+    static void marketOrdersAreRateLimited(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Calma");
+        Fixture.markets(helper).limitOrders(new OrderLimiter.Rate(2, 20));
+        fixture.village.stockpile().deposit(BREAD, 600);
+        fixture.give(Items.EMERALD, 64);
+        fixture.openMarket();
+
+        for (int i = 0; i < 5; i++) {
+            fixture.order("minecraft:bread", false, 1);
+        }
+
+        helper.assertTrue(fixture.count(Items.BREAD) == 128,
+                "only the first two orders go through, bread is " + fixture.count(Items.BREAD));
+        fixture.close();
+        Fixture.markets(helper).limitOrders(OrderLimiter.DEFAULT);
+        helper.succeed();
     }
 
     static void marketOrdersNeverCreateItems(GameTestHelper helper) {
@@ -248,6 +306,7 @@ final class MarketGameTests {
                     level.getSeed(), level.getGameTime());
             village.stockpile().deposit(EMERALD, TREASURY);
             villages(helper).save(village);
+            markets(helper).limitOrders(new OrderLimiter.Rate(1_000_000, 1));
             var villager = helper.spawn(EntityType.VILLAGER, CENTER.above().east(2));
             villager.setNoAi(true);
             var player = connectPlayer(helper);

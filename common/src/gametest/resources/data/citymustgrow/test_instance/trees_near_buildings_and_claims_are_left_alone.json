@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:trees_near_buildings_and_claims_are_left_alone",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 100
+}

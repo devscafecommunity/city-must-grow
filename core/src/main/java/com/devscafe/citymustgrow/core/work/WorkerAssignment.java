@@ -1,7 +1,6 @@
 package com.devscafe.citymustgrow.core.work;
 
 import com.devscafe.citymustgrow.api.ResourceId;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +24,7 @@ public final class WorkerAssignment {
     public static <W> Map<W, ResourceId> assign(Map<ResourceId, Integer> wanted, Map<W, ResourceId> current,
                                                 List<W> candidates) {
         var open = new LinkedHashMap<>(wanted);
-        var chosen = new HashMap<W, ResourceId>();
+        var chosen = new LinkedHashMap<W, ResourceId>();
         candidates.stream()
                 .filter(current::containsKey)
                 .filter(worker -> open.getOrDefault(current.get(worker), 0) > 0)

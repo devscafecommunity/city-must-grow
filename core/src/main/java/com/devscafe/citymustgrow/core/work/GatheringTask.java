@@ -4,7 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -57,7 +57,7 @@ public final class GatheringTask implements WorkerTask {
 
     private final Map<Phase, Supplier<Phase>> handlers = new EnumMap<>(Phase.class);
     /** Unreachable worksite locations, with the step at which they may be tried again. */
-    private final Map<Position, Long> avoided = new HashMap<>();
+    private final Map<Position, Long> avoided = new LinkedHashMap<>();
     private final TreeMap<ResourceId, Integer> carried = new TreeMap<>();
 
     private Phase phase = Phase.SEARCHING;

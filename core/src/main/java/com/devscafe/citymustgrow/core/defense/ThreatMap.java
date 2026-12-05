@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.defense;
 
+import com.devscafe.citymustgrow.core.kernel.Ordered;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
@@ -26,7 +27,7 @@ public final class ThreatMap {
      */
     public void update(List<Actor> watched, List<Actor> reported, long now) {
         reported.forEach(hostile -> threats.put(hostile.id(), new Threat(hostile.id(), hostile.position(), now)));
-        Set<UUID> present = watched.stream().map(Actor::id).collect(Collectors.toSet());
+        Set<UUID> present = watched.stream().map(Actor::id).collect(Ordered.toSet());
         threats.values().removeIf(threat -> !present.contains(threat.id()) || now - threat.lastReported() > memoryTicks);
     }
 

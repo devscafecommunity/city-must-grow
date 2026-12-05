@@ -3,7 +3,7 @@ package com.devscafe.citymustgrow.core.defense;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -126,7 +126,7 @@ public final class GuardTactics {
                         .thenComparing(Actor::id))
                 .limit(reserveSize(free.size(), picture.alarm))
                 .toList();
-        var held = new HashMap<Object, Integer>();
+        var held = new LinkedHashMap<Object, Integer>();
         for (int i = 0; i < reserve.size(); i++) {
             var guard = reserve.get(i);
             var point = holdPoints.get(i % holdPoints.size());
@@ -191,7 +191,7 @@ public final class GuardTactics {
     /** The reserve already holds its points: the next guard at one of them is worth less there. */
     private void assignGreedily(Picture picture, List<Actor> free, Map<UUID, GuardOrder> orders,
                                 Map<Object, Integer> reserve) {
-        var taken = new HashMap<Object, Integer>(reserve);
+        var taken = new LinkedHashMap<Object, Integer>(reserve);
         while (!free.isEmpty()) {
             var best = free.stream()
                     .flatMap(guard -> picture.options(guard).stream().map(option -> new Choice(guard, option)))
@@ -268,7 +268,7 @@ public final class GuardTactics {
         private final List<Actor> exposed;
         /** Villagers whose way to safety a threat endangers, and where a guard should stand to cover it. */
         private final Map<UUID, Position> covers = new TreeMap<>();
-        private final Map<UUID, Double> danger = new HashMap<>();
+        private final Map<UUID, Double> danger = new LinkedHashMap<>();
         private final List<Position> holdPoints;
 
         Picture(Situation situation, List<Threat> threats, boolean alarm, List<Position> holdPoints) {

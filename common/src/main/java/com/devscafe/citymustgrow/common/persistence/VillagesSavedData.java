@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSnapshot;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
@@ -33,25 +34,37 @@ public final class VillagesSavedData extends SavedData implements VillageReposit
      * 6: warehouse chest (position + goods last shown in it); absent means none yet.
      * 7: urban plan (reserved lots); absent means none.
      * 8: construction in progress (lot, blueprint, rotation, steps done); absent means none.
+     * No migrations between formats while the mod is in early development: a field missing or
+     * invalid takes its default, a village that cannot be read at all is isolated, never deleted.
      */
     public static final int FORMAT = 8;
 
     public static final Codec<VillagesSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),
-            VillageCodecs.SNAPSHOT.listOf().fieldOf("villages").forGetter(VillagesSavedData::snapshots)
-    ).apply(instance, (format, snapshots) -> new VillagesSavedData(snapshots)));
+            LenientCodecs.keeping(VillageCodecs.SNAPSHOT, "village").fieldOf("villages")
+                    .forGetter(VillagesSavedData::kept)
+    ).apply(instance, (format, kept) -> new VillagesSavedData(kept)));
 
     public static final SavedDataType<VillagesSavedData> TYPE = new SavedDataType<>(
             CityMustGrowApi.MOD_ID + "_villages", VillagesSavedData::new, CODEC,
             DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
 
     private final TreeMap<VillageId, Village> villages = new TreeMap<>();
+    /** Villages whose saved data could not be read: kept as they were, never simulated, never deleted. */
+    private final List<Dynamic<?>> isolated;
 
     public VillagesSavedData() {
+        this.isolated = List.of();
     }
 
-    private VillagesSavedData(List<VillageSnapshot> snapshots) {
-        snapshots.stream().map(Village::restore).forEach(village -> villages.put(village.id(), village));
+    private VillagesSavedData(LenientCodecs.Kept<VillageSnapshot> kept) {
+        kept.valid().stream().map(Village::restore).forEach(village -> villages.put(village.id(), village));
+        this.isolated = kept.isolated();
+    }
+
+    /** How many villages could not be read and are kept aside untouched (see {@link LenientCodecs}). */
+    public int isolatedCount() {
+        return isolated.size();
     }
 
     @Override
@@ -76,7 +89,7 @@ public final class VillagesSavedData extends SavedData implements VillageReposit
         setDirty();
     }
 
-    private List<VillageSnapshot> snapshots() {
-        return villages.values().stream().map(Village::snapshot).toList();
+    private LenientCodecs.Kept<VillageSnapshot> kept() {
+        return new LenientCodecs.Kept<>(villages.values().stream().map(Village::snapshot).toList(), isolated);
     }
 }

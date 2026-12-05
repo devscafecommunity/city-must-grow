@@ -221,4 +221,75 @@ class MarketServiceTest {
         assertThat(service.theft(village, ALEX, Map.of(ResourceId.parse("dirt"), 64L))).isZero();
         assertThat(ledger.history(village.id())).isEmpty();
     }
+
+    @Test
+    void two_traders_interleaving_orders_never_make_stock_or_treasury_negative() {
+        var other = new TraderId(new UUID(2, 2));
+        village.stockpile().deposit(EMERALD, 300);
+        village.stockpile().deposit(IRON, 500);
+        var random = new java.util.Random(7);
+        for (int round = 0; round < 400; round++) {
+            var trader = random.nextBoolean() ? ALEX : other;
+            long quantity = 1 + random.nextInt(200);
+            if (random.nextBoolean()) {
+                service.sell(village, trader, IRON, quantity);
+            } else {
+                service.buy(village, trader, IRON, quantity, random.nextInt(100));
+            }
+            assertThat(village.stockpile().amount(IRON)).isGreaterThanOrEqualTo(0);
+            assertThat(village.stockpile().amount(EMERALD)).isGreaterThanOrEqualTo(0);
+        }
+    }
+
+    @Test
+    void emeralds_and_goods_are_conserved_across_every_deal() {
+        village.stockpile().deposit(EMERALD, 1_000);
+        village.stockpile().deposit(IRON, 800);
+        long emeraldsOfTraders = 0;
+        long goodsOfTraders = 0;
+        var random = new java.util.Random(11);
+        for (int round = 0; round < 300; round++) {
+            Deal deal = random.nextBoolean()
+                    ? service.sell(village, ALEX, IRON, 1 + random.nextInt(150))
+                    : service.buy(village, ALEX, IRON, 1 + random.nextInt(150), 1 + random.nextInt(60));
+            if (deal.done() && deal.item().equals(IRON)) {
+                boolean sold = ledger.history(village.id()).getLast().side() == TradeRecord.Side.SOLD;
+                emeraldsOfTraders += sold ? deal.emeralds() : -deal.emeralds();
+                goodsOfTraders += sold ? -deal.quantity() : deal.quantity();
+            }
+        }
+        assertThat(village.stockpile().amount(EMERALD) + emeraldsOfTraders).isEqualTo(1_000);
+        assertThat(village.stockpile().amount(IRON) + goodsOfTraders).isEqualTo(800);
+    }
+
+    @Test
+    void splitting_an_order_into_many_small_ones_never_beats_one_big_one() {
+        village.stockpile().deposit(EMERALD, 100_000);
+        var split = Village.found(new VillageId(new UUID(0, 10)),
+                VillageSite.at(new Position(0, 64, 0), Landscape.PLAINS), "Feira", 1L, 0L);
+        split.stockpile().deposit(EMERALD, 100_000);
+        villages.save(split);
+
+        long whole = service.sell(village, new TraderId(new UUID(3, 3)), IRON, 640).emeralds();
+        long pieces = 0;
+        for (int i = 0; i < 640; i++) {
+            pieces += service.sell(split, new TraderId(new UUID(4, 4)), IRON, 1).emeralds();
+        }
+
+        assertThat(pieces).isLessThanOrEqualTo(whole);
+    }
+
+    @Test
+    void buying_back_what_was_just_sold_never_makes_a_profit() {
+        village.stockpile().deposit(EMERALD, 10_000);
+        village.stockpile().deposit(IRON, 1_000);
+        long paid = 0;
+        long cost = 0;
+        for (int i = 0; i < 100; i++) {
+            paid += service.sell(village, ALEX, IRON, 3).emeralds();
+            cost += service.buy(village, ALEX, IRON, 3, 1_000).emeralds();
+        }
+
+        assertThat(paid).isLessThanOrEqualTo(cost);
+    }
 }

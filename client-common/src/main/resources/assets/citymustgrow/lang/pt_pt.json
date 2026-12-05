@@ -91,6 +91,7 @@
   "citymustgrow.market.refused.out_of_stock": "A vila não tem para vender",
   "citymustgrow.market.refused.cannot_afford": "Não tens esmeraldas que cheguem",
   "citymustgrow.market.refused.untrusted": "Roubaste a esta vila: não te compra nada até voltares a comprar-lhe",
+  "citymustgrow.market.refused.rate_limited": "Mais devagar: demasiados pedidos seguidos",
   "citymustgrow.news.welcome": "Estás em %s (%s aldeões).",
   "citymustgrow.news.help": "[%s] livro da vila · agacha-te e usa uma mesa de ofício (as bancas da vila) para negociar · o baú junto ao sino é o armazém da vila",
   "citymustgrow.news.started": "%s começou a construir: %s",

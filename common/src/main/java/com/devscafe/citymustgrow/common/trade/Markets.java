@@ -1,6 +1,9 @@
 package com.devscafe.citymustgrow.common.trade;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.trade.Deal;
+import com.devscafe.citymustgrow.core.trade.OrderLimiter;
+import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
@@ -15,7 +18,6 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.trade.MarketTerms;
-import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
@@ -63,6 +65,7 @@ public final class Markets {
     /** The market each player has open; weak, so a player who leaves is forgotten. */
     private final Map<ServerPlayer, MarketCounter> open = new WeakHashMap<>();
 
+    private OrderLimiter limiter = new OrderLimiter(OrderLimiter.DEFAULT);
     private final Supplier<Optional<ServerRuntime>> runtime;
     private final MarketPrices prices;
     private final Supplier<WorldContent> content;
@@ -134,13 +137,22 @@ public final class Markets {
             ClientPayloads.send(player, MarketOffer.CLOSED);
             return;
         }
-        var notice = counter.order(order);
+        var trader = new TraderId(player.getUUID());
+        var notice = limiter.allow(trader, player.level().getGameTime())
+                ? counter.order(order)
+                : MarketCounter.refusal(Deal.Status.RATE_LIMITED, order.item());
         ClientPayloads.send(player, counter.offer(notice));
+    }
+
+    /** Replaces the click-rate limit on market orders (tests drive far more orders than a player would). */
+    public void limitOrders(OrderLimiter.Rate rate) {
+        limiter = new OrderLimiter(rate);
     }
 
     /** Loader hook: the player closed the market screen. */
     public void onClose(ServerPlayer player) {
         open.remove(player);
+        limiter.forget(new TraderId(player.getUUID()));
     }
 
     /** What the player's open market shows right now, if they have one open (tests and commands). */

@@ -3,7 +3,7 @@ package com.devscafe.citymustgrow.core.work;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,7 +43,7 @@ public final class Mining implements WorkSource {
     private final int radius;
     private List<Position> plan = List.of();
     private Position entrance = Position.ORIGIN;
-    private Set<Position> dug = new HashSet<>();
+    private Set<Position> dug = new LinkedHashSet<>();
     private int next;
     private int mines;
 
@@ -129,7 +129,7 @@ public final class Mining implements WorkSource {
     }
 
     private Set<Position> planSoFar() {
-        var mine = new HashSet<>(dug);
+        var mine = new LinkedHashSet<>(dug);
         mine.addAll(plan.subList(0, Math.min(plan.size(), next + 3)));
         return mine;
     }
@@ -142,7 +142,7 @@ public final class Mining implements WorkSource {
         }
         this.entrance = entrance.get();
         plan = plan(this.entrance, outward(center, this.entrance));
-        dug = new HashSet<>();
+        dug = new LinkedHashSet<>();
         next = 0;
         mines++;
         return true;

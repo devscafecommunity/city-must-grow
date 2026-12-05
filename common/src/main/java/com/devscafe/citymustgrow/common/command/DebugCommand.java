@@ -138,8 +138,10 @@ public final class DebugCommand {
                 .map(dimension -> dimension.level().dimension().identifier() + "=" + dimension.villages().all().size()
                         + " (" + dimension.physicalWork().activeWorkers() + " working)")
                 .collect(Collectors.joining(", "));
-        return reply(context, "villages: %s | last tick: jobs=%d pending=%d time=%dus".formatted(
-                perDimension, tick.jobsRun(), tick.jobsPending(), tick.elapsedNanos() / 1_000));
+        return reply(context, ("villages: %s | last tick: jobs=%d pending=%d time=%dus | budget=%dus "
+                + "(backs off when ticks are slow) | deferred turns=%d").formatted(perDimension, tick.jobsRun(),
+                tick.jobsPending(), tick.elapsedNanos() / 1_000, server.currentBudgetNanos() / 1_000,
+                server.deferredJobs()));
     }
 
     private int villages(CommandContext<CommandSourceStack> context, ServerRuntime server) {
