@@ -168,6 +168,16 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_LONG.fieldOf("amount").forGetter(GuardRecruitment.Price::amount)
     ).apply(instance, GuardRecruitment.Price::new));
 
+    /** {@code {"stock": {"minecraft:oak_log": 24}}}: what a village found in the world brings with it. */
+    public record FoundingSpec(Map<ResourceId, Long> stock) {
+    }
+
+    public static final Codec<FoundingSpec> FOUNDING = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.unboundedMap(VillageCodecs.RESOURCE_ID, Codec.LONG.validate(amount -> amount >= 0
+                            ? DataResult.success(amount) : DataResult.error(() -> "negative stock: " + amount)))
+                    .fieldOf("stock").forGetter(FoundingSpec::stock)
+    ).apply(instance, FoundingSpec::new));
+
     public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("sight_radius", 16).forGetter(DefenseSpec::sightRadius),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("relay_radius", 12).forGetter(DefenseSpec::relayRadius),

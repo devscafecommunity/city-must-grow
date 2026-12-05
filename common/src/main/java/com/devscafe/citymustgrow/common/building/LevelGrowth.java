@@ -2,16 +2,20 @@ package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.content.WorldContent;
+import com.devscafe.citymustgrow.common.info.VillageNews;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.GrowthCouncil;
+import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.HashMap;
@@ -32,6 +36,9 @@ public final class LevelGrowth {
 
     /** How often active villages recount their beds and may hold their daily council. */
     public static final long CHECK_PERIOD_TICKS = 1_200;
+    /** A found village has its town hall plot within about a second. */
+    public static final long PLOT_PERIOD_TICKS = 20;
+    private static final long PLOT_RETRY_TICKS = 1_200;
 
     private final ServerLevel level;
     private final VillageRepository villages;
@@ -43,6 +50,8 @@ public final class LevelGrowth {
     private final Map<VillageId, List<VillageGrowth.Attempt>> lastDecision = new HashMap<>();
     /** Materials of the most urgent building each village could not afford at its last decision. */
     private final Map<VillageId, Map<MaterialKey, Long>> wanted = new HashMap<>();
+    /** When a village that found no room for its town hall plot looks again. */
+    private final Map<VillageId, Long> plotRetry = new HashMap<>();
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -61,6 +70,49 @@ public final class LevelGrowth {
         council.nextToMeet(active.stream().map(Village::id).toList(), level.getGameTime())
                 .flatMap(id -> active.stream().filter(village -> village.id().equals(id)).findFirst())
                 .ifPresent(this::decide);
+    }
+
+    /**
+     * Scheduler job: every active village without a town hall, under way or set aside, sets a plot
+     * aside for it as close to its bell as the land allows ({@link LotPlanner}: dry, flat enough, free).
+     * The hall is built there when the village decides to; the bell then moves in. A village with no
+     * room tries again a minute later.
+     */
+    public void setAsideTownHalls() {
+        long now = level.getGameTime();
+        villages.all().stream()
+                .filter(this::isActive)
+                .filter(village -> plotRetry.getOrDefault(village.id(), Long.MIN_VALUE) <= now)
+                .forEach(village -> {
+                    if (needsTownHallPlot(village) && setAsideTownHall(village).isEmpty()) {
+                        plotRetry.put(village.id(), now + PLOT_RETRY_TICKS);
+                    }
+                });
+    }
+
+    private static boolean needsTownHallPlot(Village village) {
+        var plot = Plots.of(TownHall.ID);
+        return village.plan().lots().stream()
+                .noneMatch(lot -> lot.building().equals(TownHall.ID) || lot.building().equals(plot));
+    }
+
+    /** Sets the town hall's plot aside: square, wide enough for any of the village's hall templates. */
+    public Optional<Lot> setAsideTownHall(Village village) {
+        if (!needsTownHallPlot(village)) {
+            return Optional.empty();
+        }
+        int side = content.get().buildings().stream()
+                .filter(type -> type.id().equals(TownHall.ID))
+                .flatMap(type -> type.templatesFor(village.site().landscape()).stream())
+                .flatMap(template -> blueprints.find(template).stream())
+                .mapToInt(found -> Math.max(found.blueprint().width(), found.blueprint().depth()))
+                .max().orElse(0);
+        if (side == 0) {
+            return Optional.empty();
+        }
+        var plot = new LotPlanning(villages, planner).reserve(village, Plots.of(TownHall.ID), side, side, terrain);
+        plot.ifPresent(set -> CityMustGrow.LOG.info("{} sets a plot aside for its town hall at {}", village.name(), set.origin()));
+        return plot;
     }
 
     /** Recounts the village's beds from the home POIs around its center. */
@@ -86,6 +138,7 @@ public final class LevelGrowth {
                 .orElse(Outcome.NO_TEMPLATE);
         var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), starter);
         attempts.forEach(attempt -> log(village, attempt));
+        tell(village, attempts);
         lastDecision.put(village.id(), attempts);
         rememberWanted(village, attempts, loaded);
         return attempts;
@@ -112,6 +165,14 @@ public final class LevelGrowth {
     /** What the village tried at its last decision since the server started (empty if none). */
     public List<VillageGrowth.Attempt> lastDecision(VillageId village) {
         return lastDecision.getOrDefault(village, List.of());
+    }
+
+    /** Players in the village hear what it starts, or what it wants to build but lacks materials for. */
+    private void tell(Village village, List<VillageGrowth.Attempt> attempts) {
+        attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst()
+                .ifPresentOrElse(started -> VillageNews.started(level, village, started.building()),
+                        () -> attempts.stream().filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD).findFirst()
+                                .ifPresent(wanted -> VillageNews.wants(level, village, wanted.building())));
     }
 
     private static void log(Village village, VillageGrowth.Attempt attempt) {

@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "function": "citymustgrow:market_menu_never_leaks_items",
+  "function": "citymustgrow:market_orders_never_create_items",
   "environment": "minecraft:default",
   "structure": "citymustgrow:work_area",
   "max_ticks": 100

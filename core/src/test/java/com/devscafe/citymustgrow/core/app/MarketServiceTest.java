@@ -87,6 +87,24 @@ class MarketServiceTest {
     }
 
     @Test
+    void selling_what_the_village_asks_for_earns_double_standing() {
+        var wanting = new MarketService(villages, ledger, clock, () -> market, unused -> true,
+                (target, item) -> item.equals(IRON) ? 600L : 0L);
+        village.stockpile().deposit(EMERALD, 5_000);
+        village.stockpile().deposit(BREAD, 10);
+
+        assertThat(wanting.wanted(village, IRON)).isEqualTo(1_000);
+        assertThat(wanting.wanted(village, BREAD)).isZero();
+        var iron = wanting.sell(village, ALEX, IRON, 64);
+        long afterIron = ledger.standing(village.id(), ALEX).pending();
+        var bread = wanting.sell(village, new TraderId(new UUID(2, 2)), BREAD, 64);
+
+        assertThat(afterIron).isEqualTo(MarketService.WANTED_STANDING_FACTOR * iron.emeralds());
+        assertThat(ledger.standing(village.id(), new TraderId(new UUID(2, 2))).pending()).isEqualTo(bread.emeralds());
+        assertThat(wanting.wanted(village, IRON)).isEqualTo(1_000 - 64);
+    }
+
+    @Test
     void refusals_change_nothing() {
         village.stockpile().deposit(BREAD, 10);
 

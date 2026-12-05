@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.gametest;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
@@ -15,9 +16,10 @@ import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.MarketOrder;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,36 +28,32 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
-import net.minecraft.network.HashedStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /**
- * The village market, driven through real packets of a connected (fake) player: sneak-using a
- * villager opens it, clicks sell and buy in bulk against the village stock and treasury, and no
- * click of any kind can take a display item or create goods out of nothing.
+ * The village market, driven like a connected (fake) player would: sneak-using a job site block
+ * (a stall) or a villager opens it, orders sell and buy in bulk against the village stock and
+ * treasury, and no order of any kind, however malformed, creates or loses goods.
  */
 final class MarketGameTests {
 
     private static final BlockPos CENTER = new BlockPos(8, 1, 5);
+    private static final BlockPos STALL = new BlockPos(9, 1, 6);
     private static final ResourceId IRON = ResourceId.parse("iron_ingot");
     private static final ResourceId BREAD = ResourceId.parse("bread");
     private static final ResourceId EMERALD = ResourceId.parse("emerald");
@@ -71,32 +69,39 @@ final class MarketGameTests {
         var heirloom = new ItemStack(Items.IRON_INGOT);
         heirloom.set(DataComponents.CUSTOM_NAME, Component.literal("Grandpa's ingot"));
         fixture.player.getInventory().add(heirloom);
+        helper.setBlock(STALL, Blocks.COMPOSTER);
 
-        fixture.use(false);
-        helper.assertFalse(fixture.player.containerMenu instanceof ChestMenu, "plain use keeps vanilla behaviour, no market");
-        fixture.openMarket();
-        fixture.click(fixture.slotShowing(Items.IRON_INGOT), 0, ClickType.QUICK_MOVE); // shift-left: sell all
+        fixture.useStall(false);
+        helper.assertTrue(fixture.offer().isEmpty(), "a plain use of a stall keeps vanilla behaviour, no market");
+        fixture.useStall(true);
+        var offer = fixture.offer().orElseThrow(() -> helper.assertionException(
+                Component.literal("sneak-using a composter (a farmer's stall) should open the market")));
+        helper.assertTrue(offer.stall().equals("minecraft:farmer"), "the composter is the farmer's stall, got " + offer.stall());
+        helper.assertTrue(offer.goods().getFirst().featured() && offer.goods().stream()
+                        .filter(MarketOffer.Good::featured).anyMatch(good -> good.item().equals("minecraft:bread")),
+                "the farmer's goods come first: " + offer.goods().stream().limit(3).toList());
 
+        fixture.order("minecraft:iron_ingot", true, 0); // sell all
         long paid = fixture.count(Items.EMERALD);
         helper.assertTrue(fixture.count(Items.IRON_INGOT) == 1, "all 640 plain iron should be sold, the named one kept");
         helper.assertTrue(fixture.stock(IRON) == 640, "sold iron should join the stock, stock is " + fixture.stock(IRON));
         helper.assertTrue(paid > 0 && fixture.stock(EMERALD) == TREASURY - paid,
                 "the player gets what the treasury paid: player " + paid + ", treasury " + fixture.stock(EMERALD));
 
-        fixture.click(fixture.slotShowing(Items.BREAD), 1, ClickType.PICKUP); // right: buy a stack
-
+        fixture.order("minecraft:bread", false, 1); // buy a stack
         long spent = paid - fixture.count(Items.EMERALD);
         helper.assertTrue(fixture.count(Items.BREAD) == 64 && fixture.stock(BREAD) == 400 - 64,
                 "a bought stack leaves the stock, player has " + fixture.count(Items.BREAD));
         helper.assertTrue(spent > 0 && fixture.stock(EMERALD) == TREASURY - paid + spent, "the price goes to the treasury");
+        var after = fixture.offer().orElseThrow();
+        helper.assertTrue(after.purse() == fixture.count(Items.EMERALD) && after.treasury() == fixture.stock(EMERALD),
+                "the screen shows the purse and treasury as they now are");
 
-        fixture.player.closeContainer();
-        helper.assertTrue(fixture.displayItemsHeld() == 0, "no display item may reach the player's inventory");
         fixture.close();
         helper.succeed();
     }
 
-    static void marketMenuNeverLeaksItems(GameTestHelper helper) {
+    static void marketOrdersNeverCreateItems(GameTestHelper helper) {
         var fixture = Fixture.create(helper, "Feira Segura");
         fixture.village.stockpile().deposit(BREAD, 300);
         fixture.give(Items.IRON_INGOT, 100);
@@ -105,24 +110,32 @@ final class MarketGameTests {
         long breadTotal = fixture.count(Items.BREAD) + fixture.stock(BREAD);
         long emeraldTotal = fixture.count(Items.EMERALD) + fixture.stock(EMERALD);
 
+        fixture.order("minecraft:bread", false, 1);
+        helper.assertTrue(fixture.count(Items.BREAD) == 0, "no market open: an order must do nothing");
         fixture.openMarket();
-        var menu = fixture.player.containerMenu;
-        for (var type : ClickType.values()) {
-            for (int button : new int[] {0, 1, 2, 40}) {
-                for (int slot : IntStream.concat(IntStream.range(0, menu.slots.size()), IntStream.of(-999, -1)).toArray()) {
-                    fixture.click(slot, button, type);
-                    helper.assertTrue(menu.getCarried().isEmpty(), type + " " + button + " on " + slot + " put an item on the cursor");
-                }
+        for (var item : List.of("minecraft:iron_ingot", "minecraft:bread", "minecraft:emerald", "minecraft:diamond",
+                "nope:nothing", "::", "", "Minecraft:IRON", "minecraft:air")) {
+            for (int stacks : new int[] {Integer.MIN_VALUE, -1, 0, 1, 2, 11, 1000, Integer.MAX_VALUE}) {
+                fixture.order(item, true, stacks);
+                fixture.order(item, false, stacks);
             }
         }
-
         helper.assertTrue(fixture.count(Items.IRON_INGOT) + fixture.stock(IRON) == ironTotal, "iron must be conserved");
         helper.assertTrue(fixture.count(Items.BREAD) + fixture.stock(BREAD) == breadTotal, "bread must be conserved");
         helper.assertTrue(fixture.count(Items.EMERALD) + fixture.stock(EMERALD) == emeraldTotal, "emeralds must be conserved");
-        helper.assertTrue(fixture.displayItemsHeld() == 0, "no display item may reach the player's inventory");
+
+        var markets = Fixture.markets(helper);
+        markets.onClose(fixture.player);
+        long bread = fixture.count(Items.BREAD);
+        fixture.order("minecraft:bread", false, 1);
+        helper.assertTrue(fixture.count(Items.BREAD) == bread, "a closed market must not trade");
+
+        fixture.openMarket();
+        fixture.player.snapTo(fixture.player.getX() + 40, fixture.player.getY(), fixture.player.getZ());
+        fixture.order("minecraft:bread", false, 1);
+        helper.assertTrue(fixture.count(Items.BREAD) == bread && fixture.offer().isEmpty(),
+                "walking away closes the market: no trade from afar");
         fixture.close();
-        helper.assertTrue(fixture.displayItemsHeld() == 0 && fixture.count(Items.EMERALD) + fixture.stock(EMERALD) == emeraldTotal,
-                "disconnecting with the market open must not create items");
         helper.succeed();
     }
 
@@ -158,10 +171,10 @@ final class MarketGameTests {
                 .thenExecute(() -> {
                     long iron = fixture.count(Items.IRON_INGOT);
                     fixture.openMarket();
-                    fixture.click(fixture.slotShowing(Items.IRON_INGOT), 0, ClickType.QUICK_MOVE); // try to sell it back
+                    fixture.order("minecraft:iron_ingot", true, 0); // try to sell it back
                     helper.assertTrue(iron > 0 && fixture.count(Items.IRON_INGOT) == iron,
                             "the village must not buy stolen goods back, player has " + fixture.count(Items.IRON_INGOT));
-                    fixture.player.closeContainer();
+                    helper.assertTrue(fixture.offer().isPresent(), "the market stays open after a refusal");
                     fixture.close();
                 })
                 .thenSucceed();
@@ -182,9 +195,8 @@ final class MarketGameTests {
                     var merchant = merchantAt(helper, fixture.village, stall).orElseThrow();
                     fixture.player.connection.handleInteract(
                             ServerboundInteractPacket.createInteractionPacket(merchant, false, InteractionHand.MAIN_HAND));
-                    helper.assertTrue(fixture.player.containerMenu instanceof ChestMenu,
+                    helper.assertTrue(fixture.offer().map(offer -> offer.stall().equals("citymustgrow:merchant")).orElse(false),
                             "a plain use on the merchant should open the market");
-                    fixture.player.closeContainer();
                     merchant.discard();
                     fixture.close();
                 })
@@ -250,27 +262,37 @@ final class MarketGameTests {
 
         void openMarket() {
             use(true);
-            if (!(player.containerMenu instanceof ChestMenu)) {
-                throw helper.assertionException(Component.literal("sneak-using a villager should open the market, got "
-                        + player.containerMenu.getClass().getSimpleName()));
+            if (offer().isEmpty()) {
+                throw helper.assertionException(Component.literal("sneak-using a villager should open the market"));
             }
         }
 
-        /** A click as a client sends it, claiming it emptied the clicked slot (as a cheating client might). */
-        void click(int slot, int button, ClickType type) {
-            AbstractContainerMenu menu = player.containerMenu;
-            var claimed = new Int2ObjectOpenHashMap<HashedStack>();
-            if (slot >= 0) {
-                claimed.put(slot, HashedStack.EMPTY);
+        /**
+         * Use on the stall block with an empty hand, sneaking or not, as both loaders forward it
+         * (a fake player's use-on packet is dropped by vanilla before the loader event).
+         */
+        void useStall(boolean sneaking) {
+            player.setShiftKeyDown(sneaking);
+            var result = CityMustGrow.running().orElseThrow().onBlockUse(player, InteractionHand.MAIN_HAND,
+                    helper.absolutePos(STALL));
+            player.setShiftKeyDown(false);
+            if (!sneaking && result != InteractionResult.PASS) {
+                throw helper.assertionException(Component.literal("a plain use must leave the stall to vanilla"));
             }
-            player.connection.handleContainerClick(new ServerboundContainerClickPacket(menu.containerId, menu.getStateId(),
-                    (short) slot, (byte) button, type, claimed, HashedStack.EMPTY));
         }
 
-        int slotShowing(Item item) {
-            var menu = player.containerMenu;
-            return IntStream.range(0, 45).filter(slot -> menu.getSlot(slot).getItem().is(item)).findFirst()
-                    .orElseThrow(() -> helper.assertionException(Component.literal("the market should show " + item)));
+        /** An order as the client sends it (any content: a cheating client may send anything). */
+        void order(String item, boolean selling, int stacks) {
+            markets(helper).onOrder(player, new MarketOrder(item, selling, stacks));
+        }
+
+        Optional<MarketOffer> offer() {
+            return markets(helper).showing(player);
+        }
+
+        static Markets markets(GameTestHelper helper) {
+            return CityMustGrow.running().orElseThrow(() -> helper.assertionException(
+                    Component.literal("the mod is not running"))).markets();
         }
 
         void give(Item item, int amount) {
@@ -285,11 +307,6 @@ final class MarketGameTests {
 
         long stock(ResourceId item) {
             return village.stockpile().amount(item);
-        }
-
-        /** Stacks with a lore (every display item has one) in the player's whole inventory. */
-        long displayItemsHeld() {
-            return items().stream().filter(stack -> !stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines().isEmpty()).count();
         }
 
         private List<ItemStack> items() {

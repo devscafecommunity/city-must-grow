@@ -166,6 +166,7 @@ final class WorkGameTests {
         village.updateHomes(3);
         village.workforce().assign(Map.of(PhysicalWork.FARMER, 1, PhysicalWork.WOODCUTTER, 1, PhysicalWork.MINER, 1));
         villages(helper).save(village);
+        GameTestSupport.garrisoned(helper, village);
         return village;
     }
 }

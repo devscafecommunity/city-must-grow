@@ -120,6 +120,7 @@ final class CaravanGameTests {
                     level.getSeed(), level.getGameTime());
             village.growPopulation(population);
             villages(helper).save(village);
+            GameTestSupport.garrisoned(helper, village);
             return village;
         }
     }

@@ -4,16 +4,16 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
-import com.devscafe.citymustgrow.core.trade.Deal;
 import com.devscafe.citymustgrow.core.trade.Deal.Status;
+import com.devscafe.citymustgrow.core.trade.Deal;
 import com.devscafe.citymustgrow.core.trade.Market;
 import com.devscafe.citymustgrow.core.trade.PriceCurve;
 import com.devscafe.citymustgrow.core.trade.Quote;
 import com.devscafe.citymustgrow.core.trade.Standing;
 import com.devscafe.citymustgrow.core.trade.TradeGood;
 import com.devscafe.citymustgrow.core.trade.TradeLedger;
-import com.devscafe.citymustgrow.core.trade.TradeRecord;
 import com.devscafe.citymustgrow.core.trade.TradeRecord.Side;
+import com.devscafe.citymustgrow.core.trade.TradeRecord;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Map;
@@ -34,6 +34,9 @@ import java.util.function.Supplier;
  * Only the stockpile changes here; moving items in and out of the player's inventory is the
  * caller's job, for exactly the quantities of the returned {@link Deal}.
  *
+ * <p>Selling the village goods it asks for ({@link #wanted}) earns {@link #WANTED_STANDING_FACTOR}
+ * times the usual standing: helping its works is remembered.
+ *
  * <p>Goods taken from the warehouse chest without paying are theft ({@link #theft}): the taker
  * loses {@link #THEFT_PENALTY} times their worth in standing, and while their standing is below
  * zero the village does not buy from them, so stolen goods cannot be sold back to it. Buying from
@@ -43,6 +46,8 @@ public final class MarketService {
 
     /** Standing lost per emerald of stolen goods. */
     public static final long THEFT_PENALTY = 3;
+    /** Selling the village what it asks for (its works, its food) earns this many times the usual standing. */
+    public static final long WANTED_STANDING_FACTOR = 2;
 
     private final VillageRepository villages;
     private final TradeLedger ledger;
@@ -101,6 +106,28 @@ public final class MarketService {
                     buyLot, terms.market().purchaseCost(terms.curve(), stock, buyLot, terms.bonus()),
                     treasury(village), terms.bonus());
         });
+    }
+
+    /**
+     * Units of the good the village still asks for: what it lacks to reach its usual target plus
+     * what it wants on top (its next building, food for the coming days); 0 if it wants none on top.
+     */
+    public long wanted(Village village, ResourceId item) {
+        long extra = demand(village, item);
+        var good = market.get().prices().find(item);
+        if (extra <= 0 || good.isEmpty()) {
+            return 0;
+        }
+        return Math.max(0, good.get().curve(village.population(), extra).target() - village.stockpile().amount(item));
+    }
+
+    private boolean wants(Village village, ResourceId item) {
+        return wanted(village, item) > 0;
+    }
+
+    /** Units of a good the village wants beyond its usual target (its next building, food for the coming days). */
+    public long demand(Village village, ResourceId item) {
+        return Math.max(0, demand.apply(village, item));
     }
 
     /** The trader's price bonus with this village today. */
@@ -186,10 +213,12 @@ public final class MarketService {
         }
         // Settling may have just found a theft by this very trader: decide on the standing after it.
         terms = terms(village, trader, item);
+        boolean wanted = side == Side.SOLD && wants(village, item);
         var deal = exchange.apply(terms.get());
         if (deal.done()) {
+            long earned = wanted ? WANTED_STANDING_FACTOR * deal.emeralds() : deal.emeralds();
             ledger.record(village.id(), new TradeRecord(clock.gameTime(), trader, side, item, deal.quantity(), deal.emeralds()),
-                    terms.get().standing().earn(deal.emeralds(), terms.get().today()));
+                    terms.get().standing().earn(earned, terms.get().today()));
             villages.save(village);
             settleWarehouse.test(village);
         }

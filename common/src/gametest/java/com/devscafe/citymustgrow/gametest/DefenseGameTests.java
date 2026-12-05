@@ -7,15 +7,18 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
+import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.common.persistence.NetworkSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.defense.GuardTactics;
 import com.devscafe.citymustgrow.core.network.Link;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -65,50 +68,8 @@ final class DefenseGameTests {
     }
 
     /**
-     * Two golems by a village center on the west side, villagers every 11 blocks eastwards and a
-     * husk 10 blocks past the last one: the golems are 42 blocks from it, far beyond vanilla golem
-     * sight (16), so only the villagers' warning, passed from one to the next, can send them in
-     * time. One golem kills the husk, the other never leaves the center.
-     *
-     * <p>Runs in its own batch ({@code citymustgrow:defense_solo}): with the center at the west edge,
-     * this village is the nearest one to the east half of the test next to it and would take over
-     * that test's villagers (and hear of its hostiles).
-     */
-    static void guardsAnswerAVillagersWarning(GameTestHelper helper) {
-        buildFloor(helper);
-        var village = foundVillage(helper, "Atalaia Teste", WEST_CENTER);
-        var guards = List.of(helper.spawn(EntityType.IRON_GOLEM, WEST_CENTER.offset(0, 0, -2)),
-                helper.spawn(EntityType.IRON_GOLEM, WEST_CENTER.offset(0, 0, 2)));
-        var lookouts = List.of(helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(10, 0, 4)),
-                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(21, 0, 4)),
-                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(32, 0, 4)));
-        // Lookouts stand still, off the golems' way: wandering villagers would break the chain at
-        // random, and a villager without AI is a wall to a golem.
-        lookouts.forEach(lookout -> lookout.setNoAi(true));
-        var husk = helper.spawn(EntityType.HUSK, WEST_CENTER.offset(42, 0, 0));
-        husk.setNoAi(true);
-        husk.setPersistenceRequired();
-
-        // Checked every tick while the husk lives: once it is dead the village is calm and a guard
-        // may well leave the center for its day round.
-        var leftAlone = new AtomicBoolean();
-        helper.onEachTick(() -> {
-            if (husk.isAlive() && helper.getTick() > 100
-                    && guards.stream().noneMatch(golem -> isNear(helper, golem, WEST_CENTER, RALLY_REACH))) {
-                leftAlone.set(true);
-            }
-        });
-        helper.succeedWhen(() -> {
-            helper.assertFalse(husk.isAlive(), "the husk should have been killed by the guards");
-            helper.assertTrue(husk.getLastHurtByMob() instanceof IronGolem, "a guard should have killed the husk");
-            helper.assertFalse(leftAlone.get(), "one guard must stay with the villagers at the center during the fight");
-            cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
-        });
-    }
-
-    /**
      * Ringing a bell of the village sounds the alarm: villagers gather at the village center and
-     * both guards hold it. The bell stands away from the center on purpose: vanilla villagers and
+     * both hired guards hold it. The bell stands away from the center on purpose: vanilla villagers and
      * golems are drawn to bells (meeting points) by themselves, the center only by the alarm.
      */
     static void aBellSoundsTheAlarm(GameTestHelper helper) {
@@ -118,8 +79,8 @@ final class DefenseGameTests {
         var villagers = List.of(helper.spawn(EntityType.VILLAGER, CENTER.offset(12, 0, 0)),
                 helper.spawn(EntityType.VILLAGER, CENTER.offset(0, 0, -12)),
                 helper.spawn(EntityType.VILLAGER, CENTER.offset(-10, 0, 8)));
-        var golems = List.of(helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(14, 0, 8)),
-                helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(-12, 0, -10)));
+        var golems = List.of(hireActorGuard(helper, village, CENTER.offset(14, 0, 8)),
+                hireActorGuard(helper, village, CENTER.offset(-12, 0, -10)));
         helper.runAfterDelay(2, () -> ((BellBlock) Blocks.BELL)
                 .attemptToRing(helper.getLevel(), helper.absolutePos(BELL), Direction.NORTH));
 
@@ -148,29 +109,41 @@ final class DefenseGameTests {
         });
     }
 
-    /** A settled village raises its first guard (for free), an actor of the guard persona. */
-    static void aVillageHiresAGuardWithItsIron(GameTestHelper helper) {
+    /**
+     * Half a minute after a settled village is first watched it gets its founding garrison, free
+     * (its iron stays in stock): a guard actor for each round and a spotter, named after the village.
+     */
+    static void aFoundVillageGetsItsGarrison(GameTestHelper helper) {
         buildFloor(helper);
-        var village = foundVillage(helper, "Ferro Teste");
+        var village = foundVillage(helper, "Ferro Teste", CENTER, false);
         village.growPopulation(GuardRecruitment.VILLAGERS_PER_GUARD);
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
         villages(helper).save(village);
         var rosters = helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
 
+        helper.runAfterDelay(LevelDefense.GARRISON_DELAY_TICKS - 100, () -> helper.assertTrue(
+                rosters.hired(village.id()).isEmpty(), "the garrison should wait half a minute"));
         helper.succeedWhen(() -> {
             var hired = rosters.hired(village.id());
-            helper.assertTrue(hired.size() == 1, "the village should have hired one guard, has " + hired);
+            helper.assertTrue(hired.size() == GuardTactics.ROUND_GUARDS,
+                    "the village should have its " + GuardTactics.ROUND_GUARDS + " guards, has " + hired);
             helper.assertTrue(village.stockpile().amount(GuardRecruitment.IRON) == GuardRecruitment.IRON_COST,
-                    "a village's first guard is raised for free: the iron stays in stock");
-            var guard = helper.getLevel().getEntity(hired.getFirst());
-            helper.assertTrue(guard instanceof Actor actor && actor.isAlive() && isNear(helper, actor, 12)
-                            && actor.persona().equals(Optional.of(GuardRecruitment.GUARD_PERSONA)),
-                    "the hired guard should be a guard actor near the center");
-            helper.assertTrue(guard.getCustomName() != null
-                            && guard.getCustomName().getContents() instanceof TranslatableContents name
+                    "the founding garrison is free: the iron stays in stock");
+            var guards = hired.stream().map(helper.getLevel()::getEntity).toList();
+            guards.forEach(guard -> helper.assertTrue(guard instanceof Actor actor && actor.isAlive()
+                            && isNear(helper, actor, 12) && actor.persona().equals(Optional.of(GuardRecruitment.GUARD_PERSONA)),
+                    "every guard should be a guard actor near the center"));
+            helper.assertTrue(guards.getFirst().getCustomName() != null
+                            && guards.getFirst().getCustomName().getContents() instanceof TranslatableContents name
                             && name.getKey().equals("citymustgrow.actor.of_village"),
-                    "the hired guard is named after the village it serves");
-            cleanUp(helper, village, List.of(Objects.requireNonNull(guard)));
+                    "a guard is named after the village it serves");
+            var spotter = rosters.spotter(village.id()).map(helper.getLevel()::getEntity);
+            helper.assertTrue(spotter.filter(Actor.class::isInstance).map(Actor.class::cast)
+                            .flatMap(Actor::persona).equals(Optional.of(LevelDefense.SPOTTER)),
+                    "the village should have a spotter");
+            var all = new ArrayList<Entity>(guards);
+            all.add(spotter.orElseThrow());
+            cleanUp(helper, village, all);
         });
     }
 
@@ -232,21 +205,23 @@ final class DefenseGameTests {
     }
 
     /**
-     * On a calm night two hired guards take turns: one walks the round (around the center, there is
-     * no house), the other rests at the center. Runs in {@code citymustgrow:night}.
+     * On a calm night the three hired guards walk their rounds: two out around the village, one
+     * each way, the third on the inner round close to the center. Runs in {@code citymustgrow:night}.
      */
-    static void guardsWalkTheNightRoundAndRestInTurns(GameTestHelper helper) {
+    static void guardsWalkTheirRoundsAtNight(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Ronda Teste");
         var guards = List.of(hireActorGuard(helper, village, CENTER.offset(0, 0, -2)),
-                hireActorGuard(helper, village, CENTER.offset(0, 0, 2)));
+                hireActorGuard(helper, village, CENTER.offset(0, 0, 2)),
+                hireActorGuard(helper, village, CENTER.offset(2, 0, 0)));
 
-        // Checked every tick, not at one: a hostile spawning in the dark may interrupt the round a while.
+        // Checked every tick, not at one: a hostile spawning in the dark may interrupt the rounds a while.
         helper.succeedWhen(() -> {
-            helper.assertTrue(guards.stream().anyMatch(guard -> !isNear(helper, guard, CENTER, 10)),
-                    "one guard should be out on the night round");
-            helper.assertTrue(guards.stream().anyMatch(guard -> isNear(helper, guard, CENTER, RALLY_REACH)),
-                    "the other guard should rest at the center");
+            helper.assertTrue(guards.stream().filter(guard -> !isNear(helper, guard, CENTER, 14)).count() >= 2,
+                    "two guards should be out on the round around the village");
+            helper.assertTrue(guards.stream().anyMatch(guard -> !isNear(helper, guard, CENTER, 6)
+                            && isNear(helper, guard, CENTER, 14)),
+                    "one guard should walk the inner round");
             cleanUp(helper, village, List.copyOf(guards));
         });
     }
@@ -345,7 +320,7 @@ final class DefenseGameTests {
 
     /**
      * A watchtower lot sees far and needs no relay chain of villagers: with no villager anywhere
-     * near a husk well beyond vanilla golem sight, a golem still answers, because the tower
+     * near a husk well beyond a guard's own sight, a guard still answers, because the tower
      * reports the husk directly to the whole village.
      */
     static void aWatchtowerWarnsOfADistantHostile(GameTestHelper helper) {
@@ -353,15 +328,15 @@ final class DefenseGameTests {
         var village = foundVillage(helper, "Atalaia Posto Teste");
         village.plan().add(new Lot(WATCHTOWER, SettlementScanner.position(helper.absolutePos(CENTER.offset(10, 0, 0))), 1, 1));
         villages(helper).save(village);
-        var guards = List.of(helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, -2)),
-                helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 2)));
+        var guards = List.of(hireActorGuard(helper, village, CENTER.offset(0, 0, -2)),
+                hireActorGuard(helper, village, CENTER.offset(0, 0, 2)));
         var husk = helper.spawn(EntityType.HUSK, CENTER.offset(20, 0, 0));
         husk.setNoAi(true);
         husk.setPersistenceRequired();
 
         helper.succeedWhen(() -> {
             helper.assertFalse(husk.isAlive(), "the husk should have been killed by a guard the tower warned");
-            helper.assertTrue(husk.getLastHurtByMob() instanceof IronGolem, "a guard should have killed the husk");
+            helper.assertTrue(husk.getLastHurtByMob() instanceof Actor, "a guard should have killed the husk");
             cleanUp(helper, village, List.of(guards.get(0), guards.get(1)));
         });
     }
@@ -387,6 +362,23 @@ final class DefenseGameTests {
     }
 
     private static Village foundVillage(GameTestHelper helper, String name, BlockPos relativeCenter) {
+        return foundVillage(helper, name, relativeCenter, true);
+    }
+
+    /**
+     * A village at the center; {@code garrisoned}: as if it already had its founding garrison, so
+     * no guards turn up half a minute in, besides the ones the test sets.
+     */
+    private static Village foundVillage(GameTestHelper helper, String name, BlockPos relativeCenter, boolean garrisoned) {
+        var level = helper.getLevel();
+        var village = foundUngarrisoned(helper, name, relativeCenter);
+        if (garrisoned) {
+            level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE).markGarrisoned(village.id(), level.getGameTime());
+        }
+        return village;
+    }
+
+    private static Village foundUngarrisoned(GameTestHelper helper, String name, BlockPos relativeCenter) {
         var level = helper.getLevel();
         var center = SettlementScanner.position(helper.absolutePos(relativeCenter));
         var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(center, Landscape.PLAINS),

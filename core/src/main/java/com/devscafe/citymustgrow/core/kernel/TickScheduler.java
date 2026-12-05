@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 public final class TickScheduler {
 
     private final TickTimer timer;
-    private final long budgetNanos;
+    private long budgetNanos;
     private final Consumer<RuntimeException> onFailure;
     private final List<Job> jobs = new ArrayList<>();
     private int cursor;
@@ -36,6 +36,11 @@ public final class TickScheduler {
         this.timer = Objects.requireNonNull(timer, "timer");
         this.budgetNanos = budgetNanos;
         this.onFailure = Objects.requireNonNull(onFailure, "onFailure");
+    }
+
+    /** A new time budget per tick from the next tick on ({@link Long#MAX_VALUE}: every job, every tick). */
+    public void budget(long nanos) {
+        budgetNanos = nanos;
     }
 
     public JobHandle add(Runnable work) {

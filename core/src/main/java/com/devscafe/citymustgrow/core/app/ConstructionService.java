@@ -10,13 +10,17 @@ import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Plots;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Objects;
 
 /**
  * Use case: a village starts and finishes buildings. Starting needs a free lot and the whole
  * material cost, paid up front from the stock (nothing is paid without land, nothing is reserved
- * without the materials); the building then faces the village center.
+ * without the materials); the building then faces the village center. A building with a plot set
+ * aside for it ({@link Plots}) goes there, if it fits.
  */
 public final class ConstructionService {
 
@@ -49,11 +53,17 @@ public final class ConstructionService {
             return Outcome.CANNOT_AFFORD;
         }
         var center = village.site().center();
-        var lot = planner.plan(building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain);
+        var plot = Plots.plotFor(village.plan(), building)
+                .filter(set -> set.width() >= blueprint.width() && set.depth() >= blueprint.depth());
+        var lot = plot.map(set -> new Lot(building, new Position(set.origin().x() + (set.width() - blueprint.width()) / 2,
+                        set.origin().y(), set.origin().z() + (set.depth() - blueprint.depth()) / 2),
+                        blueprint.width(), blueprint.depth()))
+                .or(() -> planner.plan(building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain));
         if (lot.isEmpty()) {
             return Outcome.NO_ROOM;
         }
         Payment.tryPay(village.stockpile(), cost, groups);
+        plot.ifPresent(village.plan()::remove);
         village.plan().add(lot.get());
         village.startConstruction(new Construction(lot.get(), blueprint.id(), Orientation.facingCenter(blueprint, lot.get(), center)));
         repository.save(village);

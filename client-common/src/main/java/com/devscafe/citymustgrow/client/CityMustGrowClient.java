@@ -1,14 +1,21 @@
 package com.devscafe.citymustgrow.client;
 
+import com.devscafe.citymustgrow.client.market.MarketScreen;
+import com.devscafe.citymustgrow.client.village.BuildZoneOutline;
 import com.devscafe.citymustgrow.client.village.VillageBookScreen;
 import com.devscafe.citymustgrow.client.village.VillageHud;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
+import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,6 +30,7 @@ public final class CityMustGrowClient {
     private final ClientSession session = new ClientSession();
     private volatile VillageStatus status = VillageStatus.OUTSIDE;
     private final VillageHud hud = new VillageHud(() -> status);
+    private final BuildZoneOutline zones = new BuildZoneOutline();
 
     public void onHandshake(Handshake handshake) {
         session.onHandshake(handshake);
@@ -32,6 +40,7 @@ public final class CityMustGrowClient {
     public void onDisconnect() {
         session.onDisconnect();
         status = VillageStatus.OUTSIDE;
+        zones.off();
     }
 
     /** The village the player stands in, as the server last said (the HUD). */
@@ -39,12 +48,44 @@ public final class CityMustGrowClient {
         status = received;
     }
 
+    /** The land of the village the player stands in, while they show build zones. */
+    public void onBuildZones(BuildZones received) {
+        zones.update(received);
+    }
+
     /** The server answered a book request: show it. */
     public void onVillageBook(VillageBook book) {
         Minecraft.getInstance().setScreen(new VillageBookScreen(book));
     }
 
-    /** Client tick: the book key asks the server for the book of the village the player stands in. */
+    /**
+     * The server opened a market, answered an order, or closed the market: open, refresh or close
+     * the market screen.
+     */
+    public void onMarketOffer(MarketOffer offer) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof MarketScreen screen) {
+            if (offer.open()) {
+                screen.update(offer);
+            } else {
+                screen.closeByServer();
+            }
+        } else if (offer.open()) {
+            minecraft.setScreen(new MarketScreen(offer, CityMustGrowClient::send));
+        }
+    }
+
+    private static void send(CustomPacketPayload payload) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection != null) {
+            connection.send(new ServerboundCustomPayloadPacket(payload));
+        }
+    }
+
+    /**
+     * Client tick: the book key asks the server for the book of the village the player stands in;
+     * the zones key switches the build zones outline, which the server then feeds.
+     */
     public void onClientTick(Minecraft minecraft) {
         while (VillageKeys.OPEN_BOOK.consumeClick()) {
             var connection = minecraft.getConnection();
@@ -52,6 +93,19 @@ public final class CityMustGrowClient {
                 connection.send(new ServerboundCustomPayloadPacket(VillageBookRequest.INSTANCE));
             }
         }
+        while (VillageKeys.BUILD_ZONES.consumeClick()) {
+            if (minecraft.getConnection() != null && minecraft.player != null && session.connectedToCityMustGrow()) {
+                boolean on = zones.toggle();
+                send(new BuildZonesWatch(on));
+                minecraft.player.displayClientMessage(
+                        Component.translatable(on ? "citymustgrow.zones.on" : "citymustgrow.zones.off"), true);
+            }
+        }
+        zones.tick(minecraft);
+    }
+
+    public BuildZoneOutline zones() {
+        return zones;
     }
 
     public VillageHud hud() {

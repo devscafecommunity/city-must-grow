@@ -8,15 +8,16 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
+import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.LandscapeClassifier;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.mojang.brigadier.CommandDispatcher;
-import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -53,6 +54,8 @@ public final class DebugCommand {
     private static final int NEAREST_VILLAGE_RANGE = 128;
     private static final ResourceId DEBUG_BUILDING = ResourceId.of("citymustgrow", "debug");
 
+    /** One Minecraft day. */
+    private static final int ULTRA_SPRINT_TICKS = 24_000;
     private final Supplier<Optional<ServerRuntime>> runtime;
     private final Supplier<WorldContent> content;
 
@@ -86,6 +89,9 @@ public final class DebugCommand {
                         .then(literal("build")
                                 .then(argument("template", IdentifierArgument.id())
                                         .executes(ctx -> command.inDimension(ctx, command::build))))
+                        .then(literal("ultratick")
+                                .then(literal("on").executes(ctx -> command.run(ctx, (c, server) -> command.ultraTick(c, server, true))))
+                                .then(literal("off").executes(ctx -> command.run(ctx, (c, server) -> command.ultraTick(c, server, false)))))
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
                                         .executes(ctx -> command.inDimension(ctx, command::found))))));
@@ -159,8 +165,31 @@ public final class DebugCommand {
                 StringArgumentType.getString(context, "name"));
         village.growPopulation(STARTING_POPULATION);
         village.updateHomes(SettlementScanner.homesAround(dimension.level(), pos));
+        // A forced village starts like one found in the world: with its founding stock.
+        content.get().founding().forEach((item, amount) -> {
+            if (amount > 0) {
+                village.stockpile().deposit(item, amount);
+            }
+        });
         dimension.villages().save(village);
         return reply(context, "founded " + describe(village));
+    }
+
+    /**
+     * Debug ultra tick: the mod's jobs run without their time budget and work goes ten times as
+     * fast; with it the game sprints a day ({@code /tick sprint}), so councils, works and rounds
+     * come by in seconds. Off: back to normal (and the sprint stops).
+     */
+    private int ultraTick(CommandContext<CommandSourceStack> context, ServerRuntime runtime, boolean on) {
+        runtime.ultraTick(on);
+        var ticks = context.getSource().getServer().tickRateManager();
+        if (on) {
+            ticks.requestGameToSprint(ULTRA_SPRINT_TICKS);
+            return reply(context, "ultra tick on: no tick budget, work x%d, sprinting a day (/tick sprint stop to end it early)"
+                    .formatted(PhysicalWork.ULTRA_SPEED));
+        }
+        ticks.stopSprinting();
+        return reply(context, "ultra tick off");
     }
 
     private int plan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {

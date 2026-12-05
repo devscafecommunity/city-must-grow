@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.fabric.gametest;
 
+import com.devscafe.citymustgrow.client.market.MarketScreen;
 import com.devscafe.citymustgrow.client.village.VillageBookScreen;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.fabric.CityMustGrowFabricClient;
@@ -13,7 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerCon
  * A real client joins a real dedicated server, both running this build: the versioned handshake
  * must reach the client's session, and actors must render with their personas (screenshot in
  * {@code fabric/build/run/clientGameTest/screenshots}, looked at by hand: guard, builder, settler),
- * and a village the player stands in must show on the HUD and open its book.
+ * a village the player stands in must show on the HUD and open its book, and its stalls its market.
  */
 public final class CityMustGrowClientGameTest implements FabricClientGameTest {
 
@@ -51,6 +52,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             context.takeScreenshot("actors_facing_the_player");
 
             villageHudAndBook(context, server);
+            marketAtAStall(context, server);
         }
     }
 
@@ -70,6 +72,31 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         context.getInput().pressKey(VillageKeys.OPEN_BOOK);
         context.waitFor(client -> client.screen instanceof VillageBookScreen, STATUS_TIMEOUT_TICKS);
         context.takeScreenshot("village_book");
+        context.setScreen(() -> null);
+    }
+
+    /**
+     * Through the real loader events and packets: sneaking and using a composter (a farmer's stall)
+     * in the village opens the market screen with the farmer's goods first; closing it tells the server.
+     */
+    private static void marketAtAStall(ClientGameTestContext context, TestDedicatedServerContext server) {
+        // Facing south, looking 20° down: the block two ahead at the player's feet is under the crosshair.
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 minecraft:composter");
+        context.waitTicks(10);
+        context.takeScreenshot("market_stall_in_sight");
+        // The server must know the player sneaks (sent with the tick's input) before the use arrives.
+        context.getInput().holdKey(options -> options.keyShift);
+        context.waitTicks(5);
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitTicks(5);
+        context.getInput().releaseKey(options -> options.keyShift);
+        context.waitFor(client -> client.screen instanceof MarketScreen, STATUS_TIMEOUT_TICKS);
+        var offer = context.computeOnClient(client -> ((MarketScreen) client.screen).offer());
+        if (!offer.stall().equals("minecraft:farmer") || offer.goods().isEmpty() || !offer.goods().getFirst().featured()) {
+            throw new AssertionError("the composter should open the farmer's stall, farmer's goods first: " + offer);
+        }
+        context.takeScreenshot("market_at_the_farmers_stall");
         context.setScreen(() -> null);
     }
 }

@@ -6,9 +6,11 @@ import com.devscafe.citymustgrow.core.defense.Actor;
 import com.devscafe.citymustgrow.core.defense.Situation;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -26,19 +28,20 @@ import net.minecraft.world.entity.npc.villager.Villager;
  */
 record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                     List<Mob> hostiles, boolean raid, boolean bellRinging, List<Position> watchtowers,
-                    List<Position> shelters, boolean night, Position rally) {
+                    List<Position> shelters, boolean night, Position rally, List<Position> perimeter,
+                    List<Position> inner, Optional<PathfinderMob> spotter) {
 
     /** A village with no watchtower lots nor shelters, by day. */
     VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                 List<Mob> hostiles, boolean raid, boolean bellRinging) {
         this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of(), List.of(), false,
-                SettlementScanner.position(center));
+                SettlementScanner.position(center), List.of(), List.of(), Optional.empty());
     }
 
     /** The same watch with other guards (lent to or borrowed from neighbours). */
     VillageWatch withGuards(List<PathfinderMob> otherGuards) {
         return new VillageWatch(village, center, civilians, otherGuards, hostiles, raid, bellRinging, watchtowers,
-                shelters, night, rally);
+                shelters, night, rally, perimeter, inner, spotter);
     }
 
     static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
@@ -47,8 +50,11 @@ record VillageWatch(Village village, BlockPos center, List<Villager> civilians, 
     Situation situation(long now) {
         var meleeUnsafe = hostiles.stream().filter(Creeper.class::isInstance).map(Entity::getUUID)
                 .collect(Collectors.toSet());
+        // The spotter sees far like a watchtower: a hostile near it warns the whole village at once.
+        var lookouts = new ArrayList<>(watchtowers);
+        spotter.ifPresent(lookout -> lookouts.add(SettlementScanner.position(lookout.blockPosition())));
         return new Situation(rally, actors(civilians), actors(guards), actors(hostiles),
-                meleeUnsafe, watchtowers, shelters, raid, night, now);
+                meleeUnsafe, lookouts, shelters, raid, night, now, perimeter, inner);
     }
 
     Map<UUID, Villager> civiliansById() {

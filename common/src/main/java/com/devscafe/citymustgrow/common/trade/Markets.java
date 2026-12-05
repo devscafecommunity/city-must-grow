@@ -1,7 +1,9 @@
 package com.devscafe.citymustgrow.common.trade;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
+import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
@@ -15,36 +17,51 @@ import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.trade.MarketTerms;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.MarketOrder;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Predicate;
+import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Entry points to the village markets. Sneak + use on an adult villager opens the market of the
- * village it lives in (plain use keeps vanilla trading); operators can also open the nearest one
- * by command. Each loader forwards its entity-interaction event to {@link #onEntityUse}.
+ * Entry points to the village markets, shown on the client's market screen. A player opens the
+ * market of a village at its stalls: sneak + use, not holding a block, on a job site block (the
+ * lectern, the composter, the smithing table...) within the village opens it with that
+ * profession's goods first. Sneak + use on an adult villager does the same with the villager's
+ * profession, and a plain use on the village's merchant opens it too; plain uses of blocks and
+ * villagers keep their vanilla behaviour. Operators can also open the nearest one by command. The
+ * village's warehouse chest is its stock, not a shop: goods taken from it unpaid are theft.
  *
  * <p>Services are built per request: all market state lives in SavedData, so they are cheap and
- * always see the latest prices, villages and standings.
+ * always see the latest prices, villages and standings. Who has which market open is kept here
+ * ({@link #onOrder}, {@link #onClose}), and forgotten when they leave.
  */
 public final class Markets {
 
     /** A villager trades for the village whose center is within this many blocks. */
     public static final int VILLAGER_RANGE = 64;
-    /** The market screen closes when the player walks this far from the villager. */
+    /** The market screen closes when the player walks this far from the villager or stall. */
     private static final double VILLAGER_REACH = 8;
+    /** The stall of a market opened away from any: no goods come first. */
+    static final ResourceId NO_STALL = ResourceId.parse("citymustgrow:none");
+
+    /** The market each player has open; weak, so a player who leaves is forgotten. */
+    private final Map<ServerPlayer, MarketCounter> open = new WeakHashMap<>();
 
     private final Supplier<Optional<ServerRuntime>> runtime;
     private final MarketPrices prices;
@@ -65,12 +82,70 @@ public final class Markets {
                 || !asksForMarket(trader, hand, villager)) {
             return InteractionResult.PASS;
         }
+        var profession = villager.getVillagerData().profession().unwrapKey()
+                .filter(key -> !key.equals(VillagerProfession.NONE) && !key.equals(VillagerProfession.NITWIT))
+                .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()))
+                .orElse(NO_STALL);
         return nearestVillage(trader.level(), villager.blockPosition(), VILLAGER_RANGE)
                 .<InteractionResult>map(village -> {
-                    open(trader, village, who -> villager.isAlive() && who.distanceToSqr(villager) <= VILLAGER_REACH * VILLAGER_REACH);
+                    open(trader, village, profession, anchor(villager.position(), VILLAGER_REACH));
                     return InteractionResult.SUCCESS;
                 })
                 .orElse(InteractionResult.PASS);
+    }
+
+    /**
+     * Loader hook for players using a block: sneak + use on a village's job site block, not holding a
+     * block (sneaking players place blocks against others), opens its market at that stall.
+     * {@code PASS} otherwise (then vanilla acts as usual).
+     */
+    public InteractionResult onBlockUse(Player player, InteractionHand hand, BlockPos pos) {
+        if (!(player instanceof ServerPlayer trader) || hand != InteractionHand.MAIN_HAND || !trader.isShiftKeyDown()
+                || trader.isSpectator() || trader.getMainHandItem().getItem() instanceof BlockItem) {
+            return InteractionResult.PASS;
+        }
+        var profession = stallAt(trader.level(), pos);
+        if (profession.isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        return nearestVillage(trader.level(), pos, VILLAGER_RANGE)
+                .<InteractionResult>map(village -> {
+                    open(trader, village, profession.get(), anchor(Vec3.atCenterOf(pos), VILLAGER_REACH));
+                    return InteractionResult.SUCCESS;
+                })
+                .orElse(InteractionResult.PASS);
+    }
+
+    /** The profession whose job site this block is, if it is one: a stall of the village market. */
+    public static Optional<ResourceId> stallAt(ServerLevel level, BlockPos pos) {
+        return PoiTypes.forState(level.getBlockState(pos))
+                .flatMap(poi -> BuiltInRegistries.VILLAGER_PROFESSION.listElements()
+                        .filter(profession -> profession.value().heldJobSite().test(poi))
+                        .findFirst())
+                .map(profession -> profession.key().identifier())
+                .map(id -> ResourceId.of(id.getNamespace(), id.getPath()));
+    }
+
+    /** Loader hook: the player asks for a trade at the market they have open. */
+    public void onOrder(ServerPlayer player, MarketOrder order) {
+        var counter = open.get(player);
+        if (counter == null || !counter.open()) {
+            onClose(player);
+            ClientPayloads.send(player, MarketOffer.CLOSED);
+            return;
+        }
+        var notice = counter.order(order);
+        ClientPayloads.send(player, counter.offer(notice));
+    }
+
+    /** Loader hook: the player closed the market screen. */
+    public void onClose(ServerPlayer player) {
+        open.remove(player);
+    }
+
+    /** What the player's open market shows right now, if they have one open (tests and commands). */
+    public Optional<MarketOffer> showing(ServerPlayer player) {
+        return Optional.ofNullable(open.get(player)).map(counter -> counter.offer(MarketOffer.Notice.NONE));
     }
 
     /** A village's merchant (Phase 4) opens its market on a plain use: no sneaking, it is what it is there for. */
@@ -82,8 +157,7 @@ public final class Markets {
         VillagesSavedData villages = trader.level().getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         return merchant.village().flatMap(villages::find)
                 .<InteractionResult>map(village -> {
-                    open(trader, village, who -> merchant.isAlive()
-                            && who.distanceToSqr(merchant) <= VILLAGER_REACH * VILLAGER_REACH);
+                    open(trader, village, LevelMerchants.MERCHANT, anchor(merchant.position(), VILLAGER_REACH));
                     return InteractionResult.SUCCESS;
                 })
                 .orElse(InteractionResult.PASS);
@@ -95,7 +169,7 @@ public final class Markets {
                 .map(village -> {
                     var center = village.site().center();
                     var centerPos = Vec3.atCenterOf(new BlockPos(center.x(), center.y(), center.z()));
-                    open(player, village, who -> who.position().closerThan(centerPos, range));
+                    open(player, village, NO_STALL, anchor(centerPos, range));
                     return true;
                 })
                 .orElse(false);
@@ -169,11 +243,16 @@ public final class Markets {
         return hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && !player.isSpectator() && !villager.isBaby();
     }
 
-    private void open(ServerPlayer player, Village village, Predicate<Player> inReach) {
+    private void open(ServerPlayer player, Village village, ResourceId stall, MarketOffer.Anchor anchor) {
         var level = player.level();
         var session = new MarketSession(level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE), village.id(),
                 service(level), new TraderId(player.getUUID()));
-        player.openMenu(new SimpleMenuProvider((id, inventory, opener) -> MarketMenu.create(id, inventory, player, session, inReach),
-                Component.literal(village.name() + " market")));
+        var counter = new MarketCounter(player, session, stall, prices.stall(stall), anchor);
+        open.put(player, counter);
+        ClientPayloads.send(player, counter.offer(MarketOffer.Notice.NONE));
+    }
+
+    private static MarketOffer.Anchor anchor(Vec3 at, double reach) {
+        return new MarketOffer.Anchor(at.x, at.y, at.z, reach);
     }
 }

@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.server;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
+import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.core.kernel.Every;
@@ -34,11 +35,14 @@ public final class ServerRuntime {
     /** Merchants at their stalls are checked every 10 s. */
     private static final long MERCHANT_CHECK_TICKS = 200;
     private final TickScheduler scheduler;
+    private final long budgetNanos;
     private TickReport lastTick = new TickReport(0, 0, 0);
+    private boolean ultra;
 
-    private ServerRuntime(Map<ResourceKey<Level>, DimensionRuntime> dimensions, TickScheduler scheduler) {
+    private ServerRuntime(Map<ResourceKey<Level>, DimensionRuntime> dimensions, TickScheduler scheduler, long budgetNanos) {
         this.dimensions = dimensions;
         this.scheduler = scheduler;
+        this.budgetNanos = budgetNanos;
     }
 
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content,
@@ -56,10 +60,11 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(MERCHANT_CHECK_TICKS, level::getGameTime, dimension::keepMerchants));
             scheduler.add(Every.ticks(STATUS_PERIOD_TICKS, level::getGameTime, dimension::broadcastStatus));
             scheduler.add(Every.ticks(LevelGrowth.CHECK_PERIOD_TICKS, level::getGameTime, dimension.growth()::check));
+            scheduler.add(Every.ticks(LevelGrowth.PLOT_PERIOD_TICKS, level::getGameTime, dimension.growth()::setAsideTownHalls));
             scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime, dimension.defense()::step));
             scheduler.add(dimension.network()::step);
         });
-        return new ServerRuntime(dimensions, scheduler);
+        return new ServerRuntime(dimensions, scheduler, settings.tickBudgetNanos());
     }
 
     /** Failures already logged with their stack trace, by message: a failing job is told once, not every tick. */
@@ -80,6 +85,20 @@ public final class ServerRuntime {
 
     public void tick() {
         lastTick = scheduler.tick();
+    }
+
+    /**
+     * Debug ultra tick: no time budget (every job runs every tick it is due) and physical work
+     * {@link PhysicalWork#ULTRA_SPEED} times as fast; off: back to the settings' budget.
+     */
+    public void ultraTick(boolean on) {
+        ultra = on;
+        scheduler.budget(on ? Long.MAX_VALUE : budgetNanos);
+        dimensions.values().forEach(dimension -> dimension.physicalWork().speed(on ? PhysicalWork.ULTRA_SPEED : 1));
+    }
+
+    public boolean ultraTick() {
+        return ultra;
     }
 
     public Collection<DimensionRuntime> dimensions() {

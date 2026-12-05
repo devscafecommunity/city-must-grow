@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.command.ActorDebug;
 import com.devscafe.citymustgrow.common.command.DebugCommand;
 import com.devscafe.citymustgrow.common.command.MarketDebug;
+import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.content.WorldContent;
@@ -14,9 +15,12 @@ import com.devscafe.citymustgrow.common.server.SimulationSettings;
 import com.devscafe.citymustgrow.common.trade.MarketPrices;
 import com.devscafe.citymustgrow.common.trade.Markets;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
+import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
+import com.devscafe.citymustgrow.protocol.MarketOrder;
 import com.mojang.brigadier.CommandDispatcher;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,9 +51,22 @@ public final class CityMustGrow {
     private final Personas personas = new Personas();
     private final PersonaReloadListener personaReloadListener = new PersonaReloadListener(personas);
     private ServerRuntime runtime;
+    /** The mod as the loader built it: one per game instance. */
+    private static volatile CityMustGrow running;
 
     public CityMustGrow(LoaderPlatform platform) {
         LOG.info("City Must Grow bootstrapping on {}", platform.loaderName());
+        ClientPayloads.use(platform);
+        running = this;
+    }
+
+    /** The mod the loader built, for GameTests that drive what packets would (market orders). */
+    public static Optional<CityMustGrow> running() {
+        return Optional.ofNullable(running);
+    }
+
+    public Markets markets() {
+        return markets;
     }
 
     /** Data pack listener; loaders register it under {@link ContentReloadListener#ID}. */
@@ -74,6 +91,27 @@ public final class CityMustGrow {
     /** Loader hook for players using an entity: sneak + use on a villager opens its village's market. */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
         return markets.onEntityUse(player, hand, target);
+    }
+
+    /** Loader hook for players using a block: sneak + use on a village's job site block opens its market there. */
+    public InteractionResult onBlockUse(Player player, InteractionHand hand, BlockPos pos) {
+        return markets.onBlockUse(player, hand, pos);
+    }
+
+    /** Loader hook: a trade asked for on the market screen. */
+    public void onMarketOrder(ServerPlayer player, MarketOrder order) {
+        markets.onOrder(player, order);
+    }
+
+    /** Loader hook: the player closed the market screen. */
+    public void onMarketClose(ServerPlayer player) {
+        markets.onClose(player);
+    }
+
+    /** Loader hook: the player shows or hides build zones (every dimension follows the switch). */
+    public void onBuildZonesWatch(ServerPlayer player, BuildZonesWatch watch) {
+        runtime().ifPresent(server -> server.dimensions()
+                .forEach(dimension -> dimension.watchZones(player.getUUID(), watch.on())));
     }
 
     public void onServerStarted(MinecraftServer server) {

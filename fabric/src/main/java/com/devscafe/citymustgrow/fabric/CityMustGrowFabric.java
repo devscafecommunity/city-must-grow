@@ -8,7 +8,12 @@ import com.devscafe.citymustgrow.common.connection.ClientRequirement;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
+import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.MarketClose;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.MarketOrder;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -16,6 +21,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
@@ -47,8 +53,21 @@ public final class CityMustGrowFabric implements ModInitializer {
         // Fabric fires for both interact packets; the positioned one (hit != null) always precedes the plain one.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> mod.onBlockUse(player, hand, hit.getBlockPos()));
         registerConnection();
         registerVillageInfo(mod);
+        registerMarket(mod);
+    }
+
+    /** The market screen: offers go to the client, orders and the closing come back. */
+    private static void registerMarket(CityMustGrow mod) {
+        PayloadTypeRegistry.playS2C().register(MarketOffer.TYPE, MarketOffer.CODEC);
+        PayloadTypeRegistry.playC2S().register(MarketOrder.TYPE, MarketOrder.CODEC);
+        PayloadTypeRegistry.playC2S().register(MarketClose.TYPE, MarketClose.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(MarketOrder.TYPE,
+                (payload, context) -> mod.onMarketOrder(context.player(), payload));
+        ServerPlayNetworking.registerGlobalReceiver(MarketClose.TYPE,
+                (payload, context) -> mod.onMarketClose(context.player()));
     }
 
     /** The village HUD and book: status and book go to the client, the book request comes back. */
@@ -58,6 +77,10 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(VillageBookRequest.TYPE, VillageBookRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillageBookRequest.TYPE,
                 (payload, context) -> mod.onVillageBookRequest(context.player()));
+        PayloadTypeRegistry.playS2C().register(BuildZones.TYPE, BuildZones.CODEC);
+        PayloadTypeRegistry.playC2S().register(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BuildZonesWatch.TYPE,
+                (payload, context) -> mod.onBuildZonesWatch(context.player(), payload));
     }
 
     /**

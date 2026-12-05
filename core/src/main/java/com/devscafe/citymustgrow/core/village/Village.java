@@ -12,7 +12,7 @@ public final class Village {
 
     private final VillageId id;
     private final String name;
-    private final VillageSite site;
+    private VillageSite site;
     private final Stockpile stockpile;
     private final Workforce workforce;
     private final Policies policies = new Policies();
@@ -75,6 +75,11 @@ public final class Village {
 
     public VillageSite site() {
         return site;
+    }
+
+    /** The meeting point moved (the bell went into the finished town hall): the village centers there now. */
+    public void relocate(Position center) {
+        site = new VillageSite(center, site.landscape());
     }
 
     public int population() {

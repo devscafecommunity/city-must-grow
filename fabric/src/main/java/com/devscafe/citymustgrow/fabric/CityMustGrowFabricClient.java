@@ -6,7 +6,9 @@ import com.devscafe.citymustgrow.client.village.VillageHud;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.fabricmc.api.ClientModInitializer;
@@ -44,8 +46,13 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
                 (payload, context) -> client.onVillageStatus(payload));
         ClientPlayNetworking.registerGlobalReceiver(VillageBook.TYPE,
                 (payload, context) -> client.onVillageBook(payload));
+        ClientPlayNetworking.registerGlobalReceiver(MarketOffer.TYPE,
+                (payload, context) -> client.onMarketOffer(payload));
+        ClientPlayNetworking.registerGlobalReceiver(BuildZones.TYPE,
+                (payload, context) -> client.onBuildZones(payload));
         HudElementRegistry.addLast(VillageHud.ID, client.hud()::render);
         KeyBindingHelper.registerKeyBinding(VillageKeys.OPEN_BOOK);
+        KeyBindingHelper.registerKeyBinding(VillageKeys.BUILD_ZONES);
         ClientTickEvents.END_CLIENT_TICK.register(client::onClientTick);
     }
 }
