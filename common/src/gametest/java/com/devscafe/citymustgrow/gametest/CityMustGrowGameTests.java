@@ -83,6 +83,8 @@ public final class CityMustGrowGameTests {
                     DefenseGameTests::aNeighbourLendsAGuardToAVillageInTrouble),
             new Entry("players_trade_in_bulk_with_the_village", MarketGameTests::playersTradeInBulkWithTheVillage),
             new Entry("market_orders_never_create_items", MarketGameTests::marketOrdersNeverCreateItems),
+            new Entry("only_plain_items_are_traded", MarketGameTests::onlyPlainItemsAreTraded),
+            new Entry("market_orders_are_rate_limited", MarketGameTests::marketOrdersAreRateLimited),
             new Entry("taking_from_the_warehouse_is_theft", MarketGameTests::takingFromTheWarehouseIsTheft),
             new Entry("a_market_post_has_a_merchant_who_opens_the_market", MarketGameTests::aMarketPostHasAMerchantWhoOpensTheMarket),
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),

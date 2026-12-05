@@ -160,7 +160,7 @@ final class MarketCounter {
         return deal;
     }
 
-    private static Notice refusal(Deal.Status status, String item) {
+    static Notice refusal(Deal.Status status, String item) {
         return new Notice("citymustgrow.market.refused." + status.name().toLowerCase(Locale.ROOT), item, 0, 0);
     }
 }

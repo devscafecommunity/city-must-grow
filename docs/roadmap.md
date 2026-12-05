@@ -432,9 +432,9 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 ## Fase 4: Comércio com o jogador
 
 ### Segurança do mercado
-- [ ] **R4.1 (P1)** Itens com componentes: política explícita (aceitar só itens "limpos", itens danificados pagos proporcionalmente, recusar containers com conteúdo, tabela para encantados e nomeados). Testes de propriedade.
-- [ ] **R4.2 (P1)** Concorrência: dois jogadores no mesmo mercado, validação atómica no momento do clique. Fechar a UI se a vila desaparece, o jogador morre ou se afasta. Limite de cliques por segundo.
-- [ ] **R4.3 (P1)** Fracionários: o resto em micro-esmeraldas fica guardado por jogador e vila, sem perder valor nem dar lucro por arredondamento.
+- [x] **R4.1 (P1)** Itens com componentes: política explícita (aceitar só itens "limpos", itens danificados pagos proporcionalmente, recusar containers com conteúdo, tabela para encantados e nomeados). Testes de propriedade. *Feito (política):* só stacks sem componentes (`PlayerPurse.isPlain`) são vendidos ou pagos; danificados, nomeados, encantados e containers com conteúdo ficam com o jogador, sem pagamento proporcional nem tabela (decisão: recusar é a política mais simples e à prova de exploits). GameTest `only_plain_items_are_traded`.
+- [x] **R4.2 (P1)** Concorrência: dois jogadores no mesmo mercado, validação atómica no momento do clique. Fechar a UI se a vila desaparece, o jogador morre ou se afasta. Limite de cliques por segundo. *Feito:* as ordens são validadas no momento do clique contra o stock e a tesouraria (a UI fecha se a vila some, o jogador morre ou se afasta, já existia); novo `OrderLimiter` (10 ordens por segundo e jogador, `RATE_LIMITED`); testes de propriedade com dois comerciantes e de conservação de bens e esmeraldas.
+- [x] **R4.3 (P1)** Fracionários: o resto em micro-esmeraldas fica guardado por jogador e vila, sem perder valor nem dar lucro por arredondamento. *Feito (sem resto guardado):* os valores saem de uma função cumulativa em micro-esmeraldas, vendas arredondam para baixo e compras para cima, logo partir ordens nunca rende mais nem se dá lucro a revender (testes). Guardar o resto por jogador deixou de ser necessário: o arredondamento favorece sempre a vila.
 - [ ] **R4.4 (P1)** Auditoria: registo de transações em ficheiro com rotação (jogador, vila, item, quantidade, preço) e `debug trades` com filtros, só para operadores.
 - [ ] **R4.5 (P2)** Inventário cheio: recusar a compra sem largar itens no chão, com mensagem clara.
 

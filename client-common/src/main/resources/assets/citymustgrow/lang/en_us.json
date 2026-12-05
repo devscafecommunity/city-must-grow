@@ -91,6 +91,7 @@
   "citymustgrow.market.refused.out_of_stock": "The village has none to spare",
   "citymustgrow.market.refused.cannot_afford": "You cannot afford that",
   "citymustgrow.market.refused.untrusted": "You stole from this village: it will not buy from you until you buy from it again",
+  "citymustgrow.market.refused.rate_limited": "Slow down: too many orders in a row",
   "citymustgrow.news.welcome": "You are in %s (%s villagers).",
   "citymustgrow.news.help": "[%s] village book · sneak + use a job site block (the village stalls) to trade · the chest by the bell is the village's warehouse",
   "citymustgrow.news.started": "%s starts building: %s",
