@@ -62,6 +62,7 @@ public final class LevelGrowth {
     private java.util.function.Predicate<Village> calm = village -> true;
     private java.util.function.IntSupplier worksUnderway = () -> 0;
     private java.util.function.IntSupplier mostWorks = () -> Integer.MAX_VALUE;
+    private java.util.function.ToIntFunction<Village> cartographer = VillageGrowth.ANY_LEVEL;
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -83,6 +84,15 @@ public final class LevelGrowth {
         this.calm = calm;
         this.worksUnderway = worksUnderway;
         this.mostWorks = mostWorks;
+        return this;
+    }
+
+    /**
+     * R2.21: works that require a cartographer wait for one of that level; {@code level} is the
+     * village's cartographer level, or {@link VillageGrowth#ANY_LEVEL} when the config turns the rule off.
+     */
+    public LevelGrowth planningBy(java.util.function.ToIntFunction<Village> level) {
+        this.cartographer = level;
         return this;
     }
 
@@ -205,7 +215,7 @@ public final class LevelGrowth {
 
     public List<BuildingType> needs(Village village) {
         var loaded = content.get();
-        return VillageGrowth.needs(village, loaded.buildings(), loaded.economy().diet());
+        return VillageGrowth.needs(village, loaded.buildings(), loaded.economy().diet(), cartographer);
     }
 
     /** Decides now, whatever the day: tries the village's needs until one building starts. */
@@ -220,7 +230,7 @@ public final class LevelGrowth {
                     .map(found -> service.start(target, type.id(), found.blueprint(), terrain))
                     .orElse(Outcome.NO_TEMPLATE);
         };
-        var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), starter);
+        var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), cartographer, starter);
         attempts.forEach(attempt -> log(village, attempt));
         if (!attempts.equals(lastDecision.get(village.id()))) {
             tell(village, attempts);

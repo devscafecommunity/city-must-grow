@@ -23,7 +23,14 @@ import java.util.function.Consumer;
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
-                           Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization) {
+                           Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                           boolean cartographerRequired) {
+
+    /** Without the cartographer rule (the legacy mode, R2.21). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, true);
+    }
 
     public static final int FORMAT = 1;
     /** Only the overworld by default (R2.16): the nether and the end are off until a server turns them on. */
@@ -32,7 +39,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT);
+            ColonySettings.DEFAULT, true);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -91,7 +98,8 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         return new ServerConfig(new Switches(offSystems, offDimensions, Set.copyOf(offVillages)),
                 new DetectionRules(minHomes, minFree), works, new Lifecycle.Deadlines(abandon, dissolve),
                 whole(lifecycle, "merge_within_blocks", VillageMerger.DEFAULT_DISTANCE, 0, problems),
-                colonization(object(json, "colonization"), problems));
+                colonization(object(json, "colonization"), problems),
+                flag(object(json, "cartography") == null ? null : object(json, "cartography").get("required"), true));
     }
 
     /** The colonization section (R2.20): the switch and the limits; the rest of the settings keep their defaults. */
@@ -159,6 +167,9 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         colonyJson.addProperty("min_lots", colonization.minLots());
         colonyJson.addProperty("return_after_days", colonization.returnAfterDays());
         json.add("colonization", colonyJson);
+        var cartographyJson = new JsonObject();
+        cartographyJson.addProperty("required", cartographerRequired);
+        json.add("cartography", cartographyJson);
         return json;
     }
 

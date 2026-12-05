@@ -18,10 +18,13 @@ import java.util.Objects;
  * <p>Urgency is the fixed {@code priority} plus {@code urgency}, an expression over the same metrics
  * (never below zero): a farm grows more urgent as food runs out, a house as the village crowds. A
  * {@code blocking} building (the town hall) holds everything less urgent back while the village
- * cannot afford it: it saves for it instead of spending its stock on something else.
+ * cannot afford it: it saves for it instead of spending its stock on something else. A building
+ * that {@code requiresCartographerLevel} (R2.21: walls, towers, parallel works) waits for a village
+ * cartographer of that level; 0, the default, needs none.
  */
 public record BuildingType(ResourceId id, int priority, Condition when, Map<Landscape, List<ResourceId>> byLandscape,
-                           List<ResourceId> fallback, boolean shelter, Expression urgency, boolean blocking) {
+                           List<ResourceId> fallback, boolean shelter, Expression urgency, boolean blocking,
+                           int requiresCartographerLevel) {
 
     private static final Expression NONE = new Expression.Number(0);
 
@@ -31,12 +34,21 @@ public record BuildingType(ResourceId id, int priority, Condition when, Map<Land
         Objects.requireNonNull(urgency, "urgency");
         byLandscape = Map.copyOf(byLandscape);
         fallback = List.copyOf(fallback);
+        if (requiresCartographerLevel < 0 || requiresCartographerLevel > 5) {
+            throw new IllegalArgumentException("requiresCartographerLevel must be 0..5: " + requiresCartographerLevel);
+        }
+    }
+
+    /** Needs no cartographer (R2.21): what every building was before the cartographer planned the works. */
+    public BuildingType(ResourceId id, int priority, Condition when, Map<Landscape, List<ResourceId>> byLandscape,
+                        List<ResourceId> fallback, boolean shelter, Expression urgency, boolean blocking) {
+        this(id, priority, when, byLandscape, fallback, shelter, urgency, blocking, 0);
     }
 
     /** A fixed priority, not blocking. */
     public BuildingType(ResourceId id, int priority, Condition when, Map<Landscape, List<ResourceId>> byLandscape,
                         List<ResourceId> fallback, boolean shelter) {
-        this(id, priority, when, byLandscape, fallback, shelter, NONE, false);
+        this(id, priority, when, byLandscape, fallback, shelter, NONE, false, 0);
     }
 
     /** Not a shelter. */

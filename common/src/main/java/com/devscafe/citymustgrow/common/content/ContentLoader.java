@@ -163,7 +163,8 @@ public final class ContentLoader {
                 .filter(entry -> knowsAll(entry.getKey(), entry.getValue(), problems))
                 .map(entry -> new BuildingType(entry.getKey(), entry.getValue().priority(), entry.getValue().when(),
                         entry.getValue().templates(), entry.getValue().fallback(), entry.getValue().shelter(),
-                        entry.getValue().urgency().orElse(new Expression.Number(0)), entry.getValue().blocking()))
+                        entry.getValue().urgency().orElse(new Expression.Number(0)), entry.getValue().blocking(),
+                        entry.getValue().requiresCartographerLevel()))
                 .toList();
     }
 

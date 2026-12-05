@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 /**
  * Use case: a village decides what to build next. Its needs are the building types whose condition
@@ -31,9 +32,23 @@ public final class VillageGrowth {
     private VillageGrowth() {
     }
 
+    /** A village's cartographer level that lets every work through (no cartographer is asked for). */
+    public static final ToIntFunction<Village> ANY_LEVEL = village -> Integer.MAX_VALUE;
+
     public static List<BuildingType> needs(Village village, List<BuildingType> types, Diet diet) {
+        return needs(village, types, diet, ANY_LEVEL);
+    }
+
+    /**
+     * The needs a village can start with the cartographer it has (R2.21): a type that requires a
+     * higher level than {@code cartographer} says is left out until the village has one.
+     */
+    public static List<BuildingType> needs(Village village, List<BuildingType> types, Diet diet,
+                                           ToIntFunction<Village> cartographer) {
         var metrics = VillageMetrics.of(village, diet);
         return types.stream()
+                .filter(type -> type.requiresCartographerLevel() == 0
+                        || cartographer.applyAsInt(village) >= type.requiresCartographerLevel())
                 .filter(type -> type.when().test(metrics))
                 .sorted(Comparator.comparingDouble((BuildingType type) -> -type.urgencyFor(metrics))
                         .thenComparing(BuildingType::id))
@@ -41,11 +56,16 @@ public final class VillageGrowth {
     }
 
     public static List<Attempt> grow(Village village, List<BuildingType> types, Diet diet, Starter starter) {
+        return grow(village, types, diet, ANY_LEVEL, starter);
+    }
+
+    public static List<Attempt> grow(Village village, List<BuildingType> types, Diet diet,
+                                     ToIntFunction<Village> cartographer, Starter starter) {
         var attempts = new ArrayList<Attempt>();
         if (village.construction().isPresent()) {
             return attempts;
         }
-        for (var type : needs(village, types, diet)) {
+        for (var type : needs(village, types, diet, cartographer)) {
             var templates = type.templatesFor(village.site().landscape());
             if (templates.isEmpty()) {
                 continue;

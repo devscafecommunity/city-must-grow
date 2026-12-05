@@ -158,6 +158,23 @@ class ColonyServiceTest {
     }
 
     @Test
+    void a_search_waits_without_a_cartographer_and_goes_on_when_one_is_back() {
+        var village = village(1, 0);
+        service.step(0);
+        service.step(0);
+        service.step(5);
+        cartographer = v -> 0; // the cartographer dies
+
+        service.step(16);
+        service.step(16);
+
+        assertThat(network.colonies().process(village.id()).orElseThrow().next()).isEqualTo(5);
+        cartographer = v -> 2;
+        service.step(5);
+        assertThat(network.colonies().process(village.id()).orElseThrow().next()).isEqualTo(10);
+    }
+
+    @Test
     void a_village_without_a_cartographer_of_level_two_does_not_search() {
         cartographer = village -> 1;
         var village = village(1, 0);

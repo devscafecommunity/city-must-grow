@@ -98,6 +98,11 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   espaço, tenta-se a seguinte.
 - `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,
   `desert`, `savanna`, `jungle`, `swamp`, `mountain`, `coast`); `default` serve as restantes.
+- `requires_cartographer_level` (0 a 5, defeito 0): o edifício só começa quando a vila tem um
+  cartógrafo vivo desse nível por perto (villager vanilla, num raio de 64 blocos do centro, com o
+  chunk carregado). Serve para muros elaborados, torres, expansões da praça. O mod não o usa em
+  nenhum edifício que traz. O servidor pode desligar a regra (modo legado) com
+  `"cartography": {"required": false}` no config.
 - O mod traz `citymustgrow:house` e `citymustgrow:farm` com casas/quintas vanilla pequenas.
 - Tipos que leem métricas desconhecidas são ignorados com aviso no log, como as regras.
 

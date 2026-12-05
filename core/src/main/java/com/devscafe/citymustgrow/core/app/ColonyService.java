@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.colony.ColonyBook;
 import com.devscafe.citymustgrow.core.colony.ColonySettings;
 import com.devscafe.citymustgrow.core.colony.Eligibility;
+import com.devscafe.citymustgrow.core.colony.Lineage;
 import com.devscafe.citymustgrow.core.colony.Expedition;
 import com.devscafe.citymustgrow.core.colony.Settled;
 import com.devscafe.citymustgrow.core.colony.SiteProbe;
@@ -152,6 +153,9 @@ public final class ColonyService {
         var search = new SiteSearch(config, worldSeed);
         for (var village : villages) {
             var process = book.process(village.id());
+            if (process.isPresent() && !hasCartographer(config, book, village)) {
+                continue; // no cartographer (dead, away, unloaded): the process waits, it is not cancelled (R2.23)
+            }
             if (process.isPresent() && process.get().done()) {
                 if (book.lineage(village.id()).filter(line -> book.contacted(line.root())).isPresent()) {
                     book.end(village.id(), day); // met another village while the site was ready: nobody goes now (R2.19)
@@ -178,6 +182,12 @@ public final class ColonyService {
         if (changed) {
             store.changed();
         }
+    }
+
+    /** Whether the village's cartographer is of the level its next founding asks for (R2.23). */
+    private boolean hasCartographer(ColonySettings config, ColonyBook book, Village village) {
+        int generation = book.lineage(village.id()).map(Lineage::generation).orElse(0);
+        return cartographerLevel.applyAsInt(village) >= config.requirements(generation).cartographerLevel();
     }
 
     private int advance(ColonySettings config, SiteSearch search, ColonyBook book, Village village,

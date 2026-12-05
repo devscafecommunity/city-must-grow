@@ -55,11 +55,12 @@ public final class ContentCodecs {
      * {@code "shelter": true} for the ones villagers hide in once built.
      */
     public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                               List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking) {
+                               List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
+                               int requiresCartographerLevel) {
 
         public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
                             List<ResourceId> fallback, boolean shelter) {
-            this(priority, when, templates, fallback, shelter, Optional.empty(), false);
+            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0);
         }
     }
 
@@ -128,7 +129,9 @@ public final class ContentCodecs {
             VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback),
             Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter),
             EXPRESSION.optionalFieldOf("urgency").forGetter(BuildingSpec::urgency),
-            Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking)
+            Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking),
+            Codec.intRange(0, 5).optionalFieldOf("requires_cartographer_level", 0)
+                    .forGetter(BuildingSpec::requiresCartographerLevel)
     ).apply(instance, BuildingSpec::new));
 
     /**
