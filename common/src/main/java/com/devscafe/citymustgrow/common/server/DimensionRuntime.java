@@ -138,9 +138,11 @@ public final class DimensionRuntime {
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep)
                         .skipping(village -> config.get().switches().enabled(Switches.System.ECONOMY,
-                                level.dimension().identifier().toString(), village.id())),
+                                level.dimension().identifier().toString(), village.id()))
+                        .dissolving(() -> config.get().lifecycle()),
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding())
-                        .withRules(() -> config.get().detection()),
+                        .withRules(() -> config.get().detection())
+                        .mergingWithin(() -> config.get().mergeWithinBlocks()),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas));
     }

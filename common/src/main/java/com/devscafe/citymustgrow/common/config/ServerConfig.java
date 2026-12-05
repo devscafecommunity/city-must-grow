@@ -2,6 +2,8 @@ package com.devscafe.citymustgrow.common.config;
 
 import com.devscafe.citymustgrow.core.app.DetectionRules;
 import com.devscafe.citymustgrow.core.app.Switches;
+import com.devscafe.citymustgrow.core.app.VillageMerger;
+import com.devscafe.citymustgrow.core.village.Lifecycle;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -15,10 +17,11 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, and the detection minimums. Read
+ * world folder): switches per system, dimension and village, the detection minimums and the days an empty village waits before it is abandoned and dissolved. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
-public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks) {
+public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                           Lifecycle.Deadlines lifecycle, int mergeWithinBlocks) {
 
     public static final int FORMAT = 1;
     /** Only the overworld by default (R2.16): the nether and the end are off until a server turns them on. */
@@ -26,7 +29,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     /** Works going at once across the server, at most. */
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
-            DEFAULT_MAX_CONCURRENT_WORKS);
+            DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -74,8 +77,17 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         int minFree = whole(detection, "min_free_residents", DetectionRules.DEFAULT.minFreeResidents(), 0, problems);
         var limits = object(json, "limits");
         int works = whole(limits, "max_concurrent_works", DEFAULT_MAX_CONCURRENT_WORKS, 1, problems);
+        var lifecycle = object(json, "lifecycle");
+        int abandon = whole(lifecycle, "abandon_after_days", Lifecycle.Deadlines.DEFAULT.abandonAfterDays(), 1, problems);
+        int dissolve = whole(lifecycle, "dissolve_after_days", Lifecycle.Deadlines.DEFAULT.dissolveAfterDays(), 1, problems);
+        if (dissolve < abandon) {
+            problems.accept("config: lifecycle.dissolve_after_days must not be less than abandon_after_days; using the defaults");
+            abandon = Lifecycle.Deadlines.DEFAULT.abandonAfterDays();
+            dissolve = Lifecycle.Deadlines.DEFAULT.dissolveAfterDays();
+        }
         return new ServerConfig(new Switches(offSystems, offDimensions, Set.copyOf(offVillages)),
-                new DetectionRules(minHomes, minFree), works);
+                new DetectionRules(minHomes, minFree), works, new Lifecycle.Deadlines(abandon, dissolve),
+                whole(lifecycle, "merge_within_blocks", VillageMerger.DEFAULT_DISTANCE, 0, problems));
     }
 
     /** The config as JSON (what is written for a new server: every switch on, every value shown). */
@@ -104,6 +116,11 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         var limits = new JsonObject();
         limits.addProperty("max_concurrent_works", maxConcurrentWorks);
         json.add("limits", limits);
+        var lifecycleJson = new JsonObject();
+        lifecycleJson.addProperty("abandon_after_days", lifecycle.abandonAfterDays());
+        lifecycleJson.addProperty("dissolve_after_days", lifecycle.dissolveAfterDays());
+        lifecycleJson.addProperty("merge_within_blocks", mergeWithinBlocks);
+        json.add("lifecycle", lifecycleJson);
         return json;
     }
 
@@ -123,7 +140,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 && primitive.getAsDouble() == Math.rint(primitive.getAsDouble()) && primitive.getAsInt() >= min) {
             return primitive.getAsInt();
         }
-        problems.accept("config: detection." + key + " must be a whole number of at least " + min + "; using " + fallback);
+        problems.accept("config: " + key + " must be a whole number of at least " + min + "; using " + fallback);
         return fallback;
     }
 }

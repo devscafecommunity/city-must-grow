@@ -4,7 +4,7 @@ import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
 import java.util.List;
 
-/** The standard daily pipeline, in order: decide (rules), allocate work, produce, eat, grow. */
+/** The standard daily pipeline, in order: decide (rules), allocate work, produce, eat, grow, count the days empty. */
 public final class StandardSystems {
 
     public static final int RESERVE_DAYS = 3;
@@ -19,6 +19,7 @@ public final class StandardSystems {
                 new WorkforceAllocation(economy),
                 new JobProduction(economy),
                 new Feeding(economy.diet()),
-                new PopulationGrowth(economy.diet(), RESERVE_DAYS, BIRTH_CHANCE));
+                new PopulationGrowth(economy.diet(), RESERVE_DAYS, BIRTH_CHANCE),
+                new Emptiness());
     }
 }

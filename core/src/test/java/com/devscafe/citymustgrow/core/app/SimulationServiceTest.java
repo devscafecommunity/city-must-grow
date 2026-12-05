@@ -109,4 +109,25 @@ class SimulationServiceTest {
         assertThat(order).containsExactly("sync A", "simulate A");
         assertThat(village.simulatedUntil()).isEqualTo(DAY);
     }
+
+    @Test
+    void an_empty_village_is_dissolved_after_the_deadline_and_one_with_people_never() {
+        var empty = add(1, "Empty");
+        var lived = add(2, "Lived");
+        lived.growPopulation(2);
+        var real = new VillageSimulator(com.devscafe.citymustgrow.core.sim.StandardSystems.of(
+                com.devscafe.citymustgrow.core.economy.DefaultEconomy.create(),
+                com.devscafe.citymustgrow.core.rules.DefaultRules.book()), 1000);
+        var dissolving = new SimulationService(repository, clock, () -> real)
+                .dissolving(() -> new com.devscafe.citymustgrow.core.village.Lifecycle.Deadlines(2, 3));
+        for (int day = 1; day <= 3; day++) {
+            clock.advance(DAY);
+            dissolving.advanceNext();
+            dissolving.advanceNext();
+        }
+        lived.stockpile().deposit(com.devscafe.citymustgrow.api.ResourceId.parse("bread"), 10_000);
+
+        assertThat(repository.find(empty.id())).isEmpty();
+        assertThat(repository.find(lived.id())).isPresent();
+    }
 }

@@ -41,11 +41,19 @@ final class MineGameTests {
         helper.setBlock(ore, Blocks.COAL_ORE);
         helper.setBlock(nearWater, Blocks.STONE);
         helper.setBlock(nearWater.east(), Blocks.WATER);
+        helper.setBlock(new BlockPos(2, 1, 6), Blocks.DIAMOND_ORE);
+        helper.setBlock(new BlockPos(3, 1, 6), Blocks.GOLD_ORE);
+        helper.setBlock(new BlockPos(4, 1, 6), Blocks.IRON_ORE);
         helper.setBlock(new BlockPos(8, 1, 8), Blocks.GRAVEL);
         helper.setBlock(new BlockPos(6, 1, 8), Blocks.OAK_PLANKS);
 
         helper.assertTrue(ground.kind(position(helper, stone)) == Kind.MINABLE, "stone is dug");
         helper.assertTrue(ground.kind(position(helper, ore)) == Kind.MINABLE, "ore is dug");
+        helper.assertTrue(ground.kind(position(helper, new BlockPos(4, 1, 6))) == Kind.MINABLE, "iron feeds the village");
+        helper.assertTrue(ground.kind(position(helper, new BlockPos(2, 1, 6))) == Kind.BLOCKED, "diamond is left for players");
+        helper.assertTrue(ground.kind(position(helper, new BlockPos(3, 1, 6))) == Kind.BLOCKED, "gold is left for players");
+        helper.assertTrue(ground.dig(position(helper, new BlockPos(2, 1, 6))).isEmpty(), "diamond is never dug");
+        helper.assertBlockPresent(Blocks.DIAMOND_ORE, new BlockPos(2, 1, 6));
         helper.assertTrue(ground.kind(position(helper, new BlockPos(8, 1, 8))) == Kind.BLOCKED, "gravel would fall");
         helper.assertTrue(ground.kind(position(helper, new BlockPos(6, 1, 8))) == Kind.BLOCKED, "planks are built");
         helper.assertTrue(ground.kind(position(helper, nearWater.east())) == Kind.BLOCKED, "water ends the mine");
