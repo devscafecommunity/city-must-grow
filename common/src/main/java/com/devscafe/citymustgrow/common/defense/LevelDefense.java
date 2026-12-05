@@ -193,6 +193,11 @@ public final class LevelDefense {
                 .sorted().toList();
     }
 
+    /** Why a guard of the village does what it does (last step): its order and what it was held against. */
+    public Optional<String> why(VillageId village, UUID guard) {
+        return Optional.ofNullable(defenses.get(village)).flatMap(defense -> defense.why(guard));
+    }
+
     public List<UUID> hiredGuards(VillageId village) {
         return rosters.hired(village);
     }

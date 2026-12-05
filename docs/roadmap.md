@@ -218,9 +218,9 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 ## Fase 1: Economia mínima
 
 ### Regras e dados
-- [ ] **R1.1 (P1)** Regras `when/do` com histerese e cooldown: uma regra não desfaz outra em ciclo (flip-flop de empregos). Ordem de avaliação determinística, profundidade limitada.
+- [x] **R1.1 (P1)** Regras `when/do` com histerese e cooldown: uma regra não desfaz outra em ciclo (flip-flop de empregos). Ordem de avaliação determinística, profundidade limitada. *Feito:* um modificador de emprego ainda ativo de manhã não é revertido por uma regra no sentido oposto (histerese em `RuleSystem`); cooldown e ordem por prioridade e id já existiam; as regras avaliam uma vez por dia contra as métricas da manhã, logo não se encadeiam (profundidade 1). Testes de dois ciclos opostos.
 - [ ] **R1.2 (P2)** `debug rules why <vila>`: regras avaliadas, condições e porque dispararam ou não.
-- [ ] **R1.3 (P1)** Data packs: validação ao carregar com ficheiro, campo e motivo. `/reload` atómico (se falhar mantém a configuração anterior e avisa). Campo `format` por ficheiro.
+- [x] **R1.3 (P1)** Data packs: validação ao carregar com ficheiro, campo e motivo. `/reload` atómico (se falhar mantém a configuração anterior e avisa). Campo `format` por ficheiro. *Feito (parcial):* cada ficheiro inválido é reportado com caminho, pacote de origem e motivo (o motivo nomeia o campo), e um `format` maior que o suportado (`ContentLoader.FORMAT`) é recusado. O `/reload` já é atómico (`prepare` fora do thread, troca no `apply`); se o carregamento falhar de vez mantém-se a configuração anterior. Sem `format` por ficheiro nos codecs e sem teste com um `ResourceManager` real.
 
 ### População e trabalho
 - [ ] **R1.4 (P2)** Emprego estável por villager (UUID): mudança com inércia mínima de dias, preferindo quem já tem profissão vanilla compatível.
@@ -310,7 +310,7 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
 - [ ] **R2.4 (P2)** Caminhos entre lotes construídos de facto. Crescimento orgânico: radial a partir da praça, preferindo lotes junto a ruas existentes.
 
 ### Construtor
-- [ ] **R2.5 (P1)** Obra persistente: progresso bloco a bloco guardado e sobrevive a reinício. Construtor morto ou ausente é reatribuído. Obra abandonada é cancelada com política de reembolso.
+- [x] **R2.5 (P1)** Obra persistente: progresso bloco a bloco guardado e sobrevive a reinício. Construtor morto ou ausente é reatribuído. Obra abandonada é cancelada com política de reembolso. *Feito:* o progresso passo a passo já é guardado a cada bloco e sobrevive a reinícios; builders extra são atribuídos pela quota do ofício. Obra parada (sem passos durante 2 dias) é abandonada: o lote é libertado e o material por usar é devolvido (`ConstructionService.abandon`, `ConstructionWatch`). Custos por tag voltam como o membro de que a vila tem mais, ou perdem-se se não tiver nenhum.
 - [ ] **R2.6 (P1)** Materiais insuficientes a meio: pausa com prazo e depois cancelamento. Nunca deixar edifício meio construído para sempre.
 - [ ] **R2.7 (P2)** Ordem realista (fundação, paredes, telhado, interior), ritmo por dificuldade, partículas e som por bloco, andaimes opcionais.
 - [ ] **R2.8 (P2)** Estado de blocos correto (rotação/espelho, portas, camas de duas metades, waterlogging). Validação pós-obra: porta, cama, telhado, caminho até à praça.
@@ -373,7 +373,7 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 ## Fase 3: Defesa
 
 ### Alerta
-- [ ] **R3.1 (P1)** Filtro de ameaças: ignorar mobs presos (mob farms, jaulas), atrás de vidro, passivos ou neutros e os que não alcançam a vila. Linha de visão e raio configuráveis, ameaças com TTL.
+- [x] **R3.1 (P1)** Filtro de ameaças: ignorar mobs presos (mob farms, jaulas), atrás de vidro, passivos ou neutros e os que não alcançam a vila. Linha de visão e raio configuráveis, ameaças com TTL. *Feito (parcial):* hostis sem linha de saída (selados em células de vidro ou blocos, presos por trela ou montados) deixam de contar (`ThreatFilter`); o TTL das ameaças já existia (`threat_memory_ticks`). Falta o filtro por mobs passivos/neutros que não chegam à vila (caminho) e linha de visão configurável.
 - [ ] **R3.2 (P1)** Alarme sem oscilação: entrada e saída com histerese, cooldown dos gritos, propagação com número máximo de saltos.
 - [ ] **R3.3 (P2)** Mobs de outros mods via tags `#citymustgrow:threats` e `#citymustgrow:ignored`.
 
@@ -386,7 +386,7 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 ### Esquadrões e Utility AI
 - [ ] **R3.8 (P2)** Formação em estrangulamentos (portões, ruas estreitas) a partir do plano de lotes. Líder estável, reagrupamento quando alguém cai.
 - [ ] **R3.9 (P2)** Retirada tática com vida baixa até ao ponto de reunião para reparação. Alvos prioritários.
-- [ ] **R3.10 (P1)** Utility AI estável: compromisso mínimo de ticks por ação (sem thrash), curvas testadas por cenários determinísticos (replay), `debug ai why <golem>`.
+- [x] **R3.10 (P1)** Utility AI estável: compromisso mínimo de ticks por ação (sem thrash), curvas testadas por cenários determinísticos (replay), `debug ai why <golem>`. *Feito:* `GuardCommitment` mantém o trabalho real de cada guarda (intercetar, escoltar, guardar) durante 40 ticks, a não ser que deixe de existir; `debug ai why <guarda>` explica a ordem. Testes de repetição determinísticos. As curvas ainda não têm cenários de replay próprios.
 
 ### Raid e pós-ataque
 - [ ] **R3.11 (P2)** Raid por ondas: reagrupar entre ondas, contar baixas, recuperação pós-raid (reposição de guardas, pausa breve no crescimento).

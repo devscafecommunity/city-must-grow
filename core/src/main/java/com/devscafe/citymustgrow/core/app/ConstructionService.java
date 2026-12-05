@@ -2,9 +2,11 @@ package com.devscafe.citymustgrow.core.app;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.building.Blueprint;
+import com.devscafe.citymustgrow.core.building.BuildOrder;
 import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.economy.ItemGroups;
 import com.devscafe.citymustgrow.core.economy.MaterialCosts;
+import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Payment;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.planning.Terrain;
@@ -68,6 +70,41 @@ public final class ConstructionService {
         village.startConstruction(new Construction(lot.get(), blueprint.id(), Orientation.facingCenter(blueprint, lot.get(), center)));
         repository.save(village);
         return Outcome.STARTED;
+    }
+
+    /**
+     * Gives up an abandoned work: the lot is freed and the share of the materials not yet built in
+     * is refunded to the stock ({@code (total - done) / total} of each cost; a cost by tag goes back as
+     * the member of the tag the village holds most of, or is lost if it holds none). Returns what was
+     * refunded; empty if the village is not building.
+     */
+    public java.util.Map<ResourceId, Long> abandon(Village village, Blueprint blueprint) {
+        var construction = village.construction();
+        if (construction.isEmpty()) {
+            return java.util.Map.of();
+        }
+        int total = Math.max(1, BuildOrder.steps(blueprint).size());
+        int left = Math.max(0, total - construction.get().stepsDone());
+        var refund = new java.util.TreeMap<ResourceId, Long>();
+        costs.costOf(blueprint.bill()).forEach((key, amount) -> {
+            long share = amount * left / total;
+            if (share <= 0) {
+                return;
+            }
+            switch (key) {
+                case MaterialKey.Item item -> refund.merge(item.id(), share, Long::sum);
+                case MaterialKey.Tag tag -> village.stockpile().snapshot().entrySet().stream()
+                        .filter(held -> groups.contains(tag.id(), held.getKey()))
+                        .max(java.util.Map.Entry.<ResourceId, Long>comparingByValue().thenComparing(
+                                java.util.Map.Entry.comparingByKey(java.util.Comparator.reverseOrder())))
+                        .ifPresent(held -> refund.merge(held.getKey(), share, Long::sum));
+            }
+        });
+        refund.forEach(village.stockpile()::deposit);
+        village.plan().remove(construction.get().lot());
+        village.finishConstruction();
+        repository.save(village);
+        return java.util.Map.copyOf(refund);
     }
 
     public void finish(Village village) {

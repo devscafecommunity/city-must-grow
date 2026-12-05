@@ -116,4 +116,24 @@ final class AntiGriefGameTests {
         helper.setBlock(new BlockPos(x, 0, z), Blocks.FARMLAND);
         helper.setBlock(new BlockPos(x, 1, z), ((CropBlock) Blocks.WHEAT).getStateForAge(CropBlock.MAX_AGE));
     }
+
+    /** R3.1: a hostile sealed in a glass cell (mob farm, cage) is not a threat; one in the open is. */
+    static void sealedInHostilesAreNotThreats(GameTestHelper helper) {
+        ground(helper);
+        var open = helper.spawn(net.minecraft.world.entity.EntityType.HUSK, new BlockPos(3, 1, 3));
+        var caged = helper.spawn(net.minecraft.world.entity.EntityType.HUSK, new BlockPos(15, 1, 15));
+        for (int y = 1; y <= 3; y++) {
+            for (var side : new BlockPos[] {new BlockPos(14, y, 15), new BlockPos(16, y, 15), new BlockPos(15, y, 14),
+                    new BlockPos(15, y, 16)}) {
+                helper.setBlock(side, Blocks.GLASS);
+            }
+        }
+        helper.setBlock(new BlockPos(15, 3, 15), Blocks.GLASS);
+
+        helper.assertTrue(com.devscafe.citymustgrow.common.defense.ThreatFilter.counts(open), "a husk in the open is a threat");
+        helper.assertFalse(com.devscafe.citymustgrow.common.defense.ThreatFilter.counts(caged), "a husk sealed in glass is not");
+        open.discard();
+        caged.discard();
+        helper.succeed();
+    }
 }
