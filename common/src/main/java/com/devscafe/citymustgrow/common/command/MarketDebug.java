@@ -1,9 +1,13 @@
 package com.devscafe.citymustgrow.common.command;
 
+import static com.mojang.brigadier.arguments.StringArgumentType.getString;
+import static com.mojang.brigadier.arguments.StringArgumentType.word;
+import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.trade.Markets;
+import com.devscafe.citymustgrow.common.trade.TradeAuditLog;
 import com.devscafe.citymustgrow.core.trade.Market;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -27,6 +31,7 @@ public final class MarketDebug {
 
     private static final String PREFIX = "[City Must Grow] ";
     private static final int RANGE = 128;
+    private static final int AUDIT_LINES = 20;
     /** Prices for the console, which has no reputation anywhere. */
     private static final TraderId NOBODY = new TraderId(new UUID(0, 0));
 
@@ -43,6 +48,10 @@ public final class MarketDebug {
                 .then(literal("debug")
                         .then(literal("prices").executes(ctx -> command.withNearestVillage(ctx, village -> command.prices(ctx, village))))
                         .then(literal("trades").executes(ctx -> command.withNearestVillage(ctx, village -> command.trades(ctx, village))))
+                        .then(literal("audit").executes(ctx -> command.audit(ctx, "*", "*"))
+                                .then(argument("trader", word()).executes(ctx -> command.audit(ctx, getString(ctx, "trader"), "*"))
+                                        .then(argument("item", word())
+                                                .executes(ctx -> command.audit(ctx, getString(ctx, "trader"), getString(ctx, "item"))))))
                         .then(literal("market").executes(command::market))));
     }
 
@@ -70,6 +79,19 @@ public final class MarketDebug {
                 .collect(Collectors.joining("\n"));
         reply(context, village.name() + ": " + (history.isEmpty() ? "no trades yet" : "\n" + lines));
         return history.size();
+    }
+
+    /** The latest trades of the whole world from the audit file, newest first; {@code *} matches anything. */
+    private int audit(CommandContext<CommandSourceStack> context, String trader, String item) {
+        var filter = new TradeAuditLog.Filter(any(trader), any(item), java.util.Optional.empty());
+        var lines = Markets.auditLog(context.getSource().getLevel()).read(filter, AUDIT_LINES);
+        reply(context, lines.isEmpty() ? "no trades in the audit file"
+                : "time village trader side quantity item emeralds (newest first)\n" + String.join("\n", lines));
+        return lines.size();
+    }
+
+    private static java.util.Optional<String> any(String value) {
+        return "*".equals(value) ? java.util.Optional.empty() : java.util.Optional.of(value);
     }
 
     /** Opens the nearest village's market for the player running the command. */

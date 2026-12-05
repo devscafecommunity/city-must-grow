@@ -16,7 +16,9 @@ public record Deal(Status status, ResourceId item, long quantity, long emeralds)
         /** The trader stole from the village: it will not buy from them until trust is earned back. */
         UNTRUSTED,
         /** Too many orders too quickly: the click-rate limit. */
-        RATE_LIMITED
+        RATE_LIMITED,
+        /** The player's inventory has no room: nothing changed hands and nothing drops on the ground. */
+        INVENTORY_FULL
     }
 
     public static Deal refused(Status status, ResourceId item) {

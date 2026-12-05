@@ -154,6 +154,34 @@ final class MarketGameTests {
         helper.succeed();
     }
 
+    /** With no room left, buying and selling are refused and nothing is dropped on the ground (R4.5). */
+    static void aFullInventoryRefusesTheTradeInsteadOfDroppingItems(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Cheia");
+        fixture.village.stockpile().deposit(BREAD, 600);
+        fixture.give(Items.EMERALD, 64);
+        fixture.openMarket();
+        var inventory = fixture.player.getInventory();
+        for (int slot = 0; slot < inventory.getNonEquipmentItems().size(); slot++) {
+            if (inventory.getNonEquipmentItems().get(slot).isEmpty()) {
+                var filler = new ItemStack(Items.STICK);
+                filler.set(DataComponents.CUSTOM_NAME, Component.literal("filler"));
+                inventory.setItem(slot, filler);
+            }
+        }
+        long emeralds = fixture.count(Items.EMERALD);
+        long bread = fixture.stock(BREAD);
+
+        fixture.order("minecraft:bread", false, 1);
+
+        helper.assertTrue(fixture.count(Items.BREAD) == 0 && fixture.count(Items.EMERALD) == emeralds
+                        && fixture.stock(BREAD) == bread,
+                "a full inventory must refuse the purchase and leave stock and emeralds alone");
+        helper.assertTrue(helper.getEntities(net.minecraft.world.entity.EntityType.ITEM).isEmpty(),
+                "nothing may be dropped on the ground");
+        fixture.close();
+        helper.succeed();
+    }
+
     /** More orders than the click-rate limit allows within a second are refused, and nothing moves. */
     static void marketOrdersAreRateLimited(GameTestHelper helper) {
         var fixture = Fixture.create(helper, "Feira Calma");

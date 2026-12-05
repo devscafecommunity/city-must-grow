@@ -142,6 +142,9 @@ final class MarketCounter {
     private Deal sell(Village village, Item item, long units) {
         long held = purse.count(item);
         long offered = units == 0 ? held : Math.min(units, held);
+        if (offered > 0 && !purse.canBePaidAfterSelling(item, offered)) {
+            return Deal.refused(Deal.Status.INVENTORY_FULL, Goods.id(item));
+        }
         var deal = session.service().sell(village, session.trader(), Goods.id(item), offered);
         if (deal.done()) {
             purse.take(item, deal.quantity());
@@ -151,7 +154,11 @@ final class MarketCounter {
     }
 
     private Deal buy(Village village, Item item, long units) {
-        long wanted = Math.min(units, purse.room(item));
+        long room = purse.room(item);
+        if (room == 0) {
+            return Deal.refused(Deal.Status.INVENTORY_FULL, Goods.id(item));
+        }
+        long wanted = Math.min(units, room);
         var deal = session.service().buy(village, session.trader(), Goods.id(item), wanted, purse.count(Items.EMERALD));
         if (deal.done()) {
             purse.take(Items.EMERALD, deal.emeralds());

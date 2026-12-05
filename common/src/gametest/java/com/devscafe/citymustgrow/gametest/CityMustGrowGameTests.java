@@ -106,6 +106,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_boxed_in_bed_is_not_a_usable_home", AntiGriefGameTests::aBoxedInBedIsNotAUsableHome),
             new Entry("claimed_ground_is_not_buildable", AntiGriefGameTests::claimedGroundIsNotBuildable),
             new Entry("only_plain_items_are_traded", MarketGameTests::onlyPlainItemsAreTraded),
+            new Entry("a_full_inventory_refuses_the_trade_instead_of_dropping_items",
+                    MarketGameTests::aFullInventoryRefusesTheTradeInsteadOfDroppingItems),
             new Entry("market_orders_are_rate_limited", MarketGameTests::marketOrdersAreRateLimited),
             new Entry("taking_from_the_warehouse_is_theft", MarketGameTests::takingFromTheWarehouseIsTheft),
             new Entry("a_market_post_has_a_merchant_who_opens_the_market", MarketGameTests::aMarketPostHasAMerchantWhoOpensTheMarket),
