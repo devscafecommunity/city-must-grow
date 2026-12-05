@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:only_clean_payment_is_accepted",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

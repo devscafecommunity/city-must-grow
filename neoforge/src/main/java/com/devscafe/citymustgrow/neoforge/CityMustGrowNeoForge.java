@@ -4,6 +4,10 @@ import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.contract.ContractBlocks;
+import com.devscafe.citymustgrow.common.contract.ContractEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
@@ -68,6 +72,24 @@ public final class CityMustGrowNeoForge {
         });
         registerConnection(modBus, mod);
         registerActor(modBus);
+        registerContract(modBus);
+    }
+
+    /** The contract block, its item and its block entity type, in the order the registries open. */
+    private static void registerContract(IEventBus modBus) {
+        var block = new Block[1];
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                block[0] = ContractBlocks.createBlock();
+                helper.register(ContractBlocks.BLOCK_KEY, block[0]);
+            });
+            event.register(Registries.ITEM, helper -> helper.register(ContractBlocks.ITEM_KEY, ContractBlocks.createItem(block[0])));
+            event.register(Registries.BLOCK_ENTITY_TYPE, helper -> {
+                var type = new BlockEntityType<>(ContractEntity::new, java.util.Set.of(block[0]));
+                helper.register(ContractBlocks.ENTITY_KEY, type);
+                ContractBlocks.bind(block[0], type);
+            });
+        });
     }
 
     /** The entity type can only be built inside NeoForge's registration window. */

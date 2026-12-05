@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": ["minecraft:barrel", "minecraft:paper", "minecraft:emerald"],
+  "result": {"id": "citymustgrow:contract", "count": 1}
+}

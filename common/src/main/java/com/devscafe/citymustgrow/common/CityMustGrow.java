@@ -58,6 +58,7 @@ public final class CityMustGrow {
     public CityMustGrow(LoaderPlatform platform) {
         LOG.info("City Must Grow bootstrapping on {}", platform.loaderName());
         ClientPayloads.use(platform);
+        com.devscafe.citymustgrow.common.contract.ContractHub.install(markets);
         running = this;
     }
 

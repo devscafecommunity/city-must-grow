@@ -104,5 +104,12 @@
   "citymustgrow.market.interest.rare": "Valioso · rep. ×%s",
   "citymustgrow.market.interest.building.tip": "A vila está a poupar para uma obra e ainda lhe faltam %s: vendê-los dá ×%s de reputação",
   "citymustgrow.market.interest.food.tip": "Os aldeões comem sempre: quanto menos comida a vila tem, mais reputação dá (agora ×%s)",
-  "citymustgrow.market.interest.rare.tip": "Raro e útil: a vila recompensa com ×%s de reputação"
+  "citymustgrow.market.interest.rare.tip": "Raro e útil: a vila recompensa com ×%s de reputação",
+  "block.citymustgrow.contract": "Contrato de Troca",
+  "citymustgrow.contract.mode.buy": "Contrato: compra o bem do modelo com esmeraldas",
+  "citymustgrow.contract.mode.sell": "Contrato: vende o bem do modelo por esmeraldas",
+  "citymustgrow.contract.refused.too_many_for_owner": "Já tens tantos contratos quanto podes ter",
+  "citymustgrow.contract.refused.too_many_for_village": "Esta vila já tem tantos contratos quanto permite",
+  "citymustgrow.contract.refused.too_many_in_chunk": "Contratos a mais neste chunk",
+  "citymustgrow.contract.refused.duplicate": "Já existe noutro sítio um contrato com este id"
 }
