@@ -3,6 +3,8 @@ package com.devscafe.citymustgrow.fabric;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.contract.ContractBlocks;
+import com.devscafe.citymustgrow.common.contract.ContractEntity;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.connection.ClientRequirement;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
@@ -27,6 +29,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.core.Registry;
@@ -42,6 +45,10 @@ public final class CityMustGrowFabric implements ModInitializer {
         var mod = new CityMustGrow(new FabricPlatform());
         ActorType.bind(Registry.register(BuiltInRegistries.ENTITY_TYPE, ActorType.KEY, ActorType.create()));
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
+        var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
+        Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
+        ContractBlocks.bind(contract, Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ContractBlocks.ENTITY_KEY,
+                FabricBlockEntityTypeBuilder.create(ContractEntity::new, contract).build()));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);

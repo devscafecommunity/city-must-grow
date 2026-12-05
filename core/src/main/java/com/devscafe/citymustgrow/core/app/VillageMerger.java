@@ -42,8 +42,9 @@ public final class VillageMerger {
                     var first = villages.get(i);
                     var second = villages.get(j);
                     var apart = first.site().center().horizontalDistanceSquared(second.site().center());
-                    // Equal centers are villages founded on purpose at one spot (by command): left alone.
-                    if (apart > 0 && apart < limit) {
+                    // Equal centers are villages founded on purpose at one spot (by command): left alone. So are villages with
+                    // nobody in them: they are on their way out (R0.3), not one settlement with a living one.
+                    if (apart > 0 && apart < limit && first.population() > 0 && second.population() > 0) {
                         merge(first, second, day);
                         absorbed.add(second);
                         merged = true;
