@@ -16,7 +16,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialCosts;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
-import com.devscafe.citymustgrow.core.rules.Condition;
+import com.devscafe.citymustgrow.core.rules.Expression;
 import com.devscafe.citymustgrow.core.rules.Rule;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
@@ -118,15 +118,17 @@ public final class ContentLoader {
     /** Building types whose condition reads unknown metrics are reported and skipped, like rules. */
     private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files, Consumer<String> problems) {
         return sorted(files).entrySet().stream()
-                .filter(entry -> knowsAll(entry.getKey(), entry.getValue().when(), problems))
+                .filter(entry -> knowsAll(entry.getKey(), entry.getValue(), problems))
                 .map(entry -> new BuildingType(entry.getKey(), entry.getValue().priority(), entry.getValue().when(),
-                        entry.getValue().templates(), entry.getValue().fallback(), entry.getValue().shelter()))
+                        entry.getValue().templates(), entry.getValue().fallback(), entry.getValue().shelter(),
+                        entry.getValue().urgency().orElse(new Expression.Number(0)), entry.getValue().blocking()))
                 .toList();
     }
 
-    private static boolean knowsAll(ResourceId id, Condition when, Consumer<String> problems) {
+    private static boolean knowsAll(ResourceId id, BuildingSpec spec, Consumer<String> problems) {
         var variables = new TreeSet<String>();
-        when.collectVariables(variables);
+        spec.when().collectVariables(variables);
+        spec.urgency().ifPresent(urgency -> urgency.collectVariables(variables));
         var unknown = variables.stream().filter(name -> !VillageMetrics.isKnown(name)).toList();
         if (!unknown.isEmpty()) {
             problems.accept("building " + id + " reads unknown metrics " + unknown);

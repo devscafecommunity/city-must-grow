@@ -76,8 +76,9 @@ final class MarketCounter {
     }
 
     /**
-     * The market as it stands now, with the outcome of the last order: what the village asks for
-     * first (most wanted first), then the stall's goods, then the rest.
+     * The market as it stands now, with the outcome of the last order: what the building it saves up
+     * for lacks first (most wanted first), then food, then rare goods, then the stall's goods, then
+     * the rest.
      */
     MarketOffer offer(Notice notice) {
         var village = session.village();
@@ -89,7 +90,8 @@ final class MarketCounter {
                 .filter(good -> Goods.item(good.item()).isPresent())
                 .map(good -> good(village.get(), good))
                 .flatMap(Optional::stream)
-                .sorted(Comparator.comparingLong((Good good) -> -good.wanted())
+                .sorted(Comparator.comparingInt(MarketCounter::rank)
+                        .thenComparingLong(good -> -good.wanted())
                         .thenComparing(good -> !good.featured()).thenComparing(Good::item))
                 .toList();
         return new MarketOffer(true, village.get().name(), stall.equals(Markets.NO_STALL) ? "" : stall.toString(), anchor,
@@ -104,12 +106,24 @@ final class MarketCounter {
         long stack = item.getDefaultMaxStackSize();
         long held = purse.count(item);
         long sellLot = Math.clamp(held, 1, stack);
+        var care = service.interest(village, good.item());
+        var interest = MarketOffer.Interest.valueOf(care.tier().name());
         return service.quote(village, session.trader(), good.item(), stack)
                 .flatMap(buying -> service.quote(village, session.trader(), good.item(), sellLot)
                         .map(selling -> new Good(good.item().toString(), buying.stock(), held,
                                 Math.round(buying.unitPrice() * 1000), selling.lot(), selling.sellValue(), buying.buyLot(),
                                 buying.buyCost(), mood(village, good, buying), featured.contains(good.item()),
-                                service.wanted(village, good.item()))));
+                                service.wanted(village, good.item()), interest, care.standingPercent())));
+    }
+
+    /** Building needs first, then food, then rare goods, then the rest. */
+    private static int rank(Good good) {
+        return switch (good.interest()) {
+            case BUILDING -> 0;
+            case FOOD -> 1;
+            case RARE -> 2;
+            case NONE -> 3;
+        };
     }
 
     /** Why the price is what it is: the village wants the good, has little or plenty of it, or neither. */

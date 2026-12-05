@@ -22,6 +22,11 @@ public final class MarketPrices {
         return catalogue.stall(profession);
     }
 
+    /** How rare a good is, from the price files (0: not at all). */
+    public double rarity(ResourceId item) {
+        return catalogue.rarity(item);
+    }
+
     public void update(PriceList prices) {
         update(new PriceFiles.Catalogue(prices, Map.of()));
     }

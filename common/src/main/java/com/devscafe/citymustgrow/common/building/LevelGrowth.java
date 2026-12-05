@@ -19,9 +19,11 @@ import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +54,11 @@ public final class LevelGrowth {
     private final Map<VillageId, Map<MaterialKey, Long>> wanted = new HashMap<>();
     /** When a village that found no room for its town hall plot looks again. */
     private final Map<VillageId, Long> plotRetry = new HashMap<>();
+    /** Villages whose houses were already looked at for a town hall since the server started. */
+    private final Set<VillageId> houseLooked = new HashSet<>();
+    /** Villages whose older buildings got their footpaths this server run. */
+    private final Set<VillageId> connected = new HashSet<>();
+    private final LevelFootpaths footpaths;
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -61,15 +68,32 @@ public final class LevelGrowth {
         this.content = content;
         this.planner = planner;
         this.terrain = new LevelTerrain(level);
+        this.footpaths = new LevelFootpaths(level);
     }
 
     /** Scheduler job: every active village recounts its beds; one whose daily council is due decides. */
     public void check() {
         var active = villages.all().stream().filter(this::isActive).toList();
         active.forEach(this::countHomes);
-        council.nextToMeet(active.stream().map(Village::id).toList(), level.getGameTime())
-                .flatMap(id -> active.stream().filter(village -> village.id().equals(id)).findFirst())
-                .ifPresent(this::decide);
+        active.stream().filter(village -> connected.add(village.id())).forEach(village -> {
+            int laid = footpaths.connectAll(village);
+            if (laid > 0) {
+                CityMustGrow.LOG.info("{} lays {} blocks of footpath to its buildings", village.name(), laid);
+            }
+        });
+        var met = council.nextToMeet(active.stream().map(Village::id).toList(), level.getGameTime())
+                .flatMap(id -> active.stream().filter(village -> village.id().equals(id)).findFirst());
+        met.ifPresent(this::decide);
+        // A village saving up does not wait for tomorrow's council: as soon as the stock affords
+        // what it wanted (a player sold it the missing materials), it starts.
+        active.stream()
+                .filter(village -> met.filter(village::equals).isEmpty())
+                .filter(village -> village.construction().isEmpty() && waitingForMaterials(village))
+                .forEach(this::decide);
+    }
+
+    private boolean waitingForMaterials(Village village) {
+        return lastDecision(village.id()).stream().anyMatch(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD);
     }
 
     /**
@@ -84,10 +108,30 @@ public final class LevelGrowth {
                 .filter(this::isActive)
                 .filter(village -> plotRetry.getOrDefault(village.id(), Long.MIN_VALUE) <= now)
                 .forEach(village -> {
+                    if (adoptHouse(village)) {
+                        return;
+                    }
                     if (needsTownHallPlot(village) && setAsideTownHall(village).isEmpty()) {
                         plotRetry.put(village.id(), now + PLOT_RETRY_TICKS);
                     }
                 });
+    }
+
+    /**
+     * A generated village without a town hall (only a plot, or nothing) makes its biggest house by
+     * the bell its hall, once per server run ({@link NaturalTownHall}).
+     */
+    private boolean adoptHouse(Village village) {
+        boolean hasHall = village.plan().lots().stream().anyMatch(lot -> lot.building().equals(TownHall.ID));
+        if (hasHall || !houseLooked.add(village.id())) {
+            return false;
+        }
+        var hall = NaturalTownHall.adopt(level, village);
+        hall.ifPresent(adopted -> {
+            villages.save(village);
+            CityMustGrow.LOG.info("{} makes its house at {} its town hall", village.name(), adopted.origin());
+        });
+        return hall.isPresent();
     }
 
     private static boolean needsTownHallPlot(Village village) {
@@ -138,7 +182,9 @@ public final class LevelGrowth {
                 .orElse(Outcome.NO_TEMPLATE);
         var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), starter);
         attempts.forEach(attempt -> log(village, attempt));
-        tell(village, attempts);
+        if (!attempts.equals(lastDecision.get(village.id()))) {
+            tell(village, attempts);
+        }
         lastDecision.put(village.id(), attempts);
         rememberWanted(village, attempts, loaded);
         return attempts;

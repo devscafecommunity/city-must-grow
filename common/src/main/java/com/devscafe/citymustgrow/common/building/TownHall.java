@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageTier;
 import java.util.Comparator;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -16,7 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 /** The village's heart ({@code citymustgrow:town_hall}): where everyone gathers once it is built. */
 public final class TownHall {
 
-    public static final ResourceId ID = ResourceId.parse("citymustgrow:town_hall");
+    public static final ResourceId ID = VillageTier.TOWN_HALL;
 
     private TownHall() {
     }

@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
 import com.devscafe.citymustgrow.core.rules.Condition;
+import com.devscafe.citymustgrow.core.rules.Expression;
 import com.devscafe.citymustgrow.core.rules.RuleAction;
 import com.devscafe.citymustgrow.core.rules.RuleParser;
 import com.devscafe.citymustgrow.core.rules.RuleSyntaxException;
@@ -53,7 +54,12 @@ public final class ContentCodecs {
      * {@code "shelter": true} for the ones villagers hide in once built.
      */
     public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                               List<ResourceId> fallback, boolean shelter) {
+                               List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking) {
+
+        public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
+                            List<ResourceId> fallback, boolean shelter) {
+            this(priority, when, templates, fallback, shelter, Optional.empty(), false);
+        }
     }
 
     /**
@@ -110,13 +116,18 @@ public final class ContentCodecs {
     private static final Codec<Condition> CONDITION = Codec.STRING.flatXmap(ContentCodecs::parseCondition,
             condition -> DataResult.error(() -> "conditions are read-only"));
 
+    private static final Codec<Expression> EXPRESSION = Codec.STRING.flatXmap(ContentCodecs::parseExpression,
+            expression -> DataResult.error(() -> "expressions are read-only"));
+
     public static final Codec<BuildingSpec> BUILDING = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("priority", 0).forGetter(BuildingSpec::priority),
             CONDITION.fieldOf("when").forGetter(BuildingSpec::when),
             Codec.unboundedMap(LANDSCAPE, VillageCodecs.RESOURCE_ID.listOf())
                     .optionalFieldOf("templates", Map.of()).forGetter(BuildingSpec::templates),
             VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback),
-            Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter)
+            Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter),
+            EXPRESSION.optionalFieldOf("urgency").forGetter(BuildingSpec::urgency),
+            Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking)
     ).apply(instance, BuildingSpec::new));
 
     /**
@@ -221,6 +232,14 @@ public final class ContentCodecs {
     ).apply(instance, RuleSpec::new)).validate(ContentCodecs::checkFormat);
 
     private ContentCodecs() {
+    }
+
+    private static DataResult<Expression> parseExpression(String source) {
+        try {
+            return DataResult.success(RuleParser.expression(source));
+        } catch (RuleSyntaxException e) {
+            return DataResult.error(e::getMessage);
+        }
     }
 
     private static DataResult<Condition> parseCondition(String source) {

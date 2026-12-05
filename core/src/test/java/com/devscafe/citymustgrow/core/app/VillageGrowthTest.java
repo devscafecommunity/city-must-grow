@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.VillageGrowth.Attempt;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.Diet;
+import com.devscafe.citymustgrow.core.rules.Expression;
 import com.devscafe.citymustgrow.core.rules.RuleParser;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
@@ -117,5 +118,41 @@ class VillageGrowthTest {
         var crowded = village(Landscape.PLAINS, 4, 4);
 
         assertThat(VillageGrowth.needs(crowded, List.of(FARM_TYPE, HOUSE), DIET)).containsExactly(HOUSE, FARM_TYPE);
+    }
+
+    private static final BuildingType HALL = new BuildingType(ResourceId.parse("citymustgrow:town_hall"), 100,
+            RuleParser.condition("population >= 2"), Map.of(), List.of(ResourceId.parse("citymustgrow:hall")), true,
+            new Expression.Number(0), true);
+
+    @Test
+    void a_village_saving_for_its_town_hall_builds_nothing_else_meanwhile() {
+        var crowded = village(Landscape.PLAINS, 4, 4);
+
+        var attempts = VillageGrowth.grow(crowded, List.of(FARM_TYPE, HOUSE, HALL), DIET, answering(Outcome.CANNOT_AFFORD));
+
+        assertThat(attempts).extracting(VillageGrowth.Attempt::building).containsExactly(HALL.id());
+    }
+
+    @Test
+    void a_town_hall_with_no_room_does_not_hold_the_village_back() {
+        var crowded = village(Landscape.PLAINS, 4, 4);
+
+        var attempts = VillageGrowth.grow(crowded, List.of(FARM_TYPE, HOUSE, HALL), DIET, answering(Outcome.NO_ROOM));
+
+        assertThat(attempts).extracting(VillageGrowth.Attempt::outcome).containsExactly(Outcome.NO_ROOM, Outcome.STARTED);
+    }
+
+    @Test
+    void urgency_rises_with_the_need_hunger_can_overtake_housing() {
+        var farm = new BuildingType(ResourceId.parse("citymustgrow:farm"), 40, RuleParser.condition("food_days < 3"),
+                Map.of(), List.of(FARM), false, RuleParser.expression("25 - food_days * 5"), false);
+        var house = new BuildingType(ResourceId.parse("citymustgrow:house"), 30, RuleParser.condition("free_homes < 2"),
+                Map.of(), List.of(ANY_HOUSE), false, RuleParser.expression("(population - homes) * 4"), false);
+        var starving = village(Landscape.PLAINS, 4, 4);
+        var packed = village(Landscape.PLAINS, 20, 4);
+        packed.stockpile().deposit(ResourceId.parse("bread"), 50); // 200 food for 40 a day: 5 days
+
+        assertThat(VillageGrowth.needs(starving, List.of(house, farm), DIET)).first().isEqualTo(farm);
+        assertThat(VillageGrowth.needs(packed, List.of(house, farm), DIET)).containsExactly(house);
     }
 }

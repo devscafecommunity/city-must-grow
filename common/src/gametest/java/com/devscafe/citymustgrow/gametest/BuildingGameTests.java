@@ -4,6 +4,7 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
+import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.content.ContentLoader;
@@ -16,12 +17,14 @@ import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
@@ -30,9 +33,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /**
@@ -138,6 +143,43 @@ final class BuildingGameTests {
         expect(helper, world.place(position(grass), blueprint, fill(), 0), ConstructionWorld.Result.PLACED);
         helper.assertTrue(level.getBlockState(grass).is(Blocks.DIRT), "a hole should be filled with dirt");
         helper.succeed();
+    }
+
+    /**
+     * A finished house gets a footpath from its door to the plaza, round the shed in the way and
+     * never through it; a house whose door opens onto the plaza needs none.
+     */
+    static void aFinishedHouseGetsAFootpathToThePlaza(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var village = foundVillage(helper);
+        var house = lot(helper, ResourceId.parse("house"), new BlockPos(2, 0, 2), 5, 5);
+        var shed = lot(helper, ResourceId.parse("shed"), new BlockPos(2, 0, 9), 9, 2);
+        village.plan().add(house);
+        village.plan().add(shed);
+        helper.setBlock(new BlockPos(4, 1, 6), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        helper.setBlock(new BlockPos(4, 2, 6), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+
+        int laid = new LevelFootpaths(helper.getLevel()).connect(village, house, Optional.empty());
+
+        helper.assertTrue(laid >= 5, "the house should get a footpath, laid " + laid);
+        helper.assertBlockPresent(Blocks.DIRT_PATH, new BlockPos(4, 0, 7));
+        BlockPos.betweenClosed(new BlockPos(2, 0, 9), new BlockPos(10, 0, 10)).forEach(pos ->
+                helper.assertTrue(!helper.getBlockState(pos).is(Blocks.DIRT_PATH), "the path must go round the shed: " + pos));
+        var plaza = lot(helper, ResourceId.parse("stall"), new BlockPos(9, 0, 12), 2, 2);
+        helper.assertTrue(new LevelFootpaths(helper.getLevel()).connect(village, plaza, Optional.empty()) == 0,
+                "a stall on the plaza needs no footpath");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    private static Lot lot(GameTestHelper helper, ResourceId building, BlockPos corner, int width, int depth) {
+        var at = helper.absolutePos(corner);
+        return new Lot(building, new Position(at.getX(), at.getY(), at.getZ()), width, depth);
     }
 
     private static void expect(GameTestHelper helper, ConstructionWorld.Result actual, ConstructionWorld.Result expected) {

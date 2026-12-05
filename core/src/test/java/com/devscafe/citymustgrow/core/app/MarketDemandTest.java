@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
+import com.devscafe.citymustgrow.core.trade.MarketInterest.Tier;
+import com.devscafe.citymustgrow.core.trade.MarketInterest;
 import com.devscafe.citymustgrow.core.trade.TradeGood;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -54,5 +56,47 @@ class MarketDemandTest {
         var good = new TradeGood(COBBLE, 0.05, 64, 0);
 
         assertThat(good.curve(4, 72).unitPrice(64)).isGreaterThan(good.curve(4, 0).unitPrice(64));
+    }
+
+    @Test
+    void building_materials_still_missing_come_first_then_food_then_rare_goods() {
+        var wanted = Map.<MaterialKey, Long>of(new MaterialKey.Item(COBBLE), 72L);
+        var village = village(10);
+        village.stockpile().deposit(COBBLE, 50);
+
+        var cobble = MarketDemand.interest(village, COBBLE, wanted, DIET, (group, item) -> false, 0);
+        var bread = MarketDemand.interest(village, BREAD, wanted, DIET, (group, item) -> false, 0);
+        var diamond = MarketDemand.interest(village, ResourceId.parse("diamond"), wanted, DIET, (group, item) -> false, 3);
+        var dirt = MarketDemand.interest(village, ResourceId.parse("dirt"), wanted, DIET, (group, item) -> false, 0);
+
+        assertThat(cobble.tier()).isEqualTo(Tier.BUILDING);
+        assertThat(cobble.wanted()).isEqualTo(22);
+        assertThat(bread.tier()).isEqualTo(Tier.FOOD);
+        assertThat(bread.standingPercent()).isEqualTo(300);
+        assertThat(bread.wanted()).isEqualTo(18);
+        assertThat(diamond.tier()).isEqualTo(Tier.RARE);
+        assertThat(dirt).isEqualTo(MarketInterest.NONE);
+    }
+
+    @Test
+    void once_the_stock_covers_the_building_its_materials_are_no_longer_asked_for() {
+        var wanted = Map.<MaterialKey, Long>of(new MaterialKey.Item(COBBLE), 72L);
+        var village = village(4);
+        village.stockpile().deposit(COBBLE, 72);
+
+        assertThat(MarketDemand.interest(village, COBBLE, wanted, DIET, (group, item) -> false, 0))
+                .isEqualTo(MarketInterest.NONE);
+    }
+
+    @Test
+    void a_well_fed_village_still_wants_food_but_cares_less() {
+        var village = village(2);
+        village.stockpile().deposit(BREAD, 1_000);
+
+        var bread = MarketDemand.interest(village, BREAD, Map.of(), DIET, (group, item) -> false, 0);
+
+        assertThat(bread.tier()).isEqualTo(Tier.FOOD);
+        assertThat(bread.standingPercent()).isEqualTo(150);
+        assertThat(bread.wanted()).isZero();
     }
 }

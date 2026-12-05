@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.core.trade.Deal;
 import com.devscafe.citymustgrow.core.trade.Market;
 import com.devscafe.citymustgrow.core.trade.PriceCurve;
 import com.devscafe.citymustgrow.core.trade.Quote;
+import com.devscafe.citymustgrow.core.trade.MarketInterest;
 import com.devscafe.citymustgrow.core.trade.Standing;
 import com.devscafe.citymustgrow.core.trade.TradeGood;
 import com.devscafe.citymustgrow.core.trade.TradeLedger;
@@ -34,8 +35,9 @@ import java.util.function.Supplier;
  * Only the stockpile changes here; moving items in and out of the player's inventory is the
  * caller's job, for exactly the quantities of the returned {@link Deal}.
  *
- * <p>Selling the village goods it asks for ({@link #wanted}) earns {@link #WANTED_STANDING_FACTOR}
- * times the usual standing: helping its works is remembered.
+ * <p>Every trade earns standing: a base for the units traded plus the emeralds. Selling the
+ * village goods it cares for earns more, by tier ({@link MarketInterest}): its works' materials
+ * twice as much, food up to three times as much when it runs short, rare goods up to three times.
  *
  * <p>Goods taken from the warehouse chest without paying are theft ({@link #theft}): the taker
  * loses {@link #THEFT_PENALTY} times their worth in standing, and while their standing is below
@@ -46,8 +48,6 @@ public final class MarketService {
 
     /** Standing lost per emerald of stolen goods. */
     public static final long THEFT_PENALTY = 3;
-    /** Selling the village what it asks for (its works, its food) earns this many times the usual standing. */
-    public static final long WANTED_STANDING_FACTOR = 2;
 
     private final VillageRepository villages;
     private final TradeLedger ledger;
@@ -56,6 +56,7 @@ public final class MarketService {
     private final Predicate<Village> settleWarehouse;
     private final BiFunction<Village, ResourceId, Long> demand;
     private final BiFunction<Village, TraderId, Long> alliedPoints;
+    private BiFunction<Village, ResourceId, MarketInterest> interest = (village, item) -> MarketInterest.NONE;
 
     /**
      * @param market          asked on every call, so reloaded prices take effect at once
@@ -86,6 +87,19 @@ public final class MarketService {
         this.settleWarehouse = Objects.requireNonNull(settleWarehouse, "settleWarehouse");
         this.demand = Objects.requireNonNull(demand, "demand");
         this.alliedPoints = Objects.requireNonNull(alliedPoints, "alliedPoints");
+    }
+
+    /**
+     * How the village cares for each good ({@link MarketInterest}): its tier on the market screen and
+     * the standing selling it earns. Without it every good earns the usual standing.
+     */
+    public MarketService withInterest(BiFunction<Village, ResourceId, MarketInterest> interest) {
+        this.interest = Objects.requireNonNull(interest, "interest");
+        return this;
+    }
+
+    public MarketInterest interest(Village village, ResourceId item) {
+        return interest.apply(village, item);
     }
 
     /** One trade request: the good, the market, and the trader's standing today. */
@@ -119,10 +133,6 @@ public final class MarketService {
             return 0;
         }
         return Math.max(0, good.get().curve(village.population(), extra).target() - village.stockpile().amount(item));
-    }
-
-    private boolean wants(Village village, ResourceId item) {
-        return wanted(village, item) > 0;
     }
 
     /** Units of a good the village wants beyond its usual target (its next building, food for the coming days). */
@@ -213,10 +223,11 @@ public final class MarketService {
         }
         // Settling may have just found a theft by this very trader: decide on the standing after it.
         terms = terms(village, trader, item);
-        boolean wanted = side == Side.SOLD && wants(village, item);
+        // Decided before the sale: the sale itself may cover what the village asked for.
+        var care = side == Side.SOLD ? interest(village, item) : MarketInterest.NONE;
         var deal = exchange.apply(terms.get());
         if (deal.done()) {
-            long earned = wanted ? WANTED_STANDING_FACTOR * deal.emeralds() : deal.emeralds();
+            long earned = care.standingFor(deal.quantity(), deal.emeralds());
             ledger.record(village.id(), new TradeRecord(clock.gameTime(), trader, side, item, deal.quantity(), deal.emeralds()),
                     terms.get().standing().earn(earned, terms.get().today()));
             villages.save(village);

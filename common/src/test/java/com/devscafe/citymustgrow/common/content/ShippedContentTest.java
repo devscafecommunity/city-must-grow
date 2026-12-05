@@ -111,7 +111,8 @@ class ShippedContentTest {
         var content = loadShipped(new ArrayList<>());
         var diet = content.economy().diet();
 
-        var crowded = withTownHall(village(4, 4, 100));
+        // Fed and with its farm: housing comes next (food would come before it).
+        var crowded = withTownHall(withFarms(village(4, 4, 100), 1));
         var hungry = withTownHall(village(2, 6, 0));
 
         assertThat(VillageGrowth.needs(crowded, content.buildings(), diet)).extracting(BuildingType::id)
@@ -224,5 +225,18 @@ class ShippedContentTest {
         village.updateHomes(homes);
         village.stockpile().deposit(ResourceId.parse("bread"), bread);
         return village;
+    }
+
+    @Test
+    void the_town_hall_comes_first_then_food_then_housing() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var diet = content.economy().diet();
+
+        var hungryAndCrowded = village(4, 4, 0);
+
+        assertThat(VillageGrowth.needs(hungryAndCrowded, content.buildings(), diet)).extracting(BuildingType::id)
+                .startsWith(ResourceId.parse("citymustgrow:town_hall"), FARM, HOUSE);
+        assertThat(content.buildings()).filteredOn(BuildingType::blocking).extracting(BuildingType::id)
+                .containsExactly(ResourceId.parse("citymustgrow:town_hall"));
     }
 }

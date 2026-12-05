@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.client.market;
 import com.devscafe.citymustgrow.client.village.VillageNames;
 import com.devscafe.citymustgrow.protocol.MarketClose;
 import com.devscafe.citymustgrow.protocol.MarketOffer.Good;
+import com.devscafe.citymustgrow.protocol.MarketOffer.Interest;
 import com.devscafe.citymustgrow.protocol.MarketOffer.Mood;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
@@ -41,8 +42,12 @@ public final class MarketScreen extends Screen {
     private static final int PANEL = 0xE0101010;
     private static final int BORDER = 0xFF6B5A3A;
     private static final int FEATURED = 0x30FFD866;
-    private static final int ASKED_ROW = 0x3850D050;
-    private static final int ASKED = 0xFF70E070;
+    private static final int BUILDING_ROW = 0x38FFD040;
+    private static final int BUILDING = 0xFFFFD84A;
+    private static final int FOOD_ROW = 0x3850D050;
+    private static final int FOOD = 0xFF70E070;
+    private static final int RARE_ROW = 0x3850A0FF;
+    private static final int RARE = 0xFF7CB8FF;
     private static final int TITLE = 0xFFFFD866;
     private static final int TEXT = 0xFFE0E0E0;
     private static final int MUTED = 0xFF909090;
@@ -140,9 +145,10 @@ public final class MarketScreen extends Screen {
 
     /** Draws one good; returns the tooltip lines of what the mouse is over in it, if anything. */
     private List<Component> row(GuiGraphics graphics, Good good, int left, int y, int mouseX, int mouseY) {
-        boolean asked = good.wanted() > 0;
+        var interest = good.interest();
+        boolean asked = interest != Interest.NONE;
         if (asked || good.featured()) {
-            graphics.fill(left + 2, y, left + WIDTH - 6, y + ROW - 1, asked ? ASKED_ROW : FEATURED);
+            graphics.fill(left + 2, y, left + WIDTH - 6, y + ROW - 1, asked ? rowTint(interest) : FEATURED);
         }
         var item = VillageNames.item(good.item());
         if (item != Items.AIR) {
@@ -151,12 +157,10 @@ public final class MarketScreen extends Screen {
         var name = VillageNames.material(good.item());
         graphics.drawString(font, font.plainSubstrByWidth((good.featured() ? "★ " : "") + name.getString(), 104),
                 left + 26, y + 2, good.featured() ? TITLE : TEXT);
-        var mood = asked
-                ? Component.translatable("citymustgrow.market.asked", abbreviate(good.wanted()))
-                : mood(good.mood());
+        var mood = asked ? interestLabel(good) : mood(good.mood());
         if (mood != null) {
             graphics.drawString(font, font.plainSubstrByWidth(mood.getString(), 104), left + 26, y + 12,
-                    asked ? ASKED : color(good.mood()));
+                    asked ? interestColor(interest) : color(good.mood()));
         }
         graphics.drawString(font, Component.translatable("citymustgrow.market.stock", abbreviate(good.stock())),
                 left + 132, y + 2, TEXT);
@@ -183,7 +187,7 @@ public final class MarketScreen extends Screen {
         if (inside(mouseX, mouseY, left + 26, y, 104, ROW)) {
             var lines = new ArrayList<Component>();
             if (asked) {
-                lines.add(Component.translatable("citymustgrow.market.asked.tip", good.wanted()));
+                lines.add(interestTip(good));
             }
             if (good.featured()) {
                 lines.add(Component.translatable("citymustgrow.market.featured"));
@@ -191,6 +195,47 @@ public final class MarketScreen extends Screen {
             return lines.isEmpty() ? null : lines;
         }
         return null;
+    }
+
+    /** What the village asks for and how much reputation selling it earns: "Works: asks for 22 · rep ×2". */
+    private static Component interestLabel(Good good) {
+        var times = Reputation.times(good.standingPercent());
+        return switch (good.interest()) {
+            case BUILDING -> Component.translatable("citymustgrow.market.interest.building", abbreviate(good.wanted()), times);
+            case FOOD -> good.wanted() > 0
+                    ? Component.translatable("citymustgrow.market.interest.food.asked", abbreviate(good.wanted()), times)
+                    : Component.translatable("citymustgrow.market.interest.food", times);
+            case RARE -> Component.translatable("citymustgrow.market.interest.rare", times);
+            case NONE -> Component.empty();
+        };
+    }
+
+    private static Component interestTip(Good good) {
+        var times = Reputation.times(good.standingPercent());
+        return switch (good.interest()) {
+            case BUILDING -> Component.translatable("citymustgrow.market.interest.building.tip", good.wanted(), times);
+            case FOOD -> Component.translatable("citymustgrow.market.interest.food.tip", times);
+            case RARE -> Component.translatable("citymustgrow.market.interest.rare.tip", times);
+            case NONE -> Component.empty();
+        };
+    }
+
+    private static int rowTint(Interest interest) {
+        return switch (interest) {
+            case BUILDING -> BUILDING_ROW;
+            case FOOD -> FOOD_ROW;
+            case RARE -> RARE_ROW;
+            case NONE -> FEATURED;
+        };
+    }
+
+    private static int interestColor(Interest interest) {
+        return switch (interest) {
+            case BUILDING -> BUILDING;
+            case FOOD -> FOOD;
+            case RARE -> RARE;
+            case NONE -> TEXT;
+        };
     }
 
     private void button(GuiGraphics graphics, Component label, int x, int y, boolean enabled, int mouseX, int mouseY) {

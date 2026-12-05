@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.common.defense;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -22,22 +24,35 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class DefenseSavedData extends SavedData {
 
-    /** 1: hired guards and last hire time per village. 2: the founding garrison given, the spotter. */
-    public static final int FORMAT = 2;
+    /**
+     * 1: hired guards and last hire time per village. 2: the founding garrison given, the spotter.
+     * 3: the dark spots the spotter marked for lamps, and the lamps lit.
+     */
+    public static final int FORMAT = 3;
 
     private record Roster(VillageId village, List<UUID> guards, long lastHire, boolean garrisoned,
-                          Optional<UUID> spotter) {
+                          Optional<UUID> spotter, List<Position> marks, int lamps) {
+
+        Roster(VillageId village, List<UUID> guards, long lastHire, boolean garrisoned, Optional<UUID> spotter) {
+            this(village, guards, lastHire, garrisoned, spotter, List.of(), 0);
+        }
 
         static final Codec<Roster> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.STRING_CODEC.xmap(VillageId::new, VillageId::value).fieldOf("village").forGetter(Roster::village),
                 UUIDUtil.STRING_CODEC.listOf().fieldOf("guards").forGetter(Roster::guards),
                 Codec.LONG.fieldOf("last_hire").forGetter(Roster::lastHire),
                 Codec.BOOL.optionalFieldOf("garrisoned", false).forGetter(Roster::garrisoned),
-                UUIDUtil.STRING_CODEC.optionalFieldOf("spotter").forGetter(Roster::spotter)
+                UUIDUtil.STRING_CODEC.optionalFieldOf("spotter").forGetter(Roster::spotter),
+                VillageCodecs.POSITION.listOf().optionalFieldOf("marks", List.of()).forGetter(Roster::marks),
+                Codec.INT.optionalFieldOf("lamps", 0).forGetter(Roster::lamps)
         ).apply(instance, Roster::new));
 
         Roster withGuards(List<UUID> others, long hiredAt) {
-            return new Roster(village, others, hiredAt, garrisoned, spotter);
+            return new Roster(village, others, hiredAt, garrisoned, spotter, marks, lamps);
+        }
+
+        Roster withMarks(List<Position> pending, int lit) {
+            return new Roster(village, guards, lastHire, garrisoned, spotter, List.copyOf(pending), lit);
         }
     }
 
@@ -83,7 +98,7 @@ public final class DefenseSavedData extends SavedData {
 
     public void markGarrisoned(VillageId village, long now) {
         var roster = roster(village);
-        rosters.put(village, new Roster(village, roster.guards(), now, true, roster.spotter()));
+        rosters.put(village, new Roster(village, roster.guards(), now, true, roster.spotter(), roster.marks(), roster.lamps()));
         setDirty();
     }
 
@@ -94,7 +109,38 @@ public final class DefenseSavedData extends SavedData {
     /** The village's spotter from now on; empty: it has none (gone). */
     public void setSpotter(VillageId village, Optional<UUID> spotter) {
         var roster = roster(village);
-        rosters.put(village, new Roster(village, roster.guards(), roster.lastHire(), roster.garrisoned(), spotter));
+        rosters.put(village, new Roster(village, roster.guards(), roster.lastHire(), roster.garrisoned(), spotter,
+                roster.marks(), roster.lamps()));
+        setDirty();
+    }
+
+    /** Dark spots the spotter marked with a post, waiting for the builder to light them. */
+    public List<Position> marks(VillageId village) {
+        return roster(village).marks();
+    }
+
+    /** Lamps the village has lit. */
+    public int lamps(VillageId village) {
+        return roster(village).lamps();
+    }
+
+    public void mark(VillageId village, Position spot) {
+        var roster = roster(village);
+        if (roster.marks().contains(spot)) {
+            return;
+        }
+        rosters.put(village, roster.withMarks(Stream.concat(roster.marks().stream(), Stream.of(spot)).toList(), roster.lamps()));
+        setDirty();
+    }
+
+    /** The mark is gone: lit ({@code lit}), or its post was taken away. */
+    public void unmark(VillageId village, Position spot, boolean lit) {
+        var roster = roster(village);
+        if (!roster.marks().contains(spot)) {
+            return;
+        }
+        rosters.put(village, roster.withMarks(roster.marks().stream().filter(mark -> !mark.equals(spot)).toList(),
+                roster.lamps() + (lit ? 1 : 0)));
         setDirty();
     }
 

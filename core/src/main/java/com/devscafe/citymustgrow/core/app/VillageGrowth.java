@@ -14,7 +14,8 @@ import java.util.List;
  * Use case: a village decides what to build next. Its needs are the building types whose condition
  * holds, most urgent first; each is tried in turn (one template in the village's style) until one
  * starts. A need it cannot afford or find room for does not block the others: a village short of
- * both beds and food but without wood for a house still builds the farm.
+ * both beds and food but without wood for a house still builds the farm; except a blocking need
+ * (the town hall): the village saves for it and builds nothing less urgent meanwhile.
  */
 public final class VillageGrowth {
 
@@ -27,9 +28,6 @@ public final class VillageGrowth {
     public record Attempt(ResourceId building, ResourceId template, Outcome outcome) {
     }
 
-    private static final Comparator<BuildingType> URGENCY = Comparator.comparingInt(BuildingType::priority).reversed()
-            .thenComparing(BuildingType::id);
-
     private VillageGrowth() {
     }
 
@@ -37,7 +35,8 @@ public final class VillageGrowth {
         var metrics = VillageMetrics.of(village, diet);
         return types.stream()
                 .filter(type -> type.when().test(metrics))
-                .sorted(URGENCY)
+                .sorted(Comparator.comparingDouble((BuildingType type) -> -type.urgencyFor(metrics))
+                        .thenComparing(BuildingType::id))
                 .toList();
     }
 
@@ -54,7 +53,8 @@ public final class VillageGrowth {
             var template = templates.get(choice(village, templates.size()));
             var outcome = starter.start(village, type, template);
             attempts.add(new Attempt(type.id(), template, outcome));
-            if (outcome == Outcome.STARTED) {
+            // Started; or saving up for a building that holds the rest back (the town hall).
+            if (outcome == Outcome.STARTED || outcome == Outcome.CANNOT_AFFORD && type.blocking()) {
                 break;
             }
         }

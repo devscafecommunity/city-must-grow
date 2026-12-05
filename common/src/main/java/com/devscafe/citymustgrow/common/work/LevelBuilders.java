@@ -4,7 +4,11 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
@@ -20,30 +24,56 @@ final class LevelBuilders {
     static final ResourceId BUILDER = ResourceId.parse("citymustgrow:builder");
     /** A builder of the village this close to its center counts as present. */
     private static final int LOOK_AROUND = 64;
+    /** Between works the builder strolls this close to the center. */
+    private static final int HOME_RADIUS = 24;
 
     private final ServerLevel level;
     private final Personas personas;
+    private final Map<VillageId, UUID> known = new HashMap<>();
 
     LevelBuilders(ServerLevel level, Personas personas) {
         this.level = level;
         this.personas = personas;
     }
 
-    /** The village's builder, sent for (at its center) if it has none around; empty without the persona. */
+    /** The village's builder if it has one already (none is sent for). */
+    Optional<Actor> existing(Village village) {
+        var center = village.site().center();
+        var centerPos = new BlockPos(center.x(), center.y(), center.z());
+        return Optional.ofNullable(known.get(village.id()))
+                .map(level::getEntity)
+                .filter(Actor.class::isInstance)
+                .map(Actor.class::cast)
+                .filter(Actor::isAlive)
+                .or(() -> level.getEntitiesOfClass(Actor.class, new AABB(centerPos).inflate(LOOK_AROUND),
+                                actor -> actor.isAlive() && actor.village().filter(village.id()::equals).isPresent()
+                                        && actor.persona().filter(BUILDER::equals).isPresent())
+                        .stream().findFirst());
+    }
+
+    /**
+     * The village's builder: the one it had (wherever it wandered: one far from the center is
+     * brought back), else one of its builders around, else a new one sent for at its center. It
+     * strolls only near the center between works (second playtest: the builder wandered off into
+     * the world and the works stopped). Empty without the persona.
+     */
     Optional<Actor> builder(Village village) {
         var center = village.site().center();
         var centerPos = new BlockPos(center.x(), center.y(), center.z());
-        var present = level.getEntitiesOfClass(Actor.class, new AABB(centerPos).inflate(LOOK_AROUND),
-                        actor -> actor.isAlive() && actor.village().filter(village.id()::equals).isPresent()
-                                && actor.persona().filter(BUILDER::equals).isPresent())
-                .stream().findFirst();
-        if (present.isPresent()) {
-            return present;
-        }
-        return personas.get(BUILDER).map(persona -> {
-            var builder = Actor.spawn(level, persona, centerPos.above());
-            builder.serve(village.id(), village.name(), persona);
-            return builder;
+        var builder = existing(village)
+                .or(() -> personas.get(BUILDER).map(persona -> {
+                    var sent = Actor.spawn(level, persona, centerPos.above());
+                    sent.serve(village.id(), village.name(), persona);
+                    return sent;
+                }));
+        builder.ifPresent(actor -> {
+            known.put(village.id(), actor.getUUID());
+            if (actor.blockPosition().distSqr(centerPos) > (double) LOOK_AROUND * LOOK_AROUND) {
+                actor.getNavigation().stop();
+                actor.teleportTo(centerPos.getX() + 0.5, centerPos.getY() + 1, centerPos.getZ() + 0.5);
+            }
+            actor.setHomeTo(centerPos, HOME_RADIUS);
         });
+        return builder;
     }
 }

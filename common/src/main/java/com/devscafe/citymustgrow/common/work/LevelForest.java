@@ -10,6 +10,7 @@ import com.devscafe.citymustgrow.core.work.Forest;
 import com.devscafe.citymustgrow.core.work.Tree;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,8 @@ public final class LevelForest implements Forest {
 
     private static final int MAX_LOGS = 64;
     private static final int MAX_TRUNK_SPREAD = 4;
+    /** Saplings are planted at least this far from any other tree or sapling. */
+    static final int SPACING = 2;
 
     /** Wood to sapling. Woods without a plantable sapling (mangrove, modded) are not replanted. */
     private static final Map<ResourceId, Block> SAPLINGS = Map.of(
@@ -75,15 +78,39 @@ public final class LevelForest implements Forest {
         return Optional.of(itemId(state.getBlock()));
     }
 
+    /**
+     * Always replants, spaced out: where the tree stood if no other tree or sapling grows within
+     * {@link #SPACING} blocks of it, else at the nearest such spot around it, else where it stood.
+     * Woods are thinned this way rather than thickened into dark thickets where monsters spawn.
+     */
     @Override
     public void replant(Tree tree) {
-        var base = toBlockPos(tree.base());
         var sapling = SAPLINGS.get(tree.wood());
-        boolean canPlant = sapling != null && level.getBlockState(base).isAir()
-                && level.getBlockState(base.below()).is(BlockTags.DIRT);
-        if (canPlant) {
-            level.setBlockAndUpdate(base, sapling.defaultBlockState());
+        if (sapling == null || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+            return;
         }
+        var base = toBlockPos(tree.base());
+        var spot = BlockPos.betweenClosedStream(base.offset(-SPACING - 1, -1, -SPACING - 1), base.offset(SPACING + 1, 1, SPACING + 1))
+                .map(BlockPos::immutable)
+                .filter(this::canPlant)
+                .filter(this::spaced)
+                .min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(base)).thenComparing(Comparator.naturalOrder()))
+                .or(() -> Optional.of(base).filter(this::canPlant));
+        spot.ifPresent(pos -> level.setBlockAndUpdate(pos, sapling.defaultBlockState()));
+    }
+
+    private boolean canPlant(BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).is(BlockTags.DIRT)
+                && !level.getBlockState(pos.below()).is(Blocks.DIRT_PATH) && level.getBlockState(pos.above()).isAir();
+    }
+
+    /** No trunk nor sapling within {@link #SPACING} blocks. */
+    private boolean spaced(BlockPos pos) {
+        return BlockPos.betweenClosedStream(pos.offset(-SPACING, -1, -SPACING), pos.offset(SPACING, 2, SPACING))
+                .noneMatch(near -> {
+                    var state = level.getBlockState(near);
+                    return state.is(BlockTags.LOGS) || state.is(BlockTags.SAPLINGS);
+                });
     }
 
     // ---- tree recognition ----------------------------------------------------------------------

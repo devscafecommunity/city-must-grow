@@ -2,10 +2,12 @@ package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
+import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
@@ -68,6 +70,7 @@ public final class DimensionRuntime {
     private final LevelDefense defense;
     private final NetworkRuntime network;
     private final LevelMerchants merchants;
+    private final LevelCare care;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** Players showing build zones, and what they were last sent. */
@@ -92,6 +95,7 @@ public final class DimensionRuntime {
         this.defense = defense;
         this.network = network;
         this.merchants = merchants;
+        this.care = new LevelCare(level, villages, defense::calm);
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer, Personas personas,
@@ -102,8 +106,12 @@ public final class DimensionRuntime {
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes);
         var blueprints = new TemplateBlueprints(level.getServer());
+        var footpaths = new LevelFootpaths(level);
         Consumer<Village> finishBuilding = village -> {
             var building = village.construction().map(construction -> construction.lot().building());
+            village.construction().ifPresent(construction -> footpaths.connect(village, construction.lot(),
+                    blueprints.find(construction.blueprint())
+                            .map(found -> found.blueprint().front().rotated(construction.rotation()))));
             village.construction().map(Construction::lot)
                     .filter(lot -> lot.building().equals(TownHall.ID))
                     .ifPresent(hall -> TownHall.moveBellInto(level, village, hall));
@@ -145,6 +153,10 @@ public final class DimensionRuntime {
 
     public LevelGrowth growth() {
         return growth;
+    }
+
+    public LevelCare care() {
+        return care;
     }
 
     public PhysicalWork physicalWork() {

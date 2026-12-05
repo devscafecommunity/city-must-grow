@@ -187,7 +187,9 @@ public final class Markets {
         return new MarketService(villages, ledger(level), level::getGameTime, prices::market, warehouses::settle,
                 (village, item) -> MarketDemand.of(village, item, materialsWanted(level, village),
                         content.get().economy().diet(), new LevelItemGroups()),
-                (village, trader) -> alliedPoints(level, village, trader));
+                (village, trader) -> alliedPoints(level, village, trader))
+                .withInterest((village, item) -> MarketDemand.interest(village, item, materialsWanted(level, village),
+                        content.get().economy().diet(), new LevelItemGroups(), prices.rarity(item)));
     }
 
     /**
