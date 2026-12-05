@@ -1,0 +1,119 @@
+package com.devscafe.citymustgrow.gametest;
+
+import com.devscafe.citymustgrow.api.ClaimCheck;
+import com.devscafe.citymustgrow.api.ClaimKind;
+import com.devscafe.citymustgrow.api.Claims;
+import com.devscafe.citymustgrow.common.planning.LevelTerrain;
+import com.devscafe.citymustgrow.common.work.LevelFields;
+import com.devscafe.citymustgrow.common.work.LevelForest;
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.planning.Terrain;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import com.devscafe.citymustgrow.core.work.FarmZone;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+
+/**
+ * What villages leave alone (R1.7, R1.10, R2.2): trees close to anything built, crops outside the
+ * village's own fields, and whatever a claim check protects.
+ */
+final class AntiGriefGameTests {
+
+    private AntiGriefGameTests() {
+    }
+
+    static void treesNearBuildingsAndClaimsAreLeftAlone(GameTestHelper helper) {
+        ground(helper);
+        tree(helper, 6, 6);
+        tree(helper, 18, 18);
+        helper.setBlock(new BlockPos(8, 2, 6), Blocks.OAK_PLANKS);
+        var forest = new LevelForest(helper.getLevel());
+        var around = SettlementScanner.position(helper.absolutePos(new BlockPos(12, 1, 12)));
+
+        var trees = forest.treesNear(around, 16).toList();
+        helper.assertTrue(trees.size() == 1 && trees.getFirst().base().equals(
+                        SettlementScanner.position(helper.absolutePos(new BlockPos(18, 1, 18)))),
+                "only the tree away from the house is fair game: " + trees.size());
+
+        ClaimCheck noFelling = (kind, area) -> kind != ClaimKind.FELL_TREE;
+        Claims.register(noFelling);
+        try {
+            helper.assertTrue(forest.treesNear(around, 16).findAny().isEmpty(), "a claim check protects every tree");
+        } finally {
+            Claims.unregister(noFelling);
+        }
+        helper.succeed();
+    }
+
+    static void farmersLeavePlayerFarmsAndClaimsAlone(GameTestHelper helper) {
+        ground(helper);
+        var level = helper.getLevel();
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(0, 1, 0))), Landscape.PLAINS),
+                "Quintas", level.getSeed(), level.getGameTime());
+        ripeCrop(helper, 3, 3);
+        ripeCrop(helper, 22, 22);
+        var fields = new LevelFields(level, crop -> FarmZone.contains(village, crop));
+        var around = SettlementScanner.position(helper.absolutePos(new BlockPos(12, 1, 12)));
+
+        var ripe = fields.ripeCropsNear(around, 40).toList();
+        helper.assertTrue(ripe.size() == 1 && ripe.getFirst().equals(
+                        SettlementScanner.position(helper.absolutePos(new BlockPos(3, 1, 3)))),
+                "only the crop in the village's fields is harvested: " + ripe.size());
+        helper.assertTrue(fields.harvest(SettlementScanner.position(helper.absolutePos(new BlockPos(22, 1, 22)))).isEmpty(),
+                "a faraway crop cannot be harvested directly either");
+
+        ClaimCheck noHarvest = (kind, area) -> kind != ClaimKind.HARVEST_CROP;
+        Claims.register(noHarvest);
+        try {
+            helper.assertTrue(fields.ripeCropsNear(around, 40).findAny().isEmpty(), "a claim check protects crops");
+        } finally {
+            Claims.unregister(noHarvest);
+        }
+        helper.succeed();
+    }
+
+    static void claimedGroundIsNotBuildable(GameTestHelper helper) {
+        ground(helper);
+        var terrain = new LevelTerrain(helper.getLevel());
+        var spot = SettlementScanner.position(helper.absolutePos(new BlockPos(10, 1, 10)));
+        helper.assertTrue(terrain.column(spot.x(), spot.z()).surface() == Terrain.Surface.BUILDABLE,
+                "open ground is buildable");
+
+        ClaimCheck noBuilding = (kind, area) -> kind != ClaimKind.BUILD_LOT;
+        Claims.register(noBuilding);
+        try {
+            helper.assertTrue(terrain.column(spot.x(), spot.z()).surface() == Terrain.Surface.BLOCKED,
+                    "claimed ground is blocked");
+        } finally {
+            Claims.unregister(noBuilding);
+        }
+        helper.succeed();
+    }
+
+    private static void ground(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(23, 12, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+    }
+
+    private static void tree(GameTestHelper helper, int x, int z) {
+        for (int y = 1; y <= 4; y++) {
+            helper.setBlock(new BlockPos(x, y, z), Blocks.OAK_LOG);
+        }
+        helper.setBlock(new BlockPos(x, 5, z), Blocks.OAK_LEAVES);
+        helper.setBlock(new BlockPos(x - 1, 4, z), Blocks.OAK_LEAVES);
+    }
+
+    private static void ripeCrop(GameTestHelper helper, int x, int z) {
+        helper.setBlock(new BlockPos(x, 0, z), Blocks.FARMLAND);
+        helper.setBlock(new BlockPos(x, 1, z), ((CropBlock) Blocks.WHEAT).getStateForAge(CropBlock.MAX_AGE));
+    }
+}

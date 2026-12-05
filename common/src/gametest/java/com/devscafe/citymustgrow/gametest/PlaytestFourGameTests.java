@@ -46,12 +46,10 @@ final class PlaytestFourGameTests {
         helper.setBlock(new BlockPos(8, 3, 6), Blocks.OAK_PLANKS);
         helper.setBlock(new BlockPos(7, 3, 7), Blocks.OAK_PLANKS);
 
+        // R1.7: a tree against a house is the house's, not the woods': it is not felled at all.
         var forest = new LevelForest(helper.getLevel());
-        var tree = forest.treesNear(SettlementScanner.position(helper.absolutePos(new BlockPos(6, 1, 6))), 4)
-                .findFirst().orElseThrow(() -> helper.assertionException(Component.literal("the tree should be found")));
-        var beam = SettlementScanner.position(helper.absolutePos(new BlockPos(7, 3, 6)));
-        helper.assertTrue(!tree.logs().contains(beam), "the house's beam is not part of the tree");
-        helper.assertTrue(tree.logs().size() == 4, "the whole trunk is: " + tree.logs().size());
+        var trees = forest.treesNear(SettlementScanner.position(helper.absolutePos(new BlockPos(6, 1, 6))), 4).toList();
+        helper.assertTrue(trees.isEmpty(), "a tree against a house must be left alone: " + trees.size());
         helper.succeed();
     }
 

@@ -16,6 +16,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageTier;
 import com.devscafe.citymustgrow.core.work.CropHarvesting;
+import com.devscafe.citymustgrow.core.work.FarmZone;
 import com.devscafe.citymustgrow.core.work.ErrandTask;
 import com.devscafe.citymustgrow.core.work.GatheringTask;
 import com.devscafe.citymustgrow.core.work.JobQuota;
@@ -123,7 +124,7 @@ public final class PhysicalWork {
         this.forest = new TreeFelling(new LevelForest(level));
         this.quarry = new Quarrying(new LevelRock(level));
         trades.put(BUILDER, new Trade(village -> village.construction().isPresent() ? 1 : 0, this::startBuilding));
-        trades.put(FARMER, gathering(FARMER, village -> new CropHarvesting(new LevelFields(level)),
+        trades.put(FARMER, gathering(FARMER, village -> new CropHarvesting(new LevelFields(level, crop -> FarmZone.contains(village, crop))),
                 GatheringTask.Settings.forCrops(), List.of(Recipe.BREAD)));
         trades.put(WOODCUTTER, gathering(WOODCUTTER, village -> forest, GatheringTask.Settings.forTrees(), List.of()));
         trades.put(MINER, gathering(MINER, this::rockFor, GatheringTask.Settings.forRock(), List.of()));

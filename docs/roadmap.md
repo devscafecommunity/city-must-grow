@@ -228,16 +228,16 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 - [ ] **R1.6 (P2)** Dieta com bónus de variedade e alimentos de outros mods via tag.
 
 ### Lenhadores
-- [ ] **R1.7 (P1)** Só árvores naturais fora das zonas dos jogadores: ignorar árvores junto a construções, com blocos não naturais à volta, folhas colocadas (`persistent=true`) ou dentro de claims (evento cancelável).
+- [x] **R1.7 (P1)** Só árvores naturais fora das zonas dos jogadores: ignorar árvores junto a construções, com blocos não naturais à volta, folhas colocadas (`persistent=true`) ou dentro de claims (evento cancelável). *Feito:* árvores a ≤2 blocos de qualquer coisa construída (tábuas, portas, vedações, camas, baús, tochas, quintas...) ficam intactas, tal como as protegidas por um `ClaimCheck` (`api`: `Claims.register`, tipo `FELL_TREE`). GameTest `trees_near_buildings_and_claims_are_left_alone`.
 - [ ] **R1.8 (P2)** Sustentabilidade: replantio por espécie (guardar saplings), densidade mínima no raio, nunca desbastar tudo. Árvores gigantes, mangais e cogumelos tratados ou ignorados de forma explícita.
 - [ ] **R1.9 (P2)** Robustez de pathing: timeout por alvo, lista negra temporária de alvos inalcançáveis, tratamento de árvore que cai sobre construção.
 
 ### Agricultores
-- [ ] **R1.10 (P1)** Só farmland da vila (lotes de quinta e raio do centro). Quintas de jogadores não são colhidas sem consentimento (config), com forma de marcar dentro/fora.
+- [x] **R1.10 (P1)** Só farmland da vila (lotes de quinta e raio do centro). Quintas de jogadores não são colhidas sem consentimento (config), com forma de marcar dentro/fora. *Feito (sem marcador no mundo):* os agricultores só colhem dentro de `FarmZone` (lotes de quinta + 1 bloco, e 20 blocos à volta do centro) e onde os claims permitem (`HARVEST_CROP`). Marcar quintas dentro/fora no mundo e a flag de consentimento ficam para depois. GameTest `farmers_leave_player_farms_and_claims_alone`.
 - [ ] **R1.11 (P2)** Culturas completas (trigo, cenoura, batata, beterraba) com replantio e conversões próprias, e farmland hidratado.
 
 ### Armazém
-- [ ] **R1.12 (P1)** Reconciliação do espelho à prova de corridas: jogador e vila a mexer no mesmo tick, funis à volta, baú destruído (o stock mantém-se e a vila reconstrói), baú duplo. Teste de propriedade com sequências aleatórias: `Stockpile` ≡ conteúdo físico.
+- [x] **R1.12 (P1)** Reconciliação do espelho à prova de corridas: jogador e vila a mexer no mesmo tick, funis à volta, baú destruído (o stock mantém-se e a vila reconstrói), baú duplo. Teste de propriedade com sequências aleatórias: `Stockpile` ≡ conteúdo físico. *Feito:* testes de propriedade (`StorehouseRaceTest`): só com jogadores a mexer, `Stockpile` + bolsos conserva os bens; com vila, baú destruído e remoções, o baú mostra exatamente o `shown`, nunca acima do stock e sem negativos. Funis e baús duplos dependem do mundo real e não estão cobertos.
 - [ ] **R1.13 (P2)** Vários armazéns por vila com atribuição por proximidade. Limite de slots, com o excedente a ficar só no abstrato.
 
 ### Mineiros
@@ -305,7 +305,7 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
 
 ### Lotes
 - [ ] **R2.1 (P1)** Revalidar o lote antes de construir (terreno mudou, jogador construiu, árvore cresceu). Reservas com expiração. Nunca sobre blocos não naturais.
-- [ ] **R2.2 (P1)** Respeitar o que já existe: bounding boxes de estruturas vanilla (templos, minas, cidade antiga…) e evento cancelável `LotClaimCheck` para claims de terceiros.
+- [x] **R2.2 (P1)** Respeitar o que já existe: bounding boxes de estruturas vanilla (templos, minas, cidade antiga…) e evento cancelável `LotClaimCheck` para claims de terceiros. *Feito:* `LevelTerrain` bloqueia o chão de estruturas vanilla que não são vilas (peça a peça) e de claims (`BUILD_LOT`). GameTest `claimed_ground_is_not_buildable`; as estruturas vanilla não têm GameTest (o mundo de teste não as gera).
 - [ ] **R2.3 (P2)** Terraformação leve (≤ 2 blocos) com custo em materiais, fundações onde o desnível o exija, atenção a água e lava vizinhas.
 - [ ] **R2.4 (P2)** Caminhos entre lotes construídos de facto. Crescimento orgânico: radial a partir da praça, preferindo lotes junto a ruas existentes.
 

@@ -3,6 +3,9 @@ package com.devscafe.citymustgrow.common.work;
 import static com.devscafe.citymustgrow.common.work.WorldScan.itemId;
 import static com.devscafe.citymustgrow.common.work.WorldScan.toBlockPos;
 
+import com.devscafe.citymustgrow.api.ClaimArea;
+import com.devscafe.citymustgrow.api.ClaimKind;
+import com.devscafe.citymustgrow.api.Claims;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -33,7 +36,8 @@ import net.minecraft.world.level.gamerules.GameRules;
  * houses, fences or player builds are therefore never cut. A tree grown against a house is cut
  * only as far as its own wood goes: a log of another wood, or one touching anything built (planks,
  * glass, stone bricks, a door...), belongs to the house and stops the cut there (playtest: a
- * builder took a house's beams along with the tree beside it). Only loaded chunks are looked at, and breaking
+ * builder took a house's beams along with the tree beside it). Trees near anything built, or
+ * that a claim check protects, are left alone too. Only loaded chunks are looked at, and breaking
  * respects the {@code mob_griefing} game rule like other villager block changes.
  */
 public final class LevelForest implements Forest {
@@ -42,6 +46,8 @@ public final class LevelForest implements Forest {
     private static final int MAX_TRUNK_SPREAD = 4;
     /** Saplings are planted at least this far from any other tree or sapling. */
     static final int SPACING = 2;
+    /** Trees closer than this to anything built are left alone. */
+    static final int BUILD_CLEARANCE = 2;
 
     /** Wood to sapling. Woods without a plantable sapling (mangrove, modded) are not replanted. */
     private static final Map<ResourceId, Block> SAPLINGS = Map.of(
@@ -128,15 +134,43 @@ public final class LevelForest implements Forest {
     }
 
     private Optional<Tree> naturalTree(BlockPos base) {
-        if (!isWild(base, level.getBlockState(base).getBlock())) {
+        if (!isWild(base, level.getBlockState(base).getBlock()) || builtNear(base)) {
             return Optional.empty();
         }
         var logs = connectedLogs(base);
-        if (logs.stream().noneMatch(this::touchesNaturalLeaves)) {
+        if (logs.stream().noneMatch(this::touchesNaturalLeaves)
+                || logs.stream().anyMatch(log -> !claimsAllow(log))) {
             return Optional.empty();
         }
         var positions = logs.stream().map(SettlementScanner::position).toList();
         return Optional.of(new Tree(SettlementScanner.position(base), positions, itemId(level.getBlockState(base).getBlock())));
+    }
+
+    private boolean claimsAllow(BlockPos pos) {
+        return Claims.allowed(ClaimKind.FELL_TREE,
+                ClaimArea.block(level.dimension().identifier().toString(), pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    /**
+     * Something built within {@link #BUILD_CLEARANCE} blocks of the trunk's foot (and up to head
+     * height): a tree in somebody's garden or against their house is theirs, not the woods'.
+     */
+    private boolean builtNear(BlockPos base) {
+        return BlockPos.betweenClosedStream(base.offset(-BUILD_CLEARANCE, -1, -BUILD_CLEARANCE),
+                        base.offset(BUILD_CLEARANCE, 3, BUILD_CLEARANCE))
+                .anyMatch(pos -> isBuilt(level.getBlockState(pos)));
+    }
+
+    private static boolean isBuilt(BlockState state) {
+        return state.is(BlockTags.PLANKS) || state.is(BlockTags.DOORS) || state.is(BlockTags.FENCES)
+                || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS) || state.is(BlockTags.STAIRS)
+                || state.is(BlockTags.SLABS) || state.is(BlockTags.BEDS) || state.is(BlockTags.WOOL)
+                || state.is(BlockTags.STONE_BRICKS) || state.is(BlockTags.CANDLES) || state.is(BlockTags.SIGNS)
+                || state.is(Blocks.GLASS) || state.is(Blocks.GLASS_PANE) || state.is(Blocks.BELL)
+                || state.is(Blocks.CHEST) || state.is(Blocks.BARREL) || state.is(Blocks.CRAFTING_TABLE)
+                || state.is(Blocks.FURNACE) || state.is(Blocks.TORCH) || state.is(Blocks.LANTERN)
+                || state.is(Blocks.FARMLAND) || state.is(Blocks.DIRT_PATH) || state.is(Blocks.COBBLESTONE)
+                || state.is(Blocks.BRICKS) || state.is(Blocks.HAY_BLOCK) || state.is(Blocks.COMPOSTER);
     }
 
     private List<BlockPos> connectedLogs(BlockPos base) {
