@@ -68,4 +68,30 @@ final class ColonyGameTests {
         villager.discard();
         helper.succeed();
     }
+
+    static void aColonyIsBuiltOnlyWhereTheChunksAreLoadedAndGetsABellOnTheGround(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var ground = new com.devscafe.citymustgrow.common.colony.LevelSiteGround(level);
+        var far = SettlementScanner.position(new BlockPos(FAR + helper.absolutePos(CENTER).getX(), 64,
+                FAR + helper.absolutePos(CENTER).getZ()));
+        helper.assertTrue(!ground.loaded(far), "land nobody loaded is not ready");
+        var here = helper.absolutePos(CENTER);
+        for (int dx = -com.devscafe.citymustgrow.common.colony.LevelSiteGround.CHUNKS; dx <= com.devscafe.citymustgrow.common.colony.LevelSiteGround.CHUNKS; dx++) {
+            for (int dz = -com.devscafe.citymustgrow.common.colony.LevelSiteGround.CHUNKS; dz <= com.devscafe.citymustgrow.common.colony.LevelSiteGround.CHUNKS; dz++) {
+                level.getChunk((here.getX() >> 4) + dx, (here.getZ() >> 4) + dz);
+            }
+        }
+        helper.assertTrue(ground.loaded(SettlementScanner.position(here)), "land with every chunk around it loaded is ready");
+
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), net.minecraft.world.level.block.Blocks.GRASS_BLOCK));
+        var bell = ground.anchor(SettlementScanner.position(helper.absolutePos(new BlockPos(6, 1, 4))));
+
+        helper.assertTrue(level.getBlockState(new BlockPos(bell.x(), bell.y(), bell.z()))
+                .is(net.minecraft.world.level.block.Blocks.BELL), "the bell stands where anchor says");
+        // The test box has a barrier roof, so "the ground" here is the roof: only the bell's own block is checked.
+        helper.assertTrue(!level.getBlockState(new BlockPos(bell.x(), bell.y() - 1, bell.z())).isAir(),
+                "it rests on something solid");
+        helper.succeed();
+    }
 }

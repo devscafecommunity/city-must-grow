@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.core.app.DetectionRules;
 import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.core.app.VillageMerger;
 import com.devscafe.citymustgrow.core.colony.ColonySettings;
+import com.devscafe.citymustgrow.core.colony.Composition;
 import com.devscafe.citymustgrow.core.village.Lifecycle;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.google.gson.JsonObject;
@@ -101,8 +102,15 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 whole(json, "ramp_start_generation", d.rampStartGeneration(), 0, problems),
                 whole(json, "lineage_budget", d.lineageBudget(), 1, problems), d.regionSize(),
                 whole(json, "region_budget", d.regionBudget(), 1, problems),
-                whole(json, "max_children", d.maxChildren(), 0, problems), d.settlers(), d.originMinimum(), d.base(),
-                d.step(), d.site(), d.spacing(), d.minDistance(), d.maxDistance(), d.maxCandidates());
+                whole(json, "max_children", d.maxChildren(), 0, problems),
+                whole(json, "settlers", d.settlers(), 1, problems), d.originMinimum(), d.base(),
+                d.step(), d.site(), d.spacing(), d.minDistance(), d.maxDistance(), d.maxCandidates(),
+                new Composition(whole(json, "guards", d.composition().guards(), 0, problems),
+                        whole(json, "llamas", d.composition().llamas(), 0, problems),
+                        whole(json, "food_days", d.composition().foodDays(), 0, problems), d.composition().materials()),
+                whole(json, "loss_permille", d.lossPermille(), 0, 1000, problems),
+                whole(json, "min_lots", d.minLots(), 1, problems), d.shiftRadius(), d.shiftStep(),
+                whole(json, "return_after_days", d.returnAfterDays(), 0, problems));
     }
 
     /** The config as JSON (what is written for a new server: every switch on, every value shown). */
@@ -143,6 +151,13 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         colonyJson.addProperty("lineage_budget", colonization.lineageBudget());
         colonyJson.addProperty("region_budget", colonization.regionBudget());
         colonyJson.addProperty("max_children", colonization.maxChildren());
+        colonyJson.addProperty("settlers", colonization.settlers());
+        colonyJson.addProperty("guards", colonization.composition().guards());
+        colonyJson.addProperty("llamas", colonization.composition().llamas());
+        colonyJson.addProperty("food_days", colonization.composition().foodDays());
+        colonyJson.addProperty("loss_permille", colonization.lossPermille());
+        colonyJson.addProperty("min_lots", colonization.minLots());
+        colonyJson.addProperty("return_after_days", colonization.returnAfterDays());
         json.add("colonization", colonyJson);
         return json;
     }
@@ -153,6 +168,15 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
 
     private static boolean flag(com.google.gson.JsonElement value, boolean fallback) {
         return value instanceof JsonPrimitive primitive && primitive.isBoolean() ? primitive.getAsBoolean() : fallback;
+    }
+
+    private static int whole(JsonObject parent, String key, int fallback, int min, int max, Consumer<String> problems) {
+        int value = whole(parent, key, fallback, min, problems);
+        if (value > max) {
+            problems.accept("config: " + key + " must be at most " + max + "; using " + fallback);
+            return fallback;
+        }
+        return value;
     }
 
     private static int whole(JsonObject parent, String key, int fallback, int min, Consumer<String> problems) {

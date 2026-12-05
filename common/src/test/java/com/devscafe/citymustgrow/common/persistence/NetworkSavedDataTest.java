@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.colony.ColonyBook;
+import com.devscafe.citymustgrow.core.colony.Expedition;
+import com.devscafe.citymustgrow.core.colony.Settled;
 import com.devscafe.citymustgrow.core.network.Caravan;
 import com.devscafe.citymustgrow.core.network.Link;
 import com.devscafe.citymustgrow.core.network.NetworkSnapshot;
@@ -62,6 +64,12 @@ class NetworkSavedDataTest {
                 new ColonyBook.Site(new Position(10, 64, -20), Landscape.TAIGA, 77))).finished());
         colonies.put(B, ColonyBook.Process.started(9).tried(Optional.empty()));
         colonies.end(C, 12);
+        colonies.launch(new Expedition(B, new ColonyBook.Site(new Position(300, 70, 20), Landscape.PLAINS, 81), 5, 2,
+                new java.util.TreeMap<>(Map.of(ResourceId.parse("bread"), 30L, ResourceId.parse("oak_log"), 32L)), 6, 8));
+        colonies.settle(new Settled(C, B, java.util.OptionalLong.of(11)));
+        colonies.settle(new Settled(B, A, java.util.OptionalLong.empty()));
+        colonies.reject(A, new Position(-50, 64, 90));
+        colonies.reject(A, new Position(70, 64, 90));
 
         var restored = roundTrip(data);
 
