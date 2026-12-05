@@ -107,6 +107,11 @@ public final class NetworkRuntime implements Allies {
         return data.network();
     }
 
+    /** Where this dimension's network is persisted (its lineages are kept there too). */
+    public NetworkSavedData store() {
+        return data;
+    }
+
     public NetworkSettings settings() {
         return settings.get();
     }

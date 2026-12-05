@@ -115,4 +115,33 @@ class ServerConfigTest {
         assertThat(inverted.lifecycle()).isEqualTo(com.devscafe.citymustgrow.core.village.Lifecycle.Deadlines.DEFAULT);
         assertThat(problems).hasSize(1);
     }
+
+    @Test
+    void the_colonization_limits_are_read_checked_and_written_back() {
+        var problems = new ArrayList<String>();
+
+        var config = ServerConfig.parse(json("{\"colonization\": {\"enabled\": true, \"ramp_start_generation\": 4, "
+                + "\"lineage_budget\": 5, \"region_budget\": 3, \"max_children\": 1, \"isolation_radius\": 300}}"), problems::add);
+
+        assertThat(config.colonization().enabled()).isTrue();
+        assertThat(config.colonization().rampStartGeneration()).isEqualTo(4);
+        assertThat(config.colonization().lineageBudget()).isEqualTo(5);
+        assertThat(config.colonization().regionBudget()).isEqualTo(3);
+        assertThat(config.colonization().maxChildren()).isEqualTo(1);
+        assertThat(config.colonization().isolationRadius()).isEqualTo(300);
+        assertThat(ServerConfig.parse(config.toJson(), problems::add)).isEqualTo(config);
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void colonization_is_off_by_default_and_bad_limits_keep_their_defaults() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{}"), problems::add).colonization().enabled()).isFalse();
+        var bad = ServerConfig.parse(json("{\"colonization\": {\"lineage_budget\": 0, \"max_children\": -1}}"), problems::add);
+
+        assertThat(bad.colonization().lineageBudget()).isEqualTo(com.devscafe.citymustgrow.core.colony.ColonySettings.DEFAULT.lineageBudget());
+        assertThat(bad.colonization().maxChildren()).isEqualTo(com.devscafe.citymustgrow.core.colony.ColonySettings.DEFAULT.maxChildren());
+        assertThat(problems).hasSize(2);
+    }
 }

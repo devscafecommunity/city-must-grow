@@ -39,6 +39,8 @@ public final class ServerRuntime {
     private static final long STATUS_PERIOD_TICKS = 20;
     /** Merchants at their stalls are checked every 10 s. */
     private static final long MERCHANT_CHECK_TICKS = 200;
+    /** Colony searches advance every five seconds (a few candidates at a time). */
+    private static final int COLONY_PERIOD_TICKS = 100;
     /** How often works are checked for having stalled (every minute). */
     private static final long WORK_CHECK_TICKS = 1_200;
     private final TickScheduler scheduler;
@@ -93,6 +95,8 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.care()::step)));
             scheduler.add(gated.apply(Switches.System.NETWORK, dimension.network()::step));
+            scheduler.add(Every.ticks(COLONY_PERIOD_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.NETWORK, dimension::colonize)));
         });
         return new ServerRuntime(dimensions, scheduler, settings.tickBudgetNanos());
     }

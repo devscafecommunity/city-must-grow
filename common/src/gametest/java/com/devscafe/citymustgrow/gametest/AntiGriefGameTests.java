@@ -170,20 +170,33 @@ final class AntiGriefGameTests {
         helper.setBlock(new BlockPos(12, 1, 12), Blocks.BELL);
         var head = Blocks.RED_BED.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD);
-        helper.setBlock(new BlockPos(4, 1, 4), head); // open: usable
-        helper.setBlock(new BlockPos(8, 1, 4), head); // roofed: not usable
-        helper.setBlock(new BlockPos(8, 2, 4), Blocks.STONE);
-        helper.setBlock(new BlockPos(4, 1, 8), head); // walled in on every side: not usable
-        for (var side : new BlockPos[] {new BlockPos(3, 1, 8), new BlockPos(5, 1, 8), new BlockPos(4, 1, 7), new BlockPos(4, 1, 9)}) {
-            helper.setBlock(side, Blocks.STONE);
-        }
+        // Tests share the world and run side by side, so a neighbour's beds can be in the bell's reach: count
+        // what this test adds to the beds already there, not the total.
+        var baseline = new java.util.concurrent.atomic.AtomicInteger(-1);
+        helper.runAfterDelay(3, () -> {
+            baseline.set(beds(helper));
+            helper.setBlock(new BlockPos(4, 1, 4), head); // open: usable
+            helper.setBlock(new BlockPos(8, 1, 4), head); // roofed: not usable
+            helper.setBlock(new BlockPos(8, 2, 4), Blocks.STONE);
+            helper.setBlock(new BlockPos(4, 1, 8), head); // walled in on every side: not usable
+            for (var side : new BlockPos[] {new BlockPos(3, 1, 8), new BlockPos(5, 1, 8), new BlockPos(4, 1, 7), new BlockPos(4, 1, 9)}) {
+                helper.setBlock(side, Blocks.STONE);
+            }
+        });
 
         helper.succeedWhen(() -> {
-            var dimension = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
-                    .dimension(helper.getLevel().dimension()).orElseThrow();
-            var lines = dimension.explainSettlements(helper.absolutePos(new BlockPos(12, 1, 12)));
-            helper.assertTrue(lines.stream().anyMatch(line -> line.contains(": 1 beds,")),
-                    "only the open bed counts as a home: " + lines);
+            helper.assertTrue(baseline.get() >= 0, "beds not placed yet");
+            helper.assertTrue(beds(helper) == baseline.get() + 1,
+                    "only the open bed counts as a home: " + baseline.get() + " before, " + beds(helper) + " after");
         });
+    }
+
+    /** Beds the bell's settlement counts, as the debug explanation says. */
+    private static int beds(GameTestHelper helper) {
+        var dimension = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                .dimension(helper.getLevel().dimension()).orElseThrow();
+        var matcher = java.util.regex.Pattern.compile(": (\\d+) beds,")
+                .matcher(String.join("\n", dimension.explainSettlements(helper.absolutePos(new BlockPos(12, 1, 12)))));
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
     }
 }
