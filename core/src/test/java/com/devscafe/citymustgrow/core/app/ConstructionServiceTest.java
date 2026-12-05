@@ -14,6 +14,8 @@ import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.port.InMemoryVillageRepository;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -103,5 +105,42 @@ class ConstructionServiceTest {
 
         assertThat(village.plan().lots()).singleElement().extracting(lot -> lot.building()).isEqualTo(house);
         assertThat(village.construction().orElseThrow().blueprint()).isEqualTo(SHED.id());
+    }
+
+    @Test
+    void a_building_takes_over_the_plot_set_aside_for_it_even_on_land_it_could_not_plan() {
+        village.stockpile().deposit(OAK_LOG, 3);
+        var hall = ResourceId.parse("citymustgrow:town_hall");
+        var plot = new Lot(Plots.of(hall), new Position(10, 64, 10), 5, 5);
+        village.plan().add(plot);
+
+        assertThat(service.start(village, hall, SHED, LAKE)).isEqualTo(Outcome.STARTED);
+
+        assertThat(village.plan().lots()).singleElement().satisfies(lot -> {
+            assertThat(lot.building()).isEqualTo(hall);
+            assertThat(lot.origin()).isEqualTo(new Position(11, 64, 11));
+            assertThat(lot.width()).isEqualTo(3);
+        });
+        assertThat(Plots.plotFor(village.plan(), hall)).isEmpty();
+    }
+
+    @Test
+    void a_plot_too_small_is_left_alone() {
+        village.stockpile().deposit(OAK_LOG, 3);
+        var hall = ResourceId.parse("citymustgrow:town_hall");
+        var plot = new Lot(Plots.of(hall), new Position(20, 64, 20), 2, 2);
+        village.plan().add(plot);
+
+        assertThat(service.start(village, hall, SHED, FLAT)).isEqualTo(Outcome.STARTED);
+
+        assertThat(village.plan().lots()).contains(plot).hasSize(2);
+        assertThat(Plots.isPlot(plot)).isTrue();
+    }
+
+    @Test
+    void relocating_moves_the_center_and_keeps_the_landscape() {
+        village.relocate(new Position(7, 65, -3));
+
+        assertThat(village.site()).isEqualTo(VillageSite.at(new Position(7, 65, -3), Landscape.PLAINS));
     }
 }

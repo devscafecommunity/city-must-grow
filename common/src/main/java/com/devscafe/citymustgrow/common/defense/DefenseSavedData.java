@@ -22,16 +22,23 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class DefenseSavedData extends SavedData {
 
-    /** 1: hired guards and last hire time per village. */
-    public static final int FORMAT = 1;
+    /** 1: hired guards and last hire time per village. 2: the founding garrison given, the spotter. */
+    public static final int FORMAT = 2;
 
-    private record Roster(VillageId village, List<UUID> guards, long lastHire) {
+    private record Roster(VillageId village, List<UUID> guards, long lastHire, boolean garrisoned,
+                          Optional<UUID> spotter) {
 
         static final Codec<Roster> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.STRING_CODEC.xmap(VillageId::new, VillageId::value).fieldOf("village").forGetter(Roster::village),
                 UUIDUtil.STRING_CODEC.listOf().fieldOf("guards").forGetter(Roster::guards),
-                Codec.LONG.fieldOf("last_hire").forGetter(Roster::lastHire)
+                Codec.LONG.fieldOf("last_hire").forGetter(Roster::lastHire),
+                Codec.BOOL.optionalFieldOf("garrisoned", false).forGetter(Roster::garrisoned),
+                UUIDUtil.STRING_CODEC.optionalFieldOf("spotter").forGetter(Roster::spotter)
         ).apply(instance, Roster::new));
+
+        Roster withGuards(List<UUID> others, long hiredAt) {
+            return new Roster(village, others, hiredAt, garrisoned, spotter);
+        }
     }
 
     public static final Codec<DefenseSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -41,6 +48,9 @@ public final class DefenseSavedData extends SavedData {
 
     public static final SavedDataType<DefenseSavedData> TYPE = new SavedDataType<>(
             CityMustGrowApi.MOD_ID + "_defense", DefenseSavedData::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
+
+    /** Last hire of a village that never hired. */
+    private static final long NEVER = Long.MIN_VALUE;
 
     private final TreeMap<VillageId, Roster> rosters = new TreeMap<>();
 
@@ -57,13 +67,39 @@ public final class DefenseSavedData extends SavedData {
 
     public OptionalLong lastHire(VillageId village) {
         var roster = rosters.get(village);
-        return roster == null ? OptionalLong.empty() : OptionalLong.of(roster.lastHire());
+        return roster == null || roster.lastHire() == NEVER ? OptionalLong.empty() : OptionalLong.of(roster.lastHire());
     }
 
     public void hire(VillageId village, UUID guard, long now) {
         var guards = Stream.concat(hired(village).stream(), Stream.of(guard)).toList();
-        rosters.put(village, new Roster(village, guards, now));
+        rosters.put(village, roster(village).withGuards(guards, now));
         setDirty();
+    }
+
+    /** Whether the village was given its founding garrison (guards and spotter, free). */
+    public boolean garrisoned(VillageId village) {
+        return roster(village).garrisoned();
+    }
+
+    public void markGarrisoned(VillageId village, long now) {
+        var roster = roster(village);
+        rosters.put(village, new Roster(village, roster.guards(), now, true, roster.spotter()));
+        setDirty();
+    }
+
+    public Optional<UUID> spotter(VillageId village) {
+        return roster(village).spotter();
+    }
+
+    /** The village's spotter from now on; empty: it has none (gone). */
+    public void setSpotter(VillageId village, Optional<UUID> spotter) {
+        var roster = roster(village);
+        rosters.put(village, new Roster(village, roster.guards(), roster.lastHire(), roster.garrisoned(), spotter));
+        setDirty();
+    }
+
+    private Roster roster(VillageId village) {
+        return rosters.getOrDefault(village, new Roster(village, List.of(), NEVER, false, Optional.empty()));
     }
 
     /** The guard is gone (killed or vanished): the village no longer counts it. */
@@ -73,7 +109,7 @@ public final class DefenseSavedData extends SavedData {
             return;
         }
         var guards = roster.guards().stream().filter(id -> !id.equals(guard)).toList();
-        rosters.put(village, new Roster(village, guards, roster.lastHire()));
+        rosters.put(village, roster.withGuards(guards, roster.lastHire()));
         setDirty();
     }
 }

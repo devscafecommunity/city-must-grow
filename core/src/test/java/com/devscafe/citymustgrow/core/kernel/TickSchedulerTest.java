@@ -47,6 +47,19 @@ class TickSchedulerTest {
     }
 
     @Test
+    void an_unlimited_budget_runs_every_job_and_a_new_budget_applies_from_the_next_tick() {
+        var scheduler = new TickScheduler(timer, 150);
+        scheduler.add(job("a", 100));
+        scheduler.add(job("b", 100));
+        scheduler.add(job("c", 100));
+
+        scheduler.budget(Long.MAX_VALUE);
+        assertThat(scheduler.tick().jobsRun()).isEqualTo(3);
+        scheduler.budget(150);
+        assertThat(scheduler.tick().jobsRun()).isEqualTo(2);
+    }
+
+    @Test
     void resumes_round_robin_so_no_job_starves() {
         var scheduler = new TickScheduler(timer, 150);
         scheduler.add(job("a", 100));

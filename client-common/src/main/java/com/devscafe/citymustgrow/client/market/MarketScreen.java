@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.protocol.MarketOffer.Good;
 import com.devscafe.citymustgrow.protocol.MarketOffer.Mood;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -21,7 +22,8 @@ import net.minecraft.world.item.Items;
 
 /**
  * A village market: every good with the village's stock, what the player carries, today's price
- * and why, and a sell and a buy button. A click sells or buys one stack; with shift, everything
+ * and why, and a sell and a buy button. What the village asks for (its works, its food) comes
+ * first, highlighted with how many it wants: selling it earns double reputation. A click sells or buys one stack; with shift, everything
  * the player carries or {@link MarketOrder#MAX_STACKS} stacks. The screen only asks: the server
  * trades and answers with the market as it now stands ({@link #update}).
  */
@@ -39,6 +41,8 @@ public final class MarketScreen extends Screen {
     private static final int PANEL = 0xE0101010;
     private static final int BORDER = 0xFF6B5A3A;
     private static final int FEATURED = 0x30FFD866;
+    private static final int ASKED_ROW = 0x3850D050;
+    private static final int ASKED = 0xFF70E070;
     private static final int TITLE = 0xFFFFD866;
     private static final int TEXT = 0xFFE0E0E0;
     private static final int MUTED = 0xFF909090;
@@ -136,8 +140,9 @@ public final class MarketScreen extends Screen {
 
     /** Draws one good; returns the tooltip lines of what the mouse is over in it, if anything. */
     private List<Component> row(GuiGraphics graphics, Good good, int left, int y, int mouseX, int mouseY) {
-        if (good.featured()) {
-            graphics.fill(left + 2, y, left + WIDTH - 6, y + ROW - 1, FEATURED);
+        boolean asked = good.wanted() > 0;
+        if (asked || good.featured()) {
+            graphics.fill(left + 2, y, left + WIDTH - 6, y + ROW - 1, asked ? ASKED_ROW : FEATURED);
         }
         var item = VillageNames.item(good.item());
         if (item != Items.AIR) {
@@ -146,9 +151,12 @@ public final class MarketScreen extends Screen {
         var name = VillageNames.material(good.item());
         graphics.drawString(font, font.plainSubstrByWidth((good.featured() ? "★ " : "") + name.getString(), 104),
                 left + 26, y + 2, good.featured() ? TITLE : TEXT);
-        var mood = mood(good.mood());
+        var mood = asked
+                ? Component.translatable("citymustgrow.market.asked", abbreviate(good.wanted()))
+                : mood(good.mood());
         if (mood != null) {
-            graphics.drawString(font, font.plainSubstrByWidth(mood.getString(), 104), left + 26, y + 12, color(good.mood()));
+            graphics.drawString(font, font.plainSubstrByWidth(mood.getString(), 104), left + 26, y + 12,
+                    asked ? ASKED : color(good.mood()));
         }
         graphics.drawString(font, Component.translatable("citymustgrow.market.stock", abbreviate(good.stock())),
                 left + 132, y + 2, TEXT);
@@ -172,8 +180,15 @@ public final class MarketScreen extends Screen {
                             Component.translatable("citymustgrow.market.buy.bulk", MarketOrder.MAX_STACKS))
                     : List.of(Component.translatable("citymustgrow.market.buy.none"));
         }
-        if (good.featured() && inside(mouseX, mouseY, left + 26, y, 104, ROW)) {
-            return List.of(Component.translatable("citymustgrow.market.featured"));
+        if (inside(mouseX, mouseY, left + 26, y, 104, ROW)) {
+            var lines = new ArrayList<Component>();
+            if (asked) {
+                lines.add(Component.translatable("citymustgrow.market.asked.tip", good.wanted()));
+            }
+            if (good.featured()) {
+                lines.add(Component.translatable("citymustgrow.market.featured"));
+            }
+            return lines.isEmpty() ? null : lines;
         }
         return null;
     }

@@ -8,6 +8,8 @@ import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
+import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketClose;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
@@ -93,6 +95,12 @@ public final class CityMustGrowNeoForge {
                 .playToServer(VillageBookRequest.TYPE, VillageBookRequest.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onVillageBookRequest(player);
+                    }
+                })
+                .playToClient(BuildZones.TYPE, BuildZones.CODEC)
+                .playToServer(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onBuildZonesWatch(player, payload);
                     }
                 })
                 .playToClient(MarketOffer.TYPE, MarketOffer.CODEC)

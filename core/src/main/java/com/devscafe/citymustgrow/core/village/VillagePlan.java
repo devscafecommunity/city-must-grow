@@ -17,6 +17,11 @@ public final class VillagePlan {
         lots.add(lot);
     }
 
+    /** Gives the land back (a plot taken over by its building). */
+    public void remove(Lot lot) {
+        lots.remove(lot);
+    }
+
     public List<Lot> lots() {
         return List.copyOf(lots);
     }

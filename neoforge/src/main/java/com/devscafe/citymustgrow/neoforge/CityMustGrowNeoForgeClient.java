@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.client.village.VillageHud;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.VillageBook;
@@ -34,9 +35,13 @@ public final class CityMustGrowNeoForgeClient {
             event.register(VillageStatus.TYPE, (payload, context) -> client.onVillageStatus(payload));
             event.register(VillageBook.TYPE, (payload, context) -> client.onVillageBook(payload));
             event.register(MarketOffer.TYPE, (payload, context) -> client.onMarketOffer(payload));
+            event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));
-        modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(VillageKeys.OPEN_BOOK));
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
+            event.register(VillageKeys.OPEN_BOOK);
+            event.register(VillageKeys.BUILD_ZONES);
+        });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> client.onDisconnect());
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,

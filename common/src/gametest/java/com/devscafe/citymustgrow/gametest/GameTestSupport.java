@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.gametest;
 
+import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.core.village.Village;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -44,5 +46,14 @@ final class GameTestSupport {
 
     static VillagesSavedData villages(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
+    }
+
+    /**
+     * As if the village already had its founding garrison: tests about something else get no
+     * guards or spotter turning up half a minute in (and left behind when the test cleans up).
+     */
+    static void garrisoned(GameTestHelper helper, Village village) {
+        helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE)
+                .markGarrisoned(village.id(), helper.getLevel().getGameTime());
     }
 }

@@ -51,6 +51,9 @@ final class NetworkGameTests {
         executeAt(helper, granaryPos, "citymustgrow debug give minecraft:bread 200");
         var granary = village(helper, "Celeiro " + tag);
         var hamlet = village(helper, "Aldeola " + tag);
+        // Forced villages start with the founding stock, bread included: the hamlet is hungry only without it.
+        hamlet.stockpile().tryWithdraw(BREAD, hamlet.stockpile().amount(BREAD));
+        granary.stockpile().tryWithdraw(BREAD, granary.stockpile().amount(BREAD) - 200);
         var network = network(helper);
 
         helper.assertTrue(executeAt(helper, granaryPos, "citymustgrow debug network") == 1,

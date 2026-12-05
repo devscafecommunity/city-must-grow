@@ -8,7 +8,8 @@ import java.util.Optional;
 
 /**
  * When a village hires a guard and what it pays: one guard per {@code villagersPerGuard} villagers,
- * but at least one as soon as it has {@link #SETTLED_POPULATION} villagers, at most {@code maxGuards},
+ * but one per round ({@link GuardTactics#ROUND_GUARDS}) as soon as it has {@link #SETTLED_POPULATION}
+ * villagers (its founding garrison, given free; a lost one is replaced and paid for), at most {@code maxGuards},
  * and at most one hire per {@code cooldownTicks} so a guard lost far away is not paid for twice.
  *
  * <p>A guard is paid with the first of the {@code prices} the stock can afford (iron, else the
@@ -59,8 +60,9 @@ public record GuardRecruitment(List<Price> prices, int villagersPerGuard, int ma
                 VILLAGERS_PER_GUARD, MAX_GUARDS, HIRE_COOLDOWN_TICKS, GUARD_PERSONA);
     }
 
+    /** A settled village keeps a guard on each of its rounds ({@link GuardTactics#ROUND_GUARDS}), more as it grows. */
     public int wanted(int population) {
-        int floor = population >= SETTLED_POPULATION ? 1 : 0;
+        int floor = population >= SETTLED_POPULATION ? GuardTactics.ROUND_GUARDS : 0;
         return Math.min(maxGuards, Math.max(floor, population / villagersPerGuard));
     }
 

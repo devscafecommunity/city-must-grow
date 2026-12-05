@@ -33,9 +33,12 @@ import java.util.stream.Stream;
  * to it or to its path to the rally point, and the guard stands on that path between the threat and
  * the villager, so the villager runs past the guard instead of the guard chasing the villager.
  *
- * <p>When the village is calm the guards walk rounds on a ring around the village: by day one in
- * three (the first always, so a lone guard too) while the others go about their vanilla life; at
- * night half of them, taking turns night after night, while the others rest at the village's heart.
+ * <p>When the village is calm, day and night, the first two guards walk the perimeter round
+ * around the outer buildings, one each way (so between them they pass every point twice as often),
+ * and the third walks the inner round around the village's heart, keeping its ways out clear
+ * (second playtest: one guard on a plain ring was not a watch). Any guard beyond those goes about
+ * its vanilla life by day; at night half of them, taking turns night after night, walk the
+ * perimeter too while the others rest at the village's heart.
  */
 public final class GuardTactics {
 
@@ -53,18 +56,19 @@ public final class GuardTactics {
     private static final int VILLAGE_DANGER_RANGE = 32;
     /** Under alarm, one guard in this many stays at the rally point. */
     private static final int RESERVE_SHARE_UNDER_ALARM = 3;
-    /** A night round moves on to the next waypoint this often (20 s). */
-    static final long ROUND_LEG_TICKS = 400;
-    /** Rounds circle the rally point this far out: around the village, where threats come from. */
+    /** Without a perimeter, rounds circle the rally point this far out: around the village, where threats come from. */
     static final int ROUND_RADIUS = 24;
     /** Points on the ring a round walks, in order. */
     static final int ROUND_POINTS = 8;
+    /** Without an inner route, the inner round circles the rally point this far out. */
+    static final int INNER_RADIUS = 10;
+    static final int INNER_POINTS = 6;
+    /** Guards with a round of their own: two on the perimeter (one each way), one on the inner round. */
+    public static final int ROUND_GUARDS = 3;
     /** A covering guard stands this far from the path, towards the threat. */
     private static final int COVER_OFFSET = 2;
     /** Guards within this many blocks of each other count as equally near the rally point for the reserve. */
     private static final int RESERVE_STEP = 8;
-    /** By day, one guard in this many walks the round. */
-    private static final int DAY_ROUND_SHARE = 3;
     private static final long DAY_TICKS = 24_000;
 
     /** A candidate action: guards competing for the same {@code job} crowd each other. */
@@ -100,7 +104,7 @@ public final class GuardTactics {
             squad.standDown();
         }
         if (threats.isEmpty() && !alarm) {
-            return situation.night() ? nightWatch(situation, guards) : dayWatch(situation, guards);
+            return calmWatch(situation, guards);
         }
         var points = holdPoints.isEmpty() ? List.of(situation.rally()) : List.copyOf(holdPoints);
         var picture = new Picture(situation, threats.stream().sorted(Comparator.comparing(Threat::id)).toList(), alarm,
@@ -133,49 +137,43 @@ public final class GuardTactics {
         return held;
     }
 
-    /** Calm day: one guard in three walks the round around the village, the others live their vanilla life. */
-    private static List<GuardOrder> dayWatch(Situation situation, List<Actor> guards) {
-        var route = roundRoute(situation);
-        long leg = situation.now() / ROUND_LEG_TICKS;
-        var orders = new ArrayList<GuardOrder>();
-        for (int i = 0; i < guards.size(); i++) {
-            var guard = guards.get(i);
-            orders.add(i % DAY_ROUND_SHARE == 0
-                    ? new GuardOrder.Round(guard.id(), route.get((int) ((leg + i) % route.size())))
-                    : new GuardOrder.Patrol(guard.id()));
-        }
-        return orders;
-    }
-
-    /** Calm night: half the guards walk the round, the others rest; who does what swaps every night. */
-    private static List<GuardOrder> nightWatch(Situation situation, List<Actor> guards) {
-        var route = roundRoute(situation);
+    /**
+     * Calm: the perimeter guards walk it one each way, the third the inner round; the others live
+     * their vanilla life by day and, at night, take turns between the perimeter and resting.
+     */
+    private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards) {
+        var perimeter = roundRoute(situation);
+        var inner = innerRoute(situation);
         var rest = situation.shelters().stream().sorted()
                 .min(Comparator.comparingLong(shelter -> shelter.distanceSquared(situation.rally())))
                 .orElse(situation.rally());
         long night = situation.now() / DAY_TICKS;
-        long leg = situation.now() / ROUND_LEG_TICKS;
         var orders = new ArrayList<GuardOrder>();
         for (int i = 0; i < guards.size(); i++) {
             var guard = guards.get(i);
-            boolean onRound = guards.size() == 1 || (i + night) % 2 == 0;
-            orders.add(onRound
-                    ? new GuardOrder.Round(guard.id(), route.get((int) ((leg + i) % route.size())))
-                    : new GuardOrder.Rest(guard.id(), rest));
+            var here = guard.position();
+            orders.add(switch (i) {
+                case 0 -> new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, 1));
+                case 1 -> new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, -1));
+                case 2 -> new GuardOrder.Round(guard.id(), Routes.next(inner, here, 1));
+                default -> !situation.night() ? new GuardOrder.Patrol(guard.id())
+                        : (i + night) % 2 == 0 ? new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, 1))
+                        : new GuardOrder.Rest(guard.id(), rest);
+            });
         }
         return orders;
     }
 
-    /** {@link #ROUND_POINTS} points on a ring {@link #ROUND_RADIUS} blocks around the rally point, clockwise. */
+    /** The perimeter round, or {@link #ROUND_POINTS} points on a ring {@link #ROUND_RADIUS} blocks around the rally point. */
     static List<Position> roundRoute(Situation situation) {
-        var rally = situation.rally();
-        var route = new ArrayList<Position>();
-        for (int i = 0; i < ROUND_POINTS; i++) {
-            double angle = 2 * Math.PI * i / ROUND_POINTS;
-            route.add(new Position(rally.x() + (int) Math.round(ROUND_RADIUS * Math.cos(angle)), rally.y(),
-                    rally.z() + (int) Math.round(ROUND_RADIUS * Math.sin(angle))));
-        }
-        return List.copyOf(route);
+        return situation.perimeter().size() >= 3 ? situation.perimeter()
+                : Routes.ring(situation.rally(), ROUND_RADIUS, ROUND_POINTS);
+    }
+
+    /** The inner round, or {@link #INNER_POINTS} points on a ring {@link #INNER_RADIUS} blocks around the rally point. */
+    static List<Position> innerRoute(Situation situation) {
+        return situation.inner().size() >= 3 ? situation.inner()
+                : Routes.ring(situation.rally(), INNER_RADIUS, INNER_POINTS);
     }
 
     /** Distance to the rally point in steps of {@link #RESERVE_STEP} blocks: guards that close count as equally near. */

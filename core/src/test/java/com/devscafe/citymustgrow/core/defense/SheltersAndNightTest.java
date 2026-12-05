@@ -5,6 +5,7 @@ import static com.devscafe.citymustgrow.core.defense.Actors.at;
 import static com.devscafe.citymustgrow.core.defense.Actors.id;
 import static com.devscafe.citymustgrow.core.defense.Actors.pos;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.List;
@@ -94,17 +95,29 @@ class SheltersAndNightTest {
     }
 
     @Test
-    void calm_days_send_one_guard_in_three_on_the_round_and_leave_the_others_to_their_vanilla_life() {
+    void calm_days_send_three_guards_on_their_rounds_and_leave_the_others_to_their_vanilla_life() {
         var orders = new VillageDefense(SETTINGS).step(situation(List.of(),
                 List.of(at(50, 0, 0), at(51, 1, 0), at(52, 2, 0), at(53, 3, 0)), List.of(), List.of(EAST_HOUSE), false, NOON));
 
         assertThat(orders.guards()).extracting(order -> order.getClass().getSimpleName())
-                .containsExactly("Round", "Patrol", "Patrol", "Round");
+                .containsExactly("Round", "Round", "Round", "Patrol");
     }
 
     @Test
-    void at_night_half_the_guards_walk_the_round_and_the_others_rest_taking_turns_every_night() {
-        var guards = List.of(at(50, 0, 0), at(51, 1, 0));
+    void the_third_guard_walks_the_inner_round_close_to_the_heart_of_the_village() {
+        var orders = new GuardTactics(SETTINGS).plan(situation(List.of(),
+                List.of(at(50, 0, 0), at(51, 1, 0), at(52, 2, 0)), List.of(), List.of(), false, NOON),
+                List.of(), false, new Squad());
+
+        var perimeter = ((GuardOrder.Round) orders.get(0)).waypoint();
+        var inner = ((GuardOrder.Round) orders.get(2)).waypoint();
+        assertThat(Math.sqrt(perimeter.distanceSquared(RALLY))).isCloseTo(GuardTactics.ROUND_RADIUS, within(1.0));
+        assertThat(Math.sqrt(inner.distanceSquared(RALLY))).isCloseTo(GuardTactics.INNER_RADIUS, within(1.0));
+    }
+
+    @Test
+    void at_night_the_guards_beyond_the_three_rounds_take_turns_walking_and_resting() {
+        var guards = List.of(at(50, 0, 0), at(51, 1, 0), at(52, 2, 0), at(53, 3, 0), at(54, 4, 0));
         var tactics = new GuardTactics(SETTINGS);
 
         var tonight = tactics.plan(situation(List.of(), guards, List.of(), List.of(EAST_HOUSE, WEST_HOUSE), true, NIGHT),
@@ -112,29 +125,39 @@ class SheltersAndNightTest {
         var tomorrowNight = tactics.plan(situation(List.of(), guards, List.of(), List.of(EAST_HOUSE, WEST_HOUSE), true,
                 NIGHT + 24_000), List.of(), false, new Squad());
 
-        assertThat(tonight).hasSize(2).hasOnlyElementsOfTypes(GuardOrder.Round.class, GuardOrder.Rest.class);
-        assertThat(tonight.get(0)).isInstanceOf(GuardOrder.Round.class);
-        assertThat(tonight.get(1)).isEqualTo(new GuardOrder.Rest(id(51), EAST_HOUSE));
-        assertThat(tomorrowNight.get(0)).isEqualTo(new GuardOrder.Rest(id(50), EAST_HOUSE));
-        assertThat(tomorrowNight.get(1)).isInstanceOf(GuardOrder.Round.class);
+        assertThat(tonight.subList(0, 3)).allMatch(GuardOrder.Round.class::isInstance);
+        assertThat(tonight.get(3)).isEqualTo(new GuardOrder.Rest(id(53), EAST_HOUSE));
+        assertThat(tonight.get(4)).isInstanceOf(GuardOrder.Round.class);
+        assertThat(tomorrowNight.get(3)).isInstanceOf(GuardOrder.Round.class);
+        assertThat(tomorrowNight.get(4)).isEqualTo(new GuardOrder.Rest(id(54), EAST_HOUSE));
     }
 
     @Test
-    void a_lone_guard_always_walks_the_round_and_moves_on_leg_by_leg() {
-        var guard = List.of(at(50, 0, 0));
+    void a_guard_on_its_round_heads_for_the_point_after_the_one_it_reached() {
+        var route = GuardTactics.roundRoute(situation(List.of(), List.of(), List.of(), List.of(), true, NIGHT));
         var tactics = new GuardTactics(SETTINGS);
-        var route = GuardTactics.roundRoute(situation(List.of(), guard, List.of(), List.of(), true, NIGHT));
 
-        var now = tactics.plan(situation(List.of(), guard, List.of(), List.of(), true, NIGHT), List.of(), false, new Squad());
-        var later = tactics.plan(situation(List.of(), guard, List.of(), List.of(), true, NIGHT + GuardTactics.ROUND_LEG_TICKS),
-                List.of(), false, new Squad());
+        var atFirst = tactics.plan(situation(List.of(), List.of(new Actor(id(50), route.get(0))), List.of(), List.of(),
+                true, NIGHT), List.of(), false, new Squad());
+        var atSecond = tactics.plan(situation(List.of(), List.of(new Actor(id(50), route.get(1))), List.of(), List.of(),
+                true, NIGHT), List.of(), false, new Squad());
 
         // A ring around the village, not a walk between houses.
         assertThat(route).hasSize(GuardTactics.ROUND_POINTS).allMatch(point -> Math.abs(
                 Math.sqrt(point.distanceSquared(RALLY)) - GuardTactics.ROUND_RADIUS) < 1);
-        assertThat(now).singleElement().isInstanceOf(GuardOrder.Round.class);
-        assertThat(((GuardOrder.Round) now.getFirst()).waypoint())
-                .isNotEqualTo(((GuardOrder.Round) later.getFirst()).waypoint());
+        assertThat(atFirst).containsExactly(new GuardOrder.Round(id(50), route.get(1)));
+        assertThat(atSecond).containsExactly(new GuardOrder.Round(id(50), route.get(2)));
+    }
+
+    @Test
+    void the_perimeter_from_the_watch_replaces_the_plain_ring() {
+        var perimeter = List.of(pos(40, 0), pos(0, 40), pos(-40, 0), pos(0, -40));
+        var situation = new Situation(RALLY, List.of(), List.of(at(50, 40, 1)), List.of(), Set.of(), List.of(), List.of(),
+                false, false, NOON, perimeter, List.of());
+
+        var orders = new GuardTactics(SETTINGS).plan(situation, List.of(), false, new Squad());
+
+        assertThat(orders).containsExactly(new GuardOrder.Round(id(50), pos(0, 40)));
     }
 
     @Test
