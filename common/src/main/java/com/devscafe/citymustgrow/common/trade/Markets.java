@@ -196,7 +196,7 @@ public final class Markets {
     public MarketService service(ServerLevel level) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         var warehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes(level));
-        return new MarketService(villages, ledger(level), level::getGameTime, prices::market, warehouses::settle,
+        return new MarketService(villages, new AuditedLedger(ledger(level), auditLog(level)), level::getGameTime, prices::market, warehouses::settle,
                 (village, item) -> MarketDemand.of(village, item, materialsWanted(level, village),
                         content.get().economy().diet(), new LevelItemGroups()),
                 (village, trader) -> alliedPoints(level, village, trader))
@@ -247,6 +247,12 @@ public final class Markets {
                         + " emeralds from its warehouse without paying: it will not buy from you for now"), true);
             }
         });
+    }
+
+    /** The operators' trade file of this world (R4.4). */
+    public static TradeAuditLog auditLog(ServerLevel level) {
+        return new TradeAuditLog(level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                .resolve("citymustgrow").resolve("trades.log"));
     }
 
     public static MarketSavedData ledger(ServerLevel level) {

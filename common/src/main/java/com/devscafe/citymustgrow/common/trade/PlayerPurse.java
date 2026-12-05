@@ -5,6 +5,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * A player's main inventory as the market sees it. Only plain stacks (no custom data: no names,
@@ -26,6 +27,14 @@ public final class PlayerPurse {
     /** How many more units of {@code item} fit in the main inventory. */
     public long room(Item item) {
         return slots().stream().mapToLong(stack -> space(stack, item)).sum();
+    }
+
+    /**
+     * Whether a sale of {@code amount} units of {@code sold} can be paid in emeralds without dropping
+     * any: an emerald slot or stack space is free, or the sale empties a stack of the good.
+     */
+    public boolean canBePaidAfterSelling(Item sold, long amount) {
+        return room(Items.EMERALD) > 0 || slots().stream().anyMatch(stack -> isPlain(stack, sold) && stack.getCount() <= amount);
     }
 
     /** Removes {@code amount} plain units; callers never ask for more than {@link #count}. */
