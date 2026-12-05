@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_colony_is_built_only_where_the_chunks_are_loaded_and_gets_a_bell_on_the_ground",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

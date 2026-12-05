@@ -1,10 +1,16 @@
 package com.devscafe.citymustgrow.common.persistence;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.colony.ColonyBook;
+import com.devscafe.citymustgrow.core.colony.Expedition;
+import com.devscafe.citymustgrow.core.colony.Settled;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.colony.Lineage;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -47,6 +53,38 @@ final class ColonyCodecs {
             Codec.BOOL.fieldOf("done").forGetter(Proc::done)
     ).apply(instance, Proc::new));
 
+    private record Trip(VillageId origin, ColonyBook.Site site, int people, int llamas, Map<ResourceId, Long> kit,
+                        long departureDay, long arrivalDay) {
+    }
+
+    private record Rejects(VillageId origin, List<Position> sites) {
+    }
+
+    private static final Codec<Trip> TRIP = RecordCodecBuilder.<Trip>create(instance -> instance.group(
+            VillageCodecs.VILLAGE_ID.fieldOf("origin").forGetter(Trip::origin),
+            SITE.fieldOf("site").forGetter(Trip::site),
+            Codec.INT.fieldOf("people").forGetter(Trip::people),
+            Codec.INT.fieldOf("llamas").forGetter(Trip::llamas),
+            Codec.unboundedMap(VillageCodecs.RESOURCE_ID, Codec.LONG).fieldOf("kit").forGetter(Trip::kit),
+            Codec.LONG.fieldOf("departure_day").forGetter(Trip::departureDay),
+            Codec.LONG.fieldOf("arrival_day").forGetter(Trip::arrivalDay)
+    ).apply(instance, Trip::new)).validate(trip -> trip.people() >= 1 && trip.arrivalDay() > trip.departureDay()
+            ? com.mojang.serialization.DataResult.success(trip)
+            : com.mojang.serialization.DataResult.error(() -> "an expedition has people and takes at least a day"));
+
+    private static final Codec<Settled> SETTLED = RecordCodecBuilder.create(instance -> instance.group(
+            VillageCodecs.VILLAGE_ID.fieldOf("village").forGetter(Settled::village),
+            VillageCodecs.VILLAGE_ID.fieldOf("origin").forGetter(Settled::origin),
+            Codec.LONG.optionalFieldOf("failing_since").forGetter(colony -> colony.failingSince().isPresent()
+                    ? Optional.of(colony.failingSince().getAsLong()) : Optional.empty())
+    ).apply(instance, (village, origin, since) -> new Settled(village, origin,
+            since.map(java.util.OptionalLong::of).orElse(java.util.OptionalLong.empty()))));
+
+    private static final Codec<Rejects> REJECTS = RecordCodecBuilder.create(instance -> instance.group(
+            VillageCodecs.VILLAGE_ID.fieldOf("origin").forGetter(Rejects::origin),
+            VillageCodecs.POSITION.listOf().fieldOf("sites").forGetter(Rejects::sites)
+    ).apply(instance, Rejects::new));
+
     private static final Codec<Rest> REST = RecordCodecBuilder.create(instance -> instance.group(
             VillageCodecs.VILLAGE_ID.fieldOf("village").forGetter(Rest::village),
             Codec.LONG.fieldOf("day").forGetter(Rest::day)
@@ -57,14 +95,22 @@ final class ColonyCodecs {
             LenientCodecs.skipping(VillageCodecs.VILLAGE_ID, "contacted line").fieldOf("contacted")
                     .forGetter(state -> state.contacted().stream().toList()),
             LenientCodecs.skipping(PROC, "colonization process").fieldOf("processes").forGetter(ColonyCodecs::procs),
-            LenientCodecs.skipping(REST, "search day").fieldOf("last_search").forGetter(ColonyCodecs::rests)
+            LenientCodecs.skipping(REST, "search day").fieldOf("last_search").forGetter(ColonyCodecs::rests),
+            LenientCodecs.skipping(TRIP, "expedition").optionalFieldOf("expeditions", java.util.List.of())
+                    .forGetter(ColonyCodecs::trips),
+            LenientCodecs.skipping(SETTLED, "colony waiting to be built").optionalFieldOf("settled", java.util.List.of())
+                    .forGetter(state -> state.settled().values().stream().toList()),
+            LenientCodecs.skipping(REJECTS, "rejected sites").optionalFieldOf("rejected", java.util.List.of())
+                    .forGetter(ColonyCodecs::rejects)
     ).apply(instance, ColonyCodecs::decode));
 
     private ColonyCodecs() {
     }
 
     private static ColonyBook.State decode(java.util.List<Line> lines, java.util.List<VillageId> contacted,
-                                           java.util.List<Proc> procs, java.util.List<Rest> rests) {
+                                           java.util.List<Proc> procs, java.util.List<Rest> rests,
+                                           java.util.List<Trip> trips, java.util.List<Settled> waiting,
+                                           java.util.List<Rejects> rejects) {
         var lineages = new TreeMap<VillageId, Lineage>();
         lines.forEach(line -> lineages.put(line.village(), new Lineage(line.root(), line.generation(), line.parent())));
         var processes = new TreeMap<VillageId, ColonyBook.Process>();
@@ -72,7 +118,14 @@ final class ColonyCodecs {
                 new ColonyBook.Process(proc.startedDay(), proc.next(), proc.best(), proc.done())));
         var last = new TreeMap<VillageId, Long>();
         rests.forEach(rest -> last.put(rest.village(), rest.day()));
-        return new ColonyBook.State(lineages, new TreeSet<>(contacted), processes, last);
+        var expeditions = new TreeMap<VillageId, Expedition>();
+        trips.forEach(trip -> expeditions.put(trip.origin(), new Expedition(trip.origin(), trip.site(), trip.people(),
+                trip.llamas(), new TreeMap<>(trip.kit()), trip.departureDay(), trip.arrivalDay())));
+        var settled = new TreeMap<VillageId, Settled>();
+        waiting.forEach(colony -> settled.put(colony.village(), colony));
+        var rejected = new TreeMap<VillageId, java.util.List<Position>>();
+        rejects.forEach(entry -> rejected.put(entry.origin(), entry.sites()));
+        return new ColonyBook.State(lineages, new TreeSet<>(contacted), processes, last, expeditions, settled, rejected);
     }
 
     private static java.util.List<Line> lines(ColonyBook.State state) {
@@ -84,6 +137,15 @@ final class ColonyCodecs {
         return state.processes().entrySet().stream().map(entry -> new Proc(entry.getKey(),
                 entry.getValue().startedDay(), entry.getValue().next(), entry.getValue().best(),
                 entry.getValue().done())).toList();
+    }
+
+    private static java.util.List<Trip> trips(ColonyBook.State state) {
+        return state.expeditions().values().stream().map(trip -> new Trip(trip.origin(), trip.site(), trip.people(),
+                trip.llamas(), trip.kit(), trip.departureDay(), trip.arrivalDay())).toList();
+    }
+
+    private static java.util.List<Rejects> rejects(ColonyBook.State state) {
+        return state.rejected().entrySet().stream().map(entry -> new Rejects(entry.getKey(), entry.getValue())).toList();
     }
 
     private static java.util.List<Rest> rests(ColonyBook.State state) {

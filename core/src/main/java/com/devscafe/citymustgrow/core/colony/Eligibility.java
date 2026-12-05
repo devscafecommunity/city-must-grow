@@ -21,6 +21,7 @@ public final class Eligibility {
         COOLDOWN,
         TOO_FEW_VILLAGERS,
         TOO_LITTLE_FOOD,
+        TOO_LITTLE_KIT,
         NO_CARTOGRAPHER
     }
 
@@ -35,13 +36,22 @@ public final class Eligibility {
      * @param colonies         colonies it already founded
      * @param population       its villagers
      * @param foodDays         days of food it has
+     * @param kitReady         the stock holds the materials of the expedition's kit
      * @param cartographerLevel level of its cartographer, 0 if none
      * @param lastSearch       day of its last search, if any
      * @param day              today
      */
     public record Facts(java.util.Optional<Lineage> lineage, boolean contacted, boolean processActive,
                         long lineageVillages, long regionVillages, long colonies, int population, long foodDays,
-                        int cartographerLevel, OptionalLong lastSearch, long day) {
+                        boolean kitReady, int cartographerLevel, OptionalLong lastSearch, long day) {
+
+        /** With the kit in stock. */
+        public Facts(java.util.Optional<Lineage> lineage, boolean contacted, boolean processActive,
+                     long lineageVillages, long regionVillages, long colonies, int population, long foodDays,
+                     int cartographerLevel, OptionalLong lastSearch, long day) {
+            this(lineage, contacted, processActive, lineageVillages, regionVillages, colonies, population, foodDays,
+                    true, cartographerLevel, lastSearch, day);
+        }
     }
 
     private Eligibility() {
@@ -73,11 +83,14 @@ public final class Eligibility {
         if (facts.lastSearch().isPresent() && facts.day() - facts.lastSearch().getAsLong() < needs.cooldownDays()) {
             return Verdict.COOLDOWN;
         }
-        if (facts.population() < needs.population() || facts.population() - settings.settlers() < settings.originMinimum()) {
+        if (facts.population() < needs.population() || facts.population() - settings.people() < settings.originMinimum()) {
             return Verdict.TOO_FEW_VILLAGERS;
         }
         if (facts.foodDays() < needs.foodDays()) {
             return Verdict.TOO_LITTLE_FOOD;
+        }
+        if (!facts.kitReady()) {
+            return Verdict.TOO_LITTLE_KIT;
         }
         if (facts.cartographerLevel() < needs.cartographerLevel()) {
             return Verdict.NO_CARTOGRAPHER;

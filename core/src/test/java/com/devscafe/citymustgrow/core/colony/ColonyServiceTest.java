@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.core.colony;
 
 import static com.devscafe.citymustgrow.core.network.NetworkFixture.BREAD;
+import static com.devscafe.citymustgrow.core.network.NetworkFixture.COBBLE;
+import static com.devscafe.citymustgrow.core.network.NetworkFixture.LOG;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.core.app.ColonyService;
@@ -24,9 +26,18 @@ class ColonyServiceTest {
     private final ManualGameClock clock = new ManualGameClock();
     private final VillageNetwork network = new VillageNetwork();
     private final FakeProbe probe = new FakeProbe();
-    private ColonySettings settings = ColonySettings.DEFAULT.withEnabled(true);
+    private ColonySettings settings = quiet(ColonySettings.DEFAULT.withEnabled(true), 0);
     private ToIntFunction<Village> cartographer = village -> 2;
     private ColonyService service = newService(network);
+
+    /** The settings with the chance of disaster on the road set to {@code permille}. */
+    private static ColonySettings quiet(ColonySettings base, int permille) {
+        return new ColonySettings(base.enabled(), base.isolationRadius(), base.rampStartGeneration(), base.lineageBudget(),
+                base.regionSize(), base.regionBudget(), base.maxChildren(), base.settlers(), base.originMinimum(),
+                base.base(), base.step(), base.site(), base.spacing(), base.minDistance(), base.maxDistance(),
+                base.maxCandidates(), base.composition(), permille, base.minLots(), base.shiftRadius(), base.shiftStep(),
+                base.returnAfterDays());
+    }
 
     private ColonyService newService(VillageNetwork over) {
         return new ColonyService(repository, NetworkFixture.store(over), clock, () -> settings,
@@ -35,7 +46,7 @@ class ColonyServiceTest {
 
     /** A thriving village at (x, 64, 0), fed for far longer than any requirement. */
     private Village village(long id, int x) {
-        var village = NetworkFixture.village(id, x, 20, Map.of(BREAD, 5_000L));
+        var village = NetworkFixture.village(id, x, 20, Map.of(BREAD, 5_000L, LOG, 100L, COBBLE, 100L));
         repository.save(village);
         return village;
     }
@@ -226,13 +237,13 @@ class ColonyServiceTest {
         var restarted = VillageNetwork.restore(network.snapshot());
 
         var after = newService(restarted);
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 3; i++) { // 7 + 3 * 16 candidates: still searching
             after.step(16);
             service.step(16);
         }
 
         assertThat(restarted.colonies().state()).isEqualTo(network.colonies().state());
-        assertThat(restarted.colonies().process(village.id()).orElseThrow().done()).isTrue();
+        assertThat(restarted.colonies().process(village.id()).orElseThrow().done()).isFalse();
     }
 
     @Test
@@ -254,5 +265,203 @@ class ColonyServiceTest {
         off.step(10);
 
         assertThat(network.colonies().lineage(village.id())).isEmpty();
+    }
+
+    /** Steps until the village's expedition is on the road. */
+    private Expedition launched(Village village) {
+        service.step(0);
+        for (int i = 0; i < 10 && network.colonies().expedition(village.id()).isEmpty(); i++) {
+            service.step(16);
+        }
+        return network.colonies().expedition(village.id()).orElseThrow();
+    }
+
+    private static long goods(Village village) {
+        return village.stockpile().snapshot().values().stream().mapToLong(Long::longValue).sum();
+    }
+
+    @Test
+    void a_proposal_sets_out_and_the_origin_pays_in_people_and_stock() {
+        var village = village(1, 0);
+        long before = goods(village);
+
+        var trip = launched(village);
+
+        assertThat(trip.people()).isEqualTo(settings.people());
+        assertThat(village.population()).isEqualTo(20 - settings.people());
+        assertThat(trip.kit()).containsKeys(LOG, COBBLE);
+        assertThat(trip.kit().get(LOG)).isEqualTo(settings.composition().materials().get(LOG));
+        assertThat(goods(village) + trip.kit().values().stream().mapToLong(Long::longValue).sum()).isEqualTo(before);
+        assertThat(village.stockpile().amount(LOG)).isEqualTo(100 - trip.kit().get(LOG));
+        assertThat(trip.llamas()).isEqualTo(settings.composition().llamas());
+        assertThat(trip.arrivalDay() - trip.departureDay()).isBetween(1L, 2L);
+        assertThat(network.colonies().process(village.id())).isEmpty();
+        assertThat(service.verdict(village)).isEqualTo(Eligibility.Verdict.PROCESS_ACTIVE);
+        assertThat(village.life().chronicle().entries()).extracting(e -> e.key()).contains(ColonyService.DEPARTS);
+    }
+
+    @Test
+    void food_for_the_trip_is_in_the_kit() {
+        var village = village(1, 0);
+        var diet = DefaultEconomy.create().diet();
+
+        var trip = launched(village);
+
+        long points = trip.kit().entrySet().stream().filter(e -> diet.nutrition().containsKey(e.getKey()))
+                .mapToLong(e -> e.getValue() * diet.nutrition().get(e.getKey())).sum();
+        assertThat(points).isGreaterThanOrEqualTo(diet.dailyNeed(trip.people()) * settings.composition().foodDays());
+    }
+
+    @Test
+    void a_village_without_the_kit_does_not_search() {
+        var village = village(1, 0);
+        village.stockpile().tryWithdraw(LOG, 100);
+        service.step(0);
+
+        assertThat(service.verdict(village)).isEqualTo(Eligibility.Verdict.TOO_LITTLE_KIT);
+    }
+
+    @Test
+    void on_arrival_the_colony_is_founded_as_data_with_its_lineage_people_and_kit() {
+        var origin = village(1, 0);
+        var trip = launched(origin);
+        service.step(0);
+        assertThat(repository.all()).hasSize(1); // still on the road
+
+        clock.advance((trip.arrivalDay() - trip.departureDay()) * DAY);
+        service.step(0);
+
+        var colony = repository.all().stream().filter(v -> !v.id().equals(origin.id())).findFirst().orElseThrow();
+        assertThat(colony.site().center()).isEqualTo(trip.site().center());
+        assertThat(colony.population()).isEqualTo(trip.people());
+        trip.kit().forEach((good, n) -> assertThat(colony.stockpile().amount(good)).isEqualTo(n));
+        var lineage = network.colonies().lineage(colony.id()).orElseThrow();
+        assertThat(lineage.letter()).isEqualTo("B");
+        assertThat(lineage.parent()).contains(origin.id());
+        assertThat(lineage.root()).isEqualTo(origin.id());
+        assertThat(network.colonies().waiting()).extracting(w -> w.village()).containsExactly(colony.id());
+        assertThat(network.colonies().expedition(origin.id())).isEmpty();
+        assertThat(network.colonies().lastSearch(origin.id())).isPresent();
+        assertThat(origin.life().chronicle().entries()).extracting(e -> e.key()).contains(ColonyService.ARRIVED);
+        assertThat(colony.life().chronicle().entries()).extracting(e -> e.key()).contains(ColonyService.FOUNDED);
+        assertThat(colony.name()).isNotBlank();
+        assertThat(service.verdict(origin)).isEqualTo(Eligibility.Verdict.COOLDOWN);
+    }
+
+    @Test
+    void people_and_kit_are_conserved_across_the_whole_trip() {
+        var origin = village(1, 0);
+        long goods = goods(origin);
+        long people = origin.population();
+
+        var trip = launched(origin);
+        clock.advance(3 * DAY);
+        service.step(0);
+
+        long afterGoods = repository.all().stream().mapToLong(ColonyServiceTest::goods).sum();
+        long afterPeople = repository.all().stream().mapToLong(Village::population).sum();
+        assertThat(afterGoods).isEqualTo(goods);
+        assertThat(afterPeople).isEqualTo(people);
+        assertThat(trip.people()).isPositive();
+    }
+
+    @Test
+    void disaster_on_the_road_costs_people_and_kit_and_is_recorded() {
+        settings = quiet(settings, 1000);
+        service = newService(network);
+        var origin = village(1, 0);
+        var trip = launched(origin);
+
+        clock.advance(3 * DAY);
+        service.step(0);
+
+        var colony = repository.all().stream().filter(v -> !v.id().equals(origin.id())).findFirst();
+        if (colony.isEmpty()) { // everybody lost
+            assertThat(origin.life().chronicle().entries()).extracting(e -> e.key()).contains(ColonyService.LOST);
+            assertThat(network.colonies().rejected(origin.id())).containsExactly(trip.site().center());
+        } else { // half of them made it, with half the kit
+            assertThat(colony.get().population()).isEqualTo(trip.people() / 2);
+            trip.kit().forEach((good, n) -> assertThat(colony.get().stockpile().amount(good)).isEqualTo(n / 2));
+        }
+        assertThat(network.colonies().expedition(origin.id())).isEmpty();
+    }
+
+    @Test
+    void the_same_road_has_the_same_fate_every_time() {
+        settings = quiet(settings, 500);
+        var outcomes = new java.util.HashSet<Integer>();
+        for (int run = 0; run < 2; run++) {
+            var again = new InMemoryVillageRepository();
+            var net = new VillageNetwork();
+            var origin = NetworkFixture.village(1, 0, 20, Map.of(BREAD, 5_000L, LOG, 100L, COBBLE, 100L));
+            again.save(origin);
+            var svc = new ColonyService(again, NetworkFixture.store(net), clock, () -> settings, DefaultEconomy::create,
+                    probe, v -> 2, v -> true, SEED);
+            svc.step(0);
+            for (int i = 0; i < 10; i++) {
+                svc.step(16);
+            }
+            clock.advance(3 * DAY);
+            svc.step(0);
+            outcomes.add(again.all().stream().mapToInt(Village::population).sum() * 1000 + again.all().size());
+            clock.advance(-3 * DAY);
+        }
+        assertThat(outcomes).hasSize(1);
+    }
+
+    @Test
+    void an_expedition_on_the_road_arrives_even_if_its_line_makes_contact() {
+        var origin = village(1, 0);
+        var trip = launched(origin);
+
+        village(2, settings.isolationRadius() - 10);
+        clock.advance(3 * DAY);
+        service.step(0);
+
+        assertThat(network.colonies().contacted(origin.id())).isTrue();
+        assertThat(repository.all().stream().anyMatch(v -> v.site().center().equals(trip.site().center()))).isTrue();
+        assertThat(network.colonies().process(origin.id())).isEmpty();
+    }
+
+    @Test
+    void a_colony_whose_origin_is_gone_becomes_the_root_of_its_own_line() {
+        var origin = village(1, 0);
+        launched(origin);
+        repository.remove(origin.id());
+        network.forget(origin.id());
+
+        clock.advance(3 * DAY);
+        service.step(0);
+
+        var colony = repository.all().get(0);
+        assertThat(network.colonies().lineage(colony.id()).orElseThrow().generation()).isZero();
+    }
+
+    @Test
+    void a_site_proposed_after_a_disaster_is_not_proposed_again() {
+        settings = quiet(settings, 1000);
+        service = newService(network);
+        var origin = village(1, 0);
+        var trip = launched(origin);
+        clock.advance(3 * DAY);
+        service.step(0);
+        // Whatever the outcome, only a lost expedition rejects its site; make sure the next search skips rejected ones.
+        network.colonies().reject(origin.id(), trip.site().center());
+        clock.advance(100 * DAY);
+        origin.growPopulation(20);
+        origin.stockpile().deposit(BREAD, 5_000);
+        origin.stockpile().deposit(LOG, 100);
+        origin.stockpile().deposit(COBBLE, 100);
+        settings = quiet(settings, 0);
+        service = newService(network);
+
+        for (int i = 0; i < 12; i++) {
+            service.step(16);
+        }
+
+        var next = network.colonies().expedition(origin.id());
+        assertThat(next).isPresent();
+        assertThat(next.get().site().center().horizontalDistanceSquared(trip.site().center()))
+                .isGreaterThanOrEqualTo((long) settings.site().minVillageDistance() * settings.site().minVillageDistance());
     }
 }

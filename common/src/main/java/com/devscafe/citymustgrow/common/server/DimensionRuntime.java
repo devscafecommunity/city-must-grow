@@ -11,6 +11,7 @@ import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.colony.LevelCartographers;
+import com.devscafe.citymustgrow.common.colony.LevelSiteGround;
 import com.devscafe.citymustgrow.common.colony.LevelSiteProbe;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
@@ -24,6 +25,7 @@ import com.devscafe.citymustgrow.common.storehouse.LevelStorehouse;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.app.ColonyMaterializer;
 import com.devscafe.citymustgrow.core.app.ColonyService;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.ConstructionWatch;
@@ -83,6 +85,7 @@ public final class DimensionRuntime {
     private final LevelCare care;
     /** Colonization decisions: only the overworld looks for colony sites (R2.26). */
     private final ColonyService colony;
+    private final ColonyMaterializer colonies;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** Players showing build zones, and what they were last sent. */
@@ -92,7 +95,7 @@ public final class DimensionRuntime {
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
                              LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants,
-                             ColonyService colony) {
+                             ColonyService colony, ColonyMaterializer colonies) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -110,6 +113,7 @@ public final class DimensionRuntime {
         this.merchants = merchants;
         this.care = new LevelCare(level, villages, defense::calm);
         this.colony = colony;
+        this.colonies = colonies;
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -148,7 +152,11 @@ public final class DimensionRuntime {
                 ? new ColonyService(villages, network.store(), clock, () -> config.get().colonization(),
                         () -> content.content().economy(), new LevelSiteProbe(level), cartographers::levelOf,
                         village -> config.get().switches().enabled(Switches.System.NETWORK, dimensionName, village.id()),
-                        seed)
+                        seed, () -> content.content().network(), namer)
+                : null;
+        var materializer = level.dimension() == Level.OVERWORLD
+                ? new ColonyMaterializer(villages, network.store(), clock, () -> config.get().colonization(),
+                        new LevelSiteGround(level))
                 : null;
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
@@ -161,7 +169,7 @@ public final class DimensionRuntime {
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
-                colony);
+                colony, materializer);
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
@@ -365,6 +373,7 @@ public final class DimensionRuntime {
     void colonize() {
         if (colony != null) {
             colony.step(COLONY_CANDIDATES_PER_STEP);
+            colonies.step();
         }
     }
 

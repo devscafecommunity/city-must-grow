@@ -1,17 +1,30 @@
 package com.devscafe.citymustgrow.core.app;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.colony.ColonyBook;
 import com.devscafe.citymustgrow.core.colony.ColonySettings;
 import com.devscafe.citymustgrow.core.colony.Eligibility;
+import com.devscafe.citymustgrow.core.colony.Expedition;
+import com.devscafe.citymustgrow.core.colony.Settled;
 import com.devscafe.citymustgrow.core.colony.SiteProbe;
 import com.devscafe.citymustgrow.core.colony.SiteSearch;
 import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.kernel.SimRandom;
+import com.devscafe.citymustgrow.core.naming.VillageNamer;
+import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.network.NetworkStore;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.function.Predicate;
@@ -25,7 +38,10 @@ import java.util.function.ToIntFunction;
  * candidates at a time without loading a chunk, and end in a proposed site (kept until its settlers
  * go) or in nothing, after which the village rests for its cooldown.
  *
- * <p>Nothing here moves people or founds villages: the proposal waits in the {@link ColonyBook}.
+ * <p>A proposal then sets out as an {@link Expedition} (R2.28): its people and kit leave the origin's
+ * population and stock at once and travel for {@link NetworkSettings#travelDays} days (R2.29), with a
+ * small chance of disaster. On arrival the colony is founded as data (R2.31): a village with its
+ * lineage, people and kit, waiting for {@link ColonyMaterializer} to build it.
  */
 public final class ColonyService {
 
@@ -33,6 +49,10 @@ public final class ColonyService {
     public static final String SITE_FOUND = "colony_site_found";
     public static final String SEARCH_FAILED = "colony_search_failed";
     public static final String CONTACT = "colony_contact";
+    public static final String DEPARTS = "colony_departs";
+    public static final String ARRIVED = "colony_arrived";
+    public static final String LOST = "colony_lost";
+    public static final String FOUNDED = "colony_founded";
 
     private final VillageRepository repository;
     private final NetworkStore store;
@@ -43,6 +63,9 @@ public final class ColonyService {
     private final ToIntFunction<Village> cartographerLevel;
     private final Predicate<Village> allowed;
     private final long worldSeed;
+    private final Supplier<NetworkSettings> network;
+    private final VillageNamer namer;
+    private final VillageFounder founder;
 
     /**
      * @param cartographerLevel level of a village's cartographer, 0 if it has none
@@ -51,6 +74,18 @@ public final class ColonyService {
     public ColonyService(VillageRepository repository, NetworkStore store, GameClock clock,
                          Supplier<ColonySettings> settings, Supplier<Economy> economy, SiteProbe probe,
                          ToIntFunction<Village> cartographerLevel, Predicate<Village> allowed, long worldSeed) {
+        this(repository, store, clock, settings, economy, probe, cartographerLevel, allowed, worldSeed,
+                NetworkSettings::defaults, VillageNamer.defaults());
+    }
+
+    /**
+     * @param network asked for the travel speed of expeditions
+     * @param namer   gives the colonies their names
+     */
+    public ColonyService(VillageRepository repository, NetworkStore store, GameClock clock,
+                         Supplier<ColonySettings> settings, Supplier<Economy> economy, SiteProbe probe,
+                         ToIntFunction<Village> cartographerLevel, Predicate<Village> allowed, long worldSeed,
+                         Supplier<NetworkSettings> network, VillageNamer namer) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.store = Objects.requireNonNull(store, "store");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -60,6 +95,9 @@ public final class ColonyService {
         this.cartographerLevel = Objects.requireNonNull(cartographerLevel, "cartographerLevel");
         this.allowed = Objects.requireNonNull(allowed, "allowed");
         this.worldSeed = worldSeed;
+        this.network = Objects.requireNonNull(network, "network");
+        this.namer = Objects.requireNonNull(namer, "namer");
+        this.founder = new VillageFounder(repository, clock, worldSeed);
     }
 
     private ColonyBook book() {
@@ -74,14 +112,17 @@ public final class ColonyService {
         var villages = repository.all();
         var food = economy.get().diet();
         long need = food.dailyNeed(village.population());
-        long foodDays = need == 0 ? Long.MAX_VALUE : food.nutritionIn(village.stockpile()) / need;
+        long kitFood = food.dailyNeed(config.people()) * config.composition().foodDays();
+        long foodDays = need == 0 ? Long.MAX_VALUE : Math.max(0, food.nutritionIn(village.stockpile()) - kitFood) / need;
+        boolean kitReady = config.composition().materials().entrySet().stream()
+                .allMatch(entry -> village.stockpile().amount(entry.getKey()) >= entry.getValue());
         var root = lineage.map(line -> line.root());
         return Eligibility.of(config, new Eligibility.Facts(lineage,
                 root.filter(book::contacted).isPresent(),
-                book.process(village.id()).isPresent(),
+                book.process(village.id()).isPresent() || book.expedition(village.id()).isPresent(),
                 root.map(book::members).orElse(0L),
                 villages.stream().filter(other -> book.lineage(other.id()).isPresent() && sameRegion(config, village, other)).count(),
-                book.childrenOf(village.id()), village.population(), foodDays, cartographerLevel.applyAsInt(village),
+                book.childrenOf(village.id()), village.population(), foodDays, kitReady, cartographerLevel.applyAsInt(village),
                 book.lastSearch(village.id()), GameTime.day(clock.gameTime())));
     }
 
@@ -101,11 +142,24 @@ public final class ColonyService {
         for (var village : villages) {
             changed |= enrollOrContact(config, book, village, repository.all(), day);
         }
+        for (var expedition : book.expeditions()) {
+            if (expedition.arrivalDay() <= day) {
+                arrive(config, book, expedition, day);
+                changed = true;
+            }
+        }
         int left = budget;
         var search = new SiteSearch(config, worldSeed);
         for (var village : villages) {
             var process = book.process(village.id());
-            if (process.isPresent() && !process.get().done()) {
+            if (process.isPresent() && process.get().done()) {
+                if (book.lineage(village.id()).filter(line -> book.contacted(line.root())).isPresent()) {
+                    book.end(village.id(), day); // met another village while the site was ready: nobody goes now (R2.19)
+                    changed = true;
+                } else {
+                    changed |= depart(config, book, village, process.get().best().orElseThrow(), day);
+                }
+            } else if (process.isPresent()) {
                 if (book.lineage(village.id()).filter(line -> book.contacted(line.root())).isPresent()) {
                     book.end(village.id(), day); // met another village mid-search: no new process (R2.19)
                     changed = true;
@@ -128,8 +182,9 @@ public final class ColonyService {
 
     private int advance(ColonySettings config, SiteSearch search, ColonyBook book, Village village,
                         ColonyBook.Process start, int budget, long day) {
-        var others = repository.all().stream().filter(other -> !other.id().equals(village.id()))
-                .map(other -> other.site().center()).toList();
+        var others = java.util.stream.Stream.concat(
+                repository.all().stream().filter(other -> !other.id().equals(village.id())).map(other -> other.site().center()),
+                book.rejected(village.id()).stream()).toList();
         var potential = probe.vanillaVillagesWithin(village.site().center(), config.maxDistance() + config.site().minVillageDistance());
         var known = java.util.stream.Stream.concat(others.stream(), potential.stream()).toList();
         var process = start;
@@ -154,6 +209,86 @@ public final class ColonyService {
             book.put(village.id(), process);
         }
         return spent;
+    }
+
+    /** The proposal sets out if the village can still spare the people and the kit; true if it did. */
+    private boolean depart(ColonySettings config, ColonyBook book, Village village, ColonyBook.Site site, long day) {
+        int people = config.people();
+        var diet = economy.get().diet();
+        long points = diet.dailyNeed(people) * config.composition().foodDays();
+        var materials = config.composition().materials();
+        if (village.population() - people < config.originMinimum() || diet.nutritionIn(village.stockpile()) < points
+                || !materials.entrySet().stream().allMatch(e -> village.stockpile().amount(e.getKey()) >= e.getValue())) {
+            return false; // the village lost what it had: the proposal waits
+        }
+        var kit = new TreeMap<ResourceId, Long>();
+        materials.forEach((good, n) -> {
+            village.stockpile().tryWithdraw(good, n);
+            kit.put(good, n);
+        });
+        var foods = diet.nutrition().keySet().stream()
+                .sorted(Comparator.comparing((ResourceId food) -> -diet.nutrition().get(food)).thenComparing(Comparator.naturalOrder()))
+                .toList();
+        long missing = points;
+        for (var food : foods) {
+            if (missing <= 0) {
+                break;
+            }
+            int value = diet.nutrition().get(food);
+            long taken = village.stockpile().withdrawUpTo(food, (missing + value - 1) / value);
+            if (taken > 0) {
+                kit.merge(food, taken, Long::sum);
+                missing -= taken * value;
+            }
+        }
+        village.shrinkPopulation(people);
+        int distance = (int) Math.round(Math.sqrt(village.site().center().horizontalDistanceSquared(site.center())));
+        book.launch(new Expedition(village.id(), site, people, config.composition().llamas(), kit, day,
+                day + network.get().travelDays(distance)));
+        village.life().chronicle().record(day, DEPARTS, people);
+        repository.save(village);
+        return true;
+    }
+
+    /** The expedition reaches its site: lost on the road, or founds the colony (R2.29, R2.31). */
+    private void arrive(ColonySettings config, ColonyBook book, Expedition trip, long day) {
+        var random = SimRandom.seeded(worldSeed).fork(trip.origin().value().getMostSignificantBits())
+                .fork(trip.origin().value().getLeastSignificantBits()).fork(trip.departureDay());
+        int people = trip.people();
+        var kit = new TreeMap<>(trip.kit());
+        if (random.nextInt(1000) < config.lossPermille()) {
+            // Disaster: a third of the time everybody is lost, otherwise half the people and the kit.
+            people = random.nextInt(3) == 0 ? 0 : people / 2;
+            kit.replaceAll((good, n) -> n / 2);
+        }
+        var origin = repository.find(trip.origin());
+        if (people == 0) {
+            origin.ifPresent(village -> {
+                village.life().chronicle().record(day, LOST, trip.people());
+                repository.save(village);
+            });
+            book.reject(trip.origin(), trip.site().center());
+            book.conclude(trip.origin(), day);
+            return;
+        }
+        var taken = repository.all().stream().map(Village::name).collect(Collectors.toCollection(java.util.TreeSet::new));
+        var id = new VillageId(UUID.nameUUIDFromBytes((trip.origin().value() + ":" + trip.departureDay()).getBytes(
+                java.nio.charset.StandardCharsets.UTF_8)));
+        var name = namer.name(trip.site().landscape(), random.fork(77), taken);
+        var colony = founder.found(id, VillageSite.at(trip.site().center(), trip.site().landscape()), name);
+        colony.growPopulation(people);
+        kit.forEach((good, n) -> colony.stockpile().deposit(good, n));
+        var lineage = origin.isPresent() && book.lineage(trip.origin()).isPresent()
+                ? book.adopt(id, trip.origin()) : book.enroll(id);
+        colony.life().chronicle().record(day, FOUNDED, lineage.generation());
+        repository.save(colony);
+        long arrived = people;
+        origin.ifPresent(village -> {
+            village.life().chronicle().record(day, ARRIVED, arrived);
+            repository.save(village);
+        });
+        book.settle(new Settled(id, trip.origin(), OptionalLong.empty()));
+        book.conclude(trip.origin(), day);
     }
 
     /** A village with no line becomes a root if it stands alone; a line next to a stranger is contacted. */

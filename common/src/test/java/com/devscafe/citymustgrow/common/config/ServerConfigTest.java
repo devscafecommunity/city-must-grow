@@ -144,4 +144,38 @@ class ServerConfigTest {
         assertThat(bad.colonization().maxChildren()).isEqualTo(com.devscafe.citymustgrow.core.colony.ColonySettings.DEFAULT.maxChildren());
         assertThat(problems).hasSize(2);
     }
+
+    @Test
+    void the_expedition_and_the_foundation_are_configurable() {
+        var problems = new ArrayList<String>();
+
+        var config = ServerConfig.parse(json("{\"colonization\": {\"settlers\": 6, \"guards\": 2, \"llamas\": 3, "
+                + "\"food_days\": 9, \"loss_permille\": 100, \"min_lots\": 3, \"return_after_days\": 5}}"), problems::add)
+                .colonization();
+
+        assertThat(config.settlers()).isEqualTo(6);
+        assertThat(config.composition().guards()).isEqualTo(2);
+        assertThat(config.people()).isEqualTo(8);
+        assertThat(config.composition().llamas()).isEqualTo(3);
+        assertThat(config.composition().foodDays()).isEqualTo(9);
+        assertThat(config.lossPermille()).isEqualTo(100);
+        assertThat(config.minLots()).isEqualTo(3);
+        assertThat(config.returnAfterDays()).isEqualTo(5);
+        assertThat(ServerConfig.parse(ServerConfig.parse(json("{\"colonization\": {\"settlers\": 6}}"), problems::add).toJson(),
+                problems::add).colonization().settlers()).isEqualTo(6);
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void a_chance_above_one_thousandth_is_refused() {
+        var problems = new ArrayList<String>();
+
+        var config = ServerConfig.parse(json("{\"colonization\": {\"loss_permille\": 2000, \"settlers\": 0}}"), problems::add);
+
+        assertThat(config.colonization().lossPermille())
+                .isEqualTo(com.devscafe.citymustgrow.core.colony.ColonySettings.DEFAULT.lossPermille());
+        assertThat(config.colonization().settlers())
+                .isEqualTo(com.devscafe.citymustgrow.core.colony.ColonySettings.DEFAULT.settlers());
+        assertThat(problems).hasSize(2);
+    }
 }

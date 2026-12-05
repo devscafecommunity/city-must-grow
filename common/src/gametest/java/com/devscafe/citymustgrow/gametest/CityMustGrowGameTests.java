@@ -94,6 +94,8 @@ public final class CityMustGrowGameTests {
                     ColonyGameTests::theProbeReadsTheGeneratorWithoutLoadingChunks),
             new Entry("a_cartographer_near_the_center_gives_the_village_its_level",
                     ColonyGameTests::aCartographerNearTheCenterGivesTheVillageItsLevel),
+            new Entry("a_colony_is_built_only_where_the_chunks_are_loaded_and_gets_a_bell_on_the_ground",
+                    ColonyGameTests::aColonyIsBuiltOnlyWhereTheChunksAreLoadedAndGetsABellOnTheGround),
             new Entry("market_orders_never_create_items", MarketGameTests::marketOrdersNeverCreateItems),
             new Entry("trees_near_buildings_and_claims_are_left_alone", AntiGriefGameTests::treesNearBuildingsAndClaimsAreLeftAlone),
             new Entry("farmers_leave_player_farms_and_claims_alone", AntiGriefGameTests::farmersLeavePlayerFarmsAndClaimsAlone),
