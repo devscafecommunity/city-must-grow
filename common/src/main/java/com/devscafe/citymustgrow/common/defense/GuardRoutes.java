@@ -2,7 +2,6 @@ package com.devscafe.citymustgrow.common.defense;
 
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.Routes;
-import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.ArrayList;
@@ -11,7 +10,6 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
@@ -22,8 +20,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
  */
 record GuardRoutes(long at, Position rally, List<Position> perimeter, List<Position> inner) {
 
-    /** Beds and workplaces this far from the center outline the village. */
-    private static final int OUTLINE_RADIUS = 48;
     /** The perimeter is never closer to the center than this (plus the margin). */
     private static final int MIN_RADIUS = 16;
     private static final int MIN_RADIUS_POINTS = 8;
@@ -39,23 +35,12 @@ record GuardRoutes(long at, Position rally, List<Position> perimeter, List<Posit
 
     static GuardRoutes of(ServerLevel level, Village village, Position rally, long now) {
         var center = village.site().center();
-        var centerPos = new BlockPos(center.x(), center.y(), center.z());
-        var outline = new ArrayList<Position>();
-        level.getPoiManager().findAll(type -> true, pos -> true, centerPos, OUTLINE_RADIUS, PoiManager.Occupancy.ANY)
-                .map(SettlementScanner::position)
-                .forEach(outline::add);
-        village.plan().lots().forEach(lot -> outline.addAll(corners(lot)));
+        var outline = new ArrayList<>(VillageOutline.points(level, village));
         // However small the village, the round goes at least this far out: around it, not through it.
         outline.addAll(Routes.ring(center, MIN_RADIUS, MIN_RADIUS_POINTS));
         var perimeter = onGround(level, Routes.perimeter(center, outline, MARGIN, SPACING), center);
         var inner = onGround(level, Routes.ring(rally, INNER_RADIUS, INNER_POINTS), rally);
         return new GuardRoutes(now, rally, perimeter, inner);
-    }
-
-    private static List<Position> corners(Lot lot) {
-        var origin = lot.origin();
-        return List.of(origin, new Position(lot.maxX(), origin.y(), origin.z()),
-                new Position(origin.x(), origin.y(), lot.maxZ()), new Position(lot.maxX(), origin.y(), lot.maxZ()));
     }
 
     private static List<Position> onGround(ServerLevel level, List<Position> route, Position center) {

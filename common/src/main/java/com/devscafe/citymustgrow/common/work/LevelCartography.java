@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.common.work;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
+import com.devscafe.citymustgrow.common.defense.VillageOutline;
 import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Bridges;
@@ -10,9 +12,12 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageTier;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -37,6 +42,8 @@ public final class LevelCartography {
     static final long PLAN_EVERY = GameTime.TICKS_PER_DAY;
     /** Whether there is work is looked at again this often, per village. */
     static final long LOOK_EVERY = 200;
+    /** The village's outline (and so its wall) is drawn again this often. */
+    static final long OUTLINE_EVERY = 1_200;
 
     private final ServerLevel level;
     private final LevelFootpaths footpaths;
@@ -44,10 +51,95 @@ public final class LevelCartography {
     private final Map<VillageId, Long> plannedAt = new HashMap<>();
     private final Map<VillageId, Long> lookedAt = new HashMap<>();
     private final Map<VillageId, Boolean> hasWork = new HashMap<>();
+    private final Map<VillageId, List<Position>> walls = new HashMap<>();
+    private final Map<VillageId, Long> outlinedAt = new HashMap<>();
+    /** Villages whose first wall (round the town hall) was looked at this run. */
+    private final Set<VillageId> legacyChecked = new HashSet<>();
+    private final WallsSavedData built;
+    /** Saves a village whose stock changed (material back from a column taken down). */
+    private final Consumer<Village> villages;
 
     public LevelCartography(ServerLevel level) {
+        this(level, village -> { });
+    }
+
+    public LevelCartography(ServerLevel level, Consumer<Village> villages) {
         this.level = level;
         this.footpaths = new LevelFootpaths(level);
+        this.built = level.getDataStorage().computeIfAbsent(WallsSavedData.TYPE);
+        this.villages = villages;
+    }
+
+    /**
+     * The village's wall columns (gateways left out), round the whole village; drawn again now and
+     * then, and then the columns it built that the wall no longer runs along (the village grew past
+     * them, or the first wall boxed in the town hall) are taken down, their material back in stock.
+     */
+    List<Position> wallOf(Village village) {
+        long now = level.getGameTime();
+        var last = outlinedAt.get(village.id());
+        if (last == null || now - last >= OUTLINE_EVERY || now < last) {
+            outlinedAt.put(village.id(), now);
+            var wall = Walls.outline(VillageOutline.points(level, village), village.site().center());
+            walls.put(village.id(), wall);
+            if (!wall.isEmpty() && takeDownLeftovers(village, Set.copyOf(wall))) {
+                villages.accept(village);
+            }
+        }
+        return walls.getOrDefault(village.id(), List.of());
+    }
+
+    private boolean takeDownLeftovers(Village village, Set<Position> wall) {
+        boolean refunded = false;
+        for (var column : built.columns(village.id())) {
+            if (!wall.contains(new Position(column.x(), 0, column.z())) && level.isLoaded(pos(column))) {
+                refunded |= takeDown(village, pos(column));
+                built.remove(village.id(), column);
+            }
+        }
+        if (legacyChecked.add(village.id())) {
+            for (var column : Walls.legacyRing(village.plan().lots(), village.site().center())) {
+                if (wall.contains(column)) {
+                    continue;
+                }
+                var base = new BlockPos(column.x(), level.getMinY(), column.z());
+                if (!level.isLoaded(base)) {
+                    continue;
+                }
+                var top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base).below();
+                var bottom = top;
+                while (isWallBlock(level.getBlockState(bottom.below()))) {
+                    bottom = bottom.below();
+                }
+                if (isWallBlock(level.getBlockState(bottom)) && isNaturalGround(bottom.below())) {
+                    refunded |= takeDown(village, bottom);
+                }
+            }
+        }
+        return refunded;
+    }
+
+    /** Takes down the wall column standing on {@code bottom}, its material back in stock. */
+    private boolean takeDown(Village village, BlockPos bottom) {
+        boolean refunded = false;
+        for (var at = bottom; isWallBlock(level.getBlockState(at)); at = at.above()) {
+            var block = level.getBlockState(at).getBlock();
+            var item = block == Blocks.OAK_FENCE ? "oak_log" : block == Blocks.COBBLESTONE_WALL ? "cobblestone" : "stone_bricks";
+            village.stockpile().deposit(ResourceId.parse(item), 1);
+            level.removeBlock(at, false);
+            refunded = true;
+        }
+        return refunded;
+    }
+
+    private static boolean isWallBlock(BlockState state) {
+        return state.is(Blocks.OAK_FENCE) || state.is(Blocks.COBBLESTONE_WALL) || state.is(Blocks.STONE_BRICK_WALL);
+    }
+
+    private boolean isNaturalGround(BlockPos ground) {
+        var below = level.getBlockState(ground);
+        return (below.is(BlockTags.DIRT) || below.is(BlockTags.SAND) || below.is(BlockTags.BASE_STONE_OVERWORLD))
+                && !below.is(Blocks.DIRT_PATH);
     }
 
     /** Whether the village has a work the cartographer can do and pay for now (looked at now and then). */
@@ -74,12 +166,14 @@ public final class LevelCartography {
                 return deck.map(LevelCartography::position);
             }
         }
+        // Drawn first: a village grown past its wall takes the old columns down even with no material.
+        var wall = wallOf(village);
         var style = Walls.styleFor(VillageTier.of(village))
                 .filter(chosen -> Walls.cost(chosen, village.stockpile()).isPresent());
         if (style.isEmpty()) {
             return Optional.empty();
         }
-        return Walls.ring(village.plan().lots(), village.site().center()).stream()
+        return wall.stream()
                 .flatMap(column -> wallSpot(column, style.get()).stream())
                 .min(nearest)
                 .map(LevelCartography::position);
@@ -102,8 +196,7 @@ public final class LevelCartography {
             return true;
         }
         var style = Walls.styleFor(VillageTier.of(village));
-        if (style.isEmpty() || !Walls.ring(village.plan().lots(), village.site().center())
-                .contains(new Position(at.x(), 0, at.z()))) {
+        if (style.isEmpty() || !wallOf(village).contains(new Position(at.x(), 0, at.z()))) {
             return false;
         }
         var spot = wallSpot(new Position(at.x(), 0, at.z()), style.get());
@@ -126,6 +219,7 @@ public final class LevelCartography {
             var place = pos.above(up);
             level.setBlockAndUpdate(place, Block.updateFromNeighbourShapes(level.getBlockState(place), level, place));
         }
+        built.add(village.id(), at);
         return true;
     }
 
@@ -153,9 +247,7 @@ public final class LevelCartography {
         var spot = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base);
         var ground = spot.below();
         BlockState below = level.getBlockState(ground);
-        boolean natural = (below.is(BlockTags.DIRT) || below.is(BlockTags.SAND) || below.is(BlockTags.BASE_STONE_OVERWORLD))
-                && !below.is(Blocks.DIRT_PATH);
-        if (!natural || !level.getFluidState(ground).isEmpty() || !below.isFaceSturdy(level, ground, Direction.UP)) {
+        if (!isNaturalGround(ground) || !level.getFluidState(ground).isEmpty() || !below.isFaceSturdy(level, ground, Direction.UP)) {
             return Optional.empty();
         }
         boolean room = Stream.iterate(spot, at -> at.above()).limit(style.height() + 1L).allMatch(this::replaceable);

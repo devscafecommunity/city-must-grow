@@ -48,6 +48,8 @@ public final class CityMustGrowGameTests {
                     LightingGameTests::theSpotterMarksADarkSpotAndTheBuilderLightsIt),
             new Entry("a_tree_against_a_house_is_cut_without_the_house",
                     PlaytestFourGameTests::aTreeAgainstAHouseIsCutWithoutTheHouse),
+            new Entry("the_bell_and_chest_stand_in_a_corner_of_the_hall",
+                    PlaytestFourGameTests::theBellAndChestStandInACornerOfTheHall),
             new Entry("the_warehouse_chest_follows_the_bell_into_the_hall",
                     PlaytestFourGameTests::theWarehouseChestFollowsTheBellIntoTheHall),
             new Entry("the_cartographer_walls_the_village_and_leaves_its_ways_open",

@@ -9,9 +9,11 @@ import com.devscafe.citymustgrow.core.village.VillageTier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -41,19 +43,14 @@ public final class TownHall {
     }
 
     /**
-     * The hall is finished: the village bell moves in, to the free floor spot closest to the hall's
-     * middle, and the village centers there from now on (its meeting point). The old bell, if the
-     * center was one, is taken down. Empty, and nothing changes, if the hall has no free floor.
+     * The hall is finished: the village bell moves in, to its tidiest floor spot ({@link #tidiness}:
+     * a corner, else against a wall, never in a passage or by a door), the closest to the hall's
+     * middle among the tidiest, else any free floor spot; the village centers there from now on
+     * (its meeting point), and the warehouse chest follows. The old bell, if the center was one, is
+     * taken down. Empty, and nothing changes, if the hall has no free floor.
      */
     public static Optional<BlockPos> moveBellInto(ServerLevel level, Village village, Lot hall) {
-        var middle = new BlockPos(hall.origin().x() + hall.width() / 2, hall.origin().y() + 1,
-                hall.origin().z() + hall.depth() / 2);
-        var spot = BlockPos.betweenClosedStream(new BlockPos(hall.origin().x() + 1, hall.origin().y() + 1, hall.origin().z() + 1),
-                        new BlockPos(hall.maxX() - 1, hall.origin().y() + 3, hall.maxZ() - 1))
-                .map(BlockPos::immutable)
-                .filter(pos -> level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()
-                        && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP))
-                .min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(middle)).thenComparing(BlockPos::asLong));
+        var spot = bellSpot(level, hall);
         spot.ifPresent(bell -> {
             var center = village.site().center();
             var old = new BlockPos(center.x(), center.y(), center.z());
@@ -65,6 +62,28 @@ public final class TownHall {
             moveChestBeside(level, village, hall, bell);
         });
         return spot;
+    }
+
+    /** Where the bell goes in the hall: the tidiest free floor spot, else any. */
+    static Optional<BlockPos> bellSpot(ServerLevel level, Lot hall) {
+        var middle = new BlockPos(hall.origin().x() + hall.width() / 2, hall.origin().y() + 1,
+                hall.origin().z() + hall.depth() / 2);
+        var floor = BlockPos.betweenClosedStream(new BlockPos(hall.origin().x() + 1, hall.origin().y() + 1, hall.origin().z() + 1),
+                        new BlockPos(hall.maxX() - 1, hall.origin().y() + 3, hall.maxZ() - 1))
+                .map(BlockPos::immutable)
+                .filter(pos -> isFreeFloor(level, pos))
+                .toList();
+        Comparator<BlockPos> byMiddle = Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(middle))
+                .thenComparing(BlockPos::asLong);
+        return floor.stream()
+                .filter(pos -> tidiness(level, pos).isPresent())
+                .min(Comparator.comparingInt((BlockPos pos) -> tidiness(level, pos).orElseThrow()).thenComparing(byMiddle))
+                .or(() -> floor.stream().min(byMiddle));
+    }
+
+    private static boolean isFreeFloor(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()
+                && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
     }
 
     /**
@@ -80,16 +99,18 @@ public final class TownHall {
         var old = storehouse.get().chest();
         var from = new BlockPos(old.x(), old.y(), old.z());
         if (!level.isLoaded(from) || !(level.getBlockEntity(from) instanceof ChestBlockEntity chest)
-                || ChestBlockEntity.getOpenCount(level, from) > 0 || insideHall(hall, from)) {
+                || ChestBlockEntity.getOpenCount(level, from) > 0
+                || (insideHall(hall, from) && from.distSqr(bell) <= 8 && from.getY() == bell.getY())) {
             return Optional.empty();
         }
         var spot = BlockPos.betweenClosedStream(new BlockPos(hall.origin().x() + 1, bell.getY() - 1, hall.origin().z() + 1),
                         new BlockPos(hall.maxX() - 1, bell.getY() + 1, hall.maxZ() - 1))
                 .map(BlockPos::immutable)
-                .filter(pos -> !pos.equals(bell) && !pos.equals(bell.above()))
-                .filter(pos -> level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()
-                        && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP))
-                .min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(bell)).thenComparing(BlockPos::asLong));
+                .filter(pos -> !pos.equals(bell) && !pos.equals(bell.above()) && pos.getY() == bell.getY())
+                .filter(pos -> pos.distSqr(bell) <= 8)
+                .filter(pos -> tidiness(level, pos).isPresent())
+                .min(Comparator.comparingInt((BlockPos pos) -> tidiness(level, pos).orElseThrow())
+                        .thenComparingDouble(pos -> pos.distSqr(bell)).thenComparing(BlockPos::asLong));
         spot.ifPresent(to -> {
             var items = new ArrayList<ItemStack>();
             for (int slot = 0; slot < chest.getContainerSize(); slot++) {
@@ -106,6 +127,65 @@ public final class TownHall {
             village.moveStorehouse(new Position(to.getX(), to.getY(), to.getZ()));
         });
         return spot;
+    }
+
+    /**
+     * How tidy a floor spot is for the bell or the chest (lower is tidier), empty where it may not
+     * go: it needs a free spot with room above and a firm floor, never next to a door nor in the
+     * middle of a passage (open on two opposite sides only: it would block the way through, fifth
+     * playtest). A corner (walls on two sides that meet) is tidiest, then against one wall, then
+     * out in a room.
+     */
+    static OptionalInt tidiness(ServerLevel level, BlockPos pos) {
+        if (!isFreeFloor(level, pos)) {
+            return OptionalInt.empty();
+        }
+        var walls = new ArrayList<Direction>();
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var beside = level.getBlockState(pos.relative(side));
+            if (beside.is(BlockTags.DOORS)) {
+                return OptionalInt.empty();
+            }
+            if (!beside.isAir() && !beside.getCollisionShape(level, pos.relative(side)).isEmpty()) {
+                walls.add(side);
+            }
+        }
+        boolean passage = walls.size() == 2 && walls.get(0).getOpposite() == walls.get(1);
+        if (passage || walls.size() >= 3) {
+            return OptionalInt.empty();
+        }
+        return OptionalInt.of(walls.size() == 2 ? 0 : walls.size() == 1 ? 1 : 2);
+    }
+
+    /**
+     * A bell standing somewhere untidy (in a passage, out in the middle) is moved, with the chest,
+     * to the tidiest spot of the hall. True if it moved.
+     */
+    public static boolean tidy(ServerLevel level, Village village) {
+        var hall = built(village);
+        if (hall.isEmpty()) {
+            return false;
+        }
+        var center = village.site().center();
+        var bell = new BlockPos(center.x(), center.y(), center.z());
+        if (!(level.getBlockState(bell).getBlock() instanceof BellBlock)) {
+            return false;
+        }
+        level.removeBlock(bell, false);
+        int here = tidiness(level, bell).orElse(Integer.MAX_VALUE);
+        int best = bellSpot(level, hall.get()).flatMap(spot -> {
+            var score = tidiness(level, spot);
+            return score.isPresent() ? Optional.of(score.getAsInt()) : Optional.<Integer>empty();
+        }).orElse(Integer.MAX_VALUE);
+        if (best >= here) {
+            level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+            return false;
+        }
+        var moved = moveBellInto(level, village, hall.get());
+        if (moved.isEmpty()) {
+            level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+        }
+        return moved.isPresent();
     }
 
     private static boolean insideHall(Lot hall, BlockPos pos) {

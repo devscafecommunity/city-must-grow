@@ -85,6 +85,49 @@ final class PlaytestFourGameTests {
         helper.succeed();
     }
 
+    static void theBellAndChestStandInACornerOfTheHall(GameTestHelper helper) {
+        clear(helper);
+        var level = helper.getLevel();
+        // A walled room (the lot's edge), its door by the north-west corner.
+        for (int y = 1; y <= 3; y++) {
+            for (int i = 12; i <= 18; i++) {
+                helper.setBlock(new BlockPos(i, y, 12), Blocks.COBBLESTONE);
+                helper.setBlock(new BlockPos(i, y, 18), Blocks.COBBLESTONE);
+                helper.setBlock(new BlockPos(12, y, i), Blocks.COBBLESTONE);
+                helper.setBlock(new BlockPos(18, y, i), Blocks.COBBLESTONE);
+            }
+        }
+        helper.setBlock(new BlockPos(12, 1, 13), Blocks.AIR);
+        helper.setBlock(new BlockPos(12, 2, 13), Blocks.AIR);
+        helper.setBlock(new BlockPos(12, 1, 13), Blocks.OAK_DOOR);
+        var bellAt = helper.absolutePos(new BlockPos(4, 1, 4));
+        helper.setBlock(new BlockPos(4, 1, 4), Blocks.BELL);
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(bellAt), Landscape.PLAINS), "Recanto", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        var chestAt = helper.absolutePos(new BlockPos(6, 1, 4));
+        helper.setBlock(new BlockPos(6, 1, 4), Blocks.CHEST);
+        village.establishStorehouse(SettlementScanner.position(chestAt));
+        var corner = helper.absolutePos(new BlockPos(12, 0, 12));
+        var hall = new Lot(TownHall.ID, new Position(corner.getX(), corner.getY(), corner.getZ()), 7, 7);
+        village.plan().add(hall);
+
+        var bell = TownHall.moveBellInto(level, village, hall).orElseThrow(
+                () -> helper.assertionException(Component.literal("the bell should move in")));
+        var corners = java.util.List.of(new BlockPos(13, 1, 17), new BlockPos(17, 1, 13), new BlockPos(17, 1, 17))
+                .stream().map(helper::absolutePos).toList();
+        helper.assertTrue(corners.contains(bell), "the bell stands in a corner away from the door: " + bell);
+        var chest = village.storehouse().orElseThrow().chest();
+        var chestPos = new BlockPos(chest.x(), chest.y(), chest.z());
+        helper.assertTrue(chestPos.distSqr(bell) <= 2, "the chest stands beside the bell: " + chestPos);
+        boolean againstWall = net.minecraft.core.Direction.Plane.HORIZONTAL.stream()
+                .anyMatch(side -> level.getBlockState(chestPos.relative(side)).is(Blocks.COBBLESTONE));
+        helper.assertTrue(againstWall, "the chest stands against a wall, out of the way: " + chestPos);
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
     private static void clear(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));

@@ -114,7 +114,7 @@ public final class PhysicalWork {
         this.level = level;
         this.builders = new LevelBuilders(level, personas);
         this.lighting = new LevelLighting(level);
-        this.cartography = new LevelCartography(level);
+        this.cartography = new LevelCartography(level, villages::save);
         this.villages = villages;
         this.blueprints = blueprints;
         this.construction = new LevelConstruction(level, blueprints);

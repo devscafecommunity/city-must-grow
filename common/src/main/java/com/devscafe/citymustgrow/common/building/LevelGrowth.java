@@ -132,7 +132,10 @@ public final class LevelGrowth {
                 villages.save(village);
                 CityMustGrow.LOG.info("{} moves its town hall to the house at {}", village.name(), better.origin());
             });
-            if (moved.isEmpty()) {
+            if (moved.isEmpty() && TownHall.tidy(level, village)) {
+                villages.save(village);
+                CityMustGrow.LOG.info("{} tidies its bell and chest into a corner of the town hall", village.name());
+            } else if (moved.isEmpty()) {
                 TownHall.built(village).ifPresent(hall -> {
                     var center = village.site().center();
                     if (TownHall.moveChestBeside(level, village, hall, new BlockPos(center.x(), center.y(), center.z()))

@@ -6,7 +6,6 @@ import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
-import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.core.kernel.Every;
 import com.devscafe.citymustgrow.core.kernel.TickReport;
 import com.devscafe.citymustgrow.core.kernel.TickScheduler;
@@ -90,13 +89,15 @@ public final class ServerRuntime {
     }
 
     /**
-     * Debug ultra tick: no time budget (every job runs every tick it is due) and physical work
-     * {@link PhysicalWork#ULTRA_SPEED} times as fast; off: back to the settings' budget.
+     * Debug ultra tick is on: only the game's own tick rate changes (set by the command), so the
+     * whole world speeds up together. The mod keeps its time budget and its work speed: running
+     * every job unbudgeted made each tick heavier, so the server managed fewer ticks a second and
+     * only the mod's workers looked faster (fifth playtest).
      */
     public void ultraTick(boolean on) {
         ultra = on;
-        scheduler.budget(on ? Long.MAX_VALUE : budgetNanos);
-        dimensions.values().forEach(dimension -> dimension.physicalWork().speed(on ? PhysicalWork.ULTRA_SPEED : 1));
+        scheduler.budget(budgetNanos);
+        dimensions.values().forEach(dimension -> dimension.physicalWork().speed(1));
     }
 
     public boolean ultraTick() {

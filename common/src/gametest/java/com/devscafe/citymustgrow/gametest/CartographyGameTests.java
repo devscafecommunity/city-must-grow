@@ -4,6 +4,7 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.garrisoned;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.defense.VillageOutline;
 import com.devscafe.citymustgrow.common.work.LevelCartography;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.Walls;
@@ -46,7 +47,7 @@ final class CartographyGameTests {
         village.stockpile().deposit(OAK, 2);
 
         // A way crossing the ring stays open.
-        var ring = Walls.ring(village.plan().lots(), village.site().center());
+        var ring = Walls.outline(VillageOutline.points(helper.getLevel(), village), village.site().center());
         var crossing = ring.getFirst();
         var crossingGround = new BlockPos(crossing.x(), helper.absolutePos(BlockPos.ZERO).getY(), crossing.z());
         helper.getLevel().setBlockAndUpdate(crossingGround, Blocks.DIRT_PATH.defaultBlockState());
@@ -66,6 +67,20 @@ final class CartographyGameTests {
         helper.assertTrue(!second.equals(first), "the next column is another one");
         helper.assertTrue(cartography.build(village, second) && village.stockpile().amount(OAK) == 0, "the second is paid too");
         helper.assertTrue(cartography.next(village, near).isEmpty(), "out of logs, the village waits");
+
+        // The village grows past its wall: the columns left inside come down, their logs back in stock.
+        var far = helper.absolutePos(new BlockPos(30, 0, 30));
+        village.plan().add(new Lot(ResourceId.parse("house"), new Position(far.getX(), far.getY(), far.getZ()), 3, 3));
+        var grownWall = Walls.outline(VillageOutline.points(helper.getLevel(), village), village.site().center());
+        new LevelCartography(helper.getLevel()).next(village, near);
+        long refunded = 0;
+        for (var column : java.util.List.of(first, second)) {
+            boolean stays = grownWall.contains(new Position(column.x(), 0, column.z()));
+            boolean standing = helper.getLevel().getBlockState(new BlockPos(column.x(), column.y(), column.z())).is(Blocks.OAK_FENCE);
+            helper.assertTrue(stays == standing, "a column stays only while the wall runs there: " + column);
+            refunded += stays ? 0 : 1;
+        }
+        helper.assertTrue(village.stockpile().amount(OAK) == refunded, "the logs of the columns taken down are back in stock");
         villages(helper).remove(village.id());
         helper.succeed();
     }
