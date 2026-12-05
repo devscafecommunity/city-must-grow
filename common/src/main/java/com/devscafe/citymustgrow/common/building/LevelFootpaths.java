@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -56,12 +57,36 @@ public final class LevelFootpaths {
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING) || Plots.isPlot(lot)) {
             return 0;
         }
+        return (int) path(village, lot, front).stream().filter(this::pave).count();
+    }
+
+    /**
+     * The bridges the village's footpaths need: the columns over water (at the water's surface)
+     * of the paths of its finished buildings that cannot walk round it. The cartographer lays them.
+     */
+    public List<Position> bridges(Village village) {
+        var underway = village.construction().map(construction -> construction.lot());
+        var ground = new Ground();
+        return village.plan().lots().stream()
+                .filter(lot -> !Plots.isPlot(lot))
+                .filter(lot -> underway.filter(lot::equals).isEmpty())
+                .flatMap(lot -> Footpaths.bridges(path(village, lot, Optional.empty()), ground).stream())
+                .distinct()
+                .toList();
+    }
+
+    private List<Position> path(Village village, Lot lot, Optional<Facing> front) {
         var center = village.site().center();
         var facing = front.orElseGet(() -> towards(lot, center));
         var door = Footpaths.outside(lot, doorOf(lot, center), facing.dx(), facing.dz());
         var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
-        var path = Footpaths.plan(door, center, PLAZA_RADIUS, others, new Ground());
-        return (int) path.stream().filter(this::pave).count();
+        return Footpaths.plan(door, center, PLAZA_RADIUS, others, new Ground());
+    }
+
+    /** Whether a bridge's deck goes at {@code at}: still open water at the surface. */
+    public boolean isOpenWater(BlockPos at) {
+        return level.isLoaded(at) && level.getBlockState(at).is(Blocks.WATER)
+                && level.getBlockState(at.above()).isAir();
     }
 
     /** Lays the footpaths of all the village's finished buildings (each joins the nearest way, so most are short). */
@@ -142,6 +167,14 @@ public final class LevelFootpaths {
                     .filter(top -> level.getFluidState(top).isEmpty())
                     .filter(top -> level.getBlockState(top).isFaceSturdy(level, top, Direction.UP))
                     .filter(top -> !level.getBlockState(top).is(BlockTags.FENCES) && !level.getBlockState(top).is(BlockTags.WALLS))
+                    .map(top -> OptionalInt.of(top.getY()))
+                    .orElse(OptionalInt.empty());
+        }
+
+        @Override
+        public OptionalInt water(int x, int z) {
+            return surface(x, z)
+                    .filter(LevelFootpaths.this::isOpenWater)
                     .map(top -> OptionalInt.of(top.getY()))
                     .orElse(OptionalInt.empty());
         }

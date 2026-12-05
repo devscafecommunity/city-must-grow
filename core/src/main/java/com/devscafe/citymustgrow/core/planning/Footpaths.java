@@ -2,14 +2,15 @@ package com.devscafe.citymustgrow.core.planning;
 
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.PriorityQueue;
 
 /**
  * The footpath from a building's door to the village's ways: the shortest walk over open ground
@@ -17,6 +18,10 @@ import java.util.OptionalInt;
  * goes round every lot (never through a house or a field) and climbs at most one block per step.
  * A house nobody can walk to is a trap for its villagers at night (third playtest), so every
  * finished building gets one. Pure: the world is read through {@link Ground}.
+ *
+ * <p>Where water cuts the building off from every way (no walk round it within reach), the path
+ * crosses it: its columns over water are a bridge ({@link #bridges}), at the water's surface,
+ * which the cartographer builds. The crossing is kept as short as it can be.
  */
 public final class Footpaths {
 
@@ -28,10 +33,22 @@ public final class Footpaths {
 
         /** Whether the column is already a way (a path block, a road): the footpath joins it there. */
         boolean isPath(int x, int z);
+
+        /**
+         * Where a bridge could cross the column: the height of the water's surface, empty where
+         * there is no water to bridge (dry land, lava, too deep a drop). None by default.
+         */
+        default OptionalInt water(int x, int z) {
+            return OptionalInt.empty();
+        }
     }
 
     /** The farthest a footpath reaches, in steps: past that the building waits for the roads to come. */
     public static final int MAX_LENGTH = 48;
+    /** A column of bridge counts as this many steps of walk, so crossings stay short. */
+    static final int BRIDGE_COST = 3;
+    /** The longest bridge a footpath asks for. */
+    public static final int MAX_SPAN = 12;
     private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private Footpaths() {
@@ -51,14 +68,44 @@ public final class Footpaths {
         if (reached(first, center, plazaRadius, ground)) {
             return List.of();
         }
+        var overLand = search(first, center, plazaRadius, lots, ground, false);
+        if (!overLand.isEmpty()) {
+            return overLand;
+        }
+        var bridged = search(first, center, plazaRadius, lots, ground, true);
+        return bridges(bridged, ground).size() <= MAX_SPAN ? bridged : List.of();
+    }
+
+    /** The columns of {@code path} over water: the bridge it needs, in walking order. */
+    public static List<Position> bridges(List<Position> path, Ground ground) {
+        return path.stream()
+                .filter(at -> ground.height(at.x(), at.z()).isEmpty() && ground.water(at.x(), at.z()).isPresent())
+                .toList();
+    }
+
+    /** Cheapest walk to a way: over land only, or crossing water as bridge columns too. */
+    private static List<Position> search(Position first, Position center, int plazaRadius, List<Lot> lots,
+                                         Ground ground, boolean bridging) {
+        record Open(Position at, int cost) {
+        }
         Map<Position, Position> cameFrom = new HashMap<>();
         Map<Position, Integer> length = new HashMap<>();
-        var open = new ArrayDeque<Position>();
+        Map<Position, Integer> best = new HashMap<>();
+        var open = new PriorityQueue<Open>(Comparator.comparingInt(Open::cost)
+                .thenComparing(Open::at));
         cameFrom.put(key(first), first);
         length.put(key(first), 0);
-        open.add(first);
+        best.put(key(first), 0);
+        open.add(new Open(first, 0));
         while (!open.isEmpty()) {
-            var at = open.poll();
+            var current = open.poll();
+            var at = current.at();
+            if (current.cost() > best.get(key(at))) {
+                continue;
+            }
+            if (!at.equals(first) && reached(at, center, plazaRadius, ground)) {
+                return walkBack(cameFrom.get(key(at)), first, cameFrom);
+            }
             int steps = length.get(key(at));
             if (steps >= MAX_LENGTH) {
                 continue;
@@ -67,20 +114,27 @@ public final class Footpaths {
                 int x = at.x() + step[0];
                 int z = at.z() + step[1];
                 var next = key(x, z);
-                if (cameFrom.containsKey(next) || inside(lots, x, z)) {
+                if (inside(lots, x, z)) {
                     continue;
                 }
                 var height = ground.height(x, z);
+                int cost = 1;
+                if (height.isEmpty() && bridging) {
+                    height = ground.water(x, z);
+                    cost = BRIDGE_COST;
+                }
                 if (height.isEmpty() || Math.abs(height.getAsInt() - at.y()) > 1) {
                     continue;
                 }
-                var there = new Position(x, height.getAsInt(), z);
-                cameFrom.put(next, at);
-                if (reached(there, center, plazaRadius, ground)) {
-                    return walkBack(at, first, cameFrom);
+                int total = current.cost() + cost;
+                if (best.containsKey(next) && best.get(next) <= total) {
+                    continue;
                 }
+                var there = new Position(x, height.getAsInt(), z);
+                best.put(next, total);
+                cameFrom.put(next, at);
                 length.put(next, steps + 1);
-                open.add(there);
+                open.add(new Open(there, total));
             }
         }
         return List.of();

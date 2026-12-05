@@ -20,6 +20,7 @@ class FootpathsTest {
     private static final class Flat implements Footpaths.Ground {
         final Set<Long> water = new HashSet<>();
         final Set<Long> paths = new HashSet<>();
+        final Set<Long> bridgeable = new HashSet<>();
         int height = 64;
 
         @Override
@@ -30,6 +31,11 @@ class FootpathsTest {
         @Override
         public boolean isPath(int x, int z) {
             return paths.contains(key(x, z));
+        }
+
+        @Override
+        public OptionalInt water(int x, int z) {
+            return bridgeable.contains(key(x, z)) ? OptionalInt.of(height) : OptionalInt.empty();
         }
 
         static long key(int x, int z) {
@@ -115,5 +121,53 @@ class FootpathsTest {
         assertThat(Footpaths.outside(lot, Optional.of(new Position(10, 65, 22)), 0, -1)).isEqualTo(new Position(9, 65, 22));
         assertThat(Footpaths.outside(lot, Optional.empty(), 0, -1)).isEqualTo(new Position(13, 64, 19));
         assertThat(Footpaths.outside(lot, Optional.empty(), 1, 0)).isEqualTo(new Position(17, 64, 22));
+    }
+
+    @Test
+    void water_with_no_way_round_is_crossed_by_a_short_bridge() {
+        var ground = new Flat();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = 6; z <= 8; z++) {
+                ground.water.add(Flat.key(x, z));
+                ground.bridgeable.add(Flat.key(x, z));
+            }
+        }
+
+        var path = Footpaths.plan(new Position(3, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        var bridge = Footpaths.bridges(path, ground);
+        assertThat(bridge).hasSize(3).allMatch(at -> at.z() >= 6 && at.z() <= 8 && at.y() == 64);
+        assertThat(path).isNotEmpty();
+    }
+
+    @Test
+    void a_way_round_the_water_is_walked_rather_than_bridged() {
+        var ground = new Flat();
+        for (int x = -6; x <= 6; x++) {
+            ground.water.add(Flat.key(x, 8));
+            ground.bridgeable.add(Flat.key(x, 8));
+        }
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty();
+        assertThat(Footpaths.bridges(path, ground)).isEmpty();
+    }
+
+    @Test
+    void water_wider_than_the_longest_bridge_is_not_crossed() {
+        var ground = new Flat();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = -20; z <= 20; z++) {
+                if (z != 0 || Math.abs(x) > 2) {
+                    ground.water.add(Flat.key(x, z));
+                    ground.bridgeable.add(Flat.key(x, z));
+                }
+            }
+        }
+
+        var path = Footpaths.plan(new Position(0, 64, 22), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isEmpty();
     }
 }
