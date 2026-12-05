@@ -74,4 +74,28 @@ class ServerConfigTest {
         assertThat(file.config().switches().offSystems()).containsExactly(System.TRADE);
         assertThat(problems).hasSize(1);
     }
+
+    @Test
+    void only_the_overworld_is_on_by_default_and_a_server_can_turn_others_on() {
+        var defaults = ServerConfig.parse(json("{}"), message -> { });
+
+        assertThat(defaults.switches().dimensionEnabled("minecraft:overworld")).isTrue();
+        assertThat(defaults.switches().dimensionEnabled("minecraft:the_nether")).isFalse();
+
+        var nether = ServerConfig.parse(json("{\"dimensions\": {\"minecraft:the_nether\": true}}"), message -> { });
+        assertThat(nether.switches().dimensionEnabled("minecraft:the_nether")).isTrue();
+        assertThat(nether.switches().dimensionEnabled("minecraft:the_end")).isFalse();
+        assertThat(ServerConfig.parse(nether.toJson(), message -> { })).isEqualTo(nether);
+    }
+
+    @Test
+    void the_limit_of_works_is_read_and_must_be_at_least_one() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{\"limits\": {\"max_concurrent_works\": 3}}"), problems::add)
+                .maxConcurrentWorks()).isEqualTo(3);
+        assertThat(ServerConfig.parse(json("{\"limits\": {\"max_concurrent_works\": 0}}"), problems::add)
+                .maxConcurrentWorks()).isEqualTo(ServerConfig.DEFAULT_MAX_CONCURRENT_WORKS);
+        assertThat(problems).hasSize(1);
+    }
 }

@@ -105,6 +105,7 @@ public final class DimensionRuntime {
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
+                                   java.util.function.IntSupplier serverWorks,
                                    VillageNamer namer, Personas personas,
                                    StorehouseTakes takes) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
@@ -132,6 +133,7 @@ public final class DimensionRuntime {
                 (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),
                 personas);
         var defense = new LevelDefense(level, villages, content::content, personas, network);
+        growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep)
@@ -199,6 +201,11 @@ public final class DimensionRuntime {
     public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId blueprintId) {
         return blueprints.find(blueprintId)
                 .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
+    }
+
+    /** Works going in this dimension's villages now. */
+    int worksUnderway() {
+        return (int) villages.all().stream().filter(village -> village.construction().isPresent()).count();
     }
 
     /** How long a work may go without a single block before the village gives up on it: two days. */

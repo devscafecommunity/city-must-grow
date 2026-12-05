@@ -59,6 +59,9 @@ public final class LevelGrowth {
     /** Villages whose older buildings got their footpaths this server run. */
     private final Set<VillageId> connected = new HashSet<>();
     private final LevelFootpaths footpaths;
+    private java.util.function.Predicate<Village> calm = village -> true;
+    private java.util.function.IntSupplier worksUnderway = () -> 0;
+    private java.util.function.IntSupplier mostWorks = () -> Integer.MAX_VALUE;
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -69,6 +72,18 @@ public final class LevelGrowth {
         this.planner = planner;
         this.terrain = new LevelTerrain(level);
         this.footpaths = new LevelFootpaths(level);
+    }
+
+    /**
+     * R2.11: a village starts no work while {@code calm} says no (alarm, raid, a threat about), nor
+     * while the server already has {@code mostWorks} works going.
+     */
+    public LevelGrowth limitedBy(java.util.function.Predicate<Village> calm, java.util.function.IntSupplier worksUnderway,
+                                 java.util.function.IntSupplier mostWorks) {
+        this.calm = calm;
+        this.worksUnderway = worksUnderway;
+        this.mostWorks = mostWorks;
+        return this;
     }
 
     /** Scheduler job: every active village recounts its beds; one whose daily council is due decides. */
@@ -197,9 +212,14 @@ public final class LevelGrowth {
     public List<VillageGrowth.Attempt> decide(Village village) {
         var loaded = content.get();
         var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups());
-        VillageGrowth.Starter starter = (target, type, template) -> blueprints.find(template)
-                .map(found -> service.start(target, type.id(), found.blueprint(), terrain))
-                .orElse(Outcome.NO_TEMPLATE);
+        VillageGrowth.Starter starter = (target, type, template) -> {
+            if (!calm.test(target) || (target.construction().isEmpty() && worksUnderway.getAsInt() >= mostWorks.getAsInt())) {
+                return Outcome.NOT_NOW;
+            }
+            return blueprints.find(template)
+                    .map(found -> service.start(target, type.id(), found.blueprint(), terrain))
+                    .orElse(Outcome.NO_TEMPLATE);
+        };
         var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), starter);
         attempts.forEach(attempt -> log(village, attempt));
         if (!attempts.equals(lastDecision.get(village.id()))) {

@@ -22,6 +22,11 @@ public record Switches(Set<System> offSystems, Set<String> offDimensions, Set<Vi
         offVillages = Set.copyOf(offVillages);
     }
 
+    /** Whether the dimension is on at all (villages are found and simulated in it). */
+    public boolean dimensionEnabled(String dimension) {
+        return !offDimensions.contains(dimension);
+    }
+
     /** Whether the system runs in the dimension at all. */
     public boolean enabled(System system, String dimension) {
         return !offSystems.contains(system) && !offDimensions.contains(dimension);

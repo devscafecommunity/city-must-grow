@@ -163,4 +163,27 @@ final class AntiGriefGameTests {
         villager.discard();
         helper.succeed();
     }
+
+    /** R2.10: a bed under a ceiling or boxed in by blocks is not a usable home. */
+    static void aBoxedInBedIsNotAUsableHome(GameTestHelper helper) {
+        ground(helper);
+        helper.setBlock(new BlockPos(12, 1, 12), Blocks.BELL);
+        var head = Blocks.RED_BED.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD);
+        helper.setBlock(new BlockPos(4, 1, 4), head); // open: usable
+        helper.setBlock(new BlockPos(8, 1, 4), head); // roofed: not usable
+        helper.setBlock(new BlockPos(8, 2, 4), Blocks.STONE);
+        helper.setBlock(new BlockPos(4, 1, 8), head); // walled in on every side: not usable
+        for (var side : new BlockPos[] {new BlockPos(3, 1, 8), new BlockPos(5, 1, 8), new BlockPos(4, 1, 7), new BlockPos(4, 1, 9)}) {
+            helper.setBlock(side, Blocks.STONE);
+        }
+
+        helper.succeedWhen(() -> {
+            var dimension = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                    .dimension(helper.getLevel().dimension()).orElseThrow();
+            var lines = dimension.explainSettlements(helper.absolutePos(new BlockPos(12, 1, 12)));
+            helper.assertTrue(lines.stream().anyMatch(line -> line.contains(": 1 beds,")),
+                    "only the open bed counts as a home: " + lines);
+        });
+    }
 }

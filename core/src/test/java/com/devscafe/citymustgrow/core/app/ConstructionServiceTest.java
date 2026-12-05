@@ -114,7 +114,11 @@ class ConstructionServiceTest {
         var plot = new Lot(Plots.of(hall), new Position(10, 64, 10), 5, 5);
         village.plan().add(plot);
 
-        assertThat(service.start(village, hall, SHED, LAKE)).isEqualTo(Outcome.STARTED);
+        Terrain onlyThePlot = (x, z) -> x >= 10 && x < 15 && z >= 10 && z < 15
+                ? new Terrain.Column(63, Terrain.Surface.BUILDABLE)
+                : new Terrain.Column(62, Terrain.Surface.WATER);
+
+        assertThat(service.start(village, hall, SHED, onlyThePlot)).isEqualTo(Outcome.STARTED);
 
         assertThat(village.plan().lots()).singleElement().satisfies(lot -> {
             assertThat(lot.building()).isEqualTo(hall);
@@ -187,5 +191,34 @@ class ConstructionServiceTest {
     @Test
     void no_work_is_never_abandoned() {
         assertThat(new ConstructionWatch(10).abandoned(village, 1_000_000)).isFalse();
+    }
+
+    @Test
+    void a_plot_the_world_has_spoiled_is_given_up_and_the_building_is_planned_afresh() {
+        var hall = ResourceId.parse("citymustgrow:town_hall");
+        village.stockpile().deposit(OAK_LOG, 3);
+        var plot = new Lot(Plots.of(hall), new Position(10, 64, 10), 3, 3);
+        village.plan().add(plot);
+        Terrain built = (x, z) -> x >= 10 && x < 13 && z >= 10 && z < 13
+                ? new Terrain.Column(63, Terrain.Surface.BLOCKED) // someone built on the plot
+                : new Terrain.Column(63, Terrain.Surface.BUILDABLE);
+
+        var outcome = service.start(village, hall, SHED, built);
+
+        assertThat(outcome).isEqualTo(Outcome.STARTED);
+        assertThat(village.plan().lots()).doesNotContain(plot);
+        var origin = village.construction().orElseThrow().lot().origin();
+        assertThat(origin.x() >= 8 && origin.x() <= 12 && origin.z() >= 8 && origin.z() <= 12).isFalse();
+    }
+
+    @Test
+    void a_lot_only_fits_over_natural_flat_ground() {
+        var planner = new LotPlanner(LotPlanner.Settings.defaults());
+        var lot = new Lot(ResourceId.parse("citymustgrow:house"), new Position(0, 64, 0), 3, 3);
+        Terrain bumpy = (x, z) -> new Terrain.Column(x == 1 ? 70 : 63, Terrain.Surface.BUILDABLE);
+
+        assertThat(planner.stillFits(lot, FLAT)).isTrue();
+        assertThat(planner.stillFits(lot, LAKE)).isFalse();
+        assertThat(planner.stillFits(lot, bumpy)).isFalse();
     }
 }

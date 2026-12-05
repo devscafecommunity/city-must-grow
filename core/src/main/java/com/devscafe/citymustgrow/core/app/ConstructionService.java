@@ -26,7 +26,9 @@ import java.util.Objects;
  */
 public final class ConstructionService {
 
-    public enum Outcome { STARTED, BUSY, CANNOT_AFFORD, NO_ROOM, NO_TEMPLATE }
+    public enum Outcome { STARTED, BUSY, CANNOT_AFFORD, NO_ROOM, NO_TEMPLATE,
+        /** Not now: the village is under alarm or threat, or the server has too many works going (R2.11). */
+        NOT_NOW }
 
     private final VillageRepository repository;
     private final LotPlanner planner;
@@ -55,8 +57,13 @@ public final class ConstructionService {
             return Outcome.CANNOT_AFFORD;
         }
         var center = village.site().center();
-        var plot = Plots.plotFor(village.plan(), building)
-                .filter(set -> set.width() >= blueprint.width() && set.depth() >= blueprint.depth());
+        var reserved = Plots.plotFor(village.plan(), building);
+        // R2.1: a plot set aside long ago is checked again; one the world has since spoiled is given up.
+        var roomy = reserved.filter(set -> set.width() >= blueprint.width() && set.depth() >= blueprint.depth());
+        var plot = roomy.filter(set -> planner.stillFits(set, terrain));
+        if (roomy.isPresent() && plot.isEmpty()) {
+            village.plan().remove(roomy.get());
+        }
         var lot = plot.map(set -> new Lot(building, new Position(set.origin().x() + (set.width() - blueprint.width()) / 2,
                         set.origin().y(), set.origin().z() + (set.depth() - blueprint.depth()) / 2),
                         blueprint.width(), blueprint.depth()))

@@ -38,10 +38,31 @@ public final class SettlementScanner {
                 .toList();
     }
 
-    /** Beds (home POIs) within {@link #HOME_RADIUS} of {@code center}. */
+    /**
+     * Usable beds (home POIs) within {@link #HOME_RADIUS} of {@code center} (R2.10): a bed counts only
+     * if a villager can get in it, with room above and a side to step in from. A bed boxed in by
+     * blocks, or under a ceiling, is a POI on paper and would count as a free home forever.
+     */
     public static int homesAround(ServerLevel level, BlockPos center) {
-        return (int) level.getPoiManager().getCountInRange(
-                type -> type.is(PoiTypes.HOME), center, HOME_RADIUS, PoiManager.Occupancy.ANY);
+        return (int) level.getPoiManager().findAll(type -> type.is(PoiTypes.HOME), pos -> true, center, HOME_RADIUS,
+                        PoiManager.Occupancy.ANY)
+                .filter(bed -> usable(level, bed))
+                .count();
+    }
+
+    /** Room above the bed and at least one open side (not solid) to reach it from. */
+    static boolean usable(ServerLevel level, BlockPos bed) {
+        if (!level.isLoaded(bed) || !level.getBlockState(bed.above()).getCollisionShape(level, bed.above()).isEmpty()) {
+            return false;
+        }
+        for (var side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var beside = bed.relative(side);
+            if (level.getBlockState(beside).getCollisionShape(level, beside).isEmpty()
+                    || level.getBlockState(beside).getBlock() instanceof net.minecraft.world.level.block.BedBlock) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Settlement settlementAt(ServerLevel level, PoiManager pois, BlockPos bell) {
