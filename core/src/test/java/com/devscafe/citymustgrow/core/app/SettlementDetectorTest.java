@@ -147,4 +147,31 @@ class SettlementDetectorTest {
 
         assertThat(b.id()).isNotEqualTo(a.id());
     }
+
+    @Test
+    void a_trading_hall_of_penned_villagers_is_not_a_village() {
+        var hall = new Settlement(new Position(0, 64, 0), 6, 6, 0, Landscape.PLAINS);
+
+        assertThat(detector.detect(List.of(hall))).isEmpty();
+        assertThat(detector.whyNot(hall)).singleElement().asString().contains("penned villagers");
+    }
+
+    @Test
+    void the_minimums_are_configurable() {
+        var strict = new SettlementDetector(repository, clock, VillageNamer.defaults(), WORLD_SEED, DIMENSION)
+                .withRules(() -> new DetectionRules(5, 2));
+
+        assertThat(strict.detect(List.of(bell(0, 0, 4)))).isEmpty();
+        assertThat(strict.whyNot(bell(0, 0, 4))).singleElement().asString().contains("only 4 beds");
+        assertThat(strict.detect(List.of(bell(0, 0, 5)))).hasSize(1);
+    }
+
+    @Test
+    void why_not_names_a_village_too_near_and_says_nothing_of_an_existing_one() {
+        detector.detect(List.of(bell(0, 0, 3)));
+
+        assertThat(detector.whyNot(bell(50, 0, 3))).singleElement().asString().contains("too close to");
+        assertThat(detector.whyNot(bell(0, 0, 3))).isEmpty();
+        assertThat(detector.whyNot(bell(500, 0, 3))).isEmpty();
+    }
 }

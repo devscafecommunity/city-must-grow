@@ -43,6 +43,7 @@ public final class SettlementDetector {
     private final long worldSeed;
     private final long dimensionSalt;
     private final Supplier<Map<ResourceId, Long>> founding;
+    private Supplier<DetectionRules> rules = () -> DetectionRules.DEFAULT;
 
     public SettlementDetector(VillageRepository repository, GameClock clock, VillageNamer namer,
                               long worldSeed, long dimensionSalt) {
@@ -63,6 +64,29 @@ public final class SettlementDetector {
         this.dimensionSalt = dimensionSalt;
     }
 
+    /** The minimums a settlement must meet (configurable); the default asks for {@link #MIN_HOMES} beds. */
+    public SettlementDetector withRules(Supplier<DetectionRules> rules) {
+        this.rules = rules;
+        return this;
+    }
+
+    /**
+     * Why a settlement is not (or would not become) a village: missing beds or free villagers, or
+     * another village's center too near. Empty when it passes, or when it is already a village.
+     */
+    public List<String> whyNot(Settlement settlement) {
+        var existing = repository.all();
+        if (existing.stream().anyMatch(village -> village.site().center().equals(settlement.meetingPoint()))) {
+            return List.of();
+        }
+        var reasons = new ArrayList<>(rules.get().shortfalls(settlement));
+        existing.stream()
+                .filter(village -> village.site().center().horizontalDistanceSquared(settlement.meetingPoint()) < MIN_SPACING_SQUARED)
+                .map(village -> "too close to " + village.name() + " (less than " + MIN_SPACING + " blocks)")
+                .forEach(reasons::add);
+        return reasons;
+    }
+
     /** Founds every new village among {@code candidates}; returns the villages created. */
     public List<Village> detect(List<Settlement> candidates) {
         var existing = repository.all();
@@ -72,7 +96,7 @@ public final class SettlementDetector {
         var founded = new ArrayList<Village>();
 
         var eligible = candidates.stream()
-                .filter(candidate -> candidate.homes() >= MIN_HOMES)
+                .filter(candidate -> rules.get().shortfalls(candidate).isEmpty())
                 .sorted(Comparator.comparing(Settlement::meetingPoint))
                 .toList();
         for (var candidate : eligible) {

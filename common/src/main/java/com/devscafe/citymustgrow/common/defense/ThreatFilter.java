@@ -20,8 +20,8 @@ public final class ThreatFilter {
                 && !sealedIn(mob);
     }
 
-    /** Every side of the mob's two blocks (feet and head), and the block above, blocks movement. */
-    static boolean sealedIn(Mob mob) {
+    /** Every side (also used to tell villagers penned in a cell from free ones, R0.4) of the mob's two blocks (feet and head), and the block above, blocks movement. */
+    public static boolean sealedIn(Mob mob) {
         var feet = mob.blockPosition();
         var head = feet.above();
         for (var side : Direction.Plane.HORIZONTAL) {
