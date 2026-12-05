@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.CityMustGrow;
+import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
@@ -8,6 +10,10 @@ import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.care.LevelCare;
+import com.devscafe.citymustgrow.common.colony.LevelCartographers;
+import com.devscafe.citymustgrow.common.craft.LevelCrafting;
+import com.devscafe.citymustgrow.common.colony.LevelSiteGround;
+import com.devscafe.citymustgrow.common.colony.LevelSiteProbe;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
@@ -20,13 +26,19 @@ import com.devscafe.citymustgrow.common.storehouse.LevelStorehouse;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.app.ColonyMaterializer;
+import com.devscafe.citymustgrow.core.app.ColonyService;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
+import com.devscafe.citymustgrow.core.app.ConstructionWatch;
+import com.devscafe.citymustgrow.core.app.Switches;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.MarketDemand;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
 import com.devscafe.citymustgrow.core.app.SimulationService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.app.VillageFounder;
+import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
@@ -48,9 +60,11 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 
 /** The villages of one dimension and the use cases that act on them. */
 public final class DimensionRuntime {
@@ -71,6 +85,10 @@ public final class DimensionRuntime {
     private final NetworkRuntime network;
     private final LevelMerchants merchants;
     private final LevelCare care;
+    /** Colonization decisions: only the overworld looks for colony sites (R2.26). */
+    private final ColonyService colony;
+    private final ColonyMaterializer colonies;
+    private final LevelCrafting crafting;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** Players showing build zones, and what they were last sent. */
@@ -79,7 +97,8 @@ public final class DimensionRuntime {
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
-                             LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants) {
+                             LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants,
+                             ColonyService colony, ColonyMaterializer colonies, LevelCrafting crafting) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -96,9 +115,14 @@ public final class DimensionRuntime {
         this.network = network;
         this.merchants = merchants;
         this.care = new LevelCare(level, villages, defense::calm);
+        this.colony = colony;
+        this.colonies = colonies;
+        this.crafting = crafting;
     }
 
-    static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer, Personas personas,
+    static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
+                                   java.util.function.IntSupplier serverWorks,
+                                   VillageNamer namer, Personas personas,
                                    StorehouseTakes takes) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         GameClock clock = level::getGameTime;
@@ -118,19 +142,42 @@ public final class DimensionRuntime {
             constructions(villages, content).finish(village);
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
+        var cartographers = new LevelCartographers(level);
         var growth = new LevelGrowth(level, villages, blueprints, content::content,
-                new LotPlanner(LotPlanner.Settings.defaults()));
+                new LotPlanner(LotPlanner.Settings.defaults()))
+                .planningBy(village -> config.get().cartographerRequired() ? cartographers.levelOf(village)
+                        : VillageGrowth.ANY_LEVEL.applyAsInt(village));
         var groups = new LevelItemGroups();
         var network = NetworkRuntime.create(level, villages, content, storehouses::keep,
                 (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),
                 personas);
         var defense = new LevelDefense(level, villages, content::content, personas, network);
+        growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
+        var dimensionName = level.dimension().identifier().toString();
+        var colony = level.dimension() == Level.OVERWORLD
+                ? new ColonyService(villages, network.store(), clock, () -> config.get().colonization(),
+                        () -> content.content().economy(), new LevelSiteProbe(level), cartographers::levelOf,
+                        village -> config.get().switches().enabled(Switches.System.NETWORK, dimensionName, village.id()),
+                        seed, () -> content.content().network(), namer)
+                : null;
+        var materializer = level.dimension() == Level.OVERWORLD
+                ? new ColonyMaterializer(villages, network.store(), clock, () -> config.get().colonization(),
+                        new LevelSiteGround(level))
+                : null;
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
-                new SimulationService(villages, clock, content::simulator, storehouses::keep),
-                new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding()),
+                new SimulationService(villages, clock, content::simulator, storehouses::keep)
+                        .skipping(village -> config.get().switches().enabled(Switches.System.ECONOMY,
+                                level.dimension().identifier().toString(), village.id()))
+                        .dissolving(() -> config.get().lifecycle()),
+                new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding())
+                        .withRules(() -> config.get().detection())
+                        .mergingWithin(() -> config.get().mergeWithinBlocks()),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
-                storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas));
+                storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
+                colony, materializer,
+                new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
+                        (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)));
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
@@ -189,6 +236,40 @@ public final class DimensionRuntime {
     public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId blueprintId) {
         return blueprints.find(blueprintId)
                 .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
+    }
+
+    /** Works going in this dimension's villages now. */
+    int worksUnderway() {
+        return (int) villages.all().stream().filter(village -> village.construction().isPresent()).count();
+    }
+
+    /** How long a work may go without a single block before the village gives up on it: two days. */
+    static final long STALLED_WORK_TICKS = 2 * GameTime.TICKS_PER_DAY;
+
+    private final ConstructionWatch constructionWatch = new ConstructionWatch(STALLED_WORK_TICKS);
+
+    /**
+     * Scheduler job (R2.5): a work no builder has touched for {@link #STALLED_WORK_TICKS} (dead or
+     * missing builders, an unreachable lot) is abandoned: the lot is freed and the unbuilt share
+     * of the materials refunded, so the village can plan afresh.
+     */
+    void abandonStalledWorks() {
+        long now = level.getGameTime();
+        for (var village : villages.all()) {
+            if (!constructionWatch.abandoned(village, now)) {
+                continue;
+            }
+            var refund = village.construction()
+                    .flatMap(construction -> blueprints.find(construction.blueprint()))
+                    .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
+                    .orElse(Map.of());
+            if (village.construction().isPresent()) {
+                village.finishConstruction();
+                villages.save(village);
+            }
+            constructionWatch.forget(village);
+            CityMustGrow.LOG.info("{} abandoned a stalled work; refunded {}", village.name(), refund);
+        }
     }
 
     /** What a blueprint costs in raw village resources, or empty if there is no such template. */
@@ -293,6 +374,27 @@ public final class DimensionRuntime {
                 .ifPresent(village -> VillageNews.storehouse(level, village)));
     }
 
+    /** Candidates a colony search judges per scheduler turn: each one reads the generator for dozens of columns. */
+    static final int COLONY_CANDIDATES_PER_STEP = 2;
+
+    /** Scheduler job (R2.24-R2.26): roots, contact, and the searches for colony sites. */
+    void colonize() {
+        if (colony != null) {
+            colony.step(COLONY_CANDIDATES_PER_STEP);
+            colonies.step();
+        }
+    }
+
+    /** Scheduler job (R1.33, R1.34): what crafting needs to know of each village's craftsmen and needs. */
+    void observeCrafting() {
+        villages.all().forEach(crafting::observe);
+    }
+
+    /** Decisions of colonization in this dimension; null where it never runs (everything but the overworld). */
+    public ColonyService colony() {
+        return colony;
+    }
+
     void advanceNextVillage() {
         simulation.advanceNext();
     }
@@ -300,6 +402,24 @@ public final class DimensionRuntime {
     /** Scheduler job: look for new villages around the players of this dimension. */
     void detectAroundPlayers() {
         detectAround(level.players().stream().map(ServerPlayer::blockPosition).toList());
+    }
+
+    /**
+     * R0.4: for every bell near {@code origin}, why it is (or is not) a village: one line each, with
+     * the beds and free villagers counted and the reasons it fails, if any.
+     */
+    public List<String> explainSettlements(BlockPos origin) {
+        var found = SettlementScanner.scan(level, List.of(origin));
+        if (found.isEmpty()) {
+            return List.of("no bell within " + SettlementScanner.SCAN_RADIUS + " blocks: a village needs a bell");
+        }
+        return found.stream().map(settlement -> {
+            var why = detector.whyNot(settlement);
+            return "bell at " + settlement.meetingPoint().x() + " " + settlement.meetingPoint().y() + " "
+                    + settlement.meetingPoint().z() + ": " + settlement.homes() + " beds, "
+                    + settlement.freeResidents() + "/" + settlement.residents() + " villagers free: "
+                    + (why.isEmpty() ? "a village (or about to become one)" : String.join("; ", why));
+        }).toList();
     }
 
     public List<Village> detectAround(Collection<BlockPos> origins) {

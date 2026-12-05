@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.persistence;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.colony.ColonyBook;
 import com.devscafe.citymustgrow.core.network.Caravan;
 import com.devscafe.citymustgrow.core.network.Link;
 import com.devscafe.citymustgrow.core.network.NetworkSnapshot;
@@ -9,6 +10,7 @@ import com.devscafe.citymustgrow.core.network.NetworkStore;
 import com.devscafe.citymustgrow.core.network.Road;
 import com.devscafe.citymustgrow.core.network.RoadPoint;
 import com.devscafe.citymustgrow.core.network.VillageNetwork;
+import com.devscafe.citymustgrow.core.network.WindfallLog;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -35,8 +37,10 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
      * 1: initial (network clock, affinities, caravans on the road, planned roads).
      * 2: relations remember the day of their last caravan ({@code last_contact}), roads whether
      *    they were planned blind ({@code blind}); both optional, so format 1 files load as is.
+     * 3: the lineages and colonization processes ({@code colonies}); optional, so older files load as is.
+     * 4: the caravan windfall memory ({@code windfalls}); optional too.
      */
-    public static final int FORMAT = 2;
+    public static final int FORMAT = 4;
 
     private record Relation(VillageId first, VillageId second, int affinity, Optional<Long> lastContact) {
     }
@@ -75,7 +79,11 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
             Codec.LONG.fieldOf("next_day").forGetter(data -> data.network.nextDay()),
             LenientCodecs.skipping(RELATION, "relation").fieldOf("relations").forGetter(NetworkSavedData::relations),
             LenientCodecs.skipping(CARAVAN, "caravan").fieldOf("caravans").forGetter(data -> data.network.caravans()),
-            LenientCodecs.skipping(ROAD, "planned road").fieldOf("roads").forGetter(NetworkSavedData::roads)
+            LenientCodecs.skipping(ROAD, "planned road").fieldOf("roads").forGetter(NetworkSavedData::roads),
+            ColonyCodecs.STATE.optionalFieldOf("colonies", ColonyBook.State.EMPTY)
+                    .forGetter(data -> data.network.colonies().state()),
+            WindfallCodecs.STATE.optionalFieldOf("windfalls", WindfallLog.State.EMPTY)
+                    .forGetter(data -> data.network.windfalls().state())
     ).apply(instance, NetworkSavedData::decode));
 
     public static final SavedDataType<NetworkSavedData> TYPE = new SavedDataType<>(
@@ -107,7 +115,8 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
     }
 
     private static NetworkSavedData decode(int format, long nextDay, List<Relation> relations, List<Caravan> caravans,
-                                           List<PlannedRoad> roads) {
+                                           List<PlannedRoad> roads, ColonyBook.State colonies,
+                                           WindfallLog.State windfalls) {
         var affinity = new TreeMap<Link, Integer>();
         var lastContact = new TreeMap<Link, Long>();
         relations.forEach(relation -> {
@@ -123,7 +132,7 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
                 .mapToObj(i -> new RoadPoint(road.points().get(2 * i), road.points().get(2 * i + 1)))
                 .toList())));
         return new NetworkSavedData(VillageNetwork.restore(
-                new NetworkSnapshot(nextDay, affinity, caravans, planned, lastContact, blind)));
+                new NetworkSnapshot(nextDay, affinity, caravans, planned, lastContact, blind, colonies, windfalls)));
     }
 
     private List<Relation> relations() {

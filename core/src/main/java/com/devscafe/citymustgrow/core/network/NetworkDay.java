@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.network;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.ArrayList;
@@ -22,10 +23,17 @@ public final class NetworkDay {
 
     private final TradeNeeds needs;
     private final NetworkSettings settings;
+    private final Windfalls windfalls;
 
     public NetworkDay(TradeNeeds needs, NetworkSettings settings) {
+        this(needs, settings, Windfalls.NONE);
+    }
+
+    /** With caravan windfalls (R1.27): a trip that arrives may bring a lot of something rare, to either end. */
+    public NetworkDay(TradeNeeds needs, NetworkSettings settings, Windfalls windfalls) {
         this.needs = needs;
         this.settings = settings;
+        this.windfalls = windfalls;
     }
 
     /** Runs day {@code day}; returns the number of caravans that set off. */
@@ -115,7 +123,76 @@ public final class NetworkDay {
                         network.strengthen(link, settings.maxAffinity());
                     }
                     network.touch(link, caravan.arrivalDay());
+                    if (befriends) {
+                        windfalls(network, villages, caravan);
+                    }
                 }, () -> Optional.ofNullable(villages.get(caravan.from()))
                         .ifPresent(home -> caravan.goods().forEach(home.stockpile()::deposit)));
+    }
+
+    /**
+     * The trip may have won a lot on the way, in either direction (R1.27): one independent draw for
+     * the destination and one for the home village, the sender, whose lot "comes back" with the
+     * caravan. Rare but regular (R1.28), within the week's budgets and the stock ceiling (R1.29).
+     */
+    private void windfalls(VillageNetwork network, NavigableMap<VillageId, Village> villages, Caravan caravan) {
+        if (windfalls.entries().isEmpty()) {
+            return;
+        }
+        var link = Link.between(caravan.from(), caravan.to());
+        long day = caravan.arrivalDay();
+        var log = network.windfalls();
+        log.roll(day);
+        int bonus = routeBonus(network, villages, link);
+        for (boolean outbound : new boolean[] {true, false}) {
+            var receiver = villages.get(outbound ? caravan.to() : caravan.from());
+            if (receiver == null) {
+                continue;
+            }
+            var leg = new WindfallLog.Leg(link, outbound);
+            long since = day - log.since(leg, day);
+            var random = SimRandom.seeded(link.first().value().getMostSignificantBits() * 31
+                            + link.second().value().getLeastSignificantBits())
+                    .fork(day).fork(outbound ? 1 : 0);
+            if (random.nextDouble() >= windfalls.chance(since, bonus)
+                    || log.villageCount(receiver.id()) >= windfalls.villagePerWeek()
+                    || log.networkCount() >= windfalls.networkBudget(villages.size())) {
+                continue;
+            }
+            var prize = pick(random);
+            long amount = Math.min(prize.min() + random.nextInt(prize.max() - prize.min() + 1),
+                    windfalls.stockCap() - receiver.stockpile().amount(prize.good()));
+            if (amount > 0) {
+                receiver.stockpile().deposit(prize.good(), amount);
+                receiver.life().chronicle().record(day, WINDFALL, amount);
+                log.won(leg, day, receiver.id());
+            }
+        }
+    }
+
+    public static final String WINDFALL = "caravan_windfall";
+
+    /** Percent added to the chance by the road, the affinity and the distance of the route. */
+    private int routeBonus(VillageNetwork network, NavigableMap<VillageId, Village> villages, Link link) {
+        int bonus = network.road(link).isPresent() ? windfalls.roadBonusPercent() : 0;
+        bonus += network.affinity(link) / 10 * windfalls.affinityBonusPercent();
+        var first = villages.get(link.first());
+        var second = villages.get(link.second());
+        if (first != null && second != null) {
+            double distance = Math.sqrt(first.site().center().horizontalDistanceSquared(second.site().center()));
+            bonus += (int) (distance / 100) * windfalls.distanceBonusPercentPer100();
+        }
+        return bonus;
+    }
+
+    private Windfalls.Entry pick(SimRandom random) {
+        int roll = random.nextInt(windfalls.totalWeight());
+        for (var entry : windfalls.entries()) {
+            roll -= entry.weight();
+            if (roll < 0) {
+                return entry;
+            }
+        }
+        return windfalls.entries().get(windfalls.entries().size() - 1);
     }
 }

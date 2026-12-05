@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.network;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.colony.ColonyBook;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +33,10 @@ public final class VillageNetwork {
     private final TreeMap<Link, Long> lastContact = new TreeMap<>();
     /** Roads planned across land nobody had loaded yet: re-planned once it is known. */
     private final TreeSet<Link> blindRoads = new TreeSet<>();
+    /** Lineages and colonization processes (R2.17): kept with the network, in its file. */
+    private ColonyBook colonies = new ColonyBook();
+    /** Windfalls of caravans: pity timers and the week's budget (R1.28, R1.29). */
+    private WindfallLog windfalls = new WindfallLog();
     private long nextDay = NOT_STARTED;
 
     public static VillageNetwork restore(NetworkSnapshot snapshot) {
@@ -42,7 +47,18 @@ public final class VillageNetwork {
         network.roads.putAll(snapshot.roads());
         network.lastContact.putAll(snapshot.lastContact());
         network.blindRoads.addAll(snapshot.blindRoads());
+        network.colonies = ColonyBook.restore(snapshot.colonies());
+        network.windfalls = WindfallLog.restore(snapshot.windfalls());
         return network;
+    }
+
+    /** Who descends from whom, and who is looking for a site. */
+    public ColonyBook colonies() {
+        return colonies;
+    }
+
+    public WindfallLog windfalls() {
+        return windfalls;
     }
 
     public boolean started() {
@@ -162,6 +178,8 @@ public final class VillageNetwork {
         roads.keySet().removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
         lastContact.keySet().removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
         blindRoads.removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
+        colonies.state().lineages().keySet().stream().filter(village -> !alive.contains(village))
+                .forEach(colonies::forget);
     }
 
     /** Erases a village from the network: its relations, roads and every caravan to or from it. */
@@ -171,9 +189,11 @@ public final class VillageNetwork {
         caravans.removeIf(caravan -> caravan.involves(village));
         lastContact.keySet().removeIf(link -> link.involves(village));
         blindRoads.removeIf(link -> link.involves(village));
+        colonies.forget(village);
+        windfalls.forget(village);
     }
 
     public NetworkSnapshot snapshot() {
-        return new NetworkSnapshot(nextDay, affinity, caravans, roads, lastContact, blindRoads);
+        return new NetworkSnapshot(nextDay, affinity, caravans, roads, lastContact, blindRoads, colonies.state(), windfalls.state());
     }
 }

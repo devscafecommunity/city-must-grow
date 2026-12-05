@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
+import com.devscafe.citymustgrow.core.network.Windfalls;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Expression;
@@ -54,11 +55,12 @@ public final class ContentCodecs {
      * {@code "shelter": true} for the ones villagers hide in once built.
      */
     public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                               List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking) {
+                               List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
+                               int requiresCartographerLevel) {
 
         public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
                             List<ResourceId> fallback, boolean shelter) {
-            this(priority, when, templates, fallback, shelter, Optional.empty(), false);
+            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0);
         }
     }
 
@@ -127,7 +129,9 @@ public final class ContentCodecs {
             VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback),
             Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter),
             EXPRESSION.optionalFieldOf("urgency").forGetter(BuildingSpec::urgency),
-            Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking)
+            Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking),
+            Codec.intRange(0, 5).optionalFieldOf("requires_cartographer_level", 0)
+                    .forGetter(BuildingSpec::requiresCartographerLevel)
     ).apply(instance, BuildingSpec::new));
 
     /**
@@ -188,6 +192,70 @@ public final class ContentCodecs {
                             ? DataResult.success(amount) : DataResult.error(() -> "negative stock: " + amount)))
                     .fieldOf("stock").forGetter(FoundingSpec::stock)
     ).apply(instance, FoundingSpec::new));
+
+    /** One production chain's file (R1.32); the file's name is the chain's id. */
+    public record ChainSpec(ResourceId job, int minLevel, Map<ResourceId, Long> inputs, Map<ResourceId, Long> outputs,
+                            int maturityDays, int batchesPerWorker) {
+    }
+
+    private static final Codec<Map<ResourceId, Long>> POSITIVE_GOODS = Codec.unboundedMap(VillageCodecs.RESOURCE_ID,
+            ExtraCodecs.POSITIVE_LONG);
+
+    public static final Codec<ChainSpec> CHAIN = RecordCodecBuilder.create(instance -> instance.group(
+            VillageCodecs.RESOURCE_ID.fieldOf("job").forGetter(ChainSpec::job),
+            Codec.intRange(1, 5).optionalFieldOf("min_level", 1).forGetter(ChainSpec::minLevel),
+            POSITIVE_GOODS.fieldOf("inputs").forGetter(ChainSpec::inputs),
+            POSITIVE_GOODS.fieldOf("outputs").forGetter(ChainSpec::outputs),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("maturity_days", 2).forGetter(ChainSpec::maturityDays),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("batches_per_worker", 1).forGetter(ChainSpec::batchesPerWorker)
+    ).apply(instance, ChainSpec::new));
+
+    /** Turns the constructor checks of a record (an {@code IllegalArgumentException}) into a data error. */
+    private static <T> Codec<T> guarded(Codec<T> codec) {
+        return new Codec<>() {
+            @Override
+            public <O> DataResult<com.mojang.datafixers.util.Pair<T, O>> decode(com.mojang.serialization.DynamicOps<O> ops, O input) {
+                try {
+                    return codec.decode(ops, input);
+                } catch (IllegalArgumentException bad) {
+                    return DataResult.error(bad::getMessage);
+                }
+            }
+
+            @Override
+            public <O> DataResult<O> encode(T input, com.mojang.serialization.DynamicOps<O> ops, O prefix) {
+                return codec.encode(input, ops, prefix);
+            }
+        };
+    }
+
+    private static final Codec<Windfalls.Entry> WINDFALL_ENTRY = guarded(RecordCodecBuilder.<Windfalls.Entry>create(instance -> instance.group(
+            VillageCodecs.RESOURCE_ID.fieldOf("item").forGetter(Windfalls.Entry::good),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("weight", 1).forGetter(Windfalls.Entry::weight),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("min", 1).forGetter(Windfalls.Entry::min),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("max", 1).forGetter(Windfalls.Entry::max)
+    ).apply(instance, Windfalls.Entry::new)));
+
+    /** Caravan windfalls (R1.27-R1.29), every number optional with the shipped default. */
+    public static final Codec<Windfalls> WINDFALLS = guarded(RecordCodecBuilder.<Windfalls>create(instance -> {
+        var d = Windfalls.NONE;
+        return instance.group(
+                WINDFALL_ENTRY.listOf().optionalFieldOf("entries", List.of()).forGetter(Windfalls::entries),
+                Codec.intRange(0, 1000).optionalFieldOf("base_chance_permille", d.baseChancePermille())
+                        .forGetter(Windfalls::baseChancePermille),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("cooldown_days", d.cooldownDays()).forGetter(Windfalls::cooldownDays),
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("guarantee_days", d.guaranteeDays()).forGetter(Windfalls::guaranteeDays),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("road_bonus_percent", d.roadBonusPercent())
+                        .forGetter(Windfalls::roadBonusPercent),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("affinity_bonus_percent", d.affinityBonusPercent())
+                        .forGetter(Windfalls::affinityBonusPercent),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("distance_bonus_percent_per_100", d.distanceBonusPercentPer100())
+                        .forGetter(Windfalls::distanceBonusPercentPer100),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("network_per_week", d.networkPerWeek()).forGetter(Windfalls::networkPerWeek),
+                ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("village_per_week", d.villagePerWeek()).forGetter(Windfalls::villagePerWeek),
+                ExtraCodecs.NON_NEGATIVE_LONG.optionalFieldOf("stock_cap", d.stockCap()).forGetter(Windfalls::stockCap)
+        ).apply(instance, Windfalls::new);
+    }));
 
     public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("sight_radius", 16).forGetter(DefenseSpec::sightRadius),

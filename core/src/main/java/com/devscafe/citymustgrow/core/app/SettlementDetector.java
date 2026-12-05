@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -38,11 +39,14 @@ public final class SettlementDetector {
     private static final long MIN_SPACING_SQUARED = (long) MIN_SPACING * MIN_SPACING;
 
     private final VillageRepository repository;
+    private final GameClock clock;
     private final VillageFounder founder;
     private final VillageNamer namer;
     private final long worldSeed;
     private final long dimensionSalt;
     private final Supplier<Map<ResourceId, Long>> founding;
+    private Supplier<DetectionRules> rules = () -> DetectionRules.DEFAULT;
+    private java.util.function.IntSupplier mergeWithin = () -> VillageMerger.DEFAULT_DISTANCE;
 
     public SettlementDetector(VillageRepository repository, GameClock clock, VillageNamer namer,
                               long worldSeed, long dimensionSalt) {
@@ -57,14 +61,45 @@ public final class SettlementDetector {
                               long worldSeed, long dimensionSalt, Supplier<Map<ResourceId, Long>> founding) {
         this.founding = founding;
         this.repository = repository;
+        this.clock = clock;
         this.founder = new VillageFounder(repository, clock, worldSeed);
         this.namer = namer;
         this.worldSeed = worldSeed;
         this.dimensionSalt = dimensionSalt;
     }
 
+    /** Villages whose centers are closer than this many blocks (0: never) are merged on every scan. */
+    public SettlementDetector mergingWithin(java.util.function.IntSupplier blocks) {
+        this.mergeWithin = blocks;
+        return this;
+    }
+
+    /** The minimums a settlement must meet (configurable); the default asks for {@link #MIN_HOMES} beds. */
+    public SettlementDetector withRules(Supplier<DetectionRules> rules) {
+        this.rules = rules;
+        return this;
+    }
+
+    /**
+     * Why a settlement is not (or would not become) a village: missing beds or free villagers, or
+     * another village's center too near. Empty when it passes, or when it is already a village.
+     */
+    public List<String> whyNot(Settlement settlement) {
+        var existing = repository.all();
+        if (existing.stream().anyMatch(village -> village.site().center().equals(settlement.meetingPoint()))) {
+            return List.of();
+        }
+        var reasons = new ArrayList<>(rules.get().shortfalls(settlement));
+        existing.stream()
+                .filter(village -> village.site().center().horizontalDistanceSquared(settlement.meetingPoint()) < MIN_SPACING_SQUARED)
+                .map(village -> "too close to " + village.name() + " (less than " + MIN_SPACING + " blocks)")
+                .forEach(reasons::add);
+        return reasons;
+    }
+
     /** Founds every new village among {@code candidates}; returns the villages created. */
     public List<Village> detect(List<Settlement> candidates) {
+        new VillageMerger(repository, mergeWithin.getAsInt()).mergeNeighbours(clock.gameTime() / VillageSimulator.TICKS_PER_DAY);
         var existing = repository.all();
         refreshHomes(existing, candidates);
         var centers = new ArrayList<Position>(existing.stream().map(village -> village.site().center()).toList());
@@ -72,7 +107,7 @@ public final class SettlementDetector {
         var founded = new ArrayList<Village>();
 
         var eligible = candidates.stream()
-                .filter(candidate -> candidate.homes() >= MIN_HOMES)
+                .filter(candidate -> rules.get().shortfalls(candidate).isEmpty())
                 .sorted(Comparator.comparing(Settlement::meetingPoint))
                 .toList();
         for (var candidate : eligible) {

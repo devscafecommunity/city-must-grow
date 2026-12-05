@@ -179,6 +179,11 @@ public final class LevelDefense {
     }
 
     /** Whether the village is at peace: no alarm and no threat seen on its last watch. */
+    /** Whether the village is calm enough to start a work (no alarm, no threat known). */
+    public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village) {
+        return calm(village.id());
+    }
+
     public boolean calm(VillageId village) {
         return report(village).map(last -> !last.alarm() && last.threats().isEmpty()).orElse(true);
     }
@@ -191,6 +196,11 @@ public final class LevelDefense {
     public List<UUID> borrowedBy(VillageId village) {
         return loans.entrySet().stream().filter(loan -> loan.getValue().equals(village)).map(Map.Entry::getKey)
                 .sorted().toList();
+    }
+
+    /** Why a guard of the village does what it does (last step): its order and what it was held against. */
+    public Optional<String> why(VillageId village, UUID guard) {
+        return Optional.ofNullable(defenses.get(village)).flatMap(defense -> defense.why(guard));
     }
 
     public List<UUID> hiredGuards(VillageId village) {

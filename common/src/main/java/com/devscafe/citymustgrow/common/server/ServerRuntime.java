@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.common.CityMustGrow;
+import com.devscafe.citymustgrow.common.config.ServerConfig;
+import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.care.LevelCare;
@@ -18,7 +20,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -35,6 +39,12 @@ public final class ServerRuntime {
     private static final long STATUS_PERIOD_TICKS = 20;
     /** Merchants at their stalls are checked every 10 s. */
     private static final long MERCHANT_CHECK_TICKS = 200;
+    /** Colony searches advance every five seconds (a few candidates at a time). */
+    private static final int COLONY_PERIOD_TICKS = 100;
+    /** Craftsmen's levels and the villages' own needs are looked at every ten seconds. */
+    private static final int CRAFTING_PERIOD_TICKS = 200;
+    /** How often works are checked for having stalled (every minute). */
+    private static final long WORK_CHECK_TICKS = 1_200;
     private final TickScheduler scheduler;
     private final long budgetNanos;
     private TickReport lastTick = new TickReport(0, 0, 0);
@@ -49,24 +59,48 @@ public final class ServerRuntime {
     }
 
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content,
-                                      Personas personas, Function<ServerLevel, StorehouseTakes> takes) {
+                                      Supplier<ServerConfig> config, Personas personas,
+                                      Function<ServerLevel, StorehouseTakes> takes) {
         var namer = VillageNamer.defaults();
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos(), ServerRuntime::jobFailed);
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
         server.getAllLevels().forEach(level -> {
-            var dimension = DimensionRuntime.create(level, content, namer, personas, takes.apply(level));
+            var dimension = DimensionRuntime.create(level, content, config,
+                    () -> dimensions.values().stream().mapToInt(DimensionRuntime::worksUnderway).sum(), namer, personas, takes.apply(level));
             dimensions.put(level.dimension(), dimension);
-            scheduler.add(dimension::advanceNextVillage);
-            scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, dimension::detectAroundPlayers));
-            scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime, dimension.physicalWork()::step));
+            var name = level.dimension().identifier().toString();
+            BiFunction<Switches.System, Runnable, Runnable> gated = (system, job) -> () -> {
+                if (config.get().switches().enabled(system, name)) {
+                    job.run();
+                }
+            };
+            scheduler.add(dimension::advanceNextVillage); // the economy; its villages are switched one by one
+            scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, () -> {
+                if (config.get().switches().dimensionEnabled(name)) {
+                    dimension.detectAroundPlayers();
+                }
+            }));
+            scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, dimension.physicalWork()::step)));
             scheduler.add(Every.ticks(settings.storehouseSyncTicks(), level::getGameTime, dimension::keepStorehouses));
-            scheduler.add(Every.ticks(MERCHANT_CHECK_TICKS, level::getGameTime, dimension::keepMerchants));
+            scheduler.add(Every.ticks(WORK_CHECK_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, dimension::abandonStalledWorks)));
+            scheduler.add(Every.ticks(MERCHANT_CHECK_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.TRADE, dimension::keepMerchants)));
             scheduler.add(Every.ticks(STATUS_PERIOD_TICKS, level::getGameTime, dimension::broadcastStatus));
-            scheduler.add(Every.ticks(LevelGrowth.CHECK_PERIOD_TICKS, level::getGameTime, dimension.growth()::check));
-            scheduler.add(Every.ticks(LevelGrowth.PLOT_PERIOD_TICKS, level::getGameTime, dimension.growth()::setAsideTownHalls));
-            scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime, dimension.defense()::step));
-            scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime, dimension.care()::step));
-            scheduler.add(dimension.network()::step);
+            scheduler.add(Every.ticks(LevelGrowth.CHECK_PERIOD_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, dimension.growth()::check)));
+            scheduler.add(Every.ticks(LevelGrowth.PLOT_PERIOD_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, dimension.growth()::setAsideTownHalls)));
+            scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.DEFENSE, dimension.defense()::step)));
+            scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.DEFENSE, dimension.care()::step)));
+            scheduler.add(gated.apply(Switches.System.NETWORK, dimension.network()::step));
+            scheduler.add(Every.ticks(CRAFTING_PERIOD_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.ECONOMY, dimension::observeCrafting)));
+            scheduler.add(Every.ticks(COLONY_PERIOD_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.NETWORK, dimension::colonize)));
         });
         return new ServerRuntime(dimensions, scheduler, settings.tickBudgetNanos());
     }

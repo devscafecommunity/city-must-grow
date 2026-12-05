@@ -114,7 +114,11 @@ class ConstructionServiceTest {
         var plot = new Lot(Plots.of(hall), new Position(10, 64, 10), 5, 5);
         village.plan().add(plot);
 
-        assertThat(service.start(village, hall, SHED, LAKE)).isEqualTo(Outcome.STARTED);
+        Terrain onlyThePlot = (x, z) -> x >= 10 && x < 15 && z >= 10 && z < 15
+                ? new Terrain.Column(63, Terrain.Surface.BUILDABLE)
+                : new Terrain.Column(62, Terrain.Surface.WATER);
+
+        assertThat(service.start(village, hall, SHED, onlyThePlot)).isEqualTo(Outcome.STARTED);
 
         assertThat(village.plan().lots()).singleElement().satisfies(lot -> {
             assertThat(lot.building()).isEqualTo(hall);
@@ -142,5 +146,79 @@ class ConstructionServiceTest {
         village.relocate(new Position(7, 65, -3));
 
         assertThat(village.site()).isEqualTo(VillageSite.at(new Position(7, 65, -3), Landscape.PLAINS));
+    }
+
+    private static final Blueprint BARN = new Blueprint(ResourceId.parse("citymustgrow:barn"), 4, 1, 2,
+            java.util.stream.IntStream.range(0, 8).mapToObj(i -> new Placement(i % 4, 0, i / 4, 0, Placement.Kind.SOLID)).toList(),
+            Map.of(0, PLANKS), Facing.WEST);
+
+    @Test
+    void an_abandoned_work_frees_its_lot_and_refunds_what_was_not_built_in() {
+        village.stockpile().deposit(OAK_LOG, 4);
+        service.start(village, BARN, FLAT); // 8 planks = 2 logs
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(2);
+        for (int i = 0; i < 4; i++) {
+            village.construction().orElseThrow().advance();
+        }
+
+        var refund = service.abandon(village, BARN);
+
+        assertThat(refund).containsExactly(Map.entry(OAK_LOG, 1L));
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(3);
+        assertThat(village.construction()).isEmpty();
+        assertThat(village.plan().lots()).isEmpty();
+    }
+
+    @Test
+    void abandoning_without_a_work_does_nothing() {
+        assertThat(service.abandon(village, BARN)).isEmpty();
+    }
+
+    @Test
+    void a_work_that_has_not_moved_is_abandoned_after_the_stalled_time() {
+        village.stockpile().deposit(OAK_LOG, 4);
+        service.start(village, BARN, FLAT);
+        var watch = new ConstructionWatch(1_000);
+
+        assertThat(watch.abandoned(village, 0)).isFalse();
+        assertThat(watch.abandoned(village, 999)).isFalse();
+        village.construction().orElseThrow().advance();
+        assertThat(watch.abandoned(village, 1_500)).isFalse(); // it moved: the clock restarts
+        assertThat(watch.abandoned(village, 2_499)).isFalse();
+        assertThat(watch.abandoned(village, 2_500)).isTrue();
+    }
+
+    @Test
+    void no_work_is_never_abandoned() {
+        assertThat(new ConstructionWatch(10).abandoned(village, 1_000_000)).isFalse();
+    }
+
+    @Test
+    void a_plot_the_world_has_spoiled_is_given_up_and_the_building_is_planned_afresh() {
+        var hall = ResourceId.parse("citymustgrow:town_hall");
+        village.stockpile().deposit(OAK_LOG, 3);
+        var plot = new Lot(Plots.of(hall), new Position(10, 64, 10), 3, 3);
+        village.plan().add(plot);
+        Terrain built = (x, z) -> x >= 10 && x < 13 && z >= 10 && z < 13
+                ? new Terrain.Column(63, Terrain.Surface.BLOCKED) // someone built on the plot
+                : new Terrain.Column(63, Terrain.Surface.BUILDABLE);
+
+        var outcome = service.start(village, hall, SHED, built);
+
+        assertThat(outcome).isEqualTo(Outcome.STARTED);
+        assertThat(village.plan().lots()).doesNotContain(plot);
+        var origin = village.construction().orElseThrow().lot().origin();
+        assertThat(origin.x() >= 8 && origin.x() <= 12 && origin.z() >= 8 && origin.z() <= 12).isFalse();
+    }
+
+    @Test
+    void a_lot_only_fits_over_natural_flat_ground() {
+        var planner = new LotPlanner(LotPlanner.Settings.defaults());
+        var lot = new Lot(ResourceId.parse("citymustgrow:house"), new Position(0, 64, 0), 3, 3);
+        Terrain bumpy = (x, z) -> new Terrain.Column(x == 1 ? 70 : 63, Terrain.Surface.BUILDABLE);
+
+        assertThat(planner.stillFits(lot, FLAT)).isTrue();
+        assertThat(planner.stillFits(lot, LAKE)).isFalse();
+        assertThat(planner.stillFits(lot, bumpy)).isFalse();
     }
 }

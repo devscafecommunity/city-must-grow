@@ -124,4 +124,40 @@ class RuleSystemTest {
 
         assertThat(village.policies().jobWeightFactor(FARMER, 0)).isGreaterThan(1.0);
     }
+
+    @Test
+    void a_rule_cannot_undo_an_active_modifier_of_another_in_the_opposite_direction() {
+        var village = village();
+        var cut = new Rule(ResourceId.parse("test:b_cut"), RuleParser.condition("population > 0"),
+                List.of(new AdjustJobWeight(FARMER, 0.5, 3)), 0, 0);
+        village.policies().setJobModifier(FARMER, 2.0, 3);
+
+        system(cut).simulateDay(village, day(1));
+
+        assertThat(village.policies().jobWeightFactor(FARMER, 1)).isEqualTo(2.0);
+        system(cut).simulateDay(village, day(3));
+        assertThat(village.policies().jobWeightFactor(FARMER, 3)).isEqualTo(0.5);
+    }
+
+    @Test
+    void two_opposed_rules_flip_a_job_at_most_once_per_modifier_duration() {
+        var village = village();
+        var boost = new Rule(ResourceId.parse("test:a_boost"), RuleParser.condition("population > 0"),
+                List.of(new AdjustJobWeight(FARMER, 2.0, 3)), 0, 0);
+        var cut = new Rule(ResourceId.parse("test:b_cut"), RuleParser.condition("population > 0"),
+                List.of(new AdjustJobWeight(FARMER, 0.5, 3)), 0, 0);
+        var rules = system(boost, cut);
+        int flips = 0;
+        double last = 1.0;
+        for (long day = 0; day < 30; day++) {
+            rules.simulateDay(village, day(day));
+            double now = village.policies().jobWeightFactor(FARMER, day);
+            if ((now - 1) * (last - 1) < 0) {
+                flips++;
+            }
+            last = now;
+        }
+
+        assertThat(flips).isLessThanOrEqualTo(30 / 3);
+    }
 }

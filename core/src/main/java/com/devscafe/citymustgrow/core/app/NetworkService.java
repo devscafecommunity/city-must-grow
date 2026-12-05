@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.network.Caravan;
 import com.devscafe.citymustgrow.core.network.NetworkDay;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.network.NetworkStore;
+import com.devscafe.citymustgrow.core.network.Windfalls;
 import com.devscafe.citymustgrow.core.network.TradeNeeds;
 import com.devscafe.citymustgrow.core.network.VillageNetwork;
 import com.devscafe.citymustgrow.core.port.GameClock;
@@ -43,6 +44,7 @@ public final class NetworkService {
     private final Supplier<NetworkSettings> settings;
     private final Consumer<Village> syncFromWorld;
     private final BiFunction<Village, ResourceId, Long> works;
+    private Supplier<Windfalls> windfalls = () -> Windfalls.NONE;
 
     /**
      * @param economy       asked on every advance so reloaded data packs (foods, jobs) take effect
@@ -70,6 +72,12 @@ public final class NetworkService {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.syncFromWorld = Objects.requireNonNull(syncFromWorld, "syncFromWorld");
         this.works = Objects.requireNonNull(works, "works");
+    }
+
+    /** Caravans may bring windfalls from these tables (asked on every use, so a reloaded data pack takes effect). */
+    public NetworkService withWindfalls(Supplier<Windfalls> tables) {
+        this.windfalls = Objects.requireNonNull(tables, "tables");
+        return this;
     }
 
     /**
@@ -159,7 +167,7 @@ public final class NetworkService {
 
     private NetworkDay day() {
         var current = settings.get();
-        return new NetworkDay(TradeNeeds.of(economy.get(), current, works), current);
+        return new NetworkDay(TradeNeeds.of(economy.get(), current, works), current, windfalls.get());
     }
 
     private static NavigableMap<VillageId, Village> villages(List<Village> villages) {

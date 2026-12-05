@@ -1,0 +1,204 @@
+package com.devscafe.citymustgrow.common.config;
+
+import com.devscafe.citymustgrow.core.app.DetectionRules;
+import com.devscafe.citymustgrow.core.app.Switches;
+import com.devscafe.citymustgrow.core.app.VillageMerger;
+import com.devscafe.citymustgrow.core.colony.ColonySettings;
+import com.devscafe.citymustgrow.core.colony.Composition;
+import com.devscafe.citymustgrow.core.village.Lifecycle;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, and the colonization limits. Read
+ * leniently: a bad value is reported and its default kept, never a crash.
+ */
+public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                           Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                           boolean cartographerRequired) {
+
+    /** Without the cartographer rule (the legacy mode, R2.21). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, true);
+    }
+
+    public static final int FORMAT = 1;
+    /** Only the overworld by default (R2.16): the nether and the end are off until a server turns them on. */
+    public static final Switches OVERWORLD_ONLY = new Switches(Set.of(), Set.of("minecraft:the_nether", "minecraft:the_end"), Set.of());
+    /** Works going at once across the server, at most. */
+    public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
+    public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
+            DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
+            ColonySettings.DEFAULT, true);
+
+    /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
+    public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
+        var offSystems = EnumSet.noneOf(Switches.System.class);
+        var systems = object(json, "systems");
+        if (systems != null) {
+            systems.entrySet().forEach(entry -> {
+                try {
+                    var system = Switches.System.valueOf(entry.getKey().toUpperCase(Locale.ROOT));
+                    if (!flag(entry.getValue(), true)) {
+                        offSystems.add(system);
+                    }
+                } catch (IllegalArgumentException unknown) {
+                    problems.accept("config: unknown system '" + entry.getKey() + "' in systems");
+                }
+            });
+        }
+        // Dimensions not mentioned keep their default (the overworld on, the others off).
+        var offDimensions = new TreeSet<String>(OVERWORLD_ONLY.offDimensions());
+        var dimensions = object(json, "dimensions");
+        if (dimensions != null) {
+            dimensions.entrySet().forEach(entry -> {
+                if (flag(entry.getValue(), true)) {
+                    offDimensions.remove(entry.getKey());
+                } else {
+                    offDimensions.add(entry.getKey());
+                }
+            });
+        }
+        var offVillages = new ArrayList<VillageId>();
+        var villages = object(json, "villages");
+        if (villages != null) {
+            villages.entrySet().forEach(entry -> {
+                try {
+                    if (!flag(entry.getValue(), true)) {
+                        offVillages.add(new VillageId(UUID.fromString(entry.getKey())));
+                    }
+                } catch (IllegalArgumentException bad) {
+                    problems.accept("config: '" + entry.getKey() + "' in villages is not a village id");
+                }
+            });
+        }
+        var detection = object(json, "detection");
+        int minHomes = whole(detection, "min_homes", DetectionRules.DEFAULT.minHomes(), 1, problems);
+        int minFree = whole(detection, "min_free_residents", DetectionRules.DEFAULT.minFreeResidents(), 0, problems);
+        var limits = object(json, "limits");
+        int works = whole(limits, "max_concurrent_works", DEFAULT_MAX_CONCURRENT_WORKS, 1, problems);
+        var lifecycle = object(json, "lifecycle");
+        int abandon = whole(lifecycle, "abandon_after_days", Lifecycle.Deadlines.DEFAULT.abandonAfterDays(), 1, problems);
+        int dissolve = whole(lifecycle, "dissolve_after_days", Lifecycle.Deadlines.DEFAULT.dissolveAfterDays(), 1, problems);
+        if (dissolve < abandon) {
+            problems.accept("config: lifecycle.dissolve_after_days must not be less than abandon_after_days; using the defaults");
+            abandon = Lifecycle.Deadlines.DEFAULT.abandonAfterDays();
+            dissolve = Lifecycle.Deadlines.DEFAULT.dissolveAfterDays();
+        }
+        return new ServerConfig(new Switches(offSystems, offDimensions, Set.copyOf(offVillages)),
+                new DetectionRules(minHomes, minFree), works, new Lifecycle.Deadlines(abandon, dissolve),
+                whole(lifecycle, "merge_within_blocks", VillageMerger.DEFAULT_DISTANCE, 0, problems),
+                colonization(object(json, "colonization"), problems),
+                flag(object(json, "cartography") == null ? null : object(json, "cartography").get("required"), true));
+    }
+
+    /** The colonization section (R2.20): the switch and the limits; the rest of the settings keep their defaults. */
+    private static ColonySettings colonization(JsonObject json, Consumer<String> problems) {
+        var d = ColonySettings.DEFAULT;
+        boolean on = json != null && flag(json.get("enabled"), d.enabled());
+        return new ColonySettings(on, whole(json, "isolation_radius", d.isolationRadius(), 0, problems),
+                whole(json, "ramp_start_generation", d.rampStartGeneration(), 0, problems),
+                whole(json, "lineage_budget", d.lineageBudget(), 1, problems), d.regionSize(),
+                whole(json, "region_budget", d.regionBudget(), 1, problems),
+                whole(json, "max_children", d.maxChildren(), 0, problems),
+                whole(json, "settlers", d.settlers(), 1, problems), d.originMinimum(), d.base(),
+                d.step(), d.site(), d.spacing(), d.minDistance(), d.maxDistance(), d.maxCandidates(),
+                new Composition(whole(json, "guards", d.composition().guards(), 0, problems),
+                        whole(json, "llamas", d.composition().llamas(), 0, problems),
+                        whole(json, "food_days", d.composition().foodDays(), 0, problems), d.composition().materials()),
+                whole(json, "loss_permille", d.lossPermille(), 0, 1000, problems),
+                whole(json, "min_lots", d.minLots(), 1, problems), d.shiftRadius(), d.shiftStep(),
+                whole(json, "return_after_days", d.returnAfterDays(), 0, problems));
+    }
+
+    /** The config as JSON (what is written for a new server: every switch on, every value shown). */
+    public JsonObject toJson() {
+        var json = new JsonObject();
+        json.addProperty("format", FORMAT);
+        var systems = new JsonObject();
+        for (var system : Switches.System.values()) {
+            systems.addProperty(system.name().toLowerCase(Locale.ROOT), !switches.offSystems().contains(system));
+        }
+        json.add("systems", systems);
+        var dimensions = new JsonObject();
+        // Written in full: the dimensions that are on (a default-off one turned on) and the ones that are off.
+        OVERWORLD_ONLY.offDimensions().stream().filter(dimension -> !switches.offDimensions().contains(dimension))
+                .sorted().forEach(dimension -> dimensions.addProperty(dimension, true));
+        switches.offDimensions().stream().sorted().forEach(dimension -> dimensions.addProperty(dimension, false));
+        json.add("dimensions", dimensions);
+        var villages = new JsonObject();
+        switches.offVillages().stream().map(id -> id.value().toString()).sorted()
+                .forEach(id -> villages.addProperty(id, false));
+        json.add("villages", villages);
+        var detectionJson = new JsonObject();
+        detectionJson.addProperty("min_homes", detection.minHomes());
+        detectionJson.addProperty("min_free_residents", detection.minFreeResidents());
+        json.add("detection", detectionJson);
+        var limits = new JsonObject();
+        limits.addProperty("max_concurrent_works", maxConcurrentWorks);
+        json.add("limits", limits);
+        var lifecycleJson = new JsonObject();
+        lifecycleJson.addProperty("abandon_after_days", lifecycle.abandonAfterDays());
+        lifecycleJson.addProperty("dissolve_after_days", lifecycle.dissolveAfterDays());
+        lifecycleJson.addProperty("merge_within_blocks", mergeWithinBlocks);
+        json.add("lifecycle", lifecycleJson);
+        var colonyJson = new JsonObject();
+        colonyJson.addProperty("enabled", colonization.enabled());
+        colonyJson.addProperty("isolation_radius", colonization.isolationRadius());
+        colonyJson.addProperty("ramp_start_generation", colonization.rampStartGeneration());
+        colonyJson.addProperty("lineage_budget", colonization.lineageBudget());
+        colonyJson.addProperty("region_budget", colonization.regionBudget());
+        colonyJson.addProperty("max_children", colonization.maxChildren());
+        colonyJson.addProperty("settlers", colonization.settlers());
+        colonyJson.addProperty("guards", colonization.composition().guards());
+        colonyJson.addProperty("llamas", colonization.composition().llamas());
+        colonyJson.addProperty("food_days", colonization.composition().foodDays());
+        colonyJson.addProperty("loss_permille", colonization.lossPermille());
+        colonyJson.addProperty("min_lots", colonization.minLots());
+        colonyJson.addProperty("return_after_days", colonization.returnAfterDays());
+        json.add("colonization", colonyJson);
+        var cartographyJson = new JsonObject();
+        cartographyJson.addProperty("required", cartographerRequired);
+        json.add("cartography", cartographyJson);
+        return json;
+    }
+
+    private static JsonObject object(JsonObject parent, String key) {
+        return parent != null && parent.get(key) instanceof JsonObject object ? object : null;
+    }
+
+    private static boolean flag(com.google.gson.JsonElement value, boolean fallback) {
+        return value instanceof JsonPrimitive primitive && primitive.isBoolean() ? primitive.getAsBoolean() : fallback;
+    }
+
+    private static int whole(JsonObject parent, String key, int fallback, int min, int max, Consumer<String> problems) {
+        int value = whole(parent, key, fallback, min, problems);
+        if (value > max) {
+            problems.accept("config: " + key + " must be at most " + max + "; using " + fallback);
+            return fallback;
+        }
+        return value;
+    }
+
+    private static int whole(JsonObject parent, String key, int fallback, int min, Consumer<String> problems) {
+        if (parent == null || !parent.has(key)) {
+            return fallback;
+        }
+        if (parent.get(key) instanceof JsonPrimitive primitive && primitive.isNumber()
+                && primitive.getAsDouble() == Math.rint(primitive.getAsDouble()) && primitive.getAsInt() >= min) {
+            return primitive.getAsInt();
+        }
+        problems.accept("config: " + key + " must be a whole number of at least " + min + "; using " + fallback);
+        return fallback;
+    }
+}

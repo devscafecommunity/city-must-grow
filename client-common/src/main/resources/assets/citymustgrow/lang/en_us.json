@@ -104,5 +104,12 @@
   "citymustgrow.market.interest.rare": "Valuable · rep ×%s",
   "citymustgrow.market.interest.building.tip": "The village is saving up for a building and still lacks %s of these: selling them earns ×%s reputation",
   "citymustgrow.market.interest.food.tip": "Villagers always eat: the less food the village has, the more reputation it gives (now ×%s)",
-  "citymustgrow.market.interest.rare.tip": "Rare and useful: the village rewards it with ×%s reputation"
+  "citymustgrow.market.interest.rare.tip": "Rare and useful: the village rewards it with ×%s reputation",
+  "block.citymustgrow.contract": "Trade Contract",
+  "citymustgrow.contract.mode.buy": "Contract: buys the template good with emeralds",
+  "citymustgrow.contract.mode.sell": "Contract: sells the template good for emeralds",
+  "citymustgrow.contract.refused.too_many_for_owner": "You already have as many contracts as you may hold",
+  "citymustgrow.contract.refused.too_many_for_village": "This village already has as many contracts as it allows",
+  "citymustgrow.contract.refused.too_many_in_chunk": "Too many contracts in this chunk",
+  "citymustgrow.contract.refused.duplicate": "A contract with this id already exists elsewhere"
 }

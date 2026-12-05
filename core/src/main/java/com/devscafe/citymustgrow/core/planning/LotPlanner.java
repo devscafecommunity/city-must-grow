@@ -69,6 +69,27 @@ public final class LotPlanner {
         return Optional.empty();
     }
 
+    /**
+     * Whether a lot planned earlier (a plot set aside) still fits the ground as it is now (R2.1):
+     * every column natural and dry, and flat enough. The world may have changed since: a player built
+     * on it, a tree grew, the ground was dug. Never true over anything not natural.
+     */
+    public boolean stillFits(Lot lot, Terrain terrain) {
+        int lowest = Integer.MAX_VALUE;
+        int highest = Integer.MIN_VALUE;
+        for (int dx = 0; dx < lot.width(); dx++) {
+            for (int dz = 0; dz < lot.depth(); dz++) {
+                var column = terrain.column(lot.origin().x() + dx, lot.origin().z() + dz);
+                if (column.surface() != Surface.BUILDABLE) {
+                    return false;
+                }
+                lowest = Math.min(lowest, column.groundY());
+                highest = Math.max(highest, column.groundY());
+            }
+        }
+        return highest - lowest <= settings.maxHeightSpread();
+    }
+
     /** Lot-center offsets within the village radius, grouped in rings two steps wide. */
     private static List<int[][]> offsetsByRing(Settings settings) {
         int radius = settings.maxRadius();
