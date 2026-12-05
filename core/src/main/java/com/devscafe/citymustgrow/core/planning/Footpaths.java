@@ -5,8 +5,7 @@ import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -112,7 +111,7 @@ public final class Footpaths {
      * walks at (a block above the path's surface).
      */
     public static List<Position> railings(List<Position> path, List<Lot> lots, Ground ground) {
-        var onPath = new HashSet<Position>();
+        var onPath = new LinkedHashSet<Position>();
         path.forEach(at -> onPath.add(key(at)));
         var rails = new LinkedHashSet<Position>();
         for (var at : path) {
@@ -158,9 +157,9 @@ public final class Footpaths {
                                          Ground ground, boolean bridging) {
         record Open(Position at, int cost) {
         }
-        Map<Position, Position> cameFrom = new HashMap<>();
-        Map<Position, Integer> length = new HashMap<>();
-        Map<Position, Integer> best = new HashMap<>();
+        Map<Position, Position> cameFrom = new LinkedHashMap<>();
+        Map<Position, Integer> length = new LinkedHashMap<>();
+        Map<Position, Integer> best = new LinkedHashMap<>();
         var open = new PriorityQueue<Open>(Comparator.comparingInt(Open::cost)
                 .thenComparing(Open::at));
         cameFrom.put(key(first), first);

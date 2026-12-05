@@ -11,7 +11,8 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,7 +68,7 @@ public final class SettlementDetector {
         var existing = repository.all();
         refreshHomes(existing, candidates);
         var centers = new ArrayList<Position>(existing.stream().map(village -> village.site().center()).toList());
-        var names = new HashSet<String>(existing.stream().map(Village::name).toList());
+        var names = new LinkedHashSet<String>(existing.stream().map(Village::name).toList());
         var founded = new ArrayList<Village>();
 
         var eligible = candidates.stream()
@@ -89,7 +90,7 @@ public final class SettlementDetector {
     private void refreshHomes(List<Village> villages, List<Settlement> candidates) {
         // Several villages may share a center (e.g. founded by command); the lowest id owns it.
         var byCenter = villages.stream().collect(Collectors.toMap(
-                village -> village.site().center(), village -> village, (first, ignored) -> first));
+                village -> village.site().center(), village -> village, (first, ignored) -> first, LinkedHashMap::new));
         for (var candidate : candidates) {
             var village = byCenter.get(candidate.meetingPoint());
             if (village != null && village.homes() != candidate.homes()) {

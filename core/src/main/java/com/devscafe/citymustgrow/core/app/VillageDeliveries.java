@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.app;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.Recipe;
+import com.devscafe.citymustgrow.core.kernel.Ordered;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
@@ -26,7 +27,7 @@ public final class VillageDeliveries {
 
     public static Consumer<Map<ResourceId, Integer>> forJob(Village village, ResourceId job, VillageRepository repository,
                                                             List<Recipe> recipes) {
-        Set<ResourceId> rawGoods = recipes.stream().map(Recipe::input).collect(Collectors.toSet());
+        Set<ResourceId> rawGoods = recipes.stream().map(Recipe::input).collect(Ordered.toSet());
         return items -> {
             items.forEach(village.stockpile()::deposit);
             long finished = items.entrySet().stream()

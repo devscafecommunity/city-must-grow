@@ -7,9 +7,15 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import java.security.SecureRandom;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Guards the dependency rules from docs/architecture.md for the pure Java modules. */
 @AnalyzeClasses(
@@ -53,6 +59,24 @@ class ArchitectureTest {
             .orShould().dependOnClassesThat().areAssignableTo(SecureRandom.class)
             .orShould().callMethod(Math.class, "random")
             .orShould().callMethod(UUID.class, "randomUUID");
+
+    /**
+     * Iteration order must not depend on hash codes (they change from run to run): no hash
+     * collections in the core, ordered ones instead ({@code LinkedHash*}, {@code Tree*},
+     * {@link com.devscafe.citymustgrow.core.kernel.Ordered}). Iterating an immutable
+     * {@code Set.of}/{@code Map.of} is not caught here: sort before iterating those.
+     */
+    @ArchTest
+    static final ArchRule no_hash_ordered_collections = noClasses()
+            .should().callConstructor(HashMap.class)
+            .orShould().callConstructor(HashMap.class, int.class)
+            .orShould().callConstructor(HashSet.class)
+            .orShould().callConstructor(HashSet.class, int.class)
+            .orShould().callConstructor(HashSet.class, Collection.class)
+            .orShould().callConstructor(HashMap.class, Map.class)
+            .orShould().callMethod(Collectors.class, "toSet")
+            .orShould().callMethod(Collectors.class, "toMap", Function.class, Function.class)
+            .orShould().callMethod(Collectors.class, "groupingBy", Function.class);
 
     @ArchTest
     static final ArchRule no_hidden_clock = noClasses()

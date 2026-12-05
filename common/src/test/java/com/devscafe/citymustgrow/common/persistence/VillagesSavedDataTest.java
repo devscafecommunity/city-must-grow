@@ -107,6 +107,41 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
                 .satisfies(v -> assertThat(v.site()).isEqualTo(VillageCodecs.LEGACY_SITE));
     }
 
+    @Test
+    void a_village_that_cannot_be_read_is_isolated_and_written_back_untouched() {
+        var data = new VillagesSavedData();
+        data.save(village(1, "Boa"));
+        data.save(village(2, "Estragada"));
+        var tag = (CompoundTag) VillagesSavedData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        var list = tag.getListOrEmpty("villages");
+        var broken = list.getCompoundOrEmpty(1).copy();
+        broken.putString("id", "not a uuid");
+        list.set(1, broken);
+
+        var loaded = VillagesSavedData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+
+        assertThat(loaded.all()).extracting(Village::name).containsExactly("Boa");
+        assertThat(loaded.isolatedCount()).isEqualTo(1);
+        var again = (CompoundTag) VillagesSavedData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
+        assertThat(again.getListOrEmpty("villages")).hasSize(2).contains(broken);
+    }
+
+    @Test
+    void a_missing_or_invalid_optional_field_takes_its_default() {
+        var data = new VillagesSavedData();
+        data.save(village(1, "A"));
+        var tag = (CompoundTag) VillagesSavedData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        var entry = tag.getListOrEmpty("villages").getCompoundOrEmpty(0);
+        entry.putString("lots", "not a list");
+        entry.putString("workforce", "nonsense");
+
+        var loaded = VillagesSavedData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+
+        assertThat(loaded.all()).hasSize(1);
+        assertThat(loaded.isolatedCount()).isZero();
+        assertThat(loaded.all().getFirst().plan().lots()).isEmpty();
+    }
+
     private static VillagesSavedData roundTrip(VillagesSavedData data) {
         Tag tag = VillagesSavedData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
         return VillagesSavedData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
