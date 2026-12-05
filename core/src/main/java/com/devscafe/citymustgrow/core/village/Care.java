@@ -4,8 +4,8 @@ import com.devscafe.citymustgrow.core.kernel.GameTime;
 
 /**
  * Villagers looking after each other. In the morning, with no threat about, an iron golem worn by
- * the night goes to the village's blacksmith, who mends it with an iron ingot from the stock (as a
- * player would: {@link #REPAIR_HEALTH} health), once a day. A wounded villager goes to the cleric,
+ * the night and the blacksmith go to meet each other, and the smith mends it whole with iron
+ * ingots from the stock (each one {@link #REPAIR_HEALTH} health, as a player's would), once a day. A wounded villager goes to the cleric,
  * who heals it, once a day.
  */
 public final class Care {
@@ -25,6 +25,12 @@ public final class Care {
     /** A golem missing at least half a repair's worth of health is worth mending. */
     public static boolean needsRepair(float health, float maxHealth) {
         return health <= maxHealth - REPAIR_HEALTH / 2;
+    }
+
+    /** The iron ingots that mend the golem whole: one per {@link #REPAIR_HEALTH} missing, rounded up. */
+    public static int ingotsToMend(float health, float maxHealth) {
+        float missing = Math.max(0, maxHealth - health);
+        return (int) Math.ceil(missing / REPAIR_HEALTH);
     }
 
     /** A villager missing at least a heart goes to the cleric. */

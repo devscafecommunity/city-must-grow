@@ -31,4 +31,12 @@ class CareTest {
         assertThat(Care.due(3, 3)).isFalse();
         assertThat(Care.due(3, 4)).isTrue();
     }
+
+    @Test
+    void a_golem_is_mended_whole_an_ingot_per_25_health() {
+        assertThat(Care.ingotsToMend(60, 100)).isEqualTo(2);
+        assertThat(Care.ingotsToMend(75, 100)).isEqualTo(1);
+        assertThat(Care.ingotsToMend(1, 100)).isEqualTo(4);
+        assertThat(Care.ingotsToMend(100, 100)).isZero();
+    }
 }

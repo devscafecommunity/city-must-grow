@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +24,11 @@ import java.util.PriorityQueue;
  * <p>Where water cuts the building off from every way (no walk round it within reach), the path
  * crosses it: its columns over water are a bridge ({@link #bridges}), at the water's surface,
  * which the cartographer builds. The crossing is kept as short as it can be.
+ *
+ * <p>Paths are safe to walk at night (playtest: a path ran along a ditch by the water): the walk
+ * keeps away from edges ({@link #EDGE_COST}: a drop of two or more, or water, beside the column)
+ * and from climbing where it can; a one-column dip in the path is filled ({@link #smooth}); and
+ * where a drop is left beside the path, a railing guards it ({@link #railings}).
  */
 public final class Footpaths {
 
@@ -49,6 +56,12 @@ public final class Footpaths {
     static final int BRIDGE_COST = 3;
     /** The longest bridge a footpath asks for. */
     public static final int MAX_SPAN = 12;
+    /** Walking by an edge (a drop or water beside the column) costs this many steps more. */
+    static final int EDGE_COST = 3;
+    /** Stepping up or down a block costs this many steps more. */
+    static final int CLIMB_COST = 1;
+    /** A drop this deep beside the path is an edge to guard. */
+    public static final int DROP = 2;
     private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private Footpaths() {
@@ -74,6 +87,63 @@ public final class Footpaths {
         }
         var bridged = search(first, center, plazaRadius, lots, ground, true);
         return bridges(bridged, ground).size() <= MAX_SPAN ? bridged : List.of();
+    }
+
+    /**
+     * The path with its dips filled: a column lower than the columns before and after it is raised
+     * to the lower of them, so nobody walks down into a hole and up again.
+     */
+    public static List<Position> smooth(List<Position> path) {
+        var smoothed = new ArrayList<>(path);
+        for (int i = 1; i + 1 < smoothed.size(); i++) {
+            var at = smoothed.get(i);
+            int before = smoothed.get(i - 1).y();
+            int after = smoothed.get(i + 1).y();
+            if (at.y() < before && at.y() < after) {
+                smoothed.set(i, new Position(at.x(), Math.min(before, after), at.z()));
+            }
+        }
+        return List.copyOf(smoothed);
+    }
+
+    /**
+     * Where a railing guards the path: beside each column (not on the path, not in a lot) whose
+     * ground drops {@link #DROP} or more below it, or is water that far down, at the height one
+     * walks at (a block above the path's surface).
+     */
+    public static List<Position> railings(List<Position> path, List<Lot> lots, Ground ground) {
+        var onPath = new HashSet<Position>();
+        path.forEach(at -> onPath.add(key(at)));
+        var rails = new LinkedHashSet<Position>();
+        for (var at : path) {
+            for (var step : STEPS) {
+                int x = at.x() + step[0];
+                int z = at.z() + step[1];
+                if (onPath.contains(key(x, z)) || inside(lots, x, z)) {
+                    continue;
+                }
+                var below = ground.height(x, z);
+                if (below.isEmpty()) {
+                    below = ground.water(x, z);
+                }
+                if (below.isPresent() && at.y() - below.getAsInt() >= DROP) {
+                    rails.add(new Position(x, at.y() + 1, z));
+                }
+            }
+        }
+        return List.copyOf(rails);
+    }
+
+    private static boolean isEdge(int x, int y, int z, Ground ground) {
+        for (var step : STEPS) {
+            int nx = x + step[0];
+            int nz = z + step[1];
+            var beside = ground.height(nx, nz);
+            if (beside.isPresent() ? y - beside.getAsInt() >= DROP : ground.water(nx, nz).isPresent()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The columns of {@code path} over water: the bridge it needs, in walking order. */
@@ -122,9 +192,14 @@ public final class Footpaths {
                 if (height.isEmpty() && bridging) {
                     height = ground.water(x, z);
                     cost = BRIDGE_COST;
+                } else if (height.isPresent() && isEdge(x, height.getAsInt(), z, ground)) {
+                    cost += EDGE_COST;
                 }
                 if (height.isEmpty() || Math.abs(height.getAsInt() - at.y()) > 1) {
                     continue;
+                }
+                if (height.getAsInt() != at.y()) {
+                    cost += CLIMB_COST;
                 }
                 int total = current.cost() + cost;
                 if (best.containsKey(next) && best.get(next) <= total) {

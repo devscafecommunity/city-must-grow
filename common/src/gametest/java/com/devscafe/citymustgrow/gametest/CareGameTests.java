@@ -57,12 +57,24 @@ final class CareGameTests {
         care.tend(village, false);
         helper.assertTrue(golem.getHealth() == golem.getMaxHealth() - 40, "golems are mended in the morning");
         care.tend(village, true);
-        helper.assertTrue(golem.getHealth() == golem.getMaxHealth() - 15, "the smith mends 25 with an ingot, got "
+        helper.assertTrue(golem.getHealth() == golem.getMaxHealth(), "the smith mends the golem whole, got "
                 + golem.getHealth());
-        helper.assertTrue(village.stockpile().amount(IRON) == 1, "the ingot comes from the stock");
+        helper.assertTrue(village.stockpile().amount(IRON) == 0, "two ingots (25 each) from the stock");
+        golem.setHealth(golem.getMaxHealth() - 40);
+        village.stockpile().deposit(IRON, 2);
         care.tend(village, true);
-        helper.assertTrue(golem.getHealth() == golem.getMaxHealth() - 15 && village.stockpile().amount(IRON) == 1,
+        helper.assertTrue(golem.getHealth() == golem.getMaxHealth() - 40 && village.stockpile().amount(IRON) == 2,
                 "once a day");
+
+        // Short of iron, another golem is mended as far as the iron goes.
+        golem.discard();
+        village.stockpile().withdrawUpTo(IRON, 1);
+        golem = helper.spawn(EntityType.IRON_GOLEM, new BlockPos(5, 1, 4));
+        golem.setNoAi(true);
+        golem.setHealth(golem.getMaxHealth() - 40);
+        care.tend(village, true);
+        helper.assertTrue(golem.getHealth() == golem.getMaxHealth() - 15 && village.stockpile().amount(IRON) == 0,
+                "one ingot mends 25, got " + golem.getHealth());
 
         smith.discard();
         golem.discard();

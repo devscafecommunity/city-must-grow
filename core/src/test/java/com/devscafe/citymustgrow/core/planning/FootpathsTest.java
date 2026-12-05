@@ -17,7 +17,7 @@ class FootpathsTest {
     private static final ResourceId HOUSE = ResourceId.parse("house");
 
     /** Flat ground at y 64, with water and paths where told. */
-    private static final class Flat implements Footpaths.Ground {
+    private static class Flat implements Footpaths.Ground {
         final Set<Long> water = new HashSet<>();
         final Set<Long> paths = new HashSet<>();
         final Set<Long> bridgeable = new HashSet<>();
@@ -169,5 +169,49 @@ class FootpathsTest {
         var path = Footpaths.plan(new Position(0, 64, 22), new Position(0, 64, 0), 2, List.of(), ground);
 
         assertThat(path).isEmpty();
+    }
+
+    @Test
+    void a_dip_in_the_path_is_filled() {
+        var path = List.of(new Position(0, 64, 0), new Position(1, 63, 0), new Position(2, 64, 0),
+                new Position(3, 63, 0), new Position(4, 62, 0));
+
+        var smoothed = Footpaths.smooth(path);
+
+        assertThat(smoothed).containsExactly(new Position(0, 64, 0), new Position(1, 64, 0), new Position(2, 64, 0),
+                new Position(3, 63, 0), new Position(4, 62, 0));
+    }
+
+    @Test
+    void a_drop_beside_the_path_gets_a_railing_but_the_path_and_lots_do_not() {
+        var ground = new Flat() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                return z == 1 ? OptionalInt.of(60) : super.height(x, z);
+            }
+        };
+        var path = List.of(new Position(0, 64, 0), new Position(1, 64, 0), new Position(1, 64, 1));
+        var shed = new Lot(HOUSE, new Position(-1, 64, 1), 1, 1);
+
+        var rails = Footpaths.railings(path, List.of(shed), ground);
+
+        assertThat(rails).contains(new Position(0, 65, 1), new Position(2, 65, 1))
+                .doesNotContain(new Position(1, 65, 1), new Position(-1, 65, 1))
+                .allMatch(at -> at.z() == 1 || at.z() == 2);
+    }
+
+    @Test
+    void the_path_keeps_away_from_an_edge_when_it_can() {
+        var ground = new Flat() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                return x == -1 && z > 2 && z < 12 ? OptionalInt.of(60) : super.height(x, z);
+            }
+        };
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty();
+        assertThat(path.stream().filter(at -> at.x() == 0 && at.z() > 3 && at.z() < 11)).isEmpty();
     }
 }

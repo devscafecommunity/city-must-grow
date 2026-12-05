@@ -29,8 +29,9 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The village's care in the world ({@link Care}): golems go to the blacksmith (an armorer,
- * weaponsmith or toolsmith) in the morning to be mended with the village's iron, and wounded
+ * The village's care in the world ({@link Care}): in the morning a worn golem and the blacksmith
+ * (an armorer, weaponsmith or toolsmith) walk to each other, and the smith mends it whole with the
+ * village's iron, and wounded
  * villagers go to the cleric to be healed. Only in villages near a player and with no threat about.
  */
 public final class LevelCare {
@@ -90,12 +91,16 @@ public final class LevelCare {
                     }
                     var smith = nearest(smiths, golem).orElseThrow();
                     if (golem.distanceTo(smith) > REACH) {
+                        // They meet half way: the golem comes, the smith goes looking for it.
                         golem.getNavigation().moveTo(smith, GOLEM_SPEED);
+                        new VillagerBody(smith).walkTo(SettlementScanner.position(golem.blockPosition()));
                         return;
                     }
-                    village.stockpile().withdrawUpTo(IRON, 1);
+                    int ingots = (int) Math.min(village.stockpile().amount(IRON),
+                            Care.ingotsToMend(golem.getHealth(), golem.getMaxHealth()));
+                    village.stockpile().withdrawUpTo(IRON, ingots);
                     villages.save(village);
-                    golem.heal(Care.REPAIR_HEALTH);
+                    golem.heal(Care.REPAIR_HEALTH * ingots);
                     smith.getLookControl().setLookAt(golem);
                     level.playSound(null, golem.blockPosition(), SoundEvents.IRON_GOLEM_REPAIR, SoundSource.NEUTRAL, 1, 1);
                     level.sendParticles(ParticleTypes.HAPPY_VILLAGER, golem.getX(), golem.getY() + 1.5, golem.getZ(),

@@ -30,7 +30,10 @@ import net.minecraft.world.level.gamerules.GameRules;
 /**
  * The trees of a {@link ServerLevel}. Only <em>natural</em> trees qualify: a trunk standing on
  * soil whose logs touch leaves that are not player-placed ({@code persistent=false}). Logs in
- * houses, fences or player builds are therefore never cut. Only loaded chunks are looked at, and breaking
+ * houses, fences or player builds are therefore never cut. A tree grown against a house is cut
+ * only as far as its own wood goes: a log of another wood, or one touching anything built (planks,
+ * glass, stone bricks, a door...), belongs to the house and stops the cut there (playtest: a
+ * builder took a house's beams along with the tree beside it). Only loaded chunks are looked at, and breaking
  * respects the {@code mob_griefing} game rule like other villager block changes.
  */
 public final class LevelForest implements Forest {
@@ -125,6 +128,9 @@ public final class LevelForest implements Forest {
     }
 
     private Optional<Tree> naturalTree(BlockPos base) {
+        if (!isWild(base, level.getBlockState(base).getBlock())) {
+            return Optional.empty();
+        }
         var logs = connectedLogs(base);
         if (logs.stream().noneMatch(this::touchesNaturalLeaves)) {
             return Optional.empty();
@@ -137,6 +143,7 @@ public final class LevelForest implements Forest {
         var found = new ArrayList<BlockPos>();
         Set<BlockPos> visited = new HashSet<>();
         var queue = new ArrayDeque<BlockPos>();
+        var wood = level.getBlockState(base).getBlock();
         queue.add(base);
         visited.add(base);
         while (!queue.isEmpty() && found.size() < MAX_LOGS) {
@@ -146,12 +153,38 @@ public final class LevelForest implements Forest {
                 var candidate = next.immutable();
                 boolean sameTree = Math.abs(candidate.getX() - base.getX()) <= MAX_TRUNK_SPREAD
                         && Math.abs(candidate.getZ() - base.getZ()) <= MAX_TRUNK_SPREAD;
-                if (sameTree && visited.add(candidate) && level.getBlockState(candidate).is(BlockTags.LOGS)) {
+                if (sameTree && visited.add(candidate) && isWild(candidate, wood)) {
                     queue.add(candidate);
                 }
             });
         }
         return found;
+    }
+
+    /**
+     * A log of the tree's own wood with nothing built around it: next to it only air, logs,
+     * leaves, plants and natural ground. A log touching planks, glass or any other made block is
+     * part of a build.
+     */
+    private boolean isWild(BlockPos log, Block wood) {
+        if (!level.getBlockState(log).is(wood)) {
+            return false;
+        }
+        for (var direction : Direction.values()) {
+            if (!isNatural(level.getBlockState(log.relative(direction)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isNatural(BlockState state) {
+        return state.isAir() || state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.DIRT)
+                || state.is(BlockTags.SAND) || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.SAPLINGS)
+                || state.is(BlockTags.FLOWERS) || state.is(BlockTags.SNOW) || state.is(Blocks.GRAVEL)
+                || state.is(Blocks.VINE) || state.is(Blocks.COCOA) || state.is(Blocks.BEE_NEST)
+                || state.is(Blocks.MOSS_CARPET) || state.is(Blocks.MANGROVE_ROOTS)
+                || (state.canBeReplaced() && !state.is(BlockTags.WOOL_CARPETS));
     }
 
     private boolean touchesNaturalLeaves(BlockPos log) {

@@ -58,6 +58,11 @@ public final class DebugCommand {
     private static final float NORMAL_TICK_RATE = 20;
     /** Far past vanilla's 10000: the server simply runs as fast as it can. */
     private static final double MAX_ULTRA_RATE = 1e12;
+    /**
+     * The highest tick rate handed to the game: past a billion the nanoseconds per tick round to 0
+     * and the server divides by zero (playtest crash). Above it the game sprints instead.
+     */
+    static final float MAX_TICK_RATE = 1_000_000;
     private final Supplier<Optional<ServerRuntime>> runtime;
     private final Supplier<WorldContent> content;
 
@@ -180,20 +185,29 @@ public final class DebugCommand {
     }
 
     /**
-     * Debug ultra tick: the game runs at {@code rate} ticks a second, past vanilla's 10000 cap on
-     * {@code /tick rate} (as fast as the server can go, for huge rates), the mod's jobs run without
-     * their time budget and work goes ten times as fast, so councils, works and rounds come by in
-     * seconds. Off (or rate 0): 20 ticks a second and the budget again.
+     * Debug ultra tick: the game itself runs at {@code rate} ticks a second, past vanilla's 10000
+     * cap on {@code /tick rate}, up to {@link #MAX_TICK_RATE}; above that it sprints like
+     * {@code /tick sprint}, as fast as the machine can go, until turned off. The mod's jobs run
+     * without their time budget and work goes ten times as fast, so councils, works and rounds
+     * come by in seconds. Off (or rate 0): 20 ticks a second, no sprint, and the budget again.
      */
     private int ultraTick(CommandContext<CommandSourceStack> context, ServerRuntime runtime, double rate) {
         boolean on = rate > 0;
         runtime.ultraTick(on);
         var ticks = context.getSource().getServer().tickRateManager();
-        ticks.setTickRate(on ? (float) rate : NORMAL_TICK_RATE);
-        return on
-                ? reply(context, "ultra tick: %s ticks/s, no tick budget, work x%d (/citymustgrow debug ultratick off to stop)"
-                        .formatted(rate >= 1e6 ? "%.3g".formatted(rate) : Long.toString(Math.round(rate)), PhysicalWork.ULTRA_SPEED))
-                : reply(context, "ultra tick off: 20 ticks/s");
+        boolean sprint = rate > MAX_TICK_RATE;
+        ticks.setTickRate(on ? (float) Math.min(rate, MAX_TICK_RATE) : NORMAL_TICK_RATE);
+        if (sprint) {
+            ticks.requestGameToSprint(Integer.MAX_VALUE);
+        } else if (ticks.isSprinting()) {
+            ticks.stopSprinting();
+        }
+        if (!on) {
+            return reply(context, "ultra tick off: 20 ticks/s");
+        }
+        var speed = sprint ? "sprinting (as fast as the server can)" : Long.toString(Math.round(rate)) + " ticks/s";
+        return reply(context, "ultra tick: %s, no tick budget, work x%d (/citymustgrow debug ultratick off to stop)"
+                .formatted(speed, PhysicalWork.ULTRA_SPEED));
     }
 
     private int plan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {

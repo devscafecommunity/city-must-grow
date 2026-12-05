@@ -123,8 +123,25 @@ public final class LevelGrowth {
      */
     private boolean adoptHouse(Village village) {
         boolean hasHall = village.plan().lots().stream().anyMatch(lot -> lot.building().equals(TownHall.ID));
-        if (hasHall || !houseLooked.add(village.id())) {
+        if (!houseLooked.add(village.id())) {
             return false;
+        }
+        if (hasHall) {
+            var moved = NaturalTownHall.reconsider(level, village);
+            moved.ifPresent(better -> {
+                villages.save(village);
+                CityMustGrow.LOG.info("{} moves its town hall to the house at {}", village.name(), better.origin());
+            });
+            if (moved.isEmpty()) {
+                TownHall.built(village).ifPresent(hall -> {
+                    var center = village.site().center();
+                    if (TownHall.moveChestBeside(level, village, hall, new BlockPos(center.x(), center.y(), center.z()))
+                            .isPresent()) {
+                        villages.save(village);
+                    }
+                });
+            }
+            return moved.isPresent();
         }
         var hall = NaturalTownHall.adopt(level, village);
         hall.ifPresent(adopted -> {

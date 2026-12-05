@@ -44,6 +44,16 @@ public final class Storehouse {
         return storehouse;
     }
 
+    /**
+     * The same storehouse with its chest moved, contents and all, to {@code to} (the village moved
+     * its heart into the town hall): what it showed is still shown, so nothing is counted twice.
+     */
+    public Storehouse movedTo(Position to) {
+        var moved = restore(new State(to, shown));
+        moved.users.addAll(users);
+        return moved;
+    }
+
     public Position chest() {
         return chest;
     }

@@ -108,4 +108,17 @@ class StorehouseTest {
 
         assertThat(stock.amount(BREAD)).isEqualTo(3);
     }
+
+    @Test
+    void a_moved_chest_keeps_what_it_showed_so_nothing_is_counted_twice() {
+        stock.deposit(BREAD, 10);
+        var display = storehouse.reconcile(stock, Map.of(), 27, STACKS);
+
+        var moved = storehouse.movedTo(new Position(5, 65, 5));
+        moved.reconcile(stock, display, 27, STACKS);
+
+        assertThat(moved.chest()).isEqualTo(new Position(5, 65, 5));
+        assertThat(stock.amount(BREAD)).isEqualTo(10);
+        assertThat(moved.shown()).containsEntry(BREAD, 10L);
+    }
 }

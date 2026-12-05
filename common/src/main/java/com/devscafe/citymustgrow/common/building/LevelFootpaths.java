@@ -57,7 +57,22 @@ public final class LevelFootpaths {
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING) || Plots.isPlot(lot)) {
             return 0;
         }
-        return (int) path(village, lot, front).stream().filter(this::pave).count();
+        var path = Footpaths.smooth(path(village, lot, front));
+        int laid = (int) path.stream().filter(this::pave).count();
+        var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
+        Footpaths.railings(path, others, new Ground()).forEach(this::rail);
+        return laid;
+    }
+
+    /** A fence beside the path where the ground drops away, so nobody walks off the edge at night. */
+    private void rail(Position at) {
+        var pos = new BlockPos(at.x(), at.y(), at.z());
+        var state = level.getBlockState(pos);
+        if (!level.isLoaded(pos) || !(state.isAir() || (state.canBeReplaced() && state.getFluidState().isEmpty()))) {
+            return;
+        }
+        level.setBlockAndUpdate(pos, Blocks.OAK_FENCE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Block.updateFromNeighbourShapes(level.getBlockState(pos), level, pos));
     }
 
     /**
@@ -133,12 +148,27 @@ public final class LevelFootpaths {
         return Stream.concat(xs, zs);
     }
 
+    /**
+     * Lays the path's column as {@code dirt_path}; a filled dip ({@link Footpaths#smooth}) is first
+     * raised with dirt to the path's height.
+     */
     private boolean pave(Position at) {
         var top = surface(at.x(), at.z());
         if (top.isEmpty()) {
             return false;
         }
         var ground = top.get();
+        if (at.y() > ground.getY() && at.y() - ground.getY() <= 2 && SOIL.contains(level.getBlockState(ground).getBlock())) {
+            for (int y = ground.getY() + 1; y <= at.y(); y++) {
+                var fill = new BlockPos(at.x(), y, at.z());
+                var state = level.getBlockState(fill);
+                if (!(state.isAir() || (state.canBeReplaced() && state.getFluidState().isEmpty()))) {
+                    return false;
+                }
+                level.setBlockAndUpdate(fill, Blocks.DIRT.defaultBlockState());
+            }
+            ground = new BlockPos(at.x(), at.y(), at.z());
+        }
         var cover = level.getBlockState(ground.above());
         if (!SOIL.contains(level.getBlockState(ground).getBlock()) || !TRAMPLED.contains(cover.getBlock())) {
             return false;
