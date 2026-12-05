@@ -137,6 +137,13 @@ public final class Village {
         return storehouse;
     }
 
+    /** The warehouse chest was moved, with what it holds, to {@code chest}. */
+    public void moveStorehouse(Position chest) {
+        if (storehouse != null) {
+            storehouse = storehouse.movedTo(chest);
+        }
+    }
+
     /** The warehouse chest is gone, and with it everything it showed. */
     public void loseStorehouse() {
         if (storehouse != null) {

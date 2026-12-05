@@ -80,6 +80,16 @@ final class MarketGameTests {
         helper.assertTrue(offer.goods().getFirst().featured() && offer.goods().stream()
                         .filter(MarketOffer.Good::featured).anyMatch(good -> good.item().equals("minecraft:bread")),
                 "the farmer's goods come first: " + offer.goods().stream().limit(3).toList());
+        var bread = good(offer, "minecraft:bread");
+        var iron = good(offer, "minecraft:iron_ingot");
+        var diamond = good(offer, "minecraft:diamond");
+        helper.assertTrue(bread.interest() == MarketOffer.Interest.FOOD && bread.standingPercent() > 100,
+                "food is always wanted (green) and earns more reputation: " + bread);
+        helper.assertTrue(iron.interest() == MarketOffer.Interest.RARE && diamond.interest() == MarketOffer.Interest.RARE
+                        && diamond.standingPercent() == 300 && iron.standingPercent() < diamond.standingPercent(),
+                "rare goods (blue) earn more the rarer they are: " + iron + " " + diamond);
+        helper.assertTrue(offer.goods().indexOf(bread) < offer.goods().indexOf(iron),
+                "food is shown before rare goods");
 
         fixture.order("minecraft:iron_ingot", true, 0); // sell all
         long paid = fixture.count(Items.EMERALD);
@@ -99,6 +109,10 @@ final class MarketGameTests {
 
         fixture.close();
         helper.succeed();
+    }
+
+    private static MarketOffer.Good good(MarketOffer offer, String item) {
+        return offer.goods().stream().filter(good -> good.item().equals(item)).findFirst().orElseThrow();
     }
 
     static void marketOrdersNeverCreateItems(GameTestHelper helper) {

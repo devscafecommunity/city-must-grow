@@ -1,0 +1,217 @@
+package com.devscafe.citymustgrow.core.planning;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Position;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class FootpathsTest {
+
+    private static final ResourceId HOUSE = ResourceId.parse("house");
+
+    /** Flat ground at y 64, with water and paths where told. */
+    private static class Flat implements Footpaths.Ground {
+        final Set<Long> water = new HashSet<>();
+        final Set<Long> paths = new HashSet<>();
+        final Set<Long> bridgeable = new HashSet<>();
+        int height = 64;
+
+        @Override
+        public OptionalInt height(int x, int z) {
+            return water.contains(key(x, z)) ? OptionalInt.empty() : OptionalInt.of(x > 100 ? height + x - 100 : height);
+        }
+
+        @Override
+        public boolean isPath(int x, int z) {
+            return paths.contains(key(x, z));
+        }
+
+        @Override
+        public OptionalInt water(int x, int z) {
+            return bridgeable.contains(key(x, z)) ? OptionalInt.of(height) : OptionalInt.empty();
+        }
+
+        static long key(int x, int z) {
+            return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
+        }
+    }
+
+    @Test
+    void the_path_walks_straight_to_the_plaza() {
+        var ground = new Flat();
+        var center = new Position(0, 64, 0);
+
+        var path = Footpaths.plan(new Position(0, 64, 12), center, 5, List.of(), ground);
+
+        assertThat(path).hasSize(7).first().isEqualTo(new Position(0, 64, 12));
+        assertThat(path.getLast()).isEqualTo(new Position(0, 64, 6));
+    }
+
+    @Test
+    void it_joins_the_nearest_path_rather_than_walking_to_the_center() {
+        var ground = new Flat();
+        ground.paths.add(Flat.key(3, 20));
+
+        var path = Footpaths.plan(new Position(0, 64, 20), new Position(0, 64, -40), 5, List.of(), ground);
+
+        assertThat(path).containsExactly(new Position(0, 64, 20), new Position(1, 64, 20), new Position(2, 64, 20));
+    }
+
+    @Test
+    void it_goes_round_other_buildings_and_water() {
+        var ground = new Flat();
+        for (int x = -6; x <= 6; x++) {
+            ground.water.add(Flat.key(x, 8));
+        }
+        var shed = new Lot(HOUSE, new Position(-2, 64, 3), 5, 3);
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(shed), ground);
+
+        assertThat(path).isNotEmpty();
+        assertThat(path).noneMatch(at -> at.z() == 8 && Math.abs(at.x()) <= 6);
+        assertThat(path).noneMatch(at -> at.x() >= -2 && at.x() <= 2 && at.z() >= 3 && at.z() <= 5);
+    }
+
+    @Test
+    void a_door_already_on_the_plaza_or_a_path_needs_no_footpath() {
+        var ground = new Flat();
+        ground.paths.add(Flat.key(10, 10));
+
+        assertThat(Footpaths.plan(new Position(1, 64, 1), Position.ORIGIN, 5, List.of(), ground)).isEmpty();
+        assertThat(Footpaths.plan(new Position(10, 64, 10), new Position(0, 64, -40), 5, List.of(), ground)).isEmpty();
+    }
+
+    @Test
+    void a_door_with_no_way_within_reach_gets_no_footpath() {
+        var ground = new Flat();
+        for (int i = -3; i <= 3; i++) {
+            ground.water.add(Flat.key(i, -3));
+            ground.water.add(Flat.key(i, 3));
+            ground.water.add(Flat.key(-3, i));
+            ground.water.add(Flat.key(3, i));
+        }
+
+        assertThat(Footpaths.plan(Position.ORIGIN, new Position(200, 64, 0), 5, List.of(), ground)).isEmpty();
+    }
+
+    @Test
+    void it_climbs_no_more_than_a_block_per_step() {
+        var ground = new Flat();
+
+        var path = Footpaths.plan(new Position(100, 64, 0), new Position(110, 74, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty();
+        for (int i = 1; i < path.size(); i++) {
+            assertThat(Math.abs(path.get(i).y() - path.get(i - 1).y())).isLessThanOrEqualTo(1);
+        }
+    }
+
+    @Test
+    void the_door_opens_outside_the_lot_by_the_door_block_or_the_front() {
+        var lot = new Lot(HOUSE, new Position(10, 64, 20), 7, 5);
+
+        assertThat(Footpaths.outside(lot, Optional.of(new Position(12, 65, 24)), 0, -1)).isEqualTo(new Position(12, 65, 25));
+        assertThat(Footpaths.outside(lot, Optional.of(new Position(10, 65, 22)), 0, -1)).isEqualTo(new Position(9, 65, 22));
+        assertThat(Footpaths.outside(lot, Optional.empty(), 0, -1)).isEqualTo(new Position(13, 64, 19));
+        assertThat(Footpaths.outside(lot, Optional.empty(), 1, 0)).isEqualTo(new Position(17, 64, 22));
+    }
+
+    @Test
+    void water_with_no_way_round_is_crossed_by_a_short_bridge() {
+        var ground = new Flat();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = 6; z <= 8; z++) {
+                ground.water.add(Flat.key(x, z));
+                ground.bridgeable.add(Flat.key(x, z));
+            }
+        }
+
+        var path = Footpaths.plan(new Position(3, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        var bridge = Footpaths.bridges(path, ground);
+        assertThat(bridge).hasSize(3).allMatch(at -> at.z() >= 6 && at.z() <= 8 && at.y() == 64);
+        assertThat(path).isNotEmpty();
+    }
+
+    @Test
+    void a_way_round_the_water_is_walked_rather_than_bridged() {
+        var ground = new Flat();
+        for (int x = -6; x <= 6; x++) {
+            ground.water.add(Flat.key(x, 8));
+            ground.bridgeable.add(Flat.key(x, 8));
+        }
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty();
+        assertThat(Footpaths.bridges(path, ground)).isEmpty();
+    }
+
+    @Test
+    void water_wider_than_the_longest_bridge_is_not_crossed() {
+        var ground = new Flat();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = -20; z <= 20; z++) {
+                if (z != 0 || Math.abs(x) > 2) {
+                    ground.water.add(Flat.key(x, z));
+                    ground.bridgeable.add(Flat.key(x, z));
+                }
+            }
+        }
+
+        var path = Footpaths.plan(new Position(0, 64, 22), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isEmpty();
+    }
+
+    @Test
+    void a_dip_in_the_path_is_filled() {
+        var path = List.of(new Position(0, 64, 0), new Position(1, 63, 0), new Position(2, 64, 0),
+                new Position(3, 63, 0), new Position(4, 62, 0));
+
+        var smoothed = Footpaths.smooth(path);
+
+        assertThat(smoothed).containsExactly(new Position(0, 64, 0), new Position(1, 64, 0), new Position(2, 64, 0),
+                new Position(3, 63, 0), new Position(4, 62, 0));
+    }
+
+    @Test
+    void a_drop_beside_the_path_gets_a_railing_but_the_path_and_lots_do_not() {
+        var ground = new Flat() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                return z == 1 ? OptionalInt.of(60) : super.height(x, z);
+            }
+        };
+        var path = List.of(new Position(0, 64, 0), new Position(1, 64, 0), new Position(1, 64, 1));
+        var shed = new Lot(HOUSE, new Position(-1, 64, 1), 1, 1);
+
+        var rails = Footpaths.railings(path, List.of(shed), ground);
+
+        assertThat(rails).contains(new Position(0, 65, 1), new Position(2, 65, 1))
+                .doesNotContain(new Position(1, 65, 1), new Position(-1, 65, 1))
+                .allMatch(at -> at.z() == 1 || at.z() == 2);
+    }
+
+    @Test
+    void the_path_keeps_away_from_an_edge_when_it_can() {
+        var ground = new Flat() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                return x == -1 && z > 2 && z < 12 ? OptionalInt.of(60) : super.height(x, z);
+            }
+        };
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty();
+        assertThat(path.stream().filter(at -> at.x() == 0 && at.z() > 3 && at.z() < 11)).isEmpty();
+    }
+}

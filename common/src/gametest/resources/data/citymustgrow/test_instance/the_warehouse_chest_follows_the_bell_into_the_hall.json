@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_warehouse_chest_follows_the_bell_into_the_hall",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}

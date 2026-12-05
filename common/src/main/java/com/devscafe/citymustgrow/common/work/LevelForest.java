@@ -10,6 +10,7 @@ import com.devscafe.citymustgrow.core.work.Forest;
 import com.devscafe.citymustgrow.core.work.Tree;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,13 +30,18 @@ import net.minecraft.world.level.gamerules.GameRules;
 /**
  * The trees of a {@link ServerLevel}. Only <em>natural</em> trees qualify: a trunk standing on
  * soil whose logs touch leaves that are not player-placed ({@code persistent=false}). Logs in
- * houses, fences or player builds are therefore never cut. Only loaded chunks are looked at, and breaking
+ * houses, fences or player builds are therefore never cut. A tree grown against a house is cut
+ * only as far as its own wood goes: a log of another wood, or one touching anything built (planks,
+ * glass, stone bricks, a door...), belongs to the house and stops the cut there (playtest: a
+ * builder took a house's beams along with the tree beside it). Only loaded chunks are looked at, and breaking
  * respects the {@code mob_griefing} game rule like other villager block changes.
  */
 public final class LevelForest implements Forest {
 
     private static final int MAX_LOGS = 64;
     private static final int MAX_TRUNK_SPREAD = 4;
+    /** Saplings are planted at least this far from any other tree or sapling. */
+    static final int SPACING = 2;
 
     /** Wood to sapling. Woods without a plantable sapling (mangrove, modded) are not replanted. */
     private static final Map<ResourceId, Block> SAPLINGS = Map.of(
@@ -75,15 +81,39 @@ public final class LevelForest implements Forest {
         return Optional.of(itemId(state.getBlock()));
     }
 
+    /**
+     * Always replants, spaced out: where the tree stood if no other tree or sapling grows within
+     * {@link #SPACING} blocks of it, else at the nearest such spot around it, else where it stood.
+     * Woods are thinned this way rather than thickened into dark thickets where monsters spawn.
+     */
     @Override
     public void replant(Tree tree) {
-        var base = toBlockPos(tree.base());
         var sapling = SAPLINGS.get(tree.wood());
-        boolean canPlant = sapling != null && level.getBlockState(base).isAir()
-                && level.getBlockState(base.below()).is(BlockTags.DIRT);
-        if (canPlant) {
-            level.setBlockAndUpdate(base, sapling.defaultBlockState());
+        if (sapling == null || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+            return;
         }
+        var base = toBlockPos(tree.base());
+        var spot = BlockPos.betweenClosedStream(base.offset(-SPACING - 1, -1, -SPACING - 1), base.offset(SPACING + 1, 1, SPACING + 1))
+                .map(BlockPos::immutable)
+                .filter(this::canPlant)
+                .filter(this::spaced)
+                .min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(base)).thenComparing(Comparator.naturalOrder()))
+                .or(() -> Optional.of(base).filter(this::canPlant));
+        spot.ifPresent(pos -> level.setBlockAndUpdate(pos, sapling.defaultBlockState()));
+    }
+
+    private boolean canPlant(BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockState(pos).isAir() && level.getBlockState(pos.below()).is(BlockTags.DIRT)
+                && !level.getBlockState(pos.below()).is(Blocks.DIRT_PATH) && level.getBlockState(pos.above()).isAir();
+    }
+
+    /** No trunk nor sapling within {@link #SPACING} blocks. */
+    private boolean spaced(BlockPos pos) {
+        return BlockPos.betweenClosedStream(pos.offset(-SPACING, -1, -SPACING), pos.offset(SPACING, 2, SPACING))
+                .noneMatch(near -> {
+                    var state = level.getBlockState(near);
+                    return state.is(BlockTags.LOGS) || state.is(BlockTags.SAPLINGS);
+                });
     }
 
     // ---- tree recognition ----------------------------------------------------------------------
@@ -98,6 +128,9 @@ public final class LevelForest implements Forest {
     }
 
     private Optional<Tree> naturalTree(BlockPos base) {
+        if (!isWild(base, level.getBlockState(base).getBlock())) {
+            return Optional.empty();
+        }
         var logs = connectedLogs(base);
         if (logs.stream().noneMatch(this::touchesNaturalLeaves)) {
             return Optional.empty();
@@ -110,6 +143,7 @@ public final class LevelForest implements Forest {
         var found = new ArrayList<BlockPos>();
         Set<BlockPos> visited = new HashSet<>();
         var queue = new ArrayDeque<BlockPos>();
+        var wood = level.getBlockState(base).getBlock();
         queue.add(base);
         visited.add(base);
         while (!queue.isEmpty() && found.size() < MAX_LOGS) {
@@ -119,12 +153,38 @@ public final class LevelForest implements Forest {
                 var candidate = next.immutable();
                 boolean sameTree = Math.abs(candidate.getX() - base.getX()) <= MAX_TRUNK_SPREAD
                         && Math.abs(candidate.getZ() - base.getZ()) <= MAX_TRUNK_SPREAD;
-                if (sameTree && visited.add(candidate) && level.getBlockState(candidate).is(BlockTags.LOGS)) {
+                if (sameTree && visited.add(candidate) && isWild(candidate, wood)) {
                     queue.add(candidate);
                 }
             });
         }
         return found;
+    }
+
+    /**
+     * A log of the tree's own wood with nothing built around it: next to it only air, logs,
+     * leaves, plants and natural ground. A log touching planks, glass or any other made block is
+     * part of a build.
+     */
+    private boolean isWild(BlockPos log, Block wood) {
+        if (!level.getBlockState(log).is(wood)) {
+            return false;
+        }
+        for (var direction : Direction.values()) {
+            if (!isNatural(level.getBlockState(log.relative(direction)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isNatural(BlockState state) {
+        return state.isAir() || state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.DIRT)
+                || state.is(BlockTags.SAND) || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.SAPLINGS)
+                || state.is(BlockTags.FLOWERS) || state.is(BlockTags.SNOW) || state.is(Blocks.GRAVEL)
+                || state.is(Blocks.VINE) || state.is(Blocks.COCOA) || state.is(Blocks.BEE_NEST)
+                || state.is(Blocks.MOSS_CARPET) || state.is(Blocks.MANGROVE_ROOTS)
+                || (state.canBeReplaced() && !state.is(BlockTags.WOOL_CARPETS));
     }
 
     private boolean touchesNaturalLeaves(BlockPos log) {

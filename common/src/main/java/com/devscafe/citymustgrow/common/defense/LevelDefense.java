@@ -67,6 +67,7 @@ public final class LevelDefense {
     private static final int SPOTTER_RING = 24;
     private static final int SPOTTER_RING_POINTS = 8;
     private static final int SPOTTER_ARRIVED = 2;
+    private static final int ACTOR_HOME_RADIUS = 32;
 
     /** The last decision for one village, for debug commands and tests. */
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
@@ -86,6 +87,9 @@ public final class LevelDefense {
     private final Map<VillageId, Long> firstSeen = new HashMap<>();
     /** Since when each garrisoned village has been without its spotter. */
     private final Map<VillageId, Long> spotterMissed = new HashMap<>();
+    /** The watch period in which each village's spotter last looked for dark spots: once per stop. */
+    private final Map<VillageId, Long> lookedForDark = new HashMap<>();
+    private final LevelLighting lighting;
     private Set<UUID> offDuty = Set.of();
     /** This step's loans: lent guard → village it helps. */
     private Map<UUID, VillageId> loans = Map.of();
@@ -104,6 +108,7 @@ public final class LevelDefense {
         this.personas = personas;
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
         this.scan = new DefenseScan(level, rosters, content);
+        this.lighting = new LevelLighting(level);
     }
 
     /** Scheduler job. */
@@ -173,6 +178,11 @@ public final class LevelDefense {
         defense(village.id()).soundAlarm(level.getGameTime());
     }
 
+    /** Whether the village is at peace: no alarm and no threat seen on its last watch. */
+    public boolean calm(VillageId village) {
+        return report(village).map(last -> !last.alarm() && last.threats().isEmpty()).orElse(true);
+    }
+
     public Optional<Report> report(VillageId village) {
         return Optional.ofNullable(reports.get(village));
     }
@@ -206,8 +216,10 @@ public final class LevelDefense {
 
     /**
      * The spotter keeps a lookout: calm, it walks from one high point of the perimeter to the next
-     * (it stands where it sees far, and the village hears what it sees, like from a watchtower);
-     * with a hostile close to it, it is no fighter and runs to the rally point.
+     * (it stands where it sees far, and the village hears what it sees, like from a watchtower),
+     * and between two lookouts it walks the perimeter, marking the dark spots it finds with a post
+     * for the builder to light ({@link LevelLighting}). With a hostile close to it, it is no fighter
+     * and runs to the rally point.
      */
     private void lookOut(VillageWatch watch, long now) {
         watch.spotter().ifPresent(spotter -> {
@@ -222,9 +234,14 @@ public final class LevelDefense {
                     .sorted(Comparator.comparingInt((Position point) -> -point.y()).thenComparing(Comparator.naturalOrder()))
                     .limit(SPOTTER_LOOKOUTS)
                     .toList();
-            var target = threatened ? watch.rally() : lookouts.get((int) ((now / SPOTTER_WATCH_TICKS) % lookouts.size()));
+            long period = now / SPOTTER_WATCH_TICKS;
+            int leg = (int) (period / 2);
+            var target = threatened ? watch.rally()
+                    : period % 2 == 0 ? lookouts.get(leg % lookouts.size()) : route.get(leg % route.size());
             if (spotter.blockPosition().distSqr(DefenseScan.blockPos(target)) > SPOTTER_ARRIVED * SPOTTER_ARRIVED) {
                 spotter.getNavigation().moveTo(target.x() + 0.5, target.y(), target.z() + 0.5, threatened ? 0.9 : 0.6);
+            } else if (!threatened && !Long.valueOf(period).equals(lookedForDark.put(watch.village().id(), period))) {
+                lighting.markDarkSpot(watch.village(), spotter.blockPosition());
             }
         });
     }
@@ -300,6 +317,8 @@ public final class LevelDefense {
         return spawnNear(ActorType.get(), watch).map(actor -> {
             actor.applyPersona(persona);
             actor.serve(watch.village().id(), watch.village().name(), persona);
+            // Off duty it strolls about the village, not off into the world.
+            actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);
             return actor;
         });
     }

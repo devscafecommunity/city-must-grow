@@ -106,4 +106,28 @@ class PriceFilesTest {
             assertThat(text).as(profession).contains("\"minecraft:" + profession + "\"");
         }
     }
+
+    @Test
+    void rare_goods_carry_their_rarity_and_a_later_file_can_clear_it() {
+        var diamond = ResourceId.parse("diamond");
+        var file = parse("""
+                {"prices": {"minecraft:diamond": {"base": 1.0, "rarity": 3}, "minecraft:iron_ingot": {"base": 0.25}}}""");
+        var late = parse("""
+                {"prices": {"minecraft:iron_ingot": {"base": 0.25, "rarity": 1}}}""");
+        var cleared = parse("""
+                {"prices": {"minecraft:diamond": {"base": 1.0}}}""");
+
+        var rarities = PriceFiles.rarities(Map.of(Identifier.parse("a:early"), file, Identifier.parse("z:late"), late));
+        var catalogue = new PriceFiles.Catalogue(PriceFiles.assemble(Map.of(), unused -> { }), Map.of(), rarities);
+
+        assertThat(file.prices().get(diamond).rarity()).isEqualTo(3);
+        assertThat(file.prices().get(IRON).rarity()).isZero();
+        assertThat(catalogue.rarity(diamond)).isEqualTo(3);
+        assertThat(catalogue.rarity(IRON)).isEqualTo(1);
+        assertThat(catalogue.rarity(ResourceId.parse("dirt"))).isZero();
+        assertThat(PriceFiles.rarities(Map.of(Identifier.parse("a:early"), file, Identifier.parse("z:late"), cleared)))
+                .doesNotContainKey(diamond);
+        assertThat(PriceFiles.FILE.parse(JsonOps.INSTANCE, GsonHelper.parse("""
+                {"prices": {"minecraft:diamond": {"base": 1.0, "rarity": -1}}}""")).isError()).isTrue();
+    }
 }

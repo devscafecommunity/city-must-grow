@@ -42,6 +42,23 @@ public record MarketOffer(boolean open, String village, String stall, Anchor anc
         }
     }
 
+    /**
+     * How much the village cares for a good the player sells it, shown in colour: what it lacks for
+     * the building it is saving up for (yellow), food (green, always), rare and valuable goods (blue).
+     */
+    public enum Interest {
+        NONE,
+        BUILDING,
+        FOOD,
+        RARE;
+
+        private static final Interest[] ALL = values();
+
+        static Interest of(int ordinal) {
+            return ordinal >= 0 && ordinal < ALL.length ? ALL[ordinal] : NONE;
+        }
+    }
+
     /** A point and a distance: the market's place, and how far from it the player may trade. */
     public record Anchor(double x, double y, double z, double reach) {
 
@@ -66,11 +83,17 @@ public record MarketOffer(boolean open, String village, String stall, Anchor anc
      * One good: the village's stock and what the player holds of it, its price per unit (in
      * thousandths of an emerald), what one stack ({@code lot}) would fetch, what buying {@code buyLot}
      * (0 when the village has none to spare) would cost, why it costs that, whether it is a good of
-     * the stall the market was opened at, and how many units the village asks for (its works, its
-     * food: 0 if none; selling them earns double reputation).
+     * the stall the market was opened at, how many units the village asks for (its works, its
+     * food: 0 if none), how much it cares for the good and the reputation selling it earns, in
+     * percent of the usual (100 = usual, 300 = three times).
      */
     public record Good(String item, long stock, long held, long milliPrice, long lot, long sellValue, long buyLot,
-                       long buyCost, Mood mood, boolean featured, long wanted) {
+                       long buyCost, Mood mood, boolean featured, long wanted, Interest interest, int standingPercent) {
+
+        public Good(String item, long stock, long held, long milliPrice, long lot, long sellValue, long buyLot,
+                    long buyCost, Mood mood, boolean featured, long wanted) {
+            this(item, stock, held, milliPrice, lot, sellValue, buyLot, buyCost, mood, featured, wanted, Interest.NONE, 100);
+        }
 
         static final StreamCodec<FriendlyByteBuf, Good> CODEC = StreamCodec.of(
                 (buffer, good) -> {
@@ -85,10 +108,13 @@ public record MarketOffer(boolean open, String village, String stall, Anchor anc
                     buffer.writeVarInt(good.mood().ordinal());
                     buffer.writeBoolean(good.featured());
                     buffer.writeVarLong(good.wanted());
+                    buffer.writeVarInt(good.interest().ordinal());
+                    buffer.writeVarInt(good.standingPercent());
                 },
                 buffer -> new Good(Wire.readString(buffer), buffer.readVarLong(), buffer.readVarLong(),
                         buffer.readVarLong(), buffer.readVarLong(), buffer.readVarLong(), buffer.readVarLong(),
-                        buffer.readVarLong(), Mood.of(buffer.readVarInt()), buffer.readBoolean(), buffer.readVarLong()));
+                        buffer.readVarLong(), Mood.of(buffer.readVarInt()), buffer.readBoolean(), buffer.readVarLong(),
+                        Interest.of(buffer.readVarInt()), buffer.readVarInt()));
     }
 
     /**

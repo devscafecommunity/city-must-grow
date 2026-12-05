@@ -1,5 +1,5 @@
 {
-  "priority": 1,
+  "priority": 20,
   "when": "population >= 8 and buildings.citymustgrow:watchtower < 1",
   "templates": {
     "plains": [

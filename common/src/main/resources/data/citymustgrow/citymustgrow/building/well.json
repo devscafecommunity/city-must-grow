@@ -1,5 +1,5 @@
 {
-  "priority": 2,
+  "priority": 8,
   "when": "population >= 6 and buildings.citymustgrow:well < 1",
   "templates": {
     "plains": [

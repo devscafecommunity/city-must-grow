@@ -97,6 +97,11 @@
   "citymustgrow.news.finished": "%s finished its %s",
   "citymustgrow.news.wants": "%s wants to build a %s but lacks materials: its market pays more for them",
   "citymustgrow.news.storehouse": "%s set up its warehouse chest by the bell",
-  "citymustgrow.market.asked": "Asks for %s · rep ×2",
-  "citymustgrow.market.asked.tip": "The village needs %s more for its works or its food: selling them earns double reputation"
+  "citymustgrow.market.interest.building": "Works: asks for %s · rep ×%s",
+  "citymustgrow.market.interest.food": "Food · rep ×%s",
+  "citymustgrow.market.interest.food.asked": "Food: asks for %s · rep ×%s",
+  "citymustgrow.market.interest.rare": "Valuable · rep ×%s",
+  "citymustgrow.market.interest.building.tip": "The village is saving up for a building and still lacks %s of these: selling them earns ×%s reputation",
+  "citymustgrow.market.interest.food.tip": "Villagers always eat: the less food the village has, the more reputation it gives (now ×%s)",
+  "citymustgrow.market.interest.rare.tip": "Rare and useful: the village rewards it with ×%s reputation"
 }

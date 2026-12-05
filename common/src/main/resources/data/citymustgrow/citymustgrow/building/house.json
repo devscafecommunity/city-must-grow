@@ -1,6 +1,7 @@
 {
   "shelter": true,
-  "priority": 10,
+  "priority": 30,
+  "urgency": "(population - homes) * 4",
   "when": "free_homes < 2",
   "templates": {
     "plains": [

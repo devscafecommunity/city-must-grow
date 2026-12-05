@@ -8,7 +8,6 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
-import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.LandscapeClassifier;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
@@ -18,6 +17,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -54,10 +54,19 @@ public final class DebugCommand {
     private static final int NEAREST_VILLAGE_RANGE = 128;
     private static final ResourceId DEBUG_BUILDING = ResourceId.of("citymustgrow", "debug");
 
-    /** One Minecraft day. */
-    private static final int ULTRA_SPRINT_TICKS = 24_000;
+    private static final float NORMAL_TICK_RATE = 20;
+    /** Far past vanilla's 10000: the server simply runs as fast as it can. */
+    private static final double MAX_ULTRA_RATE = 1e12;
+    /**
+     * The highest tick rate handed to the game: past a billion the nanoseconds per tick round to 0
+     * and the server divides by zero (playtest crash). Above it the game sprints instead.
+     */
+    static final float MAX_TICK_RATE = 1_000_000;
     private final Supplier<Optional<ServerRuntime>> runtime;
     private final Supplier<WorldContent> content;
+    /** When ultra tick was turned on: the server's tick count and the clock, to tell the real rate. */
+    private int ultraFromTick;
+    private long ultraFromNanos;
 
     private DebugCommand(Supplier<Optional<ServerRuntime>> runtime, Supplier<WorldContent> content) {
         this.runtime = runtime;
@@ -90,8 +99,11 @@ public final class DebugCommand {
                                 .then(argument("template", IdentifierArgument.id())
                                         .executes(ctx -> command.inDimension(ctx, command::build))))
                         .then(literal("ultratick")
-                                .then(literal("on").executes(ctx -> command.run(ctx, (c, server) -> command.ultraTick(c, server, true))))
-                                .then(literal("off").executes(ctx -> command.run(ctx, (c, server) -> command.ultraTick(c, server, false)))))
+                                .then(argument("rate", DoubleArgumentType.doubleArg(1, MAX_ULTRA_RATE))
+                                        .executes(ctx -> command.run(ctx, (c, server) -> command.ultraTick(c, server,
+                                                DoubleArgumentType.getDouble(c, "rate")))))
+                                .then(literal("status").executes(ctx -> command.run(ctx, command::ultraStatus)))
+                                .then(literal("off").executes(ctx -> command.run(ctx, (c, server) -> command.ultraTick(c, server, 0)))))
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
                                         .executes(ctx -> command.inDimension(ctx, command::found))))));
@@ -176,20 +188,45 @@ public final class DebugCommand {
     }
 
     /**
-     * Debug ultra tick: the mod's jobs run without their time budget and work goes ten times as
-     * fast; with it the game sprints a day ({@code /tick sprint}), so councils, works and rounds
-     * come by in seconds. Off: back to normal (and the sprint stops).
+     * Debug ultra tick: the game itself runs at {@code rate} ticks a second, past vanilla's 10000
+     * cap on {@code /tick rate}, up to {@link #MAX_TICK_RATE}; above that it sprints like
+     * {@code /tick sprint}, as fast as the machine can go, until turned off. Everything speeds up
+     * together (day, crops, mobs, the mod's villages); how fast it really goes depends on how long
+     * a tick takes on this machine: {@code ultratick status} tells. Off (or rate 0): 20 ticks a second.
      */
-    private int ultraTick(CommandContext<CommandSourceStack> context, ServerRuntime runtime, boolean on) {
+    private int ultraTick(CommandContext<CommandSourceStack> context, ServerRuntime runtime, double rate) {
+        boolean on = rate > 0;
         runtime.ultraTick(on);
-        var ticks = context.getSource().getServer().tickRateManager();
-        if (on) {
-            ticks.requestGameToSprint(ULTRA_SPRINT_TICKS);
-            return reply(context, "ultra tick on: no tick budget, work x%d, sprinting a day (/tick sprint stop to end it early)"
-                    .formatted(PhysicalWork.ULTRA_SPEED));
+        var server = context.getSource().getServer();
+        var ticks = server.tickRateManager();
+        boolean sprint = rate > MAX_TICK_RATE;
+        ticks.setTickRate(on ? (float) Math.min(rate, MAX_TICK_RATE) : NORMAL_TICK_RATE);
+        if (sprint) {
+            ticks.requestGameToSprint(Integer.MAX_VALUE);
+        } else if (ticks.isSprinting()) {
+            ticks.stopSprinting();
         }
-        ticks.stopSprinting();
-        return reply(context, "ultra tick off");
+        ultraFromTick = server.getTickCount();
+        ultraFromNanos = System.nanoTime();
+        if (!on) {
+            return reply(context, "ultra tick off: 20 ticks/s");
+        }
+        var speed = sprint ? "sprinting (as fast as the server can)" : Long.toString(Math.round(rate)) + " ticks/s";
+        return reply(context, "ultra tick: the game runs at %s; /citymustgrow debug ultratick status shows the real rate"
+                .formatted(speed));
+    }
+
+    /** The rate the game really runs at since ultra tick was set, and what limits it. */
+    private int ultraStatus(CommandContext<CommandSourceStack> context, ServerRuntime runtime) {
+        var server = context.getSource().getServer();
+        double seconds = Math.max(1e-3, (System.nanoTime() - ultraFromNanos) / 1e9);
+        double real = (server.getTickCount() - ultraFromTick) / seconds;
+        double mspt = server.getAverageTickTimeNanos() / 1e6;
+        var ticks = server.tickRateManager();
+        String asked = ticks.isSprinting() ? "sprint" : Long.toString(Math.round(ticks.tickrate()));
+        return reply(context, ("asked %s ticks/s, running %.0f ticks/s (x%.1f), a tick takes %.2f ms "
+                + "(at most ~%.0f ticks/s on this machine), a day passes in %.0f s").formatted(asked, real,
+                real / NORMAL_TICK_RATE, mspt, 1000 / Math.max(0.01, mspt), 24_000 / Math.max(1, real)));
     }
 
     private int plan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {

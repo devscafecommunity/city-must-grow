@@ -5,30 +5,43 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
+import com.devscafe.citymustgrow.common.defense.LevelLighting;
 import com.devscafe.citymustgrow.core.app.VillageDeliveries;
 import com.devscafe.citymustgrow.core.building.BuilderTask;
+import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.economy.Recipe;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageTier;
 import com.devscafe.citymustgrow.core.work.CropHarvesting;
+import com.devscafe.citymustgrow.core.work.ErrandTask;
 import com.devscafe.citymustgrow.core.work.GatheringTask;
+import com.devscafe.citymustgrow.core.work.JobQuota;
+import com.devscafe.citymustgrow.core.work.Mining;
 import com.devscafe.citymustgrow.core.work.Quarrying;
 import com.devscafe.citymustgrow.core.work.TreeFelling;
 import com.devscafe.citymustgrow.core.work.WorkSource;
 import com.devscafe.citymustgrow.core.work.WorkerAssignment;
+import com.devscafe.citymustgrow.core.work.WorkerBody;
 import com.devscafe.citymustgrow.core.work.WorkerTask;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -52,6 +65,17 @@ public final class PhysicalWork {
     public static final ResourceId FARMER = ResourceId.of(ResourceId.DEFAULT_NAMESPACE, "farmer");
     public static final ResourceId WOODCUTTER = ResourceId.of("citymustgrow", "woodcutter");
     public static final ResourceId MINER = ResourceId.of("citymustgrow", "miner");
+    /** A villager lending the builder a hand ({@link JobQuota#extraBuilders}). */
+    public static final ResourceId EXTRA_BUILDER = ResourceId.of("citymustgrow", "extra_builder");
+    /**
+     * A villager raising the village's bridges and wall, once it has its town hall: a vanilla
+     * cartographer, or a villager idle for a day if the village has none.
+     */
+    public static final ResourceId CARTOGRAPHER = ResourceId.of("citymustgrow", "cartographer");
+    /** Vanilla cartographers that go out to build at once, at most. */
+    static final int MOST_CARTOGRAPHERS = 2;
+    /** The builder on an errand to light a lamp. */
+    static final ResourceId LAMPLIGHTER = ResourceId.of("citymustgrow", "lamplighter");
     /** Debug ultra tick: every task takes this many steps per work step. */
     public static final int ULTRA_SPEED = 10;
     /** Villagers this far from the center belong to the village. */
@@ -75,34 +99,104 @@ public final class PhysicalWork {
     private final Map<ResourceId, Trade> trades = new LinkedHashMap<>();
     private final Map<UUID, Assignment> assignments = new HashMap<>();
     private final LevelBuilders builders;
+    private final LevelLighting lighting;
+    private final LevelCartography cartography;
+    private final WorkSource forest;
+    private final WorkSource quarry;
+    /** Each village's own mine (it remembers how far it has dug). */
+    private final Map<VillageId, Mining> mines = new HashMap<>();
+    /** Since when each unemployed villager has had nothing to do. */
+    private final Map<UUID, Long> idleSince = new HashMap<>();
     private int speed = 1;
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                         Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas) {
         this.level = level;
         this.builders = new LevelBuilders(level, personas);
+        this.lighting = new LevelLighting(level);
+        this.cartography = new LevelCartography(level, villages::save);
         this.villages = villages;
         this.blueprints = blueprints;
         this.construction = new LevelConstruction(level, blueprints);
         this.onBuilt = onBuilt;
         this.offDuty = offDuty;
+        this.forest = new TreeFelling(new LevelForest(level));
+        this.quarry = new Quarrying(new LevelRock(level));
         trades.put(BUILDER, new Trade(village -> village.construction().isPresent() ? 1 : 0, this::startBuilding));
-        trades.put(FARMER, gathering(FARMER, new CropHarvesting(new LevelFields(level)), GatheringTask.Settings.forCrops(),
-                List.of(Recipe.BREAD)));
-        trades.put(WOODCUTTER, gathering(WOODCUTTER, new TreeFelling(new LevelForest(level)),
-                GatheringTask.Settings.forTrees(), List.of()));
-        trades.put(MINER, gathering(MINER, new Quarrying(new LevelRock(level)), GatheringTask.Settings.forRock(), List.of()));
+        trades.put(FARMER, gathering(FARMER, village -> new CropHarvesting(new LevelFields(level)),
+                GatheringTask.Settings.forCrops(), List.of(Recipe.BREAD)));
+        trades.put(WOODCUTTER, gathering(WOODCUTTER, village -> forest, GatheringTask.Settings.forTrees(), List.of()));
+        trades.put(MINER, gathering(MINER, this::rockFor, GatheringTask.Settings.forRock(), List.of()));
+        trades.put(EXTRA_BUILDER, new Trade(village -> JobQuota.extraBuilders(village.construction().isPresent()),
+                this::startBuilding));
+        trades.put(CARTOGRAPHER, new Trade(village -> canBuildWorks(village) && cartographersAround(village).isEmpty() ? 1 : 0,
+                (village, villager) -> errandFor(village, new VillagerBody(villager), villager.blockPosition())));
+    }
+
+    /** Whether the cartographers have something to build now: daylight, and a work the village can pay for. */
+    private boolean canBuildWorks(Village village) {
+        return Walls.isWorkingHours(level.getDayTime()) && cartography.hasWork(village);
+    }
+
+    /** A walk to the next bridge deck or wall column, laying it there. */
+    private Optional<WorkerTask> errandFor(Village village, WorkerBody body, BlockPos near) {
+        return cartography.next(village, near).map(spot -> new ErrandTask(body, spot, () -> {
+            if (cartography.build(village, spot)) {
+                villages.save(village);
+            }
+        }));
+    }
+
+    /**
+     * The village's own cartographers (the vanilla profession) go out to build its works in
+     * daylight, besides their trade at the table.
+     */
+    private void sendCartographers(Village village, Map<UUID, Assignment> staffed) {
+        if (!canBuildWorks(village)) {
+            return;
+        }
+        cartographersAround(village).stream()
+                .filter(villager -> !staffed.containsKey(villager.getUUID()))
+                .limit(MOST_CARTOGRAPHERS)
+                .forEach(villager -> keepOrStart(village, villager, CARTOGRAPHER)
+                        .ifPresent(assignment -> staffed.put(villager.getUUID(), assignment)));
+    }
+
+    private List<Villager> cartographersAround(Village village) {
+        var center = village.site().center();
+        var box = new AABB(new BlockPos(center.x(), center.y(), center.z())).inflate(VILLAGE_RADIUS);
+        return level.getEntitiesOfClass(Villager.class, box, villager -> villager.isAlive() && !villager.isBaby()
+                        && villager.getVillagerData().profession().is(VillagerProfession.CARTOGRAPHER)
+                        && !offDuty.test(villager.getUUID())).stream()
+                .sorted(Comparator.comparing(Villager::getUUID))
+                .toList();
+    }
+
+    /**
+     * Where the village's miners work: exposed rock faces first (cliffs and hillsides, never a pit);
+     * a village with its town hall also opens a staircase mine ({@link Mining}) once there is none.
+     */
+    private WorkSource rockFor(Village village) {
+        if (!VillageTier.hasTownHall(village)) {
+            return quarry;
+        }
+        var mine = mines.computeIfAbsent(village.id(), id -> new Mining(new LevelUnderground(level, () -> village.plan().lots()),
+                village.site().center(), VILLAGE_RADIUS));
+        return (around, radius) -> Stream.concat(quarry.worksitesNear(around, radius), mine.worksitesNear(around, radius));
     }
 
     /** Scheduler job: refresh worker assignments and advance every task one step. */
     public void step() {
         var staffed = new HashMap<UUID, Assignment>();
+        var seen = new HashSet<UUID>();
         villages.all().stream()
                 .filter(this::isActive)
                 .forEach(village -> {
-                    staff(village, staffed);
-                    sendBuilder(village, staffed);
+                    var jobs = staff(village, staffed, seen);
+                    sendBuilder(village, staffed, jobs);
+                    sendCartographers(village, staffed);
                 });
+        idleSince.keySet().retainAll(seen);
         assignments.entrySet().stream()
                 .filter(entry -> staffed.get(entry.getKey()) != entry.getValue())
                 .forEach(entry -> entry.getValue().task().stop());
@@ -123,9 +217,10 @@ public final class PhysicalWork {
         return assignments.size();
     }
 
-    private Trade gathering(ResourceId job, WorkSource source, GatheringTask.Settings settings, List<Recipe> recipes) {
+    private Trade gathering(ResourceId job, Function<Village, WorkSource> source, GatheringTask.Settings settings,
+                            List<Recipe> recipes) {
         return new Trade(village -> village.workforce().workers(job), (village, villager) -> Optional.of(
-                new GatheringTask(source, new VillagerBody(villager), village.site().center(),
+                new GatheringTask(source.apply(village), new VillagerBody(villager), village.site().center(),
                         VillageDeliveries.forJob(village, job, villages, recipes), settings)));
     }
 
@@ -137,19 +232,64 @@ public final class PhysicalWork {
 
     /**
      * Every village that builds gets its own builder actor on the works too, besides any unemployed
-     * villager: natural villages have next to none (second playtest: works stayed at 0%).
+     * villager: natural villages have next to none (second playtest: works stayed at 0%). Between
+     * works the builder lights the posts the spotter marked, if the village can pay for the lamps;
+     * with nothing else to do, it cuts wood if the village has no woodcutter, or stone if it has no
+     * miner (always replanting), so the village's stock grows while a player is around.
      */
-    private void sendBuilder(Village village, Map<UUID, Assignment> staffed) {
-        if (village.construction().isEmpty()) {
+    private void sendBuilder(Village village, Map<UUID, Assignment> staffed, Map<UUID, ResourceId> jobs) {
+        if (village.construction().isPresent()) {
+            builders.builder(village).ifPresent(actor -> keepOrStartBuilding(village, actor)
+                    .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
-        builders.builder(village).ifPresent(actor -> keepOrStartBuilding(village, actor)
-                .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
+        if (hasLampsToLight(village)) {
+            builders.builder(village).ifPresent(actor -> keepOrLight(village, actor)
+                    .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
+            return;
+        }
+        var idleJob = !jobs.containsValue(WOODCUTTER) ? Optional.of(WOODCUTTER)
+                : !jobs.containsValue(MINER) ? Optional.of(MINER) : Optional.<ResourceId>empty();
+        idleJob.flatMap(job -> builders.existing(village).map(actor -> keepOrGather(village, actor, job)))
+                .ifPresent(assignment -> staffed.put(assignment.getKey(), assignment.getValue()));
+    }
+
+    /** The builder's gathering, kept while it is the same job (it carries its load between steps). */
+    private Map.Entry<UUID, Assignment> keepOrGather(Village village, Actor actor, ResourceId job) {
+        var existing = assignments.get(actor.getUUID());
+        if (existing != null && existing.job().equals(job) && !existing.task().finished()) {
+            return Map.entry(actor.getUUID(), existing);
+        }
+        var source = job.equals(WOODCUTTER) ? forest : quarry;
+        var settings = job.equals(WOODCUTTER) ? GatheringTask.Settings.forTrees() : GatheringTask.Settings.forRock();
+        return Map.entry(actor.getUUID(), new Assignment(job, new GatheringTask(source, new ActorBody(actor),
+                village.site().center(), VillageDeliveries.forJob(village, job, villages, List.of()), settings)));
+    }
+
+    private boolean hasLampsToLight(Village village) {
+        return !lighting.marks(village).isEmpty() && lighting.affordable(village).isPresent();
+    }
+
+    /** The builder's current errand, else a walk to the nearest post to light it. */
+    private Optional<Assignment> keepOrLight(Village village, Actor actor) {
+        var existing = assignments.get(actor.getUUID());
+        if (existing != null && existing.job().equals(LAMPLIGHTER) && !existing.task().finished()) {
+            return Optional.of(existing);
+        }
+        var at = actor.blockPosition();
+        return lighting.marks(village).stream()
+                .min(Comparator.comparingDouble((Position mark) -> at.distSqr(new BlockPos(mark.x(), mark.y(), mark.z())))
+                        .thenComparing(Comparator.naturalOrder()))
+                .map(mark -> new Assignment(LAMPLIGHTER, new ErrandTask(new ActorBody(actor), mark, () -> {
+                    if (lighting.light(village, mark)) {
+                        villages.save(village);
+                    }
+                })));
     }
 
     private Optional<Assignment> keepOrStartBuilding(Village village, Actor actor) {
         var existing = assignments.get(actor.getUUID());
-        if (existing != null && !existing.task().finished()) {
+        if (existing != null && existing.job().equals(BUILDER) && !existing.task().finished()) {
             return Optional.of(existing);
         }
         return village.construction().flatMap(site -> blueprints.find(site.blueprint())
@@ -162,19 +302,52 @@ public final class PhysicalWork {
         return level.isPositionEntityTicking(new BlockPos(center.x(), center.y(), center.z()));
     }
 
-    private void staff(Village village, Map<UUID, Assignment> staffed) {
+    /**
+     * Gives the village's unemployed their jobs: first the trades the village has always had
+     * (builder, farmers, and woodcutters and miners as its workforce plans), then, among those idle
+     * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the tier's
+     * quota, then a builder's helper, then (with the town hall, and no cartographer of its own) a
+     * cartographer for the bridges and the wall. Returns who does what in this village.
+     */
+    private Map<UUID, ResourceId> staff(Village village, Map<UUID, Assignment> staffed, Set<UUID> seen) {
         var candidates = unemployedAround(village).stream()
                 .filter(villager -> !staffed.containsKey(villager.getUUID()))
                 .collect(Collectors.toMap(Villager::getUUID, villager -> villager, (a, b) -> a, LinkedHashMap::new));
-        var wanted = new LinkedHashMap<ResourceId, Integer>();
-        trades.forEach((job, trade) -> wanted.put(job, trade.wanted().applyAsInt(village)));
+        long now = level.getGameTime();
+        candidates.keySet().forEach(id -> {
+            seen.add(id);
+            idleSince.putIfAbsent(id, now);
+        });
         var current = assignments.entrySet().stream()
                 .filter(entry -> candidates.containsKey(entry.getKey()))
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().job()));
 
-        WorkerAssignment.assign(wanted, current, List.copyOf(candidates.keySet()))
-                .forEach((id, job) -> keepOrStart(village, candidates.get(id), job)
-                        .ifPresent(assignment -> staffed.put(id, assignment)));
+        var usual = new LinkedHashMap<ResourceId, Integer>();
+        List.of(BUILDER, FARMER, WOODCUTTER, MINER).forEach(job -> usual.put(job, trades.get(job).wanted().applyAsInt(village)));
+        var jobs = new LinkedHashMap<>(WorkerAssignment.assign(usual, current, List.copyOf(candidates.keySet())));
+
+        int quota = JobQuota.perTrade(VillageTier.of(village), village.population());
+        var extra = new LinkedHashMap<ResourceId, Integer>();
+        extra.put(WOODCUTTER, Math.max(0, quota - count(jobs, WOODCUTTER)));
+        extra.put(MINER, Math.max(0, quota - count(jobs, MINER)));
+        extra.put(EXTRA_BUILDER, trades.get(EXTRA_BUILDER).wanted().applyAsInt(village));
+        extra.put(CARTOGRAPHER, trades.get(CARTOGRAPHER).wanted().applyAsInt(village));
+        var veterans = candidates.keySet().stream()
+                .filter(id -> !jobs.containsKey(id))
+                .filter(id -> now - idleSince.getOrDefault(id, now) >= JobQuota.IDLE_TICKS)
+                .toList();
+        jobs.putAll(WorkerAssignment.assign(extra, current, veterans));
+
+        var assigned = new HashMap<UUID, ResourceId>();
+        jobs.forEach((id, job) -> keepOrStart(village, candidates.get(id), job).ifPresent(assignment -> {
+            staffed.put(id, assignment);
+            assigned.put(id, job);
+        }));
+        return assigned;
+    }
+
+    private static int count(Map<UUID, ResourceId> jobs, ResourceId job) {
+        return (int) jobs.values().stream().filter(job::equals).count();
     }
 
     /** The worker's current task if it is still doing this job, otherwise a fresh one. */

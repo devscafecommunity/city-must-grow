@@ -1,6 +1,7 @@
 {
   "shelter": true,
-  "priority": 20,
+  "priority": 100,
+  "blocking": true,
   "when": "population >= 2 and buildings.citymustgrow:town_hall < 1",
   "templates": {
     "plains": [

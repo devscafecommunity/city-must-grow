@@ -97,6 +97,11 @@
   "citymustgrow.news.finished": "%s acabou de construir: %s",
   "citymustgrow.news.wants": "%s quer construir: %s, mas falta material: o mercado paga mais por ele",
   "citymustgrow.news.storehouse": "%s montou o baú do armazém junto ao sino",
-  "citymustgrow.market.asked": "Pede %s · rep. ×2",
-  "citymustgrow.market.asked.tip": "A vila precisa de mais %s para as obras ou para comer: vendê-los dá o dobro da reputação"
+  "citymustgrow.market.interest.building": "Obras: pede %s · rep. ×%s",
+  "citymustgrow.market.interest.food": "Comida · rep. ×%s",
+  "citymustgrow.market.interest.food.asked": "Comida: pede %s · rep. ×%s",
+  "citymustgrow.market.interest.rare": "Valioso · rep. ×%s",
+  "citymustgrow.market.interest.building.tip": "A vila está a poupar para uma obra e ainda lhe faltam %s: vendê-los dá ×%s de reputação",
+  "citymustgrow.market.interest.food.tip": "Os aldeões comem sempre: quanto menos comida a vila tem, mais reputação dá (agora ×%s)",
+  "citymustgrow.market.interest.rare.tip": "Raro e útil: a vila recompensa com ×%s de reputação"
 }

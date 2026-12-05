@@ -4,8 +4,11 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.work.WorkerBody;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 
@@ -66,21 +69,30 @@ public final class ActorBody implements WorkerBody {
         return position().distanceSquared(target) <= distance * distance;
     }
 
-    /** To the dry spot nearest the target a body can stand on, if there is one. */
+    /**
+     * To the dry spot nearest the target a body can stand on, looking ever wider (a lot filled with
+     * its own walls has no room by its middle); failing that, on top of the target's column.
+     */
     private void stepOver(Position target) {
         var level = actor.level();
         var center = new BlockPos(target.x(), target.y(), target.z());
-        BlockPos.betweenClosedStream(center.offset(-SPOT_RANGE, -SPOT_RANGE, -SPOT_RANGE),
-                        center.offset(SPOT_RANGE, SPOT_RANGE, SPOT_RANGE))
-                .map(BlockPos::immutable)
-                .filter(spot -> level.getBlockState(spot).isPathfindable(PathComputationType.LAND)
-                        && level.getBlockState(spot.above()).isPathfindable(PathComputationType.LAND)
-                        && level.getBlockState(spot.below()).isFaceSturdy(level, spot.below(), Direction.UP)
-                        && !level.getFluidState(spot).is(Fluids.WATER) && !level.getFluidState(spot.below()).is(Fluids.WATER))
-                .min((a, b) -> Double.compare(a.distSqr(center), b.distSqr(center)))
-                .ifPresent(spot -> {
-                    actor.getNavigation().stop();
-                    actor.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
-                });
+        var spot = IntStream.of(SPOT_RANGE, 2 * SPOT_RANGE, 3 * SPOT_RANGE).boxed()
+                .flatMap(range -> BlockPos.betweenClosedStream(center.offset(-range, -range, -range),
+                                center.offset(range, range, range))
+                        .map(BlockPos::immutable)
+                        .filter(pos -> standable(level, pos))
+                        .min((a, b) -> Double.compare(a.distSqr(center), b.distSqr(center)))
+                        .stream())
+                .findFirst()
+                .orElseGet(() -> level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center));
+        actor.getNavigation().stop();
+        actor.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+    }
+
+    private static boolean standable(Level level, BlockPos spot) {
+        return level.getBlockState(spot).isPathfindable(PathComputationType.LAND)
+                && level.getBlockState(spot.above()).isPathfindable(PathComputationType.LAND)
+                && level.getBlockState(spot.below()).isFaceSturdy(level, spot.below(), Direction.UP)
+                && !level.getFluidState(spot).is(Fluids.WATER) && !level.getFluidState(spot.below()).is(Fluids.WATER);
     }
 }
