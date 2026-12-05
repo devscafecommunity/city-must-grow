@@ -120,6 +120,20 @@ class ContentCodecsTest {
     }
 
     @Test
+    void a_building_may_require_a_cartographer_level_from_one_to_five() {
+        var tower = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"when": "population >= 8", "default": ["minecraft:village/plains/town_centers/plains_fountain_01"],
+                 "requires_cartographer_level": 2}
+                """)).getOrThrow();
+        var plain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"when\": \"population >= 8\"}")).getOrThrow();
+
+        assertThat(tower.requiresCartographerLevel()).isEqualTo(2);
+        assertThat(plain.requiresCartographerLevel()).isZero();
+        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE,
+                json("{\"when\": \"population >= 8\", \"requires_cartographer_level\": 6}")).result()).isEmpty();
+    }
+
+    @Test
     void unknown_landscapes_are_rejected_and_unknown_metrics_reported() {
         assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
                 {"when": "free_homes < 2", "templates": {"moon": []}}

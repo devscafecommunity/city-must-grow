@@ -120,6 +120,19 @@ class VillageGrowthTest {
         assertThat(VillageGrowth.needs(crowded, List.of(FARM_TYPE, HOUSE), DIET)).containsExactly(HOUSE, FARM_TYPE);
     }
 
+    @Test
+    void a_work_that_requires_a_cartographer_waits_for_one_of_its_level() {
+        var tower = new BuildingType(ResourceId.parse("citymustgrow:tower"), 50, RuleParser.condition("population >= 2"),
+                Map.of(), List.of(ANY_HOUSE), false, new Expression.Number(0), false, 2);
+        var village = village(Landscape.PLAINS, 4, 4);
+
+        assertThat(VillageGrowth.needs(village, List.of(tower, HOUSE), DIET, v -> 1)).containsExactly(HOUSE);
+        assertThat(VillageGrowth.needs(village, List.of(tower, HOUSE), DIET, v -> 2)).containsExactly(tower, HOUSE);
+        assertThat(VillageGrowth.needs(village, List.of(tower, HOUSE), DIET)).containsExactly(tower, HOUSE); // legacy mode
+        assertThat(VillageGrowth.grow(village, List.of(tower, HOUSE), DIET, v -> 0, answering(Outcome.STARTED)))
+                .extracting(VillageGrowth.Attempt::building).containsExactly(HOUSE.id());
+    }
+
     private static final BuildingType HALL = new BuildingType(ResourceId.parse("citymustgrow:town_hall"), 100,
             RuleParser.condition("population >= 2"), Map.of(), List.of(ResourceId.parse("citymustgrow:hall")), true,
             new Expression.Number(0), true);

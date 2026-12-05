@@ -38,6 +38,7 @@ import com.devscafe.citymustgrow.core.app.SettlementDetector;
 import com.devscafe.citymustgrow.core.app.SimulationService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.app.VillageFounder;
+import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
@@ -141,8 +142,11 @@ public final class DimensionRuntime {
             constructions(villages, content).finish(village);
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
+        var cartographers = new LevelCartographers(level);
         var growth = new LevelGrowth(level, villages, blueprints, content::content,
-                new LotPlanner(LotPlanner.Settings.defaults()));
+                new LotPlanner(LotPlanner.Settings.defaults()))
+                .planningBy(village -> config.get().cartographerRequired() ? cartographers.levelOf(village)
+                        : VillageGrowth.ANY_LEVEL.applyAsInt(village));
         var groups = new LevelItemGroups();
         var network = NetworkRuntime.create(level, villages, content, storehouses::keep,
                 (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),
@@ -150,7 +154,6 @@ public final class DimensionRuntime {
         var defense = new LevelDefense(level, villages, content::content, personas, network);
         growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
         var dimensionName = level.dimension().identifier().toString();
-        var cartographers = new LevelCartographers(level);
         var colony = level.dimension() == Level.OVERWORLD
                 ? new ColonyService(villages, network.store(), clock, () -> config.get().colonization(),
                         () -> content.content().economy(), new LevelSiteProbe(level), cartographers::levelOf,

@@ -117,6 +117,18 @@ class ServerConfigTest {
     }
 
     @Test
+    void the_cartographer_rule_is_on_unless_the_config_turns_it_off() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{}"), problems::add).cartographerRequired()).isTrue();
+        var off = ServerConfig.parse(json("{\"cartography\": {\"required\": false}}"), problems::add);
+
+        assertThat(off.cartographerRequired()).isFalse();
+        assertThat(ServerConfig.parse(off.toJson(), problems::add).cartographerRequired()).isFalse();
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
     void the_colonization_limits_are_read_checked_and_written_back() {
         var problems = new ArrayList<String>();
 
