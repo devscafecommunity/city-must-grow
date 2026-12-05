@@ -10,6 +10,7 @@ import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.client.Minecraft;
@@ -35,6 +36,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(VillageStatus.TYPE, (payload, context) -> client.onVillageStatus(payload));
             event.register(VillageBook.TYPE, (payload, context) -> client.onVillageBook(payload));
             event.register(MarketOffer.TYPE, (payload, context) -> client.onMarketOffer(payload));
+            event.register(RequestState.TYPE, (payload, context) -> client.onRequestState(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));

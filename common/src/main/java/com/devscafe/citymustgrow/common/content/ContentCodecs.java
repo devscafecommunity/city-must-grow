@@ -211,7 +211,7 @@ public final class ContentCodecs {
     ).apply(instance, ChainSpec::new));
 
     /** Turns the constructor checks of a record (an {@code IllegalArgumentException}) into a data error. */
-    private static <T> Codec<T> guarded(Codec<T> codec) {
+    public static <T> Codec<T> guarded(Codec<T> codec) {
         return new Codec<>() {
             @Override
             public <O> DataResult<com.mojang.datafixers.util.Pair<T, O>> decode(com.mojang.serialization.DynamicOps<O> ops, O input) {

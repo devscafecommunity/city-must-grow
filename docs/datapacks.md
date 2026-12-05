@@ -170,3 +170,35 @@ bem sem preço é oferecido ao destino sem pagamento.
   "stock_cap": 256
 }
 ```
+
+## Pedidos aos villagers (`citymustgrow/request/*.json`)
+
+O jogador abre o ecrã de pedidos de um villager (sneak + usar com um **livro** na mão num villager adulto de uma profissão que faça pedidos; sneak + usar sem o livro continua a abrir o mercado; ou `/citymustgrow debug requests` para o villager mais próximo), entrega materiais reais do inventário e paga uma taxa em esmeraldas; passado `work_ticks` o villager devolve o item encantado, que se recolhe no mesmo ecrã. Os materiais e a taxa são consumidos (sumidouro). O servidor valida tudo: o que o villager faz e a partir de que nível, o grau, o encantamento raro, os materiais, a taxa, a fila e os tetos semanais.
+
+Os encantamentos seguem o `enchant_with_levels` do vanilla (5 a 19 níveis, encantamentos da tag `minecraft:on_traded_equipment`, como as trocas do vanilla). A janela de níveis de cada nível de villager vem de `window_tops` (um valor por nível, 1 a 5) e nunca passa dos 19 do vanilla, mesmo que o data pack peça mais. Há quatro graus de qualidade: cada um sorteia dentro de uma fatia da janela (do grau 1, metade de baixo, ao grau 4, metade de cima), sempre truncado (nunca fora da fatia, sem acumular nos extremos); pagar o grau seguinte sobe a fatia.
+
+A taxa deriva do preço vanilla: a rota vanilla para um item encantado custa `vanilla_base` esmeraldas mais os níveis do encantamento (no máximo 64). O pedido cobra o pior caso do grau (o topo da fatia) vezes `premium_permille`, menos o valor de mercado dos materiais entregues (dos ficheiros `citymustgrow/price/`), mais a sobretaxa de um encantamento raro; nunca menos de `min_fee`. Por isso a taxa mais os materiais nunca ficam abaixo da rota vanilla, e `premium_permille` abaixo de 1000 é recusado.
+
+```json
+{
+  "professions": {
+    "minecraft:toolsmith": [
+      {"item": "minecraft:iron_pickaxe", "materials": {"minecraft:iron_ingot": 3, "minecraft:stick": 2}, "min_level": 3, "vanilla_base": 3}
+    ]
+  },
+  "rare": [
+    {"enchantment": "minecraft:mending", "min_level": 5, "level": 1, "surcharge": 24}
+  ],
+  "window_tops": [9, 12, 14, 17, 19],
+  "premium_permille": 1100,
+  "min_fee": 1,
+  "work_ticks": 300,
+  "limits": {"queue_per_villager": 4, "queue_per_player": 2, "weekly_per_villager": 8, "weekly_per_player": 6}
+}
+```
+
+- `professions`: por profissão, o que faz. `materials` (1 a 64 de cada), `min_level` (1 a 5, por omissão 1) e `vanilla_base` (0 a 64, a base da troca vanilla equivalente; por omissão 1).
+- `rare`: encantamentos raros que o jogador pode juntar (sempre aplicados quando escolhidos). `min_level` (por omissão 5, o último nível), `level` (por omissão 1, nunca acima do máximo do encantamento) e `surcharge` (por omissão 24 esmeraldas). O Mending vem primeiro e, no ficheiro por omissão, só está ao alcance do nível 5. Um encantamento que não serve para o item é recusado.
+- `window_tops`, `premium_permille` (1100), `min_fee` (1), `work_ticks` (300, no máximo uma semana) e `limits` são opcionais. `queue_per_villager` e `queue_per_player` limitam a fila (por villager, e a parte de cada jogador); `weekly_per_villager` e `weekly_per_player` são os tetos de pedidos por semana de jogo (7 dias).
+
+Os ficheiros juntam-se por ordem de id: valem os números do último; uma opção da mesma profissão e item, ou um encantamento raro, de um ficheiro mais alto substitui o anterior. Itens e encantamentos que o servidor não conheça são ignorados.

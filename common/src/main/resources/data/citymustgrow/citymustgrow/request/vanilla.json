@@ -1,0 +1,40 @@
+{
+  "professions": {
+    "minecraft:toolsmith": [
+      {"item": "minecraft:iron_axe", "materials": {"minecraft:iron_ingot": 3, "minecraft:stick": 2}, "min_level": 3, "vanilla_base": 1},
+      {"item": "minecraft:iron_shovel", "materials": {"minecraft:iron_ingot": 1, "minecraft:stick": 2}, "min_level": 3, "vanilla_base": 2},
+      {"item": "minecraft:iron_pickaxe", "materials": {"minecraft:iron_ingot": 3, "minecraft:stick": 2}, "min_level": 3, "vanilla_base": 3},
+      {"item": "minecraft:diamond_axe", "materials": {"minecraft:diamond": 3, "minecraft:stick": 2}, "min_level": 4, "vanilla_base": 12},
+      {"item": "minecraft:diamond_shovel", "materials": {"minecraft:diamond": 1, "minecraft:stick": 2}, "min_level": 4, "vanilla_base": 5},
+      {"item": "minecraft:diamond_pickaxe", "materials": {"minecraft:diamond": 3, "minecraft:stick": 2}, "min_level": 5, "vanilla_base": 13}
+    ],
+    "minecraft:weaponsmith": [
+      {"item": "minecraft:iron_sword", "materials": {"minecraft:iron_ingot": 2, "minecraft:stick": 1}, "min_level": 3, "vanilla_base": 2},
+      {"item": "minecraft:diamond_axe", "materials": {"minecraft:diamond": 3, "minecraft:stick": 2}, "min_level": 4, "vanilla_base": 12},
+      {"item": "minecraft:diamond_sword", "materials": {"minecraft:diamond": 2, "minecraft:stick": 1}, "min_level": 5, "vanilla_base": 8}
+    ],
+    "minecraft:armorer": [
+      {"item": "minecraft:diamond_leggings", "materials": {"minecraft:diamond": 7}, "min_level": 4, "vanilla_base": 14},
+      {"item": "minecraft:diamond_boots", "materials": {"minecraft:diamond": 4}, "min_level": 4, "vanilla_base": 8},
+      {"item": "minecraft:diamond_helmet", "materials": {"minecraft:diamond": 5}, "min_level": 5, "vanilla_base": 8},
+      {"item": "minecraft:diamond_chestplate", "materials": {"minecraft:diamond": 8}, "min_level": 5, "vanilla_base": 16}
+    ],
+    "minecraft:fletcher": [
+      {"item": "minecraft:bow", "materials": {"minecraft:stick": 3, "minecraft:string": 3}, "min_level": 3, "vanilla_base": 2},
+      {"item": "minecraft:crossbow", "materials": {"minecraft:stick": 3, "minecraft:string": 2, "minecraft:iron_ingot": 1}, "min_level": 4, "vanilla_base": 3}
+    ],
+    "minecraft:fisherman": [
+      {"item": "minecraft:fishing_rod", "materials": {"minecraft:stick": 3, "minecraft:string": 2}, "min_level": 4, "vanilla_base": 3}
+    ]
+  },
+  "rare": [
+    {"enchantment": "minecraft:mending", "min_level": 5, "level": 1, "surcharge": 24},
+    {"enchantment": "minecraft:silk_touch", "min_level": 4, "level": 1, "surcharge": 12},
+    {"enchantment": "minecraft:fortune", "min_level": 4, "level": 3, "surcharge": 12}
+  ],
+  "window_tops": [9, 12, 14, 17, 19],
+  "premium_permille": 1100,
+  "min_fee": 1,
+  "work_ticks": 300,
+  "limits": {"queue_per_villager": 4, "queue_per_player": 2, "weekly_per_villager": 8, "weekly_per_player": 6}
+}

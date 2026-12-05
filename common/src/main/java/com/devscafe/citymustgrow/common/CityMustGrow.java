@@ -6,6 +6,11 @@ import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.command.ActorDebug;
 import com.devscafe.citymustgrow.common.command.DebugCommand;
 import com.devscafe.citymustgrow.common.command.MarketDebug;
+import com.devscafe.citymustgrow.common.command.RequestDebug;
+import com.devscafe.citymustgrow.common.request.RequestReloadListener;
+import com.devscafe.citymustgrow.common.request.RequestTable;
+import com.devscafe.citymustgrow.common.request.Requests;
+import com.devscafe.citymustgrow.protocol.RequestAction;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
@@ -49,6 +54,9 @@ public final class CityMustGrow {
     private final MarketPrices prices = new MarketPrices();
     private final PriceReloadListener priceReloadListener = new PriceReloadListener(prices);
     private final Markets markets = new Markets(this::runtime, prices, content::content);
+    private final RequestTable requestTable = new RequestTable();
+    private final RequestReloadListener requestReloadListener = new RequestReloadListener(requestTable);
+    private final Requests requests = new Requests(requestTable, prices);
     private final Personas personas = new Personas();
     private final PersonaReloadListener personaReloadListener = new PersonaReloadListener(personas);
     private ServerRuntime runtime;
@@ -72,6 +80,15 @@ public final class CityMustGrow {
         return markets;
     }
 
+    public Requests requests() {
+        return requests;
+    }
+
+    /** Villagers' requests listener; loaders register it under {@link RequestReloadListener#ID}. */
+    public PreparableReloadListener requestReloadListener() {
+        return requestReloadListener;
+    }
+
     /** Data pack listener; loaders register it under {@link ContentReloadListener#ID}. */
     public PreparableReloadListener reloadListener() {
         return reloadListener;
@@ -93,7 +110,8 @@ public final class CityMustGrow {
 
     /** Loader hook for players using an entity: sneak + use on a villager opens its village's market. */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
-        return markets.onEntityUse(player, hand, target);
+        var asked = requests.onEntityUse(player, hand, target);
+        return asked != InteractionResult.PASS ? asked : markets.onEntityUse(player, hand, target);
     }
 
     /** Loader hook for players using a block: sneak + use on a village's job site block opens its market there. */
@@ -104,6 +122,16 @@ public final class CityMustGrow {
     /** Loader hook: a trade asked for on the market screen. */
     public void onMarketOrder(ServerPlayer player, MarketOrder order) {
         markets.onOrder(player, order);
+    }
+
+    /** Loader hook: an action asked for on the requests screen. */
+    public void onRequestAction(ServerPlayer player, RequestAction action) {
+        requests.onAction(player, action);
+    }
+
+    /** Loader hook: the player closed the requests screen. */
+    public void onRequestClose(ServerPlayer player) {
+        requests.onClose(player);
     }
 
     /** Loader hook: the player closed the market screen. */
@@ -149,6 +177,7 @@ public final class CityMustGrow {
         DebugCommand.register(dispatcher, this::runtime, content::content);
         com.devscafe.citymustgrow.common.command.ConfigCommands.register(dispatcher, config, this::runtime);
         MarketDebug.register(dispatcher, markets);
+        RequestDebug.register(dispatcher, requests);
         ActorDebug.register(dispatcher, personas);
     }
 

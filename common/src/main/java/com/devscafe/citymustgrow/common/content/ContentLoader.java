@@ -203,7 +203,7 @@ public final class ContentLoader {
      * names the field), or declares a {@code format} newer than {@link #FORMAT} is reported with its
      * path and left out; the other files still load.
      */
-    private static <T> Map<Identifier, T> scan(ResourceManager resources, FileToIdConverter lister, Codec<T> codec,
+    public static <T> Map<Identifier, T> scan(ResourceManager resources, FileToIdConverter lister, Codec<T> codec,
                                                 Consumer<String> problems) {
         var output = new HashMap<Identifier, T>();
         lister.listMatchingResources(resources).forEach((file, resource) -> {

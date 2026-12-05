@@ -11,25 +11,25 @@ import net.minecraft.world.item.ItemStack;
  * enchantments or damage) are goods, as in the village warehouse, so a player's own special
  * items are never sold by accident.
  */
-final class PlayerPurse {
+public final class PlayerPurse {
 
     private final Player player;
 
-    PlayerPurse(Player player) {
+    public PlayerPurse(Player player) {
         this.player = player;
     }
 
-    long count(Item item) {
+    public long count(Item item) {
         return slots().stream().filter(stack -> isPlain(stack, item)).mapToLong(ItemStack::getCount).sum();
     }
 
     /** How many more units of {@code item} fit in the main inventory. */
-    long room(Item item) {
+    public long room(Item item) {
         return slots().stream().mapToLong(stack -> space(stack, item)).sum();
     }
 
     /** Removes {@code amount} plain units; callers never ask for more than {@link #count}. */
-    void take(Item item, long amount) {
+    public void take(Item item, long amount) {
         long left = amount;
         for (var stack : slots()) {
             if (left > 0 && isPlain(stack, item)) {
@@ -45,7 +45,7 @@ final class PlayerPurse {
     }
 
     /** Adds {@code amount} units; what does not fit drops at the player's feet, never lost. */
-    void give(Item item, long amount) {
+    public void give(Item item, long amount) {
         long left = amount;
         while (left > 0) {
             int count = (int) Math.min(left, item.getDefaultMaxStackSize());
