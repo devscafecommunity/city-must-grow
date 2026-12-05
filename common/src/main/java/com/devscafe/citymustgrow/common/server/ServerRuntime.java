@@ -41,6 +41,8 @@ public final class ServerRuntime {
     private static final long MERCHANT_CHECK_TICKS = 200;
     /** Colony searches advance every five seconds (a few candidates at a time). */
     private static final int COLONY_PERIOD_TICKS = 100;
+    /** Craftsmen's levels and the villages' own needs are looked at every ten seconds. */
+    private static final int CRAFTING_PERIOD_TICKS = 200;
     /** How often works are checked for having stalled (every minute). */
     private static final long WORK_CHECK_TICKS = 1_200;
     private final TickScheduler scheduler;
@@ -95,6 +97,8 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.care()::step)));
             scheduler.add(gated.apply(Switches.System.NETWORK, dimension.network()::step));
+            scheduler.add(Every.ticks(CRAFTING_PERIOD_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.ECONOMY, dimension::observeCrafting)));
             scheduler.add(Every.ticks(COLONY_PERIOD_TICKS, level::getGameTime,
                     gated.apply(Switches.System.NETWORK, dimension::colonize)));
         });

@@ -162,4 +162,49 @@ class ContentCodecsTest {
         assertThat(content.defense()).isEqualTo(DefenseSettings.defaults());
         assertThat(content.recruitment()).isEqualTo(GuardRecruitment.defaults());
     }
+
+    @Test
+    void parses_a_production_chain_with_defaults() {
+        var spec = ContentCodecs.CHAIN.parse(JsonOps.INSTANCE, json("""
+                {"job": "minecraft:toolsmith", "inputs": {"minecraft:iron_ingot": 3, "minecraft:stick": 2},
+                 "outputs": {"minecraft:iron_pickaxe": 1}}
+                """)).getOrThrow();
+
+        assertThat(spec.job()).isEqualTo(ResourceId.parse("toolsmith"));
+        assertThat(spec.minLevel()).isEqualTo(1);
+        assertThat(spec.maturityDays()).isEqualTo(2);
+        assertThat(spec.batchesPerWorker()).isEqualTo(1);
+        assertThat(spec.inputs()).containsEntry(ResourceId.parse("iron_ingot"), 3L);
+    }
+
+    @Test
+    void chains_refuse_levels_out_of_range_and_non_positive_amounts() {
+        assertThat(ContentCodecs.CHAIN.parse(JsonOps.INSTANCE, json("""
+                {"job": "minecraft:toolsmith", "min_level": 6, "inputs": {"a": 1}, "outputs": {"b": 1}}
+                """)).error()).isPresent();
+        assertThat(ContentCodecs.CHAIN.parse(JsonOps.INSTANCE, json("""
+                {"job": "minecraft:toolsmith", "inputs": {"a": 0}, "outputs": {"b": 1}}
+                """)).error()).isPresent();
+    }
+
+    @Test
+    void parses_windfalls_with_the_default_settings_when_none_are_given() {
+        var table = ContentCodecs.WINDFALLS.parse(JsonOps.INSTANCE, json("""
+                {"entries": [{"item": "minecraft:diamond", "weight": 2, "min": 1, "max": 3}], "village_per_week": 2}
+                """)).getOrThrow();
+
+        assertThat(table.entries()).hasSize(1);
+        assertThat(table.villagePerWeek()).isEqualTo(2);
+        assertThat(table.cooldownDays()).isEqualTo(com.devscafe.citymustgrow.core.network.Windfalls.NONE.cooldownDays());
+    }
+
+    @Test
+    void a_windfall_that_cannot_be_won_or_a_guarantee_before_the_cooldown_is_refused() {
+        assertThat(ContentCodecs.WINDFALLS.parse(JsonOps.INSTANCE, json("""
+                {"entries": [{"item": "minecraft:diamond", "min": 3, "max": 1}]}
+                """)).error()).isPresent();
+        assertThat(ContentCodecs.WINDFALLS.parse(JsonOps.INSTANCE, json("""
+                {"cooldown_days": 10, "guarantee_days": 5}
+                """)).error()).isPresent();
+    }
 }

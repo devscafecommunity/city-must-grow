@@ -195,6 +195,23 @@ class ShippedContentTest {
         assertThat(loadShipped(new ArrayList<>()).network()).isEqualTo(NetworkSettings.defaults());
     }
 
+    @Test
+    void the_shipped_windfall_table_is_a_modest_one_and_there_are_no_default_chains() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        assertThat(content.crafts().chains()).isEmpty();
+        var windfalls = content.windfalls();
+        assertThat(windfalls.entries()).extracting(entry -> entry.good().toString())
+                .containsExactlyInAnyOrder("minecraft:iron_ingot", "minecraft:emerald", "minecraft:gold_ingot", "minecraft:diamond");
+        assertThat(windfalls.cooldownDays()).isEqualTo(3);
+        assertThat(windfalls.guaranteeDays()).isEqualTo(30);
+        assertThat(windfalls.villagePerWeek()).isEqualTo(1);
+        // The rarest good is the least likely.
+        assertThat(windfalls.entries().stream().min(java.util.Comparator.comparingInt(
+                com.devscafe.citymustgrow.core.network.Windfalls.Entry::weight)).orElseThrow().good())
+                .isEqualTo(ResourceId.parse("diamond"));
+    }
+
     private static Village withFarms(Village village, int farms) {
         for (int i = 0; i < farms; i++) {
             village.plan().add(new Lot(FARM, new Position(20 * i, 64, 40), 7, 9));

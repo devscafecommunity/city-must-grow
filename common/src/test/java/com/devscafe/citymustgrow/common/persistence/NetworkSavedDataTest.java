@@ -78,6 +78,27 @@ class NetworkSavedDataTest {
     }
 
     @Test
+    void the_windfall_memory_survives_a_round_trip_and_older_files_load_without_it() {
+        var data = new NetworkSavedData();
+        var table = new com.devscafe.citymustgrow.core.network.Windfalls(
+                java.util.List.of(new com.devscafe.citymustgrow.core.network.Windfalls.Entry(ResourceId.parse("diamond"), 1, 1, 1)),
+                1000, 0, 1, 0, 0, 0, 5, 5, 100);
+        var log = data.network().windfalls();
+        log.since(new com.devscafe.citymustgrow.core.network.WindfallLog.Leg(Link.between(A, B), true), 4);
+        log.since(new com.devscafe.citymustgrow.core.network.WindfallLog.Leg(Link.between(A, B), false), 9);
+        assertThat(table.entries()).isNotEmpty();
+
+        var restored = roundTrip(data);
+
+        assertThat(restored.network().windfalls().state()).isEqualTo(log.state());
+        Tag old = NetworkSavedData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        var compound = old.asCompound().orElseThrow().copy();
+        compound.remove("windfalls");
+        assertThat(NetworkSavedData.CODEC.parse(NbtOps.INSTANCE, compound).getOrThrow().network().windfalls().state())
+                .isEqualTo(com.devscafe.citymustgrow.core.network.WindfallLog.State.EMPTY);
+    }
+
+    @Test
     void a_file_from_before_colonization_loads_with_none() {
         Tag old = NetworkSavedData.CODEC.encodeStart(NbtOps.INSTANCE, new NetworkSavedData()).getOrThrow();
         var compound = old.asCompound().orElseThrow().copy();

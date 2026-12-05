@@ -93,7 +93,8 @@ public final class VillageCodecs {
     public static final Codec<Life.State> LIFE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hunger_days", 0).forGetter(Life.State::hungerDays),
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("empty_days", 0).forGetter(Life.State::emptyDays),
-            CHRONICLE_ENTRY.listOf().lenientOptionalFieldOf("chronicle", List.of()).forGetter(Life.State::chronicle)
+            CHRONICLE_ENTRY.listOf().lenientOptionalFieldOf("chronicle", List.of()).forGetter(Life.State::chronicle),
+            LONG_BY_ID.lenientOptionalFieldOf("ready_since", new java.util.TreeMap<>()).forGetter(Life.State::readySince)
     ).apply(instance, Life.State::new));
 
     public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(

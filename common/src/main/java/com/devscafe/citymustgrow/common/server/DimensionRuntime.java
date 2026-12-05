@@ -11,6 +11,7 @@ import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.colony.LevelCartographers;
+import com.devscafe.citymustgrow.common.craft.LevelCrafting;
 import com.devscafe.citymustgrow.common.colony.LevelSiteGround;
 import com.devscafe.citymustgrow.common.colony.LevelSiteProbe;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
@@ -86,6 +87,7 @@ public final class DimensionRuntime {
     /** Colonization decisions: only the overworld looks for colony sites (R2.26). */
     private final ColonyService colony;
     private final ColonyMaterializer colonies;
+    private final LevelCrafting crafting;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** Players showing build zones, and what they were last sent. */
@@ -95,7 +97,7 @@ public final class DimensionRuntime {
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
                              LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants,
-                             ColonyService colony, ColonyMaterializer colonies) {
+                             ColonyService colony, ColonyMaterializer colonies, LevelCrafting crafting) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -114,6 +116,7 @@ public final class DimensionRuntime {
         this.care = new LevelCare(level, villages, defense::calm);
         this.colony = colony;
         this.colonies = colonies;
+        this.crafting = crafting;
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -169,7 +172,9 @@ public final class DimensionRuntime {
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
-                colony, materializer);
+                colony, materializer,
+                new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
+                        (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)));
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
@@ -375,6 +380,11 @@ public final class DimensionRuntime {
             colony.step(COLONY_CANDIDATES_PER_STEP);
             colonies.step();
         }
+    }
+
+    /** Scheduler job (R1.33, R1.34): what crafting needs to know of each village's craftsmen and needs. */
+    void observeCrafting() {
+        villages.all().forEach(crafting::observe);
     }
 
     /** Decisions of colonization in this dimension; null where it never runs (everything but the overworld). */
