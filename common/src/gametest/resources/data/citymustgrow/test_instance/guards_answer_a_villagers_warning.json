@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "function": "citymustgrow:guards_answer_a_villagers_warning",
-  "environment": "citymustgrow:defense_solo",
-  "structure": "citymustgrow:defense_area",
-  "max_ticks": 800
-}

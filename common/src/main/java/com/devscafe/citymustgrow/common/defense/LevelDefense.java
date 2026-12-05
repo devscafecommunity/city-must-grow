@@ -1,5 +1,7 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.actor.Persona;
 import com.devscafe.citymustgrow.common.actor.Personas;
@@ -8,14 +10,19 @@ import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.Actor;
 import com.devscafe.citymustgrow.core.defense.CivilianOrder;
 import com.devscafe.citymustgrow.core.defense.GuardOrder;
+import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.defense.GuardTactics;
 import com.devscafe.citymustgrow.core.defense.Reinforcements;
+import com.devscafe.citymustgrow.core.defense.Routes;
 import com.devscafe.citymustgrow.core.defense.Squad;
 import com.devscafe.citymustgrow.core.defense.Threat;
 import com.devscafe.citymustgrow.core.defense.VillageDefense;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -50,6 +57,16 @@ public final class LevelDefense {
     private static final int GOLEM_SPAWN_ATTEMPTS = 10;
     private static final int GOLEM_SPAWN_RANGE = 8;
     private static final int GOLEM_SPAWN_HEIGHT = 6;
+    /** The founding garrison comes half a minute after the village is found. */
+    public static final long GARRISON_DELAY_TICKS = 600;
+    public static final ResourceId SPOTTER = ResourceId.parse("citymustgrow:spotter");
+    private static final double SPOTTER_FLEE_RANGE = 10;
+    /** The spotter moves on to the next lookout every half minute. */
+    private static final long SPOTTER_WATCH_TICKS = 600;
+    private static final int SPOTTER_LOOKOUTS = 4;
+    private static final int SPOTTER_RING = 24;
+    private static final int SPOTTER_RING_POINTS = 8;
+    private static final int SPOTTER_ARRIVED = 2;
 
     /** The last decision for one village, for debug commands and tests. */
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
@@ -65,6 +82,10 @@ public final class LevelDefense {
     private final Allies allies;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
+    /** When each village was first watched since the server started: its garrison comes half a minute later. */
+    private final Map<VillageId, Long> firstSeen = new HashMap<>();
+    /** Since when each garrisoned village has been without its spotter. */
+    private final Map<VillageId, Long> spotterMissed = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
     /** This step's loans: lent guard → village it helps. */
     private Map<UUID, VillageId> loans = Map.of();
@@ -179,11 +200,45 @@ public final class LevelDefense {
         orders.civilians().forEach(order -> busy.add(order.civilian()));
         reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
                 orders.guards(), orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size()));
+        lookOut(watch, now);
         recruit(watch, now);
+    }
+
+    /**
+     * The spotter keeps a lookout: calm, it walks from one high point of the perimeter to the next
+     * (it stands where it sees far, and the village hears what it sees, like from a watchtower);
+     * with a hostile close to it, it is no fighter and runs to the rally point.
+     */
+    private void lookOut(VillageWatch watch, long now) {
+        watch.spotter().ifPresent(spotter -> {
+            if (spotter instanceof com.devscafe.citymustgrow.common.actor.Actor actor) {
+                actor.followOrdersUntil(now + 2L * STEP_TICKS);
+            }
+            boolean threatened = watch.hostiles().stream().anyMatch(hostile -> hostile.distanceTo(spotter) < SPOTTER_FLEE_RANGE);
+            var route = watch.perimeter().isEmpty()
+                    ? Routes.ring(watch.rally(), SPOTTER_RING, SPOTTER_RING_POINTS)
+                    : watch.perimeter();
+            var lookouts = route.stream()
+                    .sorted(Comparator.comparingInt((Position point) -> -point.y()).thenComparing(Comparator.naturalOrder()))
+                    .limit(SPOTTER_LOOKOUTS)
+                    .toList();
+            var target = threatened ? watch.rally() : lookouts.get((int) ((now / SPOTTER_WATCH_TICKS) % lookouts.size()));
+            if (spotter.blockPosition().distSqr(DefenseScan.blockPos(target)) > SPOTTER_ARRIVED * SPOTTER_ARRIVED) {
+                spotter.getNavigation().moveTo(target.x() + 0.5, target.y(), target.z() + 0.5, threatened ? 0.9 : 0.6);
+            }
+        });
     }
 
     private void recruit(VillageWatch watch, long now) {
         var village = watch.village();
+        if (!rosters.garrisoned(village.id())) {
+            long seen = firstSeen.computeIfAbsent(village.id(), id -> now);
+            if (now - seen >= GARRISON_DELAY_TICKS && village.population() >= GuardRecruitment.SETTLED_POPULATION) {
+                garrison(watch, now);
+            }
+            return;
+        }
+        keepSpotter(watch, now);
         var recruitment = content.get().recruitment();
         var lastHire = rosters.lastHire(village.id());
         long sinceLastHire = lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
@@ -197,6 +252,47 @@ public final class LevelDefense {
                 .ifPresentOrElse(guard -> rosters.hire(village.id(), guard.getUUID(), now),
                         () -> village.stockpile().deposit(paid.get().item(), paid.get().amount()));
         villages.save(village);
+    }
+
+    /**
+     * Half a minute after the village is first watched (found, or first seen since this update), it
+     * gets its founding garrison, free: a guard for each round and a spotter. Guards it already
+     * has count towards it.
+     */
+    private void garrison(VillageWatch watch, long now) {
+        var village = watch.village();
+        var recruitment = content.get().recruitment();
+        int missing = Math.max(0, Math.min(recruitment.maxGuards(), GuardTactics.ROUND_GUARDS) - watch.guards().size());
+        for (int i = 0; i < missing; i++) {
+            personas.get(recruitment.persona())
+                    .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
+                    .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
+                    .ifPresent(guard -> rosters.hire(village.id(), guard.getUUID(), now));
+        }
+        if (watch.spotter().isEmpty()) {
+            sendSpotter(watch);
+        }
+        rosters.markGarrisoned(village.id(), now);
+        CityMustGrow.LOG.info("{} gets its garrison: {} guards and a spotter", village.name(), missing);
+    }
+
+    /** A lost spotter is replaced, free, a day after it was missed. */
+    private void keepSpotter(VillageWatch watch, long now) {
+        var village = watch.village().id();
+        if (watch.spotter().isPresent()) {
+            spotterMissed.remove(village);
+            return;
+        }
+        long missed = spotterMissed.computeIfAbsent(village, id -> now);
+        if (now - missed >= content.get().recruitment().cooldownTicks()) {
+            sendSpotter(watch);
+            spotterMissed.remove(village);
+        }
+    }
+
+    private void sendSpotter(VillageWatch watch) {
+        personas.get(SPOTTER).flatMap(persona -> hireActor(watch, persona))
+                .ifPresent(spotter -> rosters.setSpotter(watch.village().id(), Optional.of(spotter.getUUID())));
     }
 
     /** A new actor of the persona near the center, named after the village it serves. */

@@ -9,8 +9,8 @@ public record SimulationSettings(long tickBudgetNanos, int detectionPeriodTicks,
 
     private static final long DEFAULT_TICK_BUDGET_NANOS = 2_000_000L;
     private static final int DEFAULT_MAX_CATCH_UP_DAYS = 60;
-    /** Village detection around players runs every 5 seconds per dimension. */
-    private static final int DEFAULT_DETECTION_PERIOD_TICKS = 100;
+    /** Village detection around players runs every second per dimension (a found village gets going at once). */
+    private static final int DEFAULT_DETECTION_PERIOD_TICKS = 20;
     /** Daily food need per villager, in vanilla villager food points (one bread = 4). */
     private static final int DEFAULT_NUTRITION_PER_VILLAGER = 2;
     /** Physical workers act every half second (one log per step while chopping). */

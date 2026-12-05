@@ -65,11 +65,12 @@ public record MarketOffer(boolean open, String village, String stall, Anchor anc
     /**
      * One good: the village's stock and what the player holds of it, its price per unit (in
      * thousandths of an emerald), what one stack ({@code lot}) would fetch, what buying {@code buyLot}
-     * (0 when the village has none to spare) would cost, why it costs that, and whether it is a
-     * good of the stall the market was opened at.
+     * (0 when the village has none to spare) would cost, why it costs that, whether it is a good of
+     * the stall the market was opened at, and how many units the village asks for (its works, its
+     * food: 0 if none; selling them earns double reputation).
      */
     public record Good(String item, long stock, long held, long milliPrice, long lot, long sellValue, long buyLot,
-                       long buyCost, Mood mood, boolean featured) {
+                       long buyCost, Mood mood, boolean featured, long wanted) {
 
         static final StreamCodec<FriendlyByteBuf, Good> CODEC = StreamCodec.of(
                 (buffer, good) -> {
@@ -83,10 +84,11 @@ public record MarketOffer(boolean open, String village, String stall, Anchor anc
                     buffer.writeVarLong(good.buyCost());
                     buffer.writeVarInt(good.mood().ordinal());
                     buffer.writeBoolean(good.featured());
+                    buffer.writeVarLong(good.wanted());
                 },
                 buffer -> new Good(Wire.readString(buffer), buffer.readVarLong(), buffer.readVarLong(),
                         buffer.readVarLong(), buffer.readVarLong(), buffer.readVarLong(), buffer.readVarLong(),
-                        buffer.readVarLong(), Mood.of(buffer.readVarInt()), buffer.readBoolean()));
+                        buffer.readVarLong(), Mood.of(buffer.readVarInt()), buffer.readBoolean(), buffer.readVarLong()));
     }
 
     /**

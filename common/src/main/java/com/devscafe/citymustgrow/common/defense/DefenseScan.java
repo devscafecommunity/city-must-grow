@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.core.building.BuildingType;
@@ -10,13 +11,15 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -35,10 +38,10 @@ import net.minecraft.world.phys.AABB;
  * budget: only entities in a box around each center, nearest first, are looked at. Any of the
  * village's bells ringing (the player, or vanilla villagers seeing raiders) sounds its alarm.
  *
- * <p>Villagers and iron golems belong to the nearest village center, so neighbouring villages
- * never give orders to the same entity; guards a village hired (actors) stay its own wherever they
- * are. Golems built by players are never drafted, nor are actors nobody hired (they keep to their
- * own goals). Hostiles are shared: a zombie between two villages
+ * <p>Villagers belong to the nearest village center, so neighbouring villages never give orders to
+ * the same entity; guards a village hired (actors) stay its own wherever they are. Iron golems are
+ * never guards: they keep their vanilla life (only kept out of water), and actors nobody hired keep
+ * to their own goals. Hostiles are shared: a zombie between two villages
  * threatens both. Creepers are reported and watched (civilians still flee them) but guards are
  * never sent to melee one, in {@link VillageWatch#situation}.
  */
@@ -52,10 +55,12 @@ final class DefenseScan {
     private static final int MAX_CIVILIANS = 48;
     private static final int MAX_GUARDS = 8;
     private static final int MAX_HOSTILES = 24;
+    private static final long ROUTES_TICKS = 1_200;
 
     private final ServerLevel level;
     private final DefenseSavedData rosters;
     private final Supplier<WorldContent> content;
+    private final Map<VillageId, GuardRoutes> routes = new HashMap<>();
 
     DefenseScan(ServerLevel level, DefenseSavedData rosters, Supplier<WorldContent> content) {
         this.level = level;
@@ -65,33 +70,56 @@ final class DefenseScan {
 
     List<VillageWatch> watch(Collection<Village> villages) {
         var active = villages.stream().filter(this::isActive).sorted(Comparator.comparing(Village::id)).toList();
-        Set<UUID> hiredAnywhere = active.stream()
-                .flatMap(village -> rosters.hired(village.id()).stream())
-                .collect(Collectors.toSet());
-        return active.stream().map(village -> watchOne(village, active, hiredAnywhere)).toList();
+        return active.stream().map(village -> watchOne(village, active)).toList();
     }
 
-    private VillageWatch watchOne(Village village, List<Village> active, Set<UUID> hiredAnywhere) {
+    private VillageWatch watchOne(Village village, List<Village> active) {
         var center = blockPos(village.site().center());
         var members = new AABB(center).inflate(MEMBER_RADIUS, VERTICAL_REACH, MEMBER_RADIUS);
         var civilians = level.getEntitiesOfClass(Villager.class, members,
                 villager -> villager.isAlive() && ownedBy(villager, village, active));
-        var natural = level.getEntitiesOfClass(IronGolem.class, members, golem -> golem.isAlive()
-                && !golem.isPlayerCreated() && !hiredAnywhere.contains(golem.getUUID()) && ownedBy(golem, village, active));
+        // Iron golems are not the village's guards (second playtest): they keep their vanilla life,
+        // only kept out of water. The village's guards are the actors it hired.
+        level.getEntitiesOfClass(IronGolem.class, members, golem -> golem.isAlive() && !golem.isPlayerCreated())
+                .forEach(Actor::keepOutOfWater);
         var hostiles = level.getEntitiesOfClass(Mob.class, new AABB(center).inflate(WATCH_RADIUS, VERTICAL_REACH, WATCH_RADIUS),
                 DefenseScan::isThreat);
-        var guards = Stream.concat(hired(village).stream(),
-                        VillageWatch.nearestFirst(natural, center, MAX_GUARDS).stream().map(PathfinderMob.class::cast))
-                .limit(MAX_GUARDS)
-                .toList();
+        var guards = hired(village).stream().limit(MAX_GUARDS).toList();
         var raid = level.getRaidAt(center);
         var watchtowers = village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(VillageWatch.WATCHTOWER))
                 .map(Lot::origin)
                 .toList();
+        var routes = routes(village);
         return new VillageWatch(village, center, VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS), guards,
                 VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES), raid != null && raid.isActive(),
-                bellRinging(center), watchtowers, shelters(village), level.isDarkOutside(), rally(village));
+                bellRinging(center), watchtowers, shelters(village), level.isDarkOutside(), rally(village),
+                routes.perimeter(), routes.inner(), spotter(village));
+    }
+
+    /** The village's spotter, if it is around; one that is gone is struck off. */
+    private Optional<PathfinderMob> spotter(Village village) {
+        var spotter = rosters.spotter(village.id())
+                .map(level::getEntity)
+                .filter(Entity::isAlive)
+                .filter(PathfinderMob.class::isInstance)
+                .map(PathfinderMob.class::cast);
+        if (spotter.isEmpty() && rosters.spotter(village.id()).isPresent()) {
+            rosters.setSpotter(village.id(), Optional.empty());
+        }
+        return spotter;
+    }
+
+    /** The village's rounds, worked out again every minute (new houses, a moved bell). */
+    private GuardRoutes routes(Village village) {
+        long now = level.getGameTime();
+        var known = routes.get(village.id());
+        if (known != null && now - known.at() < ROUTES_TICKS && known.rally().equals(rally(village))) {
+            return known;
+        }
+        var fresh = GuardRoutes.of(level, village, rally(village), now);
+        routes.put(village.id(), fresh);
+        return fresh;
     }
 
     /** The town hall once built (the village's heart, where everyone gathers), else the bell / center. */

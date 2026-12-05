@@ -75,7 +75,10 @@ final class MarketCounter {
                 deal.quantity(), deal.emeralds());
     }
 
-    /** The market as it stands now, with the outcome of the last order. */
+    /**
+     * The market as it stands now, with the outcome of the last order: what the village asks for
+     * first (most wanted first), then the stall's goods, then the rest.
+     */
     MarketOffer offer(Notice notice) {
         var village = session.village();
         if (village.isEmpty()) {
@@ -86,7 +89,8 @@ final class MarketCounter {
                 .filter(good -> Goods.item(good.item()).isPresent())
                 .map(good -> good(village.get(), good))
                 .flatMap(Optional::stream)
-                .sorted(Comparator.comparing((Good good) -> !good.featured()).thenComparing(Good::item))
+                .sorted(Comparator.comparingLong((Good good) -> -good.wanted())
+                        .thenComparing(good -> !good.featured()).thenComparing(Good::item))
                 .toList();
         return new MarketOffer(true, village.get().name(), stall.equals(Markets.NO_STALL) ? "" : stall.toString(), anchor,
                 village.get().stockpile().amount(Market.CURRENCY), service.bonusBasisPoints(village.get(), session.trader()),
@@ -104,7 +108,8 @@ final class MarketCounter {
                 .flatMap(buying -> service.quote(village, session.trader(), good.item(), sellLot)
                         .map(selling -> new Good(good.item().toString(), buying.stock(), held,
                                 Math.round(buying.unitPrice() * 1000), selling.lot(), selling.sellValue(), buying.buyLot(),
-                                buying.buyCost(), mood(village, good, buying), featured.contains(good.item()))));
+                                buying.buyCost(), mood(village, good, buying), featured.contains(good.item()),
+                                service.wanted(village, good.item()))));
     }
 
     /** Why the price is what it is: the village wants the good, has little or plenty of it, or neither. */

@@ -8,6 +8,8 @@ import com.devscafe.citymustgrow.common.connection.ClientRequirement;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
+import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketClose;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
@@ -75,6 +77,10 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(VillageBookRequest.TYPE, VillageBookRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillageBookRequest.TYPE,
                 (payload, context) -> mod.onVillageBookRequest(context.player()));
+        PayloadTypeRegistry.playS2C().register(BuildZones.TYPE, BuildZones.CODEC);
+        PayloadTypeRegistry.playC2S().register(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BuildZonesWatch.TYPE,
+                (payload, context) -> mod.onBuildZonesWatch(context.player(), payload));
     }
 
     /**

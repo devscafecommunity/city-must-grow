@@ -22,10 +22,13 @@ import java.util.UUID;
  * @param raid        whether a raid is going on at the village
  * @param night       whether it is night: calm guards then split between rounds and rest
  * @param now         game time
+ * @param perimeter   the round around the outer buildings, on dry ground ({@link Routes#perimeter});
+ *                    empty: a plain ring around the rally point
+ * @param inner       the round around the village's heart, along its ways out; empty: a plain ring
  */
 public record Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
                         Set<UUID> meleeUnsafe, List<Position> watchtowers, List<Position> shelters, boolean raid,
-                        boolean night, long now) {
+                        boolean night, long now, List<Position> perimeter, List<Position> inner) {
 
     public Situation {
         civilians = List.copyOf(civilians);
@@ -34,6 +37,16 @@ public record Situation(Position rally, List<Actor> civilians, List<Actor> guard
         meleeUnsafe = Set.copyOf(meleeUnsafe);
         watchtowers = List.copyOf(watchtowers);
         shelters = List.copyOf(shelters);
+        perimeter = List.copyOf(perimeter);
+        inner = List.copyOf(inner);
+    }
+
+    /** Rounds on plain rings around the rally point. */
+    public Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
+                     Set<UUID> meleeUnsafe, List<Position> watchtowers, List<Position> shelters, boolean raid,
+                     boolean night, long now) {
+        this(rally, civilians, guards, hostiles, meleeUnsafe, watchtowers, shelters, raid, night, now, List.of(),
+                List.of());
     }
 
     /** No shelters, by day. */

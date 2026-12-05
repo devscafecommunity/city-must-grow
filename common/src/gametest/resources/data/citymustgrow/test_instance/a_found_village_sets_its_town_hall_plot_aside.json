@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
-  "function": "citymustgrow:a_village_hires_a_guard_with_its_iron",
+  "function": "citymustgrow:a_found_village_sets_its_town_hall_plot_aside",
   "environment": "citymustgrow:defense",
   "structure": "citymustgrow:defense_area",
-  "max_ticks": 400
+  "max_ticks": 200
 }

@@ -17,12 +17,14 @@ class GuardRecruitmentTest {
     private final GuardRecruitment recruitment = GuardRecruitment.defaults();
 
     @Test
-    void a_settled_village_wants_one_guard_and_bigger_ones_more_up_to_a_cap() {
+    void a_settled_village_wants_a_guard_on_each_round_and_bigger_ones_more_up_to_a_cap() {
+        var large = new GuardRecruitment(GuardRecruitment.defaults().prices(), GuardRecruitment.VILLAGERS_PER_GUARD, 6,
+                GuardRecruitment.HIRE_COOLDOWN_TICKS, GuardRecruitment.GUARD_PERSONA);
         assertThat(recruitment.wanted(1)).isZero();
-        assertThat(recruitment.wanted(GuardRecruitment.SETTLED_POPULATION)).isEqualTo(1);
-        assertThat(recruitment.wanted(5)).isEqualTo(1);
-        assertThat(recruitment.wanted(12)).isEqualTo(2);
+        assertThat(recruitment.wanted(GuardRecruitment.SETTLED_POPULATION)).isEqualTo(GuardTactics.ROUND_GUARDS);
         assertThat(recruitment.wanted(100)).isEqualTo(GuardRecruitment.MAX_GUARDS);
+        assertThat(large.wanted(12)).isEqualTo(GuardTactics.ROUND_GUARDS);
+        assertThat(large.wanted(30)).isEqualTo(5);
     }
 
     @Test
@@ -64,7 +66,7 @@ class GuardRecruitmentTest {
     void a_village_with_enough_guards_keeps_its_iron() {
         var village = village(6, GuardRecruitment.IRON_COST, 0);
 
-        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true)).isEmpty();
+        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, Long.MAX_VALUE, true)).isEmpty();
         assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(GuardRecruitment.IRON_COST);
     }
 

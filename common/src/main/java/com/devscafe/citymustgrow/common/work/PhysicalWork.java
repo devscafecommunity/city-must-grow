@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.common.work;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.core.app.VillageDeliveries;
@@ -50,6 +52,8 @@ public final class PhysicalWork {
     public static final ResourceId FARMER = ResourceId.of(ResourceId.DEFAULT_NAMESPACE, "farmer");
     public static final ResourceId WOODCUTTER = ResourceId.of("citymustgrow", "woodcutter");
     public static final ResourceId MINER = ResourceId.of("citymustgrow", "miner");
+    /** Debug ultra tick: every task takes this many steps per work step. */
+    public static final int ULTRA_SPEED = 10;
     /** Villagers this far from the center belong to the village. */
     public static final int VILLAGE_RADIUS = 48;
 
@@ -70,10 +74,13 @@ public final class PhysicalWork {
     /** Jobs in staffing priority order: building first, then food. */
     private final Map<ResourceId, Trade> trades = new LinkedHashMap<>();
     private final Map<UUID, Assignment> assignments = new HashMap<>();
+    private final LevelBuilders builders;
+    private int speed = 1;
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
-                        Consumer<Village> onBuilt, Predicate<UUID> offDuty) {
+                        Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas) {
         this.level = level;
+        this.builders = new LevelBuilders(level, personas);
         this.villages = villages;
         this.blueprints = blueprints;
         this.construction = new LevelConstruction(level, blueprints);
@@ -92,13 +99,24 @@ public final class PhysicalWork {
         var staffed = new HashMap<UUID, Assignment>();
         villages.all().stream()
                 .filter(this::isActive)
-                .forEach(village -> staff(village, staffed));
+                .forEach(village -> {
+                    staff(village, staffed);
+                    sendBuilder(village, staffed);
+                });
         assignments.entrySet().stream()
                 .filter(entry -> staffed.get(entry.getKey()) != entry.getValue())
                 .forEach(entry -> entry.getValue().task().stop());
         assignments.clear();
         assignments.putAll(staffed);
-        assignments.values().forEach(assignment -> assignment.task().step());
+        for (int i = 0; i < speed; i++) {
+            assignments.values().stream().filter(assignment -> !assignment.task().finished())
+                    .forEach(assignment -> assignment.task().step());
+        }
+    }
+
+    /** Task steps per work step: 1, or more under the debug ultra tick. */
+    public void speed(int steps) {
+        speed = Math.max(1, steps);
     }
 
     public int activeWorkers() {
@@ -115,6 +133,28 @@ public final class PhysicalWork {
         return village.construction().flatMap(site -> blueprints.find(site.blueprint())
                 .map(loaded -> new BuilderTask(site, loaded.blueprint(), construction, new VillagerBody(villager),
                         () -> villages.save(village), () -> onBuilt.accept(village))));
+    }
+
+    /**
+     * Every village that builds gets its own builder actor on the works too, besides any unemployed
+     * villager: natural villages have next to none (second playtest: works stayed at 0%).
+     */
+    private void sendBuilder(Village village, Map<UUID, Assignment> staffed) {
+        if (village.construction().isEmpty()) {
+            return;
+        }
+        builders.builder(village).ifPresent(actor -> keepOrStartBuilding(village, actor)
+                .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
+    }
+
+    private Optional<Assignment> keepOrStartBuilding(Village village, Actor actor) {
+        var existing = assignments.get(actor.getUUID());
+        if (existing != null && !existing.task().finished()) {
+            return Optional.of(existing);
+        }
+        return village.construction().flatMap(site -> blueprints.find(site.blueprint())
+                .map(loaded -> new Assignment(BUILDER, new BuilderTask(site, loaded.blueprint(), construction,
+                        new ActorBody(actor), () -> villages.save(village), () -> onBuilt.accept(village)))));
     }
 
     private boolean isActive(Village village) {

@@ -3,11 +3,15 @@
   "entity.citymustgrow.actor": "Ator",
   "citymustgrow.persona.guard": "Guarda",
   "citymustgrow.persona.builder": "Construtor",
+  "citymustgrow.persona.spotter": "Vigia",
   "citymustgrow.persona.settler": "Colono",
   "citymustgrow.actor.of_village": "%s de %s",
   "citymustgrow.persona.merchant": "Mercador",
   "citymustgrow.persona.caravaneer": "Caravaneiro",
   "key.citymustgrow.village_book": "Livro da vila",
+  "key.citymustgrow.build_zones": "Mostrar zonas de obra",
+  "citymustgrow.zones.on": "Zonas de obra visíveis: limite verde, obra laranja, terreno reservado amarelo",
+  "citymustgrow.zones.off": "Zonas de obra escondidas",
   "citymustgrow.hud.people": "%s aldeões · %s camas · %s guardas",
   "citymustgrow.hud.alarm": "⚠ Alarme! %s ameaças",
   "citymustgrow.hud.threats": "%s ameaças por perto",
@@ -92,5 +96,7 @@
   "citymustgrow.news.started": "%s começou a construir: %s",
   "citymustgrow.news.finished": "%s acabou de construir: %s",
   "citymustgrow.news.wants": "%s quer construir: %s, mas falta material: o mercado paga mais por ele",
-  "citymustgrow.news.storehouse": "%s montou o baú do armazém junto ao sino"
+  "citymustgrow.news.storehouse": "%s montou o baú do armazém junto ao sino",
+  "citymustgrow.market.asked": "Pede %s · rep. ×2",
+  "citymustgrow.market.asked.tip": "A vila precisa de mais %s para as obras ou para comer: vendê-los dá o dobro da reputação"
 }

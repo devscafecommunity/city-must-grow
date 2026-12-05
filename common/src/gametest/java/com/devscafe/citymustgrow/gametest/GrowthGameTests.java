@@ -251,6 +251,7 @@ final class GrowthGameTests {
         var village = Village.found(new VillageId(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8))),
                 VillageSite.at(center, landscape), name, level.getSeed(), level.getGameTime());
         villages(helper).save(village);
+        GameTestSupport.garrisoned(helper, village);
         return village;
     }
 }

@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
+import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
@@ -29,8 +30,11 @@ import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.port.StorehouseTakes;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import java.util.Collection;
 import java.util.Comparator;
@@ -66,6 +70,8 @@ public final class DimensionRuntime {
     private final LevelMerchants merchants;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
+    /** Players showing build zones, and what they were last sent. */
+    private final Map<UUID, BuildZones> zonesSent = new HashMap<>();
 
     private DimensionRuntime(ServerLevel level, VillagesSavedData villages, VillageFounder founder,
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
@@ -98,6 +104,9 @@ public final class DimensionRuntime {
         var blueprints = new TemplateBlueprints(level.getServer());
         Consumer<Village> finishBuilding = village -> {
             var building = village.construction().map(construction -> construction.lot().building());
+            village.construction().map(Construction::lot)
+                    .filter(lot -> lot.building().equals(TownHall.ID))
+                    .ifPresent(hall -> TownHall.moveBellInto(level, village, hall));
             constructions(villages, content).finish(village);
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
@@ -112,7 +121,7 @@ public final class DimensionRuntime {
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding()),
-                new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty),
+                new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas));
     }
 
@@ -208,6 +217,44 @@ public final class DimensionRuntime {
             }
         }
         statusSent.keySet().retainAll(present);
+        sendBuildZones();
+    }
+
+    /** The player shows build zones (sent from the next status broadcast on) or hides them. */
+    public void watchZones(UUID player, boolean on) {
+        if (on) {
+            zonesSent.putIfAbsent(player, null);
+        } else {
+            zonesSent.remove(player);
+        }
+    }
+
+    /** Players showing build zones get the land of the village they stand in, when it changes. */
+    private void sendBuildZones() {
+        for (var player : level.players()) {
+            if (!zonesSent.containsKey(player.getUUID())) {
+                continue;
+            }
+            var zones = nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
+                    .map(DimensionRuntime::buildZones)
+                    .orElse(BuildZones.NONE);
+            if (!zones.equals(zonesSent.get(player.getUUID()))) {
+                ClientPayloads.send(player, zones);
+                zonesSent.put(player.getUUID(), zones);
+            }
+        }
+    }
+
+    /** The village's land: where it may build (the lot planner's reach) and its lots, by state. */
+    static BuildZones buildZones(Village village) {
+        var center = village.site().center();
+        var underway = village.construction().map(Construction::lot);
+        var zones = village.plan().lots().stream()
+                .map(lot -> new BuildZones.Zone(Plots.isPlot(lot) ? BuildZones.Kind.PLOT
+                        : underway.filter(lot::equals).isPresent() ? BuildZones.Kind.UNDERWAY : BuildZones.Kind.BUILT,
+                        lot.origin().x(), lot.origin().y(), lot.origin().z(), lot.width(), lot.depth()))
+                .toList();
+        return new BuildZones(true, center.x(), center.y(), center.z(), LotPlanner.Settings.defaults().maxRadius(), zones);
     }
 
     /** The book of the village the player stands in, sent to them; false if they are in none. */

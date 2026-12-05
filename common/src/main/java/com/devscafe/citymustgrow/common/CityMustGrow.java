@@ -15,6 +15,7 @@ import com.devscafe.citymustgrow.common.server.SimulationSettings;
 import com.devscafe.citymustgrow.common.trade.MarketPrices;
 import com.devscafe.citymustgrow.common.trade.Markets;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
+import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
 import com.mojang.brigadier.CommandDispatcher;
 import java.util.Optional;
@@ -105,6 +106,12 @@ public final class CityMustGrow {
     /** Loader hook: the player closed the market screen. */
     public void onMarketClose(ServerPlayer player) {
         markets.onClose(player);
+    }
+
+    /** Loader hook: the player shows or hides build zones (every dimension follows the switch). */
+    public void onBuildZonesWatch(ServerPlayer player, BuildZonesWatch watch) {
+        runtime().ifPresent(server -> server.dimensions()
+                .forEach(dimension -> dimension.watchZones(player.getUUID(), watch.on())));
     }
 
     public void onServerStarted(MinecraftServer server) {

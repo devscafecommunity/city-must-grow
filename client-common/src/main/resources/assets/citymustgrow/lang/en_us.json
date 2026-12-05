@@ -3,11 +3,15 @@
   "entity.citymustgrow.actor": "Actor",
   "citymustgrow.persona.guard": "Guard",
   "citymustgrow.persona.builder": "Builder",
+  "citymustgrow.persona.spotter": "Spotter",
   "citymustgrow.persona.settler": "Settler",
   "citymustgrow.actor.of_village": "%s of %s",
   "citymustgrow.persona.merchant": "Merchant",
   "citymustgrow.persona.caravaneer": "Caravaneer",
   "key.citymustgrow.village_book": "Village book",
+  "key.citymustgrow.build_zones": "Show build zones",
+  "citymustgrow.zones.on": "Build zones shown: green edge, orange works, yellow land set aside",
+  "citymustgrow.zones.off": "Build zones hidden",
   "citymustgrow.hud.people": "%s villagers · %s beds · %s guards",
   "citymustgrow.hud.alarm": "⚠ Alarm! %s threats",
   "citymustgrow.hud.threats": "%s threats nearby",
@@ -92,5 +96,7 @@
   "citymustgrow.news.started": "%s starts building: %s",
   "citymustgrow.news.finished": "%s finished its %s",
   "citymustgrow.news.wants": "%s wants to build a %s but lacks materials: its market pays more for them",
-  "citymustgrow.news.storehouse": "%s set up its warehouse chest by the bell"
+  "citymustgrow.news.storehouse": "%s set up its warehouse chest by the bell",
+  "citymustgrow.market.asked": "Asks for %s · rep ×2",
+  "citymustgrow.market.asked.tip": "The village needs %s more for its works or its food: selling them earns double reputation"
 }

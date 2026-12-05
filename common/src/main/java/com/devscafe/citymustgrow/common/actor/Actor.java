@@ -33,6 +33,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
@@ -50,6 +51,8 @@ public final class Actor extends PathfinderMob implements ActorView {
 
     private static final EntityDataAccessor<Integer> CLOTHES_COLOR =
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.INT);
+    /** How much a path avoids the blocks next to water (vanilla default: 8, the same as no penalty for most mobs: 0). */
+    private static final float WATER_BORDER_MALUS = 8.0F;
     /** About one ambient particle burst every five seconds. */
     private static final int PARTICLE_CHANCE = 100;
 
@@ -66,6 +69,16 @@ public final class Actor extends PathfinderMob implements ActorView {
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
         setPersistenceRequired();
+        keepOutOfWater(this);
+    }
+
+    /**
+     * Paths never go through water and keep off its edge (second playtest: guards and golems
+     * walked into rivers and were stuck there). A mob already in water still swims out.
+     */
+    public static void keepOutOfWater(PathfinderMob mob) {
+        mob.setPathfindingMalus(PathType.WATER, -1.0F);
+        mob.setPathfindingMalus(PathType.WATER_BORDER, WATER_BORDER_MALUS);
     }
 
     public static AttributeSupplier.Builder createAttributes() {

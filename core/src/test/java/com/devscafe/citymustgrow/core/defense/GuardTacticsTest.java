@@ -27,12 +27,14 @@ class GuardTacticsTest {
     private final Squad squad = new Squad();
 
     @Test
-    void with_nothing_to_fear_one_guard_walks_the_round_around_the_village_and_the_others_patrol() {
-        var orders = plan(List.of(at(50, 3, 0), at(51, 9, 9)), List.of(), List.of(), false);
+    void with_nothing_to_fear_two_guards_walk_the_perimeter_one_each_way() {
+        var orders = plan(List.of(at(50, 24, 0), at(51, 24, 0)), List.of(), List.of(), false);
 
-        assertThat(orders).hasSize(2);
-        assertThat(orders.get(0)).isInstanceOf(GuardOrder.Round.class);
-        assertThat(orders.get(1)).isEqualTo(new GuardOrder.Patrol(id(51)));
+        assertThat(orders).hasSize(2).allMatch(GuardOrder.Round.class::isInstance);
+        var one = ((GuardOrder.Round) orders.get(0)).waypoint();
+        var other = ((GuardOrder.Round) orders.get(1)).waypoint();
+        assertThat(one.z()).isPositive();
+        assertThat(other.z()).isNegative();
     }
 
     @Test

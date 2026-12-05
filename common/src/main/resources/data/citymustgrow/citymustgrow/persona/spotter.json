@@ -1,0 +1,11 @@
+{
+  "name": "citymustgrow.persona.spotter",
+  "clothes_color": "#4E7A3A",
+  "equipment": {
+    "mainhand": "minecraft:spyglass",
+    "head": "minecraft:leather_helmet",
+    "feet": "minecraft:leather_boots"
+  },
+  "max_health": 24,
+  "combatant": false
+}
