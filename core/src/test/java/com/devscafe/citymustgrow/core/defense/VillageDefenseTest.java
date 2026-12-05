@@ -110,6 +110,47 @@ class VillageDefenseTest {
         assertThat(orders.guards()).extracting(GuardOrder::guard).containsExactly(id(50), id(51));
     }
 
+    @Test
+    void guards_do_not_chase_a_threat_beyond_the_leash_and_stay_with_the_villagers() {
+        var far = settings(new DefenseSettings.Limits(40, 32, 6));
+        var orders = new VillageDefense(far).step(situation(List.of(at(1, 30, 0)), List.of(GUARD),
+                List.of(at(100, 45, 0)), 0));
+
+        assertThat(orders.guards()).noneMatch(order -> order instanceof GuardOrder.Intercept);
+        var near = new VillageDefense(far).step(situation(List.of(at(1, 20, 0), at(2, 10, 0)), List.of(GUARD),
+                List.of(at(101, 30, 0)), 0));
+        assertThat(near.guards()).anyMatch(order -> order instanceof GuardOrder.Intercept);
+    }
+
+    @Test
+    void only_the_nearest_hostiles_are_reacted_to_in_one_step() {
+        var capped = settings(new DefenseSettings.Limits(96, 2, 6));
+        var hostiles = List.of(at(100, 30, 0), at(101, 31, 0), at(102, 32, 0), at(103, 33, 0));
+        var defense = new VillageDefense(capped);
+        defense.step(situation(List.of(at(1, 20, 0), at(2, 10, 0)), List.of(GUARD), hostiles, 0));
+
+        assertThat(defense.threats()).extracting(Threat::id).containsExactly(id(100), id(101));
+    }
+
+    @Test
+    void a_warning_is_passed_on_only_a_limited_number_of_times() {
+        var oneHop = new AlertNetwork(settings(new DefenseSettings.Limits(96, 32, 1)));
+        var chain = List.of(at(1, 0, 0), at(2, 10, 0), at(3, 20, 0), at(4, 30, 0));
+        var alert = oneHop.propagate(chain, List.of(), List.of(at(100, -14, 0)));
+
+        assertThat(alert.alertedCivilians()).containsExactlyInAnyOrder(id(1), id(2));
+        var unlimited = new AlertNetwork(settings(new DefenseSettings.Limits(96, 32, 9)))
+                .propagate(chain, List.of(), List.of(at(100, -14, 0)));
+        assertThat(unlimited.alertedCivilians()).hasSize(4);
+    }
+
+    private static DefenseSettings settings(DefenseSettings.Limits limits) {
+        var base = SETTINGS;
+        return new DefenseSettings(base.sightRadius(), base.relayRadius(), base.dangerRadius(), base.threatMemoryTicks(),
+                base.squadThreshold(), base.musterRadius(), base.alarmTicks(), base.utilityRange(),
+                base.watchtowerSightRadius(), base.reinforceRadius(), limits);
+    }
+
     private static Situation situation(List<Actor> civilians, List<Actor> guards, List<Actor> hostiles, long now) {
         return new Situation(RALLY, civilians, guards, hostiles, false, now);
     }

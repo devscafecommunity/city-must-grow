@@ -55,14 +55,42 @@ public final class AlertNetwork {
             if (seen.isEmpty()) {
                 continue;
             }
-            group.stream().map(Actor::id).filter(id -> !guardIds.contains(id)).forEach(alertedCivilians::add);
-            var groupGuards = group.stream().map(Actor::id).filter(guardIds::contains).toList();
+            var reached = withinHops(group, seen);
+            reached.stream().map(Actor::id).filter(id -> !guardIds.contains(id)).forEach(alertedCivilians::add);
+            var groupGuards = reached.stream().map(Actor::id).filter(guardIds::contains).toList();
             alertedGuards.addAll(groupGuards);
             if (!groupGuards.isEmpty()) {
                 reported.addAll(seen);
             }
         }
         return new Alert(alertedCivilians, alertedGuards, List.copyOf(reported));
+    }
+
+    /**
+     * Who the news reaches: those who saw a hostile themselves, and whoever is at most
+     * {@code maxRelayHops} relays away from them (R3.2: a warning does not cross a whole region).
+     */
+    private List<Actor> withinHops(List<Actor> group, List<Actor> seen) {
+        var reached = new LinkedHashSet<UUID>();
+        var frontier = new ArrayList<Actor>();
+        for (var member : group) {
+            if (seen.stream().anyMatch(hostile -> sees(member, hostile))) {
+                reached.add(member.id());
+                frontier.add(member);
+            }
+        }
+        for (int hop = 0; hop < settings.limits().maxRelayHops() && !frontier.isEmpty(); hop++) {
+            var next = new ArrayList<Actor>();
+            for (var member : group) {
+                if (!reached.contains(member.id())
+                        && frontier.stream().anyMatch(from -> from.isWithin(member.position(), settings.relayRadius()))) {
+                    next.add(member);
+                }
+            }
+            next.forEach(member -> reached.add(member.id()));
+            frontier = next;
+        }
+        return group.stream().filter(member -> reached.contains(member.id())).toList();
     }
 
     /** Everyone a warning from {@code start} reaches, removed from {@code unvisited}. */

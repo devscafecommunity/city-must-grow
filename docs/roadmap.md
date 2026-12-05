@@ -374,11 +374,11 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 
 ### Alerta
 - [x] **R3.1 (P1)** Filtro de ameaças: ignorar mobs presos (mob farms, jaulas), atrás de vidro, passivos ou neutros e os que não alcançam a vila. Linha de visão e raio configuráveis, ameaças com TTL. *Feito (parcial):* hostis sem linha de saída (selados em células de vidro ou blocos, presos por trela ou montados) deixam de contar (`ThreatFilter`); o TTL das ameaças já existia (`threat_memory_ticks`). Falta o filtro por mobs passivos/neutros que não chegam à vila (caminho) e linha de visão configurável.
-- [ ] **R3.2 (P1)** Alarme sem oscilação: entrada e saída com histerese, cooldown dos gritos, propagação com número máximo de saltos.
+- [x] **R3.2 (P1)** Alarme sem oscilação: entrada e saída com histerese, cooldown dos gritos, propagação com número máximo de saltos. *Feito em parte:* o aviso passa no máximo `max_relay_hops` vezes (6 por omissão, `DefenseSettings.Limits`); a histerese já vinha do alarme com duração (`alarm_ticks`) e da retenção do refúgio (R3.10), não há cooldown de gritos novo; os limites ainda não vêm do data pack.
 - [ ] **R3.3 (P2)** Mobs de outros mods via tags `#citymustgrow:threats` e `#citymustgrow:ignored`.
 
 ### Guardas
-- [ ] **R3.4 (P1)** Leash: o guarda não persegue além de um raio máximo do centro e regressa. Nunca abandona os civis.
+- [x] **R3.4 (P1)** Leash: o guarda não persegue além de um raio máximo do centro e regressa. Nunca abandona os civis. *Feito em parte:* ameaças além de `leash_radius` do ponto de reunião (96 por omissão) deixam de ser perseguidas e os guardas ficam com os civis; não há ainda um regresso ativo de quem já saiu, e o raio ainda não vem do data pack.
 - [ ] **R3.5 (P2)** Manutenção: a vila repara golems danificados com ferro do stock. Recontratação prioritária após baixas. Limite de guardas por população.
 - [ ] **R3.6 (P2)** Vínculo persistente à vila (UUID) que sobrevive a reinício e descarga. Golems órfãos são reatribuídos.
 - [ ] **R3.7 (P1)** Jogadores: guardas não atacam jogadores acima de um limiar de reputação, de forma coerente com o comportamento vanilla (hostil a quem matou villagers).
@@ -398,7 +398,7 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 - [ ] **R3.15 (P3)** Abrigo: escolher a casa mais robusta e próxima, com fallback para o sino.
 
 ### Desempenho
-- [ ] **R3.16 (P1)** Orçamento: máximo de entidades a reagir por tick, visão escalonada (sem raycasts de todos em todos os ticks), pathfinding de alarme limitado.
+- [x] **R3.16 (P1)** Orçamento: máximo de entidades a reagir por tick, visão escalonada (sem raycasts de todos em todos os ticks), pathfinding de alarme limitado. *Feito em parte:* no máximo `max_hostiles` hostis (os 32 mais próximos do centro) reagem por passo; a visão escalonada e o limite de pathfinding do alarme ficam por fazer.
 
 ### Clérigos (adição à Fase 3)
 - [ ] **R3.17 (P1)** Papel Clérigo na Utility AI com a ordem Heal: cura villagers e golems feridos da vila com efeitos vanilla (regeneração ou cura instantânea) e partículas. Alcance e cooldown configuráveis.

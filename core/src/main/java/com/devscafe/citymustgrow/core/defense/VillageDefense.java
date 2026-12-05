@@ -45,15 +45,35 @@ public final class VillageDefense {
         if (situation.raid()) {
             soundAlarm(situation.now());
         }
-        var alert = network.propagate(situation.civilians(), situation.guards(), situation.hostiles(),
-                situation.watchtowers());
-        threats.update(situation.hostiles(), alert.reported(), situation.now());
+        var hostiles = nearestHostiles(situation);
+        var alert = network.propagate(situation.civilians(), situation.guards(), hostiles, situation.watchtowers());
+        threats.update(hostiles, alert.reported(), situation.now());
         boolean alarm = alarmed(situation.now());
         var civilianOrders = keepSheltering(situation,
                 civilians.orders(situation, alarm, alert.alertedCivilians()), alarm);
-        var guardOrders = commitment.apply(situation.now(), tactics.plan(situation, threats.known(), alarm, squad,
-                Refuges.holdPoints(situation, civilianOrders)), situation, threats.known());
+        var chased = withinLeash(situation, threats.known());
+        var guardOrders = commitment.apply(situation.now(), tactics.plan(situation, chased, alarm, squad,
+                Refuges.holdPoints(situation, civilianOrders)), situation, chased);
         return new Orders(guardOrders, civilianOrders);
+    }
+
+    /** At most {@code maxHostiles} hostiles, the nearest to the rally point first (R3.16). */
+    private List<Actor> nearestHostiles(Situation situation) {
+        int max = settings.limits().maxHostiles();
+        if (situation.hostiles().size() <= max) {
+            return situation.hostiles();
+        }
+        return situation.hostiles().stream()
+                .sorted(Comparator.comparingLong((Actor hostile) -> hostile.position().distanceSquared(situation.rally()))
+                        .thenComparing(Actor::id))
+                .limit(max)
+                .toList();
+    }
+
+    /** Threats the guards may go after: none beyond the leash, so they stay with the villagers (R3.4). */
+    private List<Threat> withinLeash(Situation situation, List<Threat> known) {
+        long leash = (long) settings.limits().leashRadius() * settings.limits().leashRadius();
+        return known.stream().filter(threat -> threat.position().distanceSquared(situation.rally()) <= leash).toList();
     }
 
     /**
