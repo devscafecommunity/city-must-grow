@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.economy;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.kernel.Ordered;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -15,6 +16,6 @@ public record Economy(List<JobDefinition> jobs, Diet diet) {
     }
 
     public Map<ResourceId, Double> weights() {
-        return jobs.stream().collect(Collectors.toMap(JobDefinition::job, JobDefinition::weight));
+        return jobs.stream().collect(Ordered.toMap(JobDefinition::job, JobDefinition::weight));
     }
 }

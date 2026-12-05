@@ -1,6 +1,6 @@
 package com.devscafe.citymustgrow.core.rules;
 
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.DoubleBinaryOperator;
 
@@ -12,7 +12,7 @@ public sealed interface Expression {
     void collectVariables(Set<String> into);
 
     default Set<String> variables() {
-        var names = new HashSet<String>();
+        var names = new LinkedHashSet<String>();
         collectVariables(names);
         return Set.copyOf(names);
     }

@@ -3,7 +3,7 @@ package com.devscafe.citymustgrow.core.app;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -20,7 +20,7 @@ public final class GrowthCouncil {
     public static final long SETTLE_TICKS = 600;
 
     /** The game tick from which each village may meet next. */
-    private final Map<VillageId, Long> nextMeeting = new HashMap<>();
+    private final Map<VillageId, Long> nextMeeting = new LinkedHashMap<>();
 
     /** The first of {@code villages} whose council is due, which meets now; the others wait for a later check. */
     public Optional<VillageId> nextToMeet(Collection<VillageId> villages, long gameTime) {

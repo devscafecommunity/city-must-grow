@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.trade;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.persistence.LenientCodecs;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.trade.Standing;
 import com.devscafe.citymustgrow.core.trade.TradeLedger;
@@ -62,13 +63,13 @@ public final class MarketSavedData extends SavedData implements TradeLedger {
 
     private static final Codec<HistoryEntry> HISTORY = RecordCodecBuilder.create(instance -> instance.group(
             VillageCodecs.VILLAGE_ID.fieldOf("village").forGetter(HistoryEntry::village),
-            TRADE.listOf().fieldOf("trades").forGetter(HistoryEntry::trades)
+            LenientCodecs.skipping(TRADE, "trade").fieldOf("trades").forGetter(HistoryEntry::trades)
     ).apply(instance, HistoryEntry::new));
 
     public static final Codec<MarketSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),
-            STANDING.listOf().fieldOf("standings").forGetter(MarketSavedData::standingEntries),
-            HISTORY.listOf().fieldOf("history").forGetter(MarketSavedData::historyEntries)
+            LenientCodecs.skipping(STANDING, "reputation entry").fieldOf("standings").forGetter(MarketSavedData::standingEntries),
+            LenientCodecs.skipping(HISTORY, "trade history").fieldOf("history").forGetter(MarketSavedData::historyEntries)
     ).apply(instance, (format, standings, history) -> new MarketSavedData(standings, history)));
 
     public static final SavedDataType<MarketSavedData> TYPE = new SavedDataType<>(

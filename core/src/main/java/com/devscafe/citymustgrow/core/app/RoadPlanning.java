@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.app;
 
+import com.devscafe.citymustgrow.core.kernel.Ordered;
 import com.devscafe.citymustgrow.core.network.Link;
 import com.devscafe.citymustgrow.core.network.Neighbourhood;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
@@ -9,7 +10,7 @@ import com.devscafe.citymustgrow.core.network.RoadPlanner;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,7 +32,7 @@ public final class RoadPlanning {
     private final NetworkStore store;
     private final RoadPlanner planner;
     private final Supplier<NetworkSettings> settings;
-    private final Set<Link> attempted = new HashSet<>();
+    private final Set<Link> attempted = new LinkedHashSet<>();
     private int nextBlind;
 
     public RoadPlanning(VillageRepository repository, NetworkStore store, RoadPlanner planner, NetworkSettings settings) {
@@ -116,7 +117,7 @@ public final class RoadPlanning {
     }
 
     private Map<VillageId, Village> byId() {
-        return repository.all().stream().collect(Collectors.toMap(Village::id, Function.identity()));
+        return repository.all().stream().collect(Ordered.toMap(Village::id, Function.identity()));
     }
 
     private Stream<Link> lanes(Map<VillageId, Village> villages) {

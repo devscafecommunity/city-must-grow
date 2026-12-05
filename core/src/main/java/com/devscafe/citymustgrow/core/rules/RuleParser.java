@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.rules;
 
+import com.devscafe.citymustgrow.core.kernel.Ordered;
 import com.devscafe.citymustgrow.core.rules.Condition.Comparison;
 import com.devscafe.citymustgrow.core.rules.Expression.Operator;
 import java.util.ArrayList;
@@ -27,9 +28,9 @@ import java.util.stream.Collectors;
 public final class RuleParser {
 
     private static final Map<String, Operator> OPERATORS = Arrays.stream(Operator.values())
-            .collect(Collectors.toMap(operator -> operator.symbol, Function.identity()));
+            .collect(Ordered.toMap(operator -> operator.symbol, Function.identity()));
     private static final Map<String, Comparison> COMPARISONS = Arrays.stream(Comparison.values())
-            .collect(Collectors.toMap(comparison -> comparison.symbol, Function.identity()));
+            .collect(Ordered.toMap(comparison -> comparison.symbol, Function.identity()));
     private static final List<String> SYMBOLS = List.of("<=", ">=", "==", "!=", "<", ">", "+", "-", "*", "/", "(", ")");
 
     private enum Kind { NUMBER, NAME, SYMBOL, END }

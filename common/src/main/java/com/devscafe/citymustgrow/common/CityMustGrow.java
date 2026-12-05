@@ -120,7 +120,8 @@ public final class CityMustGrow {
     }
 
     public void onServerTick(MinecraftServer server) {
-        runtime().ifPresent(ServerRuntime::tick);
+        runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
+                server.tickRateManager().nanosecondsPerTick()));
     }
 
     /** Loader hook: a player asked for the book of the village they stand in. */

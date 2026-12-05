@@ -5,8 +5,8 @@ import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -66,13 +66,13 @@ public final class RoadPlanner {
     }
 
     public Optional<Road> plan(Position from, Position to, RoadGround ground) {
-        var memo = new HashMap<RoadPoint, Cell>();
+        var memo = new LinkedHashMap<RoadPoint, Cell>();
         RoadGround cached = (x, z) -> memo.computeIfAbsent(new RoadPoint(x, z), point -> ground.cell(x, z));
         var goal = new RoadPoint(to.x(), to.z());
         var open = new PriorityQueue<>(ORDER);
-        var best = new HashMap<RoadPoint, Long>();
-        var parent = new HashMap<RoadPoint, RoadPoint>();
-        Set<RoadPoint> closed = new HashSet<>();
+        var best = new LinkedHashMap<RoadPoint, Long>();
+        var parent = new LinkedHashMap<RoadPoint, RoadPoint>();
+        Set<RoadPoint> closed = new LinkedHashSet<>();
         var start = new RoadPoint(from.x(), from.z());
         open.add(new Node(start.x(), start.z(), 0, heuristic(start, goal), 0));
         best.put(start, 0L);

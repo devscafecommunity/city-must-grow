@@ -1,10 +1,11 @@
 package com.devscafe.citymustgrow.core.defense;
 
+import com.devscafe.citymustgrow.core.kernel.Ordered;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -37,7 +38,7 @@ public final class AlertNetwork {
 
     public Alert propagate(List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
                            List<Position> watchtowers) {
-        Set<UUID> guardIds = guards.stream().map(Actor::id).collect(Collectors.toSet());
+        Set<UUID> guardIds = guards.stream().map(Actor::id).collect(Ordered.toSet());
         var unvisited = new ArrayList<>(Actor.byId(Stream.concat(civilians.stream(), guards.stream()).toList()));
         var alertedCivilians = new TreeSet<UUID>();
         var alertedGuards = new TreeSet<UUID>();
@@ -68,7 +69,7 @@ public final class AlertNetwork {
     private List<Actor> linkedTo(Actor start, List<Actor> unvisited) {
         var group = new ArrayList<Actor>();
         var queue = new ArrayDeque<Actor>(List.of(start));
-        var queued = new HashSet<UUID>(Set.of(start.id()));
+        var queued = new LinkedHashSet<UUID>(Set.of(start.id()));
         while (!queue.isEmpty()) {
             var current = queue.removeFirst();
             group.add(current);

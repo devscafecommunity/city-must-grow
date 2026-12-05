@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.defense;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.persistence.LenientCodecs;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -41,10 +42,10 @@ public final class DefenseSavedData extends SavedData {
                 UUIDUtil.STRING_CODEC.xmap(VillageId::new, VillageId::value).fieldOf("village").forGetter(Roster::village),
                 UUIDUtil.STRING_CODEC.listOf().fieldOf("guards").forGetter(Roster::guards),
                 Codec.LONG.fieldOf("last_hire").forGetter(Roster::lastHire),
-                Codec.BOOL.optionalFieldOf("garrisoned", false).forGetter(Roster::garrisoned),
-                UUIDUtil.STRING_CODEC.optionalFieldOf("spotter").forGetter(Roster::spotter),
-                VillageCodecs.POSITION.listOf().optionalFieldOf("marks", List.of()).forGetter(Roster::marks),
-                Codec.INT.optionalFieldOf("lamps", 0).forGetter(Roster::lamps)
+                Codec.BOOL.lenientOptionalFieldOf("garrisoned", false).forGetter(Roster::garrisoned),
+                UUIDUtil.STRING_CODEC.lenientOptionalFieldOf("spotter").forGetter(Roster::spotter),
+                VillageCodecs.POSITION.listOf().lenientOptionalFieldOf("marks", List.of()).forGetter(Roster::marks),
+                Codec.INT.lenientOptionalFieldOf("lamps", 0).forGetter(Roster::lamps)
         ).apply(instance, Roster::new));
 
         Roster withGuards(List<UUID> others, long hiredAt) {
@@ -58,7 +59,7 @@ public final class DefenseSavedData extends SavedData {
 
     public static final Codec<DefenseSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),
-            Roster.CODEC.listOf().fieldOf("rosters").forGetter(data -> List.copyOf(data.rosters.values()))
+            LenientCodecs.skipping(Roster.CODEC, "defense roster").fieldOf("rosters").forGetter(data -> List.copyOf(data.rosters.values()))
     ).apply(instance, (format, rosters) -> new DefenseSavedData(rosters)));
 
     public static final SavedDataType<DefenseSavedData> TYPE = new SavedDataType<>(

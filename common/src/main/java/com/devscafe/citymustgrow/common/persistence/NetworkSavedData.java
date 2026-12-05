@@ -48,7 +48,7 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
             VillageCodecs.VILLAGE_ID.fieldOf("a").forGetter(Relation::first),
             VillageCodecs.VILLAGE_ID.fieldOf("b").forGetter(Relation::second),
             Codec.INT.fieldOf("affinity").forGetter(Relation::affinity),
-            Codec.LONG.optionalFieldOf("last_contact").forGetter(Relation::lastContact)
+            Codec.LONG.lenientOptionalFieldOf("last_contact").forGetter(Relation::lastContact)
     ).apply(instance, Relation::new));
 
     private static final Codec<Map<ResourceId, Long>> GOODS = Codec.unboundedMap(VillageCodecs.RESOURCE_ID, Codec.LONG);
@@ -66,16 +66,16 @@ public final class NetworkSavedData extends SavedData implements NetworkStore {
             VillageCodecs.VILLAGE_ID.fieldOf("a").forGetter(PlannedRoad::first),
             VillageCodecs.VILLAGE_ID.fieldOf("b").forGetter(PlannedRoad::second),
             Codec.INT.listOf().fieldOf("points").forGetter(PlannedRoad::points),
-            Codec.BOOL.optionalFieldOf("blind", false).forGetter(PlannedRoad::blind)
+            Codec.BOOL.lenientOptionalFieldOf("blind", false).forGetter(PlannedRoad::blind)
     ).apply(instance, PlannedRoad::new)).validate(road -> road.points().size() >= 4 && road.points().size() % 2 == 0
             ? DataResult.success(road) : DataResult.error(() -> "a road needs pairs of coordinates: " + road.points()));
 
     public static final Codec<NetworkSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),
             Codec.LONG.fieldOf("next_day").forGetter(data -> data.network.nextDay()),
-            RELATION.listOf().fieldOf("relations").forGetter(NetworkSavedData::relations),
-            CARAVAN.listOf().fieldOf("caravans").forGetter(data -> data.network.caravans()),
-            ROAD.listOf().fieldOf("roads").forGetter(NetworkSavedData::roads)
+            LenientCodecs.skipping(RELATION, "relation").fieldOf("relations").forGetter(NetworkSavedData::relations),
+            LenientCodecs.skipping(CARAVAN, "caravan").fieldOf("caravans").forGetter(data -> data.network.caravans()),
+            LenientCodecs.skipping(ROAD, "planned road").fieldOf("roads").forGetter(NetworkSavedData::roads)
     ).apply(instance, NetworkSavedData::decode));
 
     public static final SavedDataType<NetworkSavedData> TYPE = new SavedDataType<>(

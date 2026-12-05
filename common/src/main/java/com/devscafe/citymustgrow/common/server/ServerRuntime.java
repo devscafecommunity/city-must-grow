@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
+import com.devscafe.citymustgrow.core.kernel.Backoff;
 import com.devscafe.citymustgrow.core.kernel.Every;
 import com.devscafe.citymustgrow.core.kernel.TickReport;
 import com.devscafe.citymustgrow.core.kernel.TickScheduler;
@@ -38,6 +39,8 @@ public final class ServerRuntime {
     private final long budgetNanos;
     private TickReport lastTick = new TickReport(0, 0, 0);
     private boolean ultra;
+    private long currentBudget;
+    private long deferred;
 
     private ServerRuntime(Map<ResourceKey<Level>, DimensionRuntime> dimensions, TickScheduler scheduler, long budgetNanos) {
         this.dimensions = dimensions;
@@ -84,8 +87,31 @@ public final class ServerRuntime {
         }
     }
 
-    public void tick() {
+    /**
+     * One server tick. The mod's time budget gives way when the server struggles ({@link Backoff}):
+     * ticks that take a good part of their period leave less time for the mod, and the budget
+     * comes back as the server recovers. Jobs that did not fit in a tick wait for the next one
+     * (counted in {@link #deferredJobs()}), served in turn so none starves.
+     *
+     * @param averageTickNanos how long the server's ticks have been taking
+     * @param periodNanos how long a tick may take at the current tick rate
+     */
+    public void tick(long averageTickNanos, long periodNanos) {
+        long budget = Backoff.budget(budgetNanos, averageTickNanos, periodNanos);
+        scheduler.budget(budget);
+        currentBudget = budget;
         lastTick = scheduler.tick();
+        deferred += lastTick.jobsPending();
+    }
+
+    /** The time budget in use this tick, after backing off. */
+    public long currentBudgetNanos() {
+        return currentBudget;
+    }
+
+    /** Job turns that had to wait for a later tick since the server started. */
+    public long deferredJobs() {
+        return deferred;
     }
 
     /**
@@ -96,7 +122,6 @@ public final class ServerRuntime {
      */
     public void ultraTick(boolean on) {
         ultra = on;
-        scheduler.budget(budgetNanos);
         dimensions.values().forEach(dimension -> dimension.physicalWork().speed(1));
     }
 

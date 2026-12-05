@@ -2,8 +2,8 @@ package com.devscafe.citymustgrow.core.defense;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,8 +27,8 @@ public final class VillageDefense {
     /** Villagers sent to a refuge keep going there this long after the danger is out of sight (10 s). */
     static final long SHELTER_HOLD_TICKS = 200;
     /** Last refuge order per villager and until when it holds: no turning back halfway (R3.10). */
-    private final Map<UUID, CivilianOrder.Shelter> sheltering = new HashMap<>();
-    private final Map<UUID, Long> shelterUntil = new HashMap<>();
+    private final Map<UUID, CivilianOrder.Shelter> sheltering = new LinkedHashMap<>();
+    private final Map<UUID, Long> shelterUntil = new LinkedHashMap<>();
     private boolean alarmSounded;
     private long alarmUntil;
 
@@ -68,7 +68,7 @@ public final class VillageDefense {
         }
         long now = situation.now();
         var orders = new ArrayList<>(fresh);
-        var ordered = new HashSet<UUID>();
+        var ordered = new LinkedHashSet<UUID>();
         for (var order : fresh) {
             ordered.add(order.civilian());
             if (order instanceof CivilianOrder.Shelter shelter) {
@@ -79,7 +79,7 @@ public final class VillageDefense {
                 shelterUntil.remove(order.civilian());
             }
         }
-        var present = new HashSet<UUID>();
+        var present = new LinkedHashSet<UUID>();
         situation.civilians().forEach(civilian -> present.add(civilian.id()));
         shelterUntil.entrySet().removeIf(hold -> hold.getValue() < now || !present.contains(hold.getKey()));
         sheltering.keySet().retainAll(shelterUntil.keySet());

@@ -3,7 +3,7 @@ package com.devscafe.citymustgrow.core.defense;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -61,7 +61,7 @@ public final class Reinforcements {
         long reach = (long) radius * radius;
         var byId = new TreeMap<VillageId, Post>();
         posts.forEach(post -> byId.put(post.village(), post));
-        var lent = new HashMap<VillageId, Integer>();
+        var lent = new LinkedHashMap<VillageId, Integer>();
         var loans = new TreeMap<UUID, VillageId>();
         for (var needy : byId.values()) {
             if (!needy.needsHelp()) {

@@ -3,7 +3,7 @@ package com.devscafe.citymustgrow.core.economy;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Stockpile;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -31,7 +31,7 @@ public final class Payment {
 
     /** The withdrawals that pay the cost, or null if the stock cannot. */
     private static Map<ResourceId, Long> plan(Stockpile stock, Map<MaterialKey, Long> cost, ItemGroups groups) {
-        var available = new HashMap<>(stock.snapshot());
+        var available = new LinkedHashMap<>(stock.snapshot());
         var withdrawals = new TreeMap<ResourceId, Long>();
         var ordered = new TreeMap<MaterialKey, Long>(Comparator.comparing((MaterialKey key) -> key instanceof MaterialKey.Tag)
                 .thenComparing(Comparator.naturalOrder()));

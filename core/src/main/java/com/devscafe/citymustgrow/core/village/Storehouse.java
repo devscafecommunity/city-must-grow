@@ -3,7 +3,7 @@ package com.devscafe.citymustgrow.core.village;
 import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
@@ -32,7 +32,7 @@ public final class Storehouse {
     private final Position chest;
     private final TreeMap<ResourceId, Long> shown = new TreeMap<>();
     /** Players seen with the chest open since the last reconciliation (transient, never saved). */
-    private final Set<UUID> users = new HashSet<>();
+    private final Set<UUID> users = new LinkedHashSet<>();
 
     public Storehouse(Position chest) {
         this.chest = Objects.requireNonNull(chest, "chest");
@@ -99,7 +99,7 @@ public final class Storehouse {
      */
     public NavigableMap<ResourceId, Long> reconcile(Stockpile stock, Map<ResourceId, Long> inChest, int slots,
                                                     ToIntFunction<ResourceId> stackSize) {
-        var touched = new HashSet<>(shown.keySet());
+        var touched = new LinkedHashSet<>(shown.keySet());
         touched.addAll(inChest.keySet());
         touched.forEach(item -> applyChange(stock, item, inChest.getOrDefault(item, 0L) - shown.getOrDefault(item, 0L)));
         shown.clear();

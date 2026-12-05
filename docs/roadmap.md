@@ -186,8 +186,8 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 ## Fase 0: Fundações
 
 ### Dados e ciclo de vida
-- [ ] **R0.1 (P1)** Versão do esquema nos três SavedData (`villages`, `market`, `network`), com migrações encadeadas e teste que carrega ficheiros de versões antigas guardados como fixtures.
-- [ ] **R0.2 (P1)** Leitura tolerante: campo em falta ou inválido usa o default e regista aviso, nunca impede o arranque. Vila com dados irrecuperáveis é isolada, não apagada.
+- [x] **R0.1 (P1)** ~~Migrações encadeadas e fixtures de versões antigas~~. Dispensado por decisão (desenvolvimento inicial, sem retrocompatibilidade): os SavedData mantêm o número `format`, mas sem migrações. Reabrir quando houver um primeiro lançamento público.
+- [x] **R0.2 (P1)** Leitura tolerante (`LenientCodecs`): campo opcional em falta ou inválido usa o default; uma entrada ilegível de uma lista (vila, relação, caravana, estrada, ronda, reputação, histórico) é registada no log e não impede o arranque. Uma vila ilegível fica isolada (guardada tal como estava, escrita de volta no save seguinte, nunca simulada nem apagada; `VillagesSavedData.isolatedCount()`); as restantes entradas, que se reconstroem sozinhas, são ignoradas com aviso.
 - [ ] **R0.3 (P1)** Ciclo de vida da vila: ativa, dormente, abandonada, dissolvida. Sem sino, camas ou villagers a vila fica dormente e depois abandonada (prazo configurável). Fusão quando duas vilas passam a partilhar POIs, sem duplicar stock.
 - [ ] **R0.4 (P1)** Falsos positivos na deteção: trading halls, farms de villagers e conversões de zombie villager não podem virar "vila". Mínimos configuráveis de camas e sino, e villagers com acesso real às camas. Comando `debug why-not-village <pos>`.
 - [ ] **R0.5 (P2)** Revalidação incremental dos POIs (sem varrer tudo): sino movido, centro recalculado com histerese.
@@ -202,9 +202,9 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 - [ ] **R0.10 (P2)** Permissões dos comandos separadas: consulta (`villages`, `network`) vs. alteração (`found`, `grow`, `trade`). Autocompletar de vilas e templates.
 
 ### Kernel e determinismo
-- [ ] **R0.11 (P1)** `TickScheduler`: back-off automático quando o TPS desce, fila justa entre vilas (sem starvation), contador de tarefas adiadas.
+- [x] **R0.11 (P1)** `TickScheduler`: o orçamento do mod recua sozinho quando o servidor não aguenta (`Backoff`: inteiro até os ticks levarem 50% do seu período, desce linearmente até 10% quando levam o período todo, e volta com o servidor; segue o tick rate, por isso o ultratick é medido pelo seu próprio período). Fila justa já era (round-robin retomado, ≥ 1 tarefa por tick). Contador de turnos adiados e orçamento atual em `debug`.
 - [ ] **R0.12 (P2)** Profiler com percentis (p50/p95/p99) por sistema, aviso no log quando o orçamento é ultrapassado N vezes seguidas, export CSV.
-- [ ] **R0.13 (P1)** Determinismo auditável: seed por vila derivada de ID estável (não da ordem de carregamento). Teste que simula com ordens de inserção diferentes e compara snapshots. Regra ArchUnit contra iteração de `HashMap`/`HashSet` no `core`.
+- [x] **R0.13 (P1)** Determinismo auditável: seed por vila derivada do ID estável (já era). Teste de propriedade (`InsertionOrderTest`) que simula as mesmas vilas guardadas em ordens aleatórias e compara snapshots. Regra ArchUnit: o `core` não cria `HashMap`/`HashSet` nem usa `Collectors.toSet/toMap/groupingBy` de ordem por hash (usa `LinkedHash*`, `Tree*` e `kernel.Ordered`). Limite: a regra não vê a iteração de `Set.of`/`Map.of` (ordem aleatória por execução): ordenar antes de iterar.
 - [ ] **R0.14 (P2)** Catch-up: testar e documentar o teto de 60 dias e guardar os "dias não simulados" por vila para diagnóstico.
 - [ ] **R0.15 (P2)** Escrita atómica no save. Teste que interrompe o servidor a meio de uma obra ou caravana e verifica a consistência no arranque seguinte.
 
