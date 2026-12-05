@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.client;
 
 import com.devscafe.citymustgrow.client.market.MarketScreen;
+import com.devscafe.citymustgrow.client.request.RequestScreen;
 import com.devscafe.citymustgrow.client.village.BuildZoneOutline;
 import com.devscafe.citymustgrow.client.village.VillageBookScreen;
 import com.devscafe.citymustgrow.client.village.VillageHud;
@@ -9,6 +10,7 @@ import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -72,6 +74,20 @@ public final class CityMustGrowClient {
             }
         } else if (offer.open()) {
             minecraft.setScreen(new MarketScreen(offer, CityMustGrowClient::send));
+        }
+    }
+
+    /** The server opened a villager's requests, answered an action, or closed the screen. */
+    public void onRequestState(RequestState state) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof RequestScreen screen) {
+            if (state.open()) {
+                screen.update(state);
+            } else {
+                screen.closeByServer();
+            }
+        } else if (state.open()) {
+            minecraft.setScreen(new RequestScreen(state, CityMustGrowClient::send));
         }
     }
 

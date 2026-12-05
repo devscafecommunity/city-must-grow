@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
 import com.devscafe.citymustgrow.common.content.ContentReloadListener;
+import com.devscafe.citymustgrow.common.request.RequestReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
@@ -18,6 +19,9 @@ import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketClose;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
+import com.devscafe.citymustgrow.protocol.RequestAction;
+import com.devscafe.citymustgrow.protocol.RequestClose;
+import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
@@ -54,6 +58,8 @@ public final class CityMustGrowNeoForge {
                 event -> event.addListener(ContentReloadListener.ID, mod.reloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(PriceReloadListener.ID, mod.priceReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(RequestReloadListener.ID, mod.requestReloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(PersonaReloadListener.ID, mod.personaReloadListener()));
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
@@ -134,6 +140,17 @@ public final class CityMustGrowNeoForge {
                 .playToServer(MarketClose.TYPE, MarketClose.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onMarketClose(player);
+                    }
+                })
+                .playToClient(RequestState.TYPE, RequestState.CODEC)
+                .playToServer(RequestAction.TYPE, RequestAction.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onRequestAction(player, payload);
+                    }
+                })
+                .playToServer(RequestClose.TYPE, RequestClose.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onRequestClose(player);
                     }
                 }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));

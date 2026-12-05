@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.fabricmc.api.ClientModInitializer;
@@ -48,6 +49,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
                 (payload, context) -> client.onVillageBook(payload));
         ClientPlayNetworking.registerGlobalReceiver(MarketOffer.TYPE,
                 (payload, context) -> client.onMarketOffer(payload));
+        ClientPlayNetworking.registerGlobalReceiver(RequestState.TYPE,
+                (payload, context) -> client.onRequestState(payload));
         ClientPlayNetworking.registerGlobalReceiver(BuildZones.TYPE,
                 (payload, context) -> client.onBuildZones(payload));
         HudElementRegistry.addLast(VillageHud.ID, client.hud()::render);

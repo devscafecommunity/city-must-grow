@@ -120,7 +120,14 @@ public final class CityMustGrowGameTests {
             new Entry("a_guard_wears_its_persona", ActorGameTests::aGuardWearsItsPersona),
             new Entry("a_guard_kills_a_husk", ActorGameTests::aGuardKillsAHusk),
             new Entry("a_settler_never_picks_a_fight", ActorGameTests::aSettlerNeverPicksAFight),
-            new Entry("a_hundred_actors_tick_within_budget", ActorGameTests::aHundredActorsTickWithinBudget));
+            new Entry("a_hundred_actors_tick_within_budget", ActorGameTests::aHundredActorsTickWithinBudget),
+            new Entry("a_request_consumes_materials_and_fee_and_delivers_an_enchanted_item",
+                    RequestGameTests::aRequestConsumesMaterialsAndFeeAndDeliversAnEnchantedItem),
+            new Entry("request_quality_never_exceeds_the_vanilla_max_for_the_level",
+                    RequestGameTests::requestQualityNeverExceedsTheVanillaMaxForTheLevel),
+            new Entry("mending_is_guaranteed_on_the_last_level_only", RequestGameTests::mendingIsGuaranteedOnTheLastLevelOnly),
+            new Entry("queue_and_weekly_caps_refuse", RequestGameTests::queueAndWeeklyCapsRefuse),
+            new Entry("a_forged_request_payload_is_rejected", RequestGameTests::aForgedRequestPayloadIsRejected));
 
     private CityMustGrowGameTests() {
     }
