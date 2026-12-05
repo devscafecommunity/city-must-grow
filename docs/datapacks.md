@@ -124,3 +124,39 @@ dos templates enviados têm entrada num destes ficheiros.
 - O mod traz `citymustgrow:vanilla` (22 bens: comida, troncos, pedra, minérios, lã, couro...).
   `/citymustgrow debug prices` mostra os preços atuais da vila mais próxima.
 
+
+## Cadeias de produção (`citymustgrow/chain/*.json`)
+
+Um ficheiro por cadeia; o nome do ficheiro é o id da cadeia. Os villagers do emprego `job`, com o melhor deles ao nível `min_level`, transformam `inputs` em `outputs`. O bruto fica `maturity_days` dias em stock antes de ser consumido (janela para o jogador o comprar mais barato). Sem trabalhadores empregados, ou sem alguém do nível pedido, a cadeia pára. O que a vila guarda para as suas obras nunca é consumido.
+
+```json
+{
+  "job": "minecraft:toolsmith",
+  "min_level": 2,
+  "inputs": {"minecraft:iron_ingot": 3, "minecraft:stick": 2},
+  "outputs": {"minecraft:iron_pickaxe": 1},
+  "maturity_days": 2,
+  "batches_per_worker": 1
+}
+```
+
+`min_level` (1 a 5, por omissão 1), `maturity_days` (2) e `batches_per_worker` (1) são opcionais. O nível vem dos villagers reais da profissão num raio de 64 blocos do centro; os empregos do mod (`citymustgrow:woodcutter`, `citymustgrow:miner`) não têm villager real e contam sempre nível 1. O mod não traz cadeias por omissão.
+
+## Prémios de caravana (`citymustgrow/windfall/*.json`)
+
+Cada viagem pode ganhar «no caminho» um lote raro, em cada sentido da viagem (dois sorteios independentes: o destino e a vila de origem). Raro mas regular: nenhuma hipótese durante `cooldown_days` depois do último prémio da rota, depois a hipótese sobe até ser certa aos `guarantee_days`. A estrada, a afinidade e a distância da rota aumentam a hipótese. Orçamentos semanais por rede (cresce com a raiz quadrada do número de vilas) e por vila, e um teto de stock por bem. Vale o ficheiro com o id mais alto para os números; as entradas somam-se (um bem repetido fica com o lote do ficheiro mais alto).
+
+```json
+{
+  "entries": [{"item": "minecraft:diamond", "weight": 1, "min": 1, "max": 2}],
+  "base_chance_permille": 150,
+  "cooldown_days": 3,
+  "guarantee_days": 30,
+  "road_bonus_percent": 25,
+  "affinity_bonus_percent": 10,
+  "distance_bonus_percent_per_100": 10,
+  "network_per_week": 2,
+  "village_per_week": 1,
+  "stock_cap": 256
+}
+```

@@ -27,6 +27,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.util.HashMap;
+import com.devscafe.citymustgrow.core.craft.Chain;
+import com.devscafe.citymustgrow.core.craft.Crafts;
+import com.devscafe.citymustgrow.core.network.Windfalls;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -48,6 +51,8 @@ public final class ContentLoader {
     public static final FileToIdConverter DEFENSE = FileToIdConverter.json("citymustgrow/defense");
     public static final FileToIdConverter NETWORK = FileToIdConverter.json("citymustgrow/network");
     public static final FileToIdConverter FOUNDING = FileToIdConverter.json("citymustgrow/founding");
+    public static final FileToIdConverter CHAINS = FileToIdConverter.json("citymustgrow/chain");
+    public static final FileToIdConverter WINDFALLS = FileToIdConverter.json("citymustgrow/windfall");
 
     /** Highest data pack file format this version reads; a file may declare its own with a {@code format} field. */
     public static final int FORMAT = 1;
@@ -68,7 +73,9 @@ public final class ContentLoader {
                 scan(resources, BUILDINGS, ContentCodecs.BUILDING, problems),
                 scan(resources, DEFENSE, ContentCodecs.DEFENSE, problems),
                 scan(resources, NETWORK, ContentCodecs.NETWORK, problems),
-                scan(resources, FOUNDING, ContentCodecs.FOUNDING, problems)), nutritionPerVillager, problems);
+                scan(resources, FOUNDING, ContentCodecs.FOUNDING, problems),
+                scan(resources, CHAINS, ContentCodecs.CHAIN, problems),
+                scan(resources, WINDFALLS, ContentCodecs.WINDFALLS, problems)), nutritionPerVillager, problems);
     }
 
     static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
@@ -86,7 +93,35 @@ public final class ContentLoader {
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
                 materialCosts(files.materials()), buildings(files.buildings(), problems),
                 defenseSettings(defense), guardRecruitment(defense), networkSettings(files.network()),
-                founding(files.founding()));
+                founding(files.founding()), crafts(files.chains(), problems), windfalls(files.windfalls()));
+    }
+
+    /** A chain that is not valid (bad amounts) is reported and skipped. */
+    private static Crafts crafts(Map<Identifier, ContentCodecs.ChainSpec> files, Consumer<String> problems) {
+        var chains = new java.util.ArrayList<Chain>();
+        sorted(files).forEach((id, spec) -> {
+            try {
+                chains.add(new Chain(id, spec.job(), spec.minLevel(), new TreeMap<>(spec.inputs()),
+                        new TreeMap<>(spec.outputs()), spec.maturityDays(), spec.batchesPerWorker()));
+            } catch (IllegalArgumentException bad) {
+                problems.accept("chain " + id + ": " + bad.getMessage());
+            }
+        });
+        return new Crafts(chains);
+    }
+
+    /** Windfall settings of the last file; the entries of every file merged in id order, a later file's lot for a good winning. */
+    private static Windfalls windfalls(Map<Identifier, Windfalls> files) {
+        var byId = sorted(files);
+        if (byId.isEmpty()) {
+            return Windfalls.NONE;
+        }
+        var last = byId.get(byId.lastKey());
+        var entries = new TreeMap<ResourceId, Windfalls.Entry>();
+        byId.values().forEach(file -> file.entries().forEach(entry -> entries.put(entry.good(), entry)));
+        return new Windfalls(List.copyOf(entries.values()), last.baseChancePermille(), last.cooldownDays(),
+                last.guaranteeDays(), last.roadBonusPercent(), last.affinityBonusPercent(),
+                last.distanceBonusPercentPer100(), last.networkPerWeek(), last.villagePerWeek(), last.stockCap());
     }
 
     /** What a found village starts with: every file merged in id order, a later file's amount for an item wins. */

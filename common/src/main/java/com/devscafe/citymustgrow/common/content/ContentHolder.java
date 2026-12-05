@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.content;
 
+import com.devscafe.citymustgrow.core.craft.CraftingContext;
 import com.devscafe.citymustgrow.core.sim.StandardSystems;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 
@@ -13,6 +14,8 @@ public final class ContentHolder {
     }
 
     private final int maxCatchUpDays;
+    /** What crafting is told about the world: workers' levels and what villages keep back (R1.33, R1.34). */
+    private final CraftingContext crafting = new CraftingContext();
     private volatile Loaded loaded;
 
     public ContentHolder(WorldContent initial, int maxCatchUpDays) {
@@ -21,8 +24,12 @@ public final class ContentHolder {
     }
 
     public void update(WorldContent content) {
-        var systems = StandardSystems.of(content.economy(), content.rules());
+        var systems = StandardSystems.of(content.economy(), content.rules(), content.crafts(), crafting);
         loaded = new Loaded(content, new VillageSimulator(systems, maxCatchUpDays));
+    }
+
+    public CraftingContext crafting() {
+        return crafting;
     }
 
     public WorldContent content() {
