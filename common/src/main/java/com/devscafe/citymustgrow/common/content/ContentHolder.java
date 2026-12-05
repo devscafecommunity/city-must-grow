@@ -28,6 +28,18 @@ public final class ContentHolder {
         loaded = new Loaded(content, new VillageSimulator(systems, maxCatchUpDays));
     }
 
+    private java.util.function.Supplier<com.devscafe.citymustgrow.core.trade.Market> market = () -> null;
+
+    /** The market whose prices decide what a village pays for a caravan's windfall (R1.30). */
+    public ContentHolder buyingWith(java.util.function.Supplier<com.devscafe.citymustgrow.core.trade.Market> prices) {
+        this.market = prices;
+        return this;
+    }
+
+    public java.util.function.Supplier<com.devscafe.citymustgrow.core.trade.Market> market() {
+        return market;
+    }
+
     public CraftingContext crafting() {
         return crafting;
     }

@@ -91,7 +91,8 @@ public final class NetworkRuntime implements Allies {
         NetworkSavedData data = level.getDataStorage().computeIfAbsent(NetworkSavedData.TYPE);
         var service = new NetworkService(villages, data, level::getGameTime, content::simulator,
                 () -> content.content().economy(), settings, syncFromWorld, works)
-                .withWindfalls(() -> content.content().windfalls());
+                .withWindfalls(() -> content.content().windfalls())
+                .withMarket(() -> content.market().get());
         var planning = new RoadPlanning(villages, data, new RoadPlanner(RoadPlanner.Settings.defaults()), settings);
         return new NetworkRuntime(level, data, service, planning, settings, villages, personas);
     }
