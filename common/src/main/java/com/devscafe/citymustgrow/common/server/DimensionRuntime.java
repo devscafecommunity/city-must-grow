@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
@@ -21,6 +22,8 @@ import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
+import com.devscafe.citymustgrow.core.app.ConstructionWatch;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.MarketDemand;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
@@ -189,6 +192,35 @@ public final class DimensionRuntime {
     public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId blueprintId) {
         return blueprints.find(blueprintId)
                 .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
+    }
+
+    /** How long a work may go without a single block before the village gives up on it: two days. */
+    static final long STALLED_WORK_TICKS = 2 * GameTime.TICKS_PER_DAY;
+
+    private final ConstructionWatch constructionWatch = new ConstructionWatch(STALLED_WORK_TICKS);
+
+    /**
+     * Scheduler job (R2.5): a work no builder has touched for {@link #STALLED_WORK_TICKS} (dead or
+     * missing builders, an unreachable lot) is abandoned: the lot is freed and the unbuilt share
+     * of the materials refunded, so the village can plan afresh.
+     */
+    void abandonStalledWorks() {
+        long now = level.getGameTime();
+        for (var village : villages.all()) {
+            if (!constructionWatch.abandoned(village, now)) {
+                continue;
+            }
+            var refund = village.construction()
+                    .flatMap(construction -> blueprints.find(construction.blueprint()))
+                    .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
+                    .orElse(Map.of());
+            if (village.construction().isPresent()) {
+                village.finishConstruction();
+                villages.save(village);
+            }
+            constructionWatch.forget(village);
+            CityMustGrow.LOG.info("{} abandoned a stalled work; refunded {}", village.name(), refund);
+        }
     }
 
     /** What a blueprint costs in raw village resources, or empty if there is no such template. */

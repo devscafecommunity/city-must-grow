@@ -28,7 +28,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.phys.AABB;
@@ -83,7 +82,7 @@ final class DefenseScan {
         level.getEntitiesOfClass(IronGolem.class, members, golem -> golem.isAlive() && !golem.isPlayerCreated())
                 .forEach(Actor::keepOutOfWater);
         var hostiles = level.getEntitiesOfClass(Mob.class, new AABB(center).inflate(WATCH_RADIUS, VERTICAL_REACH, WATCH_RADIUS),
-                DefenseScan::isThreat);
+                ThreatFilter::counts);
         var guards = hired(village).stream().limit(MAX_GUARDS).toList();
         var raid = level.getRaidAt(center);
         var watchtowers = village.plan().lots().stream()
@@ -170,10 +169,6 @@ final class DefenseScan {
                 .toList()
                 .forEach(id -> rosters.dismiss(village.id(), id));
         return present;
-    }
-
-    private static boolean isThreat(Mob mob) {
-        return mob.isAlive() && mob instanceof Enemy;
     }
 
     /** Whether {@code village} is the active village nearest to the entity (ties: lowest id). */

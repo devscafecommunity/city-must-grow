@@ -11,6 +11,7 @@ import com.devscafe.citymustgrow.core.defense.Threat;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import java.util.Locale;
 import java.util.Optional;
@@ -24,7 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * {@code /citymustgrow debug threats} and {@code debug alarm}: what the nearest village's defense
+ * {@code /citymustgrow debug threats}, {@code debug alarm} and {@code debug ai why <guard>}: what the nearest village's defense
  * knows and decided, and a way to sound its alarm as the bell would. Registered next to
  * {@link DebugCommand} (Brigadier merges the {@code debug} node), so the defense keeps its commands
  * to itself.
@@ -46,7 +47,9 @@ public final class DefenseDebug {
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(literal("debug")
                         .then(literal("threats").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::threats)))
-                        .then(literal("alarm").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::alarm)))));
+                        .then(literal("alarm").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::alarm)))
+                        .then(literal("ai").then(literal("why").then(Commands.argument("guard", StringArgumentType.word())
+                                .executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::why)))))));
     }
 
     /** Lists the village's known threats and last orders; the result is the number of known threats. */
@@ -65,6 +68,21 @@ public final class DefenseDebug {
                     return report.threats().size();
                 })
                 .orElseGet(() -> fail(context, view.village().name() + " is not being defended (no player near)"));
+    }
+
+    /** Why a guard (an id or the first characters of one) does what it does: its order and what held it. */
+    private static int why(CommandContext<CommandSourceStack> context, VillageDefenseView view) {
+        var wanted = StringArgumentType.getString(context, "guard").toLowerCase(Locale.ROOT);
+        var defense = view.dimension().defense();
+        var guards = defense.hiredGuards(view.village().id()).stream()
+                .filter(id -> id.toString().startsWith(wanted)).toList();
+        if (guards.size() != 1) {
+            return fail(context, guards.isEmpty() ? "no guard of " + view.village().name() + " starts with " + wanted
+                    : guards.size() + " guards start with " + wanted + ", be more specific");
+        }
+        return defense.why(view.village().id(), guards.getFirst())
+                .map(text -> reply(context, short8(guards.getFirst()) + " " + text))
+                .orElseGet(() -> fail(context, short8(guards.getFirst()) + " has not been given an order yet"));
     }
 
     private static int alarm(CommandContext<CommandSourceStack> context, VillageDefenseView view) {

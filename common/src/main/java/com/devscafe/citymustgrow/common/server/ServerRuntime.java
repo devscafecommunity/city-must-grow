@@ -35,6 +35,8 @@ public final class ServerRuntime {
     private static final long STATUS_PERIOD_TICKS = 20;
     /** Merchants at their stalls are checked every 10 s. */
     private static final long MERCHANT_CHECK_TICKS = 200;
+    /** How often works are checked for having stalled (every minute). */
+    private static final long WORK_CHECK_TICKS = 1_200;
     private final TickScheduler scheduler;
     private final long budgetNanos;
     private TickReport lastTick = new TickReport(0, 0, 0);
@@ -60,6 +62,7 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, dimension::detectAroundPlayers));
             scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime, dimension.physicalWork()::step));
             scheduler.add(Every.ticks(settings.storehouseSyncTicks(), level::getGameTime, dimension::keepStorehouses));
+            scheduler.add(Every.ticks(WORK_CHECK_TICKS, level::getGameTime, dimension::abandonStalledWorks));
             scheduler.add(Every.ticks(MERCHANT_CHECK_TICKS, level::getGameTime, dimension::keepMerchants));
             scheduler.add(Every.ticks(STATUS_PERIOD_TICKS, level::getGameTime, dimension::broadcastStatus));
             scheduler.add(Every.ticks(LevelGrowth.CHECK_PERIOD_TICKS, level::getGameTime, dimension.growth()::check));

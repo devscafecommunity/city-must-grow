@@ -24,6 +24,7 @@ public final class VillageDefense {
     private final GuardTactics tactics;
     private final CivilianProtocol civilians;
     private final Squad squad = new Squad();
+    private final GuardCommitment commitment = new GuardCommitment(GuardCommitment.DEFAULT_MIN_TICKS);
     /** Villagers sent to a refuge keep going there this long after the danger is out of sight (10 s). */
     static final long SHELTER_HOLD_TICKS = 200;
     /** Last refuge order per villager and until when it holds: no turning back halfway (R3.10). */
@@ -50,8 +51,8 @@ public final class VillageDefense {
         boolean alarm = alarmed(situation.now());
         var civilianOrders = keepSheltering(situation,
                 civilians.orders(situation, alarm, alert.alertedCivilians()), alarm);
-        var guardOrders = tactics.plan(situation, threats.known(), alarm, squad,
-                Refuges.holdPoints(situation, civilianOrders));
+        var guardOrders = commitment.apply(situation.now(), tactics.plan(situation, threats.known(), alarm, squad,
+                Refuges.holdPoints(situation, civilianOrders)), situation, threats.known());
         return new Orders(guardOrders, civilianOrders);
     }
 
@@ -98,6 +99,11 @@ public final class VillageDefense {
 
     public boolean alarmed(long now) {
         return alarmSounded && now <= alarmUntil;
+    }
+
+    /** Why a guard does what it does now (the last step), for {@code debug ai why}. */
+    public java.util.Optional<String> why(UUID guard) {
+        return commitment.why(guard);
     }
 
     public List<Threat> threats() {

@@ -143,4 +143,49 @@ class ConstructionServiceTest {
 
         assertThat(village.site()).isEqualTo(VillageSite.at(new Position(7, 65, -3), Landscape.PLAINS));
     }
+
+    private static final Blueprint BARN = new Blueprint(ResourceId.parse("citymustgrow:barn"), 4, 1, 2,
+            java.util.stream.IntStream.range(0, 8).mapToObj(i -> new Placement(i % 4, 0, i / 4, 0, Placement.Kind.SOLID)).toList(),
+            Map.of(0, PLANKS), Facing.WEST);
+
+    @Test
+    void an_abandoned_work_frees_its_lot_and_refunds_what_was_not_built_in() {
+        village.stockpile().deposit(OAK_LOG, 4);
+        service.start(village, BARN, FLAT); // 8 planks = 2 logs
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(2);
+        for (int i = 0; i < 4; i++) {
+            village.construction().orElseThrow().advance();
+        }
+
+        var refund = service.abandon(village, BARN);
+
+        assertThat(refund).containsExactly(Map.entry(OAK_LOG, 1L));
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(3);
+        assertThat(village.construction()).isEmpty();
+        assertThat(village.plan().lots()).isEmpty();
+    }
+
+    @Test
+    void abandoning_without_a_work_does_nothing() {
+        assertThat(service.abandon(village, BARN)).isEmpty();
+    }
+
+    @Test
+    void a_work_that_has_not_moved_is_abandoned_after_the_stalled_time() {
+        village.stockpile().deposit(OAK_LOG, 4);
+        service.start(village, BARN, FLAT);
+        var watch = new ConstructionWatch(1_000);
+
+        assertThat(watch.abandoned(village, 0)).isFalse();
+        assertThat(watch.abandoned(village, 999)).isFalse();
+        village.construction().orElseThrow().advance();
+        assertThat(watch.abandoned(village, 1_500)).isFalse(); // it moved: the clock restarts
+        assertThat(watch.abandoned(village, 2_499)).isFalse();
+        assertThat(watch.abandoned(village, 2_500)).isTrue();
+    }
+
+    @Test
+    void no_work_is_never_abandoned() {
+        assertThat(new ConstructionWatch(10).abandoned(village, 1_000_000)).isFalse();
+    }
 }
