@@ -55,7 +55,24 @@ public final class ColonyBook {
     public record State(NavigableMap<VillageId, Lineage> lineages, NavigableSet<VillageId> contacted,
                         NavigableMap<VillageId, Process> processes, NavigableMap<VillageId, Long> lastSearch,
                         NavigableMap<VillageId, Expedition> expeditions, NavigableMap<VillageId, Settled> settled,
-                        NavigableMap<VillageId, List<Position>> rejected) {
+                        NavigableMap<VillageId, List<Position>> rejected, NavigableMap<VillageId, Long> founded,
+                        NavigableMap<VillageId, Long> support) {
+
+        /** No support agreements (saves from before the first support). */
+        public State(NavigableMap<VillageId, Lineage> lineages, NavigableSet<VillageId> contacted,
+                     NavigableMap<VillageId, Process> processes, NavigableMap<VillageId, Long> lastSearch,
+                     NavigableMap<VillageId, Expedition> expeditions, NavigableMap<VillageId, Settled> settled,
+                     NavigableMap<VillageId, List<Position>> rejected, NavigableMap<VillageId, Long> founded) {
+            this(lineages, contacted, processes, lastSearch, expeditions, settled, rejected, founded, new TreeMap<>());
+        }
+
+        /** No founding days recorded (saves from before the pace limits). */
+        public State(NavigableMap<VillageId, Lineage> lineages, NavigableSet<VillageId> contacted,
+                     NavigableMap<VillageId, Process> processes, NavigableMap<VillageId, Long> lastSearch,
+                     NavigableMap<VillageId, Expedition> expeditions, NavigableMap<VillageId, Settled> settled,
+                     NavigableMap<VillageId, List<Position>> rejected) {
+            this(lineages, contacted, processes, lastSearch, expeditions, settled, rejected, new TreeMap<>(), new TreeMap<>());
+        }
 
         public static final State EMPTY = new State(new TreeMap<>(), new TreeSet<>(), new TreeMap<>(), new TreeMap<>());
 
@@ -66,6 +83,8 @@ public final class ColonyBook {
         }
 
         public State {
+            founded = Collections.unmodifiableNavigableMap(new TreeMap<>(founded));
+            support = Collections.unmodifiableNavigableMap(new TreeMap<>(support));
             expeditions = Collections.unmodifiableNavigableMap(new TreeMap<>(expeditions));
             settled = Collections.unmodifiableNavigableMap(new TreeMap<>(settled));
             var copy = new TreeMap<VillageId, List<Position>>();
@@ -85,6 +104,10 @@ public final class ColonyBook {
     private final TreeMap<VillageId, Expedition> expeditions = new TreeMap<>();
     private final TreeMap<VillageId, Settled> settled = new TreeMap<>();
     private final TreeMap<VillageId, List<Position>> rejected = new TreeMap<>();
+    /** Day of the last founding of each line, by its root (R2.39). */
+    private final TreeMap<VillageId, Long> founded = new TreeMap<>();
+    /** Last day (inclusive) each new colony is fed by its origin (R2.35). */
+    private final TreeMap<VillageId, Long> support = new TreeMap<>();
     /** Sites remembered per origin as unfit (R2.27, in part): the newest ones. */
     public static final int REJECTED_KEPT = 16;
 
@@ -97,11 +120,44 @@ public final class ColonyBook {
         book.expeditions.putAll(state.expeditions());
         book.settled.putAll(state.settled());
         book.rejected.putAll(state.rejected());
+        book.founded.putAll(state.founded());
+        book.support.putAll(state.support());
         return book;
     }
 
     public State state() {
-        return new State(lineages, contacted, processes, lastSearch, expeditions, settled, rejected);
+        return new State(lineages, contacted, processes, lastSearch, expeditions, settled, rejected, founded, support);
+    }
+
+    /** A colony of the line rooted at {@code root} was founded on {@code day}. */
+    public void founding(VillageId root, long day) {
+        founded.put(root, day);
+    }
+
+    public OptionalLong lastFounding(VillageId root) {
+        var day = founded.get(root);
+        return day == null ? OptionalLong.empty() : OptionalLong.of(day);
+    }
+
+    /** The origin feeds {@code colony} with priority up to and including {@code lastDay}. */
+    public void supportUntil(VillageId colony, long lastDay) {
+        support.put(colony, lastDay);
+    }
+
+    /** Colonies still supported on {@code day}, in village order; the others are dropped. */
+    public List<VillageId> supported(long day) {
+        support.values().removeIf(last -> last < day);
+        return List.copyOf(support.keySet());
+    }
+
+    public OptionalLong supportEnds(VillageId colony) {
+        var last = support.get(colony);
+        return last == null ? OptionalLong.empty() : OptionalLong.of(last);
+    }
+
+    /** Colonies standing in the world (villages with a parent). */
+    public long colonies() {
+        return lineages.values().stream().filter(lineage -> lineage.parent().isPresent()).count();
     }
 
     public Optional<Lineage> lineage(VillageId village) {
@@ -223,5 +279,6 @@ public final class ColonyBook {
         lastSearch.remove(village);
         settled.remove(village);
         rejected.remove(village);
+        support.remove(village);
     }
 }

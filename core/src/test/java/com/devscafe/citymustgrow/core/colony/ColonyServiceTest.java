@@ -274,6 +274,81 @@ class ColonyServiceTest {
     }
 
     @Test
+    void the_phase_follows_the_attempt_from_enrolment_to_the_founded_colony() {
+        var village = village(1, 0);
+        assertThat(service.phase(village)).isEqualTo(ColonyService.Phase.IDLE);
+        service.step(0);
+        service.step(0);
+        assertThat(service.phase(village)).isEqualTo(ColonyService.Phase.SEARCHING);
+        for (int i = 0; i < 10 && service.proposal(village).isEmpty(); i++) {
+            service.step(16);
+        }
+        assertThat(service.phase(village)).isEqualTo(ColonyService.Phase.READY);
+        service.step(0);
+        assertThat(service.phase(village)).isEqualTo(ColonyService.Phase.IN_TRANSIT);
+        var trip = network.colonies().expedition(village.id()).orElseThrow();
+        clock.advance((trip.arrivalDay() - trip.departureDay()) * DAY);
+        service.step(0);
+        var colony = repository.all().stream().filter(v -> !v.id().equals(village.id())).findFirst().orElseThrow();
+        assertThat(service.phase(colony)).isEqualTo(ColonyService.Phase.FOUNDED);
+    }
+
+    @Test
+    void force_starts_a_search_even_when_the_village_is_not_ready() {
+        var village = village(1, 0);
+        village.stockpile().tryWithdraw(LOG, 100); // no kit: the verdict says no
+
+        assertThat(service.force(village)).isTrue();
+
+        assertThat(network.colonies().process(village.id())).isPresent();
+        assertThat(service.force(village)).as("already searching").isFalse();
+    }
+
+    @Test
+    void a_world_that_holds_its_colonies_stops_new_searches() {
+        settings = settings.withPace(new ColonySettings.Pace(0, 0, 0, 5));
+        var village = village(1, 0);
+        service.step(0);
+
+        assertThat(service.verdict(village)).isEqualTo(Eligibility.Verdict.WORLD_FULL);
+    }
+
+    @Test
+    void sites_near_the_spawn_are_not_proposed() {
+        settings = settings.withPace(new ColonySettings.Pace(32, 100_000, 0, 5));
+        service.awayFrom(() -> java.util.Optional.of(new com.devscafe.citymustgrow.core.village.Position(0, 64, 0)));
+        var village = village(1, 0);
+        service.step(0);
+        service.step(0);
+        for (int i = 0; i < 40 && network.colonies().process(village.id()).isPresent(); i++) {
+            service.step(16);
+        }
+
+        assertThat(service.proposal(village)).isEmpty();
+        assertThat(network.colonies().process(village.id())).isEmpty(); // the search ended with nothing
+    }
+
+    @Test
+    void the_origin_feeds_a_new_colony_while_the_agreement_lasts() {
+        var origin = village(1, 0);
+        var colony = village(2, 600);
+        network.colonies().enroll(origin.id());
+        network.colonies().adopt(colony.id(), origin.id());
+        long day = clock.gameTime() / DAY;
+        network.colonies().supportUntil(colony.id(), day + 1);
+        long before = colony.stockpile().amount(BREAD);
+
+        service.step(0);
+
+        assertThat(colony.stockpile().amount(BREAD)).isGreaterThan(before);
+        assertThat(origin.stockpile().amount(BREAD)).isLessThan(5_000L);
+        clock.advance(3 * DAY);
+        long after = colony.stockpile().amount(BREAD);
+        service.step(0);
+        assertThat(colony.stockpile().amount(BREAD)).isEqualTo(after);
+    }
+
+    @Test
     void a_village_switched_off_does_not_colonize() {
         var off = new ColonyService(repository, NetworkFixture.store(network), clock, () -> settings,
                 DefaultEconomy::create, probe, village -> 2, village -> false, SEED);

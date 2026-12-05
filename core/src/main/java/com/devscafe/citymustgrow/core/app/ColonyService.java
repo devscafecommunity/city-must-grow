@@ -124,7 +124,8 @@ public final class ColonyService {
                 root.map(book::members).orElse(0L),
                 villages.stream().filter(other -> book.lineage(other.id()).isPresent() && sameRegion(config, village, other)).count(),
                 book.childrenOf(village.id()), village.population(), foodDays, kitReady, cartographerLevel.applyAsInt(village),
-                book.lastSearch(village.id()), GameTime.day(clock.gameTime())));
+                book.lastSearch(village.id()), GameTime.day(clock.gameTime()), book.colonies(),
+                root.map(book::lastFounding).orElse(OptionalLong.empty())));
     }
 
     /**
@@ -149,6 +150,7 @@ public final class ColonyService {
                 changed = true;
             }
         }
+        changed |= support(config, book, day);
         int left = budget;
         var search = new SiteSearch(config, worldSeed);
         for (var village : villages) {
@@ -184,6 +186,61 @@ public final class ColonyService {
         }
     }
 
+    private java.util.function.Supplier<java.util.Optional<com.devscafe.citymustgrow.core.village.Position>> spawn =
+            java.util.Optional::empty;
+
+    /** The world spawn, kept clear of colonies (R2.39). */
+    public ColonyService awayFrom(java.util.function.Supplier<java.util.Optional<com.devscafe.citymustgrow.core.village.Position>> spawnPoint) {
+        this.spawn = Objects.requireNonNull(spawnPoint, "spawnPoint");
+        return this;
+    }
+
+    private boolean awayFromSpawn(ColonySettings config, com.devscafe.citymustgrow.core.village.Position site) {
+        long least = config.pace().minSpawnDistance();
+        return spawn.get().map(point -> point.horizontalDistanceSquared(site) >= least * least).orElse(true);
+    }
+
+    /** The days support was last given on (not saved: after a restart a day may be fed twice, never skipped). */
+    private final java.util.TreeMap<VillageId, Long> fedOn = new java.util.TreeMap<>();
+
+    /**
+     * The origin of each new colony feeds it with priority for the agreed days (R2.35): each day
+     * the best food it can spare, up to what the colony eats, never leaving the origin itself hungry.
+     */
+    private boolean support(ColonySettings config, ColonyBook book, long day) {
+        boolean changed = false;
+        var diet = economy.get().diet();
+        for (var id : book.supported(day)) {
+            if (fedOn.getOrDefault(id, -1L) >= day) {
+                continue;
+            }
+            fedOn.put(id, day);
+            var colony = repository.find(id);
+            var origin = book.lineage(id).flatMap(Lineage::parent).flatMap(repository::find);
+            if (colony.isEmpty() || origin.isEmpty()) {
+                continue;
+            }
+            long want = diet.dailyNeed(colony.get().population());
+            long spare = Math.max(0, diet.nutritionIn(origin.get().stockpile()) - diet.dailyNeed(origin.get().population()));
+            long points = Math.min(want, spare);
+            for (var food : diet.nutrition().keySet()) {
+                int value = diet.nutrition().get(food);
+                if (points <= 0 || value <= 0) {
+                    continue;
+                }
+                long taken = origin.get().stockpile().withdrawUpTo(food, (points + value - 1) / value);
+                if (taken > 0) {
+                    colony.get().stockpile().deposit(food, taken);
+                    points -= taken * value;
+                    changed = true;
+                }
+            }
+            repository.save(origin.get());
+            repository.save(colony.get());
+        }
+        return changed;
+    }
+
     /** Whether the village's cartographer is of the level its next founding asks for (R2.23). */
     private boolean hasCartographer(ColonySettings config, ColonyBook book, Village village) {
         int generation = book.lineage(village.id()).map(Lineage::generation).orElse(0);
@@ -203,7 +260,7 @@ public final class ColonyService {
             var spot = search.candidate(village.id(), village.site().center(), process.next());
             var verdict = search.judge(probe, village.site().center(), spot, known);
             int minScore = config.requirements(book.lineage(village.id()).orElseThrow().generation()).minScore();
-            process = process.tried(verdict.site().filter(site -> site.score() >= minScore));
+            process = process.tried(verdict.site().filter(site -> site.score() >= minScore && awayFromSpawn(config, site.center())));
             spent++;
         }
         if (process.next() >= search.candidates()) {
@@ -290,6 +347,7 @@ public final class ColonyService {
         kit.forEach((good, n) -> colony.stockpile().deposit(good, n));
         var lineage = origin.isPresent() && book.lineage(trip.origin()).isPresent()
                 ? book.adopt(id, trip.origin()) : book.enroll(id);
+        book.founding(lineage.root(), day);
         colony.life().chronicle().record(day, FOUNDED, lineage.generation());
         repository.save(colony);
         long arrived = people;
@@ -331,6 +389,55 @@ public final class ColonyService {
         var b = other.site().center();
         return Math.floorDiv(a.x(), config.regionSize()) == Math.floorDiv(b.x(), config.regionSize())
                 && Math.floorDiv(a.z(), config.regionSize()) == Math.floorDiv(b.z(), config.regionSize());
+    }
+
+    /** Where a village is in colonization (R2.37), one value for the whole life of an attempt. */
+    public enum Phase { IDLE, PREPARING, SEARCHING, READY, IN_TRANSIT, FOUNDED, MATERIALIZED, FAILED }
+
+    public Phase phase(Village village) {
+        var book = book();
+        if (book.expedition(village.id()).isPresent()) {
+            return Phase.IN_TRANSIT;
+        }
+        var process = book.process(village.id());
+        if (process.isPresent()) {
+            return process.get().done() ? Phase.READY : Phase.SEARCHING;
+        }
+        if (book.settled(village.id()).isPresent()) {
+            return Phase.FOUNDED;
+        }
+        var lineage = book.lineage(village.id());
+        if (lineage.isEmpty() || book.contacted(lineage.get().root()) || !settings.get().enabled()) {
+            return lineage.filter(line -> line.parent().isPresent()).isPresent() ? Phase.MATERIALIZED : Phase.IDLE;
+        }
+        var verdict = verdict(village);
+        if (verdict == Eligibility.Verdict.COOLDOWN && book.childrenOf(village.id()) == 0
+                && !book.rejected(village.id()).isEmpty()) {
+            return Phase.FAILED;
+        }
+        return lineage.get().parent().isPresent() && verdict != Eligibility.Verdict.GO ? Phase.MATERIALIZED : Phase.PREPARING;
+    }
+
+    /** Starts a search now, whatever the verdict says but the village having no process; true if it started. */
+    public boolean force(Village village) {
+        var book = book();
+        if (!settings.get().enabled() || book.process(village.id()).isPresent() || book.expedition(village.id()).isPresent()) {
+            return false;
+        }
+        if (book.lineage(village.id()).isEmpty()) {
+            book.enroll(village.id());
+        }
+        long day = GameTime.day(clock.gameTime());
+        book.put(village.id(), ColonyBook.Process.started(day));
+        village.life().chronicle().record(day, SEARCH_BEGINS, 0);
+        repository.save(village);
+        store.changed();
+        return true;
+    }
+
+    /** Sites remembered as unfit for the village's colonies. */
+    public List<com.devscafe.citymustgrow.core.village.Position> rejectedSites(Village village) {
+        return book().rejected(village.id());
     }
 
     /** The site a village proposes, once its search is done. */

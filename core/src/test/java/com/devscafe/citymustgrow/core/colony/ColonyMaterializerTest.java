@@ -105,6 +105,18 @@ class ColonyMaterializerTest {
     }
 
     @Test
+    void a_built_colony_gets_a_road_worthy_route_to_its_mother_and_her_support() {
+        found();
+
+        steps(1);
+
+        var link = com.devscafe.citymustgrow.core.network.Link.between(origin.id(), colony.id());
+        assertThat(network.affinity(link)).isGreaterThanOrEqualTo(
+                com.devscafe.citymustgrow.core.network.NetworkSettings.defaults().roadAffinity());
+        assertThat(network.colonies().supportEnds(colony.id())).isPresent();
+    }
+
+    @Test
     void land_in_use_moves_the_center_to_land_that_fits() {
         found();
         blocked = (x, z) -> Math.abs(x - SITE.x()) <= 60 && Math.abs(z - SITE.z()) <= 60;

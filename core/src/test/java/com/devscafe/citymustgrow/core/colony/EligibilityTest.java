@@ -62,6 +62,18 @@ class EligibilityTest {
     }
 
     @Test
+    void the_world_and_a_line_have_a_pace() {
+        var f = ready();
+        var capped = ON.withPace(new ColonySettings.Pace(3, 0, 5, 5));
+        assertThat(Eligibility.of(capped, new Eligibility.Facts(f.lineage(), false, false, 1, 1, 0, 20, 10, true, 2,
+                OptionalLong.empty(), 100, 3, OptionalLong.empty()))).isEqualTo(WORLD_FULL);
+        assertThat(Eligibility.of(capped, new Eligibility.Facts(f.lineage(), false, false, 1, 1, 0, 20, 10, true, 2,
+                OptionalLong.empty(), 100, 2, OptionalLong.of(96)))).isEqualTo(FOUNDING_COOLDOWN);
+        assertThat(Eligibility.of(capped, new Eligibility.Facts(f.lineage(), false, false, 1, 1, 0, 20, 10, true, 2,
+                OptionalLong.empty(), 100, 2, OptionalLong.of(95)))).isEqualTo(GO);
+    }
+
+    @Test
     void a_village_rests_between_searches() {
         var f = ready();
         int cooldown = ON.base().cooldownDays();

@@ -117,6 +117,18 @@ class ServerConfigTest {
     }
 
     @Test
+    void the_colonization_pace_is_read_and_written_back() {
+        var problems = new ArrayList<String>();
+
+        var config = ServerConfig.parse(json("{\"colonization\": {\"max_colonies\": 5, \"min_spawn_distance\": 300, "
+                + "\"founding_cooldown_days\": 7, \"support_days\": 2}}"), problems::add);
+
+        assertThat(config.colonization().pace()).isEqualTo(new com.devscafe.citymustgrow.core.colony.ColonySettings.Pace(5, 300, 7, 2));
+        assertThat(ServerConfig.parse(config.toJson(), problems::add).colonization().pace()).isEqualTo(config.colonization().pace());
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
     void the_cartographer_rule_is_on_unless_the_config_turns_it_off() {
         var problems = new ArrayList<String>();
 

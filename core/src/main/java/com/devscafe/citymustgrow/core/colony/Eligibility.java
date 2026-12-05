@@ -18,6 +18,8 @@ public final class Eligibility {
         LINEAGE_FULL,
         REGION_FULL,
         TOO_MANY_COLONIES,
+        WORLD_FULL,
+        FOUNDING_COOLDOWN,
         COOLDOWN,
         TOO_FEW_VILLAGERS,
         TOO_LITTLE_FOOD,
@@ -43,7 +45,16 @@ public final class Eligibility {
      */
     public record Facts(java.util.Optional<Lineage> lineage, boolean contacted, boolean processActive,
                         long lineageVillages, long regionVillages, long colonies, int population, long foodDays,
-                        boolean kitReady, int cartographerLevel, OptionalLong lastSearch, long day) {
+                        boolean kitReady, int cartographerLevel, OptionalLong lastSearch, long day,
+                        long worldColonies, OptionalLong lastFounding) {
+
+        /** With no world cap reached and no recent founding. */
+        public Facts(java.util.Optional<Lineage> lineage, boolean contacted, boolean processActive,
+                     long lineageVillages, long regionVillages, long colonies, int population, long foodDays,
+                     boolean kitReady, int cartographerLevel, OptionalLong lastSearch, long day) {
+            this(lineage, contacted, processActive, lineageVillages, regionVillages, colonies, population, foodDays,
+                    kitReady, cartographerLevel, lastSearch, day, 0, OptionalLong.empty());
+        }
 
         /** With the kit in stock. */
         public Facts(java.util.Optional<Lineage> lineage, boolean contacted, boolean processActive,
@@ -79,9 +90,16 @@ public final class Eligibility {
         if (facts.colonies() >= settings.maxChildren()) {
             return Verdict.TOO_MANY_COLONIES;
         }
+        if (facts.worldColonies() >= settings.pace().maxColonies()) {
+            return Verdict.WORLD_FULL;
+        }
         var needs = settings.requirements(facts.lineage().get().generation());
         if (facts.lastSearch().isPresent() && facts.day() - facts.lastSearch().getAsLong() < needs.cooldownDays()) {
             return Verdict.COOLDOWN;
+        }
+        if (facts.lastFounding().isPresent()
+                && facts.day() - facts.lastFounding().getAsLong() < settings.pace().foundingCooldownDays()) {
+            return Verdict.FOUNDING_COOLDOWN;
         }
         if (facts.population() < needs.population() || facts.population() - settings.people() < settings.originMinimum()) {
             return Verdict.TOO_FEW_VILLAGERS;

@@ -58,6 +58,15 @@ public final class ColonyMaterializer {
         this.ground = Objects.requireNonNull(ground, "ground");
     }
 
+    private Supplier<com.devscafe.citymustgrow.core.network.NetworkSettings> network =
+            com.devscafe.citymustgrow.core.network.NetworkSettings::defaults;
+
+    /** The network settings that say how much friendship plans a road (R2.35). */
+    public ColonyMaterializer withNetwork(Supplier<com.devscafe.citymustgrow.core.network.NetworkSettings> settings) {
+        this.network = Objects.requireNonNull(settings, "settings");
+        return this;
+    }
+
     /** One pass: every waiting colony with loaded land tries one place. */
     public void step() {
         var book = store.network().colonies();
@@ -89,6 +98,12 @@ public final class ColonyMaterializer {
                 village.relocate(bell);
                 village.life().chronicle().record(day, BUILT, 0);
                 repository.save(village);
+                // The route to the mother village: friendly enough for a road, and she feeds the colony meanwhile (R2.35).
+                var link = com.devscafe.citymustgrow.core.network.Link.between(colony.origin(), colony.village());
+                var net = network.get();
+                var meshed = store.network();
+                meshed.adjustAffinity(link, Math.max(0, net.roadAffinity() - meshed.affinity(link)), net.maxAffinity());
+                book.supportUntil(colony.village(), day + config.pace().supportDays());
                 book.built(colony.village());
                 cursor.remove(colony.village());
                 return true;
