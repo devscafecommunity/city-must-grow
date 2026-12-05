@@ -3,15 +3,19 @@ package com.devscafe.citymustgrow.common.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.colony.ColonyBook;
 import com.devscafe.citymustgrow.core.network.Caravan;
 import com.devscafe.citymustgrow.core.network.Link;
 import com.devscafe.citymustgrow.core.network.NetworkSnapshot;
 import com.devscafe.citymustgrow.core.network.Road;
 import com.devscafe.citymustgrow.core.network.RoadPoint;
 import com.devscafe.citymustgrow.core.network.VillageNetwork;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.nbt.NbtOps;
@@ -44,6 +48,51 @@ class NetworkSavedDataTest {
 
         assertThat(data.network().caravans()).singleElement().isEqualTo(Caravan.of(A, B,
                 Map.of(ResourceId.parse("bread"), 15L, ResourceId.parse("oak_log"), 20L), 3, 5));
+    }
+
+    @Test
+    void lineages_searches_and_contacts_survive_a_round_trip() {
+        var data = new NetworkSavedData();
+        var colonies = data.network().colonies();
+        colonies.enroll(A);
+        colonies.adopt(B, A);
+        colonies.adopt(C, B);
+        colonies.contact(A);
+        colonies.put(A, ColonyBook.Process.started(4).tried(Optional.of(
+                new ColonyBook.Site(new Position(10, 64, -20), Landscape.TAIGA, 77))).finished());
+        colonies.put(B, ColonyBook.Process.started(9).tried(Optional.empty()));
+        colonies.end(C, 12);
+
+        var restored = roundTrip(data);
+
+        assertThat(restored.network().colonies().state()).isEqualTo(colonies.state());
+        assertThat(restored.network().colonies().lineage(C).orElseThrow().letter()).isEqualTo("C");
+    }
+
+    @Test
+    void a_file_from_before_colonization_loads_with_none() {
+        Tag old = NetworkSavedData.CODEC.encodeStart(NbtOps.INSTANCE, new NetworkSavedData()).getOrThrow();
+        var compound = old.asCompound().orElseThrow().copy();
+        compound.remove("colonies");
+
+        var data = NetworkSavedData.CODEC.parse(NbtOps.INSTANCE, compound).getOrThrow();
+
+        assertThat(data.network().colonies().state()).isEqualTo(ColonyBook.State.EMPTY);
+    }
+
+    @Test
+    void a_bad_lineage_is_kept_aside_and_the_rest_loads() {
+        var data = new NetworkSavedData();
+        data.network().colonies().enroll(A);
+        var tag = NetworkSavedData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow().asCompound().orElseThrow().copy();
+        var lineages = tag.getCompoundOrEmpty("colonies").getListOrEmpty("lineages");
+        var broken = new net.minecraft.nbt.CompoundTag();
+        broken.putString("village", "not a uuid");
+        lineages.add(broken);
+
+        var loaded = NetworkSavedData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+
+        assertThat(loaded.network().colonies().state().lineages()).containsOnlyKeys(A);
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.config;
 import com.devscafe.citymustgrow.core.app.DetectionRules;
 import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.core.app.VillageMerger;
+import com.devscafe.citymustgrow.core.colony.ColonySettings;
 import com.devscafe.citymustgrow.core.village.Lifecycle;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.google.gson.JsonObject;
@@ -17,11 +18,11 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, the detection minimums and the days an empty village waits before it is abandoned and dissolved. Read
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, and the colonization limits. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
-                           Lifecycle.Deadlines lifecycle, int mergeWithinBlocks) {
+                           Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization) {
 
     public static final int FORMAT = 1;
     /** Only the overworld by default (R2.16): the nether and the end are off until a server turns them on. */
@@ -29,7 +30,8 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     /** Works going at once across the server, at most. */
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
-            DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE);
+            DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
+            ColonySettings.DEFAULT);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -87,7 +89,20 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         }
         return new ServerConfig(new Switches(offSystems, offDimensions, Set.copyOf(offVillages)),
                 new DetectionRules(minHomes, minFree), works, new Lifecycle.Deadlines(abandon, dissolve),
-                whole(lifecycle, "merge_within_blocks", VillageMerger.DEFAULT_DISTANCE, 0, problems));
+                whole(lifecycle, "merge_within_blocks", VillageMerger.DEFAULT_DISTANCE, 0, problems),
+                colonization(object(json, "colonization"), problems));
+    }
+
+    /** The colonization section (R2.20): the switch and the limits; the rest of the settings keep their defaults. */
+    private static ColonySettings colonization(JsonObject json, Consumer<String> problems) {
+        var d = ColonySettings.DEFAULT;
+        boolean on = json != null && flag(json.get("enabled"), d.enabled());
+        return new ColonySettings(on, whole(json, "isolation_radius", d.isolationRadius(), 0, problems),
+                whole(json, "ramp_start_generation", d.rampStartGeneration(), 0, problems),
+                whole(json, "lineage_budget", d.lineageBudget(), 1, problems), d.regionSize(),
+                whole(json, "region_budget", d.regionBudget(), 1, problems),
+                whole(json, "max_children", d.maxChildren(), 0, problems), d.settlers(), d.originMinimum(), d.base(),
+                d.step(), d.site(), d.spacing(), d.minDistance(), d.maxDistance(), d.maxCandidates());
     }
 
     /** The config as JSON (what is written for a new server: every switch on, every value shown). */
@@ -121,6 +136,14 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         lifecycleJson.addProperty("dissolve_after_days", lifecycle.dissolveAfterDays());
         lifecycleJson.addProperty("merge_within_blocks", mergeWithinBlocks);
         json.add("lifecycle", lifecycleJson);
+        var colonyJson = new JsonObject();
+        colonyJson.addProperty("enabled", colonization.enabled());
+        colonyJson.addProperty("isolation_radius", colonization.isolationRadius());
+        colonyJson.addProperty("ramp_start_generation", colonization.rampStartGeneration());
+        colonyJson.addProperty("lineage_budget", colonization.lineageBudget());
+        colonyJson.addProperty("region_budget", colonization.regionBudget());
+        colonyJson.addProperty("max_children", colonization.maxChildren());
+        json.add("colonization", colonyJson);
         return json;
     }
 
