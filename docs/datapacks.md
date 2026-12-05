@@ -151,6 +151,11 @@ Um ficheiro por cadeia; o nome do ficheiro é o id da cadeia. Os villagers do em
 
 Cada viagem pode ganhar «no caminho» um lote raro, em cada sentido da viagem (dois sorteios independentes: o destino e a vila de origem). Raro mas regular: nenhuma hipótese durante `cooldown_days` depois do último prémio da rota, depois a hipótese sobe até ser certa aos `guarantee_days`. A estrada, a afinidade e a distância da rota aumentam a hipótese. Orçamentos semanais por rede (cresce com a raiz quadrada do número de vilas) e por vila, e um teto de stock por bem. Vale o ficheiro com o id mais alto para os números; as entradas somam-se (um bem repetido fica com o lote do ficheiro mais alto).
 
+O lote da ida pertence à vila de origem, que o oferece ao destino. Se o bem tem preço (`citymustgrow/price/`),
+o destino compra o que quer (até ao seu stock-alvo) e o que a tesouraria paga, ao preço do mercado; o
+que não compra regressa na caravana para a origem, que pode ainda ganhar o lote da viagem de volta. Um
+bem sem preço é oferecido ao destino sem pagamento.
+
 ```json
 {
   "entries": [{"item": "minecraft:diamond", "weight": 1, "min": 1, "max": 2}],

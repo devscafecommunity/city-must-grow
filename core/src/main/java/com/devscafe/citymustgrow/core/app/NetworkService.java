@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -45,6 +46,7 @@ public final class NetworkService {
     private final Consumer<Village> syncFromWorld;
     private final BiFunction<Village, ResourceId, Long> works;
     private Supplier<Windfalls> windfalls = () -> Windfalls.NONE;
+    private Supplier<com.devscafe.citymustgrow.core.trade.Market> market = () -> null;
 
     /**
      * @param economy       asked on every advance so reloaded data packs (foods, jobs) take effect
@@ -72,6 +74,12 @@ public final class NetworkService {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.syncFromWorld = Objects.requireNonNull(syncFromWorld, "syncFromWorld");
         this.works = Objects.requireNonNull(works, "works");
+    }
+
+    /** The market the destination buys windfall lots with (R1.30); {@code null} from it means a gift. */
+    public NetworkService withMarket(Supplier<com.devscafe.citymustgrow.core.trade.Market> prices) {
+        this.market = Objects.requireNonNull(prices, "prices");
+        return this;
     }
 
     /** Caravans may bring windfalls from these tables (asked on every use, so a reloaded data pack takes effect). */
@@ -167,7 +175,8 @@ public final class NetworkService {
 
     private NetworkDay day() {
         var current = settings.get();
-        return new NetworkDay(TradeNeeds.of(economy.get(), current, works), current, windfalls.get());
+        return new NetworkDay(TradeNeeds.of(economy.get(), current, works), current, windfalls.get(),
+                Optional.ofNullable(market.get()).<com.devscafe.citymustgrow.core.network.Absorption>map(MarketAbsorption::new).orElse(null));
     }
 
     private static NavigableMap<VillageId, Village> villages(List<Village> villages) {

@@ -24,6 +24,7 @@ public final class NetworkDay {
     private final TradeNeeds needs;
     private final NetworkSettings settings;
     private final Windfalls windfalls;
+    private final Absorption market;
 
     public NetworkDay(TradeNeeds needs, NetworkSettings settings) {
         this(needs, settings, Windfalls.NONE);
@@ -31,6 +32,16 @@ public final class NetworkDay {
 
     /** With caravan windfalls (R1.27): a trip that arrives may bring a lot of something rare, to either end. */
     public NetworkDay(TradeNeeds needs, NetworkSettings settings, Windfalls windfalls) {
+        this(needs, settings, windfalls, null);
+    }
+
+    /**
+     * With a market (R1.30): the destination buys the lot a trip won for it, as far as its demand and
+     * treasury go, and the rest goes back to the sender. Without one the lot is a gift.
+     */
+    public NetworkDay(TradeNeeds needs, NetworkSettings settings, Windfalls windfalls,
+                      Absorption market) {
+        this.market = market;
         this.needs = needs;
         this.settings = settings;
         this.windfalls = windfalls;
@@ -160,8 +171,14 @@ public final class NetworkDay {
                 continue;
             }
             var prize = pick(random);
-            long amount = Math.min(prize.min() + random.nextInt(prize.max() - prize.min() + 1),
-                    windfalls.stockCap() - receiver.stockpile().amount(prize.good()));
+            long drawn = prize.min() + random.nextInt(prize.max() - prize.min() + 1);
+            var sender = villages.get(caravan.from());
+            if (outbound && market != null && sender != null && market.priced(prize.good())) {
+                absorb(receiver, sender, prize.good(), drawn, day);
+                log.won(leg, day, receiver.id());
+                continue;
+            }
+            long amount = Math.min(drawn, windfalls.stockCap() - receiver.stockpile().amount(prize.good()));
             if (amount > 0) {
                 receiver.stockpile().deposit(prize.good(), amount);
                 receiver.life().chronicle().record(day, WINDFALL, amount);
@@ -171,6 +188,34 @@ public final class NetworkDay {
     }
 
     public static final String WINDFALL = "caravan_windfall";
+    /** Chronicle key of a lot the destination did not buy that came back with the caravan (R1.30). */
+    /** What villages pay in (the emeralds of their treasury). */
+    private static final ResourceId CURRENCY = ResourceId.parse("emerald");
+    public static final String WINDFALL_RETURNED = "caravan_lot_returned";
+
+    /**
+     * The sender's lot reaches the destination: it buys what it wants and can pay (the sender is
+     * paid from its treasury), and the rest comes back to the sender, within the stock ceiling, so
+     * the sender may hold the return trip's own windfall on top of it. Nothing bounces again: the
+     * price falls with the stock and the target stock is a ceiling on what the destination buys.
+     */
+    private void absorb(Village destination, Village sender, ResourceId good, long lot, long day) {
+        var bought = market.offer(destination, good, lot);
+        long room = Math.max(0, windfalls.stockCap() - destination.stockpile().amount(good));
+        long units = Math.min(bought.units(), room);
+        long paid = units == bought.units() ? bought.emeralds() : market.value(destination, good, units);
+        if (units > 0) {
+            destination.stockpile().withdrawUpTo(CURRENCY, paid);
+            sender.stockpile().deposit(CURRENCY, paid);
+            destination.stockpile().deposit(good, units);
+            destination.life().chronicle().record(day, WINDFALL, units);
+        }
+        long back = Math.min(lot - units, Math.max(0, windfalls.stockCap() - sender.stockpile().amount(good)));
+        if (back > 0) {
+            sender.stockpile().deposit(good, back);
+            sender.life().chronicle().record(day, WINDFALL_RETURNED, back);
+        }
+    }
 
     /** Percent added to the chance by the road, the affinity and the distance of the route. */
     private int routeBonus(VillageNetwork network, NavigableMap<VillageId, Village> villages, Link link) {
