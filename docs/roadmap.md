@@ -304,26 +304,26 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
 ## Fase 2: Construção
 
 ### Lotes
-- [ ] **R2.1 (P1)** Revalidar o lote antes de construir (terreno mudou, jogador construiu, árvore cresceu). Reservas com expiração. Nunca sobre blocos não naturais.
+- [x] **R2.1 (P1)** Revalidar o lote antes de construir (terreno mudou, jogador construiu, árvore cresceu). Reservas com expiração. Nunca sobre blocos não naturais. *Feito (parcial):* um plot reservado é revalidado antes de construir (`LotPlanner.stillFits`: colunas naturais, secas e planas) e, se o mundo o estragou, é abandonado e a vila planeia de novo; o planeamento só usa chão natural. Os plots ainda não expiram por tempo.
 - [x] **R2.2 (P1)** Respeitar o que já existe: bounding boxes de estruturas vanilla (templos, minas, cidade antiga…) e evento cancelável `LotClaimCheck` para claims de terceiros. *Feito:* `LevelTerrain` bloqueia o chão de estruturas vanilla que não são vilas (peça a peça) e de claims (`BUILD_LOT`). GameTest `claimed_ground_is_not_buildable`; as estruturas vanilla não têm GameTest (o mundo de teste não as gera).
 - [ ] **R2.3 (P2)** Terraformação leve (≤ 2 blocos) com custo em materiais, fundações onde o desnível o exija, atenção a água e lava vizinhas.
 - [ ] **R2.4 (P2)** Caminhos entre lotes construídos de facto. Crescimento orgânico: radial a partir da praça, preferindo lotes junto a ruas existentes.
 
 ### Construtor
 - [x] **R2.5 (P1)** Obra persistente: progresso bloco a bloco guardado e sobrevive a reinício. Construtor morto ou ausente é reatribuído. Obra abandonada é cancelada com política de reembolso. *Feito:* o progresso passo a passo já é guardado a cada bloco e sobrevive a reinícios; builders extra são atribuídos pela quota do ofício. Obra parada (sem passos durante 2 dias) é abandonada: o lote é libertado e o material por usar é devolvido (`ConstructionService.abandon`, `ConstructionWatch`). Custos por tag voltam como o membro de que a vila tem mais, ou perdem-se se não tiver nenhum.
-- [ ] **R2.6 (P1)** Materiais insuficientes a meio: pausa com prazo e depois cancelamento. Nunca deixar edifício meio construído para sempre.
+- [x] **R2.6 (P1)** Materiais insuficientes a meio: pausa com prazo e depois cancelamento. Nunca deixar edifício meio construído para sempre. *Feito por desenho:* o custo é pago por inteiro ao começar (nunca falta material a meio) e uma obra parada é cancelada com reembolso (R2.5).
 - [ ] **R2.7 (P2)** Ordem realista (fundação, paredes, telhado, interior), ritmo por dificuldade, partículas e som por bloco, andaimes opcionais.
 - [ ] **R2.8 (P2)** Estado de blocos correto (rotação/espelho, portas, camas de duas metades, waterlogging). Validação pós-obra: porta, cama, telhado, caminho até à praça.
-- [ ] **R2.9 (P1)** Iluminação e anti-spawn: lotes e ruas com luz mínima verificada, para a vila não gerar mobs lá dentro.
-- [ ] **R2.10 (P1)** POIs depois de construir: a cama conta como POI e é adotada. `free_homes` só sobe quando a cama está livre e alcançável.
+- [x] **R2.9 (P1)** Iluminação e anti-spawn: lotes e ruas com luz mínima verificada, para a vila não gerar mobs lá dentro. *Feito (parcial, já existia):* o vigia marca os pontos escuros fora dos lotes e o construtor acende-os (`LevelLighting`). Falta verificar a luz dentro dos lotes e das ruas depois de construir.
+- [x] **R2.10 (P1)** POIs depois de construir: a cama conta como POI e é adotada. `free_homes` só sobe quando a cama está livre e alcançável. *Feito (parcial):* só conta como casa a cama com espaço por cima e um lado livre por onde entrar (`SettlementScanner.usable`); as camas tapadas ou emparedadas deixam de contar para `free_homes`. A adoção da cama por um villager não é verificada. GameTest `a_boxed_in_bed_is_not_a_usable_home`.
 
 ### Crescimento
-- [ ] **R2.11 (P1)** Limite de obras simultâneas por vila e por servidor. Sem obras durante alarme, raid ou noite com ameaça. Reserva de materiais para a defesa.
+- [x] **R2.11 (P1)** Limite de obras simultâneas por vila e por servidor. Sem obras durante alarme, raid ou noite com ameaça. Reserva de materiais para a defesa. *Feito (parcial):* uma vila não começa obras com alarme ou ameaça conhecida (`NOT_NOW`) nem quando o servidor já tem `limits.max_concurrent_works` obras (por omissão 8); continua uma obra de cada vez por vila. Falta a reserva de materiais para a defesa.
 - [ ] **R2.12 (P2)** Prioridade por necessidade e custo, com histerese (sem construir e demolir). `debug grow why` com o raciocínio.
 - [ ] **R2.13 (P2)** Mais biomas por data pack (jungle, swamp, mesa, cherry), com variedade (processors de blocos aleatórios, cores de cama e lã por vila, estandarte próprio).
 - [ ] **R2.14 (P3)** Variantes por tamanho e por idade da vila, com degradação estética opcional (musgo, ruína).
 - [ ] **R2.15 (P2)** Planeamento incremental: teste de regressão ao orçamento medido hoje (2–8 ms), com alerta no profiler.
-- [ ] **R2.16 (P1)** Só overworld por defeito, com tolerância a alturas e biomas inválidos.
+- [x] **R2.16 (P1)** Só overworld por defeito, com tolerância a alturas e biomas inválidos. *Feito:* só o overworld por omissão (`dimensions` no config: nether e end desligados, ligáveis). Nas dimensões desligadas não se detetam nem simulam vilas. Os biomas desconhecidos já caem em planície.
 
 ### Sistema de colonos (adição à Fase 2)
 

@@ -179,6 +179,11 @@ public final class LevelDefense {
     }
 
     /** Whether the village is at peace: no alarm and no threat seen on its last watch. */
+    /** Whether the village is calm enough to start a work (no alarm, no threat known). */
+    public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village) {
+        return calm(village.id());
+    }
+
     public boolean calm(VillageId village) {
         return report(village).map(last -> !last.alarm() && last.threats().isEmpty()).orElse(true);
     }

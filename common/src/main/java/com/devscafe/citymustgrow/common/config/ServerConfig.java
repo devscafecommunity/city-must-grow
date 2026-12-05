@@ -18,10 +18,15 @@ import java.util.function.Consumer;
  * world folder): switches per system, dimension and village, and the detection minimums. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
-public record ServerConfig(Switches switches, DetectionRules detection) {
+public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks) {
 
     public static final int FORMAT = 1;
-    public static final ServerConfig DEFAULTS = new ServerConfig(Switches.ALL_ON, DetectionRules.DEFAULT);
+    /** Only the overworld by default (R2.16): the nether and the end are off until a server turns them on. */
+    public static final Switches OVERWORLD_ONLY = new Switches(Set.of(), Set.of("minecraft:the_nether", "minecraft:the_end"), Set.of());
+    /** Works going at once across the server, at most. */
+    public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
+    public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
+            DEFAULT_MAX_CONCURRENT_WORKS);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -39,11 +44,14 @@ public record ServerConfig(Switches switches, DetectionRules detection) {
                 }
             });
         }
-        var offDimensions = new TreeSet<String>();
+        // Dimensions not mentioned keep their default (the overworld on, the others off).
+        var offDimensions = new TreeSet<String>(OVERWORLD_ONLY.offDimensions());
         var dimensions = object(json, "dimensions");
         if (dimensions != null) {
             dimensions.entrySet().forEach(entry -> {
-                if (!flag(entry.getValue(), true)) {
+                if (flag(entry.getValue(), true)) {
+                    offDimensions.remove(entry.getKey());
+                } else {
                     offDimensions.add(entry.getKey());
                 }
             });
@@ -64,8 +72,10 @@ public record ServerConfig(Switches switches, DetectionRules detection) {
         var detection = object(json, "detection");
         int minHomes = whole(detection, "min_homes", DetectionRules.DEFAULT.minHomes(), 1, problems);
         int minFree = whole(detection, "min_free_residents", DetectionRules.DEFAULT.minFreeResidents(), 0, problems);
+        var limits = object(json, "limits");
+        int works = whole(limits, "max_concurrent_works", DEFAULT_MAX_CONCURRENT_WORKS, 1, problems);
         return new ServerConfig(new Switches(offSystems, offDimensions, Set.copyOf(offVillages)),
-                new DetectionRules(minHomes, minFree));
+                new DetectionRules(minHomes, minFree), works);
     }
 
     /** The config as JSON (what is written for a new server: every switch on, every value shown). */
@@ -78,6 +88,9 @@ public record ServerConfig(Switches switches, DetectionRules detection) {
         }
         json.add("systems", systems);
         var dimensions = new JsonObject();
+        // Written in full: the dimensions that are on (a default-off one turned on) and the ones that are off.
+        OVERWORLD_ONLY.offDimensions().stream().filter(dimension -> !switches.offDimensions().contains(dimension))
+                .sorted().forEach(dimension -> dimensions.addProperty(dimension, true));
         switches.offDimensions().stream().sorted().forEach(dimension -> dimensions.addProperty(dimension, false));
         json.add("dimensions", dimensions);
         var villages = new JsonObject();
@@ -88,6 +101,9 @@ public record ServerConfig(Switches switches, DetectionRules detection) {
         detectionJson.addProperty("min_homes", detection.minHomes());
         detectionJson.addProperty("min_free_residents", detection.minFreeResidents());
         json.add("detection", detectionJson);
+        var limits = new JsonObject();
+        limits.addProperty("max_concurrent_works", maxConcurrentWorks);
+        json.add("limits", limits);
         return json;
     }
 

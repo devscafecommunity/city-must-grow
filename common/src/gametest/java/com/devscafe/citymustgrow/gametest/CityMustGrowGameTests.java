@@ -87,6 +87,7 @@ public final class CityMustGrowGameTests {
             new Entry("farmers_leave_player_farms_and_claims_alone", AntiGriefGameTests::farmersLeavePlayerFarmsAndClaimsAlone),
             new Entry("sealed_in_hostiles_are_not_threats", AntiGriefGameTests::sealedInHostilesAreNotThreats),
             new Entry("a_penned_villager_hall_is_not_a_village", AntiGriefGameTests::aPennedVillagerHallIsNotAVillage),
+            new Entry("a_boxed_in_bed_is_not_a_usable_home", AntiGriefGameTests::aBoxedInBedIsNotAUsableHome),
             new Entry("claimed_ground_is_not_buildable", AntiGriefGameTests::claimedGroundIsNotBuildable),
             new Entry("only_plain_items_are_traded", MarketGameTests::onlyPlainItemsAreTraded),
             new Entry("market_orders_are_rate_limited", MarketGameTests::marketOrdersAreRateLimited),

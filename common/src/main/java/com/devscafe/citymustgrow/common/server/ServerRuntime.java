@@ -61,7 +61,8 @@ public final class ServerRuntime {
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos(), ServerRuntime::jobFailed);
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
         server.getAllLevels().forEach(level -> {
-            var dimension = DimensionRuntime.create(level, content, config, namer, personas, takes.apply(level));
+            var dimension = DimensionRuntime.create(level, content, config,
+                    () -> dimensions.values().stream().mapToInt(DimensionRuntime::worksUnderway).sum(), namer, personas, takes.apply(level));
             dimensions.put(level.dimension(), dimension);
             var name = level.dimension().identifier().toString();
             BiFunction<Switches.System, Runnable, Runnable> gated = (system, job) -> () -> {
@@ -70,7 +71,11 @@ public final class ServerRuntime {
                 }
             };
             scheduler.add(dimension::advanceNextVillage); // the economy; its villages are switched one by one
-            scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, dimension::detectAroundPlayers));
+            scheduler.add(Every.ticks(settings.detectionPeriodTicks(), level::getGameTime, () -> {
+                if (config.get().switches().dimensionEnabled(name)) {
+                    dimension.detectAroundPlayers();
+                }
+            }));
             scheduler.add(Every.ticks(settings.workStepTicks(), level::getGameTime,
                     gated.apply(Switches.System.CONSTRUCTION, dimension.physicalWork()::step)));
             scheduler.add(Every.ticks(settings.storehouseSyncTicks(), level::getGameTime, dimension::keepStorehouses));
