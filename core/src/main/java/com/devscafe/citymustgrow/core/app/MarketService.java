@@ -4,16 +4,16 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
-import com.devscafe.citymustgrow.core.trade.Deal;
 import com.devscafe.citymustgrow.core.trade.Deal.Status;
+import com.devscafe.citymustgrow.core.trade.Deal;
 import com.devscafe.citymustgrow.core.trade.Market;
 import com.devscafe.citymustgrow.core.trade.PriceCurve;
 import com.devscafe.citymustgrow.core.trade.Quote;
 import com.devscafe.citymustgrow.core.trade.Standing;
 import com.devscafe.citymustgrow.core.trade.TradeGood;
 import com.devscafe.citymustgrow.core.trade.TradeLedger;
-import com.devscafe.citymustgrow.core.trade.TradeRecord;
 import com.devscafe.citymustgrow.core.trade.TradeRecord.Side;
+import com.devscafe.citymustgrow.core.trade.TradeRecord;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Map;
@@ -101,6 +101,11 @@ public final class MarketService {
                     buyLot, terms.market().purchaseCost(terms.curve(), stock, buyLot, terms.bonus()),
                     treasury(village), terms.bonus());
         });
+    }
+
+    /** Units of a good the village wants beyond its usual target (its next building, food for the coming days). */
+    public long demand(Village village, ResourceId item) {
+        return Math.max(0, demand.apply(village, item));
     }
 
     /** The trader's price bonus with this village today. */

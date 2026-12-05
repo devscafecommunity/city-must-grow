@@ -4,6 +4,7 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.execute;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.SettlementDetector;
@@ -31,6 +32,7 @@ final class DetectionGameTests {
     private DetectionGameTests() {
     }
 
+    /** A bell with beds becomes a named village, which starts with its founding stock. */
     static void bellWithBedsBecomesNamedVillage(GameTestHelper helper) {
         helper.setBlock(BELL, Blocks.BELL.defaultBlockState());
         IntStream.range(0, SettlementDetector.MIN_HOMES).forEach(i ->
@@ -46,8 +48,14 @@ final class DetectionGameTests {
                     .filter(village -> village.site().center().equals(expectedCenter))
                     .toList();
             helper.assertTrue(matches.size() == 1, "expected exactly one village at the bell, got " + matches.size());
-            helper.assertTrue(!matches.getFirst().name().isBlank(), "detected village should be named");
-            villages(helper).remove(matches.getFirst().id()); // do not shadow tests in later batches
+            var village = matches.getFirst();
+            helper.assertTrue(!village.name().isBlank(), "detected village should be named");
+            // A village found in the world brings its founding stock, so its first day is not idle: the
+            // logs pay for its warehouse chest at once (StorehouseGameTests) and the market has a treasury.
+            helper.assertTrue(village.stockpile().amount(ResourceId.parse("oak_log")) > 0
+                            && village.stockpile().amount(ResourceId.parse("emerald")) > 0,
+                    "a found village should start with its founding stock, has " + village.stockpile().snapshot());
+            villages(helper).remove(village.id()); // do not shadow tests in later batches
         });
     }
 

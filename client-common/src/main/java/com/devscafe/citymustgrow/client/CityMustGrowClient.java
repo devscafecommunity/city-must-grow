@@ -1,14 +1,17 @@
 package com.devscafe.citymustgrow.client;
 
+import com.devscafe.citymustgrow.client.market.MarketScreen;
 import com.devscafe.citymustgrow.client.village.VillageBookScreen;
 import com.devscafe.citymustgrow.client.village.VillageHud;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,6 +45,30 @@ public final class CityMustGrowClient {
     /** The server answered a book request: show it. */
     public void onVillageBook(VillageBook book) {
         Minecraft.getInstance().setScreen(new VillageBookScreen(book));
+    }
+
+    /**
+     * The server opened a market, answered an order, or closed the market: open, refresh or close
+     * the market screen.
+     */
+    public void onMarketOffer(MarketOffer offer) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof MarketScreen screen) {
+            if (offer.open()) {
+                screen.update(offer);
+            } else {
+                screen.closeByServer();
+            }
+        } else if (offer.open()) {
+            minecraft.setScreen(new MarketScreen(offer, CityMustGrowClient::send));
+        }
+    }
+
+    private static void send(CustomPacketPayload payload) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection != null) {
+            connection.send(new ServerboundCustomPayloadPacket(payload));
+        }
     }
 
     /** Client tick: the book key asks the server for the book of the village the player stands in. */

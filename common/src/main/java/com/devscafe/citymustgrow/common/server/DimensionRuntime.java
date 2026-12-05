@@ -5,9 +5,11 @@ import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
+import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.common.info.VillageInfo;
+import com.devscafe.citymustgrow.common.info.VillageNews;
 import com.devscafe.citymustgrow.common.network.NetworkRuntime;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
@@ -41,7 +43,6 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -95,7 +96,11 @@ public final class DimensionRuntime {
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes);
         var blueprints = new TemplateBlueprints(level.getServer());
-        Consumer<Village> finishBuilding = village -> constructions(villages, content).finish(village);
+        Consumer<Village> finishBuilding = village -> {
+            var building = village.construction().map(construction -> construction.lot().building());
+            constructions(villages, content).finish(village);
+            building.ifPresent(built -> VillageNews.finished(level, village, built));
+        };
         var growth = new LevelGrowth(level, villages, blueprints, content::content,
                 new LotPlanner(LotPlanner.Settings.defaults()));
         var groups = new LevelItemGroups();
@@ -106,7 +111,7 @@ public final class DimensionRuntime {
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep),
-                new SettlementDetector(villages, clock, namer, seed, dimensionSalt),
+                new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding()),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas));
     }
@@ -192,9 +197,14 @@ public final class DimensionRuntime {
             var status = nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
                     .map(village -> VillageInfo.status(this, village))
                     .orElse(VillageStatus.OUTSIDE);
-            if (!status.equals(statusSent.get(player.getUUID()))) {
-                player.connection.send(new ClientboundCustomPayloadPacket(status));
+            var previous = statusSent.get(player.getUUID());
+            if (!status.equals(previous)) {
+                ClientPayloads.send(player, status);
                 statusSent.put(player.getUUID(), status);
+                if (status.inside() && (previous == null || !previous.name().equals(status.name()))) {
+                    nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
+                            .ifPresent(village -> VillageNews.welcome(player, village));
+                }
             }
         }
         statusSent.keySet().retainAll(present);
@@ -204,8 +214,7 @@ public final class DimensionRuntime {
     public boolean sendBook(ServerPlayer player) {
         return nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
                 .map(village -> {
-                    player.connection.send(new ClientboundCustomPayloadPacket(
-                            VillageInfo.book(this, village, level.getGameTime())));
+                    ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()));
                     return true;
                 })
                 .orElse(false);
@@ -218,7 +227,11 @@ public final class DimensionRuntime {
 
     /** Scheduler job: keep every village's warehouse chest in sync with its stock. */
     void keepStorehouses() {
+        var without = villages.all().stream().filter(village -> village.storehouse().isEmpty()).map(Village::id).toList();
         storehouses.keepAll();
+        without.forEach(id -> villages.find(id)
+                .filter(village -> village.storehouse().isPresent())
+                .ifPresent(village -> VillageNews.storehouse(level, village)));
     }
 
     void advanceNextVillage() {

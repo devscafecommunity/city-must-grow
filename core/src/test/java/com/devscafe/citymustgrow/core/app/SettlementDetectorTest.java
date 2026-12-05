@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.port.InMemoryVillageRepository;
 import com.devscafe.citymustgrow.core.port.ManualGameClock;
@@ -11,6 +12,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +50,21 @@ class SettlementDetectorTest {
         var founded = detector.detect(List.of(new Settlement(new Position(0, 64, 0), 4, 7, Landscape.DESERT)));
 
         assertThat(founded.getFirst().population()).isEqualTo(7);
+    }
+
+    @Test
+    void a_village_found_in_the_world_starts_with_its_founding_stock() {
+        var logs = ResourceId.parse("oak_log");
+        var emerald = ResourceId.parse("emerald");
+        var stocked = new SettlementDetector(new InMemoryVillageRepository(), clock, VillageNamer.defaults(), WORLD_SEED,
+                DIMENSION, () -> Map.of(logs, 32L, emerald, 40L, ResourceId.parse("dirt"), 0L));
+
+        var village = stocked.detect(List.of(bell(0, 0, 3))).getFirst();
+
+        assertThat(village.stockpile().amount(logs)).isEqualTo(32);
+        assertThat(village.stockpile().amount(emerald)).isEqualTo(40);
+        assertThat(stocked.detect(List.of(bell(0, 0, 3)))).as("found once, stocked once").isEmpty();
+        assertThat(village.stockpile().amount(logs)).isEqualTo(32);
     }
 
     @Test

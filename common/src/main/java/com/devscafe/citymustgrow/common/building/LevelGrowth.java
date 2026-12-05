@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.content.WorldContent;
+import com.devscafe.citymustgrow.common.info.VillageNews;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
@@ -86,6 +87,7 @@ public final class LevelGrowth {
                 .orElse(Outcome.NO_TEMPLATE);
         var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), starter);
         attempts.forEach(attempt -> log(village, attempt));
+        tell(village, attempts);
         lastDecision.put(village.id(), attempts);
         rememberWanted(village, attempts, loaded);
         return attempts;
@@ -112,6 +114,14 @@ public final class LevelGrowth {
     /** What the village tried at its last decision since the server started (empty if none). */
     public List<VillageGrowth.Attempt> lastDecision(VillageId village) {
         return lastDecision.getOrDefault(village, List.of());
+    }
+
+    /** Players in the village hear what it starts, or what it wants to build but lacks materials for. */
+    private void tell(Village village, List<VillageGrowth.Attempt> attempts) {
+        attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst()
+                .ifPresentOrElse(started -> VillageNews.started(level, village, started.building()),
+                        () -> attempts.stream().filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD).findFirst()
+                                .ifPresent(wanted -> VillageNews.wants(level, village, wanted.building())));
     }
 
     private static void log(Village village, VillageGrowth.Attempt attempt) {

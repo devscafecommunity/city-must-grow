@@ -64,13 +64,42 @@ class VillagePayloadsTest {
     }
 
     @Test
+    void a_market_offer_survives_the_wire() {
+        var offer = new MarketOffer(true, "Pedra Alta", "minecraft:farmer", new MarketOffer.Anchor(1.5, 64, -3.5, 8), 500, 250,
+                12, List.of(new MarketOffer.Good("minecraft:bread", 400, 3, 170, 3, 1, 64, 12, MarketOffer.Mood.WANTED, true),
+                        new MarketOffer.Good("minecraft:iron_ingot", 0, 0, 250, 1, 0, 0, 0, MarketOffer.Mood.SCARCE, false)),
+                new MarketOffer.Notice("citymustgrow.market.sold", "minecraft:iron_ingot", 640, 160));
+        var buffer = buffer();
+
+        MarketOffer.CODEC.encode(buffer, offer);
+
+        assertThat(MarketOffer.CODEC.decode(buffer)).isEqualTo(offer);
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(offer.anchor().reaches(1.5, 64, 4)).isTrue();
+        assertThat(offer.anchor().reaches(1.5, 64, 5)).isFalse();
+    }
+
+    @Test
+    void a_closed_market_and_an_order_survive_the_wire() {
+        var buffer = buffer();
+        MarketOffer.CODEC.encode(buffer, MarketOffer.CLOSED);
+        assertThat(MarketOffer.CODEC.decode(buffer)).isEqualTo(MarketOffer.CLOSED);
+
+        var order = new MarketOrder("minecraft:bread", false, MarketOrder.MAX_STACKS);
+        MarketOrder.CODEC.encode(buffer, order);
+        assertThat(MarketOrder.CODEC.decode(buffer)).isEqualTo(order);
+        assertThat(buffer.readableBytes()).isZero();
+    }
+
+    @Test
     void the_book_request_carries_nothing_and_every_channel_is_versioned() {
         var buffer = buffer();
 
         VillageBookRequest.CODEC.encode(buffer, VillageBookRequest.INSTANCE);
 
         assertThat(buffer.readableBytes()).isZero();
-        assertThat(List.of(VillageStatus.TYPE.id(), VillageBook.TYPE.id(), VillageBookRequest.TYPE.id()))
+        assertThat(List.of(VillageStatus.TYPE.id(), VillageBook.TYPE.id(), VillageBookRequest.TYPE.id(),
+                        MarketOffer.TYPE.id(), MarketOrder.TYPE.id(), MarketClose.TYPE.id()))
                 .allMatch(id -> id.getPath().endsWith("/v" + ProtocolVersion.CURRENT));
     }
 }

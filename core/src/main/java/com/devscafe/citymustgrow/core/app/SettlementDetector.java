@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.app;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.port.GameClock;
@@ -12,8 +13,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -23,7 +26,7 @@ import java.util.stream.Collectors;
  * Otherwise, one with at least {@link #MIN_HOMES} homes becomes a village unless another
  * village center is closer than {@link #MIN_SPACING} blocks. Identity and name are derived
  * from the world seed, the dimension and the position, so the same world always produces the
- * same villages regardless of exploration order.
+ * same villages regardless of exploration order. A new village starts with its founding stock.
  */
 public final class SettlementDetector {
 
@@ -38,9 +41,20 @@ public final class SettlementDetector {
     private final VillageNamer namer;
     private final long worldSeed;
     private final long dimensionSalt;
+    private final Supplier<Map<ResourceId, Long>> founding;
 
     public SettlementDetector(VillageRepository repository, GameClock clock, VillageNamer namer,
                               long worldSeed, long dimensionSalt) {
+        this(repository, clock, namer, worldSeed, dimensionSalt, Map::of);
+    }
+
+    /**
+     * @param founding what a village found in the world starts with (data packs): it already lived
+     *                 there, so it has some wood, stone, food and emeralds to begin with
+     */
+    public SettlementDetector(VillageRepository repository, GameClock clock, VillageNamer namer,
+                              long worldSeed, long dimensionSalt, Supplier<Map<ResourceId, Long>> founding) {
+        this.founding = founding;
         this.repository = repository;
         this.founder = new VillageFounder(repository, clock, worldSeed);
         this.namer = namer;
@@ -92,6 +106,11 @@ public final class SettlementDetector {
         var village = founder.found(id, VillageSite.at(settlement.meetingPoint(), settlement.landscape()), name);
         village.growPopulation(settlement.residents());
         village.updateHomes(settlement.homes());
+        founding.get().forEach((item, amount) -> {
+            if (amount > 0) {
+                village.stockpile().deposit(item, amount);
+            }
+        });
         repository.save(village);
         return village;
     }

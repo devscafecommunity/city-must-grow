@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.Handshake;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.client.Minecraft;
@@ -32,6 +33,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(Handshake.TYPE, (payload, context) -> client.onHandshake(payload));
             event.register(VillageStatus.TYPE, (payload, context) -> client.onVillageStatus(payload));
             event.register(VillageBook.TYPE, (payload, context) -> client.onVillageBook(payload));
+            event.register(MarketOffer.TYPE, (payload, context) -> client.onMarketOffer(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(VillageKeys.OPEN_BOOK));

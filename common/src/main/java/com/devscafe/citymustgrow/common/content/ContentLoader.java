@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.content;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.BuildingSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.DefenseSpec;
+import com.devscafe.citymustgrow.common.content.ContentCodecs.FoundingSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.JobSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.MaterialCostSpec;
 import com.devscafe.citymustgrow.core.building.BuildingType;
@@ -42,6 +43,7 @@ public final class ContentLoader {
     public static final FileToIdConverter BUILDINGS = FileToIdConverter.json("citymustgrow/building");
     public static final FileToIdConverter DEFENSE = FileToIdConverter.json("citymustgrow/defense");
     public static final FileToIdConverter NETWORK = FileToIdConverter.json("citymustgrow/network");
+    public static final FileToIdConverter FOUNDING = FileToIdConverter.json("citymustgrow/founding");
 
     private ContentLoader() {
     }
@@ -58,7 +60,8 @@ public final class ContentLoader {
                 scan(resources, MATERIAL_COSTS, ContentCodecs.MATERIAL_COST),
                 scan(resources, BUILDINGS, ContentCodecs.BUILDING),
                 scan(resources, DEFENSE, ContentCodecs.DEFENSE),
-                scan(resources, NETWORK, ContentCodecs.NETWORK)), nutritionPerVillager, problems);
+                scan(resources, NETWORK, ContentCodecs.NETWORK),
+                scan(resources, FOUNDING, ContentCodecs.FOUNDING)), nutritionPerVillager, problems);
     }
 
     static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
@@ -75,7 +78,15 @@ public final class ContentLoader {
         var defense = sorted(files.defense());
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
                 materialCosts(files.materials()), buildings(files.buildings(), problems),
-                defenseSettings(defense), guardRecruitment(defense), networkSettings(files.network()));
+                defenseSettings(defense), guardRecruitment(defense), networkSettings(files.network()),
+                founding(files.founding()));
+    }
+
+    /** What a found village starts with: every file merged in id order, a later file's amount for an item wins. */
+    private static Map<ResourceId, Long> founding(Map<Identifier, FoundingSpec> files) {
+        var stock = new TreeMap<ResourceId, Long>();
+        sorted(files).values().forEach(file -> stock.putAll(file.stock()));
+        return stock;
     }
 
     /** No network file: the shipped defaults. The last file wins. */

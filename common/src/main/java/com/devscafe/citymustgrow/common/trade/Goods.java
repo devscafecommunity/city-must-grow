@@ -19,6 +19,15 @@ final class Goods {
                 .filter(item -> item != Items.AIR);
     }
 
+    /** The item a client named, if it is one: ids from the network are untrusted text. */
+    static Optional<Item> item(String raw) {
+        try {
+            return item(ResourceId.parse(raw));
+        } catch (IllegalArgumentException malformed) {
+            return Optional.empty();
+        }
+    }
+
     static ResourceId id(Item item) {
         var key = BuiltInRegistries.ITEM.getKey(item);
         return ResourceId.of(key.getNamespace(), key.getPath());

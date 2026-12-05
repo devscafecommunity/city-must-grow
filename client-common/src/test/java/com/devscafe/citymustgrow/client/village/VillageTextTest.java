@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.client.village;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.protocol.MarketOffer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 class VillageTextTest {
 
-    private static final Pattern KEY = Pattern.compile("\"((?:citymustgrow\\.(?:hud|book)|key\\.citymustgrow)[a-z_.]*[a-z_])\"");
+    private static final Pattern KEY = Pattern.compile("\"((?:citymustgrow\\.(?:hud|book|market|news)|key\\.citymustgrow)[a-z_.]*[a-z_])\"");
 
     /** A lang file's keys: every {@code "key":} at the start of a line (the files are flat, one entry a line). */
     private static final Pattern ENTRY = Pattern.compile("(?m)^\\s*\"([^\"]+)\"\\s*:");
@@ -42,6 +43,15 @@ class VillageTextTest {
                 .flatMap(source -> KEY.matcher(read(source)).results().map(match -> match.group(1)))
                 .filter(key -> !key.endsWith("."))
                 .collect(Collectors.toSet());
+        // Built from the deal's status and the price's mood (core and protocol enums).
+        Stream.of("not_traded_here", "nothing_offered", "warehouse_busy", "village_cannot_pay", "out_of_stock",
+                        "cannot_afford", "untrusted")
+                .forEach(status -> used.add("citymustgrow.market.refused." + status));
+        for (var mood : MarketOffer.Mood.values()) {
+            if (mood != MarketOffer.Mood.USUAL) {
+                used.add("citymustgrow.market.mood." + mood.name().toLowerCase(Locale.ROOT));
+            }
+        }
         for (var tab : VillageBookScreen.Tab.values()) {
             used.add("citymustgrow.book.tab." + tab.name().toLowerCase(Locale.ROOT));
         }

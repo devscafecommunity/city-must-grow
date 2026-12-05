@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.trade.Market;
 import com.devscafe.citymustgrow.core.trade.TradeGood;
 import com.mojang.serialization.JsonOps;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,6 +80,30 @@ class PriceFilesTest {
             assertThat(problems).isEmpty();
             assertThat(prices.goods()).hasSizeGreaterThan(10);
             assertThat(prices.find(IRON)).isPresent();
+        }
+    }
+
+    @Test
+    void stalls_list_each_professions_goods_and_a_later_file_replaces_an_items_stalls() {
+        var farmer = ResourceId.parse("farmer");
+        var early = new PriceFiles.PriceFile(Map.of(
+                ResourceId.parse("bread"), new PriceFiles.PriceSpec(0.2, 64, 0, List.of(farmer)),
+                IRON, new PriceFiles.PriceSpec(0.25, 64, 0, List.of(farmer))));
+        var late = new PriceFiles.PriceFile(Map.of(IRON, new PriceFiles.PriceSpec(0.25, 64, 0, List.of(ResourceId.parse("armorer")))));
+
+        var stalls = PriceFiles.stalls(Map.of(Identifier.parse("a:early"), early, Identifier.parse("z:late"), late));
+
+        assertThat(stalls.get(farmer)).containsExactly(ResourceId.parse("bread"));
+        assertThat(stalls.get(ResourceId.parse("armorer"))).containsExactly(IRON);
+    }
+
+    @Test
+    void the_shipped_prices_give_every_vanilla_stall_something_to_show() throws Exception {
+        var text = Files.readString(Path.of(System.getProperty("user.dir"))
+                .resolve("src/main/resources/data/citymustgrow/citymustgrow/price/vanilla.json"));
+        for (var profession : List.of("armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher",
+                "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith")) {
+            assertThat(text).as(profession).contains("\"minecraft:" + profession + "\"");
         }
     }
 }

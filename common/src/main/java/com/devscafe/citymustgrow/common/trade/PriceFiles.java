@@ -11,8 +11,11 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
@@ -29,8 +32,34 @@ public final class PriceFiles {
     public static final FileToIdConverter PRICES = FileToIdConverter.json("citymustgrow/price");
     public static final int DEFAULT_TARGET = 64;
 
-    /** {@code {"base": 0.25, "target": 256, "per_villager": 16}}: emeralds per unit at the target stock. */
-    public record PriceSpec(double base, int target, int perVillager) {
+    /**
+     * {@code {"base": 0.25, "target": 256, "per_villager": 16, "stalls": ["minecraft:armorer"]}}: emeralds
+     * per unit at the target stock, and the professions whose stall (job site block) shows the good first.
+     */
+    public record PriceSpec(double base, int target, int perVillager, List<ResourceId> stalls) {
+
+        public PriceSpec {
+            stalls = List.copyOf(stalls);
+        }
+
+        public PriceSpec(double base, int target, int perVillager) {
+            this(base, target, perVillager, List.of());
+        }
+    }
+
+    /** The goods and their prices, and the goods of each profession's stall. */
+    public record Catalogue(PriceList prices, Map<ResourceId, Set<ResourceId>> stalls) {
+
+        public static final Catalogue NONE = new Catalogue(PriceList.NONE, Map.of());
+
+        public Catalogue {
+            stalls = Map.copyOf(stalls);
+        }
+
+        /** The goods shown first at a profession's stall (none for an unknown one). */
+        public Set<ResourceId> stall(ResourceId profession) {
+            return stalls.getOrDefault(profession, Set.of());
+        }
     }
 
     /** {@code {"prices": {"minecraft:iron_ingot": {...}}}} */
@@ -45,7 +74,8 @@ public final class PriceFiles {
     public static final Codec<PriceSpec> PRICE = RecordCodecBuilder.create(instance -> instance.group(
             POSITIVE_PRICE.fieldOf("base").forGetter(PriceSpec::base),
             TARGET.optionalFieldOf("target", DEFAULT_TARGET).forGetter(PriceSpec::target),
-            TARGET.optionalFieldOf("per_villager", 0).forGetter(PriceSpec::perVillager)
+            TARGET.optionalFieldOf("per_villager", 0).forGetter(PriceSpec::perVillager),
+            VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("stalls", List.of()).forGetter(PriceSpec::stalls)
     ).apply(instance, PriceSpec::new));
 
     public static final Codec<PriceFile> FILE = RecordCodecBuilder.create(instance -> instance.group(
@@ -56,9 +86,25 @@ public final class PriceFiles {
     }
 
     public static PriceList load(ResourceManager resources, Consumer<String> problems) {
+        return loadCatalogue(resources, problems).prices();
+    }
+
+    public static Catalogue loadCatalogue(ResourceManager resources, Consumer<String> problems) {
         var files = new HashMap<Identifier, PriceFile>();
         SimpleJsonResourceReloadListener.scanDirectory(resources, PRICES, JsonOps.INSTANCE, FILE, files);
-        return assemble(files, problems);
+        return new Catalogue(assemble(files, problems), stalls(files));
+    }
+
+    /** Which goods each profession's stall shows first; a later file's entry for an item replaces its stalls. */
+    static Map<ResourceId, Set<ResourceId>> stalls(Map<Identifier, PriceFile> files) {
+        var byItem = new TreeMap<ResourceId, List<ResourceId>>();
+        new TreeMap<>(files).forEach((file, prices) -> prices.prices().forEach((item, spec) -> byItem.put(item, spec.stalls())));
+        var stalls = new TreeMap<ResourceId, Set<ResourceId>>();
+        byItem.forEach((item, professions) -> professions.forEach(
+                profession -> stalls.computeIfAbsent(profession, unused -> new TreeSet<>()).add(item)));
+        var copy = new TreeMap<ResourceId, Set<ResourceId>>();
+        stalls.forEach((profession, goods) -> copy.put(profession, Set.copyOf(goods)));
+        return copy;
     }
 
     /** Emeralds are the currency: a price for them is reported and ignored. */
