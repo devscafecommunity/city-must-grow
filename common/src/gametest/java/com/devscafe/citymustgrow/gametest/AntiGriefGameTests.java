@@ -136,4 +136,31 @@ final class AntiGriefGameTests {
         caged.discard();
         helper.succeed();
     }
+
+    /** R0.4: a bell with beds and a villager penned in a glass cell is not a village, and the command says why. */
+    static void aPennedVillagerHallIsNotAVillage(GameTestHelper helper) {
+        ground(helper);
+        helper.setBlock(new BlockPos(12, 1, 12), Blocks.BELL);
+        for (int i = 0; i < 3; i++) {
+            helper.setBlock(new BlockPos(4 + i * 2, 1, 4), Blocks.RED_BED.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        }
+        var villager = helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, new BlockPos(20, 1, 20));
+        villager.setNoAi(true);
+        for (int y = 1; y <= 3; y++) {
+            for (var side : new BlockPos[] {new BlockPos(19, y, 20), new BlockPos(21, y, 20), new BlockPos(20, y, 19),
+                    new BlockPos(20, y, 21)}) {
+                helper.setBlock(side, Blocks.GLASS);
+            }
+        }
+        helper.setBlock(new BlockPos(20, 3, 20), Blocks.GLASS);
+
+        var dimension = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow().dimension(helper.getLevel().dimension())
+                .orElseThrow();
+        var lines = dimension.explainSettlements(helper.absolutePos(new BlockPos(12, 1, 12)));
+        helper.assertTrue(lines.stream().anyMatch(line -> line.contains("penned villagers")),
+                "the explanation names the penned villagers: " + lines);
+        villager.discard();
+        helper.succeed();
+    }
 }

@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.world;
 
+import com.devscafe.citymustgrow.common.defense.ThreatFilter;
 import com.devscafe.citymustgrow.core.app.Settlement;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.Collection;
@@ -45,8 +46,11 @@ public final class SettlementScanner {
 
     private static Settlement settlementAt(ServerLevel level, PoiManager pois, BlockPos bell) {
         int homes = homesAround(level, bell);
-        int residents = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(HOME_RADIUS)).size();
-        return new Settlement(position(bell), homes, residents, LandscapeClassifier.classify(level.getBiome(bell)));
+        var villagers = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(HOME_RADIUS));
+        // R0.4: villagers penned in cells (trading halls, farms) do not make a village.
+        int free = (int) villagers.stream().filter(villager -> !ThreatFilter.sealedIn(villager)).count();
+        return new Settlement(position(bell), homes, villagers.size(), free,
+                LandscapeClassifier.classify(level.getBiome(bell)));
     }
 
     public static Position position(BlockPos pos) {

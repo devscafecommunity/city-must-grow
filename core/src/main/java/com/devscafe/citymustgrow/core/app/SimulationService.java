@@ -25,6 +25,7 @@ public final class SimulationService {
     private final Supplier<VillageSimulator> simulator;
     private final Consumer<Village> syncFromWorld;
     private VillageId lastAdvanced;
+    private java.util.function.Predicate<Village> enabled = village -> true;
 
     /**
      * @param simulator the simulator to use; asked on every advance so that reloaded content
@@ -46,8 +47,14 @@ public final class SimulationService {
         this.syncFromWorld = Objects.requireNonNull(syncFromWorld, "syncFromWorld");
     }
 
+    /** Villages for which {@code enabled} is false are left as they are (config switch); they catch up when it turns on. */
+    public SimulationService skipping(java.util.function.Predicate<Village> enabled) {
+        this.enabled = Objects.requireNonNull(enabled, "enabled");
+        return this;
+    }
+
     public void advanceNext() {
-        nextVillage(repository.all()).ifPresent(this::advance);
+        nextVillage(repository.all().stream().filter(enabled).toList()).ifPresent(this::advance);
     }
 
     private void advance(Village village) {

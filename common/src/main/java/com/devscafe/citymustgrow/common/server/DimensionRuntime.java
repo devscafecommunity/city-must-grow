@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.server;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
+import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
@@ -23,6 +24,7 @@ import com.devscafe.citymustgrow.common.work.PhysicalWork;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.ConstructionWatch;
+import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.MarketDemand;
@@ -51,6 +53,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -101,7 +104,8 @@ public final class DimensionRuntime {
         this.care = new LevelCare(level, villages, defense::calm);
     }
 
-    static DimensionRuntime create(ServerLevel level, ContentHolder content, VillageNamer namer, Personas personas,
+    static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
+                                   VillageNamer namer, Personas personas,
                                    StorehouseTakes takes) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         GameClock clock = level::getGameTime;
@@ -130,8 +134,11 @@ public final class DimensionRuntime {
         var defense = new LevelDefense(level, villages, content::content, personas, network);
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
-                new SimulationService(villages, clock, content::simulator, storehouses::keep),
-                new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding()),
+                new SimulationService(villages, clock, content::simulator, storehouses::keep)
+                        .skipping(village -> config.get().switches().enabled(Switches.System.ECONOMY,
+                                level.dimension().identifier().toString(), village.id())),
+                new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding())
+                        .withRules(() -> config.get().detection()),
                 new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas));
     }
@@ -332,6 +339,24 @@ public final class DimensionRuntime {
     /** Scheduler job: look for new villages around the players of this dimension. */
     void detectAroundPlayers() {
         detectAround(level.players().stream().map(ServerPlayer::blockPosition).toList());
+    }
+
+    /**
+     * R0.4: for every bell near {@code origin}, why it is (or is not) a village: one line each, with
+     * the beds and free villagers counted and the reasons it fails, if any.
+     */
+    public List<String> explainSettlements(BlockPos origin) {
+        var found = SettlementScanner.scan(level, List.of(origin));
+        if (found.isEmpty()) {
+            return List.of("no bell within " + SettlementScanner.SCAN_RADIUS + " blocks: a village needs a bell");
+        }
+        return found.stream().map(settlement -> {
+            var why = detector.whyNot(settlement);
+            return "bell at " + settlement.meetingPoint().x() + " " + settlement.meetingPoint().y() + " "
+                    + settlement.meetingPoint().z() + ": " + settlement.homes() + " beds, "
+                    + settlement.freeResidents() + "/" + settlement.residents() + " villagers free: "
+                    + (why.isEmpty() ? "a village (or about to become one)" : String.join("; ", why));
+        }).toList();
     }
 
     public List<Village> detectAround(Collection<BlockPos> origins) {

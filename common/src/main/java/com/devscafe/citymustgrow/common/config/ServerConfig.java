@@ -1,0 +1,113 @@
+package com.devscafe.citymustgrow.common.config;
+
+import com.devscafe.citymustgrow.core.app.DetectionRules;
+import com.devscafe.citymustgrow.core.app.Switches;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
+ * world folder): switches per system, dimension and village, and the detection minimums. Read
+ * leniently: a bad value is reported and its default kept, never a crash.
+ */
+public record ServerConfig(Switches switches, DetectionRules detection) {
+
+    public static final int FORMAT = 1;
+    public static final ServerConfig DEFAULTS = new ServerConfig(Switches.ALL_ON, DetectionRules.DEFAULT);
+
+    /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
+    public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
+        var offSystems = EnumSet.noneOf(Switches.System.class);
+        var systems = object(json, "systems");
+        if (systems != null) {
+            systems.entrySet().forEach(entry -> {
+                try {
+                    var system = Switches.System.valueOf(entry.getKey().toUpperCase(Locale.ROOT));
+                    if (!flag(entry.getValue(), true)) {
+                        offSystems.add(system);
+                    }
+                } catch (IllegalArgumentException unknown) {
+                    problems.accept("config: unknown system '" + entry.getKey() + "' in systems");
+                }
+            });
+        }
+        var offDimensions = new TreeSet<String>();
+        var dimensions = object(json, "dimensions");
+        if (dimensions != null) {
+            dimensions.entrySet().forEach(entry -> {
+                if (!flag(entry.getValue(), true)) {
+                    offDimensions.add(entry.getKey());
+                }
+            });
+        }
+        var offVillages = new ArrayList<VillageId>();
+        var villages = object(json, "villages");
+        if (villages != null) {
+            villages.entrySet().forEach(entry -> {
+                try {
+                    if (!flag(entry.getValue(), true)) {
+                        offVillages.add(new VillageId(UUID.fromString(entry.getKey())));
+                    }
+                } catch (IllegalArgumentException bad) {
+                    problems.accept("config: '" + entry.getKey() + "' in villages is not a village id");
+                }
+            });
+        }
+        var detection = object(json, "detection");
+        int minHomes = whole(detection, "min_homes", DetectionRules.DEFAULT.minHomes(), 1, problems);
+        int minFree = whole(detection, "min_free_residents", DetectionRules.DEFAULT.minFreeResidents(), 0, problems);
+        return new ServerConfig(new Switches(offSystems, offDimensions, Set.copyOf(offVillages)),
+                new DetectionRules(minHomes, minFree));
+    }
+
+    /** The config as JSON (what is written for a new server: every switch on, every value shown). */
+    public JsonObject toJson() {
+        var json = new JsonObject();
+        json.addProperty("format", FORMAT);
+        var systems = new JsonObject();
+        for (var system : Switches.System.values()) {
+            systems.addProperty(system.name().toLowerCase(Locale.ROOT), !switches.offSystems().contains(system));
+        }
+        json.add("systems", systems);
+        var dimensions = new JsonObject();
+        switches.offDimensions().stream().sorted().forEach(dimension -> dimensions.addProperty(dimension, false));
+        json.add("dimensions", dimensions);
+        var villages = new JsonObject();
+        switches.offVillages().stream().map(id -> id.value().toString()).sorted()
+                .forEach(id -> villages.addProperty(id, false));
+        json.add("villages", villages);
+        var detectionJson = new JsonObject();
+        detectionJson.addProperty("min_homes", detection.minHomes());
+        detectionJson.addProperty("min_free_residents", detection.minFreeResidents());
+        json.add("detection", detectionJson);
+        return json;
+    }
+
+    private static JsonObject object(JsonObject parent, String key) {
+        return parent != null && parent.get(key) instanceof JsonObject object ? object : null;
+    }
+
+    private static boolean flag(com.google.gson.JsonElement value, boolean fallback) {
+        return value instanceof JsonPrimitive primitive && primitive.isBoolean() ? primitive.getAsBoolean() : fallback;
+    }
+
+    private static int whole(JsonObject parent, String key, int fallback, int min, Consumer<String> problems) {
+        if (parent == null || !parent.has(key)) {
+            return fallback;
+        }
+        if (parent.get(key) instanceof JsonPrimitive primitive && primitive.isNumber()
+                && primitive.getAsDouble() == Math.rint(primitive.getAsDouble()) && primitive.getAsInt() >= min) {
+            return primitive.getAsInt();
+        }
+        problems.accept("config: detection." + key + " must be a whole number of at least " + min + "; using " + fallback);
+        return fallback;
+    }
+}
