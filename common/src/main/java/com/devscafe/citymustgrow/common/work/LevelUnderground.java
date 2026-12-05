@@ -16,6 +16,7 @@ import java.util.TreeMap;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -35,9 +36,16 @@ import net.minecraft.world.level.levelgen.Heightmap;
  */
 public final class LevelUnderground implements Underground {
 
+    /**
+     * The ore policy (R1.14): what the village digs. Stone and soil are the mine itself; iron and coal
+     * are what hiring and building costs are paid in; copper is harmless filler. Gold, diamond,
+     * emerald, redstone and lapis are left where they lie, as the players' to find: a mine that meets
+     * one ends there ({@link Kind#BLOCKED}), like at any other thing it does not dig.
+     */
     private static final List<TagKey<Block>> MINABLE = List.of(BlockTags.BASE_STONE_OVERWORLD, BlockTags.DIRT,
-            BlockTags.COAL_ORES, BlockTags.IRON_ORES, BlockTags.COPPER_ORES, BlockTags.GOLD_ORES,
-            BlockTags.REDSTONE_ORES, BlockTags.LAPIS_ORES, BlockTags.DIAMOND_ORES, BlockTags.EMERALD_ORES);
+            BlockTags.COAL_ORES, BlockTags.IRON_ORES, BlockTags.COPPER_ORES);
+    /** A mine never works nearer than this many blocks to a chunk that is not loaded (the border of the loaded world). */
+    private static final int LOADED_MARGIN = 16;
     /** Torches go where the block light is below this: a lit mine is not lit twice. */
     private static final int LIT = 8;
     /** Mines start this far from any lot. */
@@ -54,7 +62,7 @@ public final class LevelUnderground implements Underground {
     @Override
     public Kind kind(Position block) {
         var pos = toBlockPos(block);
-        if (!level.isLoaded(pos)) {
+        if (!level.isLoaded(pos) || !surroundedByLoadedChunks(pos)) {
             return Kind.BLOCKED;
         }
         var state = level.getBlockState(pos);
@@ -130,6 +138,22 @@ public final class LevelUnderground implements Underground {
                 .filter(this::standsOnNaturalGround)
                 .map(SettlementScanner::position)
                 .findFirst();
+    }
+
+    /** Not in a chunk at the border of the loaded area: what lies past it (a cave, water) cannot be seen. */
+    private boolean surroundedByLoadedChunks(BlockPos pos) {
+        int minX = SectionPos.blockToSectionCoord(pos.getX() - LOADED_MARGIN);
+        int maxX = SectionPos.blockToSectionCoord(pos.getX() + LOADED_MARGIN);
+        int minZ = SectionPos.blockToSectionCoord(pos.getZ() - LOADED_MARGIN);
+        int maxZ = SectionPos.blockToSectionCoord(pos.getZ() + LOADED_MARGIN);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!level.hasChunk(x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private boolean standsOnNaturalGround(BlockPos feet) {

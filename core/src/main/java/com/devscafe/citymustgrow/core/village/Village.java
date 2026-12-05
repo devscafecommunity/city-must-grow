@@ -18,6 +18,7 @@ public final class Village {
     private final Policies policies = new Policies();
     private final WorkLedger workLedger = new WorkLedger();
     private final VillagePlan plan = new VillagePlan();
+    private final Life life = new Life();
     private final SimRandom random;
     private Storehouse storehouse;
     private Construction construction;
@@ -62,6 +63,7 @@ public final class Village {
         village.storehouse = snapshot.storehouse().map(Storehouse::restore).orElse(null);
         village.plan.restore(snapshot.lots());
         village.construction = snapshot.construction().map(Construction::restore).orElse(null);
+        village.life.restore(snapshot.life());
         return village;
     }
 
@@ -109,6 +111,11 @@ public final class Village {
     /** Where the village's buildings go. */
     public VillagePlan plan() {
         return plan;
+    }
+
+    /** Hunger, emptiness and the village's log. */
+    public Life life() {
+        return life;
     }
 
     /** The building currently going up, if any (one at a time). */
@@ -188,7 +195,7 @@ public final class Village {
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
                 policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse().map(Storehouse::state), plan.lots(),
-                construction().map(Construction::state),
+                construction().map(Construction::state), life.state(),
                 random.state(), simulatedUntil);
     }
 

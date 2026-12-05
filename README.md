@@ -32,6 +32,21 @@ expansão urbana procedural, vilas com nome e ligadas entre si.
 - [Data packs (empregos, comida, regras)](docs/datapacks.md)
 - [Roadmap](docs/roadmap.md)
 
+## Remover o mod de um mundo
+
+Decisão fechada (R0.9, ver [§9 da transição servidor/cliente](docs/decisions/server-client-transition.md)):
+**remover o mod deixa de ser seguro** e não há ferramenta de limpeza. Faz cópia do mundo antes.
+
+- **Perde-se**: tudo o que o mod regista de seu — os atores (guardas e outros papéis com persona),
+  os contratos de troca e quaisquer blocos e itens próprios. O Minecraft descarta o que não conhece
+  ao carregar o mundo, por isso estas entidades, blocos e itens desaparecem.
+- **Continua válido**: o que é vanilla. O baú do armazém e o seu conteúdo, os sinos, camas, postos
+  de trabalho, campos, estradas e edifícios construídos ficam no mundo como blocos normais, e os
+  aldeões comuns continuam a ser aldeões.
+- **Fica no ficheiro, sem uso**: o estado das vilas (`SavedData` do mod, na pasta `data` do mundo)
+  não é lido sem o mod. Se o voltares a instalar, as vilas retomam daí; entretanto o ficheiro pode
+  ser apagado à mão sem afetar mais nada.
+
 ## Build
 
 Requer JDK 21.

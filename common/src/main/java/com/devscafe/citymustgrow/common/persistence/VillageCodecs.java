@@ -1,8 +1,10 @@
 package com.devscafe.citymustgrow.common.persistence;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Life;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Policies;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -82,6 +84,18 @@ public final class VillageCodecs {
             ExtraCodecs.NON_NEGATIVE_INT.fieldOf("steps_done").forGetter(Construction.State::stepsDone)
     ).apply(instance, Construction.State::new));
 
+    public static final Codec<Chronicle.Entry> CHRONICLE_ENTRY = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.LONG.fieldOf("day").forGetter(Chronicle.Entry::day),
+            Codec.STRING.fieldOf("key").forGetter(Chronicle.Entry::key),
+            Codec.LONG.fieldOf("amount").forGetter(Chronicle.Entry::amount)
+    ).apply(instance, Chronicle.Entry::new));
+
+    public static final Codec<Life.State> LIFE = RecordCodecBuilder.create(instance -> instance.group(
+            ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hunger_days", 0).forGetter(Life.State::hungerDays),
+            ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("empty_days", 0).forGetter(Life.State::emptyDays),
+            CHRONICLE_ENTRY.listOf().lenientOptionalFieldOf("chronicle", List.of()).forGetter(Life.State::chronicle)
+    ).apply(instance, Life.State::new));
+
     public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
@@ -98,6 +112,7 @@ public final class VillageCodecs {
             STOREHOUSE.lenientOptionalFieldOf("storehouse").forGetter(VillageSnapshot::storehouse),
             LOT.listOf().lenientOptionalFieldOf("lots", List.of()).forGetter(VillageSnapshot::lots),
             CONSTRUCTION.lenientOptionalFieldOf("construction").forGetter(VillageSnapshot::construction),
+            LIFE.lenientOptionalFieldOf("life", Life.State.NEW).forGetter(VillageSnapshot::life),
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));

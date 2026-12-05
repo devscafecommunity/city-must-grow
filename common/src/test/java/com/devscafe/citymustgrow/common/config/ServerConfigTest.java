@@ -98,4 +98,21 @@ class ServerConfigTest {
                 .maxConcurrentWorks()).isEqualTo(ServerConfig.DEFAULT_MAX_CONCURRENT_WORKS);
         assertThat(problems).hasSize(1);
     }
+
+    @Test
+    void the_lifecycle_deadlines_are_read_and_must_be_in_order() {
+        var problems = new ArrayList<String>();
+
+        var config = ServerConfig.parse(json("{\"lifecycle\": {\"abandon_after_days\": 3, \"dissolve_after_days\": 10, \"merge_within_blocks\": 0}}"),
+                problems::add);
+        assertThat(config.mergeWithinBlocks()).isZero();
+        assertThat(config.lifecycle()).isEqualTo(new com.devscafe.citymustgrow.core.village.Lifecycle.Deadlines(3, 10));
+        assertThat(ServerConfig.parse(config.toJson(), problems::add)).isEqualTo(config);
+        assertThat(problems).isEmpty();
+
+        var inverted = ServerConfig.parse(json("{\"lifecycle\": {\"abandon_after_days\": 20, \"dissolve_after_days\": 10}}"),
+                problems::add);
+        assertThat(inverted.lifecycle()).isEqualTo(com.devscafe.citymustgrow.core.village.Lifecycle.Deadlines.DEFAULT);
+        assertThat(problems).hasSize(1);
+    }
 }

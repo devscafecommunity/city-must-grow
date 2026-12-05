@@ -174,4 +174,23 @@ class SettlementDetectorTest {
         assertThat(detector.whyNot(bell(0, 0, 3))).isEmpty();
         assertThat(detector.whyNot(bell(500, 0, 3))).isEmpty();
     }
+
+    @Test
+    void two_villages_whose_centers_drew_together_are_merged_when_settlements_are_scanned() {
+        var bread = ResourceId.parse("bread");
+        var first = detector.detect(List.of(bell(0, 0, 3))).getFirst();
+        var second = Village.found(new VillageId(new UUID(9, 9)), VillageSite.at(new Position(10, 64, 0), Landscape.PLAINS),
+                "Vizinha", WORLD_SEED, 0);
+        int before = first.population();
+        second.stockpile().deposit(bread, 30);
+        second.growPopulation(2);
+        repository.save(second);
+
+        detector.detect(List.of());
+
+        assertThat(repository.all()).hasSize(1);
+        var survivor = repository.all().getFirst();
+        assertThat(survivor.stockpile().amount(bread)).isEqualTo(30);
+        assertThat(survivor.population()).isEqualTo(before + 2);
+    }
 }

@@ -23,6 +23,7 @@ public record VillageSnapshot(
         Optional<Storehouse.State> storehouse,
         List<Lot> lots,
         Optional<Construction.State> construction,
+        Life.State life,
         long randomState,
         long simulatedUntil) {
 }
