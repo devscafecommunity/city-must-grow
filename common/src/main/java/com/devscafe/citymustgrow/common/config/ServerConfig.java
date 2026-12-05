@@ -118,7 +118,11 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                         whole(json, "food_days", d.composition().foodDays(), 0, problems), d.composition().materials()),
                 whole(json, "loss_permille", d.lossPermille(), 0, 1000, problems),
                 whole(json, "min_lots", d.minLots(), 1, problems), d.shiftRadius(), d.shiftStep(),
-                whole(json, "return_after_days", d.returnAfterDays(), 0, problems));
+                whole(json, "return_after_days", d.returnAfterDays(), 0, problems))
+                .withPace(new ColonySettings.Pace(whole(json, "max_colonies", d.pace().maxColonies(), 0, problems),
+                        whole(json, "min_spawn_distance", d.pace().minSpawnDistance(), 0, problems),
+                        whole(json, "founding_cooldown_days", d.pace().foundingCooldownDays(), 0, problems),
+                        whole(json, "support_days", d.pace().supportDays(), 0, problems)));
     }
 
     /** The config as JSON (what is written for a new server: every switch on, every value shown). */
@@ -166,6 +170,10 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         colonyJson.addProperty("loss_permille", colonization.lossPermille());
         colonyJson.addProperty("min_lots", colonization.minLots());
         colonyJson.addProperty("return_after_days", colonization.returnAfterDays());
+        colonyJson.addProperty("max_colonies", colonization.pace().maxColonies());
+        colonyJson.addProperty("min_spawn_distance", colonization.pace().minSpawnDistance());
+        colonyJson.addProperty("founding_cooldown_days", colonization.pace().foundingCooldownDays());
+        colonyJson.addProperty("support_days", colonization.pace().supportDays());
         json.add("colonization", colonyJson);
         var cartographyJson = new JsonObject();
         cartographyJson.addProperty("required", cartographerRequired);

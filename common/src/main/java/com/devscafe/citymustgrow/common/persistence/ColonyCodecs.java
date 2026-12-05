@@ -101,7 +101,11 @@ final class ColonyCodecs {
             LenientCodecs.skipping(SETTLED, "colony waiting to be built").optionalFieldOf("settled", java.util.List.of())
                     .forGetter(state -> state.settled().values().stream().toList()),
             LenientCodecs.skipping(REJECTS, "rejected sites").optionalFieldOf("rejected", java.util.List.of())
-                    .forGetter(ColonyCodecs::rejects)
+                    .forGetter(ColonyCodecs::rejects),
+            LenientCodecs.skipping(REST, "founding day").optionalFieldOf("founded", java.util.List.of())
+                    .forGetter(state -> state.founded().entrySet().stream().map(e -> new Rest(e.getKey(), e.getValue())).toList()),
+            LenientCodecs.skipping(REST, "support agreement").optionalFieldOf("support", java.util.List.of())
+                    .forGetter(state -> state.support().entrySet().stream().map(e -> new Rest(e.getKey(), e.getValue())).toList())
     ).apply(instance, ColonyCodecs::decode));
 
     private ColonyCodecs() {
@@ -110,7 +114,7 @@ final class ColonyCodecs {
     private static ColonyBook.State decode(java.util.List<Line> lines, java.util.List<VillageId> contacted,
                                            java.util.List<Proc> procs, java.util.List<Rest> rests,
                                            java.util.List<Trip> trips, java.util.List<Settled> waiting,
-                                           java.util.List<Rejects> rejects) {
+                                           java.util.List<Rejects> rejects, java.util.List<Rest> founding, java.util.List<Rest> supporting) {
         var lineages = new TreeMap<VillageId, Lineage>();
         lines.forEach(line -> lineages.put(line.village(), new Lineage(line.root(), line.generation(), line.parent())));
         var processes = new TreeMap<VillageId, ColonyBook.Process>();
@@ -125,7 +129,11 @@ final class ColonyCodecs {
         waiting.forEach(colony -> settled.put(colony.village(), colony));
         var rejected = new TreeMap<VillageId, java.util.List<Position>>();
         rejects.forEach(entry -> rejected.put(entry.origin(), entry.sites()));
-        return new ColonyBook.State(lineages, new TreeSet<>(contacted), processes, last, expeditions, settled, rejected);
+        var founded = new TreeMap<VillageId, Long>();
+        founding.forEach(rest -> founded.put(rest.village(), rest.day()));
+        var support = new TreeMap<VillageId, Long>();
+        supporting.forEach(rest -> support.put(rest.village(), rest.day()));
+        return new ColonyBook.State(lineages, new TreeSet<>(contacted), processes, last, expeditions, settled, rejected, founded, support);
     }
 
     private static java.util.List<Line> lines(ColonyBook.State state) {

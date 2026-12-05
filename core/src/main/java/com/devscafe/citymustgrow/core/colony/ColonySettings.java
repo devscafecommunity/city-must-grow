@@ -27,16 +27,47 @@ import java.util.Objects;
  * @param shiftRadius         how far the center may move to find them
  * @param shiftStep           blocks between the centers tried
  * @param returnAfterDays     days a colony with unfit land waits before its people go home
+ * @param pace                limits on how fast the world fills (R2.39)
  */
 public record ColonySettings(boolean enabled, int isolationRadius, int rampStartGeneration, int lineageBudget,
                              int regionSize, int regionBudget, int maxChildren, int settlers, int originMinimum,
                              Requirements base, Requirements step, SiteRules site, int spacing, int minDistance,
                              int maxDistance, int maxCandidates, Composition composition, int lossPermille,
-                             int minLots, int shiftRadius, int shiftStep, int returnAfterDays) {
+                             int minLots, int shiftRadius, int shiftStep, int returnAfterDays, Pace pace) {
+
+    /**
+     * How fast colonies may appear (R2.39).
+     *
+     * @param maxColonies         colonies the world may hold, at most (0 = none)
+     * @param minSpawnDistance    blocks a site must be from the world spawn
+     * @param foundingCooldownDays days between two foundings of the same line
+     * @param supportDays         days the origin feeds its new colony with priority (R2.35)
+     */
+    public record Pace(int maxColonies, int minSpawnDistance, int foundingCooldownDays, int supportDays) {
+
+        public static final Pace DEFAULT = new Pace(32, 128, 3, 5);
+
+        public Pace {
+            if (maxColonies < 0 || minSpawnDistance < 0 || foundingCooldownDays < 0 || supportDays < 0) {
+                throw new IllegalArgumentException("bad colonization pace");
+            }
+        }
+    }
 
     public static final ColonySettings DEFAULT = new ColonySettings(false, 512, 2, 8, 1024, 4, 2, 4, 6,
             new Requirements(14, 50, 2, 6, 10), new Requirements(4, 5, 1, 2, 10), SiteRules.DEFAULT,
-            32, 128, 480, 64, Composition.DEFAULT, 50, 4, 48, 8, 3);
+            32, 128, 480, 64, Composition.DEFAULT, 50, 4, 48, 8, 3, Pace.DEFAULT);
+
+    /** The settings before the pace limits: the default pace. */
+    public ColonySettings(boolean enabled, int isolationRadius, int rampStartGeneration, int lineageBudget,
+                          int regionSize, int regionBudget, int maxChildren, int settlers, int originMinimum,
+                          Requirements base, Requirements step, SiteRules site, int spacing, int minDistance,
+                          int maxDistance, int maxCandidates, Composition composition, int lossPermille,
+                          int minLots, int shiftRadius, int shiftStep, int returnAfterDays) {
+        this(enabled, isolationRadius, rampStartGeneration, lineageBudget, regionSize, regionBudget, maxChildren,
+                settlers, originMinimum, base, step, site, spacing, minDistance, maxDistance, maxCandidates,
+                composition, lossPermille, minLots, shiftRadius, shiftStep, returnAfterDays, Pace.DEFAULT);
+    }
 
     /** The settings before the foundation existed: defaults for the expedition and the building of colonies. */
     public ColonySettings(boolean enabled, int isolationRadius, int rampStartGeneration, int lineageBudget,
@@ -45,11 +76,12 @@ public record ColonySettings(boolean enabled, int isolationRadius, int rampStart
                           int maxDistance, int maxCandidates) {
         this(enabled, isolationRadius, rampStartGeneration, lineageBudget, regionSize, regionBudget, maxChildren,
                 settlers, originMinimum, base, step, site, spacing, minDistance, maxDistance, maxCandidates,
-                Composition.DEFAULT, 50, 4, 48, 8, 3);
+                Composition.DEFAULT, 50, 4, 48, 8, 3, Pace.DEFAULT);
     }
 
     public ColonySettings {
         Objects.requireNonNull(composition, "composition");
+        Objects.requireNonNull(pace, "pace");
         Objects.requireNonNull(base, "base");
         Objects.requireNonNull(step, "step");
         Objects.requireNonNull(site, "site");
@@ -69,7 +101,13 @@ public record ColonySettings(boolean enabled, int isolationRadius, int rampStart
     public ColonySettings withEnabled(boolean on) {
         return new ColonySettings(on, isolationRadius, rampStartGeneration, lineageBudget, regionSize, regionBudget,
                 maxChildren, settlers, originMinimum, base, step, site, spacing, minDistance, maxDistance,
-                maxCandidates, composition, lossPermille, minLots, shiftRadius, shiftStep, returnAfterDays);
+                maxCandidates, composition, lossPermille, minLots, shiftRadius, shiftStep, returnAfterDays, pace);
+    }
+
+    public ColonySettings withPace(Pace limits) {
+        return new ColonySettings(enabled, isolationRadius, rampStartGeneration, lineageBudget, regionSize, regionBudget,
+                maxChildren, settlers, originMinimum, base, step, site, spacing, minDistance, maxDistance,
+                maxCandidates, composition, lossPermille, minLots, shiftRadius, shiftStep, returnAfterDays, limits);
     }
 
     /** Villagers an expedition takes from its origin: the settlers and their guards. */

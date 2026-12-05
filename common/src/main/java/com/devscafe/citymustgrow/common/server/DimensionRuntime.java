@@ -157,12 +157,15 @@ public final class DimensionRuntime {
         var colony = level.dimension() == Level.OVERWORLD
                 ? new ColonyService(villages, network.store(), clock, () -> config.get().colonization(),
                         () -> content.content().economy(), new LevelSiteProbe(level), cartographers::levelOf,
-                        village -> config.get().switches().enabled(Switches.System.NETWORK, dimensionName, village.id()),
+                        village -> config.get().switches().enabled(Switches.System.NETWORK, dimensionName, village.id())
+                                && config.get().switches().enabled(Switches.System.COLONIZATION, dimensionName, village.id()),
                         seed, () -> content.content().network(), namer)
+                        .awayFrom(() -> java.util.Optional.of(level.getRespawnData().pos())
+                                .map(spawn -> new com.devscafe.citymustgrow.core.village.Position(spawn.getX(), spawn.getY(), spawn.getZ())))
                 : null;
         var materializer = level.dimension() == Level.OVERWORLD
                 ? new ColonyMaterializer(villages, network.store(), clock, () -> config.get().colonization(),
-                        new LevelSiteGround(level))
+                        new LevelSiteGround(level)).withNetwork(() -> content.content().network())
                 : null;
         return new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),

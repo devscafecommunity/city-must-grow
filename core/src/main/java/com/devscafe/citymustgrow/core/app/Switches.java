@@ -12,7 +12,7 @@ import java.util.TreeSet;
 public record Switches(Set<System> offSystems, Set<String> offDimensions, Set<VillageId> offVillages) {
 
     /** The systems that can be switched off. */
-    public enum System { ECONOMY, CONSTRUCTION, DEFENSE, TRADE, NETWORK }
+    public enum System { ECONOMY, CONSTRUCTION, DEFENSE, TRADE, NETWORK, COLONIZATION }
 
     public static final Switches ALL_ON = new Switches(Set.of(), Set.of(), Set.of());
 

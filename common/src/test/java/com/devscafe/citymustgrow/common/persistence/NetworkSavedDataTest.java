@@ -70,6 +70,8 @@ class NetworkSavedDataTest {
         colonies.settle(new Settled(B, A, java.util.OptionalLong.empty()));
         colonies.reject(A, new Position(-50, 64, 90));
         colonies.reject(A, new Position(70, 64, 90));
+        colonies.founding(A, 13);
+        colonies.supportUntil(C, 20);
 
         var restored = roundTrip(data);
 
