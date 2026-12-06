@@ -28,9 +28,12 @@ import java.util.UUID;
  */
 public record Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
                         Set<UUID> meleeUnsafe, List<Position> watchtowers, List<Position> shelters, boolean raid,
-                        boolean night, long now, List<Position> perimeter, List<Position> inner) {
+                        boolean night, long now, List<Position> perimeter, List<Position> inner,
+                        List<Position> posts, Set<UUID> archers) {
 
     public Situation {
+        posts = List.copyOf(posts);
+        archers = Set.copyOf(archers);
         civilians = List.copyOf(civilians);
         guards = List.copyOf(guards);
         hostiles = List.copyOf(hostiles);
@@ -39,6 +42,14 @@ public record Situation(Position rally, List<Actor> civilians, List<Actor> guard
         shelters = List.copyOf(shelters);
         perimeter = List.copyOf(perimeter);
         inner = List.copyOf(inner);
+    }
+
+    /** No archer posts (RP.1). */
+    public Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
+                     Set<UUID> meleeUnsafe, List<Position> watchtowers, List<Position> shelters, boolean raid,
+                     boolean night, long now, List<Position> perimeter, List<Position> inner) {
+        this(rally, civilians, guards, hostiles, meleeUnsafe, watchtowers, shelters, raid, night, now, perimeter, inner,
+                List.of(), Set.of());
     }
 
     /** Rounds on plain rings around the rally point. */

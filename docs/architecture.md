@@ -117,8 +117,8 @@ com a carga cheia ou quando não há mais nada.
 
 | Ofício | WorkSource | Local de trabalho | Processamento na entrega |
 |---|---|---|---|
-| `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo, replanta | — |
-| `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland; usa a loot table e replanta na idade 0 | 3 trigo → 1 pão |
+| `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo e replanta a espécie (tronco 2x2 → 4 rebentos em quadrado); deixa sempre de pé as 2 árvores mais longe; ignora mangais | — |
+| `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland (loot table, replanta na idade 0, sementes a mais para o stock); cana-de-açúcar acima do primeiro bloco; depois semeia farmland hidratado vazio com sementes do stock (`Seeds`) | 3 trigo → 1 pão, 3 cana → 3 papel |
 | `citymustgrow:miner` | `Quarrying` | rocha natural (`#base_stone_overworld`, minérios de carvão/ferro/cobre) numa face exposta, a ≥ 8 blocos do centro | — |
 
 Regras do mineiro: só blocos ao lado de um sítio onde o villager consegue estar (pés até 2
@@ -129,7 +129,12 @@ rebaixados e nunca se abrem buracos — corta encostas e falésias.
 - Construções de jogadores nunca são cortadas; culturas jovens nunca são colhidas.
 - Respeita a game rule `mob_griefing`; o andar usa o Brain vanilla (`walk_target`) para um bloco
   livre ao lado do alvo (à mesma altura ou até 2 blocos abaixo); as distâncias contam a altura.
-  Locais inalcançáveis são evitados durante 600 passos, junto com tudo num raio de 3 blocos.
+  Locais inalcançáveis (timeout de 40 passos, ou 20 passos parado no mesmo bloco) são evitados
+  durante 5 minutos, junto com tudo num raio de 3 blocos. A lista (`UnreachablePlaces`) é
+  partilhada pelos trabalhadores do mesmo ofício na mesma vila.
+- O construtor limpa o tronco inteiro de uma árvore selvagem que esteja no lote (`LevelConstruction`).
+- O cartógrafo abaixo do nível 2 recebe uma lição por dia: 4 papéis do stock e 5 de XP por
+  `notifyTrade`, sem orbe (`CartographerTraining`, R2.22).
 - As procuras percorrem colunas da mais próxima para a mais longe, de forma preguiçosa
   (`WorldScan.columnsByDistance`): param no primeiro resultado em vez de varrer o raio inteiro.
 - Contabilidade sem duplicação: a entrega entra no `Stockpile` e no `WorkLedger` (só bens
@@ -194,6 +199,24 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
   colocação vanilla de estruturas). Respeita `mob_griefing`.
 - O construtor é o primeiro ofício na tabela do `PhysicalWork` (1 trabalhador enquanto houver obra).
 - Debug: `/citymustgrow debug build <template>` e `/citymustgrow debug give <item> <n>`.
+- Muralha do jogador (RP.3): `/citymustgrow wall expand` marca o sítio onde o jogador está
+  (`WallExpansions`: um lote `citymustgrow:plot/expansion` de 1×1 no plano da vila, até 16 marcas e
+  96 blocos do centro). O contorno da muralha inclui todos os lotes, por isso o cartógrafo
+  redesenha-a à volta da marca no minuto seguinte. O construtor desmonta o troço antigo, com
+  reembolso, e ergue o novo. `wall marks` mostra as marcas e `wall clear` tira-as.
+- Reparação (R3.12): `WorksSavedData` guarda o template e a rotação de cada obra acabada.
+  `LevelRepairs` (de segundo a segundo) espera 10 s depois de um ataque. Depois compara os
+  edifícios com o template e, para o mais danificado, encomenda uma obra de reparação
+  (`ConstructionService.repair`), que só paga os blocos em falta. `Village.underway()` ignora as
+  reparações, por isso o edifício nunca deixa de contar como construído.
+- Pós-ataque (lote 4, `LevelDefense`): entre ondas de raid os guardas reagrupam. No fim do raid
+  ficam contadas as baixas e a vila descansa (`calmFor` falso durante `RECOVERY_TICKS`). Um golem
+  ferido é tratado com ferro do stock. Um guarda morto é substituído logo; um que desapareceu
+  continua no rol durante um dia (`DefenseScan.AWAY_TICKS`). Os guardas órfãos são recolhidos. O
+  jogador que mata hostis ganha reputação, e os jogadores próximos recebem o aviso na actionbar.
+- Defesa (RP.1): a reunião é a praça à porta da câmara (2 blocos fora da porta virada para os
+  outros lotes; `DefenseScan.rally`). A câmara é abrigo, à noite e no alarme. Em dias calmos, cada
+  arqueiro fica no posto livre mais perto (`GuardOrder.Post`, o topo de uma torre de arqueiro).
 - Debug `/citymustgrow debug fastgrowth on|off|status` (`LevelFastGrowth`, não fica guardado):
   a cada segundo de jogo, cada vila perto de um jogador recebe no stock (e por isso no baú) o que
   precisa — `FastGrowth.WORKS_KIT` (toros, tábuas, pedra, tijolos, tochas, carvão, pão), o stock de

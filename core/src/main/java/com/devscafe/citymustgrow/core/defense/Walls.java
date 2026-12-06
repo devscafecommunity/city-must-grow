@@ -96,6 +96,15 @@ public final class Walls {
      * {@link #MAX_LENGTH}.
      */
     public static List<Position> outline(List<Position> points, Position center) {
+        return outline(points, center, true);
+    }
+
+    /**
+     * As {@link #outline(List, Position)}; with {@code axisGates} false no gateway is cut on the
+     * cardinal lines through the center (RP.6: a village whose ways cross the ring has its gates
+     * there, where its people walk, and the wall is whole elsewhere).
+     */
+    public static List<Position> outline(List<Position> points, Position center, boolean axisGates) {
         if (points.isEmpty()) {
             return List.of();
         }
@@ -131,7 +140,8 @@ public final class Walls {
                 }
                 int wx = x + minX;
                 int wz = z + minZ;
-                boolean gate = Math.abs(wx - center.x()) <= GATE_WIDTH / 2 || Math.abs(wz - center.z()) <= GATE_WIDTH / 2;
+                boolean gate = axisGates
+                        && (Math.abs(wx - center.x()) <= GATE_WIDTH / 2 || Math.abs(wz - center.z()) <= GATE_WIDTH / 2);
                 if (!gate) {
                     columns.add(new Position(wx, 0, wz));
                 }

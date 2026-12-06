@@ -85,6 +85,60 @@ class ConstructionServiceTest {
         assertThat(village.construction()).isEmpty();
     }
 
+    private Lot builtShed() {
+        village.stockpile().deposit(OAK_LOG, 1);
+        service.start(village, SHED, FLAT);
+        var lot = village.construction().orElseThrow().lot();
+        service.finish(village);
+        return lot;
+    }
+
+    @Test
+    void a_repair_pays_only_for_what_is_missing_and_the_building_stays_built() {
+        var lot = builtShed();
+        village.stockpile().deposit(OAK_LOG, 5);
+        var missing = List.of(SHED.placements().getFirst());
+
+        assertThat(ConstructionService.repairBill(SHED, missing)).containsExactlyEntriesOf(Map.of(PLANKS, 1L));
+        assertThat(service.repair(village, lot, SHED, 0, missing)).isEqualTo(Outcome.STARTED);
+
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(4);
+        assertThat(village.construction()).hasValueSatisfying(work -> {
+            assertThat(work.repair()).isTrue();
+            assertThat(work.lot()).isEqualTo(lot);
+        });
+        assertThat(village.underway()).isEmpty();
+        assertThat(village.plan().lots()).containsExactly(lot);
+        assertThat(Village.restore(village.snapshot()).construction()).hasValueSatisfying(work ->
+                assertThat(work.repair()).isTrue());
+    }
+
+    @Test
+    void a_repair_needs_the_materials_and_a_lot_of_the_village() {
+        var lot = builtShed();
+        var missing = List.of(SHED.placements().getFirst());
+
+        assertThat(service.repair(village, lot, SHED, 0, missing)).isEqualTo(Outcome.CANNOT_AFFORD);
+        village.stockpile().deposit(OAK_LOG, 5);
+        var elsewhere = new Lot(SHED.id(), new Position(500, 64, 500), 3, 3);
+        assertThat(service.repair(village, elsewhere, SHED, 0, missing)).isEqualTo(Outcome.NO_ROOM);
+        assertThat(village.construction()).isEmpty();
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(5);
+    }
+
+    @Test
+    void an_abandoned_repair_keeps_the_building_and_refunds_nothing() {
+        var lot = builtShed();
+        village.stockpile().deposit(OAK_LOG, 5);
+        service.repair(village, lot, SHED, 0, List.of(SHED.placements().getFirst()));
+
+        assertThat(service.abandon(village, SHED)).isEmpty();
+
+        assertThat(village.construction()).isEmpty();
+        assertThat(village.plan().lots()).containsExactly(lot);
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(4);
+    }
+
     @Test
     void finishing_clears_the_construction_and_keeps_the_lot() {
         village.stockpile().deposit(OAK_LOG, 3);

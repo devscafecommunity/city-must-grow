@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:watered_farmland_is_sown_and_sugar_cane_cut",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 100
+}

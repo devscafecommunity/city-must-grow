@@ -44,6 +44,10 @@ public final class LevelCartography {
     static final long LOOK_EVERY = 200;
     /** The village's outline (and so its wall) is drawn again this often. */
     static final long OUTLINE_EVERY = 1_200;
+    /** Ways crossing the ring needed for them to be its only gates. */
+    static final int MIN_WAY_GATES = 2;
+    /** The most a column is raised to stand as high as its neighbour up a slope. */
+    static final int MAX_STEP = 2;
 
     private final ServerLevel level;
     private final LevelFootpaths footpaths;
@@ -80,13 +84,26 @@ public final class LevelCartography {
         var last = outlinedAt.get(village.id());
         if (last == null || now - last >= OUTLINE_EVERY || now < last) {
             outlinedAt.put(village.id(), now);
-            var wall = Walls.outline(VillageOutline.points(level, village), village.site().center());
+            var points = VillageOutline.points(level, village);
+            // RP.6: the gates are where the village's ways cross the ring; only a village with
+            // fewer than two such crossings gets gateways cut on the axes through its center.
+            var whole = Walls.outline(points, village.site().center(), false);
+            var wall = crossings(whole) >= MIN_WAY_GATES ? whole : Walls.outline(points, village.site().center());
             walls.put(village.id(), wall);
             if (!wall.isEmpty() && takeDownLeftovers(village, Set.copyOf(wall))) {
                 villages.accept(village);
             }
         }
         return walls.getOrDefault(village.id(), List.of());
+    }
+
+    /** Columns of the ring a way runs across (a footpath): each is a gate. */
+    private long crossings(List<Position> ring) {
+        return ring.stream().filter(column -> {
+            var base = new BlockPos(column.x(), level.getMinY(), column.z());
+            return level.isLoaded(base) && level.getBlockState(
+                    level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base).below()).is(Blocks.DIRT_PATH);
+        }).count();
     }
 
     private boolean takeDownLeftovers(Village village, Set<Position> wall) {
@@ -173,8 +190,9 @@ public final class LevelCartography {
         if (style.isEmpty()) {
             return Optional.empty();
         }
+        var ring = Set.copyOf(wall);
         return wall.stream()
-                .flatMap(column -> wallSpot(column, style.get()).stream())
+                .flatMap(column -> wallSpot(column, style.get(), ring).stream())
                 .min(nearest)
                 .map(LevelCartography::position);
     }
@@ -196,26 +214,44 @@ public final class LevelCartography {
             return true;
         }
         var style = Walls.styleFor(VillageTier.of(village));
-        if (style.isEmpty() || !wallOf(village).contains(new Position(at.x(), 0, at.z()))) {
+        var ring = Set.copyOf(wallOf(village));
+        if (style.isEmpty() || !ring.contains(new Position(at.x(), 0, at.z()))) {
             return false;
         }
-        var spot = wallSpot(new Position(at.x(), 0, at.z()), style.get());
-        if (spot.filter(pos::equals).isEmpty() || !Walls.pay(style.get(), village.stockpile())) {
+        var column = new Position(at.x(), 0, at.z());
+        var spot = wallSpot(column, style.get(), ring);
+        if (spot.filter(pos::equals).isEmpty()) {
             return false;
+        }
+        int height = heightOf(column, style.get(), pos, ring);
+        // Every style.height() blocks cost one bill; the column as high as its neighbours costs more.
+        int bills = (height + style.get().height() - 1) / style.get().height();
+        var trial = new com.devscafe.citymustgrow.core.village.Stockpile();
+        village.stockpile().snapshot().forEach(trial::deposit);
+        for (int bill = 0; bill < bills; bill++) {
+            if (!Walls.pay(style.get(), trial)) {
+                return false;
+            }
+        }
+        for (int bill = 0; bill < bills; bill++) {
+            Walls.pay(style.get(), village.stockpile());
+        }
+        if (isWallBlock(level.getBlockState(pos))) {
+            takeDown(village, pos); // RP.6: an older, lower or weaker column is rebuilt; its material back in stock
         }
         var block = switch (style.get()) {
             case PALISADE -> Blocks.OAK_FENCE;
             case STONE -> Blocks.COBBLESTONE_WALL;
             case BRICK -> Blocks.STONE_BRICK_WALL;
         };
-        for (int up = 0; up < style.get().height(); up++) {
+        for (int up = 0; up < height; up++) {
             var place = pos.above(up);
             if (!level.getBlockState(place).isAir()) {
                 level.removeBlock(place, false);
             }
             level.setBlockAndUpdate(place, block.defaultBlockState());
         }
-        for (int up = 0; up < style.get().height(); up++) {
+        for (int up = 0; up < height; up++) {
             var place = pos.above(up);
             level.setBlockAndUpdate(place, Block.updateFromNeighbourShapes(level.getBlockState(place), level, place));
         }
@@ -236,22 +272,68 @@ public final class LevelCartography {
 
     /**
      * Where the wall's column goes, if it is still to be built: on firm natural ground (never on a
-     * way, a roof, a tree or water), with room for the wall above. A column already walled (or
-     * fenced) is done.
+     * way, a roof, a tree or water), with room for the wall above. A column of ours already
+     * standing is done unless it is of a weaker style than the village's tier calls for, or lower
+     * than its neighbour up a slope (RP.6: a fence one block below the next lets a mob jump over):
+     * then it is rebuilt where it stands.
      */
-    private Optional<BlockPos> wallSpot(Position column, Walls.Style style) {
+    private Optional<BlockPos> wallSpot(Position column, Walls.Style style, Set<Position> ring) {
         var base = new BlockPos(column.x(), level.getMinY(), column.z());
         if (!level.isLoaded(base)) {
             return Optional.empty();
         }
         var spot = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base);
         var ground = spot.below();
+        if (isWallBlock(level.getBlockState(ground))) {
+            var bottom = ground;
+            while (isWallBlock(level.getBlockState(bottom.below()))) {
+                bottom = bottom.below();
+            }
+            int standing = ground.getY() - bottom.getY() + 1;
+            boolean weaker = rank(level.getBlockState(bottom)) < style.ordinal();
+            int wanted = heightOf(column, style, bottom, ring);
+            boolean room = Stream.iterate(spot, at -> at.above()).limit(Math.max(0, wanted - standing) + 1L)
+                    .allMatch(this::replaceable);
+            return (weaker || standing < wanted) && room && isNaturalGround(bottom.below())
+                    ? Optional.of(bottom) : Optional.empty();
+        }
         BlockState below = level.getBlockState(ground);
         if (!isNaturalGround(ground) || !level.getFluidState(ground).isEmpty() || !below.isFaceSturdy(level, ground, Direction.UP)) {
             return Optional.empty();
         }
-        boolean room = Stream.iterate(spot, at -> at.above()).limit(style.height() + 1L).allMatch(this::replaceable);
+        int height = heightOf(column, style, spot, ring);
+        boolean room = Stream.iterate(spot, at -> at.above()).limit(height + 1L).allMatch(this::replaceable);
         return room ? Optional.of(spot) : Optional.empty();
+    }
+
+    /**
+     * How high the column standing on {@code spot} must be: the style's height, plus how much
+     * higher the ground is under a neighbouring column of the wall (at most {@link #MAX_STEP}).
+     */
+    private int heightOf(Position column, Walls.Style style, BlockPos spot, Set<Position> ring) {
+        int step = 0;
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var next = new Position(column.x() + side.getStepX(), 0, column.z() + side.getStepZ());
+            if (!ring.contains(next)) {
+                continue;
+            }
+            var nextBase = new BlockPos(next.x(), level.getMinY(), next.z());
+            if (!level.isLoaded(nextBase)) {
+                continue;
+            }
+            var top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nextBase).below();
+            while (isWallBlock(level.getBlockState(top))) {
+                top = top.below();
+            }
+            step = Math.max(step, top.getY() + 1 - spot.getY());
+        }
+        return style.height() + Math.min(MAX_STEP, Math.max(0, step));
+    }
+
+    /** Palisade 0, stone 1, brick 2: the order of {@link Walls.Style}. */
+    private static int rank(BlockState state) {
+        return state.is(Blocks.OAK_FENCE) ? Walls.Style.PALISADE.ordinal()
+                : state.is(Blocks.COBBLESTONE_WALL) ? Walls.Style.STONE.ordinal() : Walls.Style.BRICK.ordinal();
     }
 
     private boolean replaceable(BlockPos pos) {

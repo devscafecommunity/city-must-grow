@@ -9,6 +9,8 @@ public record Recipe(ResourceId input, int inputCount, ResourceId output, int ou
 
     /** Three wheat make one bread, as at a vanilla crafting table. */
     public static final Recipe BREAD = new Recipe(ResourceId.parse("wheat"), 3, ResourceId.parse("bread"), 1);
+    /** Three sugar cane make three paper (R1.11, for the cartographer's work, R2.22). */
+    public static final Recipe PAPER = new Recipe(ResourceId.parse("sugar_cane"), 3, ResourceId.parse("paper"), 3);
 
     public Recipe {
         Objects.requireNonNull(input, "input");

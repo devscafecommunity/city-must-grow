@@ -41,6 +41,11 @@ final class WorkGameTests {
     private static final BlockPos BUILD = new BlockPos(6, 1, 2);
     /** Natural tree, further away: the worker must skip the build and come here. */
     private static final BlockPos TREE = new BlockPos(12, 1, 6);
+    /**
+     * Natural trees further still from the center: the woods are never cleared, the farthest two
+     * stay (R1.8). Kept off the structure's edge, whose outside is not natural ground.
+     */
+    private static final List<BlockPos> STANDING = List.of(new BlockPos(11, 1, 8), new BlockPos(14, 1, 8));
     private static final int TRUNK_HEIGHT = 4;
     private static final ResourceId OAK_LOG = ResourceId.parse("oak_log");
     private static final ResourceId BREAD = ResourceId.parse("bread");
@@ -68,8 +73,14 @@ final class WorkGameTests {
         buildGround(helper);
         var build = plantTree(helper, BUILD, true);
         var tree = plantTree(helper, TREE, false);
+        var standing = STANDING.stream().flatMap(base -> plantSlimTree(helper, base).stream()).toList();
         plantField(helper);
         buildCliff(helper);
+        var natural = new com.devscafe.citymustgrow.common.work.LevelForest(helper.getLevel())
+                .treesNear(SettlementScanner.position(helper.absolutePos(CENTER)), 32)
+                .map(found -> found.base())
+                .toList();
+        helper.assertTrue(natural.size() >= 3, "the natural tree and the two standing ones are trees: " + natural);
         var village = foundWorkingVillage(helper, "Bosque Teste");
         var farmer = helper.spawn(EntityType.VILLAGER, CENTER.east());
         var woodcutter = helper.spawn(EntityType.VILLAGER, CENTER.south());
@@ -78,7 +89,10 @@ final class WorkGameTests {
         helper.succeedWhen(() -> {
             build.forEach(log -> helper.assertBlockPresent(Blocks.OAK_LOG, log));
             tree.forEach(log -> helper.assertBlockNotPresent(Blocks.OAK_LOG, log));
-            helper.assertBlockPresent(Blocks.OAK_SAPLING, TREE);
+            standing.forEach(log -> helper.assertBlockPresent(Blocks.OAK_LOG, log));
+            // Replanted where no other trunk stands within two blocks: the standing trees push it aside.
+            helper.assertTrue(BlockPos.betweenClosedStream(TREE.offset(-3, 0, -3), TREE.offset(3, 0, 3))
+                    .anyMatch(spot -> helper.getBlockState(spot).is(Blocks.OAK_SAPLING)), "the tree should be replanted nearby");
             // The village may already have spent two logs on its warehouse chest.
             long logs = village.stockpile().amount(OAK_LOG)
                     + village.storehouse().map(chest -> (long) StorehouseKeeper.CHEST_COST_LOGS).orElse(0L);
@@ -154,6 +168,15 @@ final class WorkGameTests {
         var top = trunk.getLast();
         List.of(top.above(), top.north(), top.south(), top.east(), top.west())
                 .forEach(pos -> helper.setBlock(pos, leaves));
+        return trunk;
+    }
+
+    /** A tree with its leaves only on top, so nothing is set outside the test's structure. */
+    private static List<BlockPos> plantSlimTree(GameTestHelper helper, BlockPos base) {
+        var trunk = IntStream.range(0, TRUNK_HEIGHT).mapToObj(base::above).toList();
+        trunk.forEach(log -> helper.setBlock(log, Blocks.OAK_LOG));
+        helper.setBlock(trunk.getLast().above(), Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(LeavesBlock.PERSISTENT, false).setValue(LeavesBlock.DISTANCE, 1));
         return trunk;
     }
 

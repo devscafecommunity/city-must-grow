@@ -81,7 +81,8 @@ public final class VillageCodecs {
             LOT.fieldOf("lot").forGetter(Construction.State::lot),
             RESOURCE_ID.fieldOf("blueprint").forGetter(Construction.State::blueprint),
             Codec.intRange(0, 3).fieldOf("rotation").forGetter(Construction.State::rotation),
-            ExtraCodecs.NON_NEGATIVE_INT.fieldOf("steps_done").forGetter(Construction.State::stepsDone)
+            ExtraCodecs.NON_NEGATIVE_INT.fieldOf("steps_done").forGetter(Construction.State::stepsDone),
+            Codec.BOOL.lenientOptionalFieldOf("repair", false).forGetter(Construction.State::repair)
     ).apply(instance, Construction.State::new));
 
     public static final Codec<Chronicle.Entry> CHRONICLE_ENTRY = RecordCodecBuilder.create(instance -> instance.group(

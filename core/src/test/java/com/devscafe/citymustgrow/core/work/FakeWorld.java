@@ -24,6 +24,9 @@ final class FakeWorld implements Forest, Fields, Rock, WorkerBody {
     final List<Tree> replanted = new ArrayList<>();
     final Set<Position> ripeCrops = new HashSet<>();
     final List<Position> harvested = new ArrayList<>();
+    final Set<Position> bareFarmland = new HashSet<>();
+    final Map<Position, ResourceId> sown = new java.util.TreeMap<>(
+            Comparator.comparing(Position::x).thenComparing(Position::y).thenComparing(Position::z));
     final Set<Position> rock = new HashSet<>();
     /** Positions the worker cannot get closer to than {@link #SPEED} + 1 blocks. */
     final Set<Position> unreachable = new HashSet<>();
@@ -92,6 +95,23 @@ final class FakeWorld implements Forest, Fields, Rock, WorkerBody {
         }
         harvested.add(crop);
         return Map.of(WHEAT, 1);
+    }
+
+    @Override
+    public Stream<Position> bareFarmlandNear(Position around, int radius) {
+        return bareFarmland.stream()
+                .filter(land -> land.horizontalDistanceSquared(around) <= (long) radius * radius)
+                .sorted(Comparator.comparingLong((Position land) -> land.horizontalDistanceSquared(around))
+                        .thenComparing(Position::x).thenComparing(Position::z));
+    }
+
+    @Override
+    public boolean sow(Position farmland, ResourceId seed) {
+        if (!bareFarmland.remove(farmland)) {
+            return false;
+        }
+        sown.put(farmland, seed);
+        return true;
     }
 
     // ---- Rock -----------------------------------------------------------------------------

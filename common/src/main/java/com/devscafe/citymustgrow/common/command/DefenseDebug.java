@@ -125,6 +125,7 @@ public final class DefenseDebug {
             case GuardOrder.HoldRally hold -> "holds " + describe(hold.rally());
             case GuardOrder.Round round -> "on night round to " + describe(round.waypoint());
             case GuardOrder.Rest rest -> "rests @ " + describe(rest.at());
+            case GuardOrder.Post post -> "posted @ " + describe(post.at());
             case GuardOrder.Patrol patrol -> "patrols";
         };
     }

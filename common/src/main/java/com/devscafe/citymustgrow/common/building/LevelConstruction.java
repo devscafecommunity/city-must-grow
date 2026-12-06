@@ -8,11 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -28,6 +30,9 @@ public final class LevelConstruction implements ConstructionWorld {
 
     private static final List<TagKey<Block>> NATURAL = List.of(BlockTags.DIRT, BlockTags.SAND,
             BlockTags.BASE_STONE_OVERWORLD, BlockTags.LEAVES, BlockTags.SNOW, BlockTags.TERRACOTTA);
+
+    /** A trunk is followed up this many blocks looking for its leaves. */
+    private static final int MAX_TRUNK = 32;
 
     private final ServerLevel level;
     private final TemplateBlueprints blueprints;
@@ -69,7 +74,7 @@ public final class LevelConstruction implements ConstructionWorld {
         if (current.isAir()) {
             return Result.UNCHANGED;
         }
-        return isClearable(current) ? set(pos, Blocks.AIR.defaultBlockState()) : Result.SKIPPED;
+        return isClearable(pos, current) ? replace(pos, current, Blocks.AIR.defaultBlockState()) : Result.SKIPPED;
     }
 
     private Result build(BlockPos pos, BlockState target) {
@@ -77,7 +82,18 @@ public final class LevelConstruction implements ConstructionWorld {
         if (current.equals(target)) {
             return Result.UNCHANGED;
         }
-        return current.isAir() || isClearable(current) ? set(pos, target) : Result.SKIPPED;
+        return current.isAir() || isClearable(pos, current) ? replace(pos, current, target) : Result.SKIPPED;
+    }
+
+    /** A wild trunk goes whole, so none of it is left hanging over the building; its leaves decay. */
+    private Result replace(BlockPos pos, BlockState current, BlockState with) {
+        if (isWildLog(pos, current)) {
+            var wood = current.getBlock();
+            for (var log = pos.above(); level.getBlockState(log).is(wood) && log.getY() - pos.getY() <= MAX_TRUNK; log = log.above()) {
+                level.setBlock(log, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+        return set(pos, with);
     }
 
     private Result set(BlockPos pos, BlockState state) {
@@ -95,8 +111,32 @@ public final class LevelConstruction implements ConstructionWorld {
         return state.rotate(Rotation.values()[Math.floorMod(rotation, 4)]);
     }
 
-    /** Things nobody built: plants, fluids, snow layers, leaves and natural ground. */
-    private static boolean isClearable(BlockState state) {
-        return state.canBeReplaced() || NATURAL.stream().anyMatch(state::is);
+    /**
+     * Things nobody built: plants, fluids, snow layers, leaves, natural ground and the trunk of a
+     * wild tree standing on the lot (R1.9: the builder used to leave it going through the house).
+     */
+    private boolean isClearable(BlockPos pos, BlockState state) {
+        return state.canBeReplaced() || NATURAL.stream().anyMatch(state::is) || isWildLog(pos, state);
+    }
+
+    /**
+     * A log of a tree that grew here: up its column of the same wood, some log touches leaves no
+     * player placed. A beam in a build (no leaves, or leaves a player set) is not one.
+     */
+    private boolean isWildLog(BlockPos pos, BlockState state) {
+        if (!state.is(BlockTags.LOGS)) {
+            return false;
+        }
+        var wood = state.getBlock();
+        for (var log = pos; level.getBlockState(log).is(wood) && log.getY() - pos.getY() <= MAX_TRUNK; log = log.above()) {
+            for (var direction : Direction.values()) {
+                var near = level.getBlockState(log.relative(direction));
+                if (near.is(BlockTags.LEAVES) && near.hasProperty(LeavesBlock.PERSISTENT)
+                        && !near.getValue(LeavesBlock.PERSISTENT)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
