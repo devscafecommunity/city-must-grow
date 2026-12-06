@@ -145,7 +145,7 @@ public final class ContentLoader {
         var spec = defense.get(defense.lastKey());
         return new DefenseSettings(spec.sightRadius(), spec.relayRadius(), spec.dangerRadius(),
                 spec.threatMemoryTicks(), spec.squadThreshold(), spec.musterRadius(), spec.alarmTicks(),
-                spec.utilityRange(), spec.watchtowerSightRadius(), spec.reinforceRadius());
+                spec.utilityRange(), spec.watchtowerSightRadius(), spec.reinforceRadius(), spec.limits());
     }
 
     private static GuardRecruitment guardRecruitment(TreeMap<ResourceId, DefenseSpec> defense) {

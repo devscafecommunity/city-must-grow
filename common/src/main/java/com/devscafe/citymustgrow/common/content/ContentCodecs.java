@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.content;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
@@ -74,7 +75,7 @@ public final class ContentCodecs {
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
                               List<GuardRecruitment.Price> guardCost, int villagersPerGuard, int maxGuards,
                               long hireCooldownTicks, int watchtowerSightRadius, ResourceId guardPersona,
-                              int reinforceRadius) {
+                              int reinforceRadius, DefenseSettings.Limits limits) {
     }
 
     /** A rule action type: its {@code "type"} id, class and JSON codec. */
@@ -257,6 +258,15 @@ public final class ContentCodecs {
         ).apply(instance, Windfalls::new);
     }));
 
+    private static final Codec<DefenseSettings.Limits> DEFENSE_LIMITS = RecordCodecBuilder.create(instance -> instance.group(
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("leash_radius", DefenseSettings.Limits.DEFAULT.leashRadius())
+                    .forGetter(DefenseSettings.Limits::leashRadius),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_hostiles", DefenseSettings.Limits.DEFAULT.maxHostiles())
+                    .forGetter(DefenseSettings.Limits::maxHostiles),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("max_relay_hops", DefenseSettings.Limits.DEFAULT.maxRelayHops())
+                    .forGetter(DefenseSettings.Limits::maxRelayHops)
+    ).apply(instance, DefenseSettings.Limits::new));
+
     public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("sight_radius", 16).forGetter(DefenseSpec::sightRadius),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("relay_radius", 12).forGetter(DefenseSpec::relayRadius),
@@ -274,7 +284,8 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("watchtower_sight_radius", 40).forGetter(DefenseSpec::watchtowerSightRadius),
             VillageCodecs.RESOURCE_ID.optionalFieldOf("guard_persona", GuardRecruitment.GUARD_PERSONA)
                     .forGetter(DefenseSpec::guardPersona),
-            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("reinforce_radius", 160).forGetter(DefenseSpec::reinforceRadius)
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("reinforce_radius", 160).forGetter(DefenseSpec::reinforceRadius),
+            DEFENSE_LIMITS.optionalFieldOf("limits", DefenseSettings.Limits.DEFAULT).forGetter(DefenseSpec::limits)
     ).apply(instance, DefenseSpec::new));
 
     private static final MapCodec<AdjustJobWeight> ADJUST_JOB_WEIGHT = RecordCodecBuilder.mapCodec(instance -> instance.group(

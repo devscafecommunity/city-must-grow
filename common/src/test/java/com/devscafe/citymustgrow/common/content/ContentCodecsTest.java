@@ -151,6 +151,17 @@ class ContentCodecsTest {
     }
 
     @Test
+    void defense_limits_come_from_the_data_pack_and_default_when_absent() {
+        var spec = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE,
+                json("{\"limits\": {\"leash_radius\": 50, \"max_hostiles\": 5}}")).getOrThrow();
+
+        assertThat(spec.limits()).isEqualTo(new DefenseSettings.Limits(50, 5, DefenseSettings.Limits.DEFAULT.maxRelayHops()));
+        assertThat(ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{}")).getOrThrow().limits())
+                .isEqualTo(DefenseSettings.Limits.DEFAULT);
+        assertThat(ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{\"limits\": {\"leash_radius\": 0}}")).result()).isEmpty();
+    }
+
+    @Test
     void defense_tuning_is_optional_and_a_later_file_overrides_an_earlier_one() {
         var base = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("""
                 {"danger_radius": 20, "guard_cost": [{"item": "minecraft:emerald", "amount": 10}]}
