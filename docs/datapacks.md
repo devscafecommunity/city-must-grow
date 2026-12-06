@@ -228,3 +228,9 @@ O clérigo (persona `citymustgrow:cleric`, não combatente) cura villagers e gua
 - Sob alarme não sai do ponto de reunião: só cura quem estiver ao seu alcance aí.
 - Cada cura gasta `cost` do stock; sem material não cura e a vila regista a falta no seu diário (1 vez por dia).
 - Um clérigo perdido é substituído de graça ao fim de um dia (`hire_cooldown_ticks`); entretanto `debug care` mostra "no cleric: basic mode".
+
+## Arquétipos de guarda e insígnia
+
+Uma persona pode ter `"insignia": "#RRGGBB"`, que tinge o item de cabeça quando é tingível (capacete de couro). A vila alterna os guardas pela ordem soldado (`citymustgrow:guard`), arqueiro (`citymustgrow:archer`), soldado, pesado (`citymustgrow:heavy_guard`). Um `guard_persona` próprio no ficheiro de defesa substitui a rotação por essa persona só.
+
+Ao contratar, cada peça do equipamento da persona que o stock da vila tenha é tirada dele (espada, arco, escudo, armadura); a que faltar vem paga pela contratação. O equipamento nunca cai quando o guarda morre.

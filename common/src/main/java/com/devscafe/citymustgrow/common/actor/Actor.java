@@ -30,6 +30,14 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -47,7 +55,7 @@ import net.minecraft.world.level.storage.ValueOutput;
  * Combatants fight hostiles with the plain mob melee (held weapon's damage, knockback, swing
  * animation); creepers are never engaged, like iron golems do.
  */
-public final class Actor extends PathfinderMob implements ActorView {
+public final class Actor extends PathfinderMob implements ActorView, RangedAttackMob {
 
     private static final EntityDataAccessor<Integer> CLOTHES_COLOR =
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.INT);
@@ -55,6 +63,12 @@ public final class Actor extends PathfinderMob implements ActorView {
     private static final float WATER_BORDER_MALUS = 8.0F;
     /** About one ambient particle burst every five seconds. */
     private static final int PARTICLE_CHANCE = 100;
+    /** Arrow inaccuracy, as a skeleton on normal difficulty. */
+    private static final float ARROW_SPREAD = 6;
+    /** The shield goes up for a target this close... */
+    private static final double SHIELD_UP_RANGE = 8;
+    /** ...and down to strike one this close. */
+    private static final double STRIKE_RANGE = 2.5;
 
     private Optional<ResourceId> persona = Optional.empty();
     /** The village this actor serves (a hired guard, a merchant), if any. */
@@ -99,7 +113,12 @@ public final class Actor extends PathfinderMob implements ActorView {
         setCustomNameVisible(true);
         for (var slot : EquipmentSlot.values()) {
             var item = persona.equipment().get(slot);
-            setItemSlot(slot, item == null ? ItemStack.EMPTY : new ItemStack(item));
+            var stack = item == null ? ItemStack.EMPTY : new ItemStack(item);
+            if (slot == EquipmentSlot.HEAD && persona.insignia().isPresent() && stack.is(net.minecraft.tags.ItemTags.DYEABLE)) {
+                stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
+                        new net.minecraft.world.item.component.DyedItemColor(persona.insignia().get() & 0xFFFFFF));
+            }
+            setItemSlot(slot, stack);
             setDropChance(slot, 0);
         }
         setBase(Attributes.SCALE, persona.scale());
@@ -175,7 +194,14 @@ public final class Actor extends PathfinderMob implements ActorView {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, true));
+        // Archers shoot (R3.29); everyone else fights hand to hand.
+        goalSelector.addGoal(2, new ActorBowGoal(this));
+        goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.0, true) {
+            @Override
+            public boolean canUse() {
+                return !isHolding(Items.BOW) && super.canUse();
+            }
+        });
         // Strolls only off duty: under orders the defense decides where it walks.
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.6) {
             @Override
@@ -203,9 +229,55 @@ public final class Actor extends PathfinderMob implements ActorView {
                 (target, level) -> combatant && target instanceof Enemy && !(target instanceof Creeper)));
     }
 
+    /** The hand holding the bow: the main hand unless only the off hand has one. */
+    InteractionHand bowHand() {
+        return getMainHandItem().is(Items.BOW) || !getOffhandItem().is(Items.BOW)
+                ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+    }
+
+    /** A vanilla arrow loosed with the actor's own bow (power and enchantments of the item); never picked up. */
+    @Override
+    public void performRangedAttack(LivingEntity target, float power) {
+        if (!(level() instanceof ServerLevel server)) {
+            return;
+        }
+        var bow = getItemInHand(bowHand());
+        var ammo = new ItemStack(Items.ARROW);
+        AbstractArrow arrow = ProjectileUtil.getMobArrow(this, ammo, power, bow);
+        arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+        double dx = target.getX() - getX();
+        double dy = target.getY(1.0 / 3.0) - arrow.getY();
+        double dz = target.getZ() - getZ();
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        Projectile.spawnProjectileUsingShoot(arrow, server, ammo, dx, dy + flat * 0.2, dz, 1.6f, ARROW_SPREAD);
+        playSound(SoundEvents.SKELETON_SHOOT, 1.0f, 1.0f / (getRandom().nextFloat() * 0.4f + 0.8f));
+    }
+
+    /**
+     * A shield in the off hand is raised (vanilla blocking, frontal only) while the target is near
+     * but not yet within striking reach, and lowered to strike (R3.30).
+     */
+    private void guardWithShield() {
+        if (!combatant || !getOffhandItem().is(Items.SHIELD)) {
+            return;
+        }
+        var target = getTarget();
+        boolean raise = target != null && target.isAlive()
+                && distanceToSqr(target) <= SHIELD_UP_RANGE * SHIELD_UP_RANGE
+                && distanceToSqr(target) > STRIKE_RANGE * STRIKE_RANGE;
+        if (raise && !isUsingItem()) {
+            startUsingItem(InteractionHand.OFF_HAND);
+        } else if (!raise && isUsingItem() && getUsedItemHand() == InteractionHand.OFF_HAND) {
+            stopUsingItem();
+        }
+    }
+
     @Override
     public void aiStep() {
         super.aiStep();
+        if (!level().isClientSide()) {
+            guardWithShield();
+        }
         if (level() instanceof ServerLevel server && ambientParticle.isPresent()
                 && getRandom().nextInt(PARTICLE_CHANCE) == 0) {
             server.sendParticles(ambientParticle.get(), getX(), getY() + getBbHeight() * 0.8, getZ(),

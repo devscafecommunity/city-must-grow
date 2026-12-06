@@ -68,6 +68,11 @@ public final class PhysicalWork {
     public static final ResourceId MINER = ResourceId.of("citymustgrow", "miner");
     /** A villager lending the builder a hand ({@link JobQuota#extraBuilders}). */
     public static final ResourceId EXTRA_BUILDER = ResourceId.of("citymustgrow", "extra_builder");
+    /** The tool each trade carries while it works (R3.32). */
+    private static final Map<ResourceId, net.minecraft.world.item.Item> TOOLS = Map.of(
+            WOODCUTTER, net.minecraft.world.item.Items.STONE_AXE,
+            FARMER, net.minecraft.world.item.Items.WOODEN_HOE,
+            MINER, net.minecraft.world.item.Items.STONE_PICKAXE);
     /**
      * A villager raising the village's bridges and wall, once it has its town hall: a vanilla
      * cartographer, or a villager idle for a day if the village has none.
@@ -198,6 +203,7 @@ public final class PhysicalWork {
                     sendCartographers(village, staffed);
                 });
         idleSince.keySet().retainAll(seen);
+        showTools(staffed);
         assignments.entrySet().stream()
                 .filter(entry -> staffed.get(entry.getKey()) != entry.getValue())
                 .forEach(entry -> entry.getValue().task().stop());
@@ -206,6 +212,34 @@ public final class PhysicalWork {
         for (int i = 0; i < speed; i++) {
             assignments.values().stream().filter(assignment -> !assignment.task().finished())
                     .forEach(assignment -> assignment.task().step());
+        }
+    }
+
+    /**
+     * Workers carry their trade's tool in hand while they work, and put it away when they stop
+     * (R3.32): only a plain tool of ours is ever taken back, never an item the villager held itself.
+     * Never dropped, so a worker is no source of free tools.
+     */
+    private void showTools(Map<UUID, Assignment> staffed) {
+        assignments.keySet().stream()
+                .filter(id -> !staffed.containsKey(id))
+                .map(level::getEntity)
+                .filter(Villager.class::isInstance)
+                .map(Villager.class::cast)
+                .forEach(PhysicalWork::putToolAway);
+        staffed.forEach((id, assignment) -> {
+            var tool = TOOLS.get(assignment.job());
+            if (tool != null && level.getEntity(id) instanceof Villager villager && villager.getMainHandItem().isEmpty()) {
+                villager.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(tool));
+                villager.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0);
+            }
+        });
+    }
+
+    private static void putToolAway(Villager villager) {
+        var held = villager.getMainHandItem();
+        if (TOOLS.containsValue(held.getItem()) && held.getComponentsPatch().isEmpty()) {
+            villager.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
         }
     }
 

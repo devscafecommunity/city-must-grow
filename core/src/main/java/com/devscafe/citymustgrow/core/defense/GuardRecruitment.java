@@ -21,7 +21,7 @@ import java.util.Optional;
  * golem only when no such persona is loaded. Golems as elite infantry come later (R3.33).
  */
 public record GuardRecruitment(List<Price> prices, int villagersPerGuard, int maxGuards, long cooldownTicks,
-                               ResourceId persona) {
+                               ResourceId persona, List<ResourceId> archetypes) {
 
     /** One way to pay for a guard: {@code amount} of {@code item}. */
     public record Price(ResourceId item, long amount) {
@@ -48,7 +48,30 @@ public record GuardRecruitment(List<Price> prices, int villagersPerGuard, int ma
     /** One Minecraft day. */
     public static final long HIRE_COOLDOWN_TICKS = 24_000;
 
+    /** Archer and heavy guard personas of the default rotation (R3.26). */
+    public static final ResourceId ARCHER_PERSONA = ResourceId.parse("citymustgrow:archer");
+    public static final ResourceId HEAVY_PERSONA = ResourceId.parse("citymustgrow:heavy_guard");
+    /** Soldier, archer, soldier, heavy: the line a village fields as it grows. */
+    public static final List<ResourceId> DEFAULT_ARCHETYPES =
+            List.of(GUARD_PERSONA, ARCHER_PERSONA, GUARD_PERSONA, HEAVY_PERSONA);
+
+    /** A single archetype: every guard is {@code persona}. */
+    public GuardRecruitment(List<Price> prices, int villagersPerGuard, int maxGuards, long cooldownTicks,
+                            ResourceId persona) {
+        this(prices, villagersPerGuard, maxGuards, cooldownTicks, persona,
+                persona.equals(GUARD_PERSONA) ? DEFAULT_ARCHETYPES : List.of(persona));
+    }
+
+    /** The persona of the next guard of a village that has {@code guards} already (R3.26). */
+    public ResourceId personaFor(int guards) {
+        return archetypes.get(Math.floorMod(guards, archetypes.size()));
+    }
+
     public GuardRecruitment {
+        archetypes = List.copyOf(archetypes);
+        if (archetypes.isEmpty()) {
+            throw new IllegalArgumentException("a guard needs at least one archetype");
+        }
         prices = List.copyOf(prices);
         if (prices.isEmpty()) {
             throw new IllegalArgumentException("a guard needs at least one price");

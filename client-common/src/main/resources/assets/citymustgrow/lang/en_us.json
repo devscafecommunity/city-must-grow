@@ -5,6 +5,8 @@
   "citymustgrow.persona.builder": "Builder",
   "citymustgrow.persona.spotter": "Spotter",
   "citymustgrow.persona.cleric": "Cleric",
+  "citymustgrow.persona.archer": "Archer",
+  "citymustgrow.persona.heavy_guard": "Heavy Guard",
   "citymustgrow.persona.settler": "Settler",
   "citymustgrow.actor.of_village": "%s of %s",
   "citymustgrow.persona.merchant": "Merchant",

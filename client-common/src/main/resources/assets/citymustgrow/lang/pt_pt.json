@@ -5,6 +5,8 @@
   "citymustgrow.persona.builder": "Construtor",
   "citymustgrow.persona.spotter": "Vigia",
   "citymustgrow.persona.cleric": "Clérigo",
+  "citymustgrow.persona.archer": "Arqueiro",
+  "citymustgrow.persona.heavy_guard": "Guarda Pesado",
   "citymustgrow.persona.settler": "Colono",
   "citymustgrow.actor.of_village": "%s de %s",
   "citymustgrow.persona.merchant": "Mercador",

@@ -68,6 +68,8 @@ public final class CityMustGrowGameTests {
             new Entry("alarm_command_gathers_the_village", DefenseGameTests::alarmCommandGathersTheVillage),
             new Entry("the_cleric_heals_at_the_rally_point_under_alarm", DefenseGameTests::theClericHealsAtTheRallyPointUnderAlarm),
             new Entry("a_cleric_without_ingredients_heals_nobody", DefenseGameTests::aClericWithoutIngredientsHealsNobody),
+            new Entry("an_archer_shoots_arrows_that_cannot_be_picked_up", DefenseGameTests::anArcherShootsArrowsThatCannotBePickedUp),
+            new Entry("a_guard_raises_its_shield_at_a_nearing_target", DefenseGameTests::aGuardRaisesItsShieldAtANearingTarget),
             new Entry("a_found_village_gets_its_garrison", DefenseGameTests::aFoundVillageGetsItsGarrison),
             new Entry("civilians_flee_a_creeper_without_guards_engaging_it",
                     DefenseGameTests::civiliansFleeACreeperWithoutGuardsEngagingIt),
