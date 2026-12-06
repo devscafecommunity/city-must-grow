@@ -202,3 +202,15 @@ A taxa deriva do preço vanilla: a rota vanilla para um item encantado custa `va
 - `window_tops`, `premium_permille` (1100), `min_fee` (1), `work_ticks` (300, no máximo uma semana) e `limits` são opcionais. `queue_per_villager` e `queue_per_player` limitam a fila (por villager, e a parte de cada jogador); `weekly_per_villager` e `weekly_per_player` são os tetos de pedidos por semana de jogo (7 dias).
 
 Os ficheiros juntam-se por ordem de id: valem os números do último; uma opção da mesma profissão e item, ou um encantamento raro, de um ficheiro mais alto substitui o anterior. Itens e encantamentos que o servidor não conheça são ignorados.
+
+## Limites da defesa (`citymustgrow/defense/*.json`)
+
+O objeto opcional `limits` (R3.2, R3.4, R3.16) mantém a defesa barata e calma; o último ficheiro ganha.
+
+```json
+{ "limits": { "leash_radius": 96, "max_hostiles": 32, "max_relay_hops": 6 } }
+```
+
+- `leash_radius`: os guardas não perseguem ameaças além deste raio do ponto de reunião e quem já saiu é chamado de volta.
+- `max_hostiles`: quantos hostis (os mais próximos do centro) reagem por passo.
+- `max_relay_hops`: quantas vezes um aviso é passado a partir de quem viu o hostil.

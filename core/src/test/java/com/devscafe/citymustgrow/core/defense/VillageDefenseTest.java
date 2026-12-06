@@ -123,6 +123,14 @@ class VillageDefenseTest {
     }
 
     @Test
+    void a_guard_that_strayed_past_the_leash_is_called_back() {
+        var limits = settings(new DefenseSettings.Limits(40, 32, 6));
+        var orders = new VillageDefense(limits).step(situation(List.of(), List.of(at(50, 60, 0)), List.of(), 0));
+
+        assertThat(orders.guards()).containsExactly(new GuardOrder.HoldRally(id(50), RALLY));
+    }
+
+    @Test
     void only_the_nearest_hostiles_are_reacted_to_in_one_step() {
         var capped = settings(new DefenseSettings.Limits(96, 2, 6));
         var hostiles = List.of(at(100, 30, 0), at(101, 31, 0), at(102, 32, 0), at(103, 33, 0));

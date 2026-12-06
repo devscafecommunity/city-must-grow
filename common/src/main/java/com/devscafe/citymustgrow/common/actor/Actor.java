@@ -194,7 +194,9 @@ public final class Actor extends PathfinderMob implements ActorView {
         targetSelector.addGoal(1, new HurtByTargetGoal(this) {
             @Override
             public boolean canUse() {
-                return combatant && super.canUse();
+                // Guards never turn on a player (R3.7): a player who angers the village loses
+                // its trade standing instead, and vanilla golems keep their own temper.
+                return combatant && !(getLastHurtByMob() instanceof Player) && super.canUse();
             }
         });
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Mob.class, 5, true, false,

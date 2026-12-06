@@ -54,7 +54,26 @@ public final class VillageDefense {
         var chased = withinLeash(situation, threats.known());
         var guardOrders = commitment.apply(situation.now(), tactics.plan(situation, chased, alarm, squad,
                 Refuges.holdPoints(situation, civilianOrders)), situation, chased);
-        return new Orders(guardOrders, civilianOrders);
+        return new Orders(calledBack(situation, guardOrders), civilianOrders);
+    }
+
+    /** A guard already beyond the leash is called back to the rally point whatever it was doing (R3.4). */
+    private List<GuardOrder> calledBack(Situation situation, List<GuardOrder> orders) {
+        long leash = (long) settings.limits().leashRadius() * settings.limits().leashRadius();
+        var strayed = new LinkedHashSet<UUID>();
+        situation.guards().stream()
+                .filter(guard -> guard.position().distanceSquared(situation.rally()) > leash)
+                .forEach(guard -> strayed.add(guard.id()));
+        if (strayed.isEmpty()) {
+            return orders;
+        }
+        var back = new ArrayList<GuardOrder>();
+        for (var order : orders) {
+            back.add(strayed.remove(order.guard()) ? new GuardOrder.HoldRally(order.guard(), situation.rally()) : order);
+        }
+        strayed.stream().sorted().forEach(id -> back.add(new GuardOrder.HoldRally(id, situation.rally())));
+        back.sort(Comparator.comparing(GuardOrder::guard));
+        return back;
     }
 
     /** At most {@code maxHostiles} hostiles, the nearest to the rally point first (R3.16). */
