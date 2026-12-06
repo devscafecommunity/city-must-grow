@@ -86,4 +86,21 @@ class GuardRecruitmentTest {
         village.stockpile().deposit(GuardRecruitment.EMERALD, emeralds);
         return village;
     }
+
+    @org.junit.jupiter.api.Test
+    void guards_take_turns_as_soldier_archer_soldier_heavy() {
+        var recruitment = GuardRecruitment.defaults();
+
+        org.assertj.core.api.Assertions.assertThat(java.util.stream.IntStream.range(0, 5).mapToObj(recruitment::personaFor).toList())
+                .containsExactly(GuardRecruitment.GUARD_PERSONA, GuardRecruitment.ARCHER_PERSONA,
+                        GuardRecruitment.GUARD_PERSONA, GuardRecruitment.HEAVY_PERSONA, GuardRecruitment.GUARD_PERSONA);
+    }
+
+    @org.junit.jupiter.api.Test
+    void a_custom_guard_persona_is_the_only_archetype() {
+        var custom = com.devscafe.citymustgrow.api.ResourceId.parse("mymod:knight");
+        var recruitment = new GuardRecruitment(GuardRecruitment.defaults().prices(), 6, 3, 100, custom);
+
+        org.assertj.core.api.Assertions.assertThat(recruitment.personaFor(1)).isEqualTo(custom);
+    }
 }

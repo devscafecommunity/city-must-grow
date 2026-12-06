@@ -27,7 +27,7 @@ import net.minecraft.world.item.Item;
  * {"name": "citymustgrow.persona.guard", "clothes_color": "#3C5A8C",
  *  "equipment": {"mainhand": "minecraft:iron_sword", "head": "minecraft:iron_helmet"},
  *  "scale": 1.05, "max_health": 30, "attack_damage": 3, "combatant": true,
- *  "ambient_particle": {"type": "minecraft:happy_villager"}}
+ *  "ambient_particle": {"type": "minecraft:happy_villager"}, "insignia": "#B02E26"}
  * }</pre>
  * Vanilla logs and skips files that do not parse; a persona's id is its file's id.
  */
@@ -42,11 +42,19 @@ public final class PersonaFiles {
     /** A persona file before it gets its id. */
     public record PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
                               double maxHealth, double attackDamage, boolean combatant,
-                              Optional<ParticleOptions> ambientParticle) {
+                              Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia) {
+
+        /** Without an insignia. */
+        public PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
+                           double maxHealth, double attackDamage, boolean combatant,
+                           Optional<ParticleOptions> ambientParticle) {
+            this(nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle,
+                    Optional.empty());
+        }
 
         Persona withId(ResourceId id) {
             return new Persona(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant,
-                    ambientParticle);
+                    ambientParticle, insignia);
         }
     }
 
@@ -61,7 +69,8 @@ public final class PersonaFiles {
             Codec.doubleRange(0, 2048).optionalFieldOf("attack_damage", DEFAULT_ATTACK_DAMAGE)
                     .forGetter(PersonaSpec::attackDamage),
             Codec.BOOL.optionalFieldOf("combatant", false).forGetter(PersonaSpec::combatant),
-            ParticleTypes.CODEC.optionalFieldOf("ambient_particle").forGetter(PersonaSpec::ambientParticle)
+            ParticleTypes.CODEC.optionalFieldOf("ambient_particle").forGetter(PersonaSpec::ambientParticle),
+            ExtraCodecs.STRING_RGB_COLOR.optionalFieldOf("insignia").forGetter(PersonaSpec::insignia)
     ).apply(instance, PersonaSpec::new));
 
     private PersonaFiles() {

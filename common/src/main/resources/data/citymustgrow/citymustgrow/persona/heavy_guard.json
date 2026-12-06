@@ -1,0 +1,16 @@
+{
+  "name": "citymustgrow.persona.heavy_guard",
+  "clothes_color": "#4A4A5A",
+  "equipment": {
+    "mainhand": "minecraft:iron_axe",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:iron_chestplate",
+    "legs": "minecraft:iron_leggings",
+    "feet": "minecraft:iron_boots"
+  },
+  "scale": 1.15,
+  "max_health": 40,
+  "attack_damage": 3,
+  "combatant": true
+}

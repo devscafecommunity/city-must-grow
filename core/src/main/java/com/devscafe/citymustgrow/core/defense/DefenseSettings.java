@@ -16,10 +16,11 @@ package com.devscafe.citymustgrow.core.defense;
  * @param reinforceRadius        neighbouring villages this close (center to center) lend guards to a
  *                               village in trouble ({@link Reinforcements})
  * @param limits                 caps that keep one village's defense cheap and calm ({@link Limits})
+ * @param healing                the cleric's range, pace, safety and cost ({@link Healing})
  */
 public record DefenseSettings(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
-                              int watchtowerSightRadius, int reinforceRadius, Limits limits) {
+                              int watchtowerSightRadius, int reinforceRadius, Limits limits, Healing healing) {
 
     /**
      * @param leashRadius   guards never chase beyond this distance from the rally point: a threat farther
@@ -37,6 +38,14 @@ public record DefenseSettings(int sightRadius, int relayRadius, int dangerRadius
                 throw new IllegalArgumentException("limits must be positive (hops may be zero)");
             }
         }
+    }
+
+    /** With the default {@link Healing}. */
+    public DefenseSettings(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
+                           int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
+                           int watchtowerSightRadius, int reinforceRadius, Limits limits) {
+        this(sightRadius, relayRadius, dangerRadius, threatMemoryTicks, squadThreshold, musterRadius, alarmTicks,
+                utilityRange, watchtowerSightRadius, reinforceRadius, limits, Healing.defaults());
     }
 
     /** With the default {@link Limits}. */

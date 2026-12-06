@@ -118,6 +118,7 @@ final class DefenseGameTests {
         var village = foundVillage(helper, "Ferro Teste", CENTER, false);
         village.growPopulation(GuardRecruitment.VILLAGERS_PER_GUARD);
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
+        village.stockpile().deposit(ResourceId.parse("bow"), 1);
         villages(helper).save(village);
         var rosters = helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
 
@@ -131,8 +132,13 @@ final class DefenseGameTests {
                     "the founding garrison is free: the iron stays in stock");
             var guards = hired.stream().map(helper.getLevel()::getEntity).toList();
             guards.forEach(guard -> helper.assertTrue(guard instanceof Actor actor && actor.isAlive()
-                            && isNear(helper, actor, 12) && actor.persona().equals(Optional.of(GuardRecruitment.GUARD_PERSONA)),
-                    "every guard should be a guard actor near the center"));
+                            && isNear(helper, actor, 12) && actor.combatant(),
+                    "every guard should be a fighting actor near the center"));
+            var archetypes = guards.stream().map(guard -> ((Actor) guard).persona().orElseThrow()).sorted().toList();
+            helper.assertTrue(archetypes.equals(List.of(GuardRecruitment.ARCHER_PERSONA, GuardRecruitment.GUARD_PERSONA,
+                    GuardRecruitment.GUARD_PERSONA)), "the garrison is two soldiers and an archer: " + archetypes);
+            helper.assertTrue(village.stockpile().amount(ResourceId.parse("bow")) == 0,
+                    "the archer's bow comes from the village's stock");
             helper.assertTrue(guards.getFirst().getCustomName() != null
                             && guards.getFirst().getCustomName().getContents() instanceof TranslatableContents name
                             && name.getKey().equals("citymustgrow.actor.of_village"),
@@ -285,6 +291,115 @@ final class DefenseGameTests {
     }
 
         /** An actor of the guard persona at {@code relative}, on the village's roster as if it had hired it. */
+    /**
+     * The cleric heals a hurt villager at the rally point under alarm and the heal takes its
+     * ingredient from the stock (R3.17, R3.18, R3.19).
+     */
+    static void theClericHealsAtTheRallyPointUnderAlarm(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Clerigo Teste");
+        village.stockpile().deposit(com.devscafe.citymustgrow.core.defense.Healing.GLISTERING_MELON, 3);
+        villages(helper).save(village);
+        var cleric = clericOf(helper, village, CENTER.offset(1, 0, 1));
+        var hurt = helper.spawn(EntityType.VILLAGER, CENTER.offset(3, 0, 0));
+        hurt.setNoAi(true);
+        hurt.setHealth(4);
+        helper.runAfterDelay(1, () -> executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug alarm"));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(hurt.getHealth() > 4, "the cleric should have healed the villager: " + hurt.getHealth());
+            var left = villages(helper).find(village.id()).orElseThrow().stockpile()
+                    .amount(com.devscafe.citymustgrow.core.defense.Healing.GLISTERING_MELON);
+            helper.assertTrue(left < 3 && left >= 0, "a heal should use up an ingredient: " + left);
+            cleanUp(helper, village, List.of(cleric, hurt));
+        });
+    }
+
+    /** Without the ingredient the cleric heals nobody (R3.18). */
+    static void aClericWithoutIngredientsHealsNobody(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Clerigo Sem Material");
+        var cleric = clericOf(helper, village, CENTER.offset(1, 0, 1));
+        var hurt = helper.spawn(EntityType.VILLAGER, CENTER.offset(3, 0, 0));
+        hurt.setNoAi(true);
+        hurt.setHealth(4);
+
+        helper.runAfterDelay(120, () -> {
+            helper.assertTrue(hurt.getHealth() <= 4.5f, "no ingredient: the villager must not be healed");
+            cleanUp(helper, village, List.of(cleric, hurt));
+            helper.succeed();
+        });
+    }
+
+    /** An archer actor shoots a hostile with vanilla arrows that cannot be picked up (R3.29). */
+    static void anArcherShootsArrowsThatCannotBePickedUp(GameTestHelper helper) {
+        buildFloor(helper);
+        var archer = actorOf(helper, "citymustgrow:archer", CENTER, net.minecraft.world.item.Items.BOW, null);
+        var husk = helper.spawn(EntityType.HUSK, CENTER.offset(9, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        archer.setTarget(husk);
+
+        helper.succeedWhen(() -> {
+            var arrows = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.projectile.arrow.AbstractArrow.class,
+                    new net.minecraft.world.phys.AABB(helper.absolutePos(CENTER)).inflate(24));
+            helper.assertTrue(husk.getHealth() < husk.getMaxHealth() || !arrows.isEmpty(), "the archer should have shot");
+            helper.assertTrue(!arrows.isEmpty() && arrows.stream().allMatch(arrow ->
+                    arrow.pickup == net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup.DISALLOWED),
+                    "its arrows can never be picked up");
+            arrows.forEach(Entity::discard);
+            archer.discard();
+            husk.discard();
+            BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 1, 47))
+                    .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        });
+    }
+
+    /** A guard raises its shield (vanilla blocking) at a nearing target and lowers it to strike (R3.30). */
+    static void aGuardRaisesItsShieldAtANearingTarget(GameTestHelper helper) {
+        buildFloor(helper);
+        var guard = actorOf(helper, "citymustgrow:guard", CENTER, net.minecraft.world.item.Items.IRON_SWORD,
+                net.minecraft.world.item.Items.SHIELD);
+        guard.setNoAi(false);
+        var husk = helper.spawn(EntityType.HUSK, CENTER.offset(5, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        guard.setTarget(husk);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(guard.isUsingItem() && guard.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND,
+                    "the shield should be up");
+            guard.discard();
+            husk.discard();
+            BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 1, 47))
+                    .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        });
+    }
+
+    private static Actor actorOf(GameTestHelper helper, String id, BlockPos relative, net.minecraft.world.item.Item main,
+                                 net.minecraft.world.item.Item off) {
+        var equipment = new java.util.EnumMap<net.minecraft.world.entity.EquipmentSlot, net.minecraft.world.item.Item>(
+                net.minecraft.world.entity.EquipmentSlot.class);
+        equipment.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, main);
+        if (off != null) {
+            equipment.put(net.minecraft.world.entity.EquipmentSlot.OFFHAND, off);
+        }
+        var persona = new com.devscafe.citymustgrow.common.actor.Persona(ResourceId.parse(id), "x", 0, equipment, 1f, 30, 2,
+                true, Optional.empty());
+        var actor = helper.spawn(ActorType.get(), relative);
+        actor.applyPersona(persona);
+        return actor;
+    }
+
+    private static Actor clericOf(GameTestHelper helper, Village village, BlockPos relative) {
+        var persona = new com.devscafe.citymustgrow.common.actor.Persona(ResourceId.parse("citymustgrow:cleric"),
+                "citymustgrow.persona.cleric", 0xE8E2D0, java.util.Map.of(), 1f, 24, 0, false, Optional.empty());
+        var cleric = helper.spawn(ActorType.get(), relative);
+        cleric.applyPersona(persona);
+        cleric.serve(village.id(), village.name(), persona);
+        return cleric;
+    }
+
     private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
         helper.assertTrue(executeAt(helper, helper.absolutePos(relative),
                 "citymustgrow debug actor " + GuardRecruitment.GUARD_PERSONA) == 1, "debug actor should spawn a guard");

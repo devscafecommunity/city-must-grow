@@ -50,6 +50,14 @@ class PersonaFilesTest {
     }
 
     @Test
+    void reads_the_insignia() {
+        var spec = parse("""
+                {"name": "citymustgrow.persona.archer", "insignia": "#2E7D32"}""");
+
+        assertThat(spec.insignia().map(color -> color & 0xFFFFFF)).contains(0x2E7D32);
+    }
+
+    @Test
     void reads_every_field() {
         var spec = parse("""
                 {"name": "citymustgrow.persona.guard", "clothes_color": "#3C5A8C",
@@ -86,7 +94,7 @@ class PersonaFilesTest {
     }
 
     @Test
-    void ships_a_guard_builder_settler_merchant_caravaneer_and_spotter_and_only_the_guard_fights() throws URISyntaxException {
+    void ships_the_guard_archetypes_and_the_civil_personas_and_only_guards_fight() throws URISyntaxException {
         var anyFile = PersonaFilesTest.class.getResource("/data/citymustgrow/citymustgrow/persona/guard.json");
         var root = Path.of(anyFile.toURI()).getParent().getParent().getParent().getParent().getParent();
         var pack = new PathPackResources(new PackLocationInfo("citymustgrow", Component.literal("test"),
@@ -97,9 +105,15 @@ class PersonaFilesTest {
             assertThat(personas).containsOnlyKeys(ResourceId.parse("citymustgrow:guard"),
                     ResourceId.parse("citymustgrow:builder"), ResourceId.parse("citymustgrow:settler"),
                     ResourceId.parse("citymustgrow:merchant"), ResourceId.parse("citymustgrow:caravaneer"),
-                    ResourceId.parse("citymustgrow:spotter"));
+                    ResourceId.parse("citymustgrow:spotter"), ResourceId.parse("citymustgrow:cleric"),
+                    ResourceId.parse("citymustgrow:archer"), ResourceId.parse("citymustgrow:heavy_guard"));
             assertThat(personas.values()).filteredOn(Persona::combatant).extracting(Persona::id)
-                    .containsExactly(ResourceId.parse("citymustgrow:guard"));
+                    .containsExactly(ResourceId.parse("citymustgrow:archer"), ResourceId.parse("citymustgrow:guard"),
+                            ResourceId.parse("citymustgrow:heavy_guard"));
+            assertThat(personas.get(ResourceId.parse("citymustgrow:archer")).equipment())
+                    .containsEntry(EquipmentSlot.MAINHAND, Items.BOW);
+            assertThat(personas.get(ResourceId.parse("citymustgrow:archer")).insignia().map(color -> color & 0xFFFFFF))
+                    .contains(0x2E7D32);
             assertThat(personas.get(ResourceId.parse("citymustgrow:guard")).equipment())
                     .containsEntry(EquipmentSlot.MAINHAND, Items.IRON_SWORD);
         }

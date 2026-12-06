@@ -90,6 +90,10 @@ public final class LevelDefense {
     /** The watch period in which each village's spotter last looked for dark spots: once per stop. */
     private final Map<VillageId, Long> lookedForDark = new HashMap<>();
     private final LevelLighting lighting;
+    private final ClericWard ward;
+    /** Since when each garrisoned village has been without its cleric. */
+    private final Map<VillageId, Long> clericMissed = new HashMap<>();
+    private final Map<VillageId, Integer> kitTaken = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
     /** This step's loans: lent guard → village it helps. */
     private Map<UUID, VillageId> loans = Map.of();
@@ -109,6 +113,7 @@ public final class LevelDefense {
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
         this.scan = new DefenseScan(level, rosters, content);
         this.lighting = new LevelLighting(level);
+        this.ward = new ClericWard(level);
     }
 
     /** Scheduler job. */
@@ -221,6 +226,10 @@ public final class LevelDefense {
         reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
                 orders.guards(), orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size()));
         lookOut(watch, now);
+        if (ward.step(watch, content.get().defense().healing(),
+                defense.alarmed(now) || watch.raid() || watch.bellRinging(), now)) {
+            villages.save(watch.village());
+        }
         recruit(watch, now);
     }
 
@@ -266,6 +275,7 @@ public final class LevelDefense {
             return;
         }
         keepSpotter(watch, now);
+        keepCleric(watch, now);
         var recruitment = content.get().recruitment();
         var lastHire = rosters.lastHire(village.id());
         long sinceLastHire = lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
@@ -273,7 +283,7 @@ public final class LevelDefense {
         if (paid.isEmpty()) {
             return;
         }
-        personas.get(recruitment.persona())
+        guardPersona(recruitment, watch.guards().size())
                 .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
                 .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
                 .ifPresentOrElse(guard -> rosters.hire(village.id(), guard.getUUID(), now),
@@ -291,7 +301,7 @@ public final class LevelDefense {
         var recruitment = content.get().recruitment();
         int missing = Math.max(0, Math.min(recruitment.maxGuards(), GuardTactics.ROUND_GUARDS) - watch.guards().size());
         for (int i = 0; i < missing; i++) {
-            personas.get(recruitment.persona())
+            guardPersona(recruitment, watch.guards().size() + i)
                     .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
                     .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
                     .ifPresent(guard -> rosters.hire(village.id(), guard.getUUID(), now));
@@ -299,6 +309,7 @@ public final class LevelDefense {
         if (watch.spotter().isEmpty()) {
             sendSpotter(watch);
         }
+        sendCleric(watch);
         rosters.markGarrisoned(village.id(), now);
         CityMustGrow.LOG.info("{} gets its garrison: {} guards and a spotter", village.name(), missing);
     }
@@ -317,15 +328,70 @@ public final class LevelDefense {
         }
     }
 
+    /** A lost cleric is replaced, free, a day after it was missed (R3.21): till then the village heals nobody. */
+    private void keepCleric(VillageWatch watch, long now) {
+        var village = watch.village().id();
+        if (ward.clericOf(watch.village()).isPresent()) {
+            clericMissed.remove(village);
+            return;
+        }
+        long missed = clericMissed.computeIfAbsent(village, id -> now);
+        if (now - missed >= content.get().recruitment().cooldownTicks()) {
+            sendCleric(watch);
+            clericMissed.remove(village);
+        }
+    }
+
+    private void sendCleric(VillageWatch watch) {
+        personas.get(ClericWard.CLERIC).flatMap(persona -> hireActor(watch, persona));
+    }
+
+    /** What the cleric did last in the village, and the coverage of its care. */
+    public Optional<String> care(VillageId village) {
+        return ward.care(village).map(care -> "cleric %s; %s; %d hurt, %d villagers".formatted(
+                care.clericPresent() ? "present" : "missing", care.doing(), care.wounded(), care.population()));
+    }
+
     private void sendSpotter(VillageWatch watch) {
         personas.get(SPOTTER).flatMap(persona -> hireActor(watch, persona))
                 .ifPresent(spotter -> rosters.setSpotter(watch.village().id(), Optional.of(spotter.getUUID())));
+    }
+
+    /** The archetype of the next guard (R3.26); the plain guard persona if that archetype is not loaded. */
+    private Optional<Persona> guardPersona(GuardRecruitment recruitment, int guards) {
+        return personas.get(recruitment.personaFor(guards)).or(() -> personas.get(recruitment.persona()));
+    }
+
+    /**
+     * A combatant's kit comes from the village's stock where it has it (R3.27): each piece of the
+     * persona's equipment the stock holds is taken from it; a piece it lacks is part of what the hire
+     * paid for. Never dropped (drop chance 0), so a fallen guard is no source of free gear.
+     */
+    private void kitFromStock(Persona persona, Village village) {
+        if (!persona.combatant()) {
+            return;
+        }
+        persona.equipment().forEach((slot, item) -> {
+            var id = com.devscafe.citymustgrow.common.trade.Goods.id(item);
+            if (village.stockpile().tryWithdraw(id, 1)) {
+                kitTaken.merge(village.id(), 1, Integer::sum);
+            }
+        });
+        if (kitTaken.containsKey(village.id())) {
+            villages.save(village);
+        }
+    }
+
+    /** Pieces of kit each village's guards took from its stock since the server started (debug, tests). */
+    public int kitTaken(VillageId village) {
+        return kitTaken.getOrDefault(village, 0);
     }
 
     /** A new actor of the persona near the center, named after the village it serves. */
     private Optional<PathfinderMob> hireActor(VillageWatch watch, Persona persona) {
         return spawnNear(ActorType.get(), watch).map(actor -> {
             actor.applyPersona(persona);
+            kitFromStock(persona, watch.village());
             actor.serve(watch.village().id(), watch.village().name(), persona);
             // Off duty it strolls about the village, not off into the world.
             actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);

@@ -1,0 +1,13 @@
+{
+  "name": "citymustgrow.persona.archer",
+  "clothes_color": "#3C6E4A",
+  "equipment": {
+    "mainhand": "minecraft:bow",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate"
+  },
+  "insignia": "#2E7D32",
+  "max_health": 26,
+  "attack_damage": 1,
+  "combatant": true
+}
