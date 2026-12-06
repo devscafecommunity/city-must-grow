@@ -18,4 +18,11 @@ public interface ConstructionWorld {
 
     /** Applies one placement at {@code at}, turned by {@code rotation} quarter turns. */
     Result place(Position at, Blueprint blueprint, Placement placement, int rotation);
+
+    /**
+     * How many builder turns placing it takes (R2.7: a hard block takes longer than soil); at least 1.
+     */
+    default int effort(Blueprint blueprint, Placement placement) {
+        return 1;
+    }
 }

@@ -73,8 +73,13 @@ public record BuildingType(ResourceId id, int priority, Condition when, Map<Land
         return priority + Math.max(0, urgency.evaluate(metrics));
     }
 
+    /** Its templates for the landscape: its own, else its kin's ({@link Landscape#kin()}), else the fallback. */
     public List<ResourceId> templatesFor(Landscape landscape) {
         var own = byLandscape.getOrDefault(landscape, List.of());
-        return own.isEmpty() ? fallback : own;
+        if (!own.isEmpty()) {
+            return own;
+        }
+        var kin = byLandscape.getOrDefault(landscape.kin(), List.of());
+        return kin.isEmpty() ? fallback : kin;
     }
 }

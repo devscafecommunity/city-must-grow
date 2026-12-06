@@ -121,7 +121,7 @@ public final class ContentCodecs {
                     .fieldOf("costs").forGetter(MaterialCostSpec::costs)
     ).apply(instance, MaterialCostSpec::new));
 
-    private static final Codec<Landscape> LANDSCAPE = Codec.STRING.comapFlatMap(raw -> {
+    public static final Codec<Landscape> LANDSCAPE = Codec.STRING.comapFlatMap(raw -> {
         try {
             return DataResult.success(Landscape.valueOf(raw.toUpperCase(Locale.ROOT)));
         } catch (IllegalArgumentException e) {

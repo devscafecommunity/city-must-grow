@@ -19,8 +19,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /**
  * The ground of a {@link ServerLevel} as {@link Terrain}. The top of a column is the highest
  * motion-blocking block ignoring leaves (grass and flowers do not count, tree trunks and buildings
- * do). Natural ground is buildable; water is water; everything else (lava, logs, planks, roads,
- * village paths, player builds) and unloaded columns are blocked. So is ground inside a vanilla
+ * do). Natural ground is buildable; water is water; lava is lava (no lot near it, R2.3); a village
+ * path or road is a way (lots beside it are preferred, R2.4); everything else (logs, planks, player
+ * builds) and unloaded columns are blocked. So is ground inside a vanilla
  * structure that is not a village, and ground a claim check protects.
  */
 public final class LevelTerrain implements Terrain {
@@ -28,6 +29,9 @@ public final class LevelTerrain implements Terrain {
     private static final List<TagKey<Block>> NATURAL_GROUND = List.of(
             BlockTags.DIRT, BlockTags.SAND, BlockTags.BASE_STONE_OVERWORLD, BlockTags.TERRACOTTA,
             BlockTags.SNOW, BlockTags.ICE);
+
+    /** What village streets are made of: vanilla's paths and the footpaths this mod lays. */
+    private static final List<Block> WAYS = List.of(Blocks.DIRT_PATH);
 
     private final ServerLevel level;
 
@@ -66,6 +70,12 @@ public final class LevelTerrain implements Terrain {
     private static Surface surfaceOf(BlockState state) {
         if (state.getFluidState().is(FluidTags.WATER)) {
             return Surface.WATER;
+        }
+        if (state.getFluidState().is(FluidTags.LAVA)) {
+            return Surface.LAVA;
+        }
+        if (WAYS.stream().anyMatch(state::is)) {
+            return Surface.WAY;
         }
         boolean natural = state.is(Blocks.GRAVEL) || NATURAL_GROUND.stream().anyMatch(state::is);
         return natural && state.getFluidState().isEmpty() ? Surface.BUILDABLE : Surface.BLOCKED;

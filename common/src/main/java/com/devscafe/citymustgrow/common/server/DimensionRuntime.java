@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.building.BuildingInspection;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
@@ -13,6 +14,7 @@ import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelRepairs;
 import com.devscafe.citymustgrow.common.building.WorksSavedData;
+import com.devscafe.citymustgrow.core.building.Look;
 import com.devscafe.citymustgrow.common.colony.CartographerTraining;
 import com.devscafe.citymustgrow.common.colony.LevelCartographers;
 import com.devscafe.citymustgrow.common.craft.LevelCrafting;
@@ -145,6 +147,7 @@ public final class DimensionRuntime {
         var blueprints = new TemplateBlueprints(level.getServer());
         var footpaths = new LevelFootpaths(level);
         var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
+        var repairsLater = new java.util.concurrent.atomic.AtomicReference<LevelRepairs>();
         Consumer<Village> finishBuilding = village -> {
             if (village.construction().filter(Construction::repair).isPresent()) {
                 // A repair (R3.12): the building was there all along; only the work is done.
@@ -163,6 +166,24 @@ public final class DimensionRuntime {
                         TownHall.moveBellInto(level, village, hall);
                         TownHall.furnish(level, hall);
                     });
+            // R2.8: the builder looks the building over; missing blocks go to the repairs.
+            var report = village.construction().flatMap(construction -> blueprints.find(construction.blueprint())
+                    .map(found -> BuildingInspection.inspect(level, found, construction.lot(), construction.rotation(),
+                            village.site().center())));
+            report.ifPresent(found -> {
+                if (!found.sound()) {
+                    CityMustGrow.LOG.warn("{} finished a {} with problems: {}", village.name(),
+                            building.map(Object::toString).orElse("building"), found.problems());
+                }
+                if (found.missingBlocks()) {
+                    java.util.Optional.ofNullable(repairsLater.get()).ifPresent(repairs -> repairs.lookNow(village.id()));
+                }
+            });
+            // R2.13: the town hall flies the village's banner by its door.
+            village.construction().map(Construction::lot)
+                    .filter(lot -> lot.building().equals(TownHall.ID))
+                    .ifPresent(hall -> report.flatMap(BuildingInspection.Report::door).ifPresent(door ->
+                            BuildingInspection.hangBanner(level, door, hall, Look.colourOf(village))));
             constructions(villages, content).finish(village);
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
@@ -208,7 +229,13 @@ public final class DimensionRuntime {
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
                         (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)),
                 new LevelFastGrowth(level, villages, growth, content::content, personas),
-                new LevelRepairs(level, villages, blueprints, () -> constructions(villages, content), defense::underAttack));
+                remember(repairsLater, new LevelRepairs(level, villages, blueprints, () -> constructions(villages, content),
+                        defense::underAttack)));
+    }
+
+    private static <T> T remember(java.util.concurrent.atomic.AtomicReference<T> holder, T value) {
+        holder.set(value);
+        return value;
     }
 
     /** Built on demand so reloaded material costs take effect at once. */

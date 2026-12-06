@@ -108,6 +108,8 @@ public final class ServerRuntime {
                     gated.apply(Switches.System.CONSTRUCTION, dimension.fastGrowth()::step)));
             scheduler.add(Every.ticks(LevelRepairs.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.CONSTRUCTION, dimension.repairs()::step)));
+            scheduler.add(Every.ticks(LevelRepairs.WEATHER_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, () -> dimension.repairs().weather())));
             var grudges = grievances.apply(level);
             scheduler.add(Every.ticks(LevelGrievances.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.TRADE, grudges::step)));

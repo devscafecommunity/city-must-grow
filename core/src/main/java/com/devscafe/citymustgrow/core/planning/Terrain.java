@@ -7,7 +7,11 @@ public interface Terrain {
         /** Natural ground (soil, sand, stone, snow): may be built on. */
         BUILDABLE,
         WATER,
-        /** Lava, something built, a tree, unloaded: never built on. */
+        /** Never built on, and no lot is planned within {@link LotPlanner#LAVA_REACH} of it (R2.3). */
+        LAVA,
+        /** A village path or road: walked on, never built on; lots beside one are preferred (R2.4). */
+        WAY,
+        /** Something built, a tree, unloaded: never built on. */
         BLOCKED
     }
 

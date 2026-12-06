@@ -40,7 +40,13 @@ final class DefaultVocabularies {
                     List.of("Alta", "Negra", "Grande", "do Trovão", "das Águias"))),
             entry(Landscape.COAST, vocabulary(
                     List.of("Porto", "Cais", "Baía", "Enseada", "Farol"),
-                    List.of("Névoa", "Azul", "Real", "do Mar", "das Gaivotas"))));
+                    List.of("Névoa", "Azul", "Real", "do Mar", "das Gaivotas"))),
+            entry(Landscape.BADLANDS, vocabulary(
+                    List.of("Barranco", "Arriba", "Ocre", "Canhão", "Mesa"),
+                    List.of("Vermelho", "Ardente", "do Ouro", "dos Abutres", "do Poente"))),
+            entry(Landscape.CHERRY, vocabulary(
+                    List.of("Cerejal", "Pomar", "Flor", "Encosta"),
+                    List.of("Rosa", "da Primavera", "das Pétalas", "Alegre", "das Abelhas"))));
 
     private DefaultVocabularies() {
     }
