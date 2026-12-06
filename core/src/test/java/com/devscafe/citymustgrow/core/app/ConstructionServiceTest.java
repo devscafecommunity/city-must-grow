@@ -116,7 +116,7 @@ class ConstructionServiceTest {
 
         Terrain onlyThePlot = (x, z) -> x >= 10 && x < 15 && z >= 10 && z < 15
                 ? new Terrain.Column(63, Terrain.Surface.BUILDABLE)
-                : new Terrain.Column(62, Terrain.Surface.WATER);
+                : new Terrain.Column(63, Terrain.Surface.BLOCKED); // built over, but walkable
 
         assertThat(service.start(village, hall, SHED, onlyThePlot)).isEqualTo(Outcome.STARTED);
 

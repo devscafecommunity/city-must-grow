@@ -165,7 +165,7 @@ public final class ContentLoader {
                 .map(entry -> new BuildingType(entry.getKey(), entry.getValue().priority(), entry.getValue().when(),
                         entry.getValue().templates(), entry.getValue().fallback(), entry.getValue().shelter(),
                         entry.getValue().urgency().orElse(new Expression.Number(0)), entry.getValue().blocking(),
-                        entry.getValue().requiresCartographerLevel()))
+                        entry.getValue().requiresCartographerLevel(), entry.getValue().placement()))
                 .toList();
     }
 

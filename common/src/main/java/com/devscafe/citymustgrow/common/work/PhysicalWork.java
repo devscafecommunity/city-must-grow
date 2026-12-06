@@ -114,8 +114,6 @@ public final class PhysicalWork {
     /** Since when each unemployed villager has had nothing to do. */
     private final Map<UUID, Long> idleSince = new HashMap<>();
     private int speed = 1;
-    /** Debug fast growth: cartographers and librarians are always at work on the village's growth. */
-    private java.util.function.BooleanSupplier fastGrowth = () -> false;
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                         Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas) {
@@ -141,21 +139,9 @@ public final class PhysicalWork {
                 (village, villager) -> errandFor(village, new VillagerBody(villager), villager.blockPosition())));
     }
 
-    /**
-     * Under debug fast growth ({@code LevelFastGrowth}) the village's cartographers and librarians
-     * never rest: day and night they raise its works or lend the builder a hand.
-     */
-    public PhysicalWork fastGrowing(java.util.function.BooleanSupplier on) {
-        this.fastGrowth = on;
-        return this;
-    }
-
-    /**
-     * Whether the cartographers have something to build now: daylight (any hour under fast
-     * growth), and a work the village can pay for.
-     */
+    /** Whether the cartographers have something to build now: daylight, and a work the village can pay for. */
     private boolean canBuildWorks(Village village) {
-        return (fastGrowth.getAsBoolean() || Walls.isWorkingHours(level.getDayTime())) && cartography.hasWork(village);
+        return Walls.isWorkingHours(level.getDayTime()) && cartography.hasWork(village);
     }
 
     /** A walk to the next bridge deck or wall column, laying it there. */
@@ -169,29 +155,16 @@ public final class PhysicalWork {
 
     /**
      * The village's own cartographers (the vanilla profession) go out to build its works in
-     * daylight, besides their trade at the table. Under debug fast growth all of them go, at any
-     * hour, and the librarians too: each raises the works if there are any to raise, else helps
-     * the builder (cartographers favour the works, librarians the building).
+     * daylight, besides their trade at the table.
      */
     private void sendCartographers(Village village, Map<UUID, Assignment> staffed) {
-        if (!fastGrowth.getAsBoolean()) {
-            if (canBuildWorks(village)) {
-                send(village, staffed, around(village, VillagerProfession.CARTOGRAPHER).stream().limit(MOST_CARTOGRAPHERS),
-                        CARTOGRAPHER);
-            }
+        if (!canBuildWorks(village)) {
             return;
         }
-        boolean works = canBuildWorks(village);
-        boolean building = village.construction().isPresent();
-        Optional<ResourceId> cartographers = works ? Optional.of(CARTOGRAPHER) : building ? Optional.of(EXTRA_BUILDER) : Optional.empty();
-        Optional<ResourceId> librarians = building ? Optional.of(EXTRA_BUILDER) : works ? Optional.of(CARTOGRAPHER) : Optional.empty();
-        cartographers.ifPresent(job -> send(village, staffed, around(village, VillagerProfession.CARTOGRAPHER).stream(), job));
-        librarians.ifPresent(job -> send(village, staffed, around(village, VillagerProfession.LIBRARIAN).stream(), job));
-    }
-
-    private void send(Village village, Map<UUID, Assignment> staffed, Stream<Villager> villagers, ResourceId job) {
-        villagers.filter(villager -> !staffed.containsKey(villager.getUUID()))
-                .forEach(villager -> keepOrStart(village, villager, job)
+        around(village, VillagerProfession.CARTOGRAPHER).stream()
+                .filter(villager -> !staffed.containsKey(villager.getUUID()))
+                .limit(MOST_CARTOGRAPHERS)
+                .forEach(villager -> keepOrStart(village, villager, CARTOGRAPHER)
                         .ifPresent(assignment -> staffed.put(villager.getUUID(), assignment)));
     }
 
@@ -375,7 +348,8 @@ public final class PhysicalWork {
      * (builder, farmers, and woodcutters and miners as its workforce plans), then, among those idle
      * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the tier's
      * quota, then a builder's helper, then (with the town hall, and no cartographer of its own) a
-     * cartographer for the bridges and the wall. Returns who does what in this village.
+     * cartographer for the bridges and the wall. Returns who does what in this village. Only in
+     * working hours: at night vanilla villagers rest (RP.9); the bookkeeping of who is idle goes on.
      */
     private Map<UUID, ResourceId> staff(Village village, Map<UUID, Assignment> staffed, Set<UUID> seen) {
         var candidates = unemployedAround(village).stream()
@@ -407,6 +381,9 @@ public final class PhysicalWork {
         jobs.putAll(WorkerAssignment.assign(extra, current, veterans));
 
         var assigned = new HashMap<UUID, ResourceId>();
+        if (!Walls.isWorkingHours(level.getDayTime())) {
+            return assigned; // RP.9: vanilla villagers never work at night; only our actors do
+        }
         jobs.forEach((id, job) -> keepOrStart(village, candidates.get(id), job).ifPresent(assignment -> {
             staffed.put(id, assignment);
             assigned.put(id, job);

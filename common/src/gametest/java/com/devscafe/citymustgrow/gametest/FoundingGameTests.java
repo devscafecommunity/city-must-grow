@@ -76,6 +76,15 @@ final class FoundingGameTests {
         helper.assertTrue(village.site().center().equals(SettlementScanner.position(bell.orElseThrow())),
                 "the village should center on its bell in the hall");
         helper.assertTrue(hall.distanceSquaredTo(village.site().center()) == 0, "the new center lies in the hall");
+        // RP.7: the hall gets the workstations of the librarian, the cartographer and the cleric, once.
+        int placed = TownHall.furnish(helper.getLevel(), hall);
+        int again = TownHall.furnish(helper.getLevel(), hall);
+        var inHall = BlockPos.betweenClosedStream(helper.absolutePos(new BlockPos(32, 0, 32)),
+                helper.absolutePos(new BlockPos(38, 4, 38))).map(pos -> helper.getLevel().getBlockState(pos)).toList();
+        helper.assertTrue(placed == 3 && again == 0, "three workstations once, got " + placed + " then " + again);
+        helper.assertTrue(inHall.stream().anyMatch(state -> state.is(Blocks.LECTERN))
+                && inHall.stream().anyMatch(state -> state.is(Blocks.CARTOGRAPHY_TABLE))
+                && inHall.stream().anyMatch(state -> state.is(Blocks.BREWING_STAND)), "lectern, table and stand in the hall");
         clear(helper, village, 47);
         helper.succeed();
     }

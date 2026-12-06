@@ -103,6 +103,17 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   chunk carregado). Serve para muros elaborados, torres, expansões da praça. O mod não o usa em
   nenhum edifício que traz. O servidor pode desligar a regra (modo legado) com
   `"cartography": {"required": false}` no config.
+- `placement` (`center`, `water` ou `edge`; defeito `center`): onde o cartógrafo prefere pôr o
+  edifício. `center` usa o primeiro anel livre junto à praça. `water` procura até mais 3 anéis
+  (12 blocos) um lugar com água a 4 blocos e, se não houver, fica com o mais perto. `edge` começa
+  no anel logo a seguir ao lote mais afastado. A quinta do mod usa `water` e a torre de vigia `edge`.
+- Quem decide (RP.5): fora a câmara, nenhuma obra começa sem um **bibliotecário** (decide se é
+  precisa e se a vila a pode pagar; o que falta vai para o mercado) e um **cartógrafo** (escolhe e
+  verifica o lugar), villagers vanilla de qualquer nível a 64 blocos do centro. A câmara vem com
+  atril, mesa de cartografia e suporte de poções para a vila os ganhar. Os dois saem com
+  `"cartography": {"required": false}`. Em qualquer caso, um lote só é aceite se se puder entrar e
+  sair a pé (RP.2): metade da borda à volta, e 2 blocos do lado virado para a praça, ficam secos e
+  a 1 bloco da base. Lote no fundo de um buraco ou em cima de um pilar fica de fora.
 - O mod traz `citymustgrow:house` e `citymustgrow:farm` com casas/quintas vanilla pequenas.
 - Tipos que leem métricas desconhecidas são ignorados com aviso no log, como as regras.
 

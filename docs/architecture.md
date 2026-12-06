@@ -200,9 +200,8 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
   fundação, o custo do clérigo, os preços e o equipamento dos guardas, tudo a pelo menos 64, e a
   conta inteira da obra que não podia pagar (uma tag paga-se com o primeiro item dela). Sem obra,
   decide logo, sem esperar pelo conselho do dia (dez segundos de pausa se nada arrancar). Os
-  cartógrafos e bibliotecários vanilla trabalham sempre, a qualquer hora: os cartógrafos erguem
-  muralha e pontes se houver, senão ajudam a obra; os bibliotecários ajudam a obra, senão as
-  muralhas. Corre em ticks de jogo, por isso o `ultratick` acelera-o com o resto do mundo.
+  villagers vanilla mantêm o horário (RP.9): só o construtor, que é nosso, trabalha de noite.
+  Corre em ticks de jogo, por isso o `ultratick` acelera-o com o resto do mundo.
 
 ## Camadas de execução
 

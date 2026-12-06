@@ -21,6 +21,26 @@ Itens já feitos em parte (R4.9, R2.35 e outros) voltam aqui só pelo que falta.
 | 11 | Economia e operação da vila | R1.2, R1.4, R1.6, R1.13, R1.16 | P2 |
 | 12 | Fundações e operação | R0.5, R0.6, R0.7, R0.10, R0.12, R0.14, R0.15, R0.16, R0.17 | P2/P3 |
 
+## Lote P — playtest com fastgrowth (2026-12-06), antes do lote 4
+
+O que o playtest mostrou e a causa no código. Cada ponto vira um item `RP.n`.
+
+| Item | Queixa | Causa | Correção proposta |
+|------|--------|-------|-------------------|
+| RP.1 | Os arqueiros ficam sempre dentro da câmara | O ponto de reunião, a casa, o descanso e a trela dos guardas são o meio do lote da câmara (`DefenseScan.rally` → `TownHall.middle`); o sino também se muda para dentro (`moveBellInto`) | **Decidido:** os construtores erguem torres e postos de arqueiro, e cada arqueiro fica no seu posto. A reunião passa para a praça, à porta da câmara. A câmara serve só de abrigo à noite e no alarme |
+| RP.2 | Uma obra num buraco de onde ninguém sai | O `LotPlanner` só mede a planura dentro do lote; não compara com o chão à volta nem confirma acesso; os caminhos só se traçam no fim e uma falha é ignorada | Recusar lotes cuja base fique mais de 1 bloco abaixo ou acima da borda à volta, ou cuja frente não tenha caminho (`Footpaths.plan`) até à rede da vila. Rampa ou degraus na frente quando a diferença é de 1–2 blocos |
+| RP.3 | A muralha construída não se pode mudar para a vila crescer | A expansão é automática (redesenho de minuto a minuto, `takeDownLeftovers`), sem intervenção do jogador | Expansão planeada: a vila decide mover um troço quando já tem lotes ou casas encostados à muralha. O jogador pode marcar uma expansão (comando ou item) e a vila desmonta e volta a erguer esse troço com reembolso |
+| RP.4 | O limite não cobre a vila toda | O contorno usa POIs a 48 blocos do sino (que está dentro da câmara) e os lotes do mod; as casas geradas pelo mundo não são lotes | Ler as peças da estrutura da aldeia gerada (`structure pieces`) e juntá-las ao contorno, com um raio à volta do centro geométrico da vila e não do sino |
+| RP.5 | Os construtores constroem ao acaso e em sítios maus | A decisão é a mais urgente da lista; o lugar é o primeiro anel plano a partir do centro, igual para todos os tipos. Ninguém decide de facto | **Decidido:** só decidem o bibliotecário e o cartógrafo; os construtores apenas executam. O **bibliotecário** (o "presidente da câmara") decide se a obra é precisa e se há recursos; se faltarem, põe no mercado os itens mais pedidos. O **cartógrafo** (o "engenheiro") decide se o lugar é bom: livre, não bloqueado, não num buraco, com acesso, e se é preciso alargar a muralha para a obra caber |
+| RP.6 | Muralhas só de madeira, em sítios errados e cheias de buracos | O estilo é escolhido pelo tier e nunca se melhora; colunas sobre caminhos, árvores ou telhados ficam por fazer e são buracos permanentes; só há portões nos 2 eixos que passam pelo sino; não há verificação de continuidade nos degraus | Melhorar o troço por fases (paliçada → pedra → tijolo) quando a vila sobe de tier e tem material. Portões onde os caminhos cruzam o anel. Colunas bloqueadas por árvores são limpas, e as que ficam sobre telhados são desviadas. Verificar que o anel fica fechado, também na diagonal e nos degraus |
+| RP.7 | A câmara precisa dos ofícios que decidem | Os ofícios que decidem precisam de posto de trabalho | A câmara vem com atril, mesa de cartografia e suporte de poções (vanilla), para a vila ter bibliotecário, cartógrafo e clérigo |
+| RP.8 | A muralha é feita "à burra" e atravessa casas (a linha vermelha passa por cima de uma casa; devia contorná-la pela verde) | Quem constrói a muralha é o cartógrafo vanilla (ou um desempregado), com a IA vanilla. O anel é desenhado sobre uma grelha e as colunas sobre telhados ou caminhos ficam por fazer | **Decidido:** a muralha passa a ser obra do **construtor** (o nosso ator, com IA toda nossa), como uma obra qualquer. O cartógrafo só a planeia. O traçado contorna os edifícios a uma distância fixa (nunca passa por cima nem encosta) e fecha-se em linha contínua |
+| RP.9 | Villagers vanilla a trabalhar de noite | O fastgrowth e as obras mandavam cartógrafos, bibliotecários e desempregados trabalhar a qualquer hora | **Decidido:** só os nossos atores (construtor, guardas, clérigo) trabalham de noite. Nenhum villager vanilla trabalha fora das horas de trabalho, nem no fastgrowth. Os cartógrafos e bibliotecários vanilla deixam de construir: decidem |
+
+Estado: RP.2, RP.7 e RP.9 feitos. RP.5 em parte: quem decide e onde (bibliotecário e cartógrafo, `placement`) está feito; falta a muralha alargar para caber a obra, que vai com o RP.8.
+
+Ordem: RP.2 → RP.7 → RP.5 + RP.9 (com o RP.2 lá dentro, como critério do cartógrafo) → RP.4 → RP.8 + RP.6 → RP.3 → RP.1. Tudo antes do lote 4, em vários PRs.
+
 ## Regras de trabalho
 
 - Cada lote termina com build completo (`./gradlew build`, ambos os loaders) e PR com o que ficou por fazer.

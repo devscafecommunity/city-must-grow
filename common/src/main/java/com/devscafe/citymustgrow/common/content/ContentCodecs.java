@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.content;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
+import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.defense.Healing;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
@@ -58,11 +59,17 @@ public final class ContentCodecs {
      */
     public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
                                List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
-                               int requiresCartographerLevel) {
+                               int requiresCartographerLevel, Placement placement) {
 
         public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
                             List<ResourceId> fallback, boolean shelter) {
-            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0);
+            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0, Placement.CENTER);
+        }
+
+        public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
+                            List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
+                            int requiresCartographerLevel) {
+            this(priority, when, templates, fallback, shelter, urgency, blocking, requiresCartographerLevel, Placement.CENTER);
         }
     }
 
@@ -128,6 +135,15 @@ public final class ContentCodecs {
     private static final Codec<Expression> EXPRESSION = Codec.STRING.flatXmap(ContentCodecs::parseExpression,
             expression -> DataResult.error(() -> "expressions are read-only"));
 
+    /** {@code "center"}, {@code "water"} or {@code "edge"} (RP.5). */
+    private static final Codec<Placement> PLACEMENT = Codec.STRING.comapFlatMap(raw -> {
+        try {
+            return DataResult.success(Placement.valueOf(raw.toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException e) {
+            return DataResult.error(() -> "unknown placement " + raw + " (center, water or edge)");
+        }
+    }, placement -> placement.name().toLowerCase(Locale.ROOT));
+
     public static final Codec<BuildingSpec> BUILDING = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("priority", 0).forGetter(BuildingSpec::priority),
             CONDITION.fieldOf("when").forGetter(BuildingSpec::when),
@@ -138,7 +154,8 @@ public final class ContentCodecs {
             EXPRESSION.optionalFieldOf("urgency").forGetter(BuildingSpec::urgency),
             Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking),
             Codec.intRange(0, 5).optionalFieldOf("requires_cartographer_level", 0)
-                    .forGetter(BuildingSpec::requiresCartographerLevel)
+                    .forGetter(BuildingSpec::requiresCartographerLevel),
+            PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement)
     ).apply(instance, BuildingSpec::new));
 
     /**
