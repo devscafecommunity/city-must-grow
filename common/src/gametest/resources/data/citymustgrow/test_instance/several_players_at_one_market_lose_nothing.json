@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:several_players_at_one_market_lose_nothing",
+  "environment": "citymustgrow:market_slow",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 100
+}

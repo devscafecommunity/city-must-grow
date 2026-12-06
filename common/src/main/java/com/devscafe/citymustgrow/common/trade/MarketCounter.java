@@ -113,7 +113,10 @@ final class MarketCounter {
                         .map(selling -> new Good(good.item().toString(), buying.stock(), held,
                                 Math.round(buying.unitPrice() * 1000), selling.lot(), selling.sellValue(), buying.buyLot(),
                                 buying.buyCost(), mood(village, good, buying), featured.contains(good.item()),
-                                service.wanted(village, good.item()), interest, care.standingPercent())));
+                                service.wanted(village, good.item()), interest, care.standingPercent(),
+                                Math.round(good.basePrice() * 1000),
+                                good.curve(village.population(), service.demand(village, good.item())).target(),
+                                good.curve(village.population()).target())));
     }
 
     /** Building needs first, then food, then rare goods, then the rest. */

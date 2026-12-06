@@ -292,4 +292,58 @@ class MarketServiceTest {
 
         assertThat(paid).isLessThanOrEqualTo(cost);
     }
+
+    @Test
+    void goods_taken_from_the_chest_by_a_trader_with_emeralds_are_bought_not_stolen() {
+        village.stockpile().deposit(IRON, 400 - 64); // 64 already out of the chest
+
+        var taken = service.taken(village, ALEX, Map.of(IRON, 64L), 1_000);
+
+        long price = market.purchaseCost(new PriceCurve(0.25, 400), 400, 64, 0);
+        assertThat(taken).isEqualTo(new MarketService.Taken(Map.of(IRON, 64L), price, 0));
+        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(price);
+        assertThat(ledger.history(village.id())).extracting(TradeRecord::side).containsExactly(TradeRecord.Side.BOUGHT);
+        assertThat(ledger.standing(village.id(), ALEX).untrusted(0)).isFalse();
+    }
+
+    @Test
+    void what_the_emeralds_do_not_cover_is_theft() {
+        village.stockpile().deposit(IRON, 400 - 64);
+        long half = market.purchaseCost(new PriceCurve(0.25, 400), 400, 32, 0);
+
+        var taken = service.taken(village, ALEX, Map.of(IRON, 64L), half);
+
+        assertThat(taken.paidFor()).containsEntry(IRON, 32L);
+        assertThat(taken.paid()).isEqualTo(half);
+        assertThat(taken.stolenWorth()).isPositive();
+        assertThat(ledger.history(village.id())).extracting(TradeRecord::side)
+                .containsExactly(TradeRecord.Side.BOUGHT, TradeRecord.Side.STOLE);
+        assertThat(ledger.standing(village.id(), ALEX).untrusted(0)).isTrue();
+    }
+
+    @Test
+    void with_no_emeralds_everything_taken_is_theft() {
+        village.stockpile().deposit(EMERALD, 50);
+
+        var taken = service.taken(village, ALEX, Map.of(BREAD, 10L), 0);
+
+        assertThat(taken.paid()).isZero();
+        assertThat(taken.stolenWorth()).isPositive();
+        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(50);
+    }
+
+    @Test
+    void hurting_and_killing_its_villagers_costs_standing_and_is_remembered() {
+        var villager = ResourceId.parse("villager");
+
+        service.harm(village, ALEX, villager, false);
+        service.harm(village, ALEX, ResourceId.parse("iron_golem"), true);
+
+        assertThat(ledger.standing(village.id(), ALEX).points())
+                .isEqualTo(-(MarketService.HURT_PENALTY + MarketService.KILL_PENALTY));
+        assertThat(ledger.history(village.id())).containsExactly(
+                new TradeRecord(0, ALEX, TradeRecord.Side.HARMED, villager, 1, MarketService.HURT_PENALTY),
+                new TradeRecord(0, ALEX, TradeRecord.Side.HARMED, ResourceId.parse("iron_golem"), 0, MarketService.KILL_PENALTY));
+        assertThat(service.sell(village, ALEX, IRON, 1).status()).isEqualTo(Status.UNTRUSTED);
+    }
 }

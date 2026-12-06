@@ -149,7 +149,8 @@ public final class CityMustGrow {
         var problems = new java.util.ArrayList<String>();
         config.reload(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT), problems::add);
         problems.forEach(problem -> LOG.error("{}", problem));
-        runtime = ServerRuntime.start(server, settings, content, config::config, personas, markets::takes);
+        runtime = ServerRuntime.start(server, settings, content, config::config, personas, markets::takes,
+                markets::grievances);
         LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 

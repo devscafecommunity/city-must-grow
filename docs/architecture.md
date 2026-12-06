@@ -354,19 +354,55 @@ e `debug alarm`.
   assentar, os pontos antigos aproximam-se de zero (bom nome: 0,5% ao dia, mínimo 1; mau nome,
   perdão: 2% ao dia, mínimo 1; nunca cruzam o zero), e o que se ganhou no dia anterior entra sem
   desgaste. Limite de ±100 000 pontos; o bónus de preço tem o seu teto próprio (`MarketTerms`).
-  O roubo penaliza (`THEFT_PENALTY`) e o perdão devolve a confiança ao fim de dias sem roubar.
+  O roubo penaliza (`THEFT_PENALTY`), e ferir ou matar a gente da vila também (`HARMED`). O perdão
+  devolve a confiança ao fim de dias sem novas faltas.
 - **Caso de uso** `MarketService` (`core.app`): o mercado é o `Stockpile`; as esmeraldas da vila
   são a tesouraria. Antes de cada troca assenta o baú do armazém (`StorehouseKeeper.settle`: o que
   se tirou conta já) e depois volta a assentá-lo (nunca mostra o que já se vendeu); com o baú
   aberto ou descarregado não há troca. Só mexe no stock; o adaptador move os itens do jogador nas
   quantidades exatas do `Deal`.
-- **UI** (`common.trade`): `MarketMenu` é um `ChestMenu` 9x6 vanilla aberto pelo servidor, sem
-  nada no cliente. Escolhido em vez de um baú físico porque o contentor de display não existe no
-  mundo (sem funis, quebras nem drops) e porque `clicked` nunca corre a lógica vanilla de slots:
-  nenhum tipo de clique move uma pilha e o cursor fica sempre vazio; o vanilla reenvia ao cliente
-  o que ele previu mal. Cliques em bens são ordens (tabela `Click → Order`): esquerdo vende uma
-  pilha, shift-esquerdo vende tudo, direito compra uma pilha, shift-direito compra 10 pilhas
-  (limitado ao espaço livre). Só pilhas simples (sem componentes) contam, como no armazém.
+- **UI**: o servidor (`MarketCounter`, `common.trade`) é a fonte de verdade. Envia o mercado como
+  está (`MarketOffer`: bens, stock, preços, porquê) e recebe ordens (`MarketOrder`: bem, lado e
+  número de pilhas). O jogador só muda nas quantidades do `Deal`; nada fica num slot que o cliente
+  possa tirar. O ecrã do cliente (`MarketScreen`, R4.11) tem:
+  - separadores: tudo, pedidos, comida, blocos, equipamento, outros;
+  - pesquisa pelo nome traduzido ou pelo id;
+  - ordenação: a da vila, nome, preço ou stock;
+  - páginas de 7, com a roda do rato a mudar de página;
+  - widgets e sprites de botão vanilla, e chaves de tradução.
+
+  O filtro é puro (`MarketBrowser`, com testes). Passar o rato sobre um bem explica o preço (R4.8):
+  - o preço base e o de hoje;
+  - o stock e a meta;
+  - quanto as obras e a comida juntam à meta (o prémio de procura);
+  - o efeito no preço.
+- **Mercador dedicado (R4.12, decisão):** é o ator `citymustgrow:merchant` na banca do edifício
+  `citymustgrow:market`, e não uma profissão vanilla nova. É o mesmo padrão dos nossos outros
+  ofícios (construtor, guardas, clérigo). Os postos de trabalho vanilla (bloco da profissão) servem
+  de banca, com os bens da profissão em destaque. As trocas vanilla mantêm-se: o uso normal abre-as.
+  Os preços do mercado não leem nem mexem nas ofertas vanilla, e vice-versa.
+- **Tesouraria (R4.7, `core.sim.Treasury`, um sistema do dia):**
+  - quotas de 0,1 esmeralda por aldeão e por dia;
+  - manutenção de 0,05 por lote, nunca mais do que há (não há dívida);
+  - acima de um teto (64 + 16 por aldeão), gasta 10% do excesso por dia.
+
+  As frações acumulam-se ao longo dos dias sem sorteio, por isso o resto da simulação não muda.
+  Teste de longo prazo (`TreasuryTest`):
+  - com compras grandes todos os dias, a tesouraria estabiliza perto do teto;
+  - com vendas que a esvaziam, nunca fica a zero mais de um dia;
+  - 1000 dias de simulação completa mantêm a vila solvente.
+- **Armazém (R4.10):** quem tira bens do baú com esmeraldas no inventário paga-os ao preço de
+  compra, até onde as esmeraldas chegam (`MarketService.taken`). Só o resto conta como roubo.
+- **Ataques (R4.9):** `LevelGrievances` lê o que o vanilla já guarda: quem feriu por último um
+  aldeão ou golem da vila, e quando, e quem fica com o crédito da morte.
+  - Cada golpe de um jogador custa `HURT_PENALTY` (10) e uma morte custa `KILL_PENALTY` (100).
+  - Fica no histórico como `HARMED`.
+  - Funciona igual nos dois loaders, sem eventos.
+- **Carga (R4.13):**
+  - `MarketLoadTest`: 40 comerciantes em 5 vilas e 50 000 ordens de todos os tipos, sem criar nem
+    perder nada e sem stock negativo.
+  - GameTest com 5 jogadores no mesmo mercado.
+  - O mercado não usa locks (corre na thread do servidor), por isso não há deadlocks.
 - **Entrada**: agachar + usar um villager adulto a ≤ 64 blocos do centro de uma vila
   (Fabric `UseEntityCallback`, NeoForge `PlayerInteractEvent.EntityInteract`, ambos para
   `CityMustGrow.onEntityUse`; sem mixins); o uso normal mantém o comércio vanilla. Debug:
