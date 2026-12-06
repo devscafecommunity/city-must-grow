@@ -3,8 +3,19 @@
   "pools": [
     {
       "rolls": 1,
-      "entries": [{"type": "minecraft:item", "name": "citymustgrow:contract"}],
-      "conditions": [{"condition": "minecraft:survives_explosion"}]
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:contract",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "source": "block_entity",
+              "include": ["minecraft:custom_data"]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -85,14 +85,19 @@ public record MarketOffer(boolean open, String village, String stall, Anchor anc
      * (0 when the village has none to spare) would cost, why it costs that, whether it is a good of
      * the stall the market was opened at, how many units the village asks for (its works, its
      * food: 0 if none), how much it cares for the good and the reputation selling it earns, in
-     * percent of the usual (100 = usual, 300 = three times).
+     * percent of the usual (100 = usual, 300 = three times), and what the price comes from (R4.8):
+     * the good's base price (thousandths), the stock the village aims at today ({@code target}) and
+     * the one it aims at without its works and food days ({@code usualTarget}): the difference is
+     * what its needs add, and why it pays more.
      */
     public record Good(String item, long stock, long held, long milliPrice, long lot, long sellValue, long buyLot,
-                       long buyCost, Mood mood, boolean featured, long wanted, Interest interest, int standingPercent) {
+                       long buyCost, Mood mood, boolean featured, long wanted, Interest interest, int standingPercent,
+                       long milliBase, long target, long usualTarget) {
 
         public Good(String item, long stock, long held, long milliPrice, long lot, long sellValue, long buyLot,
                     long buyCost, Mood mood, boolean featured, long wanted) {
-            this(item, stock, held, milliPrice, lot, sellValue, buyLot, buyCost, mood, featured, wanted, Interest.NONE, 100);
+            this(item, stock, held, milliPrice, lot, sellValue, buyLot, buyCost, mood, featured, wanted, Interest.NONE, 100,
+                    milliPrice, 0, 0);
         }
 
         static final StreamCodec<FriendlyByteBuf, Good> CODEC = StreamCodec.of(
@@ -110,11 +115,15 @@ public record MarketOffer(boolean open, String village, String stall, Anchor anc
                     buffer.writeVarLong(good.wanted());
                     buffer.writeVarInt(good.interest().ordinal());
                     buffer.writeVarInt(good.standingPercent());
+                    buffer.writeVarLong(good.milliBase());
+                    buffer.writeVarLong(good.target());
+                    buffer.writeVarLong(good.usualTarget());
                 },
                 buffer -> new Good(Wire.readString(buffer), buffer.readVarLong(), buffer.readVarLong(),
                         buffer.readVarLong(), buffer.readVarLong(), buffer.readVarLong(), buffer.readVarLong(),
                         buffer.readVarLong(), Mood.of(buffer.readVarInt()), buffer.readBoolean(), buffer.readVarLong(),
-                        Interest.of(buffer.readVarInt()), buffer.readVarInt()));
+                        Interest.of(buffer.readVarInt()), buffer.readVarInt(), buffer.readVarLong(), buffer.readVarLong(),
+                        buffer.readVarLong()));
     }
 
     /**

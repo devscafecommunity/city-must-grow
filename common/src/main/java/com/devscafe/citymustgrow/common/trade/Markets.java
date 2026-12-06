@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -38,6 +39,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -236,17 +238,36 @@ public final class Markets {
     }
 
     /**
-     * What happens to players who took goods from a warehouse chest without paying: theft, on the
-     * village's books ({@link MarketService#theft}), and they are told so.
+     * What happens to players who took goods from a warehouse chest (R4.10): a player carrying
+     * emeralds pays for them as if bought over the counter, as far as the emeralds go
+     * ({@link MarketService#taken}); what is left unpaid is theft, on the village's books. They are
+     * told either way.
      */
     public StorehouseTakes takes(ServerLevel level) {
         return (village, takers, goods) -> takers.forEach(taker -> {
-            long worth = service(level).theft(village, new TraderId(taker), goods);
-            if (worth > 0 && level.getPlayerByUUID(taker) instanceof ServerPlayer player) {
-                player.displayClientMessage(Component.literal(village.name() + " saw you take goods worth " + worth
-                        + " emeralds from its warehouse without paying: it will not buy from you for now"), true);
+            var player = level.getPlayerByUUID(taker) instanceof ServerPlayer online ? online : null;
+            var purse = player == null ? null : new PlayerPurse(player);
+            long budget = purse == null ? 0 : purse.count(Items.EMERALD);
+            var taken = service(level).taken(village, new TraderId(taker), goods, budget);
+            if (purse != null && taken.paid() > 0) {
+                purse.take(Items.EMERALD, taken.paid());
+            }
+            if (player == null) {
+                return;
+            }
+            if (taken.stolenWorth() > 0) {
+                player.displayClientMessage(Component.translatable("citymustgrow.market.stolen", village.name(),
+                        taken.stolenWorth()).withStyle(ChatFormatting.RED), true);
+            } else if (taken.paid() > 0) {
+                player.displayClientMessage(Component.translatable("citymustgrow.market.paid_for_taken", taken.paid(),
+                        village.name()).withStyle(ChatFormatting.GREEN), true);
             }
         });
+    }
+
+    /** Players who hurt a village's villagers or golems lose standing with it (R4.9). */
+    public LevelGrievances grievances(ServerLevel level) {
+        return new LevelGrievances(level, level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE), () -> service(level));
     }
 
     /** The operators' trade file of this world (R4.4). */

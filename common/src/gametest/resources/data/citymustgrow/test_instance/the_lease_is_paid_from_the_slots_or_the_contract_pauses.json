@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_lease_is_paid_from_the_slots_or_the_contract_pauses",
+  "environment": "citymustgrow:contracts",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 300
+}

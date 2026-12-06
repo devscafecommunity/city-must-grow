@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.command.ActorDebug;
+import com.devscafe.citymustgrow.common.command.ContractDebug;
 import com.devscafe.citymustgrow.common.command.DebugCommand;
 import com.devscafe.citymustgrow.common.command.MarketDebug;
 import com.devscafe.citymustgrow.common.command.RequestDebug;
@@ -149,7 +150,8 @@ public final class CityMustGrow {
         var problems = new java.util.ArrayList<String>();
         config.reload(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT), problems::add);
         problems.forEach(problem -> LOG.error("{}", problem));
-        runtime = ServerRuntime.start(server, settings, content, config::config, personas, markets::takes);
+        runtime = ServerRuntime.start(server, settings, content, config::config, personas, markets::takes,
+                markets::grievances);
         LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 
@@ -176,8 +178,10 @@ public final class CityMustGrow {
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         DebugCommand.register(dispatcher, this::runtime, content::content);
         com.devscafe.citymustgrow.common.command.ConfigCommands.register(dispatcher, config, this::runtime);
+        com.devscafe.citymustgrow.common.command.WallCommands.register(dispatcher, this::runtime);
         MarketDebug.register(dispatcher, markets);
         RequestDebug.register(dispatcher, requests);
+        ContractDebug.register(dispatcher);
         ActorDebug.register(dispatcher, personas);
     }
 

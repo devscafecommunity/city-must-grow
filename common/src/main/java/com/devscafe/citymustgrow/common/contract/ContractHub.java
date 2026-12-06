@@ -64,9 +64,17 @@ public final class ContractHub {
         limits = Objects.requireNonNull(replacement, "limits");
     }
 
-    /** Spends one trade of the contract's, its owner's and its village's day; if any is used up, none is spent. */
+    /** Spends one trade at the base pace (a level 1 contract). */
     public boolean spend(UUID contract, UUID owner, VillageId village, long day) {
-        if (!perContract.tryUse(contract, day, pacing.dailyTrades())) {
+        return spend(contract, owner, village, day, pacing.dailyTrades());
+    }
+
+    /**
+     * Spends one trade of the contract's ({@code contractCap} a day, by its level), its owner's and its
+     * village's day; if any is used up, none is spent.
+     */
+    public boolean spend(UUID contract, UUID owner, VillageId village, long day, int contractCap) {
+        if (!perContract.tryUse(contract, day, contractCap)) {
             return false;
         }
         if (!perOwner.tryUse(owner, day, OWNER_DAILY_TRADES)) {
@@ -79,6 +87,16 @@ public final class ContractHub {
             return false;
         }
         return true;
+    }
+
+    /** Trades the contract made on {@code day}. */
+    public int used(UUID contract, long day) {
+        return perContract.used(contract, day);
+    }
+
+    /** Whether the contract's owner or village has no trade left on {@code day}. */
+    public boolean sharedCapsUsed(UUID owner, VillageId village, long day) {
+        return perOwner.used(owner, day) >= OWNER_DAILY_TRADES || perVillage.used(village, day) >= VILLAGE_DAILY_TRADES;
     }
 
     /** The trade reserved by {@link #spend} did not happen. */

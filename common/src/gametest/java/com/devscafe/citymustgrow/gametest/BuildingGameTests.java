@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
+import com.devscafe.citymustgrow.common.building.LevelRepairs;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.content.ContentLoader;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
@@ -97,6 +98,144 @@ final class BuildingGameTests {
             villages(helper).remove(village.id());
             builder.discard();
         });
+    }
+
+    /**
+     * R3.12: blocks an attack took from a house the village built are seen against its template,
+     * only they are paid for, and the builder puts them back; the house counts as built meanwhile.
+     */
+    static void aVillageRepairsWhatAnAttackTookFromAHouse(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var house = blueprints.find(HOUSE).orElseThrow();
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        var village = foundVillage(helper);
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 80);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 80);
+        village.stockpile().deposit(ResourceId.parse("coal"), 8);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        var outcome = service.start(village, house.blueprint(), new LevelTerrain(level));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "the house should start, got " + outcome);
+        var site = village.construction().orElseThrow();
+        var world = new LevelConstruction(level, blueprints);
+        buildAtOnce(village, house.blueprint(), world);
+        service.finish(village);
+        var repairs = new LevelRepairs(level, villages(helper), blueprints, () -> service, id -> false);
+        repairs.works().finished(village.id(), site.lot(), house.blueprint().id(), site.rotation());
+        helper.assertTrue(repairs.inspect(village).isEmpty(), "a whole house is not damaged");
+
+        // A creeper took three blocks of its walls.
+        var blown = house.blueprint().placements().stream()
+                .filter(placement -> placement.kind() == Placement.Kind.SOLID)
+                .filter(placement -> house.blueprint().items().containsKey(placement.state()))
+                .filter(placement -> house.palette().get(placement.state()).is(net.minecraft.tags.BlockTags.PLANKS)
+                        || house.palette().get(placement.state()).is(Blocks.COBBLESTONE))
+                .limit(3)
+                .map(placement -> Orientation.place(site.lot(), house.blueprint(), site.rotation(), placement))
+                .map(at -> new BlockPos(at.x(), at.y(), at.z()))
+                .toList();
+        helper.assertTrue(blown.size() == 3, "the house should have planks or cobblestone to lose");
+        var before = blown.stream().map(level::getBlockState).toList();
+        blown.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+        // What stood on them (a door, a torch) may fall with them, as in a real blast.
+        var damage = repairs.inspect(village);
+        var missing = damage.stream().flatMap(found -> found.missing().stream())
+                .map(placement -> Orientation.place(site.lot(), house.blueprint(), site.rotation(), placement))
+                .map(at -> new BlockPos(at.x(), at.y(), at.z()))
+                .toList();
+        helper.assertTrue(damage.size() == 1 && missing.containsAll(blown),
+                "the three blocks should be missing, got " + missing.size() + ": " + missing.stream().limit(6).toList());
+
+        long stockBefore = village.stockpile().snapshot().values().stream().mapToLong(Long::longValue).sum();
+        helper.assertTrue(repairs.repairWorst(village).equals(Optional.of(ConstructionService.Outcome.STARTED)),
+                "the repair should start");
+        long paid = stockBefore - village.stockpile().snapshot().values().stream().mapToLong(Long::longValue).sum();
+        long whole = materials.costOf(house.blueprint().bill()).values().stream().mapToLong(Long::longValue).sum();
+        helper.assertTrue(paid > 0 && paid < whole / 4, "only the missing blocks should be paid for, paid " + paid);
+        helper.assertTrue(village.construction().orElseThrow().repair() && village.underway().isEmpty()
+                && village.plan().lots().contains(site.lot()), "the house stays built while it is repaired");
+
+        buildAtOnce(village, house.blueprint(), world);
+        service.finish(village);
+        for (int i = 0; i < blown.size(); i++) {
+            helper.assertTrue(level.getBlockState(blown.get(i)).equals(before.get(i)),
+                    "the builder should put back " + before.get(i) + " at " + blown.get(i).toShortString());
+        }
+        helper.assertTrue(repairs.inspect(village).isEmpty(), "nothing should be missing after the repair");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /** R1.9: a wild tree standing on the lot is cleared whole by the builder, not built round. */
+    static void aBuilderClearsAWildTreeFromItsLot(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var house = blueprints.find(HOUSE).orElseThrow();
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        var village = foundVillage(helper);
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 80);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 80);
+        village.stockpile().deposit(ResourceId.parse("coal"), 8);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        helper.assertTrue(service.start(village, house.blueprint(), new LevelTerrain(level)) == ConstructionService.Outcome.STARTED,
+                "the house should start");
+        var site = village.construction().orElseThrow();
+        var inside = house.blueprint().placements().stream()
+                .filter(placement -> placement.kind() == Placement.Kind.AIR)
+                .map(placement -> Orientation.place(site.lot(), house.blueprint(), site.rotation(), placement))
+                .map(at -> new BlockPos(at.x(), at.y(), at.z()))
+                .min(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()).thenComparing(java.util.Comparator.<BlockPos>naturalOrder()))
+                .orElseThrow();
+        var trunk = java.util.stream.IntStream.range(0, 12).mapToObj(inside::above).toList();
+        trunk.forEach(log -> level.setBlock(log, Blocks.OAK_LOG.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+        var leaves = Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false)
+                .setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1);
+        var top = trunk.getLast();
+        List.of(top.above(), top.north(), top.south(), top.east(), top.west())
+                .forEach(pos -> level.setBlock(pos, leaves, net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+
+        buildAtOnce(village, house.blueprint(), new LevelConstruction(level, blueprints));
+
+        var left = trunk.stream().filter(log -> level.getBlockState(log).is(Blocks.OAK_LOG)).toList();
+        helper.assertTrue(!level.getBlockState(inside).is(Blocks.OAK_LOG) && !level.getBlockState(top).is(Blocks.OAK_LOG),
+                "the tree in the house and above it should be gone, logs left at " + left);
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /** Runs the village's work to its end with a builder standing on the lot. */
+    private static void buildAtOnce(Village village, com.devscafe.citymustgrow.core.building.Blueprint blueprint,
+                                    LevelConstruction world) {
+        var construction = village.construction().orElseThrow();
+        var body = new com.devscafe.citymustgrow.core.work.WorkerBody() {
+            @Override
+            public com.devscafe.citymustgrow.core.village.Position position() {
+                return construction.lot().origin();
+            }
+
+            @Override
+            public void walkTo(com.devscafe.citymustgrow.core.village.Position target) {
+            }
+
+            @Override
+            public boolean isNear(com.devscafe.citymustgrow.core.village.Position target, double distance) {
+                return true;
+            }
+        };
+        var task = new com.devscafe.citymustgrow.core.building.BuilderTask(construction, blueprint, world, body, () -> { },
+                () -> { });
+        for (int i = 0; i < 50_000 && !task.finished(); i++) {
+            task.step();
+        }
     }
 
     /** Live properties villagers and redstone change on their own (doors opened, beds slept in). */

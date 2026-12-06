@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_broken_contract_is_suspended_and_its_item_recovers_it",
+  "environment": "citymustgrow:contracts",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

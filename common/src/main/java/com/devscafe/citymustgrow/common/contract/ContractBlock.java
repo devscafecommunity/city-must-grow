@@ -61,7 +61,15 @@ public final class ContractBlock extends BaseEntityBlock {
             contract.ownedBy(player.getUUID());
         }
         var hub = ContractHub.current();
-        if (hub.isEmpty() || contract.claim(server, hub.get())) {
+        if (hub.isEmpty()) {
+            return;
+        }
+        if (contract.claim(server, hub.get())) {
+            if (contract.lastClaim() == com.devscafe.citymustgrow.core.contract.ContractBook.Claim.RECOVERED
+                    && placer instanceof ServerPlayer player) {
+                player.displayClientMessage(Component.translatable("citymustgrow.contract.recovered",
+                        contract.level(server)), true);
+            }
             return;
         }
         level.removeBlock(pos, false);

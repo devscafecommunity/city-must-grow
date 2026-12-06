@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:taking_from_the_warehouse_with_emeralds_pays_for_the_goods",
+  "environment": "citymustgrow:market_slow",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 400
+}

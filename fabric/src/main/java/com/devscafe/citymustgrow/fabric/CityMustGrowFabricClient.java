@@ -2,11 +2,13 @@ package com.devscafe.citymustgrow.fabric;
 
 import com.devscafe.citymustgrow.client.CityMustGrowClient;
 import com.devscafe.citymustgrow.client.actor.ActorRenderer;
+import com.devscafe.citymustgrow.client.contract.ContractScreen;
 import com.devscafe.citymustgrow.client.village.VillageHud;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.protocol.ContractMenu;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.RequestState;
@@ -20,6 +22,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworkin
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 
 /** Fabric client bootstrap: forwards Fabric client networking events to the shared client root. */
@@ -43,6 +46,7 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> client.onDisconnect());
         // Public on Fabric through Fabric API's transitive access wideners.
         EntityRenderers.<Actor>register(ActorType.get(), ActorRenderer::new);
+        MenuScreens.register(ContractMenu.type(), ContractScreen::new);
         ClientPlayNetworking.registerGlobalReceiver(VillageStatus.TYPE,
                 (payload, context) -> client.onVillageStatus(payload));
         ClientPlayNetworking.registerGlobalReceiver(VillageBook.TYPE,
