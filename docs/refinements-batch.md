@@ -61,5 +61,5 @@ Ordem: RP.2 → RP.7 → RP.5 + RP.9 (com o RP.2 lá dentro, como critério do c
 
 ## Estado
 
-- [x] Lote P (playtest: RP.1–RP.9)  - [x] Lote 1 (R3.16 em parte: visão escalonada por fazer)  - [x] Lote 2 (R3.18/R3.19/R3.21 em parte)  - [x] Lote 3 (R3.26/R3.27/R3.29 em parte)  - [x] Lote 4 (R3.11 em parte)  - [ ] Lote 5  - [ ] Lote 6
+- [x] Lote P (playtest: RP.1–RP.9)  - [x] Lote 1 (R3.16 em parte: visão escalonada por fazer)  - [x] Lote 2 (R3.18/R3.19/R3.21 em parte)  - [x] Lote 3 (R3.26/R3.27/R3.29 em parte)  - [x] Lote 4 (R3.11 em parte)  - [x] Lote 5 (R2.22 simplificado: todas as vilas)  - [ ] Lote 6
 - [ ] Lote 7  - [ ] Lote 8  - [ ] Lote 9  - [ ] Lote 10  - [ ] Lote 11  - [ ] Lote 12

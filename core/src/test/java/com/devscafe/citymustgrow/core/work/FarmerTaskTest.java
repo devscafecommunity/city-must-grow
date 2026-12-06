@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Stockpile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** A {@link GatheringTask} over {@link CropHarvesting}: the farmer. */
@@ -72,5 +74,40 @@ class FarmerTaskTest {
 
         assertThat(world.harvested).isEmpty();
         assertThat(deliveries).isEmpty();
+    }
+
+    @Test
+    void sows_bare_farmland_with_seeds_from_the_stock_after_the_harvest() {
+        var stock = new Stockpile();
+        stock.deposit(ResourceId.parse("wheat_seeds"), 2);
+        var sowing = new GatheringTask(new CropHarvesting(world, Optional.of(Seeds.vanilla(stock))), world, HOME,
+                deliveries::add, SETTINGS);
+        world.ripenCrop(10, 0);
+        for (int z = 1; z < 4; z++) {
+            world.bareFarmland.add(new Position(10, 64, z));
+        }
+
+        for (int i = 0; i < 80; i++) {
+            sowing.step();
+        }
+
+        assertThat(world.harvested).hasSize(1);
+        assertThat(world.sown).hasSize(2).containsValue(ResourceId.parse("wheat_seeds"));
+        assertThat(world.bareFarmland).hasSize(1);
+        assertThat(stock.amount(ResourceId.parse("wheat_seeds"))).isZero();
+    }
+
+    @Test
+    void without_seeds_the_farmer_does_not_walk_to_bare_farmland() {
+        var sowing = new GatheringTask(new CropHarvesting(world, Optional.of(Seeds.vanilla(new Stockpile()))), world,
+                HOME, deliveries::add, SETTINGS);
+        world.bareFarmland.add(new Position(12, 64, 0));
+
+        for (int i = 0; i < 20; i++) {
+            sowing.step();
+        }
+
+        assertThat(world.position()).isEqualTo(HOME);
+        assertThat(world.sown).isEmpty();
     }
 }
