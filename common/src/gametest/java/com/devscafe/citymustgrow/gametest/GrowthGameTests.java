@@ -4,12 +4,15 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.content.ContentLoader;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
+import com.devscafe.citymustgrow.core.app.FastGrowth;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.village.Landscape;
@@ -100,6 +103,34 @@ final class GrowthGameTests {
             villages(helper).remove(village.id());
             builder.discard();
         });
+    }
+
+    /**
+     * Debug fast growth: a crowded village with an empty stock gets the bill of its building in its
+     * stock and starts building at once, with no council to wait for; what it paid is put back.
+     */
+    static void fastGrowthSuppliesAnEmptyVillageAndStartsABuilding(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundVillage(helper, Landscape.DESERT, "Rapido Teste");
+        village.growPopulation(CROWD);
+        var growth = growth(helper);
+        growth.countHomes(village);
+        var fast = new LevelFastGrowth(helper.getLevel(), villages(helper), growth, () -> shippedContent(helper),
+                new Personas());
+
+        fast.grow(village);
+        boolean building = village.construction().isPresent();
+        // The building was paid at once: the next step puts back what it used.
+        fast.grow(village);
+
+        var stock = village.stockpile();
+        boolean kit = FastGrowth.WORKS_KIT.stream().allMatch(item -> stock.amount(item) > 0);
+        villages(helper).remove(village.id());
+        helper.assertTrue(building, "a building should start at once, got " + growth.lastDecision(village.id()));
+        helper.assertTrue(kit, "the works kit should be in stock, got " + stock.snapshot());
+        helper.assertTrue(fast.started() == 1 && fast.supplied() > 0,
+                "started " + fast.started() + ", supplied " + fast.supplied());
+        helper.succeed();
     }
 
     static void aSettledVillageBuildsAStorehouseOnceFedAndHoused(GameTestHelper helper) {

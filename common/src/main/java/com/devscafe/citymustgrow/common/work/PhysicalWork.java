@@ -114,6 +114,8 @@ public final class PhysicalWork {
     /** Since when each unemployed villager has had nothing to do. */
     private final Map<UUID, Long> idleSince = new HashMap<>();
     private int speed = 1;
+    /** Debug fast growth: cartographers and librarians are always at work on the village's growth. */
+    private java.util.function.BooleanSupplier fastGrowth = () -> false;
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                         Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas) {
@@ -139,9 +141,21 @@ public final class PhysicalWork {
                 (village, villager) -> errandFor(village, new VillagerBody(villager), villager.blockPosition())));
     }
 
-    /** Whether the cartographers have something to build now: daylight, and a work the village can pay for. */
+    /**
+     * Under debug fast growth ({@code LevelFastGrowth}) the village's cartographers and librarians
+     * never rest: day and night they raise its works or lend the builder a hand.
+     */
+    public PhysicalWork fastGrowing(java.util.function.BooleanSupplier on) {
+        this.fastGrowth = on;
+        return this;
+    }
+
+    /**
+     * Whether the cartographers have something to build now: daylight (any hour under fast
+     * growth), and a work the village can pay for.
+     */
     private boolean canBuildWorks(Village village) {
-        return Walls.isWorkingHours(level.getDayTime()) && cartography.hasWork(village);
+        return (fastGrowth.getAsBoolean() || Walls.isWorkingHours(level.getDayTime())) && cartography.hasWork(village);
     }
 
     /** A walk to the next bridge deck or wall column, laying it there. */
@@ -155,24 +169,43 @@ public final class PhysicalWork {
 
     /**
      * The village's own cartographers (the vanilla profession) go out to build its works in
-     * daylight, besides their trade at the table.
+     * daylight, besides their trade at the table. Under debug fast growth all of them go, at any
+     * hour, and the librarians too: each raises the works if there are any to raise, else helps
+     * the builder (cartographers favour the works, librarians the building).
      */
     private void sendCartographers(Village village, Map<UUID, Assignment> staffed) {
-        if (!canBuildWorks(village)) {
+        if (!fastGrowth.getAsBoolean()) {
+            if (canBuildWorks(village)) {
+                send(village, staffed, around(village, VillagerProfession.CARTOGRAPHER).stream().limit(MOST_CARTOGRAPHERS),
+                        CARTOGRAPHER);
+            }
             return;
         }
-        cartographersAround(village).stream()
-                .filter(villager -> !staffed.containsKey(villager.getUUID()))
-                .limit(MOST_CARTOGRAPHERS)
-                .forEach(villager -> keepOrStart(village, villager, CARTOGRAPHER)
+        boolean works = canBuildWorks(village);
+        boolean building = village.construction().isPresent();
+        Optional<ResourceId> cartographers = works ? Optional.of(CARTOGRAPHER) : building ? Optional.of(EXTRA_BUILDER) : Optional.empty();
+        Optional<ResourceId> librarians = building ? Optional.of(EXTRA_BUILDER) : works ? Optional.of(CARTOGRAPHER) : Optional.empty();
+        cartographers.ifPresent(job -> send(village, staffed, around(village, VillagerProfession.CARTOGRAPHER).stream(), job));
+        librarians.ifPresent(job -> send(village, staffed, around(village, VillagerProfession.LIBRARIAN).stream(), job));
+    }
+
+    private void send(Village village, Map<UUID, Assignment> staffed, Stream<Villager> villagers, ResourceId job) {
+        villagers.filter(villager -> !staffed.containsKey(villager.getUUID()))
+                .forEach(villager -> keepOrStart(village, villager, job)
                         .ifPresent(assignment -> staffed.put(villager.getUUID(), assignment)));
     }
 
     private List<Villager> cartographersAround(Village village) {
+        return around(village, VillagerProfession.CARTOGRAPHER);
+    }
+
+    /** The village's adult villagers of a vanilla profession, not running from danger. */
+    private List<Villager> around(Village village,
+                                  net.minecraft.resources.ResourceKey<VillagerProfession> profession) {
         var center = village.site().center();
         var box = new AABB(new BlockPos(center.x(), center.y(), center.z())).inflate(VILLAGE_RADIUS);
         return level.getEntitiesOfClass(Villager.class, box, villager -> villager.isAlive() && !villager.isBaby()
-                        && villager.getVillagerData().profession().is(VillagerProfession.CARTOGRAPHER)
+                        && villager.getVillagerData().profession().is(profession)
                         && !offDuty.test(villager.getUUID())).stream()
                 .sorted(Comparator.comparing(Villager::getUUID))
                 .toList();

@@ -105,6 +105,10 @@ public final class DebugCommand {
                                                 DoubleArgumentType.getDouble(c, "rate")))))
                                 .then(literal("status").executes(ctx -> command.run(ctx, command::ultraStatus)))
                                 .then(literal("off").executes(ctx -> command.run(ctx, (c, server) -> command.ultraTick(c, server, 0)))))
+                        .then(literal("fastgrowth")
+                                .then(literal("on").executes(ctx -> command.run(ctx, (c, server) -> command.fastGrowth(c, server, true))))
+                                .then(literal("off").executes(ctx -> command.run(ctx, (c, server) -> command.fastGrowth(c, server, false))))
+                                .then(literal("status").executes(ctx -> command.run(ctx, command::fastGrowthStatus))))
                         .then(literal("found")
                                 .then(argument("name", StringArgumentType.greedyString())
                                         .executes(ctx -> command.inDimension(ctx, command::found))))));
@@ -230,6 +234,29 @@ public final class DebugCommand {
         return reply(context, ("asked %s ticks/s, running %.0f ticks/s (x%.1f), a tick takes %.2f ms "
                 + "(at most ~%.0f ticks/s on this machine), a day passes in %.0f s").formatted(asked, real,
                 real / NORMAL_TICK_RATE, mspt, 1000 / Math.max(0.01, mspt), 24_000 / Math.max(1, real)));
+    }
+
+    /**
+     * Debug fast growth: villages near a player get what they need in their chest as they need it,
+     * start their next building as soon as one is done, and their cartographers and librarians
+     * never rest. Runs on game ticks, so ultra tick speeds it up too. Not saved.
+     */
+    private int fastGrowth(CommandContext<CommandSourceStack> context, ServerRuntime runtime, boolean on) {
+        runtime.fastGrowth(on);
+        return reply(context, on ? "fast growth on: villages near players get what they need and never stop growing"
+                + " (ultratick speeds it up)" : "fast growth off");
+    }
+
+    private int fastGrowthStatus(CommandContext<CommandSourceStack> context, ServerRuntime runtime) {
+        if (!runtime.fastGrowth()) {
+            return fail(context, "fast growth is off");
+        }
+        var lines = runtime.dimensions().stream()
+                .map(dimension -> "%s: %d goods supplied, %d buildings started".formatted(
+                        dimension.level().dimension().identifier(), dimension.fastGrowth().supplied(),
+                        dimension.fastGrowth().started()))
+                .collect(Collectors.joining("\n"));
+        return reply(context, "fast growth on" + (runtime.ultraTick() ? " (with ultra tick)" : "") + "\n" + lines);
     }
 
     private int plan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {

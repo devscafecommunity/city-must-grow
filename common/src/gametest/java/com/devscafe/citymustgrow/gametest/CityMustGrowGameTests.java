@@ -62,6 +62,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_populous_village_builds_a_well_once_storehouse_is_secure",
                     GrowthGameTests::aPopulousVillageBuildsAWellOnceStorehouseIsSecure),
             new Entry("a_settled_village_builds_nothing", GrowthGameTests::aSettledVillageBuildsNothing),
+            new Entry("fast_growth_supplies_an_empty_village_and_starts_a_building",
+                    GrowthGameTests::fastGrowthSuppliesAnEmptyVillageAndStartsABuilding),
             new Entry("shipped_templates_are_buildable_at_a_fair_price",
                     GrowthGameTests::shippedTemplatesAreBuildableAtAFairPrice),
             new Entry("a_bell_sounds_the_alarm", DefenseGameTests::aBellSoundsTheAlarm),

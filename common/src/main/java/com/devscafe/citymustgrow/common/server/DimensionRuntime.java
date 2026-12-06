@@ -10,6 +10,7 @@ import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.care.LevelCare;
+import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.colony.LevelCartographers;
 import com.devscafe.citymustgrow.common.craft.LevelCrafting;
 import com.devscafe.citymustgrow.common.colony.LevelSiteGround;
@@ -89,6 +90,8 @@ public final class DimensionRuntime {
     private final ColonyService colony;
     private final ColonyMaterializer colonies;
     private final LevelCrafting crafting;
+    /** Debug fast growth, off unless turned on by command. */
+    private final LevelFastGrowth fastGrowth;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** Players showing build zones, and what they were last sent. */
@@ -98,7 +101,8 @@ public final class DimensionRuntime {
                              SimulationService simulation, SettlementDetector detector, PhysicalWork physicalWork,
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
                              LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants,
-                             ColonyService colony, ColonyMaterializer colonies, LevelCrafting crafting) {
+                             ColonyService colony, ColonyMaterializer colonies, LevelCrafting crafting,
+                             LevelFastGrowth fastGrowth) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -118,6 +122,8 @@ public final class DimensionRuntime {
         this.colony = colony;
         this.colonies = colonies;
         this.crafting = crafting;
+        this.fastGrowth = fastGrowth;
+        physicalWork.fastGrowing(fastGrowth::on);
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -180,7 +186,8 @@ public final class DimensionRuntime {
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
-                        (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)));
+                        (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)),
+                new LevelFastGrowth(level, villages, growth, content::content, personas));
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
@@ -203,6 +210,11 @@ public final class DimensionRuntime {
 
     public LevelGrowth growth() {
         return growth;
+    }
+
+    /** Debug fast growth in this dimension. */
+    public LevelFastGrowth fastGrowth() {
+        return fastGrowth;
     }
 
     public LevelCare care() {
