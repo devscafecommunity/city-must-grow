@@ -45,7 +45,11 @@ Estado:
   - Os portões ficam onde os caminhos cruzam o anel. Os 4 eixos só ficam abertos quando há menos de 2 caminhos a cruzar.
   - A paliçada é reconstruída em pedra e depois em tijolo quando a vila sobe de tier (o material antigo volta ao stock).
   - Uma coluna abaixo da vizinha numa encosta sobe até 2 blocos para nenhum mob saltar por cima.
-- Por fazer: RP.3 (o jogador marcar expansões) e RP.1 (torres de arqueiro).
+- **Parte 3:** RP.3 e RP.1 feitos.
+  - O jogador marca com `/citymustgrow wall expand` onde a muralha deve chegar. A muralha é redesenhada à volta da marca e o troço antigo é desmontado com reembolso. `wall clear` desfaz.
+  - Com 8 habitantes, os construtores erguem torres de arqueiro na borda (uma por cada 16 habitantes). Cada arqueiro fica de dia no posto livre mais perto.
+  - A reunião passa para a praça, à porta da câmara. A câmara fica como abrigo, à noite e no alarme.
+  - Por fazer: no alarme os arqueiros saem do posto como os outros guardas; a marca é por comando e ainda não há item para isso.
 
 Ordem: RP.2 → RP.7 → RP.5 + RP.9 (com o RP.2 lá dentro, como critério do cartógrafo) → RP.4 → RP.8 + RP.6 → RP.3 → RP.1. Tudo antes do lote 4, em vários PRs.
 
