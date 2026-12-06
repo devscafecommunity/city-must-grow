@@ -349,6 +349,12 @@ e `debug alarm`.
   do dia seguinte (todos os lotes de um dia veem o mesmo bónus). Porta `TradeLedger`, adaptador
   `MarketSavedData` (`data/citymustgrow_market.dat` por dimensão, formato 1) com reputação por
   jogador e vila e as últimas 16 trocas. O `VillagesSavedData` não mudou.
+  **Uma só fonte de verdade (R4.9):** a reputação de mercado é só o `Standing`; não lê nem escreve
+  o Gossip vanilla (que continua a servir apenas os preços das trocas vanilla). Cada dia, ao
+  assentar, os pontos antigos aproximam-se de zero (bom nome: 0,5% ao dia, mínimo 1; mau nome,
+  perdão: 2% ao dia, mínimo 1; nunca cruzam o zero), e o que se ganhou no dia anterior entra sem
+  desgaste. Limite de ±100 000 pontos; o bónus de preço tem o seu teto próprio (`MarketTerms`).
+  O roubo penaliza (`THEFT_PENALTY`) e o perdão devolve a confiança ao fim de dias sem roubar.
 - **Caso de uso** `MarketService` (`core.app`): o mercado é o `Stockpile`; as esmeraldas da vila
   são a tesouraria. Antes de cada troca assenta o baú do armazém (`StorehouseKeeper.settle`: o que
   se tirou conta já) e depois volta a assentá-lo (nunca mostra o que já se vendeu); com o baú
