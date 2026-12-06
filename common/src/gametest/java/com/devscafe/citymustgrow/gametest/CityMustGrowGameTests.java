@@ -66,6 +66,8 @@ public final class CityMustGrowGameTests {
                     GrowthGameTests::shippedTemplatesAreBuildableAtAFairPrice),
             new Entry("a_bell_sounds_the_alarm", DefenseGameTests::aBellSoundsTheAlarm),
             new Entry("alarm_command_gathers_the_village", DefenseGameTests::alarmCommandGathersTheVillage),
+            new Entry("the_cleric_heals_at_the_rally_point_under_alarm", DefenseGameTests::theClericHealsAtTheRallyPointUnderAlarm),
+            new Entry("a_cleric_without_ingredients_heals_nobody", DefenseGameTests::aClericWithoutIngredientsHealsNobody),
             new Entry("a_found_village_gets_its_garrison", DefenseGameTests::aFoundVillageGetsItsGarrison),
             new Entry("civilians_flee_a_creeper_without_guards_engaging_it",
                     DefenseGameTests::civiliansFleeACreeperWithoutGuardsEngagingIt),

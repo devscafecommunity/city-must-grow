@@ -214,3 +214,17 @@ O objeto opcional `limits` (R3.2, R3.4, R3.16) mantém a defesa barata e calma; 
 - `leash_radius`: os guardas não perseguem ameaças além deste raio do ponto de reunião e quem já saiu é chamado de volta.
 - `max_hostiles`: quantos hostis (os mais próximos do centro) reagem por passo.
 - `max_relay_hops`: quantas vezes um aviso é passado a partir de quem viu o hostil.
+
+## Clérigo (`healing` no ficheiro de defesa)
+
+O clérigo (persona `citymustgrow:cleric`, não combatente) cura villagers e guardas da vila com Cura Instantânea e corações (R3.17–R3.19). Mobs, jogadores e zombie villagers nunca são curados (R3.20).
+
+```json
+{ "healing": { "range": 4, "cooldown_ticks": 60, "safe_radius": 10, "below_percent": 90,
+               "cost": [ { "item": "glistering_melon_slice", "amount": 1 } ] } }
+```
+
+- Cura primeiro o mais ferido (guardas antes de villagers em empate) e nunca com uma ameaça a menos de `safe_radius` do ferido.
+- Sob alarme não sai do ponto de reunião: só cura quem estiver ao seu alcance aí.
+- Cada cura gasta `cost` do stock; sem material não cura e a vila regista a falta no seu diário (1 vez por dia).
+- Um clérigo perdido é substituído de graça ao fim de um dia (`hire_cooldown_ticks`); entretanto `debug care` mostra "no cleric: basic mode".

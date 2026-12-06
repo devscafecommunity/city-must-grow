@@ -90,6 +90,9 @@ public final class LevelDefense {
     /** The watch period in which each village's spotter last looked for dark spots: once per stop. */
     private final Map<VillageId, Long> lookedForDark = new HashMap<>();
     private final LevelLighting lighting;
+    private final ClericWard ward;
+    /** Since when each garrisoned village has been without its cleric. */
+    private final Map<VillageId, Long> clericMissed = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
     /** This step's loans: lent guard → village it helps. */
     private Map<UUID, VillageId> loans = Map.of();
@@ -109,6 +112,7 @@ public final class LevelDefense {
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
         this.scan = new DefenseScan(level, rosters, content);
         this.lighting = new LevelLighting(level);
+        this.ward = new ClericWard(level);
     }
 
     /** Scheduler job. */
@@ -221,6 +225,10 @@ public final class LevelDefense {
         reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
                 orders.guards(), orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size()));
         lookOut(watch, now);
+        if (ward.step(watch, content.get().defense().healing(),
+                defense.alarmed(now) || watch.raid() || watch.bellRinging(), now)) {
+            villages.save(watch.village());
+        }
         recruit(watch, now);
     }
 
@@ -266,6 +274,7 @@ public final class LevelDefense {
             return;
         }
         keepSpotter(watch, now);
+        keepCleric(watch, now);
         var recruitment = content.get().recruitment();
         var lastHire = rosters.lastHire(village.id());
         long sinceLastHire = lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
@@ -299,6 +308,7 @@ public final class LevelDefense {
         if (watch.spotter().isEmpty()) {
             sendSpotter(watch);
         }
+        sendCleric(watch);
         rosters.markGarrisoned(village.id(), now);
         CityMustGrow.LOG.info("{} gets its garrison: {} guards and a spotter", village.name(), missing);
     }
@@ -315,6 +325,30 @@ public final class LevelDefense {
             sendSpotter(watch);
             spotterMissed.remove(village);
         }
+    }
+
+    /** A lost cleric is replaced, free, a day after it was missed (R3.21): till then the village heals nobody. */
+    private void keepCleric(VillageWatch watch, long now) {
+        var village = watch.village().id();
+        if (ward.clericOf(watch.village()).isPresent()) {
+            clericMissed.remove(village);
+            return;
+        }
+        long missed = clericMissed.computeIfAbsent(village, id -> now);
+        if (now - missed >= content.get().recruitment().cooldownTicks()) {
+            sendCleric(watch);
+            clericMissed.remove(village);
+        }
+    }
+
+    private void sendCleric(VillageWatch watch) {
+        personas.get(ClericWard.CLERIC).flatMap(persona -> hireActor(watch, persona));
+    }
+
+    /** What the cleric did last in the village, and the coverage of its care. */
+    public Optional<String> care(VillageId village) {
+        return ward.care(village).map(care -> "cleric %s; %s; %d hurt, %d villagers".formatted(
+                care.clericPresent() ? "present" : "missing", care.doing(), care.wounded(), care.population()));
     }
 
     private void sendSpotter(VillageWatch watch) {

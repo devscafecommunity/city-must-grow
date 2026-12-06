@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.defense.Healing;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.network.Windfalls;
@@ -75,7 +76,12 @@ public final class ContentCodecs {
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
                               List<GuardRecruitment.Price> guardCost, int villagersPerGuard, int maxGuards,
                               long hireCooldownTicks, int watchtowerSightRadius, ResourceId guardPersona,
-                              int reinforceRadius, DefenseSettings.Limits limits) {
+                              int reinforceRadius, DefenseExtras extras) {
+    }
+
+    /** The defense file's optional objects: its {@code limits} and the cleric's {@code healing}. */
+    public record DefenseExtras(DefenseSettings.Limits limits, Healing healing) {
+        public static final DefenseExtras DEFAULT = new DefenseExtras(DefenseSettings.Limits.DEFAULT, Healing.defaults());
     }
 
     /** A rule action type: its {@code "type"} id, class and JSON codec. */
@@ -267,6 +273,26 @@ public final class ContentCodecs {
                     .forGetter(DefenseSettings.Limits::maxRelayHops)
     ).apply(instance, DefenseSettings.Limits::new));
 
+    private static final Codec<Healing.Cost> HEALING_COST = RecordCodecBuilder.create(instance -> instance.group(
+            VillageCodecs.RESOURCE_ID.fieldOf("item").forGetter(Healing.Cost::item),
+            ExtraCodecs.POSITIVE_LONG.fieldOf("amount").forGetter(Healing.Cost::amount)
+    ).apply(instance, Healing.Cost::new));
+
+    private static final Codec<Healing> HEALING = RecordCodecBuilder.<Healing>create(instance -> instance.group(
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("range", Healing.defaults().range()).forGetter(Healing::range),
+            ExtraCodecs.NON_NEGATIVE_LONG.optionalFieldOf("cooldown_ticks", Healing.defaults().cooldownTicks())
+                    .forGetter(Healing::cooldownTicks),
+            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("safe_radius", Healing.defaults().safeRadius())
+                    .forGetter(Healing::safeRadius),
+            Codec.intRange(1, 100).optionalFieldOf("below_percent", Healing.defaults().below()).forGetter(Healing::below),
+            HEALING_COST.listOf().optionalFieldOf("cost", Healing.defaults().cost()).forGetter(Healing::cost)
+    ).apply(instance, Healing::new));
+
+    private static final MapCodec<DefenseExtras> DEFENSE_EXTRAS = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            DEFENSE_LIMITS.optionalFieldOf("limits", DefenseSettings.Limits.DEFAULT).forGetter(DefenseExtras::limits),
+            HEALING.optionalFieldOf("healing", Healing.defaults()).forGetter(DefenseExtras::healing)
+    ).apply(instance, DefenseExtras::new));
+
     public static final Codec<DefenseSpec> DEFENSE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("sight_radius", 16).forGetter(DefenseSpec::sightRadius),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("relay_radius", 12).forGetter(DefenseSpec::relayRadius),
@@ -285,7 +311,7 @@ public final class ContentCodecs {
             VillageCodecs.RESOURCE_ID.optionalFieldOf("guard_persona", GuardRecruitment.GUARD_PERSONA)
                     .forGetter(DefenseSpec::guardPersona),
             ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("reinforce_radius", 160).forGetter(DefenseSpec::reinforceRadius),
-            DEFENSE_LIMITS.optionalFieldOf("limits", DefenseSettings.Limits.DEFAULT).forGetter(DefenseSpec::limits)
+            DEFENSE_EXTRAS.forGetter(DefenseSpec::extras)
     ).apply(instance, DefenseSpec::new));
 
     private static final MapCodec<AdjustJobWeight> ADJUST_JOB_WEIGHT = RecordCodecBuilder.mapCodec(instance -> instance.group(
