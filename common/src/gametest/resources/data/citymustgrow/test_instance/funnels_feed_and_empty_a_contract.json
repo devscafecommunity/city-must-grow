@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:funnels_feed_and_empty_a_contract",
-  "environment": "minecraft:default",
+  "environment": "citymustgrow:contracts",
   "structure": "citymustgrow:work_area",
   "max_ticks": 600
 }

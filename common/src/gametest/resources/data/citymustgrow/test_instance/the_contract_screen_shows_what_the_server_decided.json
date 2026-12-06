@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_contract_screen_shows_what_the_server_decided",
+  "environment": "citymustgrow:contracts",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_contract_buys_only_what_its_craftsmen_make_and_grows_under_them",
+  "environment": "citymustgrow:contracts",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}
