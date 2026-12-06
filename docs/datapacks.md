@@ -114,7 +114,11 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   `"cartography": {"required": false}`. Em qualquer caso, um lote só é aceite se se puder entrar e
   sair a pé (RP.2): metade da borda à volta, e 2 blocos do lado virado para a praça, ficam secos e
   a 1 bloco da base. Lote no fundo de um buraco ou em cima de um pilar fica de fora.
-- O mod traz `citymustgrow:house` e `citymustgrow:farm` com casas/quintas vanilla pequenas.
+- O mod traz `citymustgrow:house` e `citymustgrow:farm` com casas/quintas vanilla pequenas, e
+  `citymustgrow:archer_tower` (RP.1, `edge`, uma por cada 16 habitantes a partir de 8), com o
+  template próprio `citymustgrow:archer_tower`. É uma torre de pedra de 3×7 com escada virada para
+  a vila e uma plataforma com parapeito a 4 blocos do chão. Cada arqueiro contratado
+  (persona `citymustgrow:archer`) fica no posto da torre livre mais perto, em dias calmos.
 - Tipos que leem métricas desconhecidas são ignorados com aviso no log, como as regras.
 
 Custos: o mod traz também `citymustgrow:village_styles` (arenito, terracota, gelo e neve em

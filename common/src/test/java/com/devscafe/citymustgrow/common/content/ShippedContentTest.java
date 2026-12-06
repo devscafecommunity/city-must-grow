@@ -81,6 +81,7 @@ class ShippedContentTest {
     private static final ResourceId STOREHOUSE = ResourceId.parse("citymustgrow:storehouse");
     private static final ResourceId WELL = ResourceId.parse("citymustgrow:well");
     private static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
+    private static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
     private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
@@ -135,6 +136,25 @@ class ShippedContentTest {
         assertThat(VillageGrowth.needs(fedButBig, content.buildings(), diet)).extracting(BuildingType::id)
                 .containsExactly(FARM);
         assertThat(VillageGrowth.needs(fedWithFarms, content.buildings(), diet)).isEmpty();
+    }
+
+    @Test
+    void a_village_of_eight_raises_an_archer_tower_and_one_more_every_sixteen() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var diet = content.economy().diet();
+
+        var small = withTownHall(withFarms(village(7, 12, 1_000), 2));
+        var eight = withTownHall(withFarms(village(8, 12, 1_000), 2));
+        var guarded = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2));
+
+        assertThat(VillageGrowth.needs(small, content.buildings(), diet)).extracting(BuildingType::id)
+                .doesNotContain(ARCHER_TOWER);
+        assertThat(VillageGrowth.needs(eight, content.buildings(), diet)).extracting(BuildingType::id)
+                .contains(ARCHER_TOWER);
+        assertThat(VillageGrowth.needs(guarded, content.buildings(), diet)).extracting(BuildingType::id)
+                .doesNotContain(ARCHER_TOWER);
+        assertThat(content.buildings()).filteredOn(type -> type.id().equals(ARCHER_TOWER)).singleElement()
+                .extracting(BuildingType::placement).isEqualTo(com.devscafe.citymustgrow.core.village.Placement.EDGE);
     }
 
     @Test
@@ -232,6 +252,7 @@ class ShippedContentTest {
         village.plan().add(new Lot(WATCHTOWER, new Position(-300, 64, -300), 1, 1));
         village.plan().add(new Lot(MARKET, new Position(-400, 64, -400), 1, 1));
         village.plan().add(new Lot(TOWN_HALL, new Position(-500, 64, -500), 1, 1));
+        village.plan().add(new Lot(ARCHER_TOWER, new Position(-600, 64, -600), 1, 1));
         return village;
     }
 

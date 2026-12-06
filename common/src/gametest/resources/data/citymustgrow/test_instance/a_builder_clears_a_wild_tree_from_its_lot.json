@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_builder_clears_a_wild_tree_from_its_lot",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 40
+}

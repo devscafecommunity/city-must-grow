@@ -48,6 +48,19 @@ public final class MarketService {
 
     /** Standing lost per emerald of stolen goods. */
     public static final long THEFT_PENALTY = 3;
+    /** Standing a blow to one of the village's villagers or golems costs (R4.9). */
+    public static final long HURT_PENALTY = 10;
+    /** Standing killing one of them costs (R4.9). */
+    public static final long KILL_PENALTY = 100;
+
+    /**
+     * Goods taken from the warehouse chest (R4.10): those paid for out of the trader's emeralds, the
+     * emeralds that cost, and what the rest, stolen, was worth.
+     */
+    public record Taken(Map<ResourceId, Long> paidFor, long paid, long stolenWorth) {
+
+        public static final Taken NOTHING = new Taken(Map.of(), 0, 0);
+    }
 
     private final VillageRepository villages;
     private final TradeLedger ledger;
@@ -168,6 +181,63 @@ public final class MarketService {
                     entry.getValue(), value), standing);
         }
         return worth;
+    }
+
+    /**
+     * The trader took these goods from the warehouse chest (the stock already lost them) carrying
+     * {@code budget} emeralds (R4.10): as many as the budget covers are bought, at the price of buying
+     * them over the counter, good by good; the rest is {@link #theft}. The caller takes
+     * {@link Taken#paid()} emeralds from the trader.
+     */
+    public Taken taken(Village village, TraderId trader, Map<ResourceId, Long> goods, long budget) {
+        var current = market.get();
+        long today = today();
+        long left = Math.max(0, budget);
+        var paidFor = new TreeMap<ResourceId, Long>();
+        var stolen = new TreeMap<ResourceId, Long>();
+        long paid = 0;
+        for (var entry : new TreeMap<>(goods).entrySet()) {
+            var good = current.prices().find(entry.getKey());
+            long units = entry.getValue();
+            if (good.isEmpty() || units <= 0) {
+                continue;
+            }
+            var curve = good.get().curve(village.population(), demand.apply(village, entry.getKey()));
+            var standing = ledger.standing(village.id(), trader);
+            int bonus = standing.bonusBasisPoints(current.terms(), today, alliedPoints.apply(village, trader));
+            long before = village.stockpile().amount(entry.getKey()) + units;
+            long bought = current.affordable(curve, before, units, left, bonus);
+            if (bought > 0) {
+                long cost = current.purchaseCost(curve, before, bought, bonus);
+                left -= cost;
+                paid += cost;
+                paidFor.put(entry.getKey(), bought);
+                village.stockpile().deposit(Market.CURRENCY, cost);
+                ledger.record(village.id(), new TradeRecord(clock.gameTime(), trader, Side.BOUGHT, entry.getKey(), bought, cost),
+                        standing.earn(MarketInterest.NONE.standingFor(bought, cost), today));
+            }
+            if (units > bought) {
+                stolen.put(entry.getKey(), units - bought);
+            }
+        }
+        if (paid > 0) {
+            villages.save(village);
+        }
+        long worth = stolen.isEmpty() ? 0 : theft(village, trader, stolen);
+        return paidFor.isEmpty() && worth == 0 ? Taken.NOTHING : new Taken(Map.copyOf(paidFor), paid, worth);
+    }
+
+    /**
+     * The trader hurt ({@code killed} false) or killed one of the village's villagers or golems
+     * ({@code victim}: its kind): it costs {@link #HURT_PENALTY} or {@link #KILL_PENALTY} of standing,
+     * at once, and is remembered in the history (R4.9). Returns the standing lost.
+     */
+    public long harm(Village village, TraderId trader, ResourceId victim, boolean killed) {
+        long penalty = killed ? KILL_PENALTY : HURT_PENALTY;
+        var standing = ledger.standing(village.id(), trader).penalize(penalty, today());
+        ledger.record(village.id(), new TradeRecord(clock.gameTime(), trader, Side.HARMED, victim, killed ? 0 : 1, penalty),
+                standing);
+        return penalty;
     }
 
     /** The trader offers up to {@code offered} units; the village takes as many as it can pay for. */

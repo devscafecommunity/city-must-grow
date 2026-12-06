@@ -31,7 +31,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import com.devscafe.citymustgrow.core.trade.TraderId;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.raid.Raid;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.util.SpawnUtil;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -68,6 +78,20 @@ public final class LevelDefense {
     private static final int SPOTTER_RING_POINTS = 8;
     private static final int SPOTTER_ARRIVED = 2;
     private static final int ACTOR_HOME_RADIUS = 32;
+    /** Iron heals a golem this much, as when a player repairs one (R3.5). */
+    static final float IRON_REPAIR = 25f;
+    /** A village repairs one golem at most this often. */
+    static final long REPAIR_TICKS = 100;
+    /** After a raid the village rests this long (a quarter of a day) before it builds again (R3.11). */
+    public static final long RECOVERY_TICKS = 6_000;
+    /** Players near a village are told it is under attack at most this often (R3.13). */
+    static final long WARNING_TICKS = 1_200;
+    /** Standing a player earns with a village for each hostile it kills there (R3.13). */
+    public static final long DEFENSE_POINTS = 1;
+
+    /** A raid on the village, from its start: how many guards the village had lost by then. */
+    private record RaidLog(Raid raid, int lostBefore) {
+    }
 
     /** The last decision for one village, for debug commands and tests. */
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
@@ -95,6 +119,15 @@ public final class LevelDefense {
     private final Map<VillageId, Long> clericMissed = new HashMap<>();
     private final Map<VillageId, Integer> kitTaken = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
+    /** Villages a raid is on right now. */
+    private final Set<VillageId> raided = new HashSet<>();
+    private final Map<VillageId, RaidLog> raids = new HashMap<>();
+    /** Until when each village rests after a raid. */
+    private final Map<VillageId, Long> recoverUntil = new HashMap<>();
+    private final Map<VillageId, Long> repairedAt = new HashMap<>();
+    private final Map<VillageId, Long> warnedAt = new HashMap<>();
+    /** The hostiles each village watched last step, to see who killed them. */
+    private final Map<VillageId, List<Mob>> watched = new HashMap<>();
     /** This step's loans: lent guard → village it helps. */
     private Map<UUID, VillageId> loans = Map.of();
 
@@ -183,10 +216,22 @@ public final class LevelDefense {
         defense(village.id()).soundAlarm(level.getGameTime());
     }
 
-    /** Whether the village is at peace: no alarm and no threat seen on its last watch. */
-    /** Whether the village is calm enough to start a work (no alarm, no threat known). */
+    /**
+     * Whether the village is calm enough to start a work: no alarm, no threat known, and not
+     * resting after a raid (R3.11).
+     */
     public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village) {
-        return calm(village.id());
+        return calm(village.id()) && recoverUntil.getOrDefault(village.id(), Long.MIN_VALUE) <= level.getGameTime();
+    }
+
+    /** Whether the village is under attack: alarm, threats known or a raid on (R3.12 waits for it to end). */
+    public boolean underAttack(VillageId village) {
+        return !calm(village) || raided.contains(village);
+    }
+
+    /** Until when the village rests after its last raid, if it is resting. */
+    public Optional<Long> recoveringUntil(VillageId village) {
+        return Optional.ofNullable(recoverUntil.get(village)).filter(until -> until > level.getGameTime());
     }
 
     public boolean calm(VillageId village) {
@@ -218,13 +263,25 @@ public final class LevelDefense {
             defense.soundAlarm(now);
         }
         var orders = defense.step(watch.situation(now));
+        var raid = Optional.ofNullable(level.getRaidAt(watch.center())).filter(Raid::isActive);
+        // R3.11: between two waves, with nothing left to fight, the guards regroup at the rally
+        // point (the archers keep their posts) and wait for the next wave together.
+        boolean regroup = raid.filter(Raid::isBetweenWaves).isPresent() && defense.threats().isEmpty();
+        var guardOrders = !regroup ? orders.guards() : orders.guards().stream()
+                .map(order -> order instanceof GuardOrder.Post ? order : new GuardOrder.HoldRally(order.guard(), watch.rally()))
+                .toList();
         var guards = watch.guardsById();
         var civilians = watch.civiliansById();
-        orders.guards().forEach(order -> GuardCommands.carryOut(order, guards.get(order.guard()), level));
+        guardOrders.forEach(order -> GuardCommands.carryOut(order, guards.get(order.guard()), level));
         orders.civilians().forEach(order -> CivilianCommands.carryOut(order, civilians.get(order.civilian())));
         orders.civilians().forEach(order -> busy.add(order.civilian()));
         reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
-                orders.guards(), orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size()));
+                guardOrders, orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size()));
+        followRaid(watch, raid, now);
+        warn(watch, defense.alarmed(now) || raid.isPresent(), now);
+        thankDefenders(watch);
+        repairGolems(watch, now);
+        adoptOrphans(watch);
         lookOut(watch, now);
         if (ward.step(watch, content.get().defense().healing(),
                 defense.alarmed(now) || watch.raid() || watch.bellRinging(), now)) {
@@ -265,6 +322,122 @@ public final class LevelDefense {
         });
     }
 
+    /**
+     * A raid on the village is followed from its first wave to its end (R3.11). When it ends, the
+     * village counts the guards it lost, tells the players near it, and rests a while
+     * ({@link #RECOVERY_TICKS}: no new work starts) while its lost guards are replaced first.
+     */
+    private void followRaid(VillageWatch watch, Optional<Raid> raid, long now) {
+        var village = watch.village();
+        if (raid.isPresent()) {
+            raided.add(village.id());
+            raids.putIfAbsent(village.id(), new RaidLog(raid.get(), rosters.lost(village.id())));
+            return;
+        }
+        raided.remove(village.id());
+        var log = raids.remove(village.id());
+        if (log == null) {
+            return;
+        }
+        int lost = rosters.lost(village.id()) - log.lostBefore();
+        recoverUntil.put(village.id(), now + RECOVERY_TICKS);
+        boolean fell = log.raid().isLoss();
+        tell(watch, Component.translatable(fell ? "citymustgrow.news.raid_lost" : "citymustgrow.news.raid_over",
+                village.name(), lost).withStyle(fell ? ChatFormatting.RED : ChatFormatting.GOLD), false);
+        CityMustGrow.LOG.info("{} {} a raid; {} guards lost", village.name(), fell ? "fell to" : "held out against", lost);
+    }
+
+    /** Players near a village under attack are told so on their action bar, once a minute at most (R3.13). */
+    private void warn(VillageWatch watch, boolean attacked, long now) {
+        var village = watch.village().id();
+        if (!attacked || now - warnedAt.getOrDefault(village, Long.MIN_VALUE / 2) < WARNING_TICKS) {
+            return;
+        }
+        warnedAt.put(village, now);
+        tell(watch, Component.translatable("citymustgrow.news.under_attack", watch.village().name())
+                .withStyle(ChatFormatting.RED), true);
+    }
+
+    /**
+     * A player who killed a hostile the village was watching helped defend it (R3.13): it earns
+     * {@link #DEFENSE_POINTS} of standing with the village, as fair trade would, and is thanked.
+     */
+    private void thankDefenders(VillageWatch watch) {
+        var village = watch.village();
+        long today = level.getGameTime() / com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY;
+        var before = watched.getOrDefault(village.id(), List.of());
+        var now = Set.copyOf(watch.hostiles());
+        for (var hostile : before) {
+            // Counted once: the step its body leaves the watch.
+            if (!hostile.isAlive() && !now.contains(hostile) && hostile.getKillCredit() instanceof ServerPlayer player) {
+                com.devscafe.citymustgrow.common.trade.Markets.ledger(level)
+                        .credit(village.id(), new TraderId(player.getUUID()), DEFENSE_POINTS, today);
+                player.displayClientMessage(Component.translatable("citymustgrow.news.defended", village.name())
+                        .withStyle(ChatFormatting.GREEN), true);
+            }
+        }
+        watched.put(village.id(), List.copyOf(watch.hostiles()));
+    }
+
+    /**
+     * Upkeep (R3.5): out of danger, a hurt iron golem guard is repaired with an iron ingot from the
+     * stock, as a player would, one golem every {@link #REPAIR_TICKS}.
+     */
+    private void repairGolems(VillageWatch watch, long now) {
+        var village = watch.village();
+        if (underAttack(village.id()) || now - repairedAt.getOrDefault(village.id(), Long.MIN_VALUE / 2) < REPAIR_TICKS) {
+            return;
+        }
+        watch.guards().stream()
+                .filter(IronGolem.class::isInstance)
+                .filter(golem -> golem.getHealth() <= golem.getMaxHealth() - IRON_REPAIR)
+                .findFirst()
+                .filter(golem -> village.stockpile().tryWithdraw(GuardRecruitment.IRON, 1))
+                .ifPresent(golem -> {
+                    golem.heal(IRON_REPAIR);
+                    level.playSound(null, golem.blockPosition(), SoundEvents.IRON_GOLEM_REPAIR, SoundSource.NEUTRAL, 1f, 1f);
+                    repairedAt.put(village.id(), now);
+                    villages.save(village);
+                });
+    }
+
+    /**
+     * Guards that served a village and are on no roster now (R3.6): one whose village still stands
+     * goes back on its roster; one whose village is gone is taken in by the village it is in. An
+     * actor that never served a village (a debug one) is nobody's orphan.
+     */
+    private void adoptOrphans(VillageWatch watch) {
+        var box = new AABB(watch.center()).inflate(DefenseScan.MEMBER_RADIUS, 16, DefenseScan.MEMBER_RADIUS);
+        level.getEntitiesOfClass(com.devscafe.citymustgrow.common.actor.Actor.class, box,
+                        actor -> actor.isAlive() && actor.combatant() && actor.village().isPresent()
+                                && !rosters.hiredAnywhere(actor.getUUID()))
+                .forEach(actor -> {
+                    var home = actor.village().flatMap(villages::find);
+                    if (home.isPresent()) {
+                        rosters.takeBack(home.get().id(), actor.getUUID());
+                        return;
+                    }
+                    var village = watch.village();
+                    actor.persona().flatMap(personas::get).ifPresent(persona -> {
+                        actor.serve(village.id(), village.name(), persona);
+                        actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);
+                        rosters.takeBack(village.id(), actor.getUUID());
+                        CityMustGrow.LOG.info("{} takes in a guard whose village is gone", village.name());
+                    });
+                });
+    }
+
+    private void tell(VillageWatch watch, Component message, boolean actionBar) {
+        var center = watch.village().site().center();
+        for (var player : level.players()) {
+            if (SettlementScanner.position(player.blockPosition()).horizontalDistanceSquared(center)
+                    <= (long) com.devscafe.citymustgrow.common.info.VillageInfo.RADIUS
+                    * com.devscafe.citymustgrow.common.info.VillageInfo.RADIUS) {
+                player.displayClientMessage(message, actionBar);
+            }
+        }
+    }
+
     private void recruit(VillageWatch watch, long now) {
         var village = watch.village();
         if (!rosters.garrisoned(village.id())) {
@@ -278,7 +451,10 @@ public final class LevelDefense {
         keepCleric(watch, now);
         var recruitment = content.get().recruitment();
         var lastHire = rosters.lastHire(village.id());
-        long sinceLastHire = lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
+        // R3.5: a guard that fell is replaced first, without waiting for the hiring pace (out of danger).
+        boolean replacing = rosters.unreplaced(village.id()) > 0 && !underAttack(village.id());
+        long sinceLastHire = replacing ? Long.MAX_VALUE
+                : lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
         var paid = recruitment.tryHire(village, watch.guards().size(), sinceLastHire, lastHire.isPresent());
         if (paid.isEmpty()) {
             return;
@@ -286,8 +462,12 @@ public final class LevelDefense {
         guardPersona(recruitment, watch.guards().size())
                 .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
                 .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
-                .ifPresentOrElse(guard -> rosters.hire(village.id(), guard.getUUID(), now),
-                        () -> village.stockpile().deposit(paid.get().item(), paid.get().amount()));
+                .ifPresentOrElse(guard -> {
+                    rosters.hire(village.id(), guard.getUUID(), now);
+                    if (replacing) {
+                        rosters.replaced(village.id());
+                    }
+                }, () -> village.stockpile().deposit(paid.get().item(), paid.get().amount()));
         villages.save(village);
     }
 

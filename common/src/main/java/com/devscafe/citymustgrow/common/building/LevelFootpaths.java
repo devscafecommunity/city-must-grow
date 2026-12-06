@@ -80,7 +80,7 @@ public final class LevelFootpaths {
      * of the paths of its finished buildings that cannot walk round it. The cartographer lays them.
      */
     public List<Position> bridges(Village village) {
-        var underway = village.construction().map(construction -> construction.lot());
+        var underway = village.underway();
         var ground = new Ground();
         return village.plan().lots().stream()
                 .filter(lot -> !Plots.isPlot(lot))
@@ -106,7 +106,7 @@ public final class LevelFootpaths {
 
     /** Lays the footpaths of all the village's finished buildings (each joins the nearest way, so most are short). */
     public int connectAll(Village village) {
-        var underway = village.construction().map(construction -> construction.lot());
+        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> underway.filter(lot::equals).isEmpty())
                 .mapToInt(lot -> connect(village, lot, Optional.empty()))

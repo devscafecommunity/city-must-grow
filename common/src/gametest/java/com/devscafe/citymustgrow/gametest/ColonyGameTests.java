@@ -1,8 +1,10 @@
 package com.devscafe.citymustgrow.gametest;
 
+import com.devscafe.citymustgrow.common.colony.CartographerTraining;
 import com.devscafe.citymustgrow.common.colony.LevelCartographers;
 import com.devscafe.citymustgrow.common.colony.LevelSiteProbe;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -67,6 +69,38 @@ final class ColonyGameTests {
         helper.assertTrue(cartographers.levelOf(village) == 3, "the cartographer's level counts: " + cartographers.levelOf(village));
         villager.discard();
         helper.succeed();
+    }
+
+    /** R2.22: paper from the stock trains the cartographer to level 2, the vanilla way, and no further. */
+    static void paperTrainsTheCartographerToLevelTwo(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var villages = GameTestSupport.villages(helper);
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(CENTER)), Landscape.PLAINS), "Papelaria",
+                level.getSeed(), level.getGameTime());
+        village.stockpile().deposit(ResourceId.parse("paper"), 9);
+        villages.save(village);
+        var profession = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION)
+                .getOrThrow(VillagerProfession.CARTOGRAPHER);
+        var villager = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        villager.setVillagerData(villager.getVillagerData().withProfession(profession).withLevel(1));
+        villager.setVillagerXp(1);
+        var training = new CartographerTraining(level, villages);
+
+        helper.assertTrue(training.lesson(village) && training.lesson(village), "two lessons with eight paper");
+        helper.assertTrue(!training.lesson(village), "no third lesson with one paper left");
+        helper.assertTrue(villages.find(village.id()).orElseThrow().stockpile().amount(ResourceId.parse("paper")) == 1,
+                "the lessons used the paper");
+        helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class,
+                villager.getBoundingBox().inflate(4)).isEmpty(), "no experience orb for anyone");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(villager.getVillagerData().level() == 2,
+                    "the cartographer levels up the vanilla way: " + villager.getVillagerData().level());
+            village.stockpile().deposit(ResourceId.parse("paper"), 8);
+            helper.assertTrue(!training.lesson(village), "a level 2 cartographer needs no more lessons");
+            villages.remove(village.id());
+            villager.discard();
+        });
     }
 
     static void aColonyIsBuiltOnlyWhereTheChunksAreLoadedAndGetsABellOnTheGround(GameTestHelper helper) {
