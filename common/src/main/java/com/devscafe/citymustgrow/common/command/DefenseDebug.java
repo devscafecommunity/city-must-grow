@@ -47,6 +47,7 @@ public final class DefenseDebug {
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(literal("debug")
                         .then(literal("threats").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::threats)))
+                        .then(literal("care").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::care)))
                         .then(literal("alarm").executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::alarm)))
                         .then(literal("ai").then(literal("why").then(Commands.argument("guard", StringArgumentType.word())
                                 .executes(ctx -> command.withNearestVillage(ctx, DefenseDebug::why)))))));
@@ -83,6 +84,13 @@ public final class DefenseDebug {
         return defense.why(view.village().id(), guards.getFirst())
                 .map(text -> reply(context, short8(guards.getFirst()) + " " + text))
                 .orElseGet(() -> fail(context, short8(guards.getFirst()) + " has not been given an order yet"));
+    }
+
+    /** The cleric's coverage and what it did last (R3.21). */
+    private static int care(CommandContext<CommandSourceStack> context, VillageDefenseView view) {
+        return view.dimension().defense().care(view.village().id())
+                .map(text -> reply(context, view.village().name() + ": " + text))
+                .orElseGet(() -> reply(context, view.village().name() + ": no care report yet"));
     }
 
     private static int alarm(CommandContext<CommandSourceStack> context, VillageDefenseView view) {

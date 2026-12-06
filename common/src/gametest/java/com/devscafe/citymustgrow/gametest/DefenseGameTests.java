@@ -285,6 +285,55 @@ final class DefenseGameTests {
     }
 
         /** An actor of the guard persona at {@code relative}, on the village's roster as if it had hired it. */
+    /**
+     * The cleric heals a hurt villager at the rally point under alarm and the heal takes its
+     * ingredient from the stock (R3.17, R3.18, R3.19).
+     */
+    static void theClericHealsAtTheRallyPointUnderAlarm(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Clerigo Teste");
+        village.stockpile().deposit(com.devscafe.citymustgrow.core.defense.Healing.GLISTERING_MELON, 3);
+        villages(helper).save(village);
+        var cleric = clericOf(helper, village, CENTER.offset(1, 0, 1));
+        var hurt = helper.spawn(EntityType.VILLAGER, CENTER.offset(3, 0, 0));
+        hurt.setNoAi(true);
+        hurt.setHealth(4);
+        helper.runAfterDelay(1, () -> executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug alarm"));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(hurt.getHealth() > 4, "the cleric should have healed the villager: " + hurt.getHealth());
+            var left = villages(helper).find(village.id()).orElseThrow().stockpile()
+                    .amount(com.devscafe.citymustgrow.core.defense.Healing.GLISTERING_MELON);
+            helper.assertTrue(left < 3 && left >= 0, "a heal should use up an ingredient: " + left);
+            cleanUp(helper, village, List.of(cleric, hurt));
+        });
+    }
+
+    /** Without the ingredient the cleric heals nobody (R3.18). */
+    static void aClericWithoutIngredientsHealsNobody(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Clerigo Sem Material");
+        var cleric = clericOf(helper, village, CENTER.offset(1, 0, 1));
+        var hurt = helper.spawn(EntityType.VILLAGER, CENTER.offset(3, 0, 0));
+        hurt.setNoAi(true);
+        hurt.setHealth(4);
+
+        helper.runAfterDelay(120, () -> {
+            helper.assertTrue(hurt.getHealth() <= 4.5f, "no ingredient: the villager must not be healed");
+            cleanUp(helper, village, List.of(cleric, hurt));
+            helper.succeed();
+        });
+    }
+
+    private static Actor clericOf(GameTestHelper helper, Village village, BlockPos relative) {
+        var persona = new com.devscafe.citymustgrow.common.actor.Persona(ResourceId.parse("citymustgrow:cleric"),
+                "citymustgrow.persona.cleric", 0xE8E2D0, java.util.Map.of(), 1f, 24, 0, false, Optional.empty());
+        var cleric = helper.spawn(ActorType.get(), relative);
+        cleric.applyPersona(persona);
+        cleric.serve(village.id(), village.name(), persona);
+        return cleric;
+    }
+
     private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
         helper.assertTrue(executeAt(helper, helper.absolutePos(relative),
                 "citymustgrow debug actor " + GuardRecruitment.GUARD_PERSONA) == 1, "debug actor should spawn a guard");

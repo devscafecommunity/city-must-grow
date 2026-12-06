@@ -86,7 +86,7 @@ class PersonaFilesTest {
     }
 
     @Test
-    void ships_a_guard_builder_settler_merchant_caravaneer_and_spotter_and_only_the_guard_fights() throws URISyntaxException {
+    void ships_a_guard_builder_settler_merchant_caravaneer_spotter_and_cleric_and_only_the_guard_fights() throws URISyntaxException {
         var anyFile = PersonaFilesTest.class.getResource("/data/citymustgrow/citymustgrow/persona/guard.json");
         var root = Path.of(anyFile.toURI()).getParent().getParent().getParent().getParent().getParent();
         var pack = new PathPackResources(new PackLocationInfo("citymustgrow", Component.literal("test"),
@@ -97,7 +97,7 @@ class PersonaFilesTest {
             assertThat(personas).containsOnlyKeys(ResourceId.parse("citymustgrow:guard"),
                     ResourceId.parse("citymustgrow:builder"), ResourceId.parse("citymustgrow:settler"),
                     ResourceId.parse("citymustgrow:merchant"), ResourceId.parse("citymustgrow:caravaneer"),
-                    ResourceId.parse("citymustgrow:spotter"));
+                    ResourceId.parse("citymustgrow:spotter"), ResourceId.parse("citymustgrow:cleric"));
             assertThat(personas.values()).filteredOn(Persona::combatant).extracting(Persona::id)
                     .containsExactly(ResourceId.parse("citymustgrow:guard"));
             assertThat(personas.get(ResourceId.parse("citymustgrow:guard")).equipment())

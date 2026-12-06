@@ -155,10 +155,15 @@ class ContentCodecsTest {
         var spec = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE,
                 json("{\"limits\": {\"leash_radius\": 50, \"max_hostiles\": 5}}")).getOrThrow();
 
-        assertThat(spec.limits()).isEqualTo(new DefenseSettings.Limits(50, 5, DefenseSettings.Limits.DEFAULT.maxRelayHops()));
-        assertThat(ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{}")).getOrThrow().limits())
+        assertThat(spec.extras().limits()).isEqualTo(new DefenseSettings.Limits(50, 5, DefenseSettings.Limits.DEFAULT.maxRelayHops()));
+        assertThat(ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{}")).getOrThrow().extras().limits())
                 .isEqualTo(DefenseSettings.Limits.DEFAULT);
         assertThat(ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json("{\"limits\": {\"leash_radius\": 0}}")).result()).isEmpty();
+        var healing = ContentCodecs.DEFENSE.parse(JsonOps.INSTANCE, json(
+                "{\"healing\": {\"range\": 6, \"cost\": [{\"item\": \"bread\", \"amount\": 2}]}}")).getOrThrow().extras().healing();
+        assertThat(healing.range()).isEqualTo(6);
+        assertThat(healing.cost()).hasSize(1);
+        assertThat(healing.cooldownTicks()).isEqualTo(com.devscafe.citymustgrow.core.defense.Healing.defaults().cooldownTicks());
     }
 
     @Test

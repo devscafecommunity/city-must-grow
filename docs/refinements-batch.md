@@ -29,5 +29,5 @@ Itens já feitos em parte (R4.9, R2.35 e outros) voltam aqui só pelo que falta.
 
 ## Estado
 
-- [x] Lote 1 (R3.16 em parte: visão escalonada por fazer)  - [ ] Lote 2  - [ ] Lote 3  - [ ] Lote 4  - [ ] Lote 5  - [ ] Lote 6
+- [x] Lote 1 (R3.16 em parte: visão escalonada por fazer)  - [x] Lote 2 (R3.18/R3.19/R3.21 em parte)  - [ ] Lote 3  - [ ] Lote 4  - [ ] Lote 5  - [ ] Lote 6
 - [ ] Lote 7  - [ ] Lote 8  - [ ] Lote 9  - [ ] Lote 10  - [ ] Lote 11  - [ ] Lote 12

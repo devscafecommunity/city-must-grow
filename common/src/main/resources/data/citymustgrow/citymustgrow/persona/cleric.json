@@ -1,0 +1,10 @@
+{
+  "name": "citymustgrow.persona.cleric",
+  "clothes_color": "#E8E2D0",
+  "equipment": {
+    "mainhand": "minecraft:potion",
+    "head": "minecraft:golden_helmet"
+  },
+  "max_health": 24,
+  "combatant": false
+}
