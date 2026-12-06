@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialCosts;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Payment;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
+import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Construction;
@@ -27,6 +28,10 @@ import java.util.Objects;
 public final class ConstructionService {
 
     public enum Outcome { STARTED, BUSY, CANNOT_AFFORD, NO_ROOM, NO_TEMPLATE,
+        /** No librarian to decide it is needed and can be paid for (RP.5). */
+        NO_LIBRARIAN,
+        /** No cartographer to choose and check its site (RP.5). */
+        NO_CARTOGRAPHER,
         /** Not now: the village is under alarm or threat, or the server has too many works going (R2.11). */
         NOT_NOW }
 
@@ -49,6 +54,11 @@ public final class ConstructionService {
 
     /** Starts a building of kind {@code building} (e.g. {@code citymustgrow:house}) from {@code blueprint}. */
     public Outcome start(Village village, ResourceId building, Blueprint blueprint, Terrain terrain) {
+        return start(village, building, blueprint, terrain, Placement.CENTER);
+    }
+
+    /** As {@link #start(Village, ResourceId, Blueprint, Terrain)}, the lot chosen for its {@link Placement}. */
+    public Outcome start(Village village, ResourceId building, Blueprint blueprint, Terrain terrain, Placement placement) {
         if (village.construction().isPresent()) {
             return Outcome.BUSY;
         }
@@ -67,7 +77,8 @@ public final class ConstructionService {
         var lot = plot.map(set -> new Lot(building, new Position(set.origin().x() + (set.width() - blueprint.width()) / 2,
                         set.origin().y(), set.origin().z() + (set.depth() - blueprint.depth()) / 2),
                         blueprint.width(), blueprint.depth()))
-                .or(() -> planner.plan(building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain));
+                .or(() -> planner.plan(building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain,
+                        placement));
         if (lot.isEmpty()) {
             return Outcome.NO_ROOM;
         }

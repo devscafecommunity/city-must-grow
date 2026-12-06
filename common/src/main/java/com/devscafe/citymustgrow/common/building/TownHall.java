@@ -188,6 +188,45 @@ public final class TownHall {
         return moved.isPresent();
     }
 
+    /**
+     * The workstations of the trades that run the village (playtest RP.7): a lectern for its
+     * librarian, who decides what it needs and whether it can pay; a cartography table for its
+     * cartographer, who decides where it builds; a brewing stand for its cleric. Each goes to the
+     * tidiest free floor spot of the hall ({@link #tidiness}), unless the hall already has one.
+     * Returns how many were placed (none if the hall is full or not loaded).
+     */
+    public static int furnish(ServerLevel level, Lot hall) {
+        var from = new BlockPos(hall.origin().x(), hall.origin().y(), hall.origin().z());
+        var to = new BlockPos(hall.maxX(), hall.origin().y() + HALL_HEIGHT, hall.maxZ());
+        if (!level.isLoaded(from) || !level.isLoaded(to)) {
+            return 0;
+        }
+        int placed = 0;
+        for (var station : java.util.List.of(Blocks.LECTERN, Blocks.CARTOGRAPHY_TABLE, Blocks.BREWING_STAND)) {
+            boolean present = BlockPos.betweenClosedStream(from, to)
+                    .anyMatch(pos -> level.getBlockState(pos).is(station));
+            if (present) {
+                continue;
+            }
+            var middle = new BlockPos(hall.origin().x() + hall.width() / 2, hall.origin().y() + 1,
+                    hall.origin().z() + hall.depth() / 2);
+            var spot = BlockPos.betweenClosedStream(new BlockPos(hall.origin().x() + 1, hall.origin().y() + 1, hall.origin().z() + 1),
+                            new BlockPos(hall.maxX() - 1, hall.origin().y() + 3, hall.maxZ() - 1))
+                    .map(BlockPos::immutable)
+                    .filter(pos -> tidiness(level, pos).isPresent())
+                    .min(Comparator.comparingInt((BlockPos pos) -> tidiness(level, pos).orElseThrow())
+                            .thenComparingDouble(pos -> pos.distSqr(middle)).thenComparing(BlockPos::asLong));
+            if (spot.isPresent()) {
+                level.setBlockAndUpdate(spot.get(), station.defaultBlockState());
+                placed++;
+            }
+        }
+        return placed;
+    }
+
+    /** How high above its ground a hall is looked through for its workstations. */
+    private static final int HALL_HEIGHT = 8;
+
     private static boolean insideHall(Lot hall, BlockPos pos) {
         return pos.getX() >= hall.origin().x() && pos.getX() <= hall.maxX()
                 && pos.getZ() >= hall.origin().z() && pos.getZ() <= hall.maxZ();

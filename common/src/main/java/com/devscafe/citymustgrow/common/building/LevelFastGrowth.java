@@ -32,7 +32,7 @@ import net.minecraft.tags.TagKey;
  * Debug fast growth ({@code /citymustgrow debug fastgrowth}): every village near a player gets
  * what it needs in its stock (and so in its chest) as soon as it needs it ({@link FastGrowth}),
  * and starts its next building as soon as the last one is done, without waiting for its daily
- * council. Its cartographers and librarians are always at work too ({@code PhysicalWork}).
+ * council. Only the village's own builder works at night: vanilla villagers keep their hours (RP.9).
  *
  * <p>Off by default and never saved: a debug switch for the running server. It runs on game
  * ticks, so ultra tick speeds it up with the rest of the world.

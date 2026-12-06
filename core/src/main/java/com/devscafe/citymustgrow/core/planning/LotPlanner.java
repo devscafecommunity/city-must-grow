@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.planning;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.planning.Terrain.Surface;
 import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillagePlan;
 import java.util.ArrayList;
@@ -21,6 +22,10 @@ import java.util.stream.IntStream;
  * <p>A lot is valid when it stays out of the plaza, keeps a path's width from every other lot,
  * covers only buildable ground (no water, lava, buildings, roads or trees) and its ground varies
  * by at most {@link Settings#maxHeightSpread()} blocks; it is levelled at the median height.
+ * Villagers must be able to walk in and out of it (playtest RP.2): of the ring of ground just
+ * around it, at least half must be within a step ({@link #STEP}) of its base and dry, and so must at
+ * least {@link #FRONT_ACCESS} columns on the side facing the center (where its door goes). A lot at
+ * the bottom of a hole or on top of a pillar is never chosen.
  * Pure and deterministic; every terrain column is read at most once per call.
  */
 public final class LotPlanner {
@@ -41,6 +46,15 @@ public final class LotPlanner {
             .thenComparingInt(candidate -> candidate.lot().origin().x())
             .thenComparingInt(candidate -> candidate.lot().origin().z());
 
+    /** How far up or down a villager steps on its own. */
+    static final int STEP = 1;
+    /** Walkable columns needed on the side facing the center. */
+    static final int FRONT_ACCESS = 2;
+    /** A farm is "by water" with water this many blocks from its lot. */
+    static final int WATER_REACH = 4;
+    /** How many rings past the first free one a farm looks for water. */
+    static final int WATER_SEARCH_RINGS = 3;
+
     private final Settings settings;
     /** Lot-center offsets within the village radius, ring by ring; they depend on the settings only. */
     private final List<int[][]> rings;
@@ -51,22 +65,78 @@ public final class LotPlanner {
     }
 
     public Optional<Lot> plan(ResourceId building, int width, int depth, Position center, VillagePlan plan, Terrain terrain) {
-        var ground = new Ground(terrain, center, settings.maxRadius() + Math.max(width, depth));
+        return plan(building, width, depth, center, plan, terrain, Placement.CENTER);
+    }
+
+    /**
+     * The lot for a building of this {@link Placement}: {@link Placement#CENTER} takes the first
+     * ring with room; {@link Placement#EDGE} starts from the ring just past the outermost lot;
+     * {@link Placement#WATER} looks a few rings further ({@link #WATER_SEARCH_RINGS}) for a spot by
+     * water ({@link #WATER_REACH}) and settles for the nearest spot if there is none.
+     */
+    public Optional<Lot> plan(ResourceId building, int width, int depth, Position center, VillagePlan plan, Terrain terrain,
+                              Placement placement) {
+        var ground = new Ground(terrain, center, settings.maxRadius() + Math.max(width, depth) + WATER_REACH + 1);
         var existing = plan.lots();
         var heights = new int[width * depth];
-        for (var ring : rings) {
+        Lot dry = null;
+        int dryRing = -1;
+        for (int ring : order(placement, existing, center)) {
+            if (dry != null && ring - dryRing > WATER_SEARCH_RINGS) {
+                break;
+            }
             Candidate best = null;
-            for (var offset : ring) {
+            boolean bestWet = false;
+            for (var offset : rings.get(ring)) {
                 var candidate = candidate(building, width, depth, center, offset, existing, ground, heights);
-                if (candidate != null && (best == null || PREFERENCE.compare(candidate, best) < 0)) {
+                if (candidate == null) {
+                    continue;
+                }
+                boolean wet = placement == Placement.WATER && nearWater(candidate.lot(), ground);
+                if (best == null || (wet && !bestWet) || (wet == bestWet && PREFERENCE.compare(candidate, best) < 0)) {
                     best = candidate;
+                    bestWet = wet;
                 }
             }
-            if (best != null) {
+            if (best == null) {
+                continue;
+            }
+            if (placement != Placement.WATER || bestWet) {
                 return Optional.of(best.lot());
             }
+            if (dry == null) {
+                dry = best.lot();
+                dryRing = ring;
+            }
         }
-        return Optional.empty();
+        return Optional.ofNullable(dry);
+    }
+
+    /** The order rings are tried in: outwards, or for the edge from just past the outermost lot. */
+    private List<Integer> order(Placement placement, List<Lot> existing, Position center) {
+        var all = IntStream.range(0, rings.size()).boxed().toList();
+        if (placement != Placement.EDGE || existing.isEmpty()) {
+            return all;
+        }
+        int ringWidth = 2 * settings.step();
+        int outermost = existing.stream()
+                .mapToInt(lot -> (int) (Math.sqrt(lot.distanceSquaredTo(center)) / ringWidth))
+                .max().orElse(0);
+        int target = Math.min(rings.size() - 1, outermost + 1);
+        return all.stream()
+                .sorted(Comparator.comparingInt((Integer ring) -> ring >= target ? ring - target : rings.size() + target - ring))
+                .toList();
+    }
+
+    private static boolean nearWater(Lot lot, Ground ground) {
+        for (int x = lot.origin().x() - WATER_REACH; x <= lot.maxX() + WATER_REACH; x++) {
+            for (int z = lot.origin().z() - WATER_REACH; z <= lot.maxZ() + WATER_REACH; z++) {
+                if (ground.column(x, z).surface() == Surface.WATER) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -87,7 +157,66 @@ public final class LotPlanner {
                 highest = Math.max(highest, column.groundY());
             }
         }
-        return highest - lowest <= settings.maxHeightSpread();
+        if (highest - lowest > settings.maxHeightSpread()) {
+            return false;
+        }
+        var heights = new int[lot.width() * lot.depth()];
+        int i = 0;
+        for (int dx = 0; dx < lot.width(); dx++) {
+            for (int dz = 0; dz < lot.depth(); dz++) {
+                heights[i++] = terrain.column(lot.origin().x() + dx, lot.origin().z() + dz).groundY();
+            }
+        }
+        Arrays.sort(heights);
+        return reachable(lot, heights[heights.length / 2], Optional.empty(), terrain::column);
+    }
+
+    /**
+     * Whether villagers can walk to and from the lot levelled at {@code base}: at least half of the
+     * ring of columns around it, and {@link #FRONT_ACCESS} on the side facing {@code center} if
+     * known, are dry and within {@link #STEP} of the base.
+     */
+    static boolean reachable(Lot lot, int base, Optional<Position> center, java.util.function.BiFunction<Integer, Integer, Terrain.Column> columns) {
+        int x0 = lot.origin().x() - 1;
+        int z0 = lot.origin().z() - 1;
+        int x1 = lot.origin().x() + lot.width();
+        int z1 = lot.origin().z() + lot.depth();
+        // The side whose outward direction points most toward the center.
+        int frontDx = 0;
+        int frontDz = 0;
+        if (center.isPresent()) {
+            double toX = center.get().x() - (lot.origin().x() + (lot.width() - 1) / 2.0);
+            double toZ = center.get().z() - (lot.origin().z() + (lot.depth() - 1) / 2.0);
+            if (Math.abs(toX) >= Math.abs(toZ)) {
+                frontDx = toX >= 0 ? 1 : -1;
+            } else {
+                frontDz = toZ >= 0 ? 1 : -1;
+            }
+        }
+        int rim = 0;
+        int walkable = 0;
+        int front = 0;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+                boolean corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+                if (!edge || corner) {
+                    continue; // corners cannot be walked to from the lot
+                }
+                rim++;
+                var column = columns.apply(x, z);
+                if (column.surface() == Surface.WATER || Math.abs(column.groundY() - base) > STEP) {
+                    continue;
+                }
+                walkable++;
+                boolean onFront = (frontDx == 1 && x == x1) || (frontDx == -1 && x == x0)
+                        || (frontDz == 1 && z == z1) || (frontDz == -1 && z == z0);
+                if (onFront) {
+                    front++;
+                }
+            }
+        }
+        return 2 * walkable >= rim && (center.isEmpty() || front >= FRONT_ACCESS);
     }
 
     /** Lot-center offsets within the village radius, grouped in rings two steps wide. */
@@ -121,6 +250,9 @@ public final class LotPlanner {
             return null;
         }
         int base = heights[heights.length / 2];
+        if (!reachable(new Lot(building, origin, width, depth), base, Optional.of(center), ground::column)) {
+            return null;
+        }
         long cost = 0;
         for (int height : heights) {
             cost += Math.abs(height - base);
@@ -177,6 +309,17 @@ public final class LotPlanner {
                 }
             }
             return true;
+        }
+
+        /** One column, read from the world at most once. */
+        Terrain.Column column(int x, int z) {
+            int index = index(x, z);
+            if (surface[index] == UNREAD) {
+                var column = terrain.column(x, z);
+                groundY[index] = column.groundY();
+                surface[index] = (byte) (1 + column.surface().ordinal());
+            }
+            return new Terrain.Column(groundY[index], SURFACES[surface[index] - 1]);
         }
 
         private int index(int x, int z) {

@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.building;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Expression;
 import com.devscafe.citymustgrow.core.rules.Metrics;
@@ -20,11 +21,12 @@ import java.util.Objects;
  * {@code blocking} building (the town hall) holds everything less urgent back while the village
  * cannot afford it: it saves for it instead of spending its stock on something else. A building
  * that {@code requiresCartographerLevel} (R2.21: walls, towers, parallel works) waits for a village
- * cartographer of that level; 0, the default, needs none.
+ * cartographer of that level; 0, the default, needs none. Its {@code placement} is where the
+ * cartographer prefers to put it ({@link Placement}).
  */
 public record BuildingType(ResourceId id, int priority, Condition when, Map<Landscape, List<ResourceId>> byLandscape,
                            List<ResourceId> fallback, boolean shelter, Expression urgency, boolean blocking,
-                           int requiresCartographerLevel) {
+                           int requiresCartographerLevel, Placement placement) {
 
     private static final Expression NONE = new Expression.Number(0);
 
@@ -32,11 +34,20 @@ public record BuildingType(ResourceId id, int priority, Condition when, Map<Land
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(when, "when");
         Objects.requireNonNull(urgency, "urgency");
+        Objects.requireNonNull(placement, "placement");
         byLandscape = Map.copyOf(byLandscape);
         fallback = List.copyOf(fallback);
         if (requiresCartographerLevel < 0 || requiresCartographerLevel > 5) {
             throw new IllegalArgumentException("requiresCartographerLevel must be 0..5: " + requiresCartographerLevel);
         }
+    }
+
+    /** Placed near the plaza. */
+    public BuildingType(ResourceId id, int priority, Condition when, Map<Landscape, List<ResourceId>> byLandscape,
+                        List<ResourceId> fallback, boolean shelter, Expression urgency, boolean blocking,
+                        int requiresCartographerLevel) {
+        this(id, priority, when, byLandscape, fallback, shelter, urgency, blocking, requiresCartographerLevel,
+                Placement.CENTER);
     }
 
     /** Needs no cartographer (R2.21): what every building was before the cartographer planned the works. */

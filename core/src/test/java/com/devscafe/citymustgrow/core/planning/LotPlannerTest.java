@@ -163,4 +163,83 @@ class LotPlannerTest {
 
         assertThat(planner.plan(HOUSE, 5, 5, CENTER, plan, hillside)).isEmpty();
     }
+
+    /** RP.2: a flat-bottomed pit (a quarry, a dug hole) is no place for a house: nobody walks out. */
+    @Test
+    void never_plans_a_lot_at_the_bottom_of_a_pit() {
+        // Everything is a cliff at 70 except a 7x7 pit at 63 just east of the plaza.
+        var pit = new FakeTerrain((x, z) -> x >= 8 && x <= 14 && z >= -3 && z <= 3
+                ? new Column(63, Surface.BUILDABLE) : new Column(70, Surface.BUILDABLE));
+
+        var lot = planner.plan(HOUSE, 5, 5, CENTER, plan, pit).orElseThrow();
+
+        assertThat(lot.origin().y()).isEqualTo(70);
+    }
+
+    @Test
+    void never_plans_a_lot_on_top_of_a_pillar() {
+        var pillar = new FakeTerrain((x, z) -> x >= 8 && x <= 12 && z >= -2 && z <= 2
+                ? new Column(75, Surface.BUILDABLE) : new Column(63, Surface.BUILDABLE));
+
+        var lot = planner.plan(HOUSE, 5, 5, CENTER, plan, pillar).orElseThrow();
+
+        assertThat(lot.origin().y()).isEqualTo(63);
+    }
+
+    @Test
+    void the_side_facing_the_center_must_be_walkable() {
+        var lot = new Lot(HOUSE, new Position(10, 63, -2), 5, 5);
+        // A one-block ditch of water runs right along the west side, the one facing the center.
+        BiFunction<Integer, Integer, Column> ditch = (x, z) -> x == 9
+                ? new Column(62, Surface.WATER) : new Column(63, Surface.BUILDABLE);
+
+        assertThat(LotPlanner.reachable(lot, 63, java.util.Optional.of(CENTER), ditch)).isFalse();
+        assertThat(LotPlanner.reachable(lot, 63, java.util.Optional.empty(), ditch)).isTrue();
+        assertThat(LotPlanner.reachable(lot, 63, java.util.Optional.of(CENTER),
+                (x, z) -> new Column(64, Surface.BUILDABLE))).isTrue();
+    }
+
+    @Test
+    void a_plot_set_aside_no_longer_fits_once_the_ground_around_it_was_dug_away() {
+        var lot = new Lot(HOUSE, new Position(10, 63, -2), 5, 5);
+        var dug = new FakeTerrain((x, z) -> x >= 10 && x <= 14 && z >= -2 && z <= 2
+                ? new Column(63, Surface.BUILDABLE) : new Column(55, Surface.BUILDABLE));
+
+        assertThat(planner.stillFits(lot, flat())).isTrue();
+        assertThat(planner.stillFits(lot, dug)).isFalse();
+    }
+
+    /** RP.5: a farm goes by water if there is some a little further out; a house stays by the plaza. */
+    @Test
+    void a_farm_looks_a_little_further_for_water() {
+        // A pond around x 22..24, z -1..1: a few rings past the plaza.
+        var pond = new FakeTerrain((x, z) -> x >= 22 && x <= 24 && z >= -1 && z <= 1
+                ? new Column(62, Surface.WATER) : new Column(63, Surface.BUILDABLE));
+
+        var farm = planner.plan(HOUSE, 5, 5, CENTER, plan, pond, com.devscafe.citymustgrow.core.village.Placement.WATER)
+                .orElseThrow();
+        var house = planner.plan(HOUSE, 5, 5, CENTER, new VillagePlan(), pond).orElseThrow();
+
+        assertThat(farm.distanceSquaredTo(new Position(23, 63, 0))).isLessThanOrEqualTo(5L * 5);
+        assertThat(house.distanceSquaredTo(CENTER)).isLessThan(farm.distanceSquaredTo(CENTER));
+    }
+
+    @Test
+    void a_farm_with_no_water_about_takes_the_nearest_spot() {
+        var farm = planner.plan(HOUSE, 5, 5, CENTER, plan, flat(), com.devscafe.citymustgrow.core.village.Placement.WATER);
+
+        assertThat(farm).isEqualTo(planner.plan(HOUSE, 5, 5, CENTER, new VillagePlan(), flat()));
+    }
+
+    @Test
+    void a_watchtower_goes_past_the_outermost_lot() {
+        var terrain = flat();
+        var lots = IntStream.range(0, 6).mapToObj(i -> place(terrain, 5, 5)).toList();
+        long outermost = lots.stream().mapToLong(lot -> lot.distanceSquaredTo(CENTER)).max().orElseThrow();
+
+        var tower = planner.plan(HOUSE, 3, 3, CENTER, plan, terrain, com.devscafe.citymustgrow.core.village.Placement.EDGE)
+                .orElseThrow();
+
+        assertThat(tower.distanceSquaredTo(CENTER)).isGreaterThan(outermost);
+    }
 }

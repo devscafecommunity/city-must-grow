@@ -24,6 +24,15 @@ public final class LevelCartographers {
 
     /** Highest level among the cartographers near the village's center; 0 if none is loaded. */
     public int levelOf(Village village) {
+        return levelOf(village, VillagerProfession.CARTOGRAPHER);
+    }
+
+    /** Highest level among the village's librarians (RP.5: the one who decides what it builds); 0 if none. */
+    public int librarianLevelOf(Village village) {
+        return levelOf(village, VillagerProfession.LIBRARIAN);
+    }
+
+    private int levelOf(Village village, net.minecraft.resources.ResourceKey<VillagerProfession> profession) {
         var center = village.site().center();
         if (!level.hasChunk(center.x() >> 4, center.z() >> 4)) {
             return 0;
@@ -31,7 +40,7 @@ public final class LevelCartographers {
         var area = new AABB(center.x() - RADIUS, center.y() - RADIUS, center.z() - RADIUS,
                 center.x() + RADIUS, center.y() + RADIUS, center.z() + RADIUS);
         return level.getEntitiesOfClass(Villager.class, area,
-                        villager -> villager.getVillagerData().profession().is(VillagerProfession.CARTOGRAPHER))
+                        villager -> villager.getVillagerData().profession().is(profession))
                 .stream().mapToInt(villager -> villager.getVillagerData().level()).max().orElse(0);
     }
 }

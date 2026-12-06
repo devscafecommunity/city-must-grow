@@ -123,7 +123,6 @@ public final class DimensionRuntime {
         this.colonies = colonies;
         this.crafting = crafting;
         this.fastGrowth = fastGrowth;
-        physicalWork.fastGrowing(fastGrowth::on);
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -144,7 +143,10 @@ public final class DimensionRuntime {
                             .map(found -> found.blueprint().front().rotated(construction.rotation()))));
             village.construction().map(Construction::lot)
                     .filter(lot -> lot.building().equals(TownHall.ID))
-                    .ifPresent(hall -> TownHall.moveBellInto(level, village, hall));
+                    .ifPresent(hall -> {
+                        TownHall.moveBellInto(level, village, hall);
+                        TownHall.furnish(level, hall);
+                    });
             constructions(villages, content).finish(village);
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
@@ -152,6 +154,8 @@ public final class DimensionRuntime {
         var growth = new LevelGrowth(level, villages, blueprints, content::content,
                 new LotPlanner(LotPlanner.Settings.defaults()))
                 .planningBy(village -> config.get().cartographerRequired() ? cartographers.levelOf(village)
+                        : VillageGrowth.ANY_LEVEL.applyAsInt(village))
+                .decidedBy(village -> config.get().cartographerRequired() ? cartographers.librarianLevelOf(village)
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village));
         var groups = new LevelItemGroups();
         var network = NetworkRuntime.create(level, villages, content, storehouses::keep,

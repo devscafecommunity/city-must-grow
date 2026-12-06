@@ -63,6 +63,7 @@ public final class LevelGrowth {
     private java.util.function.IntSupplier worksUnderway = () -> 0;
     private java.util.function.IntSupplier mostWorks = () -> Integer.MAX_VALUE;
     private java.util.function.ToIntFunction<Village> cartographer = VillageGrowth.ANY_LEVEL;
+    private java.util.function.ToIntFunction<Village> librarian = VillageGrowth.ANY_LEVEL;
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -93,6 +94,18 @@ public final class LevelGrowth {
      */
     public LevelGrowth planningBy(java.util.function.ToIntFunction<Village> level) {
         this.cartographer = level;
+        return this;
+    }
+
+    /**
+     * RP.5: the village's librarian decides what it builds and whether it can pay (what it lacks
+     * goes to the market, {@link #materialsWanted}); its cartographer chooses and checks the site.
+     * Without either, nothing but the town hall starts (the hall comes with their workstations,
+     * {@link TownHall#furnish}). {@code level} is the village's librarian level, or
+     * {@link VillageGrowth#ANY_LEVEL} when the config turns the rule off.
+     */
+    public LevelGrowth decidedBy(java.util.function.ToIntFunction<Village> level) {
+        this.librarian = level;
         return this;
     }
 
@@ -152,6 +165,12 @@ public final class LevelGrowth {
             return false;
         }
         if (hasHall) {
+            // Halls built before RP.7, or whose workstations were taken, get them back once a run.
+            TownHall.built(village).ifPresent(hall -> {
+                if (TownHall.furnish(level, hall) > 0) {
+                    CityMustGrow.LOG.info("{} furnishes its town hall with the workstations of its trades", village.name());
+                }
+            });
             var moved = NaturalTownHall.reconsider(level, village);
             moved.ifPresent(better -> {
                 villages.save(village);
@@ -173,6 +192,7 @@ public final class LevelGrowth {
         }
         var hall = NaturalTownHall.adopt(level, village);
         hall.ifPresent(adopted -> {
+            TownHall.furnish(level, adopted);
             villages.save(village);
             CityMustGrow.LOG.info("{} makes its house at {} its town hall", village.name(), adopted.origin());
         });
@@ -226,8 +246,16 @@ public final class LevelGrowth {
             if (!calm.test(target) || (target.construction().isEmpty() && worksUnderway.getAsInt() >= mostWorks.getAsInt())) {
                 return Outcome.NOT_NOW;
             }
+            if (!type.id().equals(TownHall.ID)) {
+                if (librarian.applyAsInt(target) < 1) {
+                    return Outcome.NO_LIBRARIAN;
+                }
+                if (cartographer.applyAsInt(target) < 1) {
+                    return Outcome.NO_CARTOGRAPHER;
+                }
+            }
             return blueprints.find(template)
-                    .map(found -> service.start(target, type.id(), found.blueprint(), terrain))
+                    .map(found -> service.start(target, type.id(), found.blueprint(), terrain, type.placement()))
                     .orElse(Outcome.NO_TEMPLATE);
         };
         var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), cartographer, starter);

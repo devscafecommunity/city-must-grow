@@ -238,8 +238,8 @@ public final class DebugCommand {
 
     /**
      * Debug fast growth: villages near a player get what they need in their chest as they need it,
-     * start their next building as soon as one is done, and their cartographers and librarians
-     * never rest. Runs on game ticks, so ultra tick speeds it up too. Not saved.
+     * and start their next building as soon as one is done. Runs on game ticks, so ultra tick
+     * speeds it up too. Not saved.
      */
     private int fastGrowth(CommandContext<CommandSourceStack> context, ServerRuntime runtime, boolean on) {
         runtime.fastGrowth(on);
