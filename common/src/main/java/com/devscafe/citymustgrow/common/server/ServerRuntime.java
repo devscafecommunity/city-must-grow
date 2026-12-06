@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
@@ -99,6 +100,8 @@ public final class ServerRuntime {
             scheduler.add(gated.apply(Switches.System.NETWORK, dimension.network()::step));
             scheduler.add(Every.ticks(CRAFTING_PERIOD_TICKS, level::getGameTime,
                     gated.apply(Switches.System.ECONOMY, dimension::observeCrafting)));
+            scheduler.add(Every.ticks(LevelFastGrowth.STEP_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, dimension.fastGrowth()::step)));
             scheduler.add(Every.ticks(COLONY_PERIOD_TICKS, level::getGameTime,
                     gated.apply(Switches.System.NETWORK, dimension::colonize)));
         });
@@ -161,6 +164,15 @@ public final class ServerRuntime {
 
     public boolean ultraTick() {
         return ultra;
+    }
+
+    /** Debug fast growth in every dimension ({@link LevelFastGrowth}). */
+    public void fastGrowth(boolean on) {
+        dimensions.values().forEach(dimension -> dimension.fastGrowth().on(on));
+    }
+
+    public boolean fastGrowth() {
+        return dimensions.values().stream().anyMatch(dimension -> dimension.fastGrowth().on());
     }
 
     public Collection<DimensionRuntime> dimensions() {

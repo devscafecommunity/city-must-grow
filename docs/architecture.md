@@ -194,6 +194,15 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
   colocação vanilla de estruturas). Respeita `mob_griefing`.
 - O construtor é o primeiro ofício na tabela do `PhysicalWork` (1 trabalhador enquanto houver obra).
 - Debug: `/citymustgrow debug build <template>` e `/citymustgrow debug give <item> <n>`.
+- Debug `/citymustgrow debug fastgrowth on|off|status` (`LevelFastGrowth`, não fica guardado):
+  a cada segundo de jogo, cada vila perto de um jogador recebe no stock (e por isso no baú) o que
+  precisa — `FastGrowth.WORKS_KIT` (toros, tábuas, pedra, tijolos, tochas, carvão, pão), o stock de
+  fundação, o custo do clérigo, os preços e o equipamento dos guardas, tudo a pelo menos 64, e a
+  conta inteira da obra que não podia pagar (uma tag paga-se com o primeiro item dela). Sem obra,
+  decide logo, sem esperar pelo conselho do dia (dez segundos de pausa se nada arrancar). Os
+  cartógrafos e bibliotecários vanilla trabalham sempre, a qualquer hora: os cartógrafos erguem
+  muralha e pontes se houver, senão ajudam a obra; os bibliotecários ajudam a obra, senão as
+  muralhas. Corre em ticks de jogo, por isso o `ultratick` acelera-o com o resto do mundo.
 
 ## Camadas de execução
 
