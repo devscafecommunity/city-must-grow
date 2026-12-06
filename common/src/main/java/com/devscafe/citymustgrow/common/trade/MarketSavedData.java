@@ -107,6 +107,12 @@ public final class MarketSavedData extends SavedData implements TradeLedger {
         return List.copyOf(histories.getOrDefault(village, new ArrayDeque<>()));
     }
 
+    /** The trader earned {@code points} of standing with the village outside a trade (defending it, R3.13). */
+    public void credit(VillageId village, TraderId trader, long points, long today) {
+        put(village, trader, standing(village, trader).earn(points, today));
+        setDirty();
+    }
+
     private void put(VillageId village, TraderId trader, Standing standing) {
         standings.computeIfAbsent(village, id -> new HashMap<>()).put(trader, standing);
     }

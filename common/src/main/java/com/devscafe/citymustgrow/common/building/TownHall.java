@@ -1,7 +1,6 @@
 package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.api.ResourceId;
-import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -29,7 +28,7 @@ public final class TownHall {
 
     /** The town hall's lot, once built (not while under construction). */
     public static Optional<Lot> built(Village village) {
-        var underway = village.construction().map(Construction::lot);
+        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(ID))
                 .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))

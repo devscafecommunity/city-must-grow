@@ -493,6 +493,96 @@ final class DefenseGameTests {
         });
     }
 
+    /**
+     * R3.6 and R3.5: a guard away (in a chunk nobody has loaded) keeps its place on the roster; one
+     * that dies is struck off, counted as lost and replaced at once, though the village hired a
+     * guard moments ago and would otherwise wait a day.
+     */
+    static void aGuardAwayKeepsItsPlaceAndAFallenOneIsReplacedFirst(GameTestHelper helper) {
+        buildFloor(helper);
+        var level = helper.getLevel();
+        var village = foundVillage(helper, "Baixas Teste");
+        village.growPopulation(6);
+        village.stockpile().deposit(GuardRecruitment.IRON, 40);
+        villages(helper).save(village);
+        var rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
+        var away = UUID.randomUUID();
+        rosters.takeBack(village.id(), away);
+        var fallen = hireActorGuard(helper, village, CENTER.offset(0, 0, 2));
+        fallen.kill(level);
+
+        helper.succeedWhen(() -> {
+            var hired = rosters.hired(village.id());
+            helper.assertTrue(hired.contains(away), "a guard away should keep its place, roster " + hired);
+            helper.assertFalse(hired.contains(fallen.getUUID()), "the fallen guard should be struck off");
+            helper.assertTrue(rosters.lost(village.id()) == 1, "the village should count one guard lost");
+            helper.assertTrue(rosters.unreplaced(village.id()) == 0 && hired.size() == 2,
+                    "the fallen guard should be replaced at once, roster " + hired);
+            cleanUp(helper, village, hired.stream().map(level::getEntity).filter(Objects::nonNull).toList());
+        });
+    }
+
+    /** R3.6: a guard whose village is gone is taken in by the village it stands in. */
+    static void aGuardWhoseVillageIsGoneIsTakenIn(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Acolhe Teste");
+        var orphan = actorOf(helper, GuardRecruitment.GUARD_PERSONA.toString(), CENTER.offset(3, 0, 0),
+                net.minecraft.world.item.Items.IRON_SWORD, null);
+        var persona = new com.devscafe.citymustgrow.common.actor.Persona(GuardRecruitment.GUARD_PERSONA, "x", 0,
+                java.util.Map.of(), 1f, 30, 2, true, Optional.empty());
+        orphan.serve(new VillageId(UUID.randomUUID()), "Vila Perdida", persona);
+        var rosters = helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(rosters.hired(village.id()).contains(orphan.getUUID()), "the village should take the guard in");
+            helper.assertTrue(orphan.village().equals(Optional.of(village.id())), "the guard should serve its new village");
+            cleanUp(helper, village, List.of(orphan));
+        });
+    }
+
+    /** R3.5: out of danger, a hurt golem guard is repaired with an iron ingot from the stock. */
+    static void aHurtGolemGuardIsRepairedWithIronFromTheStock(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Ferro Teste");
+        village.stockpile().deposit(GuardRecruitment.IRON, 5);
+        villages(helper).save(village);
+        var golem = helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 3));
+        helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE).takeBack(village.id(), golem.getUUID());
+        golem.setHealth(golem.getMaxHealth() - 40);
+        float hurt = golem.getHealth();
+
+        helper.succeedWhen(() -> {
+            long iron = villages(helper).find(village.id()).orElseThrow().stockpile().amount(GuardRecruitment.IRON);
+            helper.assertTrue(golem.getHealth() >= hurt + 25 && iron <= 4,
+                    "the golem should be repaired with iron, health " + golem.getHealth() + ", iron " + iron);
+            cleanUp(helper, village, List.of(golem));
+        });
+    }
+
+    /** R3.13: a player who kills a hostile the village watches earns standing with it. */
+    static void aPlayerWhoKillsAHostileEarnsStanding(GameTestHelper helper) {
+        buildFloor(helper);
+        var level = helper.getLevel();
+        var village = foundVillage(helper, "Defesa Teste");
+        var husk = helper.spawn(EntityType.HUSK, CENTER.offset(8, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        var player = GameTestSupport.connectPlayer(helper, "defender");
+        var at = helper.absolutePos(CENTER.offset(0, 0, -6));
+        player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        // After the village has watched the husk for a step or two.
+        helper.runAfterDelay(30, () -> husk.hurtServer(level, level.damageSources().playerAttack(player), 1_000f));
+        var trader = new com.devscafe.citymustgrow.core.trade.TraderId(player.getUUID());
+
+        helper.succeedWhen(() -> {
+            var standing = com.devscafe.citymustgrow.common.trade.Markets.ledger(level).standing(village.id(), trader);
+            helper.assertTrue(standing.points() + standing.pending() >= LevelDefense.DEFENSE_POINTS,
+                    "the defender should earn standing, has " + standing);
+            level.getServer().getPlayerList().remove(player);
+            cleanUp(helper, village, List.of(husk));
+        });
+    }
+
     private static boolean isNear(GameTestHelper helper, Entity entity, double distance) {
         return isNear(helper, entity, CENTER, distance);
     }
