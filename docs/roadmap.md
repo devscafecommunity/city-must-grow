@@ -444,7 +444,7 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 - [ ] **R4.8 (P2)** Procura visível: necessidades (obra, guardas) aparecem como prémio de preço, com explicação na lore do item (base, stock, meta).
 
 ### Reputação
-- [ ] **R4.9 (P2)** Decaimento lento até ao neutro, limites, penalizações (roubo, ataques a villagers e golems) e perdão. Uma só fonte de verdade documentada face ao Gossip vanilla.
+- [x] **R4.9 (P2)** Decaimento lento até ao neutro, limites, penalizações (roubo, ataques a villagers e golems) e perdão. Uma só fonte de verdade documentada face ao Gossip vanilla. *Feito em parte:* decaimento, perdão, limites e documentação (`Standing`, `docs/architecture.md`); só o roubo penaliza, os ataques a villagers e golems continuam por ligar.
 - [ ] **R4.10 (P2)** Roubo no armazém (pendente): detetar retiradas sem pagamento, com opção de pagar ao retirar.
 
 ### Interface
