@@ -44,7 +44,7 @@ public final class LevelMerchants {
 
     /** Where the village's merchant stands: the middle of its built market lot. */
     public static Optional<BlockPos> stall(Village village) {
-        var underway = village.construction().map(construction -> construction.lot());
+        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(MARKET))
                 .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))

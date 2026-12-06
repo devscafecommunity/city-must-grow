@@ -17,6 +17,7 @@ import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -91,6 +92,35 @@ public final class ConstructionService {
     }
 
     /**
+     * Starts repairing the building on {@code lot} (R3.12): {@code missing} holds the placements an
+     * attack took, and only they are paid for, up front like any work. The builder then goes over
+     * the whole blueprint and puts back what is not there; what still stands costs it no turn.
+     */
+    public Outcome repair(Village village, Lot lot, Blueprint blueprint, int rotation,
+                          List<com.devscafe.citymustgrow.core.building.Placement> missing) {
+        if (village.construction().isPresent()) {
+            return Outcome.BUSY;
+        }
+        if (!village.plan().lots().contains(lot)) {
+            return Outcome.NO_ROOM;
+        }
+        var cost = costs.costOf(repairBill(blueprint, missing));
+        if (!Payment.tryPay(village.stockpile(), cost, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
+        village.startConstruction(Construction.repair(lot, blueprint.id(), rotation));
+        repository.save(village);
+        return Outcome.STARTED;
+    }
+
+    /** What putting back {@code missing} of {@code blueprint} takes. */
+    public static java.util.Map<ResourceId, Long> repairBill(Blueprint blueprint,
+                                                          List<com.devscafe.citymustgrow.core.building.Placement> missing) {
+        return new Blueprint(blueprint.id(), blueprint.width(), blueprint.height(), blueprint.depth(), missing,
+                blueprint.items(), blueprint.front()).bill();
+    }
+
+    /**
      * Gives up an abandoned work: the lot is freed and the share of the materials not yet built in
      * is refunded to the stock ({@code (total - done) / total} of each cost; a cost by tag goes back as
      * the member of the tag the village holds most of, or is lost if it holds none). Returns what was
@@ -99,6 +129,12 @@ public final class ConstructionService {
     public java.util.Map<ResourceId, Long> abandon(Village village, Blueprint blueprint) {
         var construction = village.construction();
         if (construction.isEmpty()) {
+            return java.util.Map.of();
+        }
+        if (construction.get().repair()) {
+            // The building stays; what the repair did not put back is not refunded.
+            village.finishConstruction();
+            repository.save(village);
             return java.util.Map.of();
         }
         int total = Math.max(1, BuildOrder.steps(blueprint).size());

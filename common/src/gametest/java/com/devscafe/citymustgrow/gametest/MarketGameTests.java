@@ -19,8 +19,6 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
-import com.mojang.authlib.GameProfile;
-import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,13 +26,9 @@ import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
@@ -345,15 +339,7 @@ final class MarketGameTests {
 
         /** A survival player on a fake connection, like {@code makeMockServerPlayerInLevel} (deprecated) does. */
         private static ServerPlayer connectPlayer(GameTestHelper helper) {
-            var server = helper.getLevel().getServer();
-            var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "market-tester"), false);
-            var player = new ServerPlayer(server, helper.getLevel(), cookie.gameProfile(), cookie.clientInformation());
-            var connection = new Connection(PacketFlow.SERVERBOUND);
-            new EmbeddedChannel(connection);
-            server.getPlayerList().placeNewPlayer(connection, player, cookie);
-            player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
-            player.setGameMode(GameType.SURVIVAL);
-            return player;
+            return GameTestSupport.connectPlayer(helper, "market-tester");
         }
 
         /** Use on the villager, as the client sends it, sneaking or not. */

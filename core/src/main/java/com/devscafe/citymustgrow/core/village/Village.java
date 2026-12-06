@@ -123,6 +123,11 @@ public final class Village {
         return Optional.ofNullable(construction);
     }
 
+    /** The lot of a new building going up (a repair is not: its building still stands). */
+    public Optional<Lot> underway() {
+        return construction().filter(work -> !work.repair()).map(Construction::lot);
+    }
+
     public void startConstruction(Construction started) {
         if (construction != null) {
             throw new IllegalStateException(name + " is already building " + construction.blueprint());

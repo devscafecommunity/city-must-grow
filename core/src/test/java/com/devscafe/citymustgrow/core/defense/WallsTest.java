@@ -147,4 +147,19 @@ class WallsTest {
     private static double distance(Position a, Position b) {
         return Math.sqrt(Math.pow(a.x() - b.x(), 2) + Math.pow(a.z() - b.z(), 2));
     }
+
+    /** RP.6: with its gates where its ways cross, the ring is whole on the axes too. */
+    @Test
+    void without_axis_gates_the_ring_is_whole_and_contains_the_axis_columns() {
+        var center = new Position(0, 64, 0);
+        var points = List.of(center, new Position(12, 64, 12), new Position(-12, 64, -12));
+
+        var gated = Walls.outline(points, center);
+        var whole = Walls.outline(points, center, false);
+
+        assertThat(whole).containsAll(gated);
+        assertThat(whole.size()).isGreaterThan(gated.size());
+        assertThat(whole).anyMatch(at -> at.x() == center.x() || at.z() == center.z());
+        assertThat(gated).noneMatch(at -> at.x() == center.x() || at.z() == center.z());
+    }
 }

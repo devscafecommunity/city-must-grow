@@ -36,7 +36,7 @@ public final class VillageTier {
 
     /** Whether the town hall stands (not only planned or under way). */
     public static boolean hasTownHall(Village village) {
-        var underway = village.construction().map(Construction::lot);
+        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(TOWN_HALL))
                 .anyMatch(lot -> underway.filter(lot::equals).isEmpty());

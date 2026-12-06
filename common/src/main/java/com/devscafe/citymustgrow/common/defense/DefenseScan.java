@@ -1,14 +1,15 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.core.building.BuildingType;
-import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -23,13 +24,20 @@ import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -55,11 +63,25 @@ final class DefenseScan {
     private static final int MAX_GUARDS = 8;
     private static final int MAX_HOSTILES = 24;
     private static final long ROUTES_TICKS = 1_200;
+    /** A hired guard away this long (a day) is struck off the roster (R3.6). */
+    static final long AWAY_TICKS = 24_000;
+    /** The rally point stands this many blocks out of the hall's door (RP.1). */
+    static final int RALLY_OUT = 2;
+    /** Doors are looked for this many blocks above the hall's ground (a step or a raised floor). */
+    private static final int DOOR_REACH = 2;
+    static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
 
     private final ServerLevel level;
     private final DefenseSavedData rosters;
     private final Supplier<WorldContent> content;
     private final Map<VillageId, GuardRoutes> routes = new HashMap<>();
+    private final Map<VillageId, Gathering> gatherings = new HashMap<>();
+    /** Since when each hired guard that was not found has been away. */
+    private final Map<UUID, Long> away = new HashMap<>();
+
+    /** Where a village gathers, worked out for one hall and center (the door is looked up once). */
+    private record Gathering(Optional<Lot> hall, Position center, Position rally) {
+    }
 
     DefenseScan(ServerLevel level, DefenseSavedData rosters, Supplier<WorldContent> content) {
         this.level = level;
@@ -93,7 +115,7 @@ final class DefenseScan {
         return new VillageWatch(village, center, VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS), guards,
                 VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES), raid != null && raid.isActive(),
                 bellRinging(center), watchtowers, shelters(village), level.isDarkOutside(), rally(village),
-                routes.perimeter(), routes.inner(), spotter(village));
+                routes.perimeter(), routes.inner(), spotter(village), posts(village));
     }
 
     /** The village's spotter, if it is around; one that is gone is struck off. */
@@ -121,9 +143,123 @@ final class DefenseScan {
         return fresh;
     }
 
-    /** The town hall once built (the village's heart, where everyone gathers), else the bell / center. */
-    static Position rally(Village village) {
-        return TownHall.middle(village).orElse(village.site().center());
+    /**
+     * Where the village gathers: once the town hall is built, the square at its door,
+     * {@link #RALLY_OUT} blocks out of it (RP.1). The hall itself is a shelter, for the night
+     * and the alarm, not where the guards stand. Before the hall, the bell (the center).
+     */
+    Position rally(Village village) {
+        var hall = TownHall.built(village);
+        var center = village.site().center();
+        var known = gatherings.get(village.id());
+        if (known != null && known.hall().equals(hall) && known.center().equals(center)) {
+            return known.rally();
+        }
+        var rally = hall.map(lot -> atTheDoor(village, lot)).orElse(center);
+        gatherings.put(village.id(), new Gathering(hall, center, rally));
+        return rally;
+    }
+
+    /**
+     * Out of the hall's door that faces the rest of the village (the middle of the other lots;
+     * south when there are none). With no door found, out of the middle of the side facing them.
+     */
+    private Position atTheDoor(Village village, Lot hall) {
+        int midX = hall.origin().x() + hall.width() / 2;
+        int midZ = hall.origin().z() + hall.depth() / 2;
+        var others = village.plan().lots().stream().filter(lot -> !lot.equals(hall)).toList();
+        double towardX = others.isEmpty() ? midX
+                : others.stream().mapToDouble(lot -> lot.origin().x() + lot.width() / 2.0).average().orElse(midX);
+        double towardZ = others.isEmpty() ? midZ + hall.depth()
+                : others.stream().mapToDouble(lot -> lot.origin().z() + lot.depth() / 2.0).average().orElse(midZ);
+        var door = doors(hall).stream()
+                .min(Comparator.comparingDouble((BlockPos pos) -> square(pos.getX() - towardX) + square(pos.getZ() - towardZ))
+                        .thenComparing(Comparator.naturalOrder()));
+        int x;
+        int z;
+        if (door.isPresent()) {
+            x = door.get().getX();
+            z = door.get().getZ();
+        } else if (Math.abs(towardX - midX) > Math.abs(towardZ - midZ)) {
+            x = towardX < midX ? hall.origin().x() : hall.maxX();
+            z = midZ;
+        } else {
+            x = midX;
+            z = towardZ < midZ ? hall.origin().z() : hall.maxZ();
+        }
+        // Out through the side of the lot the spot is nearest to.
+        int west = x - hall.origin().x();
+        int east = hall.maxX() - x;
+        int north = z - hall.origin().z();
+        int south = hall.maxZ() - z;
+        int nearest = Math.min(Math.min(west, east), Math.min(north, south));
+        if (nearest == west) {
+            x = hall.origin().x() - RALLY_OUT;
+        } else if (nearest == east) {
+            x = hall.maxX() + RALLY_OUT;
+        } else if (nearest == north) {
+            z = hall.origin().z() - RALLY_OUT;
+        } else {
+            z = hall.maxZ() + RALLY_OUT;
+        }
+        return new Position(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+    }
+
+    /** The bottoms of the doors in the hall's lot, at its ground floor. */
+    private List<BlockPos> doors(Lot hall) {
+        var doors = new ArrayList<BlockPos>();
+        for (int x = hall.origin().x(); x <= hall.maxX(); x++) {
+            for (int z = hall.origin().z(); z <= hall.maxZ(); z++) {
+                for (int y = hall.origin().y(); y <= hall.origin().y() + DOOR_REACH; y++) {
+                    var pos = new BlockPos(x, y, z);
+                    var state = level.getBlockState(pos);
+                    if (state.getBlock() instanceof DoorBlock && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
+                        doors.add(pos);
+                    }
+                }
+            }
+        }
+        return doors;
+    }
+
+    private static double square(double value) {
+        return value * value;
+    }
+
+    /**
+     * The posts of the village: one on top of every built archer tower (RP.1), its highest floor
+     * that is not a railing or a step, the one nearest the tower's middle.
+     */
+    private List<Position> posts(Village village) {
+        var underway = village.underway();
+        return village.plan().lots().stream()
+                .filter(lot -> lot.building().equals(ARCHER_TOWER))
+                .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
+                .flatMap(lot -> post(lot).stream())
+                .toList();
+    }
+
+    private Optional<Position> post(Lot tower) {
+        int midX = tower.origin().x() + tower.width() / 2;
+        int midZ = tower.origin().z() + tower.depth() / 2;
+        Position best = null;
+        long bestDistance = Long.MAX_VALUE;
+        for (int x = tower.origin().x(); x <= tower.maxX(); x++) {
+            for (int z = tower.origin().z(); z <= tower.maxZ(); z++) {
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                var floor = level.getBlockState(new BlockPos(x, y - 1, z)).getBlock();
+                if (y <= tower.origin().y() + 2 || floor instanceof FenceBlock || floor instanceof WallBlock
+                        || floor instanceof StairBlock) {
+                    continue;
+                }
+                long distance = (long) (x - midX) * (x - midX) + (long) (z - midZ) * (z - midZ);
+                if (best == null || y > best.y() || y == best.y() && distance < bestDistance) {
+                    best = new Position(x, y, z);
+                    bestDistance = distance;
+                }
+            }
+        }
+        return Optional.ofNullable(best);
     }
 
     /**
@@ -135,7 +271,7 @@ final class DefenseScan {
                 .filter(BuildingType::shelter)
                 .map(BuildingType::id)
                 .collect(Collectors.toSet());
-        var building = village.construction().map(Construction::lot);
+        var building = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> shelterTypes.contains(lot.building()))
                 .filter(lot -> building.map(underway -> !underway.equals(lot)).orElse(true))
@@ -152,22 +288,28 @@ final class DefenseScan {
     }
 
     /**
-     * The village's hired guards (actors, or golems hired before actors existed) that are still
-     * around; the ones that are gone are dismissed.
+     * The village's hired guards (actors, or golems hired before actors existed) that are around
+     * (R3.6). One seen dying fell: struck off and replaced first ({@link DefenseSavedData#fallen}).
+     * One not found is away (in a chunk that is not loaded, or wandered off): it stays the
+     * village's for {@link #AWAY_TICKS}, so a restart or an unloaded chunk loses nobody, and only
+     * then is struck off; if it turns up later it is taken back ({@link LevelDefense}).
      */
     private List<PathfinderMob> hired(Village village) {
-        var present = rosters.hired(village.id()).stream()
-                .map(level::getEntity)
-                .filter(Objects::nonNull)
-                .filter(Entity::isAlive)
-                .filter(PathfinderMob.class::isInstance)
-                .map(PathfinderMob.class::cast)
-                .toList();
-        var presentIds = present.stream().map(Entity::getUUID).collect(Collectors.toSet());
-        rosters.hired(village.id()).stream()
-                .filter(id -> !presentIds.contains(id))
-                .toList()
-                .forEach(id -> rosters.dismiss(village.id(), id));
+        long now = level.getGameTime();
+        var present = new ArrayList<PathfinderMob>();
+        for (var id : rosters.hired(village.id())) {
+            var entity = level.getEntity(id);
+            if (entity instanceof PathfinderMob guard && guard.isAlive()) {
+                away.remove(id);
+                present.add(guard);
+            } else if (entity instanceof LivingEntity dying && dying.isDeadOrDying()) {
+                away.remove(id);
+                rosters.fallen(village.id(), id);
+            } else if (now - away.computeIfAbsent(id, missing -> now) >= AWAY_TICKS) {
+                away.remove(id);
+                rosters.dismiss(village.id(), id);
+            }
+        }
         return present;
     }
 
