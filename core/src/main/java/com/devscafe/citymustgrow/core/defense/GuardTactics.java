@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -138,7 +139,8 @@ public final class GuardTactics {
     }
 
     /**
-     * Calm: the perimeter guards walk it one each way, the third the inner round; the others live
+     * Calm: every archer holds a post on an archer tower while there is one free (RP.1); of the
+     * rest, the perimeter guards walk it one each way, the third the inner round; the others live
      * their vanilla life by day and, at night, take turns between the perimeter and resting.
      */
     private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards) {
@@ -149,8 +151,30 @@ public final class GuardTactics {
                 .orElse(situation.rally());
         long night = situation.now() / DAY_TICKS;
         var orders = new ArrayList<GuardOrder>();
-        for (int i = 0; i < guards.size(); i++) {
-            var guard = guards.get(i);
+        // RP.1: the closest archer and free post (the top of an archer tower) pair up first, then the
+        // next closest, so an archer standing by a tower keeps it.
+        var posted = new TreeSet<UUID>();
+        var archers = new ArrayList<>(guards.stream().filter(guard -> situation.archers().contains(guard.id())).toList());
+        var freePosts = new ArrayList<>(situation.posts().stream().sorted().toList());
+        while (!archers.isEmpty() && !freePosts.isEmpty()) {
+            Actor bestArcher = archers.getFirst();
+            Position bestPost = freePosts.getFirst();
+            for (var archer : archers) {
+                for (var post : freePosts) {
+                    if (post.distanceSquared(archer.position()) < bestPost.distanceSquared(bestArcher.position())) {
+                        bestArcher = archer;
+                        bestPost = post;
+                    }
+                }
+            }
+            archers.remove(bestArcher);
+            freePosts.remove(bestPost);
+            posted.add(bestArcher.id());
+            orders.add(new GuardOrder.Post(bestArcher.id(), bestPost));
+        }
+        var others = guards.stream().filter(guard -> !posted.contains(guard.id())).toList();
+        for (int i = 0; i < others.size(); i++) {
+            var guard = others.get(i);
             var here = guard.position();
             orders.add(switch (i) {
                 case 0 -> new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, 1));

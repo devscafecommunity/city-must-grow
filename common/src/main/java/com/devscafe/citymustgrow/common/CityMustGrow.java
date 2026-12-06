@@ -176,6 +176,7 @@ public final class CityMustGrow {
     public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         DebugCommand.register(dispatcher, this::runtime, content::content);
         com.devscafe.citymustgrow.common.command.ConfigCommands.register(dispatcher, config, this::runtime);
+        com.devscafe.citymustgrow.common.command.WallCommands.register(dispatcher, this::runtime);
         MarketDebug.register(dispatcher, markets);
         RequestDebug.register(dispatcher, requests);
         ActorDebug.register(dispatcher, personas);

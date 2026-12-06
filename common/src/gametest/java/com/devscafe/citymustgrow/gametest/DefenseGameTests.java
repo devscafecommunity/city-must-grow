@@ -63,6 +63,7 @@ final class DefenseGameTests {
     private static final double GATHERED = 4.5;
     private static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
     private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
+    private static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
 
     private DefenseGameTests() {
     }
@@ -401,8 +402,12 @@ final class DefenseGameTests {
     }
 
     private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
+        return hireActorGuard(helper, village, relative, GuardRecruitment.GUARD_PERSONA.toString());
+    }
+
+    private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative, String persona) {
         helper.assertTrue(executeAt(helper, helper.absolutePos(relative),
-                "citymustgrow debug actor " + GuardRecruitment.GUARD_PERSONA) == 1, "debug actor should spawn a guard");
+                "citymustgrow debug actor " + persona) == 1, "debug actor should spawn a guard");
         var guard = helper.getEntities(ActorType.get(), relative, 1).getFirst();
         helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE)
                 .hire(village.id(), guard.getUUID(), helper.getLevel().getGameTime());
@@ -453,6 +458,38 @@ final class DefenseGameTests {
             helper.assertFalse(husk.isAlive(), "the husk should have been killed by a guard the tower warned");
             helper.assertTrue(husk.getLastHurtByMob() instanceof Actor, "a guard should have killed the husk");
             cleanUp(helper, village, List.of(guards.get(0), guards.get(1)));
+        });
+    }
+
+    /**
+     * RP.1: on a calm day a hired archer climbs the village's archer tower (the shipped template)
+     * and stands on its post, instead of keeping to the town hall; a plain guard does not take it.
+     */
+    static void anArcherClimbsItsTowerAndHoldsThePost(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Torre Arqueiro Teste");
+        var towerOrigin = CENTER.offset(8, 0, -3);
+        var template = helper.getLevel().getStructureManager()
+                .get(net.minecraft.resources.Identifier.parse("citymustgrow:archer_tower")).orElseThrow();
+        var size = template.getSize();
+        var absolute = helper.absolutePos(towerOrigin);
+        template.placeInWorld(helper.getLevel(), absolute, absolute,
+                new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings(),
+                helper.getLevel().getRandom(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        village.plan().add(new Lot(ARCHER_TOWER, SettlementScanner.position(absolute), size.getX(), size.getZ()));
+        villages(helper).save(village);
+        int postY = absolute.getY() + size.getY() - 1;
+        var archer = hireActorGuard(helper, village, CENTER.offset(2, 0, 4), "citymustgrow:archer");
+        var guard = hireActorGuard(helper, village, CENTER.offset(-2, 0, 4));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(archer.blockPosition().getY() >= postY
+                            && isNear(helper, archer, towerOrigin.offset(size.getX() / 2, 0, size.getZ() / 2), size.getZ()),
+                    "the archer should stand on the top of its tower, is at " + archer.blockPosition());
+            helper.assertTrue(guard.blockPosition().getY() < postY, "a plain guard should not take the post");
+            cleanUp(helper, village, List.of(archer, guard));
+            BlockPos.betweenClosed(towerOrigin, towerOrigin.offset(size.getX() - 1, size.getY() - 1, size.getZ() - 1))
+                    .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
         });
     }
 
