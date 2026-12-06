@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:a_full_output_consumes_nothing_and_breaking_drops_the_contents",
-  "environment": "minecraft:default",
+  "environment": "citymustgrow:contracts",
   "structure": "citymustgrow:work_area",
   "max_ticks": 200
 }

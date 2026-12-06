@@ -242,4 +242,62 @@ class LotPlannerTest {
 
         assertThat(tower.distanceSquaredTo(CENTER)).isGreaterThan(outermost);
     }
+
+    @Test
+    void no_lot_is_planned_within_two_blocks_of_lava() {
+        // A lava pool east of the plaza: the first ring's eastern spots are all near it.
+        var terrain = new FakeTerrain((x, z) -> x >= 9 && x <= 11 && z >= -2 && z <= 2
+                ? new Column(63, Surface.LAVA) : new Column(63, Surface.BUILDABLE));
+
+        var lots = IntStream.range(0, 12).mapToObj(i -> planner.plan(HOUSE, 4, 4, CENTER, plan, terrain))
+                .flatMap(java.util.Optional::stream)
+                .peek(plan::add)
+                .toList();
+
+        assertThat(lots).isNotEmpty().allSatisfy(lot -> {
+            int dx = Math.max(Math.max(9 - lot.maxX(), lot.origin().x() - 11), 0);
+            int dz = Math.max(Math.max(-2 - lot.maxZ(), lot.origin().z() - 2), 0);
+            assertThat(Math.max(dx, dz)).as("distance from lava of " + lot).isGreaterThan(LotPlanner.LAVA_REACH);
+        });
+    }
+
+    @Test
+    void the_village_grows_along_its_streets() {
+        // A street runs north from the plaza; the rest is just as flat.
+        var terrain = new FakeTerrain((x, z) -> x >= 0 && x <= 1 && z <= -3
+                ? new Column(63, Surface.WAY) : new Column(63, Surface.BUILDABLE));
+        var without = new LotPlanner(SETTINGS).plan(HOUSE, 4, 4, CENTER, new VillagePlan(), flat()).orElseThrow();
+
+        var lot = planner.plan(HOUSE, 4, 4, CENTER, plan, terrain).orElseThrow();
+
+        int gapX = Math.max(0, Math.max(0 - lot.maxX(), lot.origin().x() - 1));
+        assertThat(gapX).as("beside the street: " + lot).isLessThanOrEqualTo(LotPlanner.STREET_REACH);
+        assertThat(lot.maxZ()).isLessThan(0);
+        assertThat(lot).isNotEqualTo(without);
+    }
+
+    /**
+     * R2.15: a village of thirty buildings plans its next lot on bumpy ground well within the budget
+     * measured in play (2 to 8 ms a decision). The bound is generous so a slow build machine does not
+     * fail it; a planner that reads the ground per candidate instead of once would.
+     */
+    @Test
+    void planning_stays_within_its_budget() {
+        var random = SimRandom.seeded(7);
+        var heights = new HashMap<Long, Column>();
+        var terrain = new FakeTerrain((x, z) -> heights.computeIfAbsent(((long) x << 32) ^ (z & 0xFFFFFFFFL),
+                key -> new Column(64 + random.nextInt(3), random.nextInt(25) == 0 ? Surface.WAY : Surface.BUILDABLE)));
+        IntStream.range(0, 30).mapToObj(i -> planner.plan(HOUSE, 5 + i % 3, 5 + i % 2, CENTER, plan, terrain))
+                .flatMap(java.util.Optional::stream)
+                .forEach(plan::add);
+
+        // Warm up, then time the next decisions.
+        IntStream.range(0, 5).forEach(i -> planner.plan(HOUSE, 7, 7, CENTER, plan, terrain));
+        long start = System.nanoTime();
+        int runs = 20;
+        IntStream.range(0, runs).forEach(i -> planner.plan(HOUSE, 7, 7, CENTER, plan, terrain));
+        double millis = (System.nanoTime() - start) / 1_000_000.0 / runs;
+
+        assertThat(millis).as("ms per plan").isLessThan(40.0);
+    }
 }

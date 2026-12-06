@@ -15,7 +15,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * {@code /citymustgrow debug needs} and {@code debug grow}: what the nearest village wants to build
- * and, on demand, its decision right now (with how long the decision took, lot planning included).
+ * and, on demand, its decision right now (with how long the decision took, lot planning included);
+ * {@code debug grow why} shows its reasoning (R2.12).
  */
 final class GrowthDebug {
 
@@ -49,6 +50,30 @@ final class GrowthDebug {
             var message = "%s decided in %dus: %s".formatted(village.name(), micros, describe(attempts));
             boolean started = attempts.stream().anyMatch(attempt -> attempt.outcome() == Outcome.STARTED);
             return started ? reply(context, message) : fail(context, message);
+        });
+    }
+
+    /**
+     * Every building type as the nearest village ranks it: wanted or why not (its condition, its
+     * cartographer), urgency, cost, score, whether the stock affords it and whether the village is
+     * saving for it; then its last decision. Returns the number of types it wants.
+     */
+    static int why(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
+        return withNearestVillage(context, dimension, village -> {
+            dimension.growth().countHomes(village);
+            var reasons = dimension.growth().why(village);
+            var lines = reasons.stream().map(reason -> {
+                var ranked = reason.ranked();
+                String state = ranked.wanted() ? "wanted" : !ranked.holds() ? "not needed" : "needs a better cartographer";
+                return "%s %s: urgency %.1f, cost %d, score %.1f%s, %s%s".formatted(ranked.type().id(), state,
+                        ranked.urgency(), ranked.cost(), ranked.score(), ranked.committed() ? " (saving for it)" : "",
+                        reason.affordable() ? "affordable" : "not affordable",
+                        reason.template().map(template -> " -> " + template).orElse(" -> no template"));
+            }).collect(Collectors.joining("\n"));
+            reply(context, "%s pop=%d homes=%d building=%s\n%s\nlast decision: %s".formatted(village.name(),
+                    village.population(), village.homes(), village.construction().isPresent() ? "yes" : "no", lines,
+                    describe(dimension.growth().lastDecision(village.id()))));
+            return (int) reasons.stream().filter(reason -> reason.ranked().wanted()).count();
         });
     }
 

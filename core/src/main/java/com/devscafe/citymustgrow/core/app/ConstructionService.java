@@ -17,13 +17,15 @@ import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
+import java.util.List;
 import java.util.Objects;
 
 /**
  * Use case: a village starts and finishes buildings. Starting needs a free lot and the whole
  * material cost, paid up front from the stock (nothing is paid without land, nothing is reserved
  * without the materials); the building then faces the village center. A building with a plot set
- * aside for it ({@link Plots}) goes there, if it fits.
+ * aside for it ({@link Plots}) goes there, if it fits. The stone of the foundation the chosen lot
+ * needs ({@link Earthworks}, R2.3) is paid with the rest.
  */
 public final class ConstructionService {
 
@@ -82,12 +84,45 @@ public final class ConstructionService {
         if (lot.isEmpty()) {
             return Outcome.NO_ROOM;
         }
-        Payment.tryPay(village.stockpile(), cost, groups);
+        // R2.3: where the ground falls away under the lot's edge, a stone foundation is paid for too.
+        var total = Earthworks.of(lot.get(), terrain).addedTo(cost);
+        if (!Payment.tryPay(village.stockpile(), total, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
         plot.ifPresent(village.plan()::remove);
         village.plan().add(lot.get());
         village.startConstruction(new Construction(lot.get(), blueprint.id(), Orientation.facingCenter(blueprint, lot.get(), center)));
         repository.save(village);
         return Outcome.STARTED;
+    }
+
+    /**
+     * Starts repairing the building on {@code lot} (R3.12): {@code missing} holds the placements an
+     * attack took, and only they are paid for, up front like any work. The builder then goes over
+     * the whole blueprint and puts back what is not there; what still stands costs it no turn.
+     */
+    public Outcome repair(Village village, Lot lot, Blueprint blueprint, int rotation,
+                          List<com.devscafe.citymustgrow.core.building.Placement> missing) {
+        if (village.construction().isPresent()) {
+            return Outcome.BUSY;
+        }
+        if (!village.plan().lots().contains(lot)) {
+            return Outcome.NO_ROOM;
+        }
+        var cost = costs.costOf(repairBill(blueprint, missing));
+        if (!Payment.tryPay(village.stockpile(), cost, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
+        village.startConstruction(Construction.repair(lot, blueprint.id(), rotation));
+        repository.save(village);
+        return Outcome.STARTED;
+    }
+
+    /** What putting back {@code missing} of {@code blueprint} takes. */
+    public static java.util.Map<ResourceId, Long> repairBill(Blueprint blueprint,
+                                                          List<com.devscafe.citymustgrow.core.building.Placement> missing) {
+        return new Blueprint(blueprint.id(), blueprint.width(), blueprint.height(), blueprint.depth(), missing,
+                blueprint.items(), blueprint.front()).bill();
     }
 
     /**
@@ -99,6 +134,12 @@ public final class ConstructionService {
     public java.util.Map<ResourceId, Long> abandon(Village village, Blueprint blueprint) {
         var construction = village.construction();
         if (construction.isEmpty()) {
+            return java.util.Map.of();
+        }
+        if (construction.get().repair()) {
+            // The building stays; what the repair did not put back is not refunded.
+            village.finishConstruction();
+            repository.save(village);
             return java.util.Map.of();
         }
         int total = Math.max(1, BuildOrder.steps(blueprint).size());

@@ -5,6 +5,9 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.contract.ContractBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
+import com.devscafe.citymustgrow.protocol.ContractMenu;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.connection.ClientRequirement;
 import com.devscafe.citymustgrow.common.connection.HandshakeTask;
@@ -53,6 +56,9 @@ public final class CityMustGrowFabric implements ModInitializer {
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
         ContractBlocks.bind(contract, Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ContractBlocks.ENTITY_KEY,
                 FabricBlockEntityTypeBuilder.create(ContractEntity::new, contract).build()));
+        // Public on Fabric through Fabric API's transitive access wideners.
+        ContractMenu.bind(Registry.register(BuiltInRegistries.MENU, ContractMenu.KEY,
+                new MenuType<>(ContractMenu::new, FeatureFlags.VANILLA_SET)));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);

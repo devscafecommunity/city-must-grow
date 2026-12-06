@@ -39,6 +39,13 @@ import net.minecraft.world.level.gamerules.GameRules;
  * builder took a house's beams along with the tree beside it). Trees near anything built, or
  * that a claim check protects, are left alone too. Only loaded chunks are looked at, and breaking
  * respects the {@code mob_griefing} game rule like other villager block changes.
+ *
+ * <p>Sustainability (R1.8): every tree is replanted with its own species; a tree with a 2x2 trunk
+ * (dark oak, pale oak, giant spruce and jungle) is replanted with four saplings in a square, the
+ * only way those grow back. Mangroves are left alone on purpose (their roots stand in water and
+ * their propagules hang from the leaves), and so are huge mushrooms and nether stems, which are
+ * no trees here: no leaves, no soil. How many trees stay standing is up to
+ * {@link com.devscafe.citymustgrow.core.work.TreeFelling}.
  */
 public final class LevelForest implements Forest {
 
@@ -60,6 +67,11 @@ public final class LevelForest implements Forest {
             wood("cherry_log"), Blocks.CHERRY_SAPLING,
             wood("pale_oak_log"), Blocks.PALE_OAK_SAPLING);
 
+    /** Woods left alone: mangrove roots stand in water and their propagules hang from the leaves. */
+    private static final Set<ResourceId> LEFT_ALONE = Set.of(wood("mangrove_log"));
+    /** Woods whose sapling only grows in a 2x2 square. */
+    private static final Set<ResourceId> SQUARE_ONLY = Set.of(wood("dark_oak_log"), wood("pale_oak_log"));
+
     private final ServerLevel level;
 
     public LevelForest(ServerLevel level) {
@@ -69,11 +81,15 @@ public final class LevelForest implements Forest {
     @Override
     public Stream<Tree> treesNear(Position around, int radius) {
         var center = toBlockPos(around);
+        Set<Position> taken = new HashSet<>();
         return WorldScan.columnsByDistance(level, center, radius)
                 .map(this::trunkBase)
                 .flatMap(Optional::stream)
+                .filter(base -> !taken.contains(SettlementScanner.position(base)))
                 .map(this::naturalTree)
-                .flatMap(Optional::stream);
+                .flatMap(Optional::stream)
+                .filter(tree -> tree.logs().stream().noneMatch(taken::contains))
+                .peek(tree -> taken.addAll(tree.logs()));
     }
 
     @Override
@@ -99,6 +115,12 @@ public final class LevelForest implements Forest {
             return;
         }
         var base = toBlockPos(tree.base());
+        var square = square(tree);
+        if (square.isPresent() || SQUARE_ONLY.contains(tree.wood())) {
+            square.or(() -> Optional.of(base)).flatMap(this::squareSpot).ifPresent(corner ->
+                    squareAt(corner).forEach(pos -> level.setBlockAndUpdate(pos, sapling.defaultBlockState())));
+            return;
+        }
         var spot = BlockPos.betweenClosedStream(base.offset(-SPACING - 1, -1, -SPACING - 1), base.offset(SPACING + 1, 1, SPACING + 1))
                 .map(BlockPos::immutable)
                 .filter(this::canPlant)
@@ -106,6 +128,37 @@ public final class LevelForest implements Forest {
                 .min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(base)).thenComparing(Comparator.naturalOrder()))
                 .or(() -> Optional.of(base).filter(this::canPlant));
         spot.ifPresent(pos -> level.setBlockAndUpdate(pos, sapling.defaultBlockState()));
+    }
+
+    /** The north-west corner of the tree's 2x2 trunk at its base, if it has one. */
+    private static Optional<BlockPos> square(Tree tree) {
+        var y = tree.base().y();
+        Set<Position> foot = new HashSet<>();
+        tree.logs().stream().filter(log -> log.y() == y).forEach(foot::add);
+        var base = tree.base();
+        for (int dx = -1; dx <= 0; dx++) {
+            for (int dz = -1; dz <= 0; dz++) {
+                var corner = new Position(base.x() + dx, y, base.z() + dz);
+                if (foot.contains(corner) && foot.contains(new Position(corner.x() + 1, y, corner.z()))
+                        && foot.contains(new Position(corner.x(), y, corner.z() + 1))
+                        && foot.contains(new Position(corner.x() + 1, y, corner.z() + 1))) {
+                    return Optional.of(toBlockPos(corner));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Where four saplings fit in a square: the trunk's own square, else the nearest one around it. */
+    private Optional<BlockPos> squareSpot(BlockPos corner) {
+        return BlockPos.betweenClosedStream(corner.offset(-SPACING, -1, -SPACING), corner.offset(SPACING, 1, SPACING))
+                .map(BlockPos::immutable)
+                .filter(at -> squareAt(at).stream().allMatch(this::canPlant))
+                .min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(corner)).thenComparing(Comparator.naturalOrder()));
+    }
+
+    private static List<BlockPos> squareAt(BlockPos corner) {
+        return List.of(corner, corner.east(), corner.south(), corner.south().east());
     }
 
     private boolean canPlant(BlockPos pos) {
@@ -134,7 +187,8 @@ public final class LevelForest implements Forest {
     }
 
     private Optional<Tree> naturalTree(BlockPos base) {
-        if (!isWild(base, level.getBlockState(base).getBlock()) || builtNear(base)) {
+        if (LEFT_ALONE.contains(itemId(level.getBlockState(base).getBlock()))
+                || !isWild(base, level.getBlockState(base).getBlock()) || builtNear(base)) {
             return Optional.empty();
         }
         var logs = connectedLogs(base);

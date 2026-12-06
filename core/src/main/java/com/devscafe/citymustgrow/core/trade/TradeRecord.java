@@ -7,10 +7,12 @@ import java.util.Objects;
 public record TradeRecord(long gameTime, TraderId trader, Side side, ResourceId item, long quantity, long emeralds) {
 
     /**
-     * Seen from the trader: {@code SOLD} to the village, {@code BOUGHT} from it, or {@code STOLE}
-     * from its warehouse chest ({@code emeralds}: what the goods were worth).
+     * Seen from the trader: {@code SOLD} to the village, {@code BOUGHT} from it, {@code STOLE}
+     * from its warehouse chest ({@code emeralds}: what the goods were worth), or {@code HARMED} one
+     * of its villagers or golems ({@code item}: the creature, {@code quantity}: 1 a blow, 0 a
+     * killing, {@code emeralds}: the standing it cost, R4.9).
      */
-    public enum Side { SOLD, BOUGHT, STOLE }
+    public enum Side { SOLD, BOUGHT, STOLE, HARMED }
 
     public TradeRecord {
         Objects.requireNonNull(trader, "trader");

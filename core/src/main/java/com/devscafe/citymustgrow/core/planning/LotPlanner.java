@@ -18,6 +18,9 @@ import java.util.stream.IntStream;
  * Chooses where the next building goes. Candidate lots are tried ring by ring outwards from the
  * village center, so the village grows compactly around its plaza; within a ring the spot that
  * needs the least earth moved wins (then the closest, then x, z), so it also prefers flat land.
+ * A spot with a village path or road within {@link #STREET_REACH} counts as if it needed
+ * {@link #OFF_STREET} fewer blocks moved than one without (R2.4: the village grows along its
+ * streets), and no lot is planned within {@link #LAVA_REACH} of lava (R2.3).
  *
  * <p>A lot is valid when it stays out of the plaza, keeps a path's width from every other lot,
  * covers only buildable ground (no water, lava, buildings, roads or trees) and its ground varies
@@ -54,6 +57,12 @@ public final class LotPlanner {
     static final int WATER_REACH = 4;
     /** How many rings past the first free one a farm looks for water. */
     static final int WATER_SEARCH_RINGS = 3;
+    /** No lot within this many blocks of lava (R2.3). */
+    public static final int LAVA_REACH = 2;
+    /** A lot "on a street" has a path or road this many blocks from it (R2.4). */
+    public static final int STREET_REACH = 2;
+    /** What being off the streets weighs, in blocks of earth moved (R2.4). */
+    public static final int OFF_STREET = 6;
 
     private final Settings settings;
     /** Lot-center offsets within the village radius, ring by ring; they depend on the settings only. */
@@ -205,7 +214,8 @@ public final class LotPlanner {
                 }
                 rim++;
                 var column = columns.apply(x, z);
-                if (column.surface() == Surface.WATER || Math.abs(column.groundY() - base) > STEP) {
+                if (column.surface() == Surface.WATER || column.surface() == Surface.LAVA
+                        || Math.abs(column.groundY() - base) > STEP) {
                     continue;
                 }
                 walkable++;
@@ -257,8 +267,45 @@ public final class LotPlanner {
         for (int height : heights) {
             cost += Math.abs(height - base);
         }
+        int around = surroundings(footprint, ground);
+        if ((around & NEAR_LAVA) != 0) {
+            return null;
+        }
+        if ((around & ON_STREET) == 0) {
+            cost += OFF_STREET;
+        }
         return new Candidate(new Lot(building, new Position(origin.x(), base, origin.z()), width, depth), cost,
                 distanceSquared(offset));
+    }
+
+    private static final int NEAR_LAVA = 1;
+    private static final int ON_STREET = 2;
+
+    /**
+     * What lies just around the lot: {@link #NEAR_LAVA} if lava is within {@link #LAVA_REACH},
+     * {@link #ON_STREET} if a path or road is within {@link #STREET_REACH}. Reads the band around
+     * the lot only (its own columns were all buildable).
+     */
+    private static int surroundings(Lot lot, Ground ground) {
+        int reach = Math.max(LAVA_REACH, STREET_REACH);
+        int flags = 0;
+        for (int x = lot.origin().x() - reach; x <= lot.maxX() + reach; x++) {
+            for (int z = lot.origin().z() - reach; z <= lot.maxZ() + reach; z++) {
+                boolean inside = x >= lot.origin().x() && x <= lot.maxX() && z >= lot.origin().z() && z <= lot.maxZ();
+                if (inside) {
+                    continue;
+                }
+                var surface = ground.column(x, z).surface();
+                int away = Math.max(Math.max(lot.origin().x() - x, x - lot.maxX()), Math.max(lot.origin().z() - z, z - lot.maxZ()));
+                if (surface == Surface.LAVA && away <= LAVA_REACH) {
+                    return NEAR_LAVA;
+                }
+                if (surface == Surface.WAY && away <= STREET_REACH) {
+                    flags |= ON_STREET;
+                }
+            }
+        }
+        return flags;
     }
 
     private static long distanceSquared(int[] offset) {

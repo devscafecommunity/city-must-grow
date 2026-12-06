@@ -25,7 +25,13 @@ class BuilderTaskTest {
         final Set<Position> occupied = new HashSet<>();
         boolean loaded = true;
         boolean airIsNoop = true;
+        int effort = 1;
         Position position = new Position(0, 64, 0);
+
+        @Override
+        public int effort(Blueprint blueprint, Placement placement) {
+            return effort;
+        }
 
         @Override
         public Result place(Position at, Blueprint blueprint, Placement placement, int rotation) {
@@ -74,6 +80,19 @@ class BuilderTaskTest {
         for (int i = 0; i < steps; i++) {
             task.step();
         }
+    }
+
+    @Test
+    void a_hard_block_takes_the_builder_more_turns() {
+        world.position = new Position(22, 64, 2);
+        world.effort = 3;
+        var task = task();
+
+        run(task, 1 + 6); // reach the lot, then three turns per block
+
+        assertThat(world.placed).hasSize(2);
+        run(task, 3);
+        assertThat(world.placed).hasSize(3);
     }
 
     @Test

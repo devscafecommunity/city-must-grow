@@ -81,6 +81,7 @@ class ShippedContentTest {
     private static final ResourceId STOREHOUSE = ResourceId.parse("citymustgrow:storehouse");
     private static final ResourceId WELL = ResourceId.parse("citymustgrow:well");
     private static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
+    private static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
     private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
@@ -98,11 +99,21 @@ class ShippedContentTest {
         for (var id : List.of(HOUSE, FARM)) {
             var type = building(content, id);
             for (var landscape : Landscape.values()) {
-                var style = STYLED.contains(landscape) ? landscape : Landscape.PLAINS;
+                var kin = landscape.kin(); // badlands build the desert's (R2.13)
+                var style = STYLED.contains(kin) ? kin : Landscape.PLAINS;
                 var prefix = "village/" + style.name().toLowerCase(Locale.ROOT) + "/houses/";
                 assertThat(type.templatesFor(landscape)).as(id + " in " + landscape).isNotEmpty()
                         .allSatisfy(template -> assertThat(template.path()).startsWith(prefix));
             }
+        }
+    }
+
+    @Test
+    void the_shipped_styles_dress_jungle_swamp_badlands_and_cherry_villages() throws URISyntaxException, java.io.IOException {
+        var root = java.nio.file.Path.of(getClass().getResource("/data/citymustgrow/citymustgrow/style").toURI());
+        try (var files = java.nio.file.Files.list(root)) {
+            var names = files.map(path -> path.getFileName().toString()).sorted().toList();
+            assertThat(names).containsExactly("badlands.json", "cherry.json", "jungle.json", "swamp.json");
         }
     }
 
@@ -135,6 +146,25 @@ class ShippedContentTest {
         assertThat(VillageGrowth.needs(fedButBig, content.buildings(), diet)).extracting(BuildingType::id)
                 .containsExactly(FARM);
         assertThat(VillageGrowth.needs(fedWithFarms, content.buildings(), diet)).isEmpty();
+    }
+
+    @Test
+    void a_village_of_eight_raises_an_archer_tower_and_one_more_every_sixteen() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var diet = content.economy().diet();
+
+        var small = withTownHall(withFarms(village(7, 12, 1_000), 2));
+        var eight = withTownHall(withFarms(village(8, 12, 1_000), 2));
+        var guarded = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2));
+
+        assertThat(VillageGrowth.needs(small, content.buildings(), diet)).extracting(BuildingType::id)
+                .doesNotContain(ARCHER_TOWER);
+        assertThat(VillageGrowth.needs(eight, content.buildings(), diet)).extracting(BuildingType::id)
+                .contains(ARCHER_TOWER);
+        assertThat(VillageGrowth.needs(guarded, content.buildings(), diet)).extracting(BuildingType::id)
+                .doesNotContain(ARCHER_TOWER);
+        assertThat(content.buildings()).filteredOn(type -> type.id().equals(ARCHER_TOWER)).singleElement()
+                .extracting(BuildingType::placement).isEqualTo(com.devscafe.citymustgrow.core.village.Placement.EDGE);
     }
 
     @Test
@@ -232,6 +262,7 @@ class ShippedContentTest {
         village.plan().add(new Lot(WATCHTOWER, new Position(-300, 64, -300), 1, 1));
         village.plan().add(new Lot(MARKET, new Position(-400, 64, -400), 1, 1));
         village.plan().add(new Lot(TOWN_HALL, new Position(-500, 64, -500), 1, 1));
+        village.plan().add(new Lot(ARCHER_TOWER, new Position(-600, 64, -600), 1, 1));
         return village;
     }
 

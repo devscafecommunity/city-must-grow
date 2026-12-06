@@ -117,8 +117,8 @@ com a carga cheia ou quando não há mais nada.
 
 | Ofício | WorkSource | Local de trabalho | Processamento na entrega |
 |---|---|---|---|
-| `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo, replanta | — |
-| `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland; usa a loot table e replanta na idade 0 | 3 trigo → 1 pão |
+| `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo e replanta a espécie (tronco 2x2 → 4 rebentos em quadrado); deixa sempre de pé as 2 árvores mais longe; ignora mangais | — |
+| `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland (loot table, replanta na idade 0, sementes a mais para o stock); cana-de-açúcar acima do primeiro bloco; depois semeia farmland hidratado vazio com sementes do stock (`Seeds`) | 3 trigo → 1 pão, 3 cana → 3 papel |
 | `citymustgrow:miner` | `Quarrying` | rocha natural (`#base_stone_overworld`, minérios de carvão/ferro/cobre) numa face exposta, a ≥ 8 blocos do centro | — |
 
 Regras do mineiro: só blocos ao lado de um sítio onde o villager consegue estar (pés até 2
@@ -129,7 +129,12 @@ rebaixados e nunca se abrem buracos — corta encostas e falésias.
 - Construções de jogadores nunca são cortadas; culturas jovens nunca são colhidas.
 - Respeita a game rule `mob_griefing`; o andar usa o Brain vanilla (`walk_target`) para um bloco
   livre ao lado do alvo (à mesma altura ou até 2 blocos abaixo); as distâncias contam a altura.
-  Locais inalcançáveis são evitados durante 600 passos, junto com tudo num raio de 3 blocos.
+  Locais inalcançáveis (timeout de 40 passos, ou 20 passos parado no mesmo bloco) são evitados
+  durante 5 minutos, junto com tudo num raio de 3 blocos. A lista (`UnreachablePlaces`) é
+  partilhada pelos trabalhadores do mesmo ofício na mesma vila.
+- O construtor limpa o tronco inteiro de uma árvore selvagem que esteja no lote (`LevelConstruction`).
+- O cartógrafo abaixo do nível 2 recebe uma lição por dia: 4 papéis do stock e 5 de XP por
+  `notifyTrade`, sem orbe (`CartographerTraining`, R2.22).
 - As procuras percorrem colunas da mais próxima para a mais longe, de forma preguiçosa
   (`WorldScan.columnsByDistance`): param no primeiro resultado em vez de varrer o raio inteiro.
 - Contabilidade sem duplicação: a entrega entra no `Stockpile` e no `WorkLedger` (só bens
@@ -161,11 +166,12 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
 
 - Candidatos em anéis à volta do centro, de dentro para fora (a vila cresce compacta à volta da
   praça). Dentro do anel ganha o lote que exige menos terra movida, depois o mais perto, depois
-  x, z: determinístico.
+  x, z: determinístico. Um lote longe de caminhos (`Surface.WAY` a mais de 2 blocos) conta como se
+  movesse mais 6 blocos (`OFF_STREET`, R2.4): a vila cresce ao longo das ruas.
 - Válido se: fora da praça (raio 5), a 2 blocos (um caminho) de qualquer outro lote, só chão
   natural (`LevelTerrain`: terra, areia, pedra, terracota, neve, gelo, gravilha; nada de água,
-  lava, troncos, tábuas, caminhos ou construções) e com desnível ≤ 2. O lote é nivelado na
-  altura mediana.
+  lava, troncos, tábuas, caminhos ou construções), com desnível ≤ 2 e sem lava a 2 blocos ou menos
+  (`Surface.LAVA`, R2.3). O lote é nivelado na altura mediana.
 - Cada coluna do terreno é lida no máximo uma vez por planeamento; chunks descarregados contam
   como bloqueados.
 - Os lotes ficam no `VillagePlan` da vila (SavedData formato 7). Debug: `/citymustgrow debug plan
@@ -177,23 +183,60 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
 - **Plantas** vêm de structure templates (`data/<ns>/structure/**.nbt`), por omissão as peças das
   vilas vanilla (`minecraft:village/plains/houses/...`). Jigsaws viram o seu `final_state`,
   `structure_void` é ignorado, e o primeiro jigsaw horizontal (a ligação à rua) marca a frente.
-  Dados de block entities e entidades não são copiados (baús vazios, sem villagers).
+  Dados de block entities e entidades não são copiados (baús vazios, sem villagers). Cada bloco é
+  corpo (`SOLID`) ou detalhe (`DETAIL`: block entity, POI, porta, luz, tapete, planta, escada de
+  mão, interruptor), que só entra com o corpo de pé (R2.7).
+- **Estilos** (R2.13): `data/<ns>/citymustgrow/style/*.json` (`landscapes`, `replace`, `random`
+  com pesos, `weathering`), lidos por `VillageStyles`. `Look` (core) é o estilo da paisagem da vila
+  mais a cor fixa da vila (camas, lã, tapetes, estandartes); o template vestido tem id próprio
+  (`<template>/_look/<ns>/<estilo>/<cor>`), que `TemplateBlueprints` lê trocando a paleta. Custo,
+  obra, reparações e `WorksSavedData` seguem o id vestido. Paisagens sem templates próprios usam os
+  da paisagem mais próxima (`Landscape.kin`: mesa → deserto, as outras → planície).
 - **Custo**: `data/<ns>/citymustgrow/material_cost/*.json`
   (`{"costs": {"minecraft:oak_planks": {"#minecraft:logs": 0.25}}}`); chaves `#tag` aceitam
   qualquer membro (qualquer tronco), pagos do que houver mais. Itens sem custo são grátis.
   Ficheiros posteriores (por id) sobrepõem-se aos anteriores.
 - **Início** (`ConstructionService`): uma obra de cada vez; só se a vila pode pagar tudo e há lote;
   paga à cabeça, reserva o lote e roda a planta para a frente ficar virada para a praça (plantas
-  oblongas só rodam 180° para caberem no lote).
-- **Obra** (`BuildOrder` + `BuilderTask`): primeiro aterra 2 camadas por baixo do lote, depois sobe
-  camada a camada, limpando (ar) antes de encher. Um bloco por passo; passos sem efeito não gastam
+  oblongas só rodam 180° para caberem no lote). `Earthworks` (R2.3) mede o que o lote escolhido
+  corta e enche; a pedra da fundação (buracos sob a borda) soma-se ao custo.
+- **Obra** (`BuildOrder` + `BuilderTask`): primeiro aterra 2 camadas por baixo do lote (pedra na
+  borda, `FOUNDATION`; terra dentro, `FILL`), depois sobe o corpo camada a camada, limpando (ar)
+  antes de encher, e o telhado fecha por último; por fim os detalhes, de baixo para cima. Um bloco
+  por passo (os duros levam até 4 turnos, `ConstructionWorld.effort`); passos sem efeito não gastam
   turno. O progresso vive na `Construction` (SavedData formato 8): outro construtor, ou o mesmo
   após reinício, continua onde parou; lote descarregado espera.
 - **Segurança** (`LevelConstruction`): só substitui ar, plantas, fluidos, folhas e chão natural;
   qualquer outra coisa no caminho fica e o passo é saltado. Sem updates de vizinhos (como a
-  colocação vanilla de estruturas). Respeita `mob_griefing`.
+  colocação vanilla de estruturas). Respeita `mob_griefing`. Cada bloco posto toca o seu som e
+  solta partículas. Um bloco que pode ter água só a tem se já lá havia uma fonte (R2.8).
+- **Inspeção** (R2.8, `BuildingInspection`, no fim da obra): as duas metades de portas e camas, a
+  camada de cima do telhado e chão para andar à frente da porta. Problemas vão para o log e os
+  blocos em falta para `LevelRepairs.lookNow`. A câmara pendura o estandarte da vila ao lado da
+  porta.
+- **Desgaste** (R2.14, `LevelRepairs.weather`, a cada minuto, uma vez por dia por vila): só em vilas
+  cujo estilo tenha `weathering`; algumas pedras de um edifício ficam com musgo ou rachadas
+  (`Weathering`). A pedra gasta continua a contar como construída.
 - O construtor é o primeiro ofício na tabela do `PhysicalWork` (1 trabalhador enquanto houver obra).
 - Debug: `/citymustgrow debug build <template>` e `/citymustgrow debug give <item> <n>`.
+- Muralha do jogador (RP.3): `/citymustgrow wall expand` marca o sítio onde o jogador está
+  (`WallExpansions`: um lote `citymustgrow:plot/expansion` de 1×1 no plano da vila, até 16 marcas e
+  96 blocos do centro). O contorno da muralha inclui todos os lotes, por isso o cartógrafo
+  redesenha-a à volta da marca no minuto seguinte. O construtor desmonta o troço antigo, com
+  reembolso, e ergue o novo. `wall marks` mostra as marcas e `wall clear` tira-as.
+- Reparação (R3.12): `WorksSavedData` guarda o template e a rotação de cada obra acabada.
+  `LevelRepairs` (de segundo a segundo) espera 10 s depois de um ataque. Depois compara os
+  edifícios com o template e, para o mais danificado, encomenda uma obra de reparação
+  (`ConstructionService.repair`), que só paga os blocos em falta. `Village.underway()` ignora as
+  reparações, por isso o edifício nunca deixa de contar como construído.
+- Pós-ataque (lote 4, `LevelDefense`): entre ondas de raid os guardas reagrupam. No fim do raid
+  ficam contadas as baixas e a vila descansa (`calmFor` falso durante `RECOVERY_TICKS`). Um golem
+  ferido é tratado com ferro do stock. Um guarda morto é substituído logo; um que desapareceu
+  continua no rol durante um dia (`DefenseScan.AWAY_TICKS`). Os guardas órfãos são recolhidos. O
+  jogador que mata hostis ganha reputação, e os jogadores próximos recebem o aviso na actionbar.
+- Defesa (RP.1): a reunião é a praça à porta da câmara (2 blocos fora da porta virada para os
+  outros lotes; `DefenseScan.rally`). A câmara é abrigo, à noite e no alarme. Em dias calmos, cada
+  arqueiro fica no posto livre mais perto (`GuardOrder.Post`, o topo de uma torre de arqueiro).
 - Debug `/citymustgrow debug fastgrowth on|off|status` (`LevelFastGrowth`, não fica guardado):
   a cada segundo de jogo, cada vila perto de um jogador recebe no stock (e por isso no baú) o que
   precisa — `FastGrowth.WORKS_KIT` (toros, tábuas, pedra, tijolos, tochas, carvão, pão), o stock de
@@ -250,7 +293,9 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
 
 - **Core**: `BuildingType` (id, prioridade, condição na linguagem de regras, templates por
   `Landscape` + `default`). `VillageGrowth.needs` filtra os tipos cuja condição se verifica e
-  ordena-os por prioridade; `VillageGrowth.grow` tenta-os por ordem (uma obra de cada vez) até um
+  ordena-os com `GrowthPriorities` (R2.12): urgência − 0,05 × unidades de material (máx. 10) + 8 se
+  a vila já poupa para esse tipo (histerese; `LevelGrowth` guarda o compromisso até a obra
+  arrancar). `debug grow why` mostra a tabela inteira; `VillageGrowth.grow` tenta-os por ordem (uma obra de cada vez) até um
   arrancar: uma necessidade sem dinheiro ou sem espaço não bloqueia a seguinte. O template é
   escolhido de forma determinística pela vila e pelo número de lotes (as ruas não ficam iguais).
 - `GrowthCouncil`: no máximo uma decisão por dia por vila, nunca no dia em que a vila é vista, e
@@ -266,7 +311,9 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
 - Camadas: `building` pode depender de `rules` (condições dos tipos de edifício).
 - **Custo medido** (`debug grow` imprime o tempo): 2–8 ms por decisão em terreno natural,
   dominado pela leitura do terreno; o `LotPlanner` puro custa < 0,5 ms (lê cada coluna uma vez para
-  arrays e guarda os anéis de candidatos). Fica na thread do servidor; ver roadmap.
+  arrays e guarda os anéis de candidatos). Fica na thread do servidor. R2.15: cada decisão aparece
+  no profiler como `citymustgrow_growth`, uma acima de 8 ms (`LevelGrowth.BUDGET_NANOS`) fica no
+  log, e `LotPlannerTest.planning_stays_within_its_budget` é o teste de regressão.
 
 ## Defesa
 
@@ -331,24 +378,113 @@ e `debug alarm`.
   assentar, os pontos antigos aproximam-se de zero (bom nome: 0,5% ao dia, mínimo 1; mau nome,
   perdão: 2% ao dia, mínimo 1; nunca cruzam o zero), e o que se ganhou no dia anterior entra sem
   desgaste. Limite de ±100 000 pontos; o bónus de preço tem o seu teto próprio (`MarketTerms`).
-  O roubo penaliza (`THEFT_PENALTY`) e o perdão devolve a confiança ao fim de dias sem roubar.
+  O roubo penaliza (`THEFT_PENALTY`), e ferir ou matar a gente da vila também (`HARMED`). O perdão
+  devolve a confiança ao fim de dias sem novas faltas.
 - **Caso de uso** `MarketService` (`core.app`): o mercado é o `Stockpile`; as esmeraldas da vila
   são a tesouraria. Antes de cada troca assenta o baú do armazém (`StorehouseKeeper.settle`: o que
   se tirou conta já) e depois volta a assentá-lo (nunca mostra o que já se vendeu); com o baú
   aberto ou descarregado não há troca. Só mexe no stock; o adaptador move os itens do jogador nas
   quantidades exatas do `Deal`.
-- **UI** (`common.trade`): `MarketMenu` é um `ChestMenu` 9x6 vanilla aberto pelo servidor, sem
-  nada no cliente. Escolhido em vez de um baú físico porque o contentor de display não existe no
-  mundo (sem funis, quebras nem drops) e porque `clicked` nunca corre a lógica vanilla de slots:
-  nenhum tipo de clique move uma pilha e o cursor fica sempre vazio; o vanilla reenvia ao cliente
-  o que ele previu mal. Cliques em bens são ordens (tabela `Click → Order`): esquerdo vende uma
-  pilha, shift-esquerdo vende tudo, direito compra uma pilha, shift-direito compra 10 pilhas
-  (limitado ao espaço livre). Só pilhas simples (sem componentes) contam, como no armazém.
+- **UI**: o servidor (`MarketCounter`, `common.trade`) é a fonte de verdade. Envia o mercado como
+  está (`MarketOffer`: bens, stock, preços, porquê) e recebe ordens (`MarketOrder`: bem, lado e
+  número de pilhas). O jogador só muda nas quantidades do `Deal`; nada fica num slot que o cliente
+  possa tirar. O ecrã do cliente (`MarketScreen`, R4.11) tem:
+  - separadores: tudo, pedidos, comida, blocos, equipamento, outros;
+  - pesquisa pelo nome traduzido ou pelo id;
+  - ordenação: a da vila, nome, preço ou stock;
+  - páginas de 7, com a roda do rato a mudar de página;
+  - widgets e sprites de botão vanilla, e chaves de tradução.
+
+  O filtro é puro (`MarketBrowser`, com testes). Passar o rato sobre um bem explica o preço (R4.8):
+  - o preço base e o de hoje;
+  - o stock e a meta;
+  - quanto as obras e a comida juntam à meta (o prémio de procura);
+  - o efeito no preço.
+- **Mercador dedicado (R4.12, decisão):** é o ator `citymustgrow:merchant` na banca do edifício
+  `citymustgrow:market`, e não uma profissão vanilla nova. É o mesmo padrão dos nossos outros
+  ofícios (construtor, guardas, clérigo). Os postos de trabalho vanilla (bloco da profissão) servem
+  de banca, com os bens da profissão em destaque. As trocas vanilla mantêm-se: o uso normal abre-as.
+  Os preços do mercado não leem nem mexem nas ofertas vanilla, e vice-versa.
+- **Tesouraria (R4.7, `core.sim.Treasury`, um sistema do dia):**
+  - quotas de 0,1 esmeralda por aldeão e por dia;
+  - manutenção de 0,05 por lote, nunca mais do que há (não há dívida);
+  - acima de um teto (64 + 16 por aldeão), gasta 10% do excesso por dia.
+
+  As frações acumulam-se ao longo dos dias sem sorteio, por isso o resto da simulação não muda.
+  Teste de longo prazo (`TreasuryTest`):
+  - com compras grandes todos os dias, a tesouraria estabiliza perto do teto;
+  - com vendas que a esvaziam, nunca fica a zero mais de um dia;
+  - 1000 dias de simulação completa mantêm a vila solvente.
+- **Armazém (R4.10):** quem tira bens do baú com esmeraldas no inventário paga-os ao preço de
+  compra, até onde as esmeraldas chegam (`MarketService.taken`). Só o resto conta como roubo.
+- **Ataques (R4.9):** `LevelGrievances` lê o que o vanilla já guarda: quem feriu por último um
+  aldeão ou golem da vila, e quando, e quem fica com o crédito da morte.
+  - Cada golpe de um jogador custa `HURT_PENALTY` (10) e uma morte custa `KILL_PENALTY` (100).
+  - Fica no histórico como `HARMED`.
+  - A criatura conta para a vila mais próxima de cujo alcance (48 blocos) faz parte, e não para a
+    primeira da lista: duas vilas próximas não se trocam as queixas.
+  - Funciona igual nos dois loaders, sem eventos.
+- **Carga (R4.13):**
+  - `MarketLoadTest`: 40 comerciantes em 5 vilas e 50 000 ordens de todos os tipos, sem criar nem
+    perder nada e sem stock negativo.
+  - GameTest com 5 jogadores no mesmo mercado.
+  - O mercado não usa locks (corre na thread do servidor), por isso não há deadlocks.
 - **Entrada**: agachar + usar um villager adulto a ≤ 64 blocos do centro de uma vila
   (Fabric `UseEntityCallback`, NeoForge `PlayerInteractEvent.EntityInteract`, ambos para
   `CityMustGrow.onEntityUse`; sem mixins); o uso normal mantém o comércio vanilla. Debug:
   `/citymustgrow debug prices|trades|market` (`MarketDebug`, registado à parte; o Brigadier junta-o
   à árvore `debug`).
+
+## Contratos de troca (R1.17–R1.26, R1.39)
+
+O contrato é um barril próprio (`citymustgrow:contract`) que troca sozinho com o mercado da vila mais
+próxima, um lote de cada vez, alimentado e esvaziado por funis.
+
+- **Peças puras (`core.contract`):**
+  - `ContractBook`: o registo de IDs (cópias recusadas, limites por dono, vila e chunk) e as
+    condições de cada contrato (`ContractTerms`: XP, arrendamento, suspensão).
+  - `ContractExchange`: cada troca é atómica (R1.19).
+  - `ContractCatalog`: quem faz o quê (R1.23), com os bens que os villagers vanilla vendem, a
+    profissão e o nível em que os oferecem.
+  - `ContractLevel`: os níveis 1–5 pelos limiares de XP do villager (10, 70, 150, 250) e as
+    trocas por dia (24 no nível 1, até 72 no 5).
+  - `ContractLease`: a renda semanal (2 + 2 × nível esmeraldas).
+  - `ContractPause`: o motivo de não trocar.
+- **Quem faz (R1.23):**
+  - Comprar um bem do catálogo pede, na vila, um villager vivo e empregado dessa profissão no nível
+    do bem (`Craftsmen`, raio de 64 blocos à volta do centro), e o contrato nesse nível.
+  - O contrato ganha 1 XP por troca, mas nunca passa o nível do melhor artesão.
+  - Bens que nenhum villager vende (ouro, pedra) são bens simples: nível 1, sem artesão, e o
+    contrato não aprende com eles. Vender à vila também nunca pede artesão.
+  - Só itens simples, como o stock os guarda: os encantamentos ficam com as trocas vanilla e os
+    pedidos.
+- **Arrendamento (R1.24):**
+  - Um contrato novo traz a primeira semana paga.
+  - Quando acaba, paga a renda com as esmeraldas dos seus slots (primeiro as saídas, depois as
+    entradas). As esmeraldas saem do mundo: é um sumidouro.
+  - Sem renda, pausa e não deve nada pelos dias parados.
+- **Suspensão (R1.24):**
+  - As condições vivem no `ContractBook` com o ID, não no bloco. Partido ou explodido, o contrato
+    fica suspenso, fora dos limites, e larga o que tem.
+  - O item larga sempre, mesmo numa explosão, e leva o ID nos dados (`custom_data.contract_id`,
+    pela tabela de loot com `copy_components`).
+  - Posto outra vez, recupera o XP e o arrendamento (`Claim.RECOVERED`), se couber nos limites.
+  - Uma cópia do item continua a ser uma cópia. Ao fim de 28 dias suspenso, o ID esquece-se.
+  - `/citymustgrow debug contracts` (`ContractDebug`) lista todos, com estado, nível, XP, dias de
+    arrendamento e o motivo da pausa dos que estão carregados.
+- **Ecrã próprio (R1.25):**
+  - O menu `ContractMenu` vive em `protocol`, porque o cliente o partilha: modelo ao meio, 12
+    entradas à esquerda, 12 saídas à direita, inventário em baixo.
+  - O estado vai pelos dados sincronizados do menu (nível, teto do artesão, nível do bem, XP,
+    trocas de hoje, motivo da pausa, stock da vila, renda e dias). É o mecanismo vanilla dos menus
+    e o servidor calcula tudo.
+  - `ContractScreen` (cliente) só desenha, com o fundo do baú e os sprites vanilla do slot, da seta
+    de troca e da barra de XP do villager.
+  - Cada loader constrói o `MenuType` (o construtor é privado no vanilla) e regista o ecrã: Fabric
+    pelo `MenuScreens.register`, NeoForge pelo `RegisterMenuScreensEvent`. O protocolo passa à
+    versão 8.
+- **Coexistência (R1.39):** o contrato nunca lê nem muda as ofertas vanilla dos villagers. O GameTest
+  do pastor compara as ofertas antes e depois.
 
 ## Rede de vilas (Fase 5)
 

@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:chained_contracts_make_no_profit",
-  "environment": "minecraft:default",
+  "environment": "citymustgrow:contracts",
   "structure": "citymustgrow:work_area",
   "max_ticks": 600
 }

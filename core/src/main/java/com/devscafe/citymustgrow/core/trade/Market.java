@@ -66,6 +66,15 @@ public final class Market {
     }
 
     /**
+     * The most of {@code max} units, taken out of a stock of {@code stockBefore}, that {@code budget}
+     * pays for at the purchase price. Unlike {@link #buyable} no reserve holds: the goods are already
+     * out of the chest (R4.10).
+     */
+    public long affordable(PriceCurve curve, long stockBefore, long max, long budget, int bonusBasisPoints) {
+        return largest(Math.min(max, stockBefore), quantity -> purchaseCost(curve, stockBefore, quantity, bonusBasisPoints) <= budget);
+    }
+
+    /**
      * {@code floor(micros × factor / SCALE)} without overflow: the whole emeralds and the remainder
      * are scaled apart, which is exact because {@code factor} is below {@code SCALE}.
      */

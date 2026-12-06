@@ -1,0 +1,41 @@
+{
+  "landscapes": [
+    "swamp"
+  ],
+  "replace": {
+    "minecraft:oak_planks": "minecraft:mangrove_planks",
+    "minecraft:oak_log": "minecraft:mangrove_log",
+    "minecraft:oak_wood": "minecraft:mangrove_wood",
+    "minecraft:oak_stairs": "minecraft:mangrove_stairs",
+    "minecraft:oak_slab": "minecraft:mangrove_slab",
+    "minecraft:oak_fence": "minecraft:mangrove_fence",
+    "minecraft:oak_fence_gate": "minecraft:mangrove_fence_gate",
+    "minecraft:oak_door": "minecraft:mangrove_door",
+    "minecraft:oak_trapdoor": "minecraft:mangrove_trapdoor",
+    "minecraft:oak_pressure_plate": "minecraft:mangrove_pressure_plate",
+    "minecraft:oak_button": "minecraft:mangrove_button",
+    "minecraft:oak_sign": "minecraft:mangrove_sign",
+    "minecraft:oak_wall_sign": "minecraft:mangrove_wall_sign",
+    "minecraft:stripped_oak_log": "minecraft:stripped_mangrove_log",
+    "minecraft:stripped_oak_wood": "minecraft:stripped_mangrove_wood"
+  },
+  "random": {
+    "minecraft:cobblestone": {
+      "minecraft:cobblestone": 2,
+      "minecraft:mossy_cobblestone": 2
+    },
+    "minecraft:cobblestone_stairs": {
+      "minecraft:cobblestone_stairs": 2,
+      "minecraft:mossy_cobblestone_stairs": 2
+    },
+    "minecraft:cobblestone_slab": {
+      "minecraft:cobblestone_slab": 2,
+      "minecraft:mossy_cobblestone_slab": 2
+    },
+    "minecraft:cobblestone_wall": {
+      "minecraft:cobblestone_wall": 2,
+      "minecraft:mossy_cobblestone_wall": 2
+    }
+  },
+  "weathering": true
+}

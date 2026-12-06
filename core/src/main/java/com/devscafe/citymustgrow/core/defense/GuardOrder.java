@@ -24,6 +24,10 @@ public sealed interface GuardOrder {
     record HoldRally(UUID guard, Position rally) implements GuardOrder {
     }
 
+    /** Hold a post on an archer tower: stand on it and shoot from up there (RP.1). */
+    record Post(UUID guard, Position at) implements GuardOrder {
+    }
+
     /** Night round: walk to the next {@code waypoint} of the village's route. */
     record Round(UUID guard, Position waypoint) implements GuardOrder {
     }

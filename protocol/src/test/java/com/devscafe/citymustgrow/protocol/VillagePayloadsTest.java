@@ -67,9 +67,9 @@ class VillagePayloadsTest {
     void a_market_offer_survives_the_wire() {
         var offer = new MarketOffer(true, "Pedra Alta", "minecraft:farmer", new MarketOffer.Anchor(1.5, 64, -3.5, 8), 500, 250,
                 12, List.of(new MarketOffer.Good("minecraft:bread", 400, 3, 170, 3, 1, 64, 12, MarketOffer.Mood.WANTED, true, 300,
-                                MarketOffer.Interest.FOOD, 250),
+                                MarketOffer.Interest.FOOD, 250, 200, 340, 64),
                         new MarketOffer.Good("minecraft:iron_ingot", 0, 0, 250, 1, 0, 0, 0, MarketOffer.Mood.SCARCE, false, 0,
-                                MarketOffer.Interest.RARE, 167)),
+                                MarketOffer.Interest.RARE, 167, 250, 32, 32)),
                 new MarketOffer.Notice("citymustgrow.market.sold", "minecraft:iron_ingot", 640, 160));
         var buffer = buffer();
 
