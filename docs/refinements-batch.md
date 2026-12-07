@@ -37,7 +37,15 @@ O que o playtest mostrou e a causa no código. Cada ponto vira um item `RP.n`.
 | RP.8 | A muralha é feita "à burra" e atravessa casas (a linha vermelha passa por cima de uma casa; devia contorná-la pela verde) | Quem constrói a muralha é o cartógrafo vanilla (ou um desempregado), com a IA vanilla. O anel é desenhado sobre uma grelha e as colunas sobre telhados ou caminhos ficam por fazer | **Decidido:** a muralha passa a ser obra do **construtor** (o nosso ator, com IA toda nossa), como uma obra qualquer. O cartógrafo só a planeia. O traçado contorna os edifícios a uma distância fixa (nunca passa por cima nem encosta) e fecha-se em linha contínua |
 | RP.9 | Villagers vanilla a trabalhar de noite | O fastgrowth e as obras mandavam cartógrafos, bibliotecários e desempregados trabalhar a qualquer hora | **Decidido:** só os nossos atores (construtor, guardas, clérigo) trabalham de noite. Nenhum villager vanilla trabalha fora das horas de trabalho, nem no fastgrowth. Os cartógrafos e bibliotecários vanilla deixam de construir: decidem |
 
-Estado: RP.2, RP.7 e RP.9 feitos. RP.5 em parte: quem decide e onde (bibliotecário e cartógrafo, `placement`) está feito; falta a muralha alargar para caber a obra, que vai com o RP.8.
+Estado:
+- **Parte 1 (#61):** RP.2, RP.7 e RP.9 feitos. RP.5 feito em parte: quem decide e onde (bibliotecário e cartógrafo, `placement`).
+- **Parte 2:** RP.4, RP.8 e RP.6 feitos.
+  - O contorno junta as peças da aldeia gerada e marca a borda inteira de cada lote e peça. A muralha guarda a margem de todos os edifícios. Com a muralha redesenhada a partir dos lotes, uma obra planeada fora dela alarga-a sozinha (fecha o RP.5).
+  - Quem ergue a muralha e as pontes é o construtor (o nosso ator), a qualquer hora. Os cartógrafos vanilla deixam de construir.
+  - Os portões ficam onde os caminhos cruzam o anel. Os 4 eixos só ficam abertos quando há menos de 2 caminhos a cruzar.
+  - A paliçada é reconstruída em pedra e depois em tijolo quando a vila sobe de tier (o material antigo volta ao stock).
+  - Uma coluna abaixo da vizinha numa encosta sobe até 2 blocos para nenhum mob saltar por cima.
+- Por fazer: RP.3 (o jogador marcar expansões) e RP.1 (torres de arqueiro).
 
 Ordem: RP.2 → RP.7 → RP.5 + RP.9 (com o RP.2 lá dentro, como critério do cartógrafo) → RP.4 → RP.8 + RP.6 → RP.3 → RP.1. Tudo antes do lote 4, em vários PRs.
 

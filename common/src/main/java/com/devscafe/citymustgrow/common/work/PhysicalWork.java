@@ -74,12 +74,10 @@ public final class PhysicalWork {
             FARMER, net.minecraft.world.item.Items.WOODEN_HOE,
             MINER, net.minecraft.world.item.Items.STONE_PICKAXE);
     /**
-     * A villager raising the village's bridges and wall, once it has its town hall: a vanilla
-     * cartographer, or a villager idle for a day if the village has none.
+     * The village's builder raising its bridges and wall, once it has its town hall (RP.8: the
+     * cartographer plans them, our builder builds them; vanilla villagers no longer do).
      */
-    public static final ResourceId CARTOGRAPHER = ResourceId.of("citymustgrow", "cartographer");
-    /** Vanilla cartographers that go out to build at once, at most. */
-    static final int MOST_CARTOGRAPHERS = 2;
+    public static final ResourceId WALLER = ResourceId.of("citymustgrow", "waller");
     /** The builder on an errand to light a lamp. */
     static final ResourceId LAMPLIGHTER = ResourceId.of("citymustgrow", "lamplighter");
     /** Debug ultra tick: every task takes this many steps per work step. */
@@ -135,13 +133,11 @@ public final class PhysicalWork {
         trades.put(MINER, gathering(MINER, this::rockFor, GatheringTask.Settings.forRock(), List.of()));
         trades.put(EXTRA_BUILDER, new Trade(village -> JobQuota.extraBuilders(village.construction().isPresent()),
                 this::startBuilding));
-        trades.put(CARTOGRAPHER, new Trade(village -> canBuildWorks(village) && cartographersAround(village).isEmpty() ? 1 : 0,
-                (village, villager) -> errandFor(village, new VillagerBody(villager), villager.blockPosition())));
     }
 
-    /** Whether the cartographers have something to build now: daylight, and a work the village can pay for. */
+    /** Whether there is a work (bridge, wall) the village can pay for now; our builder works at any hour. */
     private boolean canBuildWorks(Village village) {
-        return Walls.isWorkingHours(level.getDayTime()) && cartography.hasWork(village);
+        return cartography.hasWork(village);
     }
 
     /** A walk to the next bridge deck or wall column, laying it there. */
@@ -151,37 +147,6 @@ public final class PhysicalWork {
                 villages.save(village);
             }
         }));
-    }
-
-    /**
-     * The village's own cartographers (the vanilla profession) go out to build its works in
-     * daylight, besides their trade at the table.
-     */
-    private void sendCartographers(Village village, Map<UUID, Assignment> staffed) {
-        if (!canBuildWorks(village)) {
-            return;
-        }
-        around(village, VillagerProfession.CARTOGRAPHER).stream()
-                .filter(villager -> !staffed.containsKey(villager.getUUID()))
-                .limit(MOST_CARTOGRAPHERS)
-                .forEach(villager -> keepOrStart(village, villager, CARTOGRAPHER)
-                        .ifPresent(assignment -> staffed.put(villager.getUUID(), assignment)));
-    }
-
-    private List<Villager> cartographersAround(Village village) {
-        return around(village, VillagerProfession.CARTOGRAPHER);
-    }
-
-    /** The village's adult villagers of a vanilla profession, not running from danger. */
-    private List<Villager> around(Village village,
-                                  net.minecraft.resources.ResourceKey<VillagerProfession> profession) {
-        var center = village.site().center();
-        var box = new AABB(new BlockPos(center.x(), center.y(), center.z())).inflate(VILLAGE_RADIUS);
-        return level.getEntitiesOfClass(Villager.class, box, villager -> villager.isAlive() && !villager.isBaby()
-                        && villager.getVillagerData().profession().is(profession)
-                        && !offDuty.test(villager.getUUID())).stream()
-                .sorted(Comparator.comparing(Villager::getUUID))
-                .toList();
     }
 
     /**
@@ -206,7 +171,6 @@ public final class PhysicalWork {
                 .forEach(village -> {
                     var jobs = staff(village, staffed, seen);
                     sendBuilder(village, staffed, jobs);
-                    sendCartographers(village, staffed);
                 });
         idleSince.keySet().retainAll(seen);
         showTools(staffed);
@@ -274,8 +238,8 @@ public final class PhysicalWork {
     /**
      * Every village that builds gets its own builder actor on the works too, besides any unemployed
      * villager: natural villages have next to none (second playtest: works stayed at 0%). Between
-     * works the builder lights the posts the spotter marked, if the village can pay for the lamps;
-     * with nothing else to do, it cuts wood if the village has no woodcutter, or stone if it has no
+     * works the builder lights the posts the spotter marked, if the village can pay for the lamps,
+     * then raises the bridges and the wall the cartographer planned (RP.8); with nothing else to do, it cuts wood if the village has no woodcutter, or stone if it has no
      * miner (always replanting), so the village's stock grows while a player is around.
      */
     private void sendBuilder(Village village, Map<UUID, Assignment> staffed, Map<UUID, ResourceId> jobs) {
@@ -286,6 +250,11 @@ public final class PhysicalWork {
         }
         if (hasLampsToLight(village)) {
             builders.builder(village).ifPresent(actor -> keepOrLight(village, actor)
+                    .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
+            return;
+        }
+        if (canBuildWorks(village)) {
+            builders.builder(village).ifPresent(actor -> keepOrRaise(village, actor)
                     .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
@@ -305,6 +274,15 @@ public final class PhysicalWork {
         var settings = job.equals(WOODCUTTER) ? GatheringTask.Settings.forTrees() : GatheringTask.Settings.forRock();
         return Map.entry(actor.getUUID(), new Assignment(job, new GatheringTask(source, new ActorBody(actor),
                 village.site().center(), VillageDeliveries.forJob(village, job, villages, List.of()), settings)));
+    }
+
+    /** The builder's current errand on the works, else a walk to the next bridge deck or wall column. */
+    private Optional<Assignment> keepOrRaise(Village village, Actor actor) {
+        var existing = assignments.get(actor.getUUID());
+        if (existing != null && existing.job().equals(WALLER) && !existing.task().finished()) {
+            return Optional.of(existing);
+        }
+        return errandFor(village, new ActorBody(actor), actor.blockPosition()).map(task -> new Assignment(WALLER, task));
     }
 
     private boolean hasLampsToLight(Village village) {
@@ -347,8 +325,7 @@ public final class PhysicalWork {
      * Gives the village's unemployed their jobs: first the trades the village has always had
      * (builder, farmers, and woodcutters and miners as its workforce plans), then, among those idle
      * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the tier's
-     * quota, then a builder's helper, then (with the town hall, and no cartographer of its own) a
-     * cartographer for the bridges and the wall. Returns who does what in this village. Only in
+     * quota, then a builder's helper. Returns who does what in this village. Only in
      * working hours: at night vanilla villagers rest (RP.9); the bookkeeping of who is idle goes on.
      */
     private Map<UUID, ResourceId> staff(Village village, Map<UUID, Assignment> staffed, Set<UUID> seen) {
@@ -373,7 +350,6 @@ public final class PhysicalWork {
         extra.put(WOODCUTTER, Math.max(0, quota - count(jobs, WOODCUTTER)));
         extra.put(MINER, Math.max(0, quota - count(jobs, MINER)));
         extra.put(EXTRA_BUILDER, trades.get(EXTRA_BUILDER).wanted().applyAsInt(village));
-        extra.put(CARTOGRAPHER, trades.get(CARTOGRAPHER).wanted().applyAsInt(village));
         var veterans = candidates.keySet().stream()
                 .filter(id -> !jobs.containsKey(id))
                 .filter(id -> now - idleSince.getOrDefault(id, now) >= JobQuota.IDLE_TICKS)

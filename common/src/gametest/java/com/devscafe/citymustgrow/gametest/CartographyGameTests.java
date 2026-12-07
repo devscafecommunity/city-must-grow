@@ -30,6 +30,9 @@ final class CartographyGameTests {
 
     private static final int ROOF = 12;
     private static final ResourceId OAK = ResourceId.parse("oak_log");
+    /** The defense arena: 48 wide, its roof this high. */
+    private static final int BIG = 47;
+    private static final int BIG_ROOF = 8;
 
     private CartographyGameTests() {
     }
@@ -83,6 +86,61 @@ final class CartographyGameTests {
         helper.assertTrue(village.stockpile().amount(OAK) == refunded, "the logs of the columns taken down are back in stock");
         villages(helper).remove(village.id());
         helper.succeed();
+    }
+
+    /**
+     * RP.6: a town (cobblestone tier) rebuilds the palisade it raised as a village in stone, its
+     * logs back in stock; and a column below its neighbour up a step stands as high as it.
+     */
+    static void theWallIsReinforcedInStoneAndRaisedOnSteps(GameTestHelper helper) {
+        // The big arena: the ring, a dozen blocks round the hall, stays inside it.
+        BlockPos.betweenClosed(new BlockPos(0, BIG_ROOF, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageTier.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        village.growPopulation(VillageTier.TOWN_POPULATION);
+        var ring = Walls.outline(VillageOutline.points(level, village), village.site().center());
+        // Neighbouring tests' beds may pull the ring out of this arena: work on a run inside it.
+        var min = helper.absolutePos(BlockPos.ZERO);
+        java.util.function.Predicate<Position> inside = column -> column.x() > min.getX() + 1 && column.x() < min.getX() + BIG - 1
+                && column.z() > min.getZ() && column.z() < min.getZ() + BIG;
+        var ringSet = java.util.Set.copyOf(ring);
+        // Three neighbouring columns of the ring, side by side.
+        var low = ring.stream().filter(inside).filter(column -> ringSet.contains(new Position(column.x() + 1, 0, column.z()))
+                        && ringSet.contains(new Position(column.x() - 1, 0, column.z())))
+                .findFirst().orElseThrow(() -> helper.assertionException(Component.literal("no straight run in " + ring)));
+        var high = new Position(low.x() + 1, 0, low.z());
+        var other = new Position(low.x() - 1, 0, low.z());
+        var lowSpot = top(level, low);
+        // An old palisade where the ring runs, and the ground a block higher under the next column.
+        level.setBlockAndUpdate(top(level, other), Blocks.OAK_FENCE.defaultBlockState());
+        level.setBlockAndUpdate(top(level, high), Blocks.GRASS_BLOCK.defaultBlockState());
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 20);
+        var cartography = new LevelCartography(level);
+
+        var otherSpot = top(level, other).below();
+        helper.assertTrue(cartography.build(village, new Position(otherSpot.getX(), otherSpot.getY(), otherSpot.getZ())),
+                "the palisade is rebuilt in stone");
+        helper.assertTrue(level.getBlockState(otherSpot).is(Blocks.COBBLESTONE_WALL), "a town's wall is cobblestone");
+        helper.assertTrue(village.stockpile().amount(OAK) == 1, "the palisade's log is back in stock");
+
+        helper.assertTrue(cartography.build(village, new Position(lowSpot.getX(), lowSpot.getY(), lowSpot.getZ())),
+                "the column below the step is built");
+        helper.assertTrue(level.getBlockState(lowSpot).is(Blocks.COBBLESTONE_WALL)
+                        && level.getBlockState(lowSpot.above()).is(Blocks.COBBLESTONE_WALL),
+                "the column below the step stands two high");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /** The first free block above the column's ground. */
+    private static BlockPos top(net.minecraft.server.level.ServerLevel level, Position column) {
+        return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                new BlockPos(column.x(), level.getMinY(), column.z()));
     }
 
     static void theCartographerBridgesWaterAFootpathCannotWalkRound(GameTestHelper helper) {

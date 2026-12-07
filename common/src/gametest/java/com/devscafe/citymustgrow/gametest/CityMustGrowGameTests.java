@@ -54,6 +54,8 @@ public final class CityMustGrowGameTests {
                     PlaytestFourGameTests::theWarehouseChestFollowsTheBellIntoTheHall),
             new Entry("the_cartographer_walls_the_village_and_leaves_its_ways_open",
                     CartographyGameTests::theCartographerWallsTheVillageAndLeavesItsWaysOpen),
+            new Entry("the_wall_is_reinforced_in_stone_and_raised_on_steps",
+                    CartographyGameTests::theWallIsReinforcedInStoneAndRaisedOnSteps),
             new Entry("the_cartographer_bridges_water_a_footpath_cannot_walk_round",
                     CartographyGameTests::theCartographerBridgesWaterAFootpathCannotWalkRound),
             new Entry("a_crowded_village_builds_a_house_of_its_style", GrowthGameTests::aCrowdedVillageBuildsAHouseOfItsStyle),
