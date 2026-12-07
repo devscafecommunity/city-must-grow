@@ -11,6 +11,8 @@ import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
+import com.devscafe.citymustgrow.common.building.LevelRepairs;
+import com.devscafe.citymustgrow.common.building.WorksSavedData;
 import com.devscafe.citymustgrow.common.colony.LevelCartographers;
 import com.devscafe.citymustgrow.common.craft.LevelCrafting;
 import com.devscafe.citymustgrow.common.colony.LevelSiteGround;
@@ -92,6 +94,8 @@ public final class DimensionRuntime {
     private final LevelCrafting crafting;
     /** Debug fast growth, off unless turned on by command. */
     private final LevelFastGrowth fastGrowth;
+    /** Puts back what attacks take from the village's buildings (R3.12). */
+    private final LevelRepairs repairs;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** Players showing build zones, and what they were last sent. */
@@ -102,7 +106,7 @@ public final class DimensionRuntime {
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
                              LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants,
                              ColonyService colony, ColonyMaterializer colonies, LevelCrafting crafting,
-                             LevelFastGrowth fastGrowth) {
+                             LevelFastGrowth fastGrowth, LevelRepairs repairs) {
         this.level = level;
         this.villages = villages;
         this.founder = founder;
@@ -123,6 +127,7 @@ public final class DimensionRuntime {
         this.colonies = colonies;
         this.crafting = crafting;
         this.fastGrowth = fastGrowth;
+        this.repairs = repairs;
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -136,8 +141,16 @@ public final class DimensionRuntime {
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes);
         var blueprints = new TemplateBlueprints(level.getServer());
         var footpaths = new LevelFootpaths(level);
+        var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
         Consumer<Village> finishBuilding = village -> {
+            if (village.construction().filter(Construction::repair).isPresent()) {
+                // A repair (R3.12): the building was there all along; only the work is done.
+                constructions(villages, content).finish(village);
+                return;
+            }
             var building = village.construction().map(construction -> construction.lot().building());
+            village.construction().ifPresent(construction -> works.finished(village.id(), construction.lot(),
+                    construction.blueprint(), construction.rotation()));
             village.construction().ifPresent(construction -> footpaths.connect(village, construction.lot(),
                     blueprints.find(construction.blueprint())
                             .map(found -> found.blueprint().front().rotated(construction.rotation()))));
@@ -191,7 +204,8 @@ public final class DimensionRuntime {
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
                         (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)),
-                new LevelFastGrowth(level, villages, growth, content::content, personas));
+                new LevelFastGrowth(level, villages, growth, content::content, personas),
+                new LevelRepairs(level, villages, blueprints, () -> constructions(villages, content), defense::underAttack));
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
@@ -214,6 +228,10 @@ public final class DimensionRuntime {
 
     public LevelGrowth growth() {
         return growth;
+    }
+
+    public LevelRepairs repairs() {
+        return repairs;
     }
 
     /** Debug fast growth in this dimension. */

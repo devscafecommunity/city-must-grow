@@ -5,7 +5,6 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.core.building.BuildingType;
-import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -25,6 +24,7 @@ import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
@@ -63,6 +63,8 @@ final class DefenseScan {
     private static final int MAX_GUARDS = 8;
     private static final int MAX_HOSTILES = 24;
     private static final long ROUTES_TICKS = 1_200;
+    /** A hired guard away this long (a day) is struck off the roster (R3.6). */
+    static final long AWAY_TICKS = 24_000;
     /** The rally point stands this many blocks out of the hall's door (RP.1). */
     static final int RALLY_OUT = 2;
     /** Doors are looked for this many blocks above the hall's ground (a step or a raised floor). */
@@ -74,6 +76,8 @@ final class DefenseScan {
     private final Supplier<WorldContent> content;
     private final Map<VillageId, GuardRoutes> routes = new HashMap<>();
     private final Map<VillageId, Gathering> gatherings = new HashMap<>();
+    /** Since when each hired guard that was not found has been away. */
+    private final Map<UUID, Long> away = new HashMap<>();
 
     /** Where a village gathers, worked out for one hall and center (the door is looked up once). */
     private record Gathering(Optional<Lot> hall, Position center, Position rally) {
@@ -227,7 +231,7 @@ final class DefenseScan {
      * that is not a railing or a step, the one nearest the tower's middle.
      */
     private List<Position> posts(Village village) {
-        var underway = village.construction().map(Construction::lot);
+        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(ARCHER_TOWER))
                 .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
@@ -267,7 +271,7 @@ final class DefenseScan {
                 .filter(BuildingType::shelter)
                 .map(BuildingType::id)
                 .collect(Collectors.toSet());
-        var building = village.construction().map(Construction::lot);
+        var building = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> shelterTypes.contains(lot.building()))
                 .filter(lot -> building.map(underway -> !underway.equals(lot)).orElse(true))
@@ -284,22 +288,28 @@ final class DefenseScan {
     }
 
     /**
-     * The village's hired guards (actors, or golems hired before actors existed) that are still
-     * around; the ones that are gone are dismissed.
+     * The village's hired guards (actors, or golems hired before actors existed) that are around
+     * (R3.6). One seen dying fell: struck off and replaced first ({@link DefenseSavedData#fallen}).
+     * One not found is away (in a chunk that is not loaded, or wandered off): it stays the
+     * village's for {@link #AWAY_TICKS}, so a restart or an unloaded chunk loses nobody, and only
+     * then is struck off; if it turns up later it is taken back ({@link LevelDefense}).
      */
     private List<PathfinderMob> hired(Village village) {
-        var present = rosters.hired(village.id()).stream()
-                .map(level::getEntity)
-                .filter(Objects::nonNull)
-                .filter(Entity::isAlive)
-                .filter(PathfinderMob.class::isInstance)
-                .map(PathfinderMob.class::cast)
-                .toList();
-        var presentIds = present.stream().map(Entity::getUUID).collect(Collectors.toSet());
-        rosters.hired(village.id()).stream()
-                .filter(id -> !presentIds.contains(id))
-                .toList()
-                .forEach(id -> rosters.dismiss(village.id(), id));
+        long now = level.getGameTime();
+        var present = new ArrayList<PathfinderMob>();
+        for (var id : rosters.hired(village.id())) {
+            var entity = level.getEntity(id);
+            if (entity instanceof PathfinderMob guard && guard.isAlive()) {
+                away.remove(id);
+                present.add(guard);
+            } else if (entity instanceof LivingEntity dying && dying.isDeadOrDying()) {
+                away.remove(id);
+                rosters.fallen(village.id(), id);
+            } else if (now - away.computeIfAbsent(id, missing -> now) >= AWAY_TICKS) {
+                away.remove(id);
+                rosters.dismiss(village.id(), id);
+            }
+        }
         return present;
     }
 

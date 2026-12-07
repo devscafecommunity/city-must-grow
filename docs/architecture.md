@@ -199,6 +199,16 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
   96 blocos do centro). O contorno da muralha inclui todos os lotes, por isso o cartógrafo
   redesenha-a à volta da marca no minuto seguinte. O construtor desmonta o troço antigo, com
   reembolso, e ergue o novo. `wall marks` mostra as marcas e `wall clear` tira-as.
+- Reparação (R3.12): `WorksSavedData` guarda o template e a rotação de cada obra acabada.
+  `LevelRepairs` (de segundo a segundo) espera 10 s depois de um ataque. Depois compara os
+  edifícios com o template e, para o mais danificado, encomenda uma obra de reparação
+  (`ConstructionService.repair`), que só paga os blocos em falta. `Village.underway()` ignora as
+  reparações, por isso o edifício nunca deixa de contar como construído.
+- Pós-ataque (lote 4, `LevelDefense`): entre ondas de raid os guardas reagrupam. No fim do raid
+  ficam contadas as baixas e a vila descansa (`calmFor` falso durante `RECOVERY_TICKS`). Um golem
+  ferido é tratado com ferro do stock. Um guarda morto é substituído logo; um que desapareceu
+  continua no rol durante um dia (`DefenseScan.AWAY_TICKS`). Os guardas órfãos são recolhidos. O
+  jogador que mata hostis ganha reputação, e os jogadores próximos recebem o aviso na actionbar.
 - Defesa (RP.1): a reunião é a praça à porta da câmara (2 blocos fora da porta virada para os
   outros lotes; `DefenseScan.rally`). A câmara é abrigo, à noite e no alarme. Em dias calmos, cada
   arqueiro fica no posto livre mais perto (`GuardOrder.Post`, o topo de uma torre de arqueiro).

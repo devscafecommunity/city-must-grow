@@ -17,6 +17,24 @@ final class GameTestSupport {
     private GameTestSupport() {
     }
 
+    /**
+     * A survival player on a fake connection, as the deprecated {@code makeMockServerPlayerInLevel}
+     * does. Take it away with {@code getPlayerList().remove(player)} when done.
+     */
+    static net.minecraft.server.level.ServerPlayer connectPlayer(GameTestHelper helper, String name) {
+        var server = helper.getLevel().getServer();
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name), false);
+        var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(), cookie.gameProfile(),
+                cookie.clientInformation());
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        server.getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        return player;
+    }
+
     /** Runs a command as the server console and returns Brigadier's result code. */
     static int execute(GameTestHelper helper, String command) {
         return execute(helper, command, helper.getLevel().getServer().createCommandSourceStack());

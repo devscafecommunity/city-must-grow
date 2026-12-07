@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
+import com.devscafe.citymustgrow.common.building.LevelRepairs;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
@@ -102,6 +103,8 @@ public final class ServerRuntime {
                     gated.apply(Switches.System.ECONOMY, dimension::observeCrafting)));
             scheduler.add(Every.ticks(LevelFastGrowth.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.CONSTRUCTION, dimension.fastGrowth()::step)));
+            scheduler.add(Every.ticks(LevelRepairs.STEP_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, dimension.repairs()::step)));
             scheduler.add(Every.ticks(COLONY_PERIOD_TICKS, level::getGameTime,
                     gated.apply(Switches.System.NETWORK, dimension::colonize)));
         });

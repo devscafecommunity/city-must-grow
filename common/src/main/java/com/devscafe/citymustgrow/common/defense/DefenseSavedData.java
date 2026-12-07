@@ -27,15 +27,21 @@ public final class DefenseSavedData extends SavedData {
 
     /**
      * 1: hired guards and last hire time per village. 2: the founding garrison given, the spotter.
-     * 3: the dark spots the spotter marked for lamps, and the lamps lit.
+     * 3: the dark spots the spotter marked for lamps, and the lamps lit. 4: guards lost (all
+     * told, and not yet replaced).
      */
-    public static final int FORMAT = 3;
+    public static final int FORMAT = 4;
 
     private record Roster(VillageId village, List<UUID> guards, long lastHire, boolean garrisoned,
-                          Optional<UUID> spotter, List<Position> marks, int lamps) {
+                          Optional<UUID> spotter, List<Position> marks, int lamps, int lost, int unreplaced) {
 
         Roster(VillageId village, List<UUID> guards, long lastHire, boolean garrisoned, Optional<UUID> spotter) {
-            this(village, guards, lastHire, garrisoned, spotter, List.of(), 0);
+            this(village, guards, lastHire, garrisoned, spotter, List.of(), 0, 0, 0);
+        }
+
+        Roster(VillageId village, List<UUID> guards, long lastHire, boolean garrisoned, Optional<UUID> spotter,
+               List<Position> marks, int lamps) {
+            this(village, guards, lastHire, garrisoned, spotter, marks, lamps, 0, 0);
         }
 
         static final Codec<Roster> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -45,15 +51,21 @@ public final class DefenseSavedData extends SavedData {
                 Codec.BOOL.lenientOptionalFieldOf("garrisoned", false).forGetter(Roster::garrisoned),
                 UUIDUtil.STRING_CODEC.lenientOptionalFieldOf("spotter").forGetter(Roster::spotter),
                 VillageCodecs.POSITION.listOf().lenientOptionalFieldOf("marks", List.of()).forGetter(Roster::marks),
-                Codec.INT.lenientOptionalFieldOf("lamps", 0).forGetter(Roster::lamps)
+                Codec.INT.lenientOptionalFieldOf("lamps", 0).forGetter(Roster::lamps),
+                Codec.INT.lenientOptionalFieldOf("lost", 0).forGetter(Roster::lost),
+                Codec.INT.lenientOptionalFieldOf("unreplaced", 0).forGetter(Roster::unreplaced)
         ).apply(instance, Roster::new));
 
         Roster withGuards(List<UUID> others, long hiredAt) {
-            return new Roster(village, others, hiredAt, garrisoned, spotter, marks, lamps);
+            return new Roster(village, others, hiredAt, garrisoned, spotter, marks, lamps, lost, unreplaced);
         }
 
         Roster withMarks(List<Position> pending, int lit) {
-            return new Roster(village, guards, lastHire, garrisoned, spotter, List.copyOf(pending), lit);
+            return new Roster(village, guards, lastHire, garrisoned, spotter, List.copyOf(pending), lit, lost, unreplaced);
+        }
+
+        Roster withLosses(int allLost, int stillUnreplaced) {
+            return new Roster(village, guards, lastHire, garrisoned, spotter, marks, lamps, allLost, stillUnreplaced);
         }
     }
 
@@ -99,7 +111,8 @@ public final class DefenseSavedData extends SavedData {
 
     public void markGarrisoned(VillageId village, long now) {
         var roster = roster(village);
-        rosters.put(village, new Roster(village, roster.guards(), now, true, roster.spotter(), roster.marks(), roster.lamps()));
+        rosters.put(village, new Roster(village, roster.guards(), now, true, roster.spotter(), roster.marks(), roster.lamps(),
+                roster.lost(), roster.unreplaced()));
         setDirty();
     }
 
@@ -111,7 +124,7 @@ public final class DefenseSavedData extends SavedData {
     public void setSpotter(VillageId village, Optional<UUID> spotter) {
         var roster = roster(village);
         rosters.put(village, new Roster(village, roster.guards(), roster.lastHire(), roster.garrisoned(), spotter,
-                roster.marks(), roster.lamps()));
+                roster.marks(), roster.lamps(), roster.lost(), roster.unreplaced()));
         setDirty();
     }
 
@@ -149,7 +162,57 @@ public final class DefenseSavedData extends SavedData {
         return rosters.getOrDefault(village, new Roster(village, List.of(), NEVER, false, Optional.empty()));
     }
 
-    /** The guard is gone (killed or vanished): the village no longer counts it. */
+    /**
+     * The guard fell (R3.5): it is struck off, counted among the village's losses, and the village
+     * replaces it before the usual pace of hiring.
+     */
+    public void fallen(VillageId village, UUID guard) {
+        var roster = rosters.get(village);
+        if (roster == null || !roster.guards().contains(guard)) {
+            return;
+        }
+        dismiss(village, guard);
+        var after = rosters.get(village);
+        rosters.put(village, after.withLosses(after.lost() + 1, after.unreplaced() + 1));
+        setDirty();
+    }
+
+    /** Guards the village has lost, all told. */
+    public int lost(VillageId village) {
+        return roster(village).lost();
+    }
+
+    /** Guards lost and not yet replaced: each is hired again without waiting for the hiring pace. */
+    public int unreplaced(VillageId village) {
+        return roster(village).unreplaced();
+    }
+
+    /** One lost guard was replaced. */
+    public void replaced(VillageId village) {
+        var roster = roster(village);
+        if (roster.unreplaced() > 0) {
+            rosters.put(village, roster.withLosses(roster.lost(), roster.unreplaced() - 1));
+            setDirty();
+        }
+    }
+
+    /** A guard of the village back on its roster (it was away too long, R3.6): not a new hire. */
+    public void takeBack(VillageId village, UUID guard) {
+        if (hired(village).contains(guard)) {
+            return;
+        }
+        var roster = roster(village);
+        rosters.put(village, roster.withGuards(Stream.concat(roster.guards().stream(), Stream.of(guard)).toList(),
+                roster.lastHire()));
+        setDirty();
+    }
+
+    /** Whether any village has the guard on its roster. */
+    public boolean hiredAnywhere(UUID guard) {
+        return rosters.values().stream().anyMatch(roster -> roster.guards().contains(guard));
+    }
+
+    /** The guard is gone (vanished, or away too long): the village no longer counts it. */
     public void dismiss(VillageId village, UUID guard) {
         var roster = rosters.get(village);
         if (roster == null || !roster.guards().contains(guard)) {
