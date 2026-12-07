@@ -6,6 +6,10 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > cliente obrigatório; só 1.21.11). Ver [`docs/decisions/server-client-transition.md`](decisions/server-client-transition.md)
 > para o contexto, as decisões tomadas e o impacto nos itens abaixo (secção 8).
 
+> **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
+> inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
+> gradualmente. Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md).
+
 ## Fase 0 — Fundações
 - [x] Gradle multi-módulo (`api`, `core`, `common`, `fabric`, `neoforge`) a compilar nos dois loaders, CI
 - [x] Sim Kernel mínimo: RNG determinístico por vila (`SimRandom`), `TickScheduler` com orçamento, `CommandQueue`
@@ -159,6 +163,31 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 - [x] Relações que descem: −1 por cada 7 dias sem caravana e −3 por caravana assaltada. Efeitos:
       só vilas com afinidade ≥ 1 emprestam guardas (e ajudar dá +1), e 25% da reputação de um jogador nas
       vilas aliadas (afinidade ≥ 3) conta no mercado (boa fama e fama de ladrão viajam entre amigos)
+
+## Fase 6 — Gerador procedural de estruturas
+Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md)
+para o pipeline completo, o modelo de dados e as decisões já fechadas. A Fase 2 (templates NBT)
+não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador próprio testado.
+- [ ] Modelo de dados simbólico no `core` (grelha `short[]` de papéis semânticos, `Site`, `Brief`,
+      `StructureRecipe`, `Plan`) e pipeline com falha precoce (reporta inviável sem gerar blocos)
+- [ ] Casa mínima: caixa, telhado de duas águas, porta, uma cama, validador voxel (apoio, caminho,
+      altura livre, selagem) e `StructureRecipe` determinística (RNG por fase, versão do gerador)
+- [ ] Fachadas e janelas com ritmo periódico/simétrico, luz por cobertura (propagação + fontes
+      gananciosas até ao limiar)
+- [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo,
+      núcleo de escada
+- [ ] Variantes de telhado (duas águas, quatro águas) e andares com balanço; pontuação de K
+      candidatas (encaixe, custo, estética, diversidade, função) + refinamento local
+- [ ] Terreno: nível de piso por menor movimento de terras, pisos desnivelados/estacas/terraços,
+      rampas de transição
+- [ ] Poço (primitiva radial, água garantida), poste de luz (ao longo de estradas/cruzamentos),
+      posto de vigia (substitui o item em aberto da Fase 3 — avista perigos, avisa a vila)
+- [ ] Muros por níveis (paliçada → muro completo → muro com torres) com âncoras de defesa
+      (postos de arqueiro, rotas de ronda) consumidas pela Utility AI da Fase 3
+- [ ] Operações incrementais (acrescentar andar/ala, subir nível de muro) e reparação a partir do
+      registo de danos, nunca por comparação cega com o mundo (não desfaz alterações do jogador)
+- [ ] Testes: propriedades por seed×estilo×terreno (grafo ligado, camas ≥ N, apoio, luz, selagem,
+      determinismo), golden tests em texto, taxa de aceitação ≥ 95% com ≤ 3 repetições
 
 ---
 
