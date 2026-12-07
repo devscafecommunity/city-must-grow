@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.gametest;
 
+import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.garrisoned;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
@@ -15,6 +16,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.WallExpansions;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -133,6 +135,33 @@ final class CartographyGameTests {
         helper.assertTrue(level.getBlockState(lowSpot).is(Blocks.COBBLESTONE_WALL)
                         && level.getBlockState(lowSpot.above()).is(Blocks.COBBLESTONE_WALL),
                 "the column below the step stands two high");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /**
+     * RP.3: the player marks a spot beyond the wall with {@code /citymustgrow wall expand}; the
+     * wall is redrawn to take it in, and {@code wall clear} takes the mark away again.
+     */
+    static void thePlayerMovesTheWallOutWithAMark(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageTier.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        villages(helper).save(village);
+        // Off the axes through the center, where the default ring leaves its gates.
+        var spot = helper.absolutePos(center.offset(18, 0, 6));
+
+        helper.assertTrue(executeAt(helper, spot, "citymustgrow wall expand") == 1, "the mark should be taken");
+        var marked = villages(helper).find(village.id()).orElseThrow();
+        helper.assertTrue(WallExpansions.marks(marked).size() == 1, "the village should keep the mark");
+        var ring = Walls.outline(VillageOutline.points(level, marked), marked.site().center());
+        helper.assertTrue(ring.stream().anyMatch(column -> column.z() == spot.getZ() && column.x() > spot.getX()),
+                "the wall should run beyond the mark, ring " + ring);
+
+        helper.assertTrue(executeAt(helper, spot, "citymustgrow wall clear") == 1, "the marks should be cleared");
+        helper.assertTrue(WallExpansions.marks(villages(helper).find(village.id()).orElseThrow()).isEmpty(),
+                "no mark should be left");
         villages(helper).remove(village.id());
         helper.succeed();
     }

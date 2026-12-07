@@ -85,6 +85,7 @@ public final class GuardCommitment {
             case GuardOrder.Intercept first -> b instanceof GuardOrder.Intercept second && first.threat().equals(second.threat());
             case GuardOrder.Escort first -> b instanceof GuardOrder.Escort second && first.civilian().equals(second.civilian());
             case GuardOrder.HoldRally first -> b instanceof GuardOrder.HoldRally second && first.rally().equals(second.rally());
+            case GuardOrder.Post first -> b instanceof GuardOrder.Post second && first.at().equals(second.at());
             case GuardOrder.Muster ignored -> b instanceof GuardOrder.Muster;
             case GuardOrder.Round ignored -> b instanceof GuardOrder.Round;
             case GuardOrder.Rest ignored -> b instanceof GuardOrder.Rest;
@@ -110,6 +111,7 @@ public final class GuardCommitment {
             case GuardOrder.Intercept intercept -> "intercept " + intercept.threat();
             case GuardOrder.Escort escort -> "escort " + escort.civilian();
             case GuardOrder.HoldRally hold -> "hold " + hold.rally();
+            case GuardOrder.Post post -> "post at " + post.at();
             case GuardOrder.Muster muster -> "muster at " + muster.point();
             case GuardOrder.Round round -> "round to " + round.waypoint();
             case GuardOrder.Rest rest -> "rest at " + rest.at();

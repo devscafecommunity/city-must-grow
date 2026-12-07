@@ -22,6 +22,8 @@ final class GuardCommands {
     /** A mustering golem keeps fighting a target this close, or it would be hit from behind. */
     private static final double SELF_DEFENSE_RANGE = 4;
     private static final double ARRIVED = 2.5;
+    /** An archer this close to its post stands on it (the platform is a block or two wide). */
+    private static final double ON_POST = 1.0;
     private static final double RUN = 0.9;
     private static final double WALK = 0.7;
 
@@ -42,6 +44,7 @@ final class GuardCommands {
             case GuardOrder.HoldRally hold -> holdRally(golem, hold.rally());
             case GuardOrder.Round round -> walkTo(golem, round.waypoint(), WALK);
             case GuardOrder.Rest rest -> walkTo(golem, rest.at(), WALK);
+            case GuardOrder.Post post -> holdPost(golem, post.at());
             case GuardOrder.Patrol patrol -> {
                 // Vanilla life: strolling around the village, defending what it sees.
             }
@@ -69,6 +72,15 @@ final class GuardCommands {
         if (distance(golem, rally) > LEASH) {
             golem.setTarget(null);
             walkTo(golem, rally, WALK);
+        }
+    }
+
+    /** Up the tower and onto the post itself, not just near it: the platform is small. */
+    private static void holdPost(PathfinderMob golem, Position post) {
+        if (distance(golem, post) > ON_POST) {
+            golem.getNavigation().moveTo(post.x() + 0.5, post.y(), post.z() + 0.5, WALK);
+        } else {
+            golem.getNavigation().stop();
         }
     }
 
