@@ -1,5 +1,4 @@
 package com.devscafe.citymustgrow.gametest;
-
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
@@ -9,6 +8,7 @@ import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.trade.Markets;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.app.MarketService;
 import com.devscafe.citymustgrow.core.trade.OrderLimiter;
 import com.devscafe.citymustgrow.core.trade.TradeRecord;
 import com.devscafe.citymustgrow.core.trade.TraderId;
@@ -229,6 +229,128 @@ final class MarketGameTests {
         fixture.order("minecraft:bread", false, 1);
         helper.assertTrue(fixture.count(Items.BREAD) == bread && fixture.offer().isEmpty(),
                 "walking away closes the market: no trade from afar");
+        fixture.close();
+        helper.succeed();
+    }
+
+    /**
+     * R4.10: a player carrying emeralds who takes goods from the warehouse chest pays for them, as
+     * over the counter: no theft, the emeralds go to the treasury.
+     */
+    static void takingFromTheWarehouseWithEmeraldsPaysForTheGoods(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Honesta");
+        fixture.village.stockpile().deposit(ResourceId.parse("oak_log"), 5);
+        fixture.village.stockpile().deposit(IRON, 64);
+        fixture.player.getInventory().add(new net.minecraft.world.item.ItemStack(Items.EMERALD, 64));
+        var trader = new TraderId(fixture.player.getUUID());
+        var ledger = Markets.ledger(helper.getLevel());
+        long[] treasury = new long[1];
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(warehouse(helper, fixture.village)
+                        .filter(chest -> slotWith(chest, Items.IRON_INGOT) >= 0).isPresent(), "the warehouse should show the iron"))
+                .thenExecute(() -> {
+                    treasury[0] = fixture.stock(EMERALD);
+                    fixture.player.openMenu(warehouse(helper, fixture.village).orElseThrow());
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    var chest = warehouse(helper, fixture.village).orElseThrow();
+                    fixture.player.getInventory().add(chest.removeItem(slotWith(chest, Items.IRON_INGOT), 8));
+                })
+                .thenIdle(30)
+                .thenExecute(fixture.player::closeContainer)
+                .thenWaitUntil(() -> {
+                    long paid = 64 - fixture.count(Items.EMERALD);
+                    helper.assertTrue(ledger.history(fixture.village.id()).stream()
+                                    .anyMatch(trade -> trade.side() == TradeRecord.Side.BOUGHT && trade.trader().equals(trader)),
+                            "the take should be on the books as a purchase");
+                    helper.assertTrue(ledger.history(fixture.village.id()).stream()
+                                    .noneMatch(trade -> trade.side() == TradeRecord.Side.STOLE),
+                            "nothing should be stolen");
+                    helper.assertTrue(paid > 0 && fixture.stock(EMERALD) == treasury[0] + paid,
+                            "the player's emeralds go to the treasury, paid " + paid);
+                    helper.assertTrue(fixture.count(Items.IRON_INGOT) == 8, "the player keeps the iron");
+                })
+                .thenExecute(fixture::close)
+                .thenSucceed();
+    }
+
+    /**
+     * R4.13: five players at the same market, orders interleaved as they come: no bread and no
+     * emerald is made or lost, and the stock never goes below zero.
+     */
+    static void severalPlayersAtOneMarketLoseNothing(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Cheia");
+        fixture.village.stockpile().deposit(ResourceId.parse("bread"), 200);
+        var players = new ArrayList<ServerPlayer>();
+        players.add(fixture.player);
+        for (int i = 1; i < 5; i++) {
+            var other = GameTestSupport.connectPlayer(helper, "market-crowd-" + i);
+            other.snapTo(fixture.player.getX(), fixture.player.getY(), fixture.player.getZ());
+            players.add(other);
+        }
+        for (var player : players) {
+            player.getInventory().add(new ItemStack(Items.BREAD, 64));
+            player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+            player.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(fixture.villager, true,
+                    InteractionHand.MAIN_HAND));
+            helper.assertTrue(Fixture.markets(helper).showing(player).isPresent(), "every player should have the market open");
+        }
+        long bread = totalOf(fixture, players, Items.BREAD, ResourceId.parse("bread"));
+        long emeralds = totalOf(fixture, players, Items.EMERALD, EMERALD);
+        var random = new java.util.Random(5);
+
+        for (int order = 0; order < 150; order++) {
+            var player = players.get(random.nextInt(players.size()));
+            Fixture.markets(helper).onOrder(player, new MarketOrder("minecraft:bread", random.nextBoolean(), 1));
+            helper.assertTrue(fixture.stock(ResourceId.parse("bread")) >= 0 && fixture.stock(EMERALD) >= 0,
+                    "the stock never goes below zero");
+        }
+
+        helper.assertTrue(totalOf(fixture, players, Items.BREAD, ResourceId.parse("bread")) == bread,
+                "no bread made or lost");
+        helper.assertTrue(totalOf(fixture, players, Items.EMERALD, EMERALD) == emeralds, "no emerald made or lost");
+        players.stream().skip(1).forEach(player -> helper.getLevel().getServer().getPlayerList().remove(player));
+        fixture.close();
+        helper.succeed();
+    }
+
+    private static long totalOf(Fixture fixture, List<ServerPlayer> players, Item item, ResourceId stocked) {
+        long carried = players.stream().mapToLong(player -> {
+            var inventory = player.getInventory();
+            return IntStream.range(0, inventory.getContainerSize()).mapToObj(inventory::getItem)
+                    .filter(stack -> stack.is(item)).mapToLong(ItemStack::getCount).sum();
+        }).sum();
+        return carried + fixture.stock(stocked);
+    }
+
+    /** R4.9: hurting a village's villager costs standing, killing its golem much more. */
+    static void hurtingTheVillagesPeopleCostsStanding(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Ferida");
+        var level = helper.getLevel();
+        var trader = new TraderId(fixture.player.getUUID());
+        var ledger = Markets.ledger(level);
+        var grievances = CityMustGrow.running().orElseThrow().markets().grievances(level);
+        var golem = helper.spawn(net.minecraft.world.entity.EntityType.IRON_GOLEM, new BlockPos(4, 1, 4));
+        golem.setNoAi(true);
+        grievances.step(); // nothing yet
+
+        fixture.villager.hurtServer(level, level.damageSources().playerAttack(fixture.player), 1);
+        grievances.step();
+        grievances.step(); // the same blow counts once
+        long afterBlow = ledger.standing(fixture.village.id(), trader).points();
+        helper.assertTrue(afterBlow == -MarketService.HURT_PENALTY, "a blow costs " + MarketService.HURT_PENALTY + ": " + afterBlow);
+
+        golem.hurtServer(level, level.damageSources().playerAttack(fixture.player), 1_000);
+        grievances.step();
+        grievances.step();
+        long afterKill = ledger.standing(fixture.village.id(), trader).points();
+        helper.assertTrue(afterKill == afterBlow - MarketService.KILL_PENALTY, "a killing costs " + MarketService.KILL_PENALTY
+                + ": " + afterKill);
+        helper.assertTrue(ledger.history(fixture.village.id()).stream()
+                .filter(trade -> trade.side() == TradeRecord.Side.HARMED).count() == 2, "both are remembered");
+        golem.discard();
         fixture.close();
         helper.succeed();
     }

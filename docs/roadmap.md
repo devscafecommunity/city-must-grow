@@ -440,19 +440,41 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 
 ### Economia
 - [x] **R4.6 (P1)** Arbitragem entre vilas: teste com agente que compra numa e vende noutra, e decisão sobre o lucro aceitável (tetos diários ou spread). *Feito (só teste e decisão, sem código novo no jogo):* o agente compra uma unidade de cada vez na vila barata e vende na cara enquanto lucra. Resultados: voltar a vender na mesma vila perde sempre (spread); vilas ao mesmo nível não dão nada; com um glut ao lado de uma falta há lucro, mas pára sozinho (o preço sobe na origem e desce no destino, a vila barata guarda a reserva, o destino só paga o que a tesouraria tem), o lucro total nunca passa a tesouraria compradora e uma segunda corrida não acha nada. **Decisão:** mover bens de onde sobram para onde faltam é o comportamento desejado e é limitado pelas regras do mercado; não há teto diário nem spread novo. Reabrir se a R4.7 (fontes e sumidouros da tesouraria) mostrar inflação.
-- [ ] **R4.7 (P2)** Fontes e sumidouros da tesouraria simulados a longo prazo (receitas próprias, manutenção da vila), sem inflação nem falência permanente.
-- [ ] **R4.8 (P2)** Procura visível: necessidades (obra, guardas) aparecem como prémio de preço, com explicação na lore do item (base, stock, meta).
+- [x] **R4.7 (P2)** Fontes e sumidouros da tesouraria simulados a longo prazo (receitas próprias, manutenção da vila), sem inflação nem falência permanente. *Feito:* o sistema do dia `Treasury` trata da tesouraria da vila.
+  - Recebe 0,1 esmeralda de quotas por aldeão (nunca zero enquanto houver gente).
+  - Paga 0,05 de manutenção por lote, nunca mais do que tem.
+  - Gasta 10% do que passar de um teto (64 + 16 por aldeão).
+  - As frações juntam-se ao longo dos dias sem sorteio, por isso a simulação não muda de números.
+
+  `TreasuryTest` simula 2000 dias de comércio aleatório: a tesouraria fica entre 0 e o teto mais uma margem e nunca está vazia ao fim do dia. Com 50 esmeraldas de compras por dia, estabiliza cerca de 500 acima do teto. 1000 dias de simulação completa deixam a vila solvente. Não houve inflação que justificasse reabrir a R4.6.
+- [x] **R4.8 (P2)** Procura visível: necessidades (obra, guardas) aparecem como prémio de preço, com explicação na lore do item (base, stock, meta). *Feito:* cada bem do `MarketOffer` traz o preço base, a meta de hoje e a meta habitual (protocolo v7). Passar o rato sobre o bem mostra:
+  - o preço base e o de hoje;
+  - o stock e a meta;
+  - quanto as obras e a comida juntam à meta;
+  - o efeito no preço (habitual, precisa, escasso, abunda).
+
+  As necessidades de guardas não entram: o recrutamento paga-se da tesouraria e não do stock.
 
 ### Reputação
-- [x] **R4.9 (P2)** Decaimento lento até ao neutro, limites, penalizações (roubo, ataques a villagers e golems) e perdão. Uma só fonte de verdade documentada face ao Gossip vanilla. *Feito em parte:* decaimento, perdão, limites e documentação (`Standing`, `docs/architecture.md`); só o roubo penaliza, os ataques a villagers e golems continuam por ligar.
-- [ ] **R4.10 (P2)** Roubo no armazém (pendente): detetar retiradas sem pagamento, com opção de pagar ao retirar.
+- [x] **R4.9 (P2)** Decaimento lento até ao neutro, limites, penalizações (roubo, ataques a villagers e golems) e perdão. Uma só fonte de verdade documentada face ao Gossip vanilla. *Feito:* decaimento, perdão, limites e documentação (`Standing`, `docs/architecture.md`). O roubo penaliza, e ferir um aldeão ou golem da vila também: −10 por golpe, −100 por morte (`LevelGrievances`, a partir do que o vanilla guarda de quem feriu e de quem matou, histórico `HARMED`). Os golems feitos por jogadores não contam.
+- [x] **R4.10 (P2)** Roubo no armazém (pendente): detetar retiradas sem pagamento, com opção de pagar ao retirar. *Feito:* a deteção já existia: o que sai do baú com o jogador lá dentro conta. Agora, quem leva esmeraldas paga o que tirou ao preço de compra, até onde as esmeraldas chegam (`MarketService.taken`, histórico `BOUGHT`, com reputação ganha), e só o resto é roubo. A opção de pagar é levar esmeraldas. O jogador é avisado do que pagou ou do que roubou.
 
 ### Interface
-- [ ] **R4.11 (P2)** Ecrã de mercado próprio (cliente) com categorias, páginas, pesquisa e ordenação, nos sprites vanilla e com chaves de tradução. Substitui o ecrã 9×6 de baú; o `MarketMenu` atual mantém-se como fonte de verdade do lado do servidor (nunca perde itens).
-- [ ] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado.
+- [x] **R4.11 (P2)** Ecrã de mercado próprio (cliente) com categorias, páginas, pesquisa e ordenação, nos sprites vanilla e com chaves de tradução. Substitui o ecrã 9×6 de baú; o `MarketMenu` atual mantém-se como fonte de verdade do lado do servidor (nunca perde itens). *Feito:* o `MarketScreen` (que já tinha substituído o baú 9×6) ganhou:
+  - separadores: tudo, pedidos, comida, blocos, equipamento, outros;
+  - pesquisa pelo nome traduzido ou pelo id;
+  - ordenação: vila, nome, preço, stock;
+  - páginas;
+  - widgets e sprites de botão vanilla, e chaves de tradução nas duas línguas.
+
+  O filtro é puro e testado (`MarketBrowser`). A fonte de verdade no servidor é o `MarketCounter`.
+- [x] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado. *Decisão:* o mercador dedicado é o ator `citymustgrow:merchant`, na banca do edifício de mercado. Não se regista uma profissão vanilla nova, como nos outros ofícios nossos. Os postos de trabalho vanilla servem de banca, com os bens da profissão em destaque. As trocas vanilla ficam no uso normal; o mercado não lê nem altera as ofertas vanilla, e vice-versa.
 
 ### Escala
-- [ ] **R4.13 (P2)** Teste de carga: N jogadores simulados a negociar na mesma vila e em vilas diferentes, sem deadlocks e com stock nunca negativo.
+- [x] **R4.13 (P2)** Teste de carga: N jogadores simulados a negociar na mesma vila e em vilas diferentes, sem deadlocks e com stock nunca negativo. *Feito:*
+  - `MarketLoadTest`: 40 comerciantes em 5 vilas e 50 000 ordens (vender, comprar, tirar do baú com e sem esmeraldas, dias a passar). Nada se cria nem se perde, e nenhum stock ou tesouraria fica negativo.
+  - GameTest com 5 jogadores no mesmo mercado e ordens intercaladas.
+  - O mercado não tem locks (corre na thread do servidor), por isso não pode haver deadlock.
 
 ---
 

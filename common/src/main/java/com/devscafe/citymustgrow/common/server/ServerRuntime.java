@@ -63,7 +63,8 @@ public final class ServerRuntime {
 
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content,
                                       Supplier<ServerConfig> config, Personas personas,
-                                      Function<ServerLevel, StorehouseTakes> takes) {
+                                      Function<ServerLevel, StorehouseTakes> takes,
+                                      Function<ServerLevel, LevelGrievances> grievances) {
         var namer = VillageNamer.defaults();
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos(), ServerRuntime::jobFailed);
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
