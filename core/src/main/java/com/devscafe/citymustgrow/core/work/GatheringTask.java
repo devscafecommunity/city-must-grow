@@ -4,7 +4,6 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.Collections;
 import java.util.EnumMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -17,10 +16,12 @@ import java.util.function.Supplier;
  * it is full or nothing is left to do.
  *
  * <p>Pure state machine over a {@link WorkSource} and the {@link WorkerBody} port; the adapter
- * calls {@link #step()} at a fixed rate. Walking has a timeout, so a blocked villager never hangs:
+ * calls {@link #step()} at a fixed rate. Walking has a timeout, and a worker that has not moved a
+ * block for {@link #STUCK_STEPS} steps gives up at once (R1.9), so a blocked villager never hangs:
  * a worksite it cannot reach is avoided for a while together with everything within three blocks
- * of it (so an unreachable patch does not hide reachable work behind it), and a load that cannot
- * be carried home is delivered anyway.
+ * of it ({@link UnreachablePlaces}, so an unreachable patch does not hide reachable work behind
+ * it; shared by a village's workers of the same job when given), and a load that cannot be
+ * carried home is delivered anyway.
  */
 public final class GatheringTask implements WorkerTask {
 
@@ -53,11 +54,12 @@ public final class GatheringTask implements WorkerTask {
     private final Position home;
     private final Consumer<Map<ResourceId, Integer>> delivery;
     private final Settings settings;
-    private static final int AVOID_RADIUS = 3;
+    /** A walking worker that has stood in the same block this many steps is stuck. */
+    public static final int STUCK_STEPS = 20;
 
     private final Map<Phase, Supplier<Phase>> handlers = new EnumMap<>(Phase.class);
-    /** Unreachable worksite locations, with the step at which they may be tried again. */
-    private final Map<Position, Long> avoided = new LinkedHashMap<>();
+    /** Unreachable worksite locations. */
+    private final UnreachablePlaces avoided;
     private final TreeMap<ResourceId, Integer> carried = new TreeMap<>();
 
     private Phase phase = Phase.SEARCHING;
@@ -65,14 +67,23 @@ public final class GatheringTask implements WorkerTask {
     private long steps;
     private int stepsInPhase;
     private int searchCooldown;
+    private Position lastPosition;
+    private int stillSteps;
 
     public GatheringTask(WorkSource source, WorkerBody body, Position home,
                          Consumer<Map<ResourceId, Integer>> delivery, Settings settings) {
+        this(source, body, home, delivery, settings, null);
+    }
+
+    /** A task that shares its {@code unreachable} places with the other workers of its job; its own if null. */
+    public GatheringTask(WorkSource source, WorkerBody body, Position home,
+                         Consumer<Map<ResourceId, Integer>> delivery, Settings settings, UnreachablePlaces unreachable) {
         this.source = Objects.requireNonNull(source, "source");
         this.body = Objects.requireNonNull(body, "body");
         this.home = Objects.requireNonNull(home, "home");
         this.delivery = Objects.requireNonNull(delivery, "delivery");
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.avoided = unreachable != null ? unreachable : new UnreachablePlaces(() -> steps, settings.avoidUnreachableSteps());
         handlers.put(Phase.SEARCHING, this::search);
         handlers.put(Phase.WALKING, this::walkToSite);
         handlers.put(Phase.WORKING, this::work);
@@ -84,6 +95,10 @@ public final class GatheringTask implements WorkerTask {
         steps++;
         var next = handlers.get(phase).get();
         stepsInPhase = next == phase ? stepsInPhase + 1 : 0;
+        if (next != phase) {
+            stillSteps = 0;
+            lastPosition = null;
+        }
         phase = next;
     }
 
@@ -108,9 +123,8 @@ public final class GatheringTask implements WorkerTask {
             searchCooldown--;
             return Phase.SEARCHING;
         }
-        avoided.values().removeIf(until -> until <= steps);
         var found = source.worksitesNear(home, settings.searchRadius())
-                .filter(candidate -> !isAvoided(candidate.location()))
+                .filter(candidate -> !avoided.isAvoided(candidate.location()))
                 .findFirst();
         if (found.isPresent()) {
             site = found.get();
@@ -123,8 +137,8 @@ public final class GatheringTask implements WorkerTask {
         if (body.isNear(site.location(), settings.reach())) {
             return Phase.WORKING;
         }
-        if (stepsInPhase >= settings.walkTimeoutSteps()) {
-            avoided.put(site.location(), steps + settings.avoidUnreachableSteps());
+        if (stepsInPhase >= settings.walkTimeoutSteps() || stuck()) {
+            avoided.avoid(site.location());
             return Phase.SEARCHING;
         }
         body.walkTo(site.location());
@@ -144,7 +158,7 @@ public final class GatheringTask implements WorkerTask {
     }
 
     private Phase returnHome() {
-        if (body.isNear(home, settings.homeRadius()) || stepsInPhase >= settings.walkTimeoutSteps()) {
+        if (body.isNear(home, settings.homeRadius()) || stepsInPhase >= settings.walkTimeoutSteps() || stuck()) {
             deliverCarried();
             return Phase.SEARCHING;
         }
@@ -152,10 +166,12 @@ public final class GatheringTask implements WorkerTask {
         return Phase.RETURNING;
     }
 
-    /** Unreachable places come in patches (across water, up a cliff): avoid the whole patch. */
-    private boolean isAvoided(Position location) {
-        long radius = (long) AVOID_RADIUS * AVOID_RADIUS;
-        return avoided.keySet().stream().anyMatch(place -> place.distanceSquared(location) <= radius);
+    /** Whether the worker has stood in the same block for {@link #STUCK_STEPS} steps of this walk. */
+    private boolean stuck() {
+        var now = body.position();
+        stillSteps = now.equals(lastPosition) ? stillSteps + 1 : 0;
+        lastPosition = now;
+        return stillSteps >= STUCK_STEPS;
     }
 
     private Phase rest() {

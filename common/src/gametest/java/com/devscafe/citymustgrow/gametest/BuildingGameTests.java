@@ -170,6 +170,48 @@ final class BuildingGameTests {
         helper.succeed();
     }
 
+    /** R1.9: a wild tree standing on the lot is cleared whole by the builder, not built round. */
+    static void aBuilderClearsAWildTreeFromItsLot(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var house = blueprints.find(HOUSE).orElseThrow();
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        var village = foundVillage(helper);
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 80);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 80);
+        village.stockpile().deposit(ResourceId.parse("coal"), 8);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        helper.assertTrue(service.start(village, house.blueprint(), new LevelTerrain(level)) == ConstructionService.Outcome.STARTED,
+                "the house should start");
+        var site = village.construction().orElseThrow();
+        var inside = house.blueprint().placements().stream()
+                .filter(placement -> placement.kind() == Placement.Kind.AIR)
+                .map(placement -> Orientation.place(site.lot(), house.blueprint(), site.rotation(), placement))
+                .map(at -> new BlockPos(at.x(), at.y(), at.z()))
+                .min(java.util.Comparator.comparingInt((BlockPos pos) -> pos.getY()).thenComparing(java.util.Comparator.<BlockPos>naturalOrder()))
+                .orElseThrow();
+        var trunk = java.util.stream.IntStream.range(0, 12).mapToObj(inside::above).toList();
+        trunk.forEach(log -> level.setBlock(log, Blocks.OAK_LOG.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+        var leaves = Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false)
+                .setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1);
+        var top = trunk.getLast();
+        List.of(top.above(), top.north(), top.south(), top.east(), top.west())
+                .forEach(pos -> level.setBlock(pos, leaves, net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+
+        buildAtOnce(village, house.blueprint(), new LevelConstruction(level, blueprints));
+
+        var left = trunk.stream().filter(log -> level.getBlockState(log).is(Blocks.OAK_LOG)).toList();
+        helper.assertTrue(!level.getBlockState(inside).is(Blocks.OAK_LOG) && !level.getBlockState(top).is(Blocks.OAK_LOG),
+                "the tree in the house and above it should be gone, logs left at " + left);
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
     /** Runs the village's work to its end with a builder standing on the lot. */
     private static void buildAtOnce(Village village, com.devscafe.citymustgrow.core.building.Blueprint blueprint,
                                     LevelConstruction world) {

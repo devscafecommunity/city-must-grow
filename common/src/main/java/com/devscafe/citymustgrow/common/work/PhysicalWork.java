@@ -16,6 +16,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageTier;
 import com.devscafe.citymustgrow.core.work.CropHarvesting;
+import com.devscafe.citymustgrow.core.work.Seeds;
 import com.devscafe.citymustgrow.core.work.FarmZone;
 import com.devscafe.citymustgrow.core.work.ErrandTask;
 import com.devscafe.citymustgrow.core.work.GatheringTask;
@@ -23,6 +24,7 @@ import com.devscafe.citymustgrow.core.work.JobQuota;
 import com.devscafe.citymustgrow.core.work.Mining;
 import com.devscafe.citymustgrow.core.work.Quarrying;
 import com.devscafe.citymustgrow.core.work.TreeFelling;
+import com.devscafe.citymustgrow.core.work.UnreachablePlaces;
 import com.devscafe.citymustgrow.core.work.WorkSource;
 import com.devscafe.citymustgrow.core.work.WorkerAssignment;
 import com.devscafe.citymustgrow.core.work.WorkerBody;
@@ -109,6 +111,10 @@ public final class PhysicalWork {
     private final WorkSource quarry;
     /** Each village's own mine (it remembers how far it has dug). */
     private final Map<VillageId, Mining> mines = new HashMap<>();
+    /** Places a village's workers of a job could not reach, shared among them (R1.9). */
+    private final Map<String, UnreachablePlaces> unreachable = new HashMap<>();
+    /** Workers leave a place they could not reach alone this long (five minutes). */
+    static final long UNREACHABLE_TICKS = 6_000;
     /** Since when each unemployed villager has had nothing to do. */
     private final Map<UUID, Long> idleSince = new HashMap<>();
     private int speed = 1;
@@ -127,8 +133,9 @@ public final class PhysicalWork {
         this.forest = new TreeFelling(new LevelForest(level));
         this.quarry = new Quarrying(new LevelRock(level));
         trades.put(BUILDER, new Trade(village -> village.construction().isPresent() ? 1 : 0, this::startBuilding));
-        trades.put(FARMER, gathering(FARMER, village -> new CropHarvesting(new LevelFields(level, crop -> FarmZone.contains(village, crop))),
-                GatheringTask.Settings.forCrops(), List.of(Recipe.BREAD)));
+        trades.put(FARMER, gathering(FARMER, village -> new CropHarvesting(new LevelFields(level, crop -> FarmZone.contains(village, crop)),
+                        java.util.Optional.of(Seeds.vanilla(village.stockpile()))),
+                GatheringTask.Settings.forCrops(), List.of(Recipe.BREAD, Recipe.PAPER)));
         trades.put(WOODCUTTER, gathering(WOODCUTTER, village -> forest, GatheringTask.Settings.forTrees(), List.of()));
         trades.put(MINER, gathering(MINER, this::rockFor, GatheringTask.Settings.forRock(), List.of()));
         trades.put(EXTRA_BUILDER, new Trade(village -> JobQuota.extraBuilders(village.construction().isPresent()),
@@ -226,7 +233,12 @@ public final class PhysicalWork {
                             List<Recipe> recipes) {
         return new Trade(village -> village.workforce().workers(job), (village, villager) -> Optional.of(
                 new GatheringTask(source.apply(village), new VillagerBody(villager), village.site().center(),
-                        VillageDeliveries.forJob(village, job, villages, recipes), settings)));
+                        VillageDeliveries.forJob(village, job, villages, recipes), settings, unreachable(village, job))));
+    }
+
+    private UnreachablePlaces unreachable(Village village, ResourceId job) {
+        return unreachable.computeIfAbsent(village.id().value() + "/" + job,
+                key -> new UnreachablePlaces(level::getGameTime, UNREACHABLE_TICKS));
     }
 
     private Optional<WorkerTask> startBuilding(Village village, Villager villager) {
@@ -273,7 +285,8 @@ public final class PhysicalWork {
         var source = job.equals(WOODCUTTER) ? forest : quarry;
         var settings = job.equals(WOODCUTTER) ? GatheringTask.Settings.forTrees() : GatheringTask.Settings.forRock();
         return Map.entry(actor.getUUID(), new Assignment(job, new GatheringTask(source, new ActorBody(actor),
-                village.site().center(), VillageDeliveries.forJob(village, job, villages, List.of()), settings)));
+                village.site().center(), VillageDeliveries.forJob(village, job, villages, List.of()), settings,
+                unreachable(village, job))));
     }
 
     /** The builder's current errand on the works, else a walk to the next bridge deck or wall column. */

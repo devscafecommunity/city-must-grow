@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelRepairs;
 import com.devscafe.citymustgrow.common.building.WorksSavedData;
+import com.devscafe.citymustgrow.common.colony.CartographerTraining;
 import com.devscafe.citymustgrow.common.colony.LevelCartographers;
 import com.devscafe.citymustgrow.common.craft.LevelCrafting;
 import com.devscafe.citymustgrow.common.colony.LevelSiteGround;
@@ -96,6 +97,7 @@ public final class DimensionRuntime {
     private final LevelFastGrowth fastGrowth;
     /** Puts back what attacks take from the village's buildings (R3.12). */
     private final LevelRepairs repairs;
+    private final CartographerTraining training;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** Players showing build zones, and what they were last sent. */
@@ -128,6 +130,7 @@ public final class DimensionRuntime {
         this.crafting = crafting;
         this.fastGrowth = fastGrowth;
         this.repairs = repairs;
+        this.training = new CartographerTraining(level, villages);
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -232,6 +235,11 @@ public final class DimensionRuntime {
 
     public LevelRepairs repairs() {
         return repairs;
+    }
+
+    /** Cartographers trained with paper from the stock (R2.22). */
+    public CartographerTraining training() {
+        return training;
     }
 
     /** Debug fast growth in this dimension. */

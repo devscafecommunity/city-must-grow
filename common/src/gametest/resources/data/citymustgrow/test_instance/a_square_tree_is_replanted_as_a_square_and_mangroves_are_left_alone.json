@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_square_tree_is_replanted_as_a_square_and_mangroves_are_left_alone",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 100
+}

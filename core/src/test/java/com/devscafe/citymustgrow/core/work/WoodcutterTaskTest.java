@@ -18,7 +18,7 @@ class WoodcutterTaskTest {
 
     private final FakeWorld world = new FakeWorld(HOME);
     private final List<Map<ResourceId, Integer>> deliveries = new ArrayList<>();
-    private final GatheringTask task = new GatheringTask(new TreeFelling(world), world, HOME, deliveries::add, SETTINGS);
+    private final GatheringTask task = new GatheringTask(new TreeFelling(world, 0), world, HOME, deliveries::add, SETTINGS);
 
     private void run(int steps) {
         for (int i = 0; i < steps; i++) {
@@ -146,5 +146,57 @@ class WoodcutterTaskTest {
         assertThat(carriedBefore).isNotEmpty();
         assertThat(deliveries).containsExactly(carriedBefore);
         assertThat(task.carried()).isEmpty();
+    }
+
+    @Test
+    void the_farthest_trees_are_always_left_standing() {
+        var near = world.plantTree(6, 0, 2);
+        var middle = world.plantTree(12, 0, 2);
+        world.plantTree(18, 0, 2);
+        world.plantTree(24, 0, 2);
+        var thinning = new GatheringTask(new TreeFelling(world), world, HOME, deliveries::add, SETTINGS);
+
+        for (int i = 0; i < 200; i++) {
+            thinning.step();
+        }
+
+        assertThat(world.replanted).containsExactly(near, middle);
+        assertThat(world.logs).hasSize(4);
+    }
+
+    @Test
+    void a_worker_that_stops_moving_gives_up_long_before_the_timeout() {
+        world.plantTree(30, 0, 3);
+        run(2);
+        world.stuck = true;
+
+        run(GatheringTask.STUCK_STEPS + 2);
+
+        assertThat(task.phase()).isEqualTo(GatheringTask.Phase.SEARCHING);
+        assertThat(world.logs).hasSize(3);
+    }
+
+    @Test
+    void a_tree_one_worker_could_not_reach_is_not_tried_by_the_next() {
+        var blocked = world.plantTree(6, 0, 3);
+        world.unreachable.add(blocked.base());
+        long[] clock = {0};
+        var shared = new UnreachablePlaces(() -> clock[0], 1_000);
+        var first = new GatheringTask(new TreeFelling(world, 0), world, HOME, deliveries::add, SETTINGS, shared);
+        for (int i = 0; i < SETTINGS.walkTimeoutSteps(); i++) {
+            first.step();
+        }
+        assertThat(shared.isAvoided(blocked.base())).isTrue();
+
+        world.position = HOME;
+        var next = new GatheringTask(new TreeFelling(world, 0), world, HOME, deliveries::add, SETTINGS, shared);
+        next.step();
+
+        assertThat(next.phase()).isEqualTo(GatheringTask.Phase.SEARCHING);
+        clock[0] = 1_000;
+        for (int i = 0; i < SETTINGS.searchCooldownSteps(); i++) {
+            next.step();
+        }
+        assertThat(next.phase()).as("tried again once the time is up").isEqualTo(GatheringTask.Phase.WALKING);
     }
 }

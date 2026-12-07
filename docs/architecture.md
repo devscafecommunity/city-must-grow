@@ -117,8 +117,8 @@ com a carga cheia ou quando não há mais nada.
 
 | Ofício | WorkSource | Local de trabalho | Processamento na entrega |
 |---|---|---|---|
-| `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo, replanta | — |
-| `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland; usa a loot table e replanta na idade 0 | 3 trigo → 1 pão |
+| `citymustgrow:woodcutter` | `TreeFelling` | árvore natural: tronco em `#dirt` com folhas não persistentes; corta de cima para baixo e replanta a espécie (tronco 2x2 → 4 rebentos em quadrado); deixa sempre de pé as 2 árvores mais longe; ignora mangais | — |
+| `minecraft:farmer` | `CropHarvesting` | `CropBlock` maduro sobre farmland (loot table, replanta na idade 0, sementes a mais para o stock); cana-de-açúcar acima do primeiro bloco; depois semeia farmland hidratado vazio com sementes do stock (`Seeds`) | 3 trigo → 1 pão, 3 cana → 3 papel |
 | `citymustgrow:miner` | `Quarrying` | rocha natural (`#base_stone_overworld`, minérios de carvão/ferro/cobre) numa face exposta, a ≥ 8 blocos do centro | — |
 
 Regras do mineiro: só blocos ao lado de um sítio onde o villager consegue estar (pés até 2
@@ -129,7 +129,12 @@ rebaixados e nunca se abrem buracos — corta encostas e falésias.
 - Construções de jogadores nunca são cortadas; culturas jovens nunca são colhidas.
 - Respeita a game rule `mob_griefing`; o andar usa o Brain vanilla (`walk_target`) para um bloco
   livre ao lado do alvo (à mesma altura ou até 2 blocos abaixo); as distâncias contam a altura.
-  Locais inalcançáveis são evitados durante 600 passos, junto com tudo num raio de 3 blocos.
+  Locais inalcançáveis (timeout de 40 passos, ou 20 passos parado no mesmo bloco) são evitados
+  durante 5 minutos, junto com tudo num raio de 3 blocos. A lista (`UnreachablePlaces`) é
+  partilhada pelos trabalhadores do mesmo ofício na mesma vila.
+- O construtor limpa o tronco inteiro de uma árvore selvagem que esteja no lote (`LevelConstruction`).
+- O cartógrafo abaixo do nível 2 recebe uma lição por dia: 4 papéis do stock e 5 de XP por
+  `notifyTrade`, sem orbe (`CartographerTraining`, R2.22).
 - As procuras percorrem colunas da mais próxima para a mais longe, de forma preguiçosa
   (`WorldScan.columnsByDistance`): param no primeiro resultado em vez de varrer o raio inteiro.
 - Contabilidade sem duplicação: a entrega entra no `Stockpile` e no `WorkLedger` (só bens
