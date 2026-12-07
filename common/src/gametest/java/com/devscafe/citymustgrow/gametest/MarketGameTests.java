@@ -19,7 +19,6 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
