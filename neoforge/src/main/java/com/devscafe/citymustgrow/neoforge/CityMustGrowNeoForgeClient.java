@@ -3,11 +3,13 @@ package com.devscafe.citymustgrow.neoforge;
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.client.CityMustGrowClient;
 import com.devscafe.citymustgrow.client.actor.ActorRenderer;
+import com.devscafe.citymustgrow.client.contract.ContractScreen;
 import com.devscafe.citymustgrow.client.village.VillageHud;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.protocol.ContractMenu;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.RequestState;
@@ -22,6 +24,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -46,6 +49,7 @@ public final class CityMustGrowNeoForgeClient {
         });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> client.onDisconnect());
+        modBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(ContractMenu.type(), ContractScreen::new));
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new));
     }

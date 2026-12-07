@@ -397,6 +397,8 @@ e `debug alarm`.
   aldeão ou golem da vila, e quando, e quem fica com o crédito da morte.
   - Cada golpe de um jogador custa `HURT_PENALTY` (10) e uma morte custa `KILL_PENALTY` (100).
   - Fica no histórico como `HARMED`.
+  - A criatura conta para a vila mais próxima de cujo alcance (48 blocos) faz parte, e não para a
+    primeira da lista: duas vilas próximas não se trocam as queixas.
   - Funciona igual nos dois loaders, sem eventos.
 - **Carga (R4.13):**
   - `MarketLoadTest`: 40 comerciantes em 5 vilas e 50 000 ordens de todos os tipos, sem criar nem
@@ -408,6 +410,57 @@ e `debug alarm`.
   `CityMustGrow.onEntityUse`; sem mixins); o uso normal mantém o comércio vanilla. Debug:
   `/citymustgrow debug prices|trades|market` (`MarketDebug`, registado à parte; o Brigadier junta-o
   à árvore `debug`).
+
+## Contratos de troca (R1.17–R1.26, R1.39)
+
+O contrato é um barril próprio (`citymustgrow:contract`) que troca sozinho com o mercado da vila mais
+próxima, um lote de cada vez, alimentado e esvaziado por funis.
+
+- **Peças puras (`core.contract`):**
+  - `ContractBook`: o registo de IDs (cópias recusadas, limites por dono, vila e chunk) e as
+    condições de cada contrato (`ContractTerms`: XP, arrendamento, suspensão).
+  - `ContractExchange`: cada troca é atómica (R1.19).
+  - `ContractCatalog`: quem faz o quê (R1.23), com os bens que os villagers vanilla vendem, a
+    profissão e o nível em que os oferecem.
+  - `ContractLevel`: os níveis 1–5 pelos limiares de XP do villager (10, 70, 150, 250) e as
+    trocas por dia (24 no nível 1, até 72 no 5).
+  - `ContractLease`: a renda semanal (2 + 2 × nível esmeraldas).
+  - `ContractPause`: o motivo de não trocar.
+- **Quem faz (R1.23):**
+  - Comprar um bem do catálogo pede, na vila, um villager vivo e empregado dessa profissão no nível
+    do bem (`Craftsmen`, raio de 64 blocos à volta do centro), e o contrato nesse nível.
+  - O contrato ganha 1 XP por troca, mas nunca passa o nível do melhor artesão.
+  - Bens que nenhum villager vende (ouro, pedra) são bens simples: nível 1, sem artesão, e o
+    contrato não aprende com eles. Vender à vila também nunca pede artesão.
+  - Só itens simples, como o stock os guarda: os encantamentos ficam com as trocas vanilla e os
+    pedidos.
+- **Arrendamento (R1.24):**
+  - Um contrato novo traz a primeira semana paga.
+  - Quando acaba, paga a renda com as esmeraldas dos seus slots (primeiro as saídas, depois as
+    entradas). As esmeraldas saem do mundo: é um sumidouro.
+  - Sem renda, pausa e não deve nada pelos dias parados.
+- **Suspensão (R1.24):**
+  - As condições vivem no `ContractBook` com o ID, não no bloco. Partido ou explodido, o contrato
+    fica suspenso, fora dos limites, e larga o que tem.
+  - O item larga sempre, mesmo numa explosão, e leva o ID nos dados (`custom_data.contract_id`,
+    pela tabela de loot com `copy_components`).
+  - Posto outra vez, recupera o XP e o arrendamento (`Claim.RECOVERED`), se couber nos limites.
+  - Uma cópia do item continua a ser uma cópia. Ao fim de 28 dias suspenso, o ID esquece-se.
+  - `/citymustgrow debug contracts` (`ContractDebug`) lista todos, com estado, nível, XP, dias de
+    arrendamento e o motivo da pausa dos que estão carregados.
+- **Ecrã próprio (R1.25):**
+  - O menu `ContractMenu` vive em `protocol`, porque o cliente o partilha: modelo ao meio, 12
+    entradas à esquerda, 12 saídas à direita, inventário em baixo.
+  - O estado vai pelos dados sincronizados do menu (nível, teto do artesão, nível do bem, XP,
+    trocas de hoje, motivo da pausa, stock da vila, renda e dias). É o mecanismo vanilla dos menus
+    e o servidor calcula tudo.
+  - `ContractScreen` (cliente) só desenha, com o fundo do baú e os sprites vanilla do slot, da seta
+    de troca e da barra de XP do villager.
+  - Cada loader constrói o `MenuType` (o construtor é privado no vanilla) e regista o ecrã: Fabric
+    pelo `MenuScreens.register`, NeoForge pelo `RegisterMenuScreensEvent`. O protocolo passa à
+    versão 8.
+- **Coexistência (R1.39):** o contrato nunca lê nem muda as ofertas vanilla dos villagers. O GameTest
+  do pastor compara as ofertas antes e depois.
 
 ## Rede de vilas (Fase 5)
 

@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:contracts_per_owner_are_limited",
-  "environment": "minecraft:default",
+  "environment": "citymustgrow:contracts",
   "structure": "citymustgrow:work_area",
   "max_ticks": 200
 }

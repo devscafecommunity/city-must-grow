@@ -45,11 +45,16 @@ public final class ContractBook {
         }
     }
 
+    /** Game days a suspended contract is remembered before its id is forgotten. */
+    public static final long SUSPENDED_DAYS = 28;
+
     public enum Claim {
         /** Registered, or already registered at this place. */
         OK,
         /** It was elsewhere, where it no longer is: now it is here. */
         MOVED,
+        /** It was suspended (its block broken) and is placed again: it keeps its XP and its lease. */
+        RECOVERED,
         /** Another one with this id stands elsewhere: this one is a copy. */
         DUPLICATE,
         TOO_MANY_FOR_OWNER,
@@ -57,11 +62,12 @@ public final class ContractBook {
         TOO_MANY_IN_CHUNK;
 
         public boolean accepted() {
-            return this == OK || this == MOVED;
+            return this == OK || this == MOVED || this == RECOVERED;
         }
     }
 
     private final TreeMap<UUID, Site> sites = new TreeMap<>();
+    private final TreeMap<UUID, ContractTerms> terms = new TreeMap<>();
     private Limits limits;
 
     public ContractBook(Limits limits) {
@@ -74,13 +80,24 @@ public final class ContractBook {
     }
 
     /**
-     * Registers the contract {@code id} at {@code site}, or confirms it.
+     * Registers the contract {@code id} at {@code site} on game day {@code day}, or confirms it.
      *
      * @param stillThere whether a contract really stands at a recorded site (the adapter looks at the world)
      */
-    public Claim claim(UUID id, Site site, Predicate<Site> stillThere) {
+    public Claim claim(UUID id, Site site, long day, Predicate<Site> stillThere) {
+        forgetStale(day);
         var known = sites.get(id);
         if (known != null) {
+            var kept = terms.getOrDefault(id, ContractTerms.fresh(day));
+            if (kept.suspended()) {
+                var refused = tooMany(id, site);
+                if (refused != null) {
+                    return refused;
+                }
+                sites.put(id, site);
+                terms.put(id, kept.resumed());
+                return Claim.RECOVERED;
+            }
             if (known.dimension().equals(site.dimension()) && known.pos().equals(site.pos())) {
                 return Claim.OK;
             }
@@ -90,34 +107,70 @@ public final class ContractBook {
             sites.put(id, site);
             return Claim.MOVED;
         }
-        var refused = tooMany(site);
+        var refused = tooMany(id, site);
         if (refused != null) {
             return refused;
         }
         sites.put(id, site);
+        terms.put(id, ContractTerms.fresh(day));
         return Claim.OK;
     }
 
-    private Claim tooMany(Site site) {
-        var all = sites.values();
-        if (all.stream().filter(other -> other.owner().equals(site.owner())).count() >= limits.perOwner()) {
+    /** Over a limit, counting only the contracts that stand (not suspended ones, not this one). */
+    private Claim tooMany(UUID id, Site site) {
+        var standing = sites.entrySet().stream()
+                .filter(entry -> !entry.getKey().equals(id) && !terms(entry.getKey()).suspended())
+                .map(java.util.Map.Entry::getValue)
+                .toList();
+        if (standing.stream().filter(other -> other.owner().equals(site.owner())).count() >= limits.perOwner()) {
             return Claim.TOO_MANY_FOR_OWNER;
         }
         if (site.village().isPresent()
-                && all.stream().filter(other -> other.village().equals(site.village())).count() >= limits.perVillage()) {
+                && standing.stream().filter(other -> other.village().equals(site.village())).count() >= limits.perVillage()) {
             return Claim.TOO_MANY_FOR_VILLAGE;
         }
-        if (all.stream().filter(site::sameChunk).count() >= limits.perChunk()) {
+        if (standing.stream().filter(site::sameChunk).count() >= limits.perChunk()) {
             return Claim.TOO_MANY_IN_CHUNK;
         }
         return null;
     }
 
-    /** The contract is gone (broken): its id is free, and so is its place under the limits. */
-    public void release(UUID id, Site where) {
+    /**
+     * The contract's block is gone (broken, blown up) on {@code day}: it is suspended, out of the
+     * limits, and keeps its XP and lease for when its item is placed again. Nothing changes when
+     * {@code where} is not where it is registered (a copy was broken, not the contract).
+     */
+    public void suspend(UUID id, Site where, long day) {
         var known = sites.get(id);
         if (known != null && known.dimension().equals(where.dimension()) && known.pos().equals(where.pos())) {
-            sites.remove(id);
+            terms.put(id, terms(id).suspendedOn(day));
+        }
+    }
+
+    /** Forgets the contract for good: its id is free. */
+    public void forget(UUID id) {
+        sites.remove(id);
+        terms.remove(id);
+    }
+
+    /** Forgets contracts suspended for more than {@link #SUSPENDED_DAYS}; their items are inert from then on. */
+    public void forgetStale(long day) {
+        var stale = terms.entrySet().stream()
+                .filter(entry -> entry.getValue().suspended() && day - entry.getValue().suspendedSinceDay() > SUSPENDED_DAYS)
+                .map(java.util.Map.Entry::getKey)
+                .toList();
+        stale.forEach(this::forget);
+    }
+
+    /** The contract's XP and lease; fresh terms for an id the book does not know. */
+    public ContractTerms terms(UUID id) {
+        return terms.getOrDefault(id, ContractTerms.fresh(0));
+    }
+
+    /** Replaces the terms of a registered contract (after a trade, after paying the rent). */
+    public void update(UUID id, ContractTerms replacement) {
+        if (sites.containsKey(id)) {
+            terms.put(id, Objects.requireNonNull(replacement, "terms"));
         }
     }
 
@@ -129,9 +182,15 @@ public final class ContractBook {
         return Collections.unmodifiableNavigableMap(new TreeMap<>(sites));
     }
 
-    public void restore(NavigableMap<UUID, Site> saved) {
+    public NavigableMap<UUID, ContractTerms> terms() {
+        return Collections.unmodifiableNavigableMap(new TreeMap<>(terms));
+    }
+
+    public void restore(NavigableMap<UUID, Site> saved, NavigableMap<UUID, ContractTerms> savedTerms) {
         sites.clear();
         sites.putAll(saved);
+        terms.clear();
+        saved.keySet().forEach(id -> terms.put(id, savedTerms.getOrDefault(id, ContractTerms.fresh(0))));
     }
 
     public List<UUID> ids() {

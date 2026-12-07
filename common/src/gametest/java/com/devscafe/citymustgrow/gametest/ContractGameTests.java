@@ -16,6 +16,7 @@ import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import com.devscafe.citymustgrow.protocol.ContractMenu;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -198,14 +199,14 @@ final class ContractGameTests {
     }
 
     /**
-     * With no room in the output nothing is taken from the input (R1.19); breaking the contract frees its
-     * id and drops what it holds (R1.17).
+     * With no room in the output nothing is taken from the input (R1.19); breaking the contract suspends
+     * it and drops what it holds (R1.17, R1.24).
      */
     static void aFullOutputConsumesNothingAndBreakingDropsTheContents(GameTestHelper helper) {
         var village = village(helper, 0);
         var pos = BlockPos.ZERO.offset(4, 1, 2);
         var contract = contract(helper, pos, UUID.randomUUID(), ContractMode.BUY);
-        for (int slot = 14; slot < ContractEntity.SIZE; slot++) {
+        for (int slot = ContractMenu.FIRST_OUTPUT; slot < ContractEntity.SIZE; slot++) {
             contract.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
         }
         contract.setItem(1, new ItemStack(Items.EMERALD, 10));
@@ -225,8 +226,8 @@ final class ContractGameTests {
                     var dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                             new net.minecraft.world.phys.AABB(helper.absolutePos(pos)).inflate(3));
                     helper.assertTrue(dropped.stream().anyMatch(item -> item.getItem().is(Items.EMERALD)), "what it held drops");
-                    helper.assertTrue(ContractSavedData.of(helper.getLevel().getServer()).book().find(contractId).isEmpty(),
-                            "its id is free again");
+                    helper.assertTrue(ContractSavedData.of(helper.getLevel().getServer()).book().terms(contractId).suspended(),
+                            "it is suspended, out of the limits, until its item is placed again");
                 })
                 .thenExecute(() -> finish(helper))
                 .thenSucceed();
@@ -327,7 +328,7 @@ final class ContractGameTests {
         helper.assertTrue(buy.canPlaceItem(1, new ItemStack(Items.EMERALD)), "a buy contract takes emeralds");
         helper.assertTrue(!buy.canPlaceItem(1, new ItemStack(Items.GOLD_INGOT)), "a buy contract never takes the good it pays out");
         helper.assertTrue(!buy.canPlaceItem(1, named), "named emeralds are not payment");
-        helper.assertTrue(!buy.canPlaceItem(14, new ItemStack(Items.EMERALD)), "nobody puts things in the output");
+        helper.assertTrue(!buy.canPlaceItem(ContractMenu.FIRST_OUTPUT, new ItemStack(Items.EMERALD)), "nobody puts things in the output");
         helper.assertTrue(sell.canPlaceItem(1, new ItemStack(Items.GOLD_INGOT)), "a sell contract takes the template good");
         helper.assertTrue(!sell.canPlaceItem(1, new ItemStack(Items.EMERALD)), "a sell contract never takes the emeralds it pays out");
         helper.assertTrue(!sell.canPlaceItem(1, new ItemStack(Items.IRON_INGOT)), "a sell contract takes only its good");
@@ -337,5 +338,201 @@ final class ContractGameTests {
         helper.assertTrue(!sell.canPlaceItem(1, box) && !buy.canPlaceItem(1, box), "a shulker box with contents is refused");
         finish(helper);
         helper.succeed();
+    }
+
+    private static long day(GameTestHelper helper) {
+        return helper.getLevel().getGameTime() / com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY;
+    }
+
+    private static com.devscafe.citymustgrow.core.contract.ContractBook book(GameTestHelper helper) {
+        return ContractSavedData.of(helper.getLevel().getServer()).book();
+    }
+
+    private static void clearOutputs(ContractEntity contract) {
+        for (int slot = ContractMenu.FIRST_OUTPUT; slot < ContractEntity.SIZE; slot++) {
+            contract.setItem(slot, ItemStack.EMPTY);
+        }
+    }
+
+    /** What a villager offers, field by field, to compare before and after (R1.39). */
+    private static java.util.List<String> offers(net.minecraft.world.entity.npc.villager.Villager villager) {
+        return villager.getOffers().stream()
+                .map(offer -> offer.getBaseCostA() + "+" + offer.getCostB() + ">" + offer.getResult() + " uses=" + offer.getUses()
+                        + "/" + offer.getMaxUses() + " xp=" + offer.getXp() + " special=" + offer.getSpecialPriceDiff()
+                        + " demand=" + offer.getDemand() + " mult=" + offer.getPriceMultiplier())
+                .toList();
+    }
+
+    /**
+     * R1.23 and R1.39: a contract buys a good villagers make only with a craftsman of the good's level
+     * in the village (a shepherd for shears and wool), and only once it reached that level by trading;
+     * it grows by trading, and the shepherd's own vanilla offers are left as they were.
+     */
+    static void aContractBuysOnlyWhatItsCraftsmenMakeAndGrowsUnderThem(GameTestHelper helper) {
+        var village = village(helper, 0);
+        var shears = ResourceId.parse("shears");
+        var wool = ResourceId.parse("white_wool");
+        village.stockpile().deposit(shears, 400);
+        village.stockpile().deposit(wool, 400);
+        villages(helper).save(village);
+        var contract = contract(helper, BlockPos.ZERO.offset(4, 1, 2), UUID.randomUUID(), ContractMode.BUY);
+        contract.setItem(ContractEntity.TEMPLATE, new ItemStack(Items.SHEARS));
+        contract.setItem(1, new ItemStack(Items.EMERALD, 64));
+        contract.setItem(2, new ItemStack(Items.EMERALD, 64));
+        var shepherd = new net.minecraft.world.entity.npc.villager.Villager[1];
+        var before = new java.util.ArrayList<java.util.List<String>>();
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(contract.active()
+                        && contract.pause() == com.devscafe.citymustgrow.core.contract.ContractPause.NO_CRAFTSMAN,
+                        "without a shepherd it does not buy shears: " + contract.pause()))
+                .thenExecute(() -> {
+                    helper.assertTrue(contract.getItem(1).getCount() == 64, "and pays nothing");
+                    var villager = helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.above().east(2));
+                    villager.setNoAi(true);
+                    var profession = helper.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.VILLAGER_PROFESSION)
+                            .getOrThrow(net.minecraft.world.entity.npc.villager.VillagerProfession.SHEPHERD);
+                    villager.setVillagerData(villager.getVillagerData().withProfession(profession).withLevel(2));
+                    shepherd[0] = villager;
+                    before.add(offers(villager));
+                    contract.setItem(ContractEntity.TEMPLATE, new ItemStack(Items.WHITE_WOOL));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(contract.pause() == com.devscafe.citymustgrow.core.contract.ContractPause.LEVEL_TOO_LOW,
+                        "wool needs a level 2 contract: " + contract.pause()))
+                .thenExecute(() -> contract.setItem(ContractEntity.TEMPLATE, new ItemStack(Items.SHEARS)))
+                .thenWaitUntil(() -> {
+                    clearOutputs(contract);
+                    helper.assertTrue(book(helper).terms(contract.contractId()).level() >= 2,
+                            "trading shears takes it to level 2: xp " + book(helper).terms(contract.contractId()).xp());
+                })
+                .thenExecute(() -> contract.setItem(ContractEntity.TEMPLATE, new ItemStack(Items.WHITE_WOOL)))
+                .thenWaitUntil(() -> helper.assertTrue(count(contract, Items.WHITE_WOOL) - 1 > 0, "at level 2 it buys wool"))
+                .thenExecute(() -> {
+                    long xp = book(helper).terms(contract.contractId()).xp();
+                    helper.assertTrue(xp < com.devscafe.citymustgrow.core.contract.ContractLevel.threshold(3),
+                            "a level 2 shepherd never takes it past level 2: xp " + xp);
+                    helper.assertTrue(offers(shepherd[0]).equals(before.get(0)), "the shepherd's own offers are untouched (R1.39)");
+                    shepherd[0].discard();
+                })
+                .thenExecute(() -> finish(helper))
+                .thenSucceed();
+    }
+
+    /** R1.24: breaking a contract suspends it; its item carries its id, and placed again it recovers its XP. */
+    static void aBrokenContractIsSuspendedAndItsItemRecoversIt(GameTestHelper helper) {
+        village(helper, 0);
+        var owner = UUID.randomUUID();
+        var first = BlockPos.ZERO.offset(4, 1, 2);
+        var second = BlockPos.ZERO.offset(6, 1, 2);
+        var contract = contract(helper, first, owner, ContractMode.BUY);
+        var id = contract.contractId();
+        var dropped = new ItemStack[1];
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(contract.active(), "the contract registers"))
+                .thenExecute(() -> {
+                    book(helper).update(id, book(helper).terms(id).withXp(80));
+                    helper.getLevel().destroyBlock(helper.absolutePos(first), true);
+                })
+                .thenExecuteAfter(2, () -> {
+                    var items = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(helper.absolutePos(first)).inflate(3),
+                            item -> item.getItem().is(ContractBlocks.block().asItem()));
+                    helper.assertTrue(!items.isEmpty(), "the contract drops as an item");
+                    dropped[0] = items.get(0).getItem().copy();
+                    items.forEach(net.minecraft.world.entity.Entity::discard);
+                    helper.assertTrue(book(helper).terms(id).suspended() && book(helper).terms(id).xp() == 80,
+                            "it is suspended and keeps its XP");
+                    helper.setBlock(second, ContractBlocks.block());
+                    STANDING.computeIfAbsent(helper, key -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(second);
+                    var placed = (ContractEntity) helper.getLevel().getBlockEntity(helper.absolutePos(second));
+                    placed.applyComponentsFromItemStack(dropped[0]);
+                    placed.ownedBy(owner);
+                    helper.assertTrue(placed.contractId().equals(id), "the item carries the contract's id");
+                    helper.assertTrue(placed.claim(helper.getLevel(), ContractHub.current().orElseThrow())
+                            && placed.lastClaim() == ContractBook.Claim.RECOVERED, "placed again, it is recovered: " + placed.lastClaim());
+                    helper.assertTrue(!book(helper).terms(id).suspended() && book(helper).terms(id).xp() == 80,
+                            "with the XP it had");
+                })
+                .thenExecute(() -> finish(helper))
+                .thenSucceed();
+    }
+
+    /** R1.24: a lease that ran out is paid from the emeralds in the contract (they leave the world); without enough, it pauses. */
+    static void theLeaseIsPaidFromTheSlotsOrTheContractPauses(GameTestHelper helper) {
+        var village = village(helper, 0);
+        var contract = contract(helper, BlockPos.ZERO.offset(4, 1, 2), UUID.randomUUID(), ContractMode.BUY);
+        var id = contract.contractId();
+        var villageId = village.id();
+        long rent = com.devscafe.citymustgrow.core.contract.ContractLease.rent(1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(contract.active(), "the contract registers"))
+                .thenExecute(() -> {
+                    // The lease runs out first; only then the emeralds go in, so it cannot trade before.
+                    book(helper).update(id, book(helper).terms(id).paidUntil(day(helper)));
+                    contract.setItem(1, new ItemStack(Items.EMERALD, (int) rent - 1));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(contract.pause() == com.devscafe.citymustgrow.core.contract.ContractPause.LEASE,
+                        "the lease ran out and the rent is not there: " + contract.pause()))
+                .thenExecute(() -> {
+                    var current = villages(helper).find(villageId).orElseThrow();
+                    helper.assertTrue(contract.getItem(1).getCount() == rent - 1 && current.stockpile().amount(GOLD) == 1_000,
+                            "a paused contract neither pays nor trades");
+                    contract.setItem(2, new ItemStack(Items.EMERALD, 10));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(book(helper).terms(id).paidUntilDay() > day(helper), "the rent is paid"))
+                .thenExecute(() -> {
+                    var current = villages(helper).find(villageId).orElseThrow();
+                    long held = count(helper, Items.EMERALD, BlockPos.ZERO.offset(4, 1, 2));
+                    long gold = count(helper, Items.GOLD_INGOT, BlockPos.ZERO.offset(4, 1, 2));
+                    helper.assertTrue(held + current.stockpile().amount(EMERALD) == rent - 1 + 10 - rent,
+                            "the rent leaves the world, every other emerald is somewhere: held " + held + ", treasury "
+                                    + current.stockpile().amount(EMERALD));
+                    helper.assertTrue(gold + current.stockpile().amount(GOLD) == 1_000, "gold is conserved");
+                })
+                .thenExecute(() -> finish(helper))
+                .thenSucceed();
+    }
+
+    /** R1.25: the contract's own menu: inputs take only payment, outputs nothing, and its data is the server's view. */
+    static void theContractScreenShowsWhatTheServerDecided(GameTestHelper helper) {
+        village(helper, 0);
+        var pos = BlockPos.ZERO.offset(4, 1, 2);
+        var contract = contract(helper, pos, UUID.randomUUID(), ContractMode.BUY);
+        contract.setItem(1, new ItemStack(Items.EMERALD, 30));
+        var player = GameTestSupport.connectPlayer(helper, "Contratante");
+        var at = helper.absolutePos(pos.south());
+        player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        player.openMenu(contract);
+
+        helper.startSequence()
+                .thenExecute(() -> helper.assertTrue(player.containerMenu instanceof ContractMenu, "the contract opens its own menu"))
+                .thenWaitUntil(() -> helper.assertTrue(((ContractMenu) player.containerMenu).get(ContractMenu.TRADES) > 0,
+                        "the menu shows the trades made today"))
+                .thenExecute(() -> {
+                    var menu = (ContractMenu) player.containerMenu;
+                    helper.assertTrue(menu.slots.size() == ContractMenu.SIZE + 36, "the contract's slots and the inventory");
+                    helper.assertTrue(menu.getSlot(ContractMenu.FIRST_INPUT).mayPlace(new ItemStack(Items.EMERALD))
+                            && !menu.getSlot(ContractMenu.FIRST_INPUT).mayPlace(new ItemStack(Items.GOLD_INGOT)),
+                            "an input takes only the payment");
+                    helper.assertTrue(!menu.getSlot(ContractMenu.FIRST_OUTPUT).mayPlace(new ItemStack(Items.EMERALD)),
+                            "an output takes nothing");
+                    helper.assertTrue(menu.get(ContractMenu.LEVEL) == 1 && menu.get(ContractMenu.TIER) == 0
+                            && menu.get(ContractMenu.DAILY) == ContractHub.current().orElseThrow().pacing().dailyTrades()
+                            && menu.get(ContractMenu.RENT) == com.devscafe.citymustgrow.core.contract.ContractLease.rent(1)
+                            && menu.get(ContractMenu.LEASE_DAYS) > 0 && menu.get(ContractMenu.STOCK) < 1_000,
+                            "level 1, a plain good, the base pace, the rent and the village's stock");
+                    for (var reason : com.devscafe.citymustgrow.core.contract.ContractPause.values()) {
+                        helper.assertTrue(ContractMenu.Pause.valueOf(reason.name()).name().equals(reason.name()),
+                                "the screen knows every reason: " + reason);
+                    }
+                    helper.assertTrue(ContractMenu.Pause.values().length
+                            == com.devscafe.citymustgrow.core.contract.ContractPause.values().length, "and no other");
+                    player.closeContainer();
+                    helper.getLevel().getServer().getPlayerList().remove(player);
+                })
+                .thenExecute(() -> finish(helper))
+                .thenSucceed();
     }
 }

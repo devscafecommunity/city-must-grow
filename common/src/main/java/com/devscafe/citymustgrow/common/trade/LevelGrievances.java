@@ -53,7 +53,10 @@ public final class LevelGrievances {
     }
 
     public void step() {
-        Set<UUID> seen = new HashSet<>();
+        // Each creature belongs to the nearest village whose reach it is in, never just the first one listed.
+        var nearest = new java.util.LinkedHashMap<UUID, Village>();
+        var distance = new HashMap<UUID, Double>();
+        var creatures = new java.util.LinkedHashMap<UUID, LivingEntity>();
         for (var village : villages.all()) {
             var center = village.site().center();
             if (!level.hasChunk(center.x() >> 4, center.z() >> 4)) {
@@ -61,10 +64,18 @@ public final class LevelGrievances {
             }
             var area = new AABB(center.x() - RADIUS, center.y() - RADIUS, center.z() - RADIUS,
                     center.x() + RADIUS, center.y() + RADIUS, center.z() + RADIUS);
-            level.getEntitiesOfClass(LivingEntity.class, area, LevelGrievances::ofTheVillage).stream()
-                    .filter(creature -> seen.add(creature.getUUID()))
-                    .forEach(creature -> look(village, creature));
+            for (var creature : level.getEntitiesOfClass(LivingEntity.class, area, LevelGrievances::ofTheVillage)) {
+                var id = creature.getUUID();
+                double away = creature.distanceToSqr(center.x() + 0.5, center.y(), center.z() + 0.5);
+                if (away < distance.getOrDefault(id, Double.MAX_VALUE)) {
+                    distance.put(id, away);
+                    nearest.put(id, village);
+                    creatures.put(id, creature);
+                }
+            }
         }
+        nearest.forEach((id, village) -> look(village, creatures.get(id)));
+        Set<UUID> seen = new HashSet<>(nearest.keySet());
         counted.keySet().retainAll(seen);
         mourned.retainAll(seen);
     }

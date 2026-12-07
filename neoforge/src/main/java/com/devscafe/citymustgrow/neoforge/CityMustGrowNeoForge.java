@@ -14,6 +14,9 @@ import com.devscafe.citymustgrow.common.content.ContentReloadListener;
 import com.devscafe.citymustgrow.common.request.RequestReloadListener;
 import com.devscafe.citymustgrow.common.trade.PriceReloadListener;
 import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.protocol.ContractMenu;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import com.devscafe.citymustgrow.protocol.BuildZonesWatch;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketClose;
@@ -94,6 +97,11 @@ public final class CityMustGrowNeoForge {
                 var type = new BlockEntityType<>(ContractEntity::new, java.util.Set.of(block[0]));
                 helper.register(ContractBlocks.ENTITY_KEY, type);
                 ContractBlocks.bind(block[0], type);
+            });
+            event.register(Registries.MENU, helper -> {
+                var menu = new MenuType<>(ContractMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(ContractMenu.KEY, menu);
+                ContractMenu.bind(menu);
             });
         });
     }

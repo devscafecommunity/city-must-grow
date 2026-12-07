@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.command.ActorDebug;
+import com.devscafe.citymustgrow.common.command.ContractDebug;
 import com.devscafe.citymustgrow.common.command.DebugCommand;
 import com.devscafe.citymustgrow.common.command.MarketDebug;
 import com.devscafe.citymustgrow.common.command.RequestDebug;
@@ -180,6 +181,7 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.command.WallCommands.register(dispatcher, this::runtime);
         MarketDebug.register(dispatcher, markets);
         RequestDebug.register(dispatcher, requests);
+        ContractDebug.register(dispatcher);
         ActorDebug.register(dispatcher, personas);
     }
 
