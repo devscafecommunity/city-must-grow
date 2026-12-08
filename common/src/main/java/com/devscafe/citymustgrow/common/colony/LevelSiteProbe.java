@@ -72,7 +72,7 @@ public final class LevelSiteProbe implements SiteProbe {
             }
         }
         var landscape = LandscapeClassifier.classify(biome(x, z));
-        boolean trees = landscape != Landscape.DESERT && landscape != Landscape.MOUNTAIN && landscape != Landscape.COAST;
+        boolean trees = landscape != Landscape.DESERT && landscape != Landscape.BADLANDS && landscape != Landscape.MOUNTAIN && landscape != Landscape.COAST;
         boolean soil = trees;
         return new Nearby(water, trees, landscape != Landscape.COAST, soil);
     }

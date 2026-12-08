@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 /**
  * A builder at work: walks to the lot, then places one block per step following
  * {@link BuildOrder}. Steps that change nothing (clearing air, blocks built by others) do not cost
- * a turn. Progress lives in the {@link Construction}, so another builder (or the same one after a
+ * a turn; a hard block costs more than one ({@link ConstructionWorld#effort}, R2.7). Progress lives in the {@link Construction}, so another builder (or the same one after a
  * restart) carries on where this one stopped; an unloaded lot simply waits.
  */
 public final class BuilderTask implements WorkerTask {
@@ -35,6 +35,8 @@ public final class BuilderTask implements WorkerTask {
     private final double reach;
     private final Map<Phase, Supplier<Phase>> handlers = new EnumMap<>(Phase.class);
     private Phase phase = Phase.WALKING;
+    /** Turns still spent on the last block placed. */
+    private int resting;
 
     public BuilderTask(Construction construction, Blueprint blueprint, ConstructionWorld world, WorkerBody body,
                        Runnable progressed, Runnable done) {
@@ -81,6 +83,10 @@ public final class BuilderTask implements WorkerTask {
     }
 
     private Phase build() {
+        if (resting > 0) {
+            resting--;
+            return Phase.BUILDING;
+        }
         for (int free = 0; free <= MAX_FREE_STEPS; free++) {
             if (construction.stepsDone() >= steps.size()) {
                 done.run();
@@ -95,6 +101,7 @@ public final class BuilderTask implements WorkerTask {
             construction.advance();
             progressed.run();
             if (result == Result.PLACED) {
+                resting = Math.max(1, world.effort(blueprint, step)) - 1;
                 return Phase.BUILDING;
             }
         }

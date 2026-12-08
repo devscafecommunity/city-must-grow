@@ -24,11 +24,11 @@ public record Blueprint(ResourceId id, int width, int height, int depth, List<Pl
         Objects.requireNonNull(front, "front");
     }
 
-    /** How many of each item the solid placements need. */
+    /** How many of each item the placements that build (body and details) need. */
     public Map<ResourceId, Long> bill() {
         var bill = new TreeMap<ResourceId, Long>();
         placements.stream()
-                .filter(placement -> placement.kind() == Placement.Kind.SOLID && items.containsKey(placement.state()))
+                .filter(placement -> placement.kind().builds() && items.containsKey(placement.state()))
                 .forEach(placement -> bill.merge(items.get(placement.state()), 1L, Long::sum));
         return bill;
     }

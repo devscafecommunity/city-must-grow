@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.building;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.info.VillageNews;
@@ -8,10 +9,12 @@ import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.GrowthCouncil;
+import com.devscafe.citymustgrow.core.app.GrowthPriorities;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
+import com.devscafe.citymustgrow.core.economy.Payment;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -27,12 +30,16 @@ import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.profiling.Profiler;
 
 /**
  * Villages near a player decide on their own what to build. Their beds are recounted from the
  * world's home POIs first (villages founded without a bell, and every finished house, change
- * them), then, at most once a day ({@link GrowthCouncil}), the most urgent need of the data pack
- * building types is started from a vanilla template.
+ * them), then, at most once a day ({@link GrowthCouncil}), the best need of the data pack building
+ * types is started from a vanilla template: ranked by urgency and cost, sticking to the building it
+ * was saving for ({@link GrowthPriorities}, R2.12), and dressed in the village's style and colour
+ * ({@link VillageStyles}, R2.13). A decision that takes longer than {@link #BUDGET_NANOS} is logged
+ * (R2.15); it shows in the profiler as {@code citymustgrow_growth}.
  */
 public final class LevelGrowth {
 
@@ -41,6 +48,8 @@ public final class LevelGrowth {
     /** A found village has its town hall plot within about a second. */
     public static final long PLOT_PERIOD_TICKS = 20;
     private static final long PLOT_RETRY_TICKS = 1_200;
+    /** What one decision may take (R2.15: measured at 2 to 8 ms on a busy village); above it, a warning. */
+    public static final long BUDGET_NANOS = 8_000_000L;
 
     private final ServerLevel level;
     private final VillageRepository villages;
@@ -50,6 +59,8 @@ public final class LevelGrowth {
     private final LevelTerrain terrain;
     private final GrowthCouncil council = new GrowthCouncil();
     private final Map<VillageId, List<VillageGrowth.Attempt>> lastDecision = new HashMap<>();
+    /** The building each village is saving for (R2.12: it sticks to it unless something far more urgent comes up). */
+    private final Map<VillageId, ResourceId> committed = new HashMap<>();
     /** Materials of the most urgent building each village could not afford at its last decision. */
     private final Map<VillageId, Map<MaterialKey, Long>> wanted = new HashMap<>();
     /** When a village that found no room for its town hall plot looks again. */
@@ -235,11 +246,69 @@ public final class LevelGrowth {
 
     public List<BuildingType> needs(Village village) {
         var loaded = content.get();
-        return VillageGrowth.needs(village, loaded.buildings(), loaded.economy().diet(), cartographer);
+        return VillageGrowth.needs(village, loaded.buildings(), loaded.economy().diet(), cartographer, weighing(village, loaded));
+    }
+
+    /** What weighs on the village's choice besides need: what each building costs it, and what it is saving for. */
+    private VillageGrowth.Weighing weighing(Village village, WorldContent loaded) {
+        return new VillageGrowth.Weighing(type -> units(village, type, loaded),
+                Optional.ofNullable(committed.get(village.id())));
+    }
+
+    /** Units of material the building would cost the village now, in its style; 0 without a template. */
+    private long units(Village village, BuildingType type, WorldContent loaded) {
+        return VillageGrowth.templateFor(village, type)
+                .flatMap(template -> blueprints.find(blueprints.styles().dress(template, village)))
+                .map(found -> loaded.materials().costOf(found.blueprint().bill()).values().stream()
+                        .mapToLong(Long::longValue).sum())
+                .orElse(0L);
+    }
+
+    /**
+     * R2.12, {@code debug grow why}: every building type, ranked as the village sees it now, with
+     * whether its condition holds, its urgency and cost, whether the stock affords it, and whether
+     * the village is set on it.
+     */
+    public List<Reason> why(Village village) {
+        var loaded = content.get();
+        var groups = new LevelItemGroups();
+        return GrowthPriorities.rank(village, loaded.buildings(), loaded.economy().diet(), cartographer,
+                        type -> units(village, type, loaded), Optional.ofNullable(committed.get(village.id())))
+                .stream()
+                .map(ranked -> {
+                    var template = VillageGrowth.templateFor(village, ranked.type())
+                            .map(found -> blueprints.styles().dress(found, village));
+                    boolean affordable = template.flatMap(blueprints::find)
+                            .map(found -> Payment.canPay(village.stockpile(), loaded.materials().costOf(found.blueprint().bill()),
+                                    groups))
+                            .orElse(false);
+                    return new Reason(ranked, template, affordable);
+                })
+                .toList();
+    }
+
+    /** One line of {@link #why}: the ranking, the template the village would use, whether it can pay. */
+    public record Reason(GrowthPriorities.Ranked ranked, Optional<ResourceId> template, boolean affordable) {
     }
 
     /** Decides now, whatever the day: tries the village's needs until one building starts. */
     public List<VillageGrowth.Attempt> decide(Village village) {
+        var profiler = Profiler.get();
+        profiler.push("citymustgrow_growth");
+        long start = System.nanoTime();
+        try {
+            return decideNow(village);
+        } finally {
+            long took = System.nanoTime() - start;
+            profiler.pop();
+            if (took > BUDGET_NANOS) {
+                CityMustGrow.LOG.warn("{} took {} ms to decide what to build (budget {} ms)", village.name(),
+                        took / 1_000_000.0, BUDGET_NANOS / 1_000_000);
+            }
+        }
+    }
+
+    private List<VillageGrowth.Attempt> decideNow(Village village) {
         var loaded = content.get();
         var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups());
         VillageGrowth.Starter starter = (target, type, template) -> {
@@ -254,11 +323,13 @@ public final class LevelGrowth {
                     return Outcome.NO_CARTOGRAPHER;
                 }
             }
-            return blueprints.find(template)
+            return blueprints.find(blueprints.styles().dress(template, target))
                     .map(found -> service.start(target, type.id(), found.blueprint(), terrain, type.placement()))
                     .orElse(Outcome.NO_TEMPLATE);
         };
-        var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), cartographer, starter);
+        var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), cartographer,
+                weighing(village, loaded), starter);
+        commit(village, attempts);
         attempts.forEach(attempt -> log(village, attempt));
         if (!attempts.equals(lastDecision.get(village.id()))) {
             tell(village, attempts);
@@ -269,6 +340,24 @@ public final class LevelGrowth {
     }
 
     /**
+     * R2.12: once a building starts the village is set on nothing; while it saves for one (the first
+     * it could not afford), it stays set on that one.
+     */
+    private void commit(Village village, List<VillageGrowth.Attempt> attempts) {
+        if (attempts.stream().anyMatch(attempt -> attempt.outcome() == Outcome.STARTED)) {
+            committed.remove(village.id());
+            return;
+        }
+        attempts.stream().filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD).findFirst()
+                .ifPresent(saving -> committed.put(village.id(), saving.building()));
+    }
+
+    /** The building the village is saving for, if any. */
+    public Optional<ResourceId> committedTo(VillageId village) {
+        return Optional.ofNullable(committed.get(village));
+    }
+
+    /**
      * The market wants the materials of the most urgent building the village could not afford
      * (Phase 4 demand); once something starts, or nothing was short of materials, it wants none.
      */
@@ -276,7 +365,7 @@ public final class LevelGrowth {
         boolean started = attempts.stream().anyMatch(attempt -> attempt.outcome() == Outcome.STARTED);
         var unaffordable = started ? Optional.<VillageGrowth.Attempt>empty() : attempts.stream()
                 .filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD).findFirst();
-        unaffordable.flatMap(attempt -> blueprints.find(attempt.template()))
+        unaffordable.flatMap(attempt -> blueprints.find(blueprints.styles().dress(attempt.template(), village)))
                 .map(found -> loaded.materials().costOf(found.blueprint().bill()))
                 .ifPresentOrElse(cost -> wanted.put(village.id(), Map.copyOf(cost)), () -> wanted.remove(village.id()));
     }

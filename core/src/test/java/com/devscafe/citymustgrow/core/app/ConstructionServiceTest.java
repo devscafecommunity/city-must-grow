@@ -275,4 +275,25 @@ class ConstructionServiceTest {
         assertThat(planner.stillFits(lot, LAKE)).isFalse();
         assertThat(planner.stillFits(lot, bumpy)).isFalse();
     }
+
+    @Test
+    void the_foundation_a_sloping_lot_needs_is_paid_in_stone_with_the_rest() {
+        var hall = ResourceId.parse("citymustgrow:town_hall");
+        var stone = ResourceId.parse("cobblestone");
+        village.stockpile().deposit(OAK_LOG, 3);
+        var plot = new Lot(Plots.of(hall), new Position(10, 63, 10), 3, 3);
+        village.plan().add(plot);
+        // The plot's west column dips two blocks: one layer of foundation under each of its three blocks.
+        Terrain slope = (x, z) -> new Terrain.Column(x == 10 && z >= 10 && z < 13 ? 61 : 63, Terrain.Surface.BUILDABLE);
+
+        assertThat(service.start(village, hall, SHED, slope)).isEqualTo(Outcome.CANNOT_AFFORD);
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(3);
+        assertThat(village.construction()).isEmpty();
+
+        village.stockpile().deposit(stone, 5);
+        assertThat(service.start(village, hall, SHED, slope)).isEqualTo(Outcome.STARTED);
+        assertThat(village.stockpile().amount(stone)).isEqualTo(2);
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(2);
+        assertThat(village.construction().orElseThrow().lot().origin()).isEqualTo(new Position(10, 63, 10));
+    }
 }

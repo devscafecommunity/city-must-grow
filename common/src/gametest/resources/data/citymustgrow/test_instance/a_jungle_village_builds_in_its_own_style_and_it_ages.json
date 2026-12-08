@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_jungle_village_builds_in_its_own_style_and_it_ages",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 40
+}

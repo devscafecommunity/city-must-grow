@@ -24,7 +24,8 @@ import java.util.Objects;
  * Use case: a village starts and finishes buildings. Starting needs a free lot and the whole
  * material cost, paid up front from the stock (nothing is paid without land, nothing is reserved
  * without the materials); the building then faces the village center. A building with a plot set
- * aside for it ({@link Plots}) goes there, if it fits.
+ * aside for it ({@link Plots}) goes there, if it fits. The stone of the foundation the chosen lot
+ * needs ({@link Earthworks}, R2.3) is paid with the rest.
  */
 public final class ConstructionService {
 
@@ -83,7 +84,11 @@ public final class ConstructionService {
         if (lot.isEmpty()) {
             return Outcome.NO_ROOM;
         }
-        Payment.tryPay(village.stockpile(), cost, groups);
+        // R2.3: where the ground falls away under the lot's edge, a stone foundation is paid for too.
+        var total = Earthworks.of(lot.get(), terrain).addedTo(cost);
+        if (!Payment.tryPay(village.stockpile(), total, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
         plot.ifPresent(village.plan()::remove);
         village.plan().add(lot.get());
         village.startConstruction(new Construction(lot.get(), blueprint.id(), Orientation.facingCenter(blueprint, lot.get(), center)));

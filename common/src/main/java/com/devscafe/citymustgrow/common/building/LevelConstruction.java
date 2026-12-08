@@ -9,22 +9,35 @@ import java.util.Map;
 import java.util.function.BiFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gamerules.GameRules;
 
 /**
  * Places blueprint blocks in a {@link ServerLevel}. Only air, plants, fluids, leaves and natural
  * ground are ever replaced: anything else in the way (a player's build, a chest, a road) is left
  * alone and the step is skipped. Blocks are set without neighbour updates, like vanilla structure
- * placement, so doors, beds and torches stay as the template has them. Respects
- * {@code mob_griefing} (the builder waits while it is off).
+ * placement, so doors, beds and torches stay as the template has them (both halves of a door or a
+ * bed are placements of their own, turned with the building). Respects {@code mob_griefing} (the
+ * builder waits while it is off).
+ *
+ * <p>R2.3: hollows under the lot are filled with dirt, and under its edge with cobblestone (the
+ * foundation, which also holds neighbouring water back). R2.7: every block placed or cleared is
+ * heard and seen (its sound, its particles), and a hard block takes the builder longer
+ * ({@link #effort}). R2.8: a block that can hold water holds it only where a water source already is,
+ * never because the template was cut from under the sea.
  */
 public final class LevelConstruction implements ConstructionWorld {
 
@@ -33,6 +46,10 @@ public final class LevelConstruction implements ConstructionWorld {
 
     /** A trunk is followed up this many blocks looking for its leaves. */
     private static final int MAX_TRUNK = 32;
+    /** Block hardness worth one more builder turn, and the most turns a block takes. */
+    private static final float HARDNESS_PER_TURN = 2.5F;
+    private static final int MOST_EFFORT = 4;
+    private static final int PARTICLES = 6;
 
     private final ServerLevel level;
     private final TemplateBlueprints blueprints;
@@ -42,9 +59,23 @@ public final class LevelConstruction implements ConstructionWorld {
         this.level = level;
         this.blueprints = blueprints;
         this.byKind = Map.of(
-                Placement.Kind.FILL, (pos, unused) -> fill(pos),
+                Placement.Kind.FILL, (pos, unused) -> fill(pos, Blocks.DIRT.defaultBlockState()),
+                Placement.Kind.FOUNDATION, (pos, unused) -> fill(pos, Blocks.COBBLESTONE.defaultBlockState()),
                 Placement.Kind.AIR, (pos, unused) -> clear(pos),
-                Placement.Kind.SOLID, this::build);
+                Placement.Kind.SOLID, this::build,
+                Placement.Kind.DETAIL, this::build);
+    }
+
+    /** Turns a block takes: one, two for the hard ones (deepslate, iron), up to four (obsidian). */
+    @Override
+    public int effort(Blueprint blueprint, Placement placement) {
+        if (!placement.kind().builds()) {
+            return 1;
+        }
+        return blueprints.find(blueprint.id())
+                .map(loaded -> loaded.palette().get(placement.state()))
+                .map(state -> 1 + (int) Math.min(MOST_EFFORT - 1, Math.max(0, state.getBlock().defaultDestroyTime()) / HARDNESS_PER_TURN))
+                .orElse(1);
     }
 
     @Override
@@ -53,20 +84,20 @@ public final class LevelConstruction implements ConstructionWorld {
         if (!level.isLoaded(pos) || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             return Result.UNLOADED;
         }
-        var target = placement.kind() == Placement.Kind.SOLID
+        var target = placement.kind().builds()
                 ? blueprints.find(blueprint.id()).map(loaded -> loaded.palette().get(placement.state()))
                         .map(state -> turned(state, rotation))
                         .orElse(null)
                 : null;
-        if (placement.kind() == Placement.Kind.SOLID && target == null) {
+        if (placement.kind().builds() && target == null) {
             return Result.SKIPPED;
         }
         return byKind.get(placement.kind()).apply(pos, target);
     }
 
-    private Result fill(BlockPos pos) {
+    private Result fill(BlockPos pos, BlockState with) {
         var current = level.getBlockState(pos);
-        return current.isAir() || current.canBeReplaced() ? set(pos, Blocks.DIRT.defaultBlockState()) : Result.UNCHANGED;
+        return current.isAir() || current.canBeReplaced() ? set(pos, with) : Result.UNCHANGED;
     }
 
     private Result clear(BlockPos pos) {
@@ -77,8 +108,9 @@ public final class LevelConstruction implements ConstructionWorld {
         return isClearable(pos, current) ? replace(pos, current, Blocks.AIR.defaultBlockState()) : Result.SKIPPED;
     }
 
-    private Result build(BlockPos pos, BlockState target) {
+    private Result build(BlockPos pos, BlockState wanted) {
         var current = level.getBlockState(pos);
+        var target = wetted(wanted, current);
         if (current.equals(target)) {
             return Result.UNCHANGED;
         }
@@ -97,8 +129,43 @@ public final class LevelConstruction implements ConstructionWorld {
     }
 
     private Result set(BlockPos pos, BlockState state) {
+        var before = level.getBlockState(pos);
         level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        show(pos, before, state);
         return Result.PLACED;
+    }
+
+    /** The block heard and seen as it goes in (its place sound, a puff of it) or comes out (as if broken). */
+    private void show(BlockPos pos, BlockState before, BlockState after) {
+        if (after.isAir()) {
+            if (!before.isAir() && before.getFluidState().isEmpty()) {
+                level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(before));
+            }
+            return;
+        }
+        var sound = soundOf(after);
+        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
+                sound.getPitch() * 0.8F);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, after), pos.getX() + 0.5, pos.getY() + 0.5,
+                pos.getZ() + 0.5, PARTICLES, 0.3, 0.3, 0.3, 0.0);
+    }
+
+    /**
+     * The block's sound. NeoForge deprecates the level-free {@code getSoundType()} for an overload
+     * Fabric lacks; this shared code keeps the vanilla call here only, as {@link #turned} does.
+     */
+    @SuppressWarnings("deprecation")
+    private static net.minecraft.world.level.block.SoundType soundOf(BlockState state) {
+        return state.getSoundType();
+    }
+
+    /** R2.8: waterlogged where a water source already is, and only there. */
+    private static BlockState wetted(BlockState state, BlockState current) {
+        if (!state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            return state;
+        }
+        boolean source = current.getFluidState().is(FluidTags.WATER) && current.getFluidState().isSource();
+        return state.setValue(BlockStateProperties.WATERLOGGED, source);
     }
 
     /**

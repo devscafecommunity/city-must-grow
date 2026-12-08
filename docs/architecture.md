@@ -166,11 +166,12 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
 
 - Candidatos em anéis à volta do centro, de dentro para fora (a vila cresce compacta à volta da
   praça). Dentro do anel ganha o lote que exige menos terra movida, depois o mais perto, depois
-  x, z: determinístico.
+  x, z: determinístico. Um lote longe de caminhos (`Surface.WAY` a mais de 2 blocos) conta como se
+  movesse mais 6 blocos (`OFF_STREET`, R2.4): a vila cresce ao longo das ruas.
 - Válido se: fora da praça (raio 5), a 2 blocos (um caminho) de qualquer outro lote, só chão
   natural (`LevelTerrain`: terra, areia, pedra, terracota, neve, gelo, gravilha; nada de água,
-  lava, troncos, tábuas, caminhos ou construções) e com desnível ≤ 2. O lote é nivelado na
-  altura mediana.
+  lava, troncos, tábuas, caminhos ou construções), com desnível ≤ 2 e sem lava a 2 blocos ou menos
+  (`Surface.LAVA`, R2.3). O lote é nivelado na altura mediana.
 - Cada coluna do terreno é lida no máximo uma vez por planeamento; chunks descarregados contam
   como bloqueados.
 - Os lotes ficam no `VillagePlan` da vila (SavedData formato 7). Debug: `/citymustgrow debug plan
@@ -182,21 +183,40 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
 - **Plantas** vêm de structure templates (`data/<ns>/structure/**.nbt`), por omissão as peças das
   vilas vanilla (`minecraft:village/plains/houses/...`). Jigsaws viram o seu `final_state`,
   `structure_void` é ignorado, e o primeiro jigsaw horizontal (a ligação à rua) marca a frente.
-  Dados de block entities e entidades não são copiados (baús vazios, sem villagers).
+  Dados de block entities e entidades não são copiados (baús vazios, sem villagers). Cada bloco é
+  corpo (`SOLID`) ou detalhe (`DETAIL`: block entity, POI, porta, luz, tapete, planta, escada de
+  mão, interruptor), que só entra com o corpo de pé (R2.7).
+- **Estilos** (R2.13): `data/<ns>/citymustgrow/style/*.json` (`landscapes`, `replace`, `random`
+  com pesos, `weathering`), lidos por `VillageStyles`. `Look` (core) é o estilo da paisagem da vila
+  mais a cor fixa da vila (camas, lã, tapetes, estandartes); o template vestido tem id próprio
+  (`<template>/_look/<ns>/<estilo>/<cor>`), que `TemplateBlueprints` lê trocando a paleta. Custo,
+  obra, reparações e `WorksSavedData` seguem o id vestido. Paisagens sem templates próprios usam os
+  da paisagem mais próxima (`Landscape.kin`: mesa → deserto, as outras → planície).
 - **Custo**: `data/<ns>/citymustgrow/material_cost/*.json`
   (`{"costs": {"minecraft:oak_planks": {"#minecraft:logs": 0.25}}}`); chaves `#tag` aceitam
   qualquer membro (qualquer tronco), pagos do que houver mais. Itens sem custo são grátis.
   Ficheiros posteriores (por id) sobrepõem-se aos anteriores.
 - **Início** (`ConstructionService`): uma obra de cada vez; só se a vila pode pagar tudo e há lote;
   paga à cabeça, reserva o lote e roda a planta para a frente ficar virada para a praça (plantas
-  oblongas só rodam 180° para caberem no lote).
-- **Obra** (`BuildOrder` + `BuilderTask`): primeiro aterra 2 camadas por baixo do lote, depois sobe
-  camada a camada, limpando (ar) antes de encher. Um bloco por passo; passos sem efeito não gastam
+  oblongas só rodam 180° para caberem no lote). `Earthworks` (R2.3) mede o que o lote escolhido
+  corta e enche; a pedra da fundação (buracos sob a borda) soma-se ao custo.
+- **Obra** (`BuildOrder` + `BuilderTask`): primeiro aterra 2 camadas por baixo do lote (pedra na
+  borda, `FOUNDATION`; terra dentro, `FILL`), depois sobe o corpo camada a camada, limpando (ar)
+  antes de encher, e o telhado fecha por último; por fim os detalhes, de baixo para cima. Um bloco
+  por passo (os duros levam até 4 turnos, `ConstructionWorld.effort`); passos sem efeito não gastam
   turno. O progresso vive na `Construction` (SavedData formato 8): outro construtor, ou o mesmo
   após reinício, continua onde parou; lote descarregado espera.
 - **Segurança** (`LevelConstruction`): só substitui ar, plantas, fluidos, folhas e chão natural;
   qualquer outra coisa no caminho fica e o passo é saltado. Sem updates de vizinhos (como a
-  colocação vanilla de estruturas). Respeita `mob_griefing`.
+  colocação vanilla de estruturas). Respeita `mob_griefing`. Cada bloco posto toca o seu som e
+  solta partículas. Um bloco que pode ter água só a tem se já lá havia uma fonte (R2.8).
+- **Inspeção** (R2.8, `BuildingInspection`, no fim da obra): as duas metades de portas e camas, a
+  camada de cima do telhado e chão para andar à frente da porta. Problemas vão para o log e os
+  blocos em falta para `LevelRepairs.lookNow`. A câmara pendura o estandarte da vila ao lado da
+  porta.
+- **Desgaste** (R2.14, `LevelRepairs.weather`, a cada minuto, uma vez por dia por vila): só em vilas
+  cujo estilo tenha `weathering`; algumas pedras de um edifício ficam com musgo ou rachadas
+  (`Weathering`). A pedra gasta continua a contar como construída.
 - O construtor é o primeiro ofício na tabela do `PhysicalWork` (1 trabalhador enquanto houver obra).
 - Debug: `/citymustgrow debug build <template>` e `/citymustgrow debug give <item> <n>`.
 - Muralha do jogador (RP.3): `/citymustgrow wall expand` marca o sítio onde o jogador está
@@ -273,7 +293,9 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
 
 - **Core**: `BuildingType` (id, prioridade, condição na linguagem de regras, templates por
   `Landscape` + `default`). `VillageGrowth.needs` filtra os tipos cuja condição se verifica e
-  ordena-os por prioridade; `VillageGrowth.grow` tenta-os por ordem (uma obra de cada vez) até um
+  ordena-os com `GrowthPriorities` (R2.12): urgência − 0,05 × unidades de material (máx. 10) + 8 se
+  a vila já poupa para esse tipo (histerese; `LevelGrowth` guarda o compromisso até a obra
+  arrancar). `debug grow why` mostra a tabela inteira; `VillageGrowth.grow` tenta-os por ordem (uma obra de cada vez) até um
   arrancar: uma necessidade sem dinheiro ou sem espaço não bloqueia a seguinte. O template é
   escolhido de forma determinística pela vila e pelo número de lotes (as ruas não ficam iguais).
 - `GrowthCouncil`: no máximo uma decisão por dia por vila, nunca no dia em que a vila é vista, e
@@ -289,7 +311,9 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
 - Camadas: `building` pode depender de `rules` (condições dos tipos de edifício).
 - **Custo medido** (`debug grow` imprime o tempo): 2–8 ms por decisão em terreno natural,
   dominado pela leitura do terreno; o `LotPlanner` puro custa < 0,5 ms (lê cada coluna uma vez para
-  arrays e guarda os anéis de candidatos). Fica na thread do servidor; ver roadmap.
+  arrays e guarda os anéis de candidatos). Fica na thread do servidor. R2.15: cada decisão aparece
+  no profiler como `citymustgrow_growth`, uma acima de 8 ms (`LevelGrowth.BUDGET_NANOS`) fica no
+  log, e `LotPlannerTest.planning_stays_within_its_budget` é o teste de regressão.
 
 ## Defesa
 

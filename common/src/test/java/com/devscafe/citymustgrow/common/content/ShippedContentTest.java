@@ -99,11 +99,21 @@ class ShippedContentTest {
         for (var id : List.of(HOUSE, FARM)) {
             var type = building(content, id);
             for (var landscape : Landscape.values()) {
-                var style = STYLED.contains(landscape) ? landscape : Landscape.PLAINS;
+                var kin = landscape.kin(); // badlands build the desert's (R2.13)
+                var style = STYLED.contains(kin) ? kin : Landscape.PLAINS;
                 var prefix = "village/" + style.name().toLowerCase(Locale.ROOT) + "/houses/";
                 assertThat(type.templatesFor(landscape)).as(id + " in " + landscape).isNotEmpty()
                         .allSatisfy(template -> assertThat(template.path()).startsWith(prefix));
             }
+        }
+    }
+
+    @Test
+    void the_shipped_styles_dress_jungle_swamp_badlands_and_cherry_villages() throws URISyntaxException, java.io.IOException {
+        var root = java.nio.file.Path.of(getClass().getResource("/data/citymustgrow/citymustgrow/style").toURI());
+        try (var files = java.nio.file.Files.list(root)) {
+            var names = files.map(path -> path.getFileName().toString()).sorted().toList();
+            assertThat(names).containsExactly("badlands.json", "cherry.json", "jungle.json", "swamp.json");
         }
     }
 

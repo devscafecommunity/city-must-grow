@@ -12,6 +12,7 @@ import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.core.kernel.Backoff;
 import com.devscafe.citymustgrow.common.colony.CartographerTraining;
+import com.devscafe.citymustgrow.common.trade.LevelGrievances;
 import com.devscafe.citymustgrow.core.kernel.Every;
 import com.devscafe.citymustgrow.core.kernel.TickReport;
 import com.devscafe.citymustgrow.core.kernel.TickScheduler;
@@ -107,6 +108,11 @@ public final class ServerRuntime {
                     gated.apply(Switches.System.CONSTRUCTION, dimension.fastGrowth()::step)));
             scheduler.add(Every.ticks(LevelRepairs.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.CONSTRUCTION, dimension.repairs()::step)));
+            scheduler.add(Every.ticks(LevelRepairs.WEATHER_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.CONSTRUCTION, () -> dimension.repairs().weather())));
+            var grudges = grievances.apply(level);
+            scheduler.add(Every.ticks(LevelGrievances.STEP_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.TRADE, grudges::step)));
             scheduler.add(Every.ticks(CartographerTraining.LESSON_TICKS, level::getGameTime,
                     gated.apply(Switches.System.ECONOMY, dimension.training()::lessons)));
             scheduler.add(Every.ticks(COLONY_PERIOD_TICKS, level::getGameTime,

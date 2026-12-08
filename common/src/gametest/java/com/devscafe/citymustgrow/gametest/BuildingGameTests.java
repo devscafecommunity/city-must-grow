@@ -83,7 +83,7 @@ final class BuildingGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(village.construction().isEmpty(), "the house should be finished");
             var wrong = house.blueprint().placements().stream()
-                    .filter(placement -> placement.kind() == Placement.Kind.SOLID)
+                    .filter(placement -> placement.kind().builds())
                     .map(placement -> {
                         var at = Orientation.place(started.get().lot(), house.blueprint(), started.get().rotation(), placement);
                         var pos = new BlockPos(at.x(), at.y(), at.z());
@@ -130,7 +130,7 @@ final class BuildingGameTests {
 
         // A creeper took three blocks of its walls.
         var blown = house.blueprint().placements().stream()
-                .filter(placement -> placement.kind() == Placement.Kind.SOLID)
+                .filter(placement -> placement.kind().builds())
                 .filter(placement -> house.blueprint().items().containsKey(placement.state()))
                 .filter(placement -> house.palette().get(placement.state()).is(net.minecraft.tags.BlockTags.PLANKS)
                         || house.palette().get(placement.state()).is(Blocks.COBBLESTONE))
