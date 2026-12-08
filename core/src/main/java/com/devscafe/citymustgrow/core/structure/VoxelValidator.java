@@ -131,15 +131,13 @@ public final class VoxelValidator {
         return matter != Role.Matter.SOLID && matter != Role.Matter.DOOR && !isLand(grid, x, y, z);
     }
 
-    /** Wherever the floor is free, the agent stands upright on it. */
+    /** Wherever a floor is free, on the ground or upstairs, the agent stands upright on it. */
     private static void headroom(Grid grid, AgentProfile agent, List<Flaw> flaws) {
-        for (int z = 0; z < grid.depth(); z++) {
-            for (int x = 0; x < grid.width(); x++) {
-                if (grid.role(x, 0, z) == Role.FLOOR && open(grid, x, 1, z, agent) && !stands(grid, x, 1, z, agent)) {
-                    flaws.add(new Flaw(Flaw.Kind.LOW_CEILING, x, 1, z, agent.name()));
-                }
+        forEachCell(grid, (x, y, z) -> {
+            if (grid.role(x, y, z) == Role.FLOOR && open(grid, x, y + 1, z, agent) && !stands(grid, x, y + 1, z, agent)) {
+                flaws.add(new Flaw(Flaw.Kind.LOW_CEILING, x, y + 1, z, agent.name()));
             }
-        }
+        });
     }
 
     /**

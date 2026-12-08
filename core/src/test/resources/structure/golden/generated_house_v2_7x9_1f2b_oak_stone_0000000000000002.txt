@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v1/7x9/oak/0000000000000002
+citymustgrow:generated/house/v2/7x9/1f2b/oak_stone/0000000000000002
 front NORTH
 y=0
 ,ppppp,
@@ -18,18 +18,18 @@ _W___W_
 _W___W_
 _W___W_
 _Wb__W_
-_WB__W_
+_WBbBW_
 _PWWWP_
 y=2
 _PWdWP_
 _W___W_
+_#___#_
 _W___W_
+_#___#_
 _W___W_
+_#___#_
 _W___W_
-_W___W_
-_W___W_
-_W___W_
-_PWWWP_
+_PW#WP_
 y=3
 _PWWWP_
 _W___W_

@@ -121,8 +121,16 @@ public final class VillageGrowth {
         return attempts;
     }
 
-    /** The template the village would use for {@code type} now, in its style; empty if it has none. */
+    /**
+     * The blueprint the village would use for {@code type} now: the one the structure generator
+     * draws for it ({@link VillageDesigns}), else one of the type's templates for its landscape;
+     * empty if it has neither.
+     */
     public static Optional<ResourceId> templateFor(Village village, BuildingType type) {
+        var designed = VillageDesigns.fresh(village, type);
+        if (designed.isPresent()) {
+            return designed;
+        }
         var templates = type.templatesFor(village.site().landscape());
         return templates.isEmpty() ? Optional.empty() : Optional.of(templates.get(choice(village, templates.size())));
     }

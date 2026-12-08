@@ -10,9 +10,10 @@ import java.util.Objects;
 /**
  * The block each {@link Role} is made of: the one place a generated structure meets real blocks.
  * A block is written as the game reads it ({@code minecraft:oak_stairs[facing=east]}); the block's
- * id alone is what it costs.
+ * id alone is what it costs. A {@code flatRoofed} palette is for where it never rains: its
+ * structures end in a flat roof of {@link Role#RIDGE} blocks instead of two slopes.
  */
-public record Palette(String key, Map<Role, ResourceId> blocks) {
+public record Palette(String key, Map<Role, ResourceId> blocks, boolean flatRoofed) {
 
     public static final String AIR = "minecraft:air";
 
@@ -28,6 +29,11 @@ public record Palette(String key, Map<Role, ResourceId> blocks) {
         blocks = java.util.Collections.unmodifiableMap(copy);
     }
 
+    /** A palette for a roof of two slopes. */
+    public Palette(String key, Map<Role, ResourceId> blocks) {
+        this(key, blocks, false);
+    }
+
     /** The block a built role is made of. */
     public ResourceId block(Role role) {
         return Objects.requireNonNull(blocks.get(role), () -> "no block for " + role);
@@ -41,7 +47,9 @@ public record Palette(String key, Map<Role, ResourceId> blocks) {
         var block = block(role).toString();
         var turned = facing.name().toLowerCase(Locale.ROOT);
         return switch (role) {
-            case ROOF -> block + "[facing=" + turned + "]";
+            case ROOF, STEP -> block + "[facing=" + turned + "]";
+            // A pane joins the wall it is in: it runs across the way it looks out.
+            case WINDOW -> block + (facing.dx() == 0 ? "[east=true,west=true]" : "[north=true,south=true]");
             case DOOR_LOWER -> block + "[facing=" + turned + ",half=lower]";
             case DOOR_UPPER -> block + "[facing=" + turned + ",half=upper]";
             case BED_HEAD -> block + "[facing=" + turned + ",part=head]";

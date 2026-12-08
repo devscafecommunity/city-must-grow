@@ -385,6 +385,38 @@ class ContentCodecsTest {
     }
 
     @Test
+    void a_building_may_be_drawn_by_a_generator_and_only_by_one_that_exists() {
+        var house = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "house", "floors": 2, "beds": 4, "min_size": 7, "max_size": 11}}
+                """)).getOrThrow();
+        var plain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "house", "min_size": 5, "max_size": 5}}
+                """)).getOrThrow();
+        var castle = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "castle", "min_size": 5, "max_size": 9}}
+                """)).getOrThrow();
+        var problems = new java.util.ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "house"), house,
+                Identifier.fromNamespaceAndPath("citymustgrow", "hut"), plain,
+                Identifier.fromNamespaceAndPath("citymustgrow", "keep"), castle)), 2, problems::add);
+
+        assertThat(house.generated()).contains(new com.devscafe.citymustgrow.core.building.BuildingType.Generated("house", 2, 4, 7, 11));
+        assertThat(plain.generated()).contains(new com.devscafe.citymustgrow.core.building.BuildingType.Generated("house", 1, 0, 5, 5));
+        assertThat(content.buildings()).extracting(type -> type.id().path() + " " + type.generated().isPresent())
+                .containsExactly("house true", "hut true", "keep false");
+        assertThat(problems).singleElement().asString().contains("citymustgrow:keep").contains("castle");
+        for (var wrong : java.util.List.of(
+                "{\"generated\": {\"type\": \"house\", \"min_size\": 9, \"max_size\": 5}}",
+                "{\"generated\": {\"type\": \"house\", \"min_size\": 0, \"max_size\": 5}}",
+                "{\"generated\": {\"type\": \"house\", \"floors\": 0, \"min_size\": 5, \"max_size\": 5}}",
+                "{\"generated\": {\"type\": \"house\"}}")) {
+            assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json(wrong)).error()).as(wrong).isPresent();
+        }
+    }
+
+    @Test
     void a_building_may_be_improved_into_another_and_only_into_one_that_exists() {
         var house = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:manor\"}")).getOrThrow();
         var manor = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"level\": 3}")).getOrThrow();

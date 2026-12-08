@@ -9,8 +9,8 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **Progressão da vila (Fase 7)**: o terceiro playtest mostrou a vila a estagnar por decidir com
 > condições soltas presas à população. A Fase 7 dá-lhe um nível, uma árvore de construções e
 > decisão por necessidades. Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md)
-> (passos 1 a 5, nível, árvore, necessidades, atril, obras como respostas, melhoria no lote e rua
-> principal, feitos; os restantes por fazer).
+> (passos 1 a 6, nível, árvore, necessidades, atril, obras como respostas, melhoria no lote, rua
+> principal e casas do gerador por nível, feitos; falta demolir e o reino).
 
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
@@ -181,13 +181,15 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
 - [x] Casa mínima: caixa, telhado de duas águas (com beirais a partir de 7 de largura), porta, uma
       cama e uma luz, validador voxel (apoio, caminho, altura livre, selagem, por perfil de agente) e
       `StructureRecipe` determinística (RNG por fase, versão do gerador). A receita é o id do
-      blueprint, por isso obras, reparações e saves funcionam sem formato novo. Atrás de
-      `/citymustgrow debug structure house|place`; as vilas ainda crescem com templates
-- [ ] Fachadas e janelas com ritmo periódico/simétrico, luz por cobertura (propagação + fontes
-      gananciosas até ao limiar)
-- [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo,
-      núcleo de escada
-- [ ] Variantes de telhado (duas águas, quatro águas) e andares com balanço; pontuação de K
+      blueprint, por isso obras, reparações e saves funcionam sem formato novo. Também em
+      `/citymustgrow debug structure house|place`
+- [x] Casa versão 2, a que as vilas constroem (progressão, passo 6): janelas a compasso, 1 a 6
+      camas, segundo andar com escada interior, telhado plano no deserto, paletas por paisagem e
+      por nível (madeira, pedra, tijolo); a mesma receita crescida numa melhoria
+- [ ] Luz por cobertura (propagação + fontes gananciosas até ao limiar); fachadas com mais do que
+      janelas (alpendre, chaminé)
+- [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo
+- [ ] Variantes de telhado (quatro águas) e andares com balanço; pontuação de K
       candidatas (encaixe, custo, estética, diversidade, função) + refinamento local
 - [ ] Terreno: nível de piso por menor movimento de terras, pisos desnivelados/estacas/terraços,
       rampas de transição
@@ -226,7 +228,9 @@ pré-requisito.
       dois andares no 5, pagando só a diferença, com as camas a contar durante a obra) e a rua
       principal da praça aos portões, pavimentada pelo cartógrafo (gravilha no nível 3, calçada
       no 5), como resposta da ligação
-- [ ] Edifícios do gerador (Fase 6) por nível, com a semente e a paleta da vila
+- [x] Casas do gerador (Fase 6) como resposta de abrigo, com a semente da vila e a paleta da
+      paisagem e do nível; a melhoria é a mesma casa crescida no mesmo lote (uma cama, depois um
+      andar). Os outros edifícios continuam em templates vanilla
 - [ ] Demolir e mudar de sítio para reorganizar; o reino (capital e as vilas da sua linhagem)
 
 ---

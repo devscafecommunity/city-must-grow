@@ -49,8 +49,7 @@ public final class Structures {
      */
     public static Optional<StructureRecipe> design(Brief brief) {
         var generator = generator(brief.type());
-        if (generator.isEmpty() || brief.beds() != 1) {
-            // One bed is all a house holds yet; more come with its rooms.
+        if (generator.isEmpty()) {
             return Optional.empty();
         }
         int minWidth = Math.max(brief.minWidth(), generator.get().minSize());
@@ -64,7 +63,7 @@ public final class Structures {
             var random = Phase.PROGRAM.random(brief.seed()).fork(attempt);
             var recipe = new StructureRecipe(brief.type(), generator.get().version(),
                     minWidth + random.nextInt(maxWidth - minWidth + 1), minDepth + random.nextInt(maxDepth - minDepth + 1),
-                    brief.palette(), random.nextLong());
+                    brief.floors(), brief.beds(), brief.palette(), random.nextLong());
             var emitted = emit(recipe);
             if (emitted.isPresent() && emitted.get().blueprint().bill().values().stream()
                     .allMatch(amount -> amount <= brief.maxPerMaterial())) {

@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v1/8x6/birch/0000000000000004
+citymustgrow:generated/house/v2/8x6/1f1b/birch/0000000000000004
 front NORTH
 y=0
 pppppppp
@@ -15,12 +15,12 @@ W_____bW
 W_____BW
 PWWWWWWP
 y=2
-PWdWWWWP
+PWdWW#WP
 W______W
+#______#
+#______#
 W______W
-W______W
-W______W
-PWWWWWWP
+PW#WW#WP
 y=3
 PWWWWWWP
 W______W

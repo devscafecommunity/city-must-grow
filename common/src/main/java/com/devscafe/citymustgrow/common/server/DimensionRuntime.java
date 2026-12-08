@@ -348,6 +348,11 @@ public final class DimensionRuntime {
                 .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
     }
 
+    /** {@code blueprintId} as the village dresses what it builds: its landscape's style, its colour. */
+    public ResourceId dressed(ResourceId blueprintId, Village village) {
+        return blueprints.styles().dress(blueprintId, village);
+    }
+
     /**
      * Starts building a blueprint in the village as a building of kind {@code building} (a generated
      * house has an id of its own, but its lot is a house's).

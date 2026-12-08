@@ -16,6 +16,8 @@ public enum Phase {
     FACADE(0x46414341L),
     /** The furniture. */
     INTERIOR(0x494E5445L),
+    /** The stairs to an upper floor. */
+    STAIRS(0x53544149L),
     /** The checks on the cells. */
     VOXEL(0x564F5845L),
     /** What it costs. */

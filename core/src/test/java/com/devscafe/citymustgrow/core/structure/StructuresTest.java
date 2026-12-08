@@ -83,8 +83,9 @@ class StructuresTest {
     }
 
     @Test
-    void a_house_for_more_than_one_is_not_designed_yet() {
-        assertThat(Structures.design(new Brief(HouseGenerator.TYPE, 2, 5, 11, 5, 11, "oak", HALF_THE_STORE, 1L))).isEmpty();
+    void what_no_generator_makes_is_not_designed() {
+        assertThat(Structures.design(new Brief(HouseGenerator.TYPE, 7, 5, 11, 5, 11, "oak", HALF_THE_STORE, 1L))).isEmpty();
+        assertThat(Structures.design(new Brief(HouseGenerator.TYPE, 3, 4, 9, 11, 9, 11, "oak", Long.MAX_VALUE, 1L))).isEmpty();
         assertThat(Structures.design(new Brief("tower", 1, 5, 11, 5, 11, "oak", HALF_THE_STORE, 1L))).isEmpty();
         assertThat(Structures.design(new Brief(HouseGenerator.TYPE, 1, 5, 11, 5, 11, "marble", HALF_THE_STORE, 1L))).isEmpty();
     }

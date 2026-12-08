@@ -22,6 +22,12 @@ public enum Role {
     /** A step of the roof; its facing is the way up, towards the ridge. */
     ROOF('^', Matter.SOLID),
     RIDGE('=', Matter.SOLID),
+    /** A window in a wall; its facing is the way it looks out. */
+    WINDOW('#', Matter.SOLID),
+    /** The band of a wall at the level of an upper floor. */
+    BEAM('-', Matter.SOLID),
+    /** A step of the stairs inside; its facing is the way up. */
+    STEP('/', Matter.SOLID),
     /** The door's halves; their facing is the way in. */
     DOOR_LOWER('D', Matter.DOOR),
     DOOR_UPPER('d', Matter.DOOR),

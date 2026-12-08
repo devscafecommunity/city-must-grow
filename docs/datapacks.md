@@ -85,6 +85,7 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   "level": 2,
   "shelter": true,
   "upgrades_to": "citymustgrow:improved_house",
+  "generated": {"type": "house", "floors": 1, "beds": 1, "min_size": 5, "max_size": 9},
   "templates": {
     "desert": ["minecraft:village/desert/houses/desert_small_house_1"],
     "plains": ["minecraft:village/plains/houses/plains_small_house_1"]
@@ -111,8 +112,22 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   antigo à medida que o novo sobe e, no fim, o que sobrar dele fora da planta nova. As camas não
   descem na contagem enquanto a obra dura. O mod traz `house` → `improved_house` (casas médias
   vanilla, 2 camas, nível 3) → `two_storey_house` (nível 5; só há planta vanilla para planícies e
-  paisagens que constroem como elas, nas outras a resposta é saltada até o gerador as dar). Um
+  paisagens que constroem como elas, nas outras só o gerador a dá). Um
   `upgrades_to` para o próprio edifício ou para um que não existe é ignorado, com aviso.
+- `generated` (opcional): o edifício é **desenhado pelo gerador de estruturas** para cada vila, e
+  os `templates` passam a ser só o recurso para quando o gerador não dá nada. `type` é o gerador
+  (hoje só `house`), `floors` (1 ou 2, defeito 1) e `beds` (1 a 6) o que a casa tem, `min_size` e
+  `max_size` o lado mais pequeno e o maior, com paredes e beirais (5 a 15 nas casas). A vila tira
+  o tamanho, a porta e o interior de uma semente só dela, por isso duas vilas da mesma paisagem
+  não ficam iguais; se o tamanho tirado não couber no terreno, tenta o mais pequeno. A paleta vem
+  da paisagem (carvalho, abeto na taiga e na neve, acácia na savana, arenito com telhado plano no
+  deserto; o estilo da vila troca depois os blocos, como nos templates) e do nível: madeira até
+  ao nível 2, paredes de pedra no 3 e no 4, tijolo a partir do 5. Numa melhoria (`upgrades_to`)
+  a casa gerada é **a mesma receita crescida**: fica no mesmo lote, com a mesma porta, e ganha a
+  cama, o andar e as paredes do tipo novo; só quando não cabe (um segundo andar precisa de 7 de
+  lado para a escada) é que o lote cresce 2 ou 4 para cada lado. Um `type` que nenhum gerador faz
+  é ignorado, com aviso. O mod traz `house` (1 cama), `improved_house` (2 camas) e
+  `two_storey_house` (2 andares, 4 camas) gerados.
 - `blocking` (defeito `false`): enquanto a vila poupa para este edifício não começa mais nenhum.
   Só a câmara do mod o usa.
 - `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,

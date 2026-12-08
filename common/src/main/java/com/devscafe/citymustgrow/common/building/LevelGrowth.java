@@ -13,8 +13,10 @@ import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.GrowthCouncil;
 import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
+import com.devscafe.citymustgrow.core.app.VillageDesigns;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
+import com.devscafe.citymustgrow.core.building.Look;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Payment;
@@ -564,6 +566,13 @@ public final class LevelGrowth {
                     .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
                     .orElse(Outcome.NO_TEMPLATE);
             if (outcome == Outcome.NO_ROOM) {
+                // A generated building is made to fit: where its first size has no room, its smallest may.
+                outcome = VillageDesigns.smallest(target, type)
+                        .flatMap(small -> blueprints.find(blueprints.styles().dress(small, target)))
+                        .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
+                        .orElse(outcome);
+            }
+            if (outcome == Outcome.NO_ROOM) {
                 noRoom.computeIfAbsent(target.id(), id -> new HashMap<>()).put(template,
                         new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
             }
@@ -599,7 +608,10 @@ public final class LevelGrowth {
             if (oldBlueprint.isEmpty()) {
                 continue;
             }
-            for (var template : templates) {
+            // What the generator makes of the building as it stands comes first: the same house, grown.
+            var designs = new java.util.ArrayList<>(VillageDesigns.grown(village, type, lot, old.get().blueprint()));
+            designs.addAll(templates);
+            for (var template : designs) {
                 var found = blueprints.find(blueprints.styles().dress(template, village));
                 if (found.isEmpty()) {
                     continue;
@@ -697,7 +709,8 @@ public final class LevelGrowth {
 
     private static void log(Village village, VillageGrowth.Attempt attempt) {
         if (attempt.outcome() == Outcome.STARTED) {
-            CityMustGrow.LOG.info("{} starts a {} ({})", village.name(), attempt.building(), attempt.template());
+            CityMustGrow.LOG.info("{} starts a {} ({})", village.name(), attempt.building(),
+                    village.construction().map(started -> Look.template(started.blueprint())).orElse(attempt.template()));
         } else {
             CityMustGrow.LOG.debug("{} cannot build a {} ({}): {}", village.name(), attempt.building(), attempt.template(),
                     attempt.outcome());

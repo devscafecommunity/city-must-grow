@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v1/9x7/spruce/0000000000000003
+citymustgrow:generated/house/v2/9x7/1f1b/spruce/0000000000000003
 front WEST
 y=0
 ppppppppp
@@ -17,13 +17,13 @@ D_______W
 W*______W
 PWWWWWWWP
 y=2
-PWWWWWWWP
+PW#W#W#WP
 W_______W
+#_______#
 W_______W
+d_______#
 W_______W
-d_______W
-W_______W
-PWWWWWWWP
+PW#W#W#WP
 y=3
 PWWWWWWWP
 W_______W

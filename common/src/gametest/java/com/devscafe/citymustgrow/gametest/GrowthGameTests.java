@@ -17,6 +17,10 @@ import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.structure.HouseGenerator;
+import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -67,6 +71,8 @@ final class GrowthGameTests {
     /** Raw materials (logs + cobblestone) any shipped house must cost, whatever its style. */
     private static final long CHEAPEST_HOUSE = 50;
     private static final long DEAREST_HOUSE = 180;
+    /** Cobblestone enough for any house the desert draws for itself (all stone, floor and roof too), and not for its hall. */
+    private static final int DESERT_HOUSE = 320;
     private static final int MAX_FOOTPRINT = 9;
     private static final int MAX_HEIGHT = 10;
     /** The town hall is the village's one landmark: a bigger temple or library is fine. */
@@ -84,7 +90,7 @@ final class GrowthGameTests {
         prepareGround(helper);
         var village = foundVillage(helper, Landscape.DESERT, "Cresce Teste");
         village.growPopulation(CROWD);
-        village.stockpile().deposit(ResourceId.parse("cobblestone"), 120);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), DESERT_HOUSE);
         village.stockpile().deposit(ResourceId.parse("oak_log"), 10);
         village.stockpile().deposit(ResourceId.parse("coal"), 4);
         var growth = growth(helper);
@@ -93,10 +99,12 @@ final class GrowthGameTests {
 
         var attempts = growth.decide(village);
 
-        // The town hall comes first but this village cannot afford it yet: the house is what starts.
+        // The town hall comes first but this village cannot afford it yet: the house is what starts,
+        // drawn for this village in what the desert builds with, as a town builds it.
         var started = attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst();
         boolean desertHouse = started.isPresent() && started.get().building().equals(HOUSE)
-                && started.get().template().path().startsWith("village/desert/houses/");
+                && StructureRecipe.read(started.get().template())
+                        .filter(recipe -> recipe.palette().equals("sandstone_stone")).isPresent();
         if (!desertHouse) {
             villages(helper).remove(village.id()); // a leftover village would shadow detection tests
         }
@@ -296,6 +304,33 @@ final class GrowthGameTests {
                 }
             }
         }
+        // What the generator draws for them, in every landscape's palette and every level's tier, at its two ends.
+        for (var type : content.buildings()) {
+            var asked = type.generated();
+            if (asked.isEmpty()) {
+                continue;
+            }
+            for (var landscape : Landscape.values()) {
+                for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                    for (int side : new int[] {asked.get().minSize(), asked.get().maxSize()}) {
+                        var palette = Palettes.forVillage(landscape, level);
+                        var recipe = java.util.stream.LongStream.range(0, 20)
+                                .mapToObj(seed -> new StructureRecipe(asked.get().type(), HouseGenerator.VERSION, side, side,
+                                        asked.get().floors(), asked.get().beds(), palette, seed))
+                                .filter(candidate -> Structures.emit(candidate).isPresent())
+                                .findFirst();
+                        if (recipe.isEmpty()) {
+                            problems.add("no generated " + type.id() + " of " + side + " in " + palette);
+                            continue;
+                        }
+                        blueprints.find(recipe.get().id()).ifPresentOrElse(loaded -> loaded.blueprint().bill().keySet().stream()
+                                        .filter(item -> !content.materials().perItem().containsKey(item))
+                                        .forEach(item -> problems.add("generated " + palette + " uses unpriced " + item)),
+                                () -> problems.add("the game cannot read " + recipe.get().id()));
+                    }
+                }
+            }
+        }
         helper.assertTrue(problems.isEmpty(), problems.stream().distinct().limit(40).toList().toString());
         helper.succeed();
     }
@@ -314,7 +349,7 @@ final class GrowthGameTests {
         var village = foundVillage(helper, Landscape.DESERT, "Sem Lugar Teste");
         village.plan().add(new Lot(TOWN_HALL, ELSEWHERE_2, 1, 1)); // a town has its hall: nothing holds the houses back
         village.growPopulation(CROWD);
-        village.stockpile().deposit(ResourceId.parse("cobblestone"), 120);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), DESERT_HOUSE);
         village.stockpile().deposit(ResourceId.parse("oak_log"), 10);
         village.stockpile().deposit(ResourceId.parse("coal"), 4);
         var growth = growth(helper);

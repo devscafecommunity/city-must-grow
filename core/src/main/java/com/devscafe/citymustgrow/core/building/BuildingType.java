@@ -29,15 +29,35 @@ import java.util.Optional;
  * house into an improved house). The kind it turns into is never raised on new land: a village
  * that wants one improves the oldest building that upgrades to it, on the same lot or on the lot
  * widened into the free ground beside it.
+ *
+ * <p>A building may be {@code generated}: the structure generator then draws it for the village
+ * that asks (its own seed, the palette of its landscape and level), and its templates are only
+ * what the village falls back to where the generator gives nothing.
  */
 public record BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLandscape, List<ResourceId> fallback,
                            boolean shelter, boolean blocking, int requiresCartographerLevel, Placement placement,
-                           int level, Optional<ResourceId> upgradesTo) {
+                           int level, Optional<ResourceId> upgradesTo, Optional<Generated> generated) {
+
+    /**
+     * What a building asks of the structure generator: which generator, how many floors and beds,
+     * and the smallest and the largest side it may have (walls and eaves included).
+     */
+    public record Generated(String type, int floors, int beds, int minSize, int maxSize) {
+
+        public Generated {
+            Objects.requireNonNull(type, "type");
+            if (floors < 1 || beds < 0 || minSize < 1 || maxSize < minSize) {
+                throw new IllegalArgumentException("not a generated building: " + floors + " floors, " + beds + " beds, "
+                        + minSize + ".." + maxSize + " a side");
+            }
+        }
+    }
 
     public BuildingType {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(placement, "placement");
         Objects.requireNonNull(upgradesTo, "upgradesTo");
+        Objects.requireNonNull(generated, "generated");
         if (upgradesTo.filter(id::equals).isPresent()) {
             throw new IllegalArgumentException(id + " cannot upgrade to itself");
         }
@@ -49,6 +69,14 @@ public record BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLan
         if (level < 1) {
             throw new IllegalArgumentException("level must be 1 or higher: " + level);
         }
+    }
+
+    /** A building raised from templates alone. */
+    public BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLandscape, List<ResourceId> fallback,
+                        boolean shelter, boolean blocking, int requiresCartographerLevel, Placement placement, int level,
+                        Optional<ResourceId> upgradesTo) {
+        this(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, level, upgradesTo,
+                Optional.empty());
     }
 
     /** A building that is never improved. */
@@ -65,32 +93,38 @@ public record BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLan
     /** The same building, improved into {@code better} where it stands. */
     public BuildingType upgradingTo(ResourceId better) {
         return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, level,
-                Optional.of(better));
+                Optional.of(better), generated);
+    }
+
+    /** The same building, drawn by the structure generator where it can be (its templates are what is left). */
+    public BuildingType generatedAs(Generated asked) {
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, level,
+                upgradesTo, Optional.of(asked));
     }
 
     /** The same building, somewhere villagers can hide. */
     public BuildingType sheltering() {
-        return new BuildingType(id, byLandscape, fallback, true, blocking, requiresCartographerLevel, placement, level, upgradesTo);
+        return new BuildingType(id, byLandscape, fallback, true, blocking, requiresCartographerLevel, placement, level, upgradesTo, generated);
     }
 
     /** The same building, holding everything less pressing back while the village saves for it. */
     public BuildingType holdingBack() {
-        return new BuildingType(id, byLandscape, fallback, shelter, true, requiresCartographerLevel, placement, level, upgradesTo);
+        return new BuildingType(id, byLandscape, fallback, shelter, true, requiresCartographerLevel, placement, level, upgradesTo, generated);
     }
 
     /** The same building, waiting for a cartographer of this level. */
     public BuildingType plannedBy(int cartographerLevel) {
-        return new BuildingType(id, byLandscape, fallback, shelter, blocking, cartographerLevel, placement, level, upgradesTo);
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, cartographerLevel, placement, level, upgradesTo, generated);
     }
 
     /** The same building, put where {@code preferred} says. */
     public BuildingType placed(Placement preferred) {
-        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, preferred, level, upgradesTo);
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, preferred, level, upgradesTo, generated);
     }
 
     /** The same building, for villages of {@code minimum} level or higher. */
     public BuildingType fromLevel(int minimum) {
-        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, minimum, upgradesTo);
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, minimum, upgradesTo, generated);
     }
 
     /** Its templates for the landscape: its own, else its kin's ({@link Landscape#kin()}), else the fallback. */

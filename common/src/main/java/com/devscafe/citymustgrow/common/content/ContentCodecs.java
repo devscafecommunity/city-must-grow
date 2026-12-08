@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.content;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
@@ -58,12 +59,15 @@ public final class ContentCodecs {
      * templates it may use; {@code "shelter": true} for the ones villagers hide in once built;
      * {@code "level": 3} for the ones only a village of that level or higher raises;
      * {@code "upgrades_to": "citymustgrow:improved_house"} for the ones improved where they stand
-     * into another kind (which is then never raised on new land). When a village
+     * into another kind (which is then never raised on new land);
+     * {@code "generated": {"type": "house", "floors": 1, "beds": 1, "min_size": 5, "max_size": 9}}
+     * for the ones the structure generator draws for each village (their templates are then only
+     * what it falls back to). When a village
      * wants one is said by the need it answers ({@link NeedSpec}).
      */
     public record BuildingSpec(Map<Landscape, List<ResourceId>> templates, List<ResourceId> fallback, boolean shelter,
                                boolean blocking, int requiresCartographerLevel, Placement placement, int level,
-                               Optional<ResourceId> upgradesTo) {
+                               Optional<ResourceId> upgradesTo, Optional<BuildingType.Generated> generated) {
     }
 
     /**
@@ -161,6 +165,24 @@ public final class ContentCodecs {
         }
     }, placement -> placement.name().toLowerCase(Locale.ROOT));
 
+
+    private record GeneratedFields(String type, int floors, int beds, int minSize, int maxSize) {
+    }
+
+    private static final Codec<BuildingType.Generated> GENERATED = RecordCodecBuilder.<GeneratedFields>create(
+            instance -> instance.group(
+                    Codec.STRING.fieldOf("type").forGetter(GeneratedFields::type),
+                    Codec.intRange(1, 9).optionalFieldOf("floors", 1).forGetter(GeneratedFields::floors),
+                    Codec.intRange(0, 99).optionalFieldOf("beds", 0).forGetter(GeneratedFields::beds),
+                    ExtraCodecs.POSITIVE_INT.fieldOf("min_size").forGetter(GeneratedFields::minSize),
+                    ExtraCodecs.POSITIVE_INT.fieldOf("max_size").forGetter(GeneratedFields::maxSize)
+            ).apply(instance, GeneratedFields::new)).comapFlatMap(
+            fields -> fields.maxSize() < fields.minSize()
+                    ? DataResult.error(() -> "max_size " + fields.maxSize() + " is below min_size " + fields.minSize())
+                    : DataResult.success(new BuildingType.Generated(fields.type(), fields.floors(), fields.beds(),
+                            fields.minSize(), fields.maxSize())),
+            asked -> new GeneratedFields(asked.type(), asked.floors(), asked.beds(), asked.minSize(), asked.maxSize()));
+
     public static final Codec<BuildingSpec> BUILDING = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(LANDSCAPE, VillageCodecs.RESOURCE_ID.listOf())
                     .optionalFieldOf("templates", Map.of()).forGetter(BuildingSpec::templates),
@@ -171,7 +193,8 @@ public final class ContentCodecs {
                     .forGetter(BuildingSpec::requiresCartographerLevel),
             PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("level", 1).forGetter(BuildingSpec::level),
-            VillageCodecs.RESOURCE_ID.optionalFieldOf("upgrades_to").forGetter(BuildingSpec::upgradesTo)
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("upgrades_to").forGetter(BuildingSpec::upgradesTo),
+            GENERATED.optionalFieldOf("generated").forGetter(BuildingSpec::generated)
     ).apply(instance, BuildingSpec::new));
 
     private static final Codec<AnswerSpec> ANSWER = RecordCodecBuilder.<AnswerSpec>create(instance -> instance.group(

@@ -102,6 +102,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_town_paves_its_main_street_and_a_city_cobbles_it",
                     StreetsAndUpgradesGameTests::aTownPavesItsMainStreetAndACityCobblesIt),
             new Entry("a_house_is_improved_where_it_stands", StreetsAndUpgradesGameTests::aHouseIsImprovedWhereItStands),
+            new Entry("a_generated_house_grows_a_bed_and_then_a_floor_on_its_own_lot",
+                    StreetsAndUpgradesGameTests::aGeneratedHouseGrowsABedAndThenAFloorOnItsOwnLot),
             new Entry("a_village_with_stock_and_nothing_pressing_builds_for_prosperity",
                     GrowthGameTests::aVillageWithStockAndNothingPressingBuildsForProsperity),
             new Entry("fast_growth_supplies_an_empty_village_and_starts_a_building",

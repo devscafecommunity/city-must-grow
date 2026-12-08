@@ -2,6 +2,13 @@
   "level": 2,
   "shelter": true,
   "upgrades_to": "citymustgrow:improved_house",
+  "generated": {
+    "type": "house",
+    "floors": 1,
+    "beds": 1,
+    "min_size": 5,
+    "max_size": 9
+  },
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_small_house_1",

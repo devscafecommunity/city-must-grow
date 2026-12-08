@@ -529,3 +529,58 @@ Por resolver:
   dia seguinte (ou quando a vila ganha ou perde um lote).
 - Em desertos e praias a rua é pavimentada sobre areia; em rocha nua não há rua.
 - Nada disto foi visto em jogo: só em testes.
+
+### Passo 6: gerador por nível (feito)
+
+O que existe:
+
+- **As casas são do gerador.** `house`, `improved_house` e `two_storey_house` têm `generated` no
+  data pack: a vila constrói a casa que o gerador de estruturas desenha para ela, e os templates
+  vanilla ficam só como recurso. Os outros edifícios continuam em templates.
+- **Semente da vila.** O tamanho (5 a 9 de lado numa casa nova), a frente, a porta, a altura das
+  paredes, os beirais e o interior saem de uma semente da vila e do número de lotes que ela tem:
+  duas vilas da mesma paisagem não ficam iguais, e a mesma vila não repete a casa do lote ao lado.
+- **Paleta pela paisagem e pelo nível.** Carvalho nas planícies (o estilo da vila troca-o pela
+  madeira da selva, do pântano ou das cerejeiras), abeto na taiga e na neve, acácia na savana,
+  arenito com telhado plano no deserto. Até ao nível 2 as paredes são de tábuas entre postes de
+  toro; no 3 e no 4, de pedra, com a empena e o telhado em madeira; a partir do 5, de tijolo sobre
+  pedra talhada (no deserto: arenito, arenito liso, terracota branca).
+- **A casa cresceu** (versão 2 do gerador): janelas a compasso em todas as paredes, 1 a 6 camas,
+  segundo andar com um lanço de escadas encostado a uma parede e as camas em cima, e as tochas
+  que forem precisas para nenhum canto ficar às escuras.
+- **Melhorar é a mesma casa crescida.** Numa melhoria a vila pede ao gerador a mesma receita com a
+  forma e a paleta do tipo novo: a casa fica no mesmo lote, virada para o mesmo lado, com a porta
+  e as janelas onde estavam, e ganha a segunda cama e as paredes de pedra (nível 3), depois o
+  andar de cima, o tijolo e quatro camas (nível 5). Só quando não cabe é que o lote cresce 2 ou 4
+  para cada lado. Uma casa vanilla que a vila construiu antes é desenhada de novo para o seu lote.
+- **Onde não cabe, a mais pequena.** Se o tamanho que a semente dá não tiver lugar, a vila tenta a
+  casa mais pequena do tipo antes de dizer "sem espaço".
+- **Ver sem esperar.** `/citymustgrow debug structure place <seed> <largura> <fundo> <andares>
+  <camas> <paleta>` ergue uma casa ao lado de quem pede (por exemplo
+  `debug structure place 7 9 9 2 4 spruce_brick`).
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---------|--------------|--------|
+| "O tamanho vem do lote: o gerador faz a casa que cabe, em vez de procurar um lote para a peça" | A semente tira um tamanho, a vila procura lote para ele e, se não houver, tenta o mais pequeno | O `LotPlanner` procura lugar para um tamanho dado; inverter (achar o maior retângulo livre e encher) era reescrevê-lo. O efeito prático (a casa não fica por construir por ser grande demais) está lá |
+| "Acrescentar um andar ou uma ala à mesma receita" | Andar sim; ala não: quando precisa de mais chão, a casa é redesenhada 2 ou 4 mais larga com a mesma semente | Uma ala é uma segunda caixa com telhado próprio (o passo "várias salas" do gerador), fora do alcance deste passo |
+| "A paleta vem do bioma e do aspeto da vila (`Look`)" | Do bioma e do nível; o `Look` veste-a depois, como aos templates | É a mesma ordem dos templates, por isso a cor e o estilo da vila funcionam sem código novo |
+| Paleta "enriquece com o nível" | Só o que é construído ou melhorado depois de subir | Uma casa de pé não muda sozinha: é a melhoria que lhe dá a pedra e o tijolo. Repintar a vila inteira ao subir de nível era uma obra por casa sem nenhuma necessidade a pedi-la |
+| Gerador para os edifícios de cada nível | Só as casas | Quinta, armazém, mercado, poço e torres precisam cada um do seu gerador; ficam em templates vanilla |
+
+Por resolver:
+
+- **Nada disto foi visto em jogo**, e aqui pesa mais do que nos outros passos: o aspeto das casas
+  só foi lido em texto (os golden tests). Proporções, janelas e o telhado plano do deserto podem
+  precisar de afinação depois de vistas.
+- As casas do deserto custam mais do que as de madeira (tudo é pedra, chão e telhado incluídos):
+  uma casa nova vai de 95 a 280 de pedregulho, contra 50 a 115 de materiais nas planícies, e uma
+  de dois andares pode chegar a 620 (390 em tijolo nas planícies).
+- Um segundo andar precisa de 7 de lado ao longo da escada (8 com paredes de 4): uma casa de 5 ou
+  6 tem de crescer para o ter e, encostada às vizinhas, fica como está.
+- O interior é uma sala só por piso, sem mobília além das camas e das tochas.
+- O livro e o mercado continuam a mostrar, para uma melhoria, o custo de uma casa nova desse tipo
+  e não a diferença.
+- A paleta está em Java (`Palettes`); um data pack escolhe o tipo, a forma e os tamanhos, não os
+  blocos.
