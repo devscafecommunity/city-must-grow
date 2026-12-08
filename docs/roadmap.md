@@ -96,6 +96,11 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       edifício) são refúgios; quem está em perigo (ou sob alarme) vai para o refúgio seguro mais
       próximo (sem hostil a menos do raio de perigo), senão foge; os guardas da reserva e os restantes
       sob alarme espalham-se pelos refúgios com mais villagers. Sem casas fica tudo no centro
+      *Sexto playtest:* o centro deixou de ser refúgio. As casas são os lotes de abrigo e as camas
+      debaixo de teto; a vila recolhe-se nas casas mais perto do coração dela (`Refuges.keep`) e quem
+      está em casa com hostis à volta fica lá dentro. O vigia anda a ronda sem parar, a rota das
+      rondas é uma sugestão (`Rounds`) e os guardas já não ficam parados diante de um alvo longe do
+      sino, por cima de uma caverna ou num ponto sem caminho (ver `refinements-batch.md`, RS.1–RS.4)
 - [x] Creepers: fuga dos civis sem os guardas os atacarem corpo a corpo
 - [x] Afinação da Utility AI por data pack (raios, esquadrão, alarme, custo e persona do guarda)
 - [x] Guardas comuns são **atores** (`citymustgrow:actor`, persona `citymustgrow:guard`) contratados

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_villager_at_home_stays_in_while_hostiles_are_round_its_house",
+  "environment": "citymustgrow:defense",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 300
+}

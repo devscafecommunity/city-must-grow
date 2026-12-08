@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:under_alarm_villagers_hide_in_the_houses_at_the_heart_of_the_village",
+  "environment": "citymustgrow:defense",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 500
+}

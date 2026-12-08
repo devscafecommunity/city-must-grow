@@ -26,25 +26,27 @@ import net.minecraft.world.entity.npc.villager.Villager;
 /**
  * What one village's defense sees this step: its villagers, its guards (hired actors and iron golems), the hostiles
  * around it, whether a raid is on or its bell is ringing, and its watchtowers (its
- * {@link #watchtowers()} lots, which see far and need no relay) and the posts on its archer
- * towers ({@link #posts()}, RP.1).
+ * {@link #watchtowers()} lots, which see far and need no relay), the posts on its archer
+ * towers ({@link #posts()}, RP.1), its houses ({@link #shelters()}) and the villagers inside one
+ * of them right now ({@link #indoors()}).
  */
 record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                     List<Mob> hostiles, boolean raid, boolean bellRinging, List<Position> watchtowers,
                     List<Position> shelters, boolean night, Position rally, List<Position> perimeter,
-                    List<Position> inner, Optional<PathfinderMob> spotter, List<Position> posts) {
+                    List<Position> inner, Optional<PathfinderMob> spotter, List<Position> posts,
+                    Map<UUID, Position> indoors) {
 
     /** A village with no watchtower lots nor shelters, by day. */
     VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                 List<Mob> hostiles, boolean raid, boolean bellRinging) {
         this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of(), List.of(), false,
-                SettlementScanner.position(center), List.of(), List.of(), Optional.empty(), List.of());
+                SettlementScanner.position(center), List.of(), List.of(), Optional.empty(), List.of(), Map.of());
     }
 
     /** The same watch with other guards (lent to or borrowed from neighbours). */
     VillageWatch withGuards(List<PathfinderMob> otherGuards) {
         return new VillageWatch(village, center, civilians, otherGuards, hostiles, raid, bellRinging, watchtowers,
-                shelters, night, rally, perimeter, inner, spotter, posts);
+                shelters, night, rally, perimeter, inner, spotter, posts, indoors);
     }
 
     static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
@@ -59,7 +61,7 @@ record VillageWatch(Village village, BlockPos center, List<Villager> civilians, 
         var lookouts = new ArrayList<>(watchtowers);
         spotter.ifPresent(lookout -> lookouts.add(SettlementScanner.position(lookout.blockPosition())));
         return new Situation(rally, actors(civilians), actors(guards), actors(hostiles),
-                meleeUnsafe, lookouts, shelters, raid, night, now, perimeter, inner, posts, archers());
+                meleeUnsafe, lookouts, shelters, raid, night, now, perimeter, inner, posts, archers(), indoors);
     }
 
     /** The guards that are archers (hired actors of the archer persona), whoever lent them. */

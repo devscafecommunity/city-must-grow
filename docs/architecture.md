@@ -296,6 +296,21 @@ O planeador:
 - Defesa (RP.1): a reunião é a praça à porta da câmara (2 blocos fora da porta virada para os
   outros lotes; `DefenseScan.rally`). A câmara é abrigo, à noite e no alarme. Em dias calmos, cada
   arqueiro fica no posto livre mais perto (`GuardOrder.Post`, o topo de uma torre de arqueiro).
+- Abrigo (sexto playtest, RS.1–RS.2): os villagers escondem-se nas casas, nunca na praça. Casas
+  são os lotes de abrigo e as camas debaixo de teto (`DefenseScan.houses`). `Refuges.keep` escolhe
+  as mais perto do coração da vila (uma por 4 villagers, 2 no mínimo) e cada um vai para a casa
+  segura mais perto dele dentro dessas. Quem já está dentro de uma casa (`Situation.indoors`) fica
+  lá enquanto houver hostis à volta dela; só sai, para o reduto, com o alarme e o
+  caminho livre. Os guardas cobrem o caminho do villager até à casa dele, não até à praça. O ponto
+  de reunião (`DefenseScan.rally`) é dos guardas; só uma vila sem casas se junta lá.
+- Rondas (RS.3–RS.4): a rota é uma sugestão (`core.defense.Rounds`, com estado por vila). Quem
+  anda a ronda (guardas e vigia) vai para o ponto seguinte; um ponto de que não se aproxima um
+  bloco em 5 s (`Progress`) sai das rondas de todos por 2 minutos, e ao terceiro seguido o guarda
+  passeia 10 s e volta a entrar onde estiver. `GuardRoutes.walkable` já deixa de fora os pontos em
+  cima de árvores, telhados e muros, e os que caem dentro de lotes. O vigia anda a ronda sem parar
+  e pára uns segundos em cada ponto a olhar (e a procurar escuro). `Pursuit` larga por meio minuto
+  a ameaça a que nenhum guarda chega. `ThreatFilter.buried` ignora hostis em cavernas. Um ator sob
+  ordens não está preso à sua "casa" vanilla (`Actor.isWithinHome`), que só limita os passeios.
 - Debug `/citymustgrow debug fastgrowth on|off|status` (`LevelFastGrowth`, não fica guardado):
   a cada segundo de jogo, cada vila perto de um jogador recebe no stock o que
   precisa — `FastGrowth.WORKS_KIT` (toros, tábuas, pedra, tijolos, tochas, carvão, pão), o stock de

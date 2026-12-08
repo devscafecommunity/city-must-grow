@@ -8,7 +8,7 @@ public sealed interface CivilianOrder {
 
     UUID civilian();
 
-    /** Go to a refuge: the rally point, where the guards are, or a shelter (a built house). */
+    /** Go to a refuge and stay there: a house of the village (the one the villager is in, to stay in), or its rally point when it has none. */
     record Shelter(UUID civilian, Position rally) implements CivilianOrder {
     }
 

@@ -42,8 +42,8 @@ final class GuardCommands {
             case GuardOrder.Muster muster -> muster(golem, muster.point());
             case GuardOrder.Escort escort -> walkTo(golem, escort.at(), WALK);
             case GuardOrder.HoldRally hold -> holdRally(golem, hold.rally());
-            case GuardOrder.Round round -> walkTo(golem, round.waypoint(), WALK);
-            case GuardOrder.Rest rest -> walkTo(golem, rest.at(), WALK);
+            case GuardOrder.Round round -> stroll(golem, round.waypoint());
+            case GuardOrder.Rest rest -> stroll(golem, rest.at());
             case GuardOrder.Post post -> holdPost(golem, post.at());
             case GuardOrder.Patrol patrol -> {
                 // Vanilla life: strolling around the village, defending what it sees.
@@ -81,6 +81,18 @@ final class GuardCommands {
             golem.getNavigation().moveTo(post.x() + 0.5, post.y(), post.z() + 0.5, WALK);
         } else {
             golem.getNavigation().stop();
+        }
+    }
+
+    /**
+     * A calm walk (a round, going to rest): never while the guard is fighting something the village
+     * does not count as a threat. Its own goals would walk it to its target and this order back to
+     * its round, twice a second, and it would stand where the two pull apart (sixth playtest).
+     */
+    private static void stroll(PathfinderMob golem, Position target) {
+        var fighting = golem.getTarget();
+        if (fighting == null || !fighting.isAlive()) {
+            walkTo(golem, target, WALK);
         }
     }
 

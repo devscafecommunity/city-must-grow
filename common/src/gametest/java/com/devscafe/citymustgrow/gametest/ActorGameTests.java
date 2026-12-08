@@ -77,6 +77,33 @@ final class ActorGameTests {
         });
     }
 
+    /**
+     * Sixth playtest: a guard under orders fights beyond its home. The home is the ground it strolls
+     * on off duty; vanilla melee drops, every tick, a target that stands outside it, so a guard sent
+     * after a husk far from its village's bell stood in front of it. Here the home is four blocks
+     * wide and the husk ten away: the order (a target, as the defense gives it) is carried out.
+     */
+    static void aGuardUnderOrdersFightsBeyondItsHome(GameTestHelper helper) {
+        buildFloor(helper);
+        var guard = spawn(helper, "citymustgrow:guard", CENTER);
+        guard.setHomeTo(helper.absolutePos(CENTER), 4);
+        var husk = helper.spawn(EntityType.HUSK, CENTER.offset(10, 0, 0));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        helper.onEachTick(() -> {
+            if (husk.isAlive() && helper.getTick() % 10 == 0) {
+                guard.followOrdersUntil(helper.getLevel().getGameTime() + 20);
+                guard.setTarget(husk);
+            }
+        });
+
+        helper.succeedWhen(() -> {
+            helper.assertFalse(husk.isAlive(), "the guard should have gone out of its home and killed the husk");
+            helper.assertTrue(husk.getLastHurtByMob() instanceof Actor, "the guard should be the one that killed it");
+            cleanUp(helper, List.of(guard));
+        });
+    }
+
     /** Non-combatant personas keep out of fights: a settler leaves a husk next to it alone. */
     static void aSettlerNeverPicksAFight(GameTestHelper helper) {
         buildFloor(helper);

@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.core.defense.GuardOrder;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.defense.GuardTactics;
 import com.devscafe.citymustgrow.core.defense.Reinforcements;
+import com.devscafe.citymustgrow.core.defense.Rounds;
 import com.devscafe.citymustgrow.core.defense.Routes;
 import com.devscafe.citymustgrow.core.defense.Squad;
 import com.devscafe.citymustgrow.core.defense.Threat;
@@ -76,9 +77,18 @@ public final class LevelDefense {
     public static final long GARRISON_DELAY_TICKS = 600;
     public static final ResourceId SPOTTER = ResourceId.parse("citymustgrow:spotter");
     private static final double SPOTTER_FLEE_RANGE = 10;
-    /** The spotter moves on to the next lookout every half minute. */
-    private static final long SPOTTER_WATCH_TICKS = 600;
+    /** The spotter stops this long (three seconds) at every point of its round to look round. */
+    private static final long SPOTTER_LOOK_TICKS = 60;
+    /** At the highest points of its round it looks longer (eight seconds): from there it sees far. */
+    private static final long SPOTTER_LOOKOUT_TICKS = 160;
     private static final int SPOTTER_LOOKOUTS = 4;
+    /** A brisk walk, faster than the guards on their rounds: it stops at every point and still gets round. */
+    private static final double SPOTTER_WALK = 0.85;
+    /** A guard's home reaches this far beyond its village's round, and never farther than this. */
+    private static final int HOME_MARGIN = 12;
+    private static final int MAX_HOME_RADIUS = 96;
+    /** At most this many "no way" notes a village for as long as the server runs. */
+    private static final int MAX_NOTES = 64;
     private static final int SPOTTER_RING = 24;
     private static final int SPOTTER_RING_POINTS = 8;
     private static final int SPOTTER_ARRIVED = 2;
@@ -100,9 +110,21 @@ public final class LevelDefense {
     private record RaidLog(Raid raid, int lostBefore) {
     }
 
-    /** The last decision for one village, for debug commands and tests. */
+    /** The point of its round a spotter is making for; looking round from the one before it while {@code now < until}. */
+    private record SpotterStop(Position target, long since, long until) {
+    }
+
+    /**
+     * The last decision for one village, for debug commands and tests.
+     *
+     * @param shelters   the houses its villagers can hide in
+     * @param indoors    the villagers inside one of them right now
+     * @param noWay      points of its rounds left out for now: no guard found a way to them
+     * @param outOfReach known threats no guard is sent after for now: one found no way to it
+     */
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
-                         List<CivilianOrder> civilians, List<UUID> borrowed, int shelters) {
+                         List<CivilianOrder> civilians, List<UUID> borrowed, int shelters, int indoors,
+                         List<Position> noWay, Set<UUID> outOfReach) {
     }
 
     private final ServerLevel level;
@@ -118,8 +140,10 @@ public final class LevelDefense {
     private final Map<VillageId, Long> firstSeen = new HashMap<>();
     /** Since when each garrisoned village has been without its spotter. */
     private final Map<VillageId, Long> spotterMissed = new HashMap<>();
-    /** The watch period in which each village's spotter last looked for dark spots: once per stop. */
-    private final Map<VillageId, Long> lookedForDark = new HashMap<>();
+    /** Where each village's spotter is going, and while it stands looking round, until when. */
+    private final Map<VillageId, SpotterStop> spotterStops = new HashMap<>();
+    /** What each village's guards could not get to, already said in the log (points of rounds, threats). */
+    private final Map<VillageId, Set<Object>> noWay = new HashMap<>();
     private final LevelLighting lighting;
     private final ClericWard ward;
     /** Since when each garrisoned village has been without its cleric. */
@@ -312,53 +336,144 @@ public final class LevelDefense {
         var guards = watch.guardsById();
         var civilians = watch.civiliansById();
         guardOrders.forEach(order -> GuardCommands.carryOut(order, guards.get(order.guard()), level));
-        orders.civilians().forEach(order -> CivilianCommands.carryOut(order, civilians.get(order.civilian())));
+        orders.civilians().forEach(order -> CivilianCommands.carryOut(order, civilians.get(order.civilian()),
+                order instanceof CivilianOrder.Shelter shelter
+                        && shelter.rally().equals(watch.indoors().get(order.civilian()))));
         orders.civilians().forEach(order -> busy.add(order.civilian()));
         reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
-                guardOrders, orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size()));
+                guardOrders, orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size(),
+                watch.indoors().size(), defense.blockedWaypoints(), defense.outOfReach()));
         followRaid(watch, raid, now);
         warn(watch, defense.alarmed(now) || raid.isPresent(), now);
         thankDefenders(watch);
         repairGolems(watch, now);
         adoptOrphans(watch);
-        lookOut(watch, now);
+        lookOut(watch, defense, now);
+        keepHome(watch);
+        noteNoWay(watch, defense);
         if (ward.step(watch, content.get().defense().healing(),
-                defense.alarmed(now) || watch.raid() || watch.bellRinging(), now)) {
+                defense.alarmed(now) || watch.raid() || watch.bellRinging(), now, gathering(watch, orders.civilians()))) {
             villages.save(watch.village());
         }
         recruit(watch, now);
     }
 
     /**
-     * The spotter keeps a lookout: calm, it walks from one high point of the perimeter to the next
-     * (it stands where it sees far, and the village hears what it sees, like from a watchtower),
-     * and between two lookouts it walks the perimeter, marking the dark spots it finds with a post
-     * for the builder to light ({@link LevelLighting}). With a hostile close to it, it is no fighter
-     * and runs to the rally point.
+     * The spotter keeps a lookout, and it keeps moving (sixth playtest: it stood half the time and
+     * crossed to one point a minute). Calm, it walks the perimeter round without end, the same
+     * rounds the guards walk ({@link VillageDefense#round}: a point nobody has a way to is left
+     * out), and at every point it stops a few seconds to look round: there it marks the dark spot
+     * it finds with a post for the builder to light ({@link LevelLighting}), and the village hears
+     * what it sees from there, like from a watchtower. At the highest points of the round it
+     * looks longer. With a hostile close to it, it is no fighter and runs to the rally point,
+     * where the guards gather.
      */
-    private void lookOut(VillageWatch watch, long now) {
+    private void lookOut(VillageWatch watch, VillageDefense defense, long now) {
         watch.spotter().ifPresent(spotter -> {
-            if (spotter instanceof com.devscafe.citymustgrow.common.actor.Actor actor) {
-                actor.followOrdersUntil(now + 2L * STEP_TICKS);
-            }
+            var village = watch.village().id();
             boolean threatened = watch.hostiles().stream().anyMatch(hostile -> hostile.distanceTo(spotter) < SPOTTER_FLEE_RANGE);
+            var here = SettlementScanner.position(spotter.blockPosition());
+            if (threatened) {
+                underOrders(spotter, now);
+                spotterStops.remove(village);
+                if (spotter.blockPosition().distSqr(DefenseScan.blockPos(watch.rally())) > SPOTTER_ARRIVED * SPOTTER_ARRIVED) {
+                    spotter.getNavigation().moveTo(watch.rally().x() + 0.5, watch.rally().y(), watch.rally().z() + 0.5, 0.9);
+                }
+                return;
+            }
+            var stop = spotterStops.get(village);
+            if (stop != null && now >= stop.since() && now < stop.until()) {
+                // Looking round from where it stopped: out of the village, where threats come from.
+                underOrders(spotter, now);
+                spotter.getLookControl().setLookAt(2.0 * spotter.getX() - watch.center().getX(), spotter.getEyeY(),
+                        2.0 * spotter.getZ() - watch.center().getZ());
+                return;
+            }
             var route = watch.perimeter().isEmpty()
                     ? Routes.ring(watch.rally(), SPOTTER_RING, SPOTTER_RING_POINTS)
                     : watch.perimeter();
-            var lookouts = route.stream()
-                    .sorted(Comparator.comparingInt((Position point) -> -point.y()).thenComparing(Comparator.naturalOrder()))
-                    .limit(SPOTTER_LOOKOUTS)
-                    .toList();
-            long period = now / SPOTTER_WATCH_TICKS;
-            int leg = (int) (period / 2);
-            var target = threatened ? watch.rally()
-                    : period % 2 == 0 ? lookouts.get(leg % lookouts.size()) : route.get(leg % route.size());
-            if (spotter.blockPosition().distSqr(DefenseScan.blockPos(target)) > SPOTTER_ARRIVED * SPOTTER_ARRIVED) {
-                spotter.getNavigation().moveTo(target.x() + 0.5, target.y(), target.z() + 0.5, threatened ? 0.9 : 0.6);
-            } else if (!threatened && !Long.valueOf(period).equals(lookedForDark.put(watch.village().id(), period))) {
+            var next = defense.round(spotter.getUUID(), here, route, 1, now);
+            if (next.isEmpty()) {
+                // No way along its round right now: it strolls about a while, as the guards do.
+                spotterStops.remove(village);
+                return;
+            }
+            underOrders(spotter, now);
+            var target = next.get();
+            if (stop != null && !stop.target().equals(target)
+                    && stop.target().horizontalDistanceSquared(here) <= (long) (Rounds.ARRIVED + 1) * (Rounds.ARRIVED + 1)) {
+                // It has just reached a point of its round: it stops there and looks round before walking on.
+                var lookouts = route.stream()
+                        .sorted(Comparator.comparingInt((Position point) -> -point.y()).thenComparing(Comparator.naturalOrder()))
+                        .limit(SPOTTER_LOOKOUTS)
+                        .toList();
+                spotterStops.put(village, new SpotterStop(target, now,
+                        now + (lookouts.contains(stop.target()) ? SPOTTER_LOOKOUT_TICKS : SPOTTER_LOOK_TICKS)));
+                spotter.getNavigation().stop();
                 lookForDark(watch.village(), spotter.blockPosition(), now);
+                return;
+            }
+            spotterStops.put(village, new SpotterStop(target, now, now));
+            spotter.getNavigation().moveTo(target.x() + 0.5, target.y(), target.z() + 0.5, SPOTTER_WALK);
+        });
+    }
+
+    /** Where most of the village's villagers hide right now (ties: nearest the rally point); the rally point if nobody does. */
+    private static Position gathering(VillageWatch watch, List<CivilianOrder> civilians) {
+        var hiding = new HashMap<Position, Integer>();
+        civilians.forEach(order -> {
+            if (order instanceof CivilianOrder.Shelter shelter) {
+                hiding.merge(shelter.rally(), 1, Integer::sum);
             }
         });
+        return hiding.entrySet().stream()
+                .max(Comparator.comparingInt((Map.Entry<Position, Integer> refuge) -> refuge.getValue())
+                        .thenComparingLong(refuge -> -refuge.getKey().distanceSquared(watch.rally()))
+                        .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
+                .map(Map.Entry::getKey)
+                .orElse(watch.rally());
+    }
+
+    private static void underOrders(PathfinderMob mob, long now) {
+        if (mob instanceof com.devscafe.citymustgrow.common.actor.Actor actor) {
+            actor.followOrdersUntil(now + 2L * STEP_TICKS);
+        }
+    }
+
+    /**
+     * A guard's home is its village, as far as its rounds go: off duty it strolls inside it. (Under
+     * orders the home does not hold it: {@link com.devscafe.citymustgrow.common.actor.Actor#isWithinHome}.)
+     */
+    private static void keepHome(VillageWatch watch) {
+        long farthest = watch.perimeter().stream()
+                .mapToLong(point -> point.horizontalDistanceSquared(watch.village().site().center()))
+                .max().orElse(0);
+        int radius = Math.clamp((int) Math.ceil(Math.sqrt(farthest)) + HOME_MARGIN, ACTOR_HOME_RADIUS, MAX_HOME_RADIUS);
+        watch.guards().forEach(guard -> {
+            if (guard instanceof com.devscafe.citymustgrow.common.actor.Actor actor && actor.getHomeRadius() != radius) {
+                actor.setHomeTo(watch.center(), radius);
+            }
+        });
+    }
+
+    /**
+     * Says once, in the log, what the guards could not get to: every point of a round left out
+     * for the first time, and every threat given up. What a playtest needs to tell a guard that is
+     * stuck from one that has nowhere to go.
+     */
+    private void noteNoWay(VillageWatch watch, VillageDefense defense) {
+        var village = watch.village();
+        var known = noWay.computeIfAbsent(village.id(), fresh -> new HashSet<>());
+        if (known.size() >= MAX_NOTES) {
+            return;
+        }
+        defense.blockedWaypoints().stream().filter(known::add).forEach(point -> CityMustGrow.LOG.info(
+                "{}: no way to the round's point at {} {} {}; the rounds leave it out for now", village.name(),
+                point.x(), point.y(), point.z()));
+        defense.outOfReach().stream().filter(known::add).forEach(threat -> CityMustGrow.LOG.info(
+                "{}: its guards found no way to {}; they leave it alone for now", village.name(),
+                Optional.ofNullable(level.getEntity(threat)).map(entity -> entity.getName().getString() + " at "
+                        + entity.blockPosition().toShortString()).orElse("a threat that is gone")));
     }
 
     /**
