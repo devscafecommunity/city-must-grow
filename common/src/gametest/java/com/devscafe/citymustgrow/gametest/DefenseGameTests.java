@@ -287,14 +287,20 @@ final class DefenseGameTests {
                 "citymustgrow debug alarm") == 1, "debug alarm should sound the village's alarm"));
         var wentToTheKeep = new AtomicBoolean();
         var toldToStayIn = new java.util.concurrent.atomic.AtomicInteger();
+        var strayed = new java.util.ArrayList<String>();
         helper.onEachTick(() -> {
             if (isNear(helper, villager, keep.offset(2, 1, 2), GATHERED)) {
                 wentToTheKeep.set(true);
             }
-            defense(helper).report(village.id())
+            boolean told = defense(helper).report(village.id())
                     .filter(report -> report.alarm() && report.indoors() == 1
                             && report.civilians().contains(new CivilianOrder.Shelter(villager.getUUID(), homeSpot)))
-                    .ifPresent(report -> toldToStayIn.incrementAndGet());
+                    .isPresent();
+            if (told) {
+                toldToStayIn.incrementAndGet();
+            } else if (toldToStayIn.get() > 0 && strayed.size() < 3) {
+                strayed.add(helper.relativePos(villager.blockPosition()).toShortString());
+            }
         });
 
         helper.runAfterDelay(160, () -> {
@@ -302,7 +308,8 @@ final class DefenseGameTests {
             villages(helper).remove(village.id());
             helper.assertTrue(report.alarm(), "the alarm should be on");
             helper.assertTrue(toldToStayIn.get() >= 120, "the villager, indoors, should be told to stay in its house all"
-                    + " along; it was for " + toldToStayIn.get() + " ticks of 160: " + report.civilians());
+                    + " along; it was for " + toldToStayIn.get() + " ticks of 160, and first not at " + strayed + ": "
+                    + report.civilians());
             helper.assertFalse(wentToTheKeep.get(), "the villager should not have run out past the husk to the keep");
             helper.assertTrue(isNear(helper, villager, home.offset(3, 1, 3), 6), "the villager should still be at home");
             clearAbove(helper, 4);

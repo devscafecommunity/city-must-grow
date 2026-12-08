@@ -80,8 +80,11 @@ Para o próximo playtest: o log diz, uma vez por ponto, `no way to the round's p
 `its guards found no way to <mob>`, e `/citymustgrow debug threats` mostra `indoors`, os pontos de
 ronda sem caminho e as ameaças fora de alcance.
 
-Quem fica em casa é mantido a 2 blocos do meio dela (`CivilianCommands`): entregue a si próprio, um
-villager sai por uma porta a 3 blocos e, cá fora, já tem de correr para outra casa.
+Quem fica em casa é mantido a 2 blocos do meio dela (`CivilianCommands.stayIn`): entregue a si
+próprio, um villager sai por uma porta a 3 blocos e, cá fora, já tem de correr para outra casa. Se
+se afastou, volta ao meio; se está lá e a cabeça dele acabou de escolher um passeio que o leva para
+longe do meio, o passeio é cancelado. Sem isto último o teste falhava uma vez em cada cinco: entre
+duas ordens (meio segundo) o villager chegava à porta e saía.
 
 Por fazer: o pânico vanilla ainda pode fazer um villager sair de casa ao ver um zombie (a ordem
 puxa-o de volta para o meio da casa de meio em meio segundo, mas não lhe tira o pânico); as casas

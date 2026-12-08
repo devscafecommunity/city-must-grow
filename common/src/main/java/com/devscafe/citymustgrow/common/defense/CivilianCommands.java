@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.defense;
 
 import com.devscafe.citymustgrow.common.work.VillagerBody;
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.CivilianOrder;
 import com.devscafe.citymustgrow.core.village.Position;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -38,9 +39,26 @@ final class CivilianCommands {
      */
     static void carryOut(CivilianOrder order, Villager villager, boolean stayingIn) {
         switch (order) {
-            case CivilianOrder.Shelter shelter -> shelter(villager, shelter.rally(), stayingIn ? STAYING_IN : SHELTERED);
+            case CivilianOrder.Shelter shelter when stayingIn -> stayIn(villager, shelter.rally());
+            case CivilianOrder.Shelter shelter -> shelter(villager, shelter.rally(), SHELTERED);
             case CivilianOrder.FleeFrom flee -> flee(villager, flee.danger());
         }
+    }
+
+    /**
+     * Back to the middle of the house if it strayed; there, a stroll its own mind has just set off
+     * on that leads away from the middle is called off, before it takes the villager out of the door.
+     */
+    private static void stayIn(Villager villager, Position spot) {
+        if (!new VillagerBody(villager).isNear(spot, STAYING_IN)) {
+            shelter(villager, spot, STAYING_IN);
+            return;
+        }
+        var brain = villager.getBrain();
+        brain.getMemory(MemoryModuleType.WALK_TARGET)
+                .map(target -> SettlementScanner.position(target.getTarget().currentBlockPosition()))
+                .filter(target -> target.distanceSquared(spot) > STAYING_IN * STAYING_IN)
+                .ifPresent(away -> brain.eraseMemory(MemoryModuleType.WALK_TARGET));
     }
 
     private static void shelter(Villager villager, Position rally, double near) {
