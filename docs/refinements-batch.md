@@ -53,6 +53,17 @@ Estado:
 
 Ordem: RP.2 → RP.7 → RP.5 + RP.9 (com o RP.2 lá dentro, como critério do cartógrafo) → RP.4 → RP.8 + RP.6 → RP.3 → RP.1. Tudo antes do lote 4, em vários PRs.
 
+## Terceiro playtest (2026-12-08): a vila parou e não fez muros
+
+Vila "Ribeira Alegre", junto a um rio, com fastgrowth, deixada a correr vários minutos.
+
+| Item | Queixa | Causa (medida no save e no log) | Correção |
+|------|--------|-------|----------|
+| RT.1 | Os muros não são feitos | O construtor era trazido para o centro sempre que se afastava mais de 64 blocos (`LevelBuilders`). O vigia tinha marcado 3 postes de luz a 72–80 blocos. O construtor nunca lá chegava, os postes ficavam por acender para sempre e, como as candeias vêm antes da muralha, nenhuma coluna foi erguida (anel de 660 colunas, material em stock) | A trela passa a cobrir o terreno todo e a muralha (`BuilderLeash`, 192 blocos) e um construtor a meio de uma tarefa nunca é tirado dela. Um poste sem lugar por cima é esquecido em vez de prender o construtor |
+| RT.2 | Os limites da vila continuam a ser um círculo à volta do centro | O `LotPlanner` só procurava lotes a 48 blocos do sino, e o cliente desenhava esse círculo. Com rio e lago à volta, o Armazém e o Mercado não cabiam. A vila dizia "falta material" (verdade só na primeira tentativa) e depois calava-se, a procurar o círculo inteiro de 3 em 3 segundos (16 ms, o dobro do orçamento) | O terreno segue a forma da vila (`Land`: 48 blocos do centro mais 32 à volta do que a vila tem, até 128). As casas contam no terreno todo. O cliente desenha a borda verdadeira. A vila diz que não tem lugar e só volta a procurar quando os lotes mudam ou passado um minuto |
+
+Por fazer: as notícias da vila ainda só chegam a quem está a 48 blocos do centro; os trabalhadores vanilla continuam a ser procurados a 48 blocos; a muralha deixa de ser desenhada acima de 1600 colunas.
+
 ## Regras de trabalho
 
 - Cada lote termina com build completo (`./gradlew build`, ambos os loaders) e PR com o que ficou por fazer.

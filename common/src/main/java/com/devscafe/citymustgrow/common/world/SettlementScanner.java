@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.world;
 
 import com.devscafe.citymustgrow.common.defense.ThreatFilter;
 import com.devscafe.citymustgrow.core.app.Settlement;
+import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.Collection;
 import java.util.List;
@@ -23,6 +24,8 @@ public final class SettlementScanner {
     public static final int SCAN_RADIUS = 64;
     /** How far from a bell its homes are counted. */
     public static final int HOME_RADIUS = 48;
+    /** Points of interest are found by their distance in space: a bed up a hill at the land's edge still counts. */
+    private static final int VERTICAL_SLACK = 32;
 
     private SettlementScanner() {
     }
@@ -45,6 +48,20 @@ public final class SettlementScanner {
      */
     public static int homesAround(ServerLevel level, BlockPos center) {
         return (int) level.getPoiManager().findAll(type -> type.is(PoiTypes.HOME), pos -> true, center, HOME_RADIUS,
+                        PoiManager.Occupancy.ANY)
+                .filter(bed -> usable(level, bed))
+                .count();
+    }
+
+    /**
+     * Usable beds on the village's {@code land}, as {@link #homesAround}: a village counts the homes
+     * of all its land, not only those round its bell (third playtest: a house built past the old
+     * circle would have been no home, and the village would have kept building them).
+     */
+    public static int homesOn(ServerLevel level, Land land) {
+        var center = new BlockPos(land.center().x(), land.center().y(), land.center().z());
+        return (int) level.getPoiManager().findAll(type -> type.is(PoiTypes.HOME),
+                        bed -> land.contains(bed.getX(), bed.getZ()), center, land.radius() + VERTICAL_SLACK,
                         PoiManager.Occupancy.ANY)
                 .filter(bed -> usable(level, bed))
                 .count();

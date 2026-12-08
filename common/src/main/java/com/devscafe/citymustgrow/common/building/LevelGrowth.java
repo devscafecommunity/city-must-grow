@@ -5,7 +5,9 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.info.VillageNews;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
+import com.devscafe.citymustgrow.common.planning.RememberedTerrain;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.common.world.VillageLands;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.GrowthCouncil;
@@ -17,6 +19,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Payment;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -50,6 +53,16 @@ public final class LevelGrowth {
     private static final long PLOT_RETRY_TICKS = 1_200;
     /** What one decision may take (R2.15: measured at 2 to 8 ms on a busy village); above it, a warning. */
     public static final long BUDGET_NANOS = 8_000_000L;
+    /**
+     * A building that found no room is not looked for again this long, unless the village's lots
+     * change first (third playtest: a village with no room searched its whole land every three
+     * seconds, twice its budget each time).
+     */
+    static final long NO_ROOM_RETRY_TICKS = 1_200;
+
+    /** No room was found for a building while the village had these lots; looked for again at {@code retryAt}. */
+    private record NoRoom(List<Lot> lots, long retryAt) {
+    }
 
     private final ServerLevel level;
     private final VillageRepository villages;
@@ -57,6 +70,11 @@ public final class LevelGrowth {
     private final Supplier<WorldContent> content;
     private final LotPlanner planner;
     private final LevelTerrain terrain;
+    private final VillageLands lands;
+    /** The land each village looks for room on: round, of the planner's settings, unless {@link #onItsLand()}. */
+    private java.util.function.Function<Village, Land> room;
+    /** The templates each village found no room for, and when it looks again. */
+    private final Map<VillageId, Map<ResourceId, NoRoom>> noRoom = new HashMap<>();
     private final GrowthCouncil council = new GrowthCouncil();
     private final Map<VillageId, List<VillageGrowth.Attempt>> lastDecision = new HashMap<>();
     /** The building each village is saving for (R2.12: it sticks to it unless something far more urgent comes up). */
@@ -84,7 +102,25 @@ public final class LevelGrowth {
         this.content = content;
         this.planner = planner;
         this.terrain = new LevelTerrain(level);
+        this.lands = new VillageLands(level, villages);
+        this.room = village -> planner.heart(village.site().center());
         this.footpaths = new LevelFootpaths(level);
+    }
+
+    /** Each village's land: it follows the village's shape, not a circle round its bell. */
+    public VillageLands lands() {
+        return lands;
+    }
+
+    /**
+     * Villages build anywhere on their land ({@link #lands}), so a village grows past the circle
+     * round its bell, the way it is already going (third playtest: a village by a river filled its
+     * circle and stopped, with open land beyond). Without this they keep to the round land of the
+     * planner's settings.
+     */
+    public LevelGrowth onItsLand() {
+        this.room = lands::of;
+        return this;
     }
 
     /**
@@ -235,9 +271,9 @@ public final class LevelGrowth {
         return plot;
     }
 
-    /** Recounts the village's beds from the home POIs around its center. */
+    /** Recounts the village's beds from the home POIs on its land. */
     public void countHomes(Village village) {
-        int homes = SettlementScanner.homesAround(level, toBlockPos(village));
+        int homes = SettlementScanner.homesOn(level, lands.of(village));
         if (homes != village.homes()) {
             village.updateHomes(homes);
             villages.save(village);
@@ -310,7 +346,9 @@ public final class LevelGrowth {
 
     private List<VillageGrowth.Attempt> decideNow(Village village) {
         var loaded = content.get();
-        var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups());
+        var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups(), room);
+        // One decision looks for room for several buildings over the same ground: each column is read once.
+        var ground = new RememberedTerrain(terrain);
         VillageGrowth.Starter starter = (target, type, template) -> {
             if (!calm.test(target) || (target.construction().isEmpty() && worksUnderway.getAsInt() >= mostWorks.getAsInt())) {
                 return Outcome.NOT_NOW;
@@ -323,9 +361,17 @@ public final class LevelGrowth {
                     return Outcome.NO_CARTOGRAPHER;
                 }
             }
-            return blueprints.find(blueprints.styles().dress(template, target))
-                    .map(found -> service.start(target, type.id(), found.blueprint(), terrain, type.placement()))
+            if (stillNoRoom(target, template)) {
+                return Outcome.NO_ROOM;
+            }
+            var outcome = blueprints.find(blueprints.styles().dress(template, target))
+                    .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
                     .orElse(Outcome.NO_TEMPLATE);
+            if (outcome == Outcome.NO_ROOM) {
+                noRoom.computeIfAbsent(target.id(), id -> new HashMap<>()).put(template,
+                        new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
+            }
+            return outcome;
         };
         var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), cartographer,
                 weighing(village, loaded), starter);
@@ -337,6 +383,14 @@ public final class LevelGrowth {
         lastDecision.put(village.id(), attempts);
         rememberWanted(village, attempts, loaded);
         return attempts;
+    }
+
+    /** Whether the village looked for room for this template not long ago, with the lots it has now, and found none. */
+    private boolean stillNoRoom(Village village, ResourceId template) {
+        var known = noRoom.getOrDefault(village.id(), Map.of()).get(template);
+        long now = level.getGameTime();
+        return known != null && now < known.retryAt() && known.retryAt() - now <= NO_ROOM_RETRY_TICKS
+                && known.lots().equals(village.plan().lots());
     }
 
     /**
@@ -380,12 +434,27 @@ public final class LevelGrowth {
         return lastDecision.getOrDefault(village, List.of());
     }
 
-    /** Players in the village hear what it starts, or what it wants to build but lacks materials for. */
+    /**
+     * Players in the village hear what it starts; else what holds back the first building it wants:
+     * it lacks materials for it, or (third playtest: the village stopped with nothing said) it can
+     * pay but finds no room on its land.
+     */
     private void tell(Village village, List<VillageGrowth.Attempt> attempts) {
-        attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst()
-                .ifPresentOrElse(started -> VillageNews.started(level, village, started.building()),
-                        () -> attempts.stream().filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD).findFirst()
-                                .ifPresent(wanted -> VillageNews.wants(level, village, wanted.building())));
+        var started = attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst();
+        if (started.isPresent()) {
+            VillageNews.started(level, village, started.get().building());
+            return;
+        }
+        attempts.stream()
+                .filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD || attempt.outcome() == Outcome.NO_ROOM)
+                .findFirst()
+                .ifPresent(held -> {
+                    if (held.outcome() == Outcome.NO_ROOM) {
+                        VillageNews.noRoom(level, village, held.building());
+                    } else {
+                        VillageNews.wants(level, village, held.building());
+                    }
+                });
     }
 
     private static void log(Village village, VillageGrowth.Attempt attempt) {

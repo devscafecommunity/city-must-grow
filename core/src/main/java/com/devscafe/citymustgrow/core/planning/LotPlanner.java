@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.planning;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.planning.Terrain.Surface;
+import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -15,8 +16,8 @@ import java.util.TreeMap;
 import java.util.stream.IntStream;
 
 /**
- * Chooses where the next building goes. Candidate lots are tried ring by ring outwards from the
- * village center, so the village grows compactly around its plaza; within a ring the spot that
+ * Chooses where the next building goes, on the village's {@link Land}. Candidate lots are tried ring
+ * by ring outwards from the village center, so the village grows compactly around its plaza; within a ring the spot that
  * needs the least earth moved wins (then the closest, then x, z), so it also prefers flat land.
  * A spot with a village path or road within {@link #STREET_REACH} counts as if it needed
  * {@link #OFF_STREET} fewer blocks moved than one without (R2.4: the village grows along its
@@ -33,7 +34,10 @@ import java.util.stream.IntStream;
  */
 public final class LotPlanner {
 
-    /** Distances in blocks. */
+    /**
+     * Distances in blocks. {@code maxRadius} is how far from the center a village builds when the
+     * caller gives no {@link Land} (a round one of that radius is used, {@link #heart}).
+     */
     public record Settings(int maxRadius, int plazaRadius, int pathMargin, int maxHeightSpread, int step) {
 
         public static Settings defaults() {
@@ -65,7 +69,7 @@ public final class LotPlanner {
     public static final int OFF_STREET = 6;
 
     private final Settings settings;
-    /** Lot-center offsets within the village radius, ring by ring; they depend on the settings only. */
+    /** Lot-center offsets as far as any land reaches, ring by ring; they depend on the settings only. */
     private final List<int[][]> rings;
 
     public LotPlanner(Settings settings) {
@@ -85,18 +89,36 @@ public final class LotPlanner {
      */
     public Optional<Lot> plan(ResourceId building, int width, int depth, Position center, VillagePlan plan, Terrain terrain,
                               Placement placement) {
-        var ground = new Ground(terrain, center, settings.maxRadius() + Math.max(width, depth) + WATER_REACH + 1);
+        return plan(building, width, depth, heart(center), plan, terrain, placement);
+    }
+
+    /** The round land a village at {@code center} builds on when nothing says how far it reaches. */
+    public Land heart(Position center) {
+        return Land.around(center, settings.maxRadius());
+    }
+
+    /**
+     * As {@link #plan(ResourceId, int, int, Position, VillagePlan, Terrain, Placement)}, on the
+     * village's {@code land}: a lot goes only where its middle column is the village's.
+     */
+    public Optional<Lot> plan(ResourceId building, int width, int depth, Land land, VillagePlan plan, Terrain terrain,
+                              Placement placement) {
+        var center = land.center();
+        var ground = new Ground(terrain, center, land.radius() + Math.max(width, depth) + WATER_REACH + 1);
         var existing = plan.lots();
         var heights = new int[width * depth];
         Lot dry = null;
         int dryRing = -1;
-        for (int ring : order(placement, existing, center)) {
+        for (int ring : order(placement, existing, center, land)) {
             if (dry != null && ring - dryRing > WATER_SEARCH_RINGS) {
                 break;
             }
             Candidate best = null;
             boolean bestWet = false;
             for (var offset : rings.get(ring)) {
+                if (!land.contains(center.x() + offset[0], center.z() + offset[1])) {
+                    continue;
+                }
                 var candidate = candidate(building, width, depth, center, offset, existing, ground, heights);
                 if (candidate == null) {
                     continue;
@@ -121,19 +143,23 @@ public final class LotPlanner {
         return Optional.ofNullable(dry);
     }
 
-    /** The order rings are tried in: outwards, or for the edge from just past the outermost lot. */
-    private List<Integer> order(Placement placement, List<Lot> existing, Position center) {
-        var all = IntStream.range(0, rings.size()).boxed().toList();
+    /**
+     * The order rings are tried in, as far as the land reaches: outwards, or for the edge from
+     * just past the outermost lot.
+     */
+    private List<Integer> order(Placement placement, List<Lot> existing, Position center, Land land) {
+        int ringWidth = 2 * settings.step();
+        int count = Math.min(rings.size(), land.radius() / ringWidth + 1);
+        var all = IntStream.range(0, count).boxed().toList();
         if (placement != Placement.EDGE || existing.isEmpty()) {
             return all;
         }
-        int ringWidth = 2 * settings.step();
         int outermost = existing.stream()
                 .mapToInt(lot -> (int) (Math.sqrt(lot.distanceSquaredTo(center)) / ringWidth))
                 .max().orElse(0);
-        int target = Math.min(rings.size() - 1, outermost + 1);
+        int target = Math.min(count - 1, outermost + 1);
         return all.stream()
-                .sorted(Comparator.comparingInt((Integer ring) -> ring >= target ? ring - target : rings.size() + target - ring))
+                .sorted(Comparator.comparingInt((Integer ring) -> ring >= target ? ring - target : count + target - ring))
                 .toList();
     }
 
@@ -229,9 +255,9 @@ public final class LotPlanner {
         return 2 * walkable >= rim && (center.isEmpty() || front >= FRONT_ACCESS);
     }
 
-    /** Lot-center offsets within the village radius, grouped in rings two steps wide. */
+    /** Lot-center offsets as far as a land may reach, grouped in rings two steps wide. */
     private static List<int[][]> offsetsByRing(Settings settings) {
-        int radius = settings.maxRadius();
+        int radius = Math.max(settings.maxRadius(), Land.MAX_REACH);
         int ringWidth = 2 * settings.step();
         var offsets = IntStream.rangeClosed(-radius / settings.step(), radius / settings.step()).boxed()
                 .flatMap(i -> IntStream.rangeClosed(-radius / settings.step(), radius / settings.step())

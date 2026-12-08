@@ -248,6 +248,46 @@ final class GrowthGameTests {
         helper.succeed();
     }
 
+    /**
+     * Third playtest: a village that could pay but had no room said it lacked materials, then said
+     * nothing, and searched its whole land again every three seconds. It now knows there is no
+     * room, and looks again only when its lots change (or a while later).
+     */
+    static void aVillageWithNoRoomLooksAgainOnlyWhenItsLotsChange(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        // A floor of planks all over: nothing natural to build on.
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.OAK_PLANKS));
+        var village = foundVillage(helper, Landscape.DESERT, "Sem Lugar Teste");
+        village.growPopulation(CROWD);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 120);
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 10);
+        village.stockpile().deposit(ResourceId.parse("coal"), 4);
+        var growth = growth(helper);
+        growth.countHomes(village);
+
+        var crowded = growth.decide(village);
+        // The planks are gone, there is room now; but the village looked a moment ago.
+        prepareGround(helper);
+        var again = growth.decide(village);
+        // Its lots change (a mark for the wall, far away): it looks again.
+        village.plan().add(new Lot(com.devscafe.citymustgrow.core.village.WallExpansions.MARK, ELSEWHERE_1, 1, 1));
+        var changed = growth.decide(village);
+
+        villages(helper).remove(village.id());
+        helper.assertTrue(outcomeOf(crowded, HOUSE) == Outcome.NO_ROOM, "no house fits on planks, got " + crowded);
+        helper.assertTrue(outcomeOf(again, HOUSE) == Outcome.NO_ROOM, "it does not search again at once, got " + again);
+        helper.assertTrue(outcomeOf(changed, HOUSE) == Outcome.STARTED, "with its lots changed it looks and builds, got " + changed);
+        helper.succeed();
+    }
+
+    private static Outcome outcomeOf(java.util.List<com.devscafe.citymustgrow.core.app.VillageGrowth.Attempt> attempts,
+                                     ResourceId building) {
+        return attempts.stream().filter(attempt -> attempt.building().equals(building))
+                .map(com.devscafe.citymustgrow.core.app.VillageGrowth.Attempt::outcome).findFirst().orElse(null);
+    }
+
     private static LevelGrowth growth(GameTestHelper helper) {
         var level = helper.getLevel();
         var content = shippedContent(helper);

@@ -86,7 +86,8 @@ public final class LevelLighting {
 
     /**
      * Lights the post at {@code mark}: pays from the stock and puts the light on it. A post that is
-     * gone (a player took it) is forgotten. True if a lamp was lit (the village must be saved).
+     * gone (a player took it), or with no room left above it for any lamp, is forgotten. True if a
+     * lamp was lit (the village must be saved).
      */
     public boolean light(Village village, Position mark) {
         var post = new BlockPos(mark.x(), mark.y(), mark.z());
@@ -97,8 +98,14 @@ public final class LevelLighting {
             rosters.unmark(village.id(), mark, false);
             return false;
         }
+        if (!fits(post, Lamps.Style.TORCH_POST)) {
+            // Something grew or was built over the post: no lamp will ever fit, and a mark that stays
+            // would keep the builder coming back to it instead of raising the wall.
+            rosters.unmark(village.id(), mark, false);
+            return false;
+        }
         var style = affordable(village).map(best -> fits(post, best) ? best : Lamps.Style.TORCH_POST);
-        if (style.isEmpty() || !fits(post, style.get()) || !Lamps.pay(style.get(), village.stockpile())) {
+        if (style.isEmpty() || !Lamps.pay(style.get(), village.stockpile())) {
             return false;
         }
         switch (style.get()) {

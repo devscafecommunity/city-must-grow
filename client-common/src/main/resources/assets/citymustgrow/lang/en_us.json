@@ -106,6 +106,7 @@
   "citymustgrow.news.raid_lost": "%s fell to the raid: %s guards lost",
   "citymustgrow.news.defended": "%s thanks you for defending it",
   "citymustgrow.news.wants": "%s wants to build a %s but lacks materials: its market pays more for them",
+  "citymustgrow.news.no_room": "%s wants to build a %s but finds no room for it on its land",
   "citymustgrow.news.storehouse": "%s set up its village chest by the bell",
   "citymustgrow.market.interest.building": "Works: asks for %s · rep ×%s",
   "citymustgrow.market.interest.food": "Food · rep ×%s",

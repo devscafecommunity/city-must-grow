@@ -13,12 +13,14 @@ import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Use case: a village starts and finishes buildings. Starting needs a free lot and the whole
@@ -41,12 +43,21 @@ public final class ConstructionService {
     private final LotPlanner planner;
     private final MaterialCosts costs;
     private final ItemGroups groups;
+    /** The land each village builds on. */
+    private final Function<Village, Land> lands;
 
+    /** Every village builds on the round land of the planner's settings ({@link LotPlanner#heart}). */
     public ConstructionService(VillageRepository repository, LotPlanner planner, MaterialCosts costs, ItemGroups groups) {
+        this(repository, planner, costs, groups, village -> planner.heart(village.site().center()));
+    }
+
+    public ConstructionService(VillageRepository repository, LotPlanner planner, MaterialCosts costs, ItemGroups groups,
+                               Function<Village, Land> lands) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.planner = Objects.requireNonNull(planner, "planner");
         this.costs = Objects.requireNonNull(costs, "costs");
         this.groups = Objects.requireNonNull(groups, "groups");
+        this.lands = Objects.requireNonNull(lands, "lands");
     }
 
     /** Starts a building known only by its blueprint (the lot is recorded under the blueprint id). */
@@ -79,8 +90,8 @@ public final class ConstructionService {
         var lot = plot.map(set -> new Lot(building, new Position(set.origin().x() + (set.width() - blueprint.width()) / 2,
                         set.origin().y(), set.origin().z() + (set.depth() - blueprint.depth()) / 2),
                         blueprint.width(), blueprint.depth()))
-                .or(() -> planner.plan(building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain,
-                        placement));
+                .or(() -> planner.plan(building, blueprint.width(), blueprint.depth(), lands.apply(village), village.plan(),
+                        terrain, placement));
         if (lot.isEmpty()) {
             return Outcome.NO_ROOM;
         }

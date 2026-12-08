@@ -83,6 +83,38 @@ final class LightingGameTests {
         helper.succeed();
     }
 
+    /**
+     * Third playtest: a post the builder can never light kept it coming back, and the wall, which
+     * comes after the lamps, was never begun. A post with something over it is forgotten.
+     */
+    static void aPostWithNoRoomAboveItIsForgotten(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var village = village(helper);
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 2);
+        village.stockpile().deposit(ResourceId.parse("coal"), 2);
+        var lighting = new LevelLighting(helper.getLevel());
+        var post = lighting.markDarkSpot(village, helper.absolutePos(new BlockPos(6, 1, 5)));
+        if (post.isEmpty()) {
+            villages(helper).remove(village.id());
+            throw helper.assertionException(Component.literal("a dark spot should be marked"));
+        }
+        var mark = lighting.marks(village).getFirst();
+        helper.getLevel().setBlockAndUpdate(post.get().above(), Blocks.OAK_PLANKS.defaultBlockState());
+
+        boolean lit = lighting.light(village, mark);
+
+        boolean forgotten = lighting.marks(village).isEmpty();
+        long coal = village.stockpile().amount(ResourceId.parse("coal"));
+        villages(helper).remove(village.id());
+        helper.assertTrue(!lit, "no lamp fits under a block");
+        helper.assertTrue(forgotten, "the post is forgotten, so the builder goes on to its other works");
+        helper.assertTrue(coal == 2, "and nothing is paid for it, coal " + coal);
+        helper.succeed();
+    }
+
     private static Village village(GameTestHelper helper) {
         var level = helper.getLevel();
         var village = Village.found(new VillageId(UUID.randomUUID()),

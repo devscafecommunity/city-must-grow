@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.defense;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.kernel.Chamfer;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Stockpile;
@@ -29,17 +30,18 @@ public final class Walls {
     public static final int MARGIN = 10;
     /** Gaps in the village narrower than twice this are walled across, not round. */
     public static final int CLOSING = 8;
-    /** The longest wall a village builds, in columns. */
-    public static final int MAX_LENGTH = 900;
+    /**
+     * The longest wall a village builds, in columns: one round a village grown to the limit of its
+     * land ({@link com.devscafe.citymustgrow.core.village.Land#MAX_REACH}) is some 1100 long.
+     */
+    public static final int MAX_LENGTH = 1_600;
     /** The first wall's margin, round the lots only: its columns are taken down if the new wall leaves them inside. */
     public static final int LEGACY_MARGIN = 6;
     public static final int GATE_WIDTH = 3;
     /** The plaza around the center counts as part of the village. */
     public static final int PLAZA = 4;
     public static final int MAX_PERIMETER = 480;
-    /** Chamfer distance steps: straight and diagonal, so grown shapes come out round, not square. */
-    private static final int STRAIGHT = 3;
-    private static final int DIAGONAL = 4;
+    private static final int STRAIGHT = Chamfer.STRAIGHT;
     /** The cartographer builds in daylight (time of day), and goes home at dusk. */
     public static final long WORK_STARTS = 1_000;
     public static final long WORK_ENDS = 11_000;
@@ -121,12 +123,12 @@ public final class Walls {
         var sources = new boolean[width * depth];
         points.forEach(point -> sources[(point.x() - minX) + (point.z() - minZ) * width] = true);
         // Closing: grow by margin + closing, then shrink by closing.
-        var grown = within(distances(sources, width, depth), (MARGIN + CLOSING) * STRAIGHT);
+        var grown = within(Chamfer.distances(sources, width, depth), (MARGIN + CLOSING) * STRAIGHT);
         var outside = new boolean[grown.length];
         for (int i = 0; i < grown.length; i++) {
             outside[i] = !grown[i];
         }
-        var fromOutside = distances(outside, width, depth);
+        var fromOutside = Chamfer.distances(outside, width, depth);
         var village = new boolean[grown.length];
         for (int i = 0; i < grown.length; i++) {
             village[i] = grown[i] && fromOutside[i] > CLOSING * STRAIGHT;
@@ -153,50 +155,6 @@ public final class Walls {
         columns.sort(Comparator.comparingDouble((Position at) -> Math.atan2(at.z() - center.z(), at.x() - center.x()))
                 .thenComparing(Comparator.naturalOrder()));
         return List.copyOf(columns);
-    }
-
-    /** Chamfer distance (in thirds of a block) from each cell to the nearest source cell. */
-    private static int[] distances(boolean[] sources, int width, int depth) {
-        int far = Integer.MAX_VALUE / 2;
-        var distance = new int[sources.length];
-        for (int i = 0; i < sources.length; i++) {
-            distance[i] = sources[i] ? 0 : far;
-        }
-        for (int z = 0; z < depth; z++) {
-            for (int x = 0; x < width; x++) {
-                int i = x + z * width;
-                if (x > 0) {
-                    distance[i] = Math.min(distance[i], distance[i - 1] + STRAIGHT);
-                }
-                if (z > 0) {
-                    distance[i] = Math.min(distance[i], distance[i - width] + STRAIGHT);
-                    if (x > 0) {
-                        distance[i] = Math.min(distance[i], distance[i - width - 1] + DIAGONAL);
-                    }
-                    if (x + 1 < width) {
-                        distance[i] = Math.min(distance[i], distance[i - width + 1] + DIAGONAL);
-                    }
-                }
-            }
-        }
-        for (int z = depth - 1; z >= 0; z--) {
-            for (int x = width - 1; x >= 0; x--) {
-                int i = x + z * width;
-                if (x + 1 < width) {
-                    distance[i] = Math.min(distance[i], distance[i + 1] + STRAIGHT);
-                }
-                if (z + 1 < depth) {
-                    distance[i] = Math.min(distance[i], distance[i + width] + STRAIGHT);
-                    if (x + 1 < width) {
-                        distance[i] = Math.min(distance[i], distance[i + width + 1] + DIAGONAL);
-                    }
-                    if (x > 0) {
-                        distance[i] = Math.min(distance[i], distance[i + width - 1] + DIAGONAL);
-                    }
-                }
-            }
-        }
-        return distance;
     }
 
     private static boolean[] within(int[] distance, int limit) {

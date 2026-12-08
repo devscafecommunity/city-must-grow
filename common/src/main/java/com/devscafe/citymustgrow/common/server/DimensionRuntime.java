@@ -50,6 +50,7 @@ import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -188,6 +189,7 @@ public final class DimensionRuntime {
         var cartographers = new LevelCartographers(level);
         var growth = new LevelGrowth(level, villages, blueprints, content::content,
                 new LotPlanner(LotPlanner.Settings.defaults()))
+                .onItsLand()
                 .planningBy(village -> config.get().cartographerRequired() ? cartographers.levelOf(village)
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))
                 .decidedBy(village -> config.get().cartographerRequired() ? cartographers.librarianLevelOf(village)
@@ -297,6 +299,14 @@ public final class DimensionRuntime {
                 .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)));
     }
 
+    /**
+     * The village the player at {@code pos} stands in: the one whose land they are on, which
+     * follows the village's shape ({@link Land}).
+     */
+    public Optional<Village> villageAt(BlockPos pos) {
+        return growth.lands().at(pos);
+    }
+
     /** Reserves a lot of the given size in the village's plan, if the land around allows it. */
     public Optional<Lot> reserveLot(Village village, ResourceId building, int width, int depth) {
         return lotPlanning.reserve(village, building, width, depth, terrain);
@@ -366,7 +376,7 @@ public final class DimensionRuntime {
         var present = new HashSet<UUID>();
         for (var player : level.players()) {
             present.add(player.getUUID());
-            var status = nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
+            var status = villageAt(player.blockPosition())
                     .map(village -> VillageInfo.status(this, village))
                     .orElse(VillageStatus.OUTSIDE);
             var previous = statusSent.get(player.getUUID());
@@ -374,8 +384,7 @@ public final class DimensionRuntime {
                 ClientPayloads.send(player, status);
                 statusSent.put(player.getUUID(), status);
                 if (status.inside() && (previous == null || !previous.name().equals(status.name()))) {
-                    nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
-                            .ifPresent(village -> VillageNews.welcome(player, village));
+                    villageAt(player.blockPosition()).ifPresent(village -> VillageNews.welcome(player, village));
                 }
             }
         }
@@ -398,8 +407,8 @@ public final class DimensionRuntime {
             if (!zonesSent.containsKey(player.getUUID())) {
                 continue;
             }
-            var zones = nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
-                    .map(DimensionRuntime::buildZones)
+            var zones = villageAt(player.blockPosition())
+                    .map(this::buildZones)
                     .orElse(BuildZones.NONE);
             if (!zones.equals(zonesSent.get(player.getUUID()))) {
                 ClientPayloads.send(player, zones);
@@ -408,8 +417,8 @@ public final class DimensionRuntime {
         }
     }
 
-    /** The village's land: where it may build (the lot planner's reach) and its lots, by state. */
-    static BuildZones buildZones(Village village) {
+    /** The village's land: the edge of where it may build ({@link Land}) and its lots, by state. */
+    BuildZones buildZones(Village village) {
         var center = village.site().center();
         var underway = village.construction().map(Construction::lot);
         var zones = village.plan().lots().stream()
@@ -417,12 +426,15 @@ public final class DimensionRuntime {
                         : underway.filter(lot::equals).isPresent() ? BuildZones.Kind.UNDERWAY : BuildZones.Kind.BUILT,
                         lot.origin().x(), lot.origin().y(), lot.origin().z(), lot.width(), lot.depth()))
                 .toList();
-        return new BuildZones(true, center.x(), center.y(), center.z(), LotPlanner.Settings.defaults().maxRadius(), zones);
+        var edge = growth.lands().of(village).edge().stream()
+                .map(column -> new BuildZones.Edge(column.x(), column.z()))
+                .toList();
+        return new BuildZones(true, center.x(), center.y(), center.z(), edge, zones);
     }
 
     /** The book of the village the player stands in, sent to them; false if they are in none. */
     public boolean sendBook(ServerPlayer player) {
-        return nearestVillage(player.blockPosition(), VillageInfo.RADIUS)
+        return villageAt(player.blockPosition())
                 .map(village -> {
                     ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()));
                     return true;

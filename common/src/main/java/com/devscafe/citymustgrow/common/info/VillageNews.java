@@ -39,6 +39,11 @@ public final class VillageNews {
         tell(level, village, Component.translatable("citymustgrow.news.wants", village.name(), building(building)));
     }
 
+    /** The village wants to build, and can pay, but finds no place for it on its land. */
+    public static void noRoom(ServerLevel level, Village village, ResourceId building) {
+        tell(level, village, Component.translatable("citymustgrow.news.no_room", village.name(), building(building)));
+    }
+
     /** The village puts back what an attack took from one of its buildings (R3.12). */
     public static void repairing(ServerLevel level, Village village, ResourceId building) {
         tell(level, village, Component.translatable("citymustgrow.news.repairing", village.name(), building(building)));

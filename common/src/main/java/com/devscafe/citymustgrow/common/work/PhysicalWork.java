@@ -256,17 +256,17 @@ public final class PhysicalWork {
      */
     private void sendBuilder(Village village, Map<UUID, Assignment> staffed, Map<UUID, ResourceId> jobs) {
         if (village.construction().isPresent()) {
-            builders.builder(village).ifPresent(actor -> keepOrStartBuilding(village, actor)
+            builders.builder(village, this::atWork).ifPresent(actor -> keepOrStartBuilding(village, actor)
                     .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
         if (hasLampsToLight(village)) {
-            builders.builder(village).ifPresent(actor -> keepOrLight(village, actor)
+            builders.builder(village, this::atWork).ifPresent(actor -> keepOrLight(village, actor)
                     .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
         if (canBuildWorks(village)) {
-            builders.builder(village).ifPresent(actor -> keepOrRaise(village, actor)
+            builders.builder(village, this::atWork).ifPresent(actor -> keepOrRaise(village, actor)
                     .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
@@ -274,6 +274,12 @@ public final class PhysicalWork {
                 : !jobs.containsValue(MINER) ? Optional.of(MINER) : Optional.<ResourceId>empty();
         idleJob.flatMap(job -> builders.existing(village).map(actor -> keepOrGather(village, actor, job)))
                 .ifPresent(assignment -> staffed.put(assignment.getKey(), assignment.getValue()));
+    }
+
+    /** Whether the worker is in the middle of a task (walking to it, or at it). */
+    private boolean atWork(UUID worker) {
+        var assignment = assignments.get(worker);
+        return assignment != null && !assignment.task().finished();
     }
 
     /** The builder's gathering, kept while it is the same job (it carries its load between steps). */
