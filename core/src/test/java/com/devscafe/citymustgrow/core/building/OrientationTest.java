@@ -61,4 +61,36 @@ class OrientationTest {
         assertThat(Orientation.place(lot, square, 1, northWestCorner)).isEqualTo(new Position(2, 63, 0)); // to north-east
         assertThat(Facing.WEST.rotated(1)).isEqualTo(Facing.NORTH);
     }
+
+    @Test
+    void local_is_place_backwards() {
+        var square = Blueprints.hut(5, 2, 5, Facing.WEST);
+        var oblong = Blueprints.hut(6, 2, 3, Facing.WEST);
+        var sideways = new Lot(oblong.id(), new Position(100, 63, 200), 3, 6);
+        for (int rotation = 0; rotation < 4; rotation++) {
+            for (var placement : square.placements()) {
+                var at = Orientation.place(lotAt(100, 200, square), square, rotation, placement);
+                assertThat(Orientation.local(lotAt(100, 200, square), square, rotation, at))
+                        .isEqualTo(new Position(placement.x(), placement.y(), placement.z()));
+            }
+            var lot = rotation % 2 == 0 ? lotAt(100, 200, oblong) : sideways;
+            for (var placement : oblong.placements()) {
+                var at = Orientation.place(lot, oblong, rotation, placement);
+                assertThat(at.x()).isBetween(lot.origin().x(), lot.maxX());
+                assertThat(at.z()).isBetween(lot.origin().z(), lot.maxZ());
+                assertThat(Orientation.local(lot, oblong, rotation, at))
+                        .isEqualTo(new Position(placement.x(), placement.y(), placement.z()));
+            }
+        }
+    }
+
+    @Test
+    void an_oblong_blueprint_lies_along_a_lot_the_other_way_round() {
+        var oblong = Blueprints.hut(9, 4, 5, Facing.WEST);
+        var sideways = new Lot(oblong.id(), new Position(-3, 63, 10), 5, 9);
+
+        // South of the center, lying north to south: a quarter turn, its front to the north.
+        assertThat(Orientation.facingCenter(oblong, sideways, CENTER)).isEqualTo(1);
+        assertThat(Orientation.facingCenter(oblong, new Lot(oblong.id(), new Position(-3, 63, -30), 5, 9), CENTER)).isEqualTo(3);
+    }
 }

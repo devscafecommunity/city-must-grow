@@ -148,8 +148,9 @@ final class LecternGameTests {
                 "the hall presses first: " + book.pressures());
         helper.assertTrue(book.pressures().stream().anyMatch(pressure -> !pressure.answered()),
                 "what its level cannot answer yet is shown too: " + book.pressures());
-        helper.assertTrue(book.tree().size() == 8 && book.tree().getFirst().building().equals("citymustgrow:town_hall")
-                && book.tree().getLast().level() == 4, "the whole tree, lowest level first: " + book.tree());
+        helper.assertTrue(book.tree().size() == 10 && book.tree().getFirst().building().equals("citymustgrow:town_hall")
+                && book.tree().getLast().level() == 5
+                && book.tree().getLast().from().equals("citymustgrow:improved_house"), "the whole tree, lowest level first: " + book.tree());
         helper.succeed();
     }
 

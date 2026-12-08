@@ -158,7 +158,10 @@ public final class VillageBookScreen extends Screen {
         return lines;
     }
 
-    /** The buildings of each level, with how many stand; the levels the village has not reached are greyed. */
+    /**
+     * The buildings of each level, with how many stand and, for one improved from another where it
+     * stands, which; the levels the village has not reached are greyed.
+     */
     static List<Line> tree(VillageBook book) {
         var lines = new ArrayList<Line>();
         var levels = book.tree().stream().map(VillageBook.Branch::level).distinct().sorted().toList();
@@ -176,10 +179,12 @@ public final class VillageBookScreen extends Screen {
                     names.append(", ");
                 }
                 first = false;
+                var name = branch.from().isEmpty() ? VillageNames.building(branch.building())
+                        : Component.translatable("citymustgrow.book.tree.improved", VillageNames.building(branch.building()),
+                                VillageNames.building(branch.from()));
                 names.append(branch.standing() > 0
-                        ? Component.translatable("citymustgrow.book.tree.standing", VillageNames.building(branch.building()),
-                                branch.standing())
-                        : VillageNames.building(branch.building()));
+                        ? Component.translatable("citymustgrow.book.tree.standing", name, branch.standing())
+                        : name);
             }
             lines.add(line(names, open ? TEXT : MUTED));
         }

@@ -65,21 +65,26 @@ final class GrowthDebug {
         return withNearestVillage(context, dimension, village -> {
             dimension.growth().countHomes(village);
             var reasons = dimension.growth().why(village);
-            var lines = reasons.stream().map(GrowthDebug::describe).collect(Collectors.joining("\n"));
+            var lines = reasons.stream().map(reason -> describe(reason, dimension.growth())).collect(Collectors.joining("\n"));
             reply(context, "%s pop=%d homes=%d building=%s\n%s\n%s\nlast decision: %s".formatted(village.name(),
-                    village.population(), village.homes(), village.construction().isPresent() ? "yes" : "no",
+                    village.population(), village.homes(), village.construction()
+                            .map(work -> work.replaces().map(old -> "improving " + old.lot().building().path() + " into "
+                                    + work.lot().building().path()).orElse(work.repair() ? "repairing" : "yes"))
+                            .orElse("no"),
                     describe(dimension.growth().progress(village)), lines,
                     describe(dimension.growth().lastDecision(village.id()))));
             return (int) reasons.stream().filter(reason -> reason.ranked().wanted()).count();
         });
     }
 
-    private static String describe(LevelGrowth.Reason reason) {
+    private static String describe(LevelGrowth.Reason reason, LevelGrowth growth) {
         var ranked = reason.ranked();
         String state = ranked.wanted() ? "wanted" : ranked.pressure() <= 0 ? "not pressing"
                 : ranked.acts() ? "works only" : "no answer";
         var ladder = ranked.considered().stream()
-                .map(considered -> "%s%s %s%s".formatted(considered.work() ? "work " : "", considered.id().path(), switch (considered.standing()) {
+                .map(considered -> "%s%s%s %s%s".formatted(considered.work() ? "work " : "", considered.id().path(),
+                        considered.work() ? "" : growth.improvedFrom(considered.id()).stream().findFirst()
+                                .map(from -> " (improves a " + from.path() + ")").orElse(""), switch (considered.standing()) {
                     case OPEN -> "open";
                     case NOT_NEEDED -> "not needed";
                     case LOCKED -> "locked by level";

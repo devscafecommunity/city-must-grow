@@ -20,6 +20,7 @@ import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -129,6 +130,54 @@ public final class ConstructionService {
         return Outcome.STARTED;
     }
 
+    /**
+     * Starts improving the building on {@code old} (built from {@code oldBlueprint}, turned
+     * {@code oldRotation}) into a {@code building} from {@code blueprint}, where it stands: on the
+     * same lot or on the lot widened into the free ground beside it ({@link LotPlanner#enlarge}),
+     * lying either way. The material of the building that comes out goes into the new one, so the
+     * village pays only the difference ({@link #upgradeCost}). The new lot takes the old one's turn
+     * among the village's lots.
+     */
+    public Outcome upgrade(Village village, Lot old, Blueprint oldBlueprint, int oldRotation, ResourceId building,
+                           Blueprint blueprint, Terrain terrain) {
+        if (village.construction().isPresent()) {
+            return Outcome.BUSY;
+        }
+        if (!village.plan().lots().contains(old)) {
+            return Outcome.NO_ROOM;
+        }
+        var cost = upgradeCost(blueprint, oldBlueprint);
+        if (!Payment.canPay(village.stockpile(), cost, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
+        var center = village.site().center();
+        var lot = planner.enlarge(old, building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain)
+                .or(() -> blueprint.isSquare() ? Optional.empty()
+                        : planner.enlarge(old, building, blueprint.depth(), blueprint.width(), center, village.plan(), terrain));
+        if (lot.isEmpty()) {
+            return Outcome.NO_ROOM;
+        }
+        if (!Payment.tryPay(village.stockpile(), cost, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
+        village.plan().replace(old, lot.get());
+        village.startConstruction(Construction.upgrade(lot.get(), blueprint.id(),
+                Orientation.facingCenter(blueprint, lot.get(), center),
+                new Construction.Replaced(old, oldBlueprint.id(), oldRotation)));
+        repository.save(village);
+        return Outcome.STARTED;
+    }
+
+    /**
+     * What improving a building from {@code old} into {@code blueprint} takes: the new one's
+     * materials less the old one's, which come out of it and go back in (never below nothing).
+     */
+    public java.util.Map<MaterialKey, Long> upgradeCost(Blueprint blueprint, Blueprint old) {
+        var cost = new java.util.LinkedHashMap<MaterialKey, Long>(costs.costOf(blueprint.bill()));
+        costs.costOf(old.bill()).forEach((key, had) -> cost.computeIfPresent(key, (same, owed) -> owed > had ? owed - had : null));
+        return java.util.Map.copyOf(cost);
+    }
+
     /** What putting back {@code missing} of {@code blueprint} takes. */
     public static java.util.Map<ResourceId, Long> repairBill(Blueprint blueprint,
                                                           List<com.devscafe.citymustgrow.core.building.Placement> missing) {
@@ -147,8 +196,8 @@ public final class ConstructionService {
         if (construction.isEmpty()) {
             return java.util.Map.of();
         }
-        if (construction.get().repair()) {
-            // The building stays; what the repair did not put back is not refunded.
+        if (construction.get().repair() || construction.get().replaces().isPresent()) {
+            // The building stays (as far as the improvement got); what was not put in is not refunded.
             village.finishConstruction();
             repository.save(village);
             return java.util.Map.of();

@@ -1,0 +1,9 @@
+{
+  "level": 5,
+  "shelter": true,
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/houses/plains_big_house_1"
+    ]
+  }
+}

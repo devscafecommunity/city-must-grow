@@ -18,8 +18,11 @@ public final class Orientation {
     public static int facingCenter(Blueprint blueprint, Lot lot, Position center) {
         double toCenterX = center.x() - (lot.origin().x() + (lot.width() - 1) / 2.0);
         double toCenterZ = center.z() - (lot.origin().z() + (lot.depth() - 1) / 2.0);
+        // An oblong blueprint lies along its lot: a quarter turn only where the lot is the other way round.
+        boolean sideways = !blueprint.isSquare() && lot.width() == blueprint.depth() && lot.depth() == blueprint.width();
+        int first = sideways ? 1 : 0;
         int turnStep = blueprint.isSquare() ? 1 : 2;
-        return IntStream.iterate(0, turns -> turns < 4, turns -> turns + turnStep).boxed()
+        return IntStream.iterate(first, turns -> turns < 4, turns -> turns + turnStep).boxed()
                 .max(Comparator.comparingDouble((Integer turns) -> {
                     var front = blueprint.front().rotated(turns);
                     return front.dx() * toCenterX + front.dz() * toCenterZ;
@@ -40,5 +43,24 @@ public final class Orientation {
             default -> new int[] {x, z};
         };
         return new Position(lot.origin().x() + turned[0], lot.origin().y() + placement.y(), lot.origin().z() + turned[1]);
+    }
+
+    /**
+     * The other way round: where in the blueprint (x, y, z of a placement) the world position
+     * {@code at} falls for a lot and rotation; outside the blueprint's box if the building does not
+     * reach there.
+     */
+    public static Position local(Lot lot, Blueprint blueprint, int rotation, Position at) {
+        int w = blueprint.width();
+        int d = blueprint.depth();
+        int tx = at.x() - lot.origin().x();
+        int tz = at.z() - lot.origin().z();
+        int[] local = switch (Math.floorMod(rotation, 4)) {
+            case 1 -> new int[] {tz, d - 1 - tx};
+            case 2 -> new int[] {w - 1 - tx, d - 1 - tz};
+            case 3 -> new int[] {w - 1 - tz, tx};
+            default -> new int[] {tx, tz};
+        };
+        return new Position(local[0], at.y() - lot.origin().y(), local[1]);
     }
 }

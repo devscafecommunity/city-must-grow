@@ -22,6 +22,22 @@ public final class VillagePlan {
         lots.remove(lot);
     }
 
+    /**
+     * {@code fresh} takes the place of {@code old} (a building improved where it stands, on its lot
+     * or on a wider one), keeping its turn among the lots: the village's oldest stay its oldest.
+     */
+    public void replace(Lot old, Lot fresh) {
+        Objects.requireNonNull(fresh, "fresh");
+        int at = lots.indexOf(old);
+        if (at < 0) {
+            throw new IllegalArgumentException("no such lot: " + old);
+        }
+        if (lots.stream().anyMatch(existing -> !existing.equals(old) && existing.overlaps(fresh, 0))) {
+            throw new IllegalArgumentException("lot overlaps an existing one: " + fresh);
+        }
+        lots.set(at, fresh);
+    }
+
     public List<Lot> lots() {
         return List.copyOf(lots);
     }

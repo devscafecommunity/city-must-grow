@@ -5,6 +5,12 @@
   "answers": [
     {
       "building": "citymustgrow:house"
+    },
+    {
+      "building": "citymustgrow:improved_house"
+    },
+    {
+      "building": "citymustgrow:two_storey_house"
     }
   ]
 }

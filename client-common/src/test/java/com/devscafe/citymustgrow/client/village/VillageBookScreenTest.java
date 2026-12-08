@@ -134,4 +134,17 @@ class VillageBookScreenTest {
                 .isEqualTo("citymustgrow.metric.population");
         assertThat(((TranslatableContents) VillageNames.event("level_up", 3).getContents()).getArgs()).containsExactly(3L);
     }
+
+    @Test
+    void the_tree_says_which_building_another_is_improved_from() {
+        var book = book(3, 6, List.of(), List.of(), List.of(new VillageBook.Branch("citymustgrow:house", 2, 3),
+                new VillageBook.Branch("citymustgrow:improved_house", 3, 1, "citymustgrow:house"),
+                new VillageBook.Branch("citymustgrow:two_storey_house", 5, 0, "citymustgrow:improved_house")), List.of());
+
+        var lines = VillageBookScreen.tree(book);
+
+        assertThat(lines.get(3).text().getString()).contains("citymustgrow.book.tree.standing");
+        assertThat(lines.get(5).text().getString()).contains("citymustgrow.book.tree.improved");
+        assertThat(lines).hasSize(6);
+    }
 }

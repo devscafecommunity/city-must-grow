@@ -395,22 +395,47 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   marcar um poste (`LevelDefense.lookForDark`), o cartógrafo antes de cada coluna de muralha ou de
   ponte (`LevelCartography`), a contratação além da guarnição (`GuardRecruitment.tryHire`), e os
   caminhos em `LevelGrowth.layWays` (ao acabar um edifício e em cada verificação).
+- **Melhorar no lote** (Fase 7, passo 5). `BuildingType.upgradesTo` diz em que tipo um edifício se
+  transforma; o tipo de destino nunca vai para terreno novo (`Progression.improvedFrom`,
+  `GrowthNeeds` só o dá por aberto com uma origem de pé). `LevelGrowth.improve` percorre os lotes de
+  origem do mais antigo para o mais novo e as plantas do destino, e chama
+  `ConstructionService.upgrade`: `LotPlanner.enlarge` procura o lote novo (contém o antigo, só
+  cresce para chão `BUILDABLE`, respeita os outros lotes e a praça; a planta pode deitar-se,
+  `Orientation.facingCenter`), a vila paga `upgradeCost` (novo menos antigo) e o lote novo toma o
+  lugar do antigo no plano (`VillagePlan.replace`). A obra é uma `Construction` com `replaces`
+  (lote, planta e rotação do antigo, guardados com a vila): o construtor segue
+  `BuildOrder.upgrade` (os passos do novo e, no fim, o que sobra do antigo onde o novo não põe
+  nada) e o `LevelConstruction.replacing` deixa-o tirar os blocos do antigo que ainda são o que
+  ele lá pôs, e mais nenhuns. O registo da obra antiga (`WorksSavedData`) é esquecido ao começar,
+  para as reparações não a quererem repor, e `LevelGrowth.countHomes` não deixa as camas descer
+  enquanto a melhoria dura.
+- **A rua principal** (Fase 7, passo 5) é mais uma `VillageWork` (`STREETS`, nível 3), respondida
+  pela ligação com o facto `streets_missing`. `Streets` (`core.planning`, puro) traça-a: um
+  Dijkstra da borda da praça para fora, com os caminhos existentes a custar 1 e o resto 4, à volta
+  dos lotes e das colunas da muralha, até cada portão (`Streets.gates` junta as colunas abertas do
+  anel em portões), e alarga-a para 3. `LevelStreets` planeia-a uma vez por dia (ou quando mudam
+  os lotes ou o nível), conta o que falta e pavimenta bloco a bloco, pago do stock; o
+  `LevelCartography` pousa-a entre as pontes e a muralha, pelos mesmos recados do cartógrafo.
+  Gravilha e pedregulho são chão como outro qualquer, por isso `StreetsSavedData` guarda os blocos
+  pavimentados: `LevelTerrain` dá-os como `WAY`, os caminhos juntam-se a eles e o anel da muralha
+  conta-os como cruzamento (um portão).
 - **O que a vila sabe para decidir isso.** `Incidents` (`core.village`, em `Life`, guardado com a
   vila) conta por dia hostis vistos, hostis mortos por guardas, aldeões mortos e edifícios
   danificados; `Village.lately` soma os últimos 3 dias e o `VillageMetrics` expõe-nos. Quem conta é
   o `LevelDefense` (compara a vigia deste passo com a do anterior) e o `LevelRepairs` (o que
   encontra ao olhar pelos edifícios depois de um ataque). Os factos do mundo
   (`VillageProgress.WORLD`: `guards`, `wall_closed`, `dark_spots`, `lamps`, `unconnected`,
-  `bridges_missing`) vêm do `DimensionRuntime` por `VillageProgress.seen`, cada um calculado só
+  `bridges_missing`, `streets_missing`) vêm do `DimensionRuntime` por `VillageProgress.seen`, cada um calculado só
   quando uma condição o lê, e servem os níveis e as necessidades.
 - **O atril da vila** (Fase 7, passo 3) é o sítio onde o jogador lê tudo. Usar um atril vazio no
   terreno de uma vila abre o livro dela (`VillageLectern`, no gancho `onBlockUse` dos dois
   loaders): com livro pousado, com um livro na mão ou a agachar, o vanilla (e o mercado do
   bibliotecário) seguem como antes. A tecla do livro abre o mesmo ecrã dentro do terreno.
-  O `VillageBook` (protocolo v13) leva o nível e o mais alto que há, a prosperidade, o que o nível
+  O `VillageBook` (protocolo v14) leva o nível e o mais alto que há, a prosperidade, o que o nível
   seguinte pede (`VillageProgress.goals`: cumprido ou não, e "tem / pede" quando o requisito é
   `métrica >= n`), as necessidades que apertam com a resposta escolhida (`LevelGrowth.ranking`), a
-  árvore (`LevelGrowth.tree` e quantos de cada estão de pé) e a crónica, além do que já levava.
+  árvore (`LevelGrowth.tree`, quantos de cada estão de pé e, desde a v14, de que edifício cada
+  um é melhorado) e a crónica, além do que já levava.
   O `VillageBookScreen` mostra-o em nove separadores; o servidor calcula tudo e o cliente só
   traduz ids. O `VillageStatus` (o HUD) ficou só com nome, nível e alarme.
 - **A praça** (`VillageSquare`): enquanto não há câmara, a vila põe um atril e uma mesa de

@@ -1,0 +1,31 @@
+{
+  "level": 3,
+  "shelter": true,
+  "upgrades_to": "citymustgrow:two_storey_house",
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/houses/plains_medium_house_2",
+      "minecraft:village/plains/houses/plains_medium_house_1"
+    ],
+    "taiga": [
+      "minecraft:village/taiga/houses/taiga_medium_house_4",
+      "minecraft:village/taiga/houses/taiga_medium_house_3",
+      "minecraft:village/taiga/houses/taiga_medium_house_1",
+      "minecraft:village/taiga/houses/taiga_medium_house_2"
+    ],
+    "savanna": [
+      "minecraft:village/savanna/houses/savanna_medium_house_2"
+    ],
+    "snowy": [
+      "minecraft:village/snowy/houses/snowy_medium_house_1"
+    ],
+    "desert": [
+      "minecraft:village/desert/houses/desert_medium_house_1",
+      "minecraft:village/desert/houses/desert_medium_house_2"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/houses/plains_medium_house_2",
+    "minecraft:village/plains/houses/plains_medium_house_1"
+  ]
+}

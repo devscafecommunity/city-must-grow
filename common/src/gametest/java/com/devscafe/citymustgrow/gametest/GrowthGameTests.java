@@ -73,6 +73,9 @@ final class GrowthGameTests {
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     private static final int MAX_HALL_FOOTPRINT = 13;
     private static final int MAX_HALL_HEIGHT = 14;
+    /** What a building grows into where it stands may be bigger than anything raised on new land. */
+    private static final int MAX_IMPROVED_FOOTPRINT = 13;
+    private static final int MAX_IMPROVED_HEIGHT = 11;
 
     private GrowthGameTests() {
     }
@@ -275,8 +278,10 @@ final class GrowthGameTests {
                     blueprints.find(template).ifPresentOrElse(loaded -> {
                         var blueprint = loaded.blueprint();
                         boolean hall = type.id().equals(TOWN_HALL);
-                        if (Math.max(blueprint.width(), blueprint.depth()) > (hall ? MAX_HALL_FOOTPRINT : MAX_FOOTPRINT)
-                                || blueprint.height() > (hall ? MAX_HALL_HEIGHT : MAX_HEIGHT)) {
+                        boolean improved = !content.progression().improvedFrom(type.id()).isEmpty();
+                        int footprint = hall ? MAX_HALL_FOOTPRINT : improved ? MAX_IMPROVED_FOOTPRINT : MAX_FOOTPRINT;
+                        int height = hall ? MAX_HALL_HEIGHT : improved ? MAX_IMPROVED_HEIGHT : MAX_HEIGHT;
+                        if (Math.max(blueprint.width(), blueprint.depth()) > footprint || blueprint.height() > height) {
                             problems.add(template + " is too big");
                         }
                         blueprint.bill().keySet().stream()

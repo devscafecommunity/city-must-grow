@@ -84,6 +84,7 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
 {
   "level": 2,
   "shelter": true,
+  "upgrades_to": "citymustgrow:improved_house",
   "templates": {
     "desert": ["minecraft:village/desert/houses/desert_small_house_1"],
     "plains": ["minecraft:village/plains/houses/plains_small_house_1"]
@@ -97,8 +98,21 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   construído. `when`, `priority` e `urgency` já não existem aqui.
 - `level` (defeito 1): o nível mínimo da vila para o edifício ficar disponível (ver "Níveis da
   vila"). Abaixo desse nível a vila não o constrói, mesmo que uma necessidade o peça. O mod traz a
-  câmara no nível 1; casa, quinta e armazém no 2; mercado, poço e torre de vigia no 3; torre de
-  arqueiro no 4.
+  câmara no nível 1; casa, quinta e armazém no 2; mercado, poço, torre de vigia e casa melhorada no
+  3; torre de arqueiro no 4; casa de dois andares no 5.
+- `upgrades_to` (opcional): o tipo em que este edifício se transforma quando é **melhorado no
+  próprio lote**. O tipo de destino deixa de ser construído em terreno novo: quando uma necessidade
+  o pede, a vila melhora o edifício mais antigo que se transforma nele (só os que ela própria
+  construiu), e a resposta só está aberta enquanto houver um de pé. O lote novo contém o antigo, à
+  mesma altura, e só cresce para terreno natural, seco e livre, a um caminho de distância dos
+  outros lotes e fora da praça; a planta pode ficar deitada para o outro lado se só assim couber.
+  Se nenhum lote puder crescer, a resposta dá "sem espaço" e a vila tenta a seguinte. A vila paga
+  só a diferença (o material do edifício antigo entra no novo), o construtor tira os blocos do
+  antigo à medida que o novo sobe e, no fim, o que sobrar dele fora da planta nova. As camas não
+  descem na contagem enquanto a obra dura. O mod traz `house` → `improved_house` (casas médias
+  vanilla, 2 camas, nível 3) → `two_storey_house` (nível 5; só há planta vanilla para planícies e
+  paisagens que constroem como elas, nas outras a resposta é saltada até o gerador as dar). Um
+  `upgrades_to` para o próprio edifício ou para um que não existe é ignorado, com aviso.
 - `blocking` (defeito `false`): enquanto a vila poupa para este edifício não começa mais nenhum.
   Só a câmara do mod o usa.
 - `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,
@@ -187,6 +201,7 @@ As obras que não são edifícios (o aspeto de cada uma segue o nível da vila):
 | `citymustgrow:lamps` | 2 | O vigia marca os pontos escuros que vê com um poste (3 à espera, no máximo) e o construtor acende-os: tocha, lanterna a partir do nível 3, poste alto a partir do 4 |
 | `citymustgrow:paths` | 2 | Caminho de terra batida da porta de cada edifício até à praça |
 | `citymustgrow:bridges` | 2 | O cartógrafo pousa o tabuleiro onde um caminho atravessa água |
+| `citymustgrow:streets` | 3 | O cartógrafo pavimenta a rua principal, da praça a cada portão, bloco a bloco: gravilha (1 de gravilha ou de pedregulho por bloco) e, a partir do nível 5, calçada (1 de pedregulho ou pedra) |
 | `citymustgrow:wall` | 3 | O cartógrafo levanta a muralha: paliçada, pedra a partir do nível 4, tijolo a partir do 5 |
 | `citymustgrow:guards` | 3 | A vila contrata mais um guarda (um por dia, até `max_guards`) além dos 3 da guarnição |
 
@@ -213,6 +228,14 @@ Factos do mundo: só existem com a vila carregada; longe do mundo valem 0.
 | `lamps` | candeias da vila, acesas ou com o poste à espera |
 | `unconnected` | edifícios de pé ainda sem caminho até à praça |
 | `bridges_missing` | colunas de tabuleiro de ponte por pousar |
+| `streets_missing` | blocos da rua principal por pavimentar como o nível pede (0 antes do nível 3) |
+
+A **rua principal** vai da borda da praça a cada portão (as aberturas da muralha, mesmo antes de
+ela existir: onde os caminhos a cruzam ou, se cruzarem menos de duas vezes, nos quatro eixos).
+Segue os caminhos que já há, contorna os lotes, sobe um bloco por passo e não atravessa água sem
+ponte; tem 3 de largura onde o chão ao lado deixa. Só terra, areia e caminhos a céu aberto são
+pavimentados. Os blocos pavimentados ficam guardados (`citymustgrow_streets.dat`): contam como
+caminho (nenhum lote é planeado em cima, a muralha deixa-os abertos).
 
 As necessidades do mod:
 
@@ -220,13 +243,13 @@ As necessidades do mod:
 |-------------|---------|---------------|-----------|
 | `town_hall` | 100 | 2 habitantes e nenhuma câmara | câmara |
 | `food` | 40, mais `25 - food_days * 5` | menos de 3 dias de comida, ou menos de uma quinta por 4 habitantes | quinta |
-| `shelter` | 30, mais 4 por habitante sem cama | camas livres abaixo de um quarto da população | casa |
+| `shelter` | 30, mais 4 por habitante sem cama | camas livres abaixo de um quarto da população | casa; sem espaço para ela, melhorar uma casa (nível 3), depois uma casa melhorada (nível 5) |
 | `security` | 20, mais 1 por hostil visto, 10 por aldeão morto e 5 por edifício danificado (3 dias) | 8 habitantes, ou um morto ou um edifício danificado nos últimos 3 dias | candeias, se há pontos escuros; torre de vigia (uma); muralha, enquanto não está fechada; mais guardas (até `2 × nível − 2`, um por 4 habitantes); torre de arqueiro (uma por 16 habitantes) |
-| `connection` | 16, mais 2 por edifício sem caminho | há edifícios sem caminho ou pontes por pousar | caminhos; pontes |
+| `connection` | 16, mais 2 por edifício sem caminho | há edifícios sem caminho, pontes por pousar ou rua por pavimentar | caminhos; pontes; rua principal |
 | `light` | 14, mais 2 por ponto escuro | há pontos escuros | candeias (até `4 + 4 × nível`) |
 | `storage` | 12 | 4 habitantes e nenhum armazém, ou 2 bens no limite e ainda menos de um armazém a mais por cada 8 habitantes | armazém |
 | `commerce` | 10 | 6 habitantes | mercado (um) |
-| `prosperity` | 8 | 2 habitantes e 3 dias de comida | o que o nível seguinte pede; depois o poço (um, a partir de 6 habitantes) |
+| `prosperity` | 8 | 2 habitantes e 3 dias de comida | o que o nível seguinte pede; depois melhorar a casa mais antiga (nível 3) ou a casa melhorada mais antiga (nível 5); depois o poço (um, a partir de 6 habitantes) |
 
 **Prosperidade** é também uma métrica (`prosperity`, 0 a 100), a soma de cinco parcelas com teto:
 comida (25, cheia com 6 dias), camas livres (15, cheia com uma por cada 4 habitantes), tesouro (15,
@@ -256,7 +279,7 @@ a que leva e lista o que a vila tem de mostrar para lá chegar:
 - Além das métricas das regras, os níveis podem ler `level`, `built.<id>` (edifícios desse tipo
   já de pé; `buildings.<id>` conta também o que está em obra) e os factos do mundo que as
   necessidades também leem (`guards`, `wall_closed`, `dark_spots`, `lamps`, `unconnected`,
-  `bridges_missing`; ver Necessidades). Uma **regra** que leia um facto do mundo é recusada: as
+  `bridges_missing`, `streets_missing`; ver Necessidades). Uma **regra** que leia um facto do mundo é recusada: as
   regras correm também longe do mundo.
 - Os níveis têm de ser seguidos a partir do 2. Um nível acima de um que falta nunca seria
   alcançado, por isso é ignorado com aviso no log. O mesmo para um ficheiro cujo nome não é um

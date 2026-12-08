@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.core.village.Placement;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A kind of building a village may raise (a house, a farm): which structure templates it can use in
@@ -23,14 +24,23 @@ import java.util.Objects;
  * <p>The buildings form a line a village walks along as it grows: each has the {@code level} a
  * village must have reached to raise it ({@link com.devscafe.citymustgrow.core.village.VillageLevel});
  * 1, the default, is open to every village.
+ *
+ * <p>A building may be improved where it stands: {@code upgradesTo} is the kind it turns into (a
+ * house into an improved house). The kind it turns into is never raised on new land: a village
+ * that wants one improves the oldest building that upgrades to it, on the same lot or on the lot
+ * widened into the free ground beside it.
  */
 public record BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLandscape, List<ResourceId> fallback,
                            boolean shelter, boolean blocking, int requiresCartographerLevel, Placement placement,
-                           int level) {
+                           int level, Optional<ResourceId> upgradesTo) {
 
     public BuildingType {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(placement, "placement");
+        Objects.requireNonNull(upgradesTo, "upgradesTo");
+        if (upgradesTo.filter(id::equals).isPresent()) {
+            throw new IllegalArgumentException(id + " cannot upgrade to itself");
+        }
         byLandscape = Map.copyOf(byLandscape);
         fallback = List.copyOf(fallback);
         if (requiresCartographerLevel < 0 || requiresCartographerLevel > 5) {
@@ -41,34 +51,46 @@ public record BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLan
         }
     }
 
+    /** A building that is never improved. */
+    public BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLandscape, List<ResourceId> fallback,
+                        boolean shelter, boolean blocking, int requiresCartographerLevel, Placement placement, int level) {
+        this(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, level, Optional.empty());
+    }
+
     /** No shelter, not blocking, needing no cartographer, placed near the plaza, open to every village. */
     public BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLandscape, List<ResourceId> fallback) {
         this(id, byLandscape, fallback, false, false, 0, Placement.CENTER, 1);
     }
 
+    /** The same building, improved into {@code better} where it stands. */
+    public BuildingType upgradingTo(ResourceId better) {
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, level,
+                Optional.of(better));
+    }
+
     /** The same building, somewhere villagers can hide. */
     public BuildingType sheltering() {
-        return new BuildingType(id, byLandscape, fallback, true, blocking, requiresCartographerLevel, placement, level);
+        return new BuildingType(id, byLandscape, fallback, true, blocking, requiresCartographerLevel, placement, level, upgradesTo);
     }
 
     /** The same building, holding everything less pressing back while the village saves for it. */
     public BuildingType holdingBack() {
-        return new BuildingType(id, byLandscape, fallback, shelter, true, requiresCartographerLevel, placement, level);
+        return new BuildingType(id, byLandscape, fallback, shelter, true, requiresCartographerLevel, placement, level, upgradesTo);
     }
 
     /** The same building, waiting for a cartographer of this level. */
     public BuildingType plannedBy(int cartographerLevel) {
-        return new BuildingType(id, byLandscape, fallback, shelter, blocking, cartographerLevel, placement, level);
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, cartographerLevel, placement, level, upgradesTo);
     }
 
     /** The same building, put where {@code preferred} says. */
     public BuildingType placed(Placement preferred) {
-        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, preferred, level);
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, preferred, level, upgradesTo);
     }
 
     /** The same building, for villages of {@code minimum} level or higher. */
     public BuildingType fromLevel(int minimum) {
-        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, minimum);
+        return new BuildingType(id, byLandscape, fallback, shelter, blocking, requiresCartographerLevel, placement, minimum, upgradesTo);
     }
 
     /** Its templates for the landscape: its own, else its kin's ({@link Landscape#kin()}), else the fallback. */

@@ -312,4 +312,30 @@ class GrowthNeedsTest {
         assertThat(only(rank(quiet, List.of(need), costs(0, 0), Optional.empty()), need).pressure()).isEqualTo(20);
         assertThat(only(rank(attacked, List.of(need), costs(0, 0), Optional.empty()), need).pressure()).isEqualTo(36);
     }
+
+    @Test
+    void a_building_others_are_improved_into_is_an_answer_only_while_one_of_them_stands() {
+        var improved = type("improved_house");
+        var house = HOUSE.upgradingTo(improved.id());
+        var need = SHELTER.answeredBy(List.of(new Need.Answer(house.id()), new Need.Answer(improved.id())));
+        var progression = new Progression(List.of(need), List.of(house, improved), LADDER);
+        var village = crowdedAndHungry();
+
+        var before = GrowthNeeds.rank(village, progression, DIET, any -> 5, type -> 0, Optional.empty()).getFirst();
+        village.plan().add(new Lot(house.id(), new Position(10, 64, 10), 5, 5));
+        var after = GrowthNeeds.rank(village, progression, DIET, any -> 5, type -> 0, Optional.empty()).getFirst();
+
+        assertThat(progression.improvedFrom(improved.id())).containsExactly(house.id());
+        assertThat(progression.improvedFrom(house.id())).isEmpty();
+        assertThat(before.considered()).containsExactly(new Considered(house.id(), Standing.OPEN, false),
+                new Considered(improved.id(), Standing.NOT_NEEDED, false));
+        assertThat(before.answers()).containsExactly(house);
+        assertThat(after.answers()).containsExactly(house, improved);
+    }
+
+    @Test
+    void a_building_never_upgrades_to_itself() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> HOUSE.upgradingTo(HOUSE.id()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

@@ -56,11 +56,14 @@ public final class ContentCodecs {
     /**
      * {@code {"templates": {"plains": [...]}, "default": [...]}}: a kind of building and the structure
      * templates it may use; {@code "shelter": true} for the ones villagers hide in once built;
-     * {@code "level": 3} for the ones only a village of that level or higher raises. When a village
+     * {@code "level": 3} for the ones only a village of that level or higher raises;
+     * {@code "upgrades_to": "citymustgrow:improved_house"} for the ones improved where they stand
+     * into another kind (which is then never raised on new land). When a village
      * wants one is said by the need it answers ({@link NeedSpec}).
      */
     public record BuildingSpec(Map<Landscape, List<ResourceId>> templates, List<ResourceId> fallback, boolean shelter,
-                               boolean blocking, int requiresCartographerLevel, Placement placement, int level) {
+                               boolean blocking, int requiresCartographerLevel, Placement placement, int level,
+                               Optional<ResourceId> upgradesTo) {
     }
 
     /**
@@ -167,7 +170,8 @@ public final class ContentCodecs {
             Codec.intRange(0, 5).optionalFieldOf("requires_cartographer_level", 0)
                     .forGetter(BuildingSpec::requiresCartographerLevel),
             PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement),
-            ExtraCodecs.POSITIVE_INT.optionalFieldOf("level", 1).forGetter(BuildingSpec::level)
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("level", 1).forGetter(BuildingSpec::level),
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("upgrades_to").forGetter(BuildingSpec::upgradesTo)
     ).apply(instance, BuildingSpec::new));
 
     private static final Codec<AnswerSpec> ANSWER = RecordCodecBuilder.<AnswerSpec>create(instance -> instance.group(

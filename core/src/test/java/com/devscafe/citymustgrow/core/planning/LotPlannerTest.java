@@ -356,4 +356,68 @@ class LotPlannerTest {
             assertThat(Math.abs(x)).isLessThanOrEqualTo(12 + 5 + LotPlanner.WATER_REACH + 1);
         });
     }
+
+    private static final ResourceId IMPROVED = ResourceId.parse("citymustgrow:improved_house");
+
+    private Lot standing(int x, int z, int width, int depth) {
+        var lot = new Lot(HOUSE, new Position(x, 63, z), width, depth);
+        plan.add(lot);
+        return lot;
+    }
+
+    @Test
+    void an_improved_building_takes_its_old_lot_and_the_free_ground_beside_it() {
+        var old = standing(10, 10, 5, 5);
+
+        var lot = planner.enlarge(old, IMPROVED, 7, 9, CENTER, plan, flat()).orElseThrow();
+
+        assertThat(lot.building()).isEqualTo(IMPROVED);
+        assertThat(lot.width()).isEqualTo(7);
+        assertThat(lot.depth()).isEqualTo(9);
+        // On the old one's ground, at its height, growing away from the plaza.
+        assertThat(lot.origin()).isEqualTo(new Position(10, 63, 10));
+    }
+
+    @Test
+    void it_keeps_a_paths_width_from_its_neighbours() {
+        var old = standing(10, 10, 5, 5);
+        standing(18, 10, 5, 5);
+
+        var lot = planner.enlarge(old, IMPROVED, 7, 5, CENTER, plan, flat()).orElseThrow();
+
+        assertThat(lot.origin()).isEqualTo(new Position(9, 63, 10)); // a step back: its neighbour keeps its path
+        standing(3, 10, 5, 5);
+        assertThat(planner.enlarge(old, IMPROVED, 7, 5, CENTER, plan, flat())).isEmpty();
+    }
+
+    @Test
+    void it_never_grows_over_a_way_water_or_ground_too_uneven() {
+        var old = standing(10, 10, 5, 5);
+        var street = new FakeTerrain((x, z) -> new Column(63, x >= 15 ? Surface.WAY : Surface.BUILDABLE));
+        var hillside = new FakeTerrain((x, z) -> new Column(x >= 15 ? 67 : 63, Surface.BUILDABLE));
+        var island = new FakeTerrain((x, z) -> new Column(63, x >= 15 || x <= 9 ? Surface.WATER : Surface.BUILDABLE));
+
+        assertThat(planner.enlarge(old, IMPROVED, 7, 5, CENTER, plan, street)).map(Lot::origin).contains(new Position(8, 63, 10));
+        assertThat(planner.enlarge(old, IMPROVED, 7, 5, CENTER, plan, hillside)).map(Lot::origin).contains(new Position(8, 63, 10));
+        assertThat(planner.enlarge(old, IMPROVED, 7, 5, CENTER, plan, island)).isEmpty();
+    }
+
+    @Test
+    void a_smaller_building_stays_within_the_old_lot_whatever_lies_around() {
+        var old = standing(10, 10, 7, 7);
+        var sea = new FakeTerrain((x, z) -> new Column(62, Surface.WATER));
+
+        var lot = planner.enlarge(old, IMPROVED, 5, 7, CENTER, plan, sea).orElseThrow();
+
+        assertThat(lot.origin()).isEqualTo(new Position(12, 63, 10));
+        assertThat(sea.reads).isEmpty();
+    }
+
+    @Test
+    void it_stays_out_of_the_plaza() {
+        var old = standing(6, -2, 5, 5);
+        standing(14, -2, 5, 5);
+
+        assertThat(planner.enlarge(old, IMPROVED, 9, 5, CENTER, plan, flat())).isEmpty();
+    }
 }

@@ -29,4 +29,15 @@ public record Progression(List<Need> needs, List<BuildingType> buildings, LevelL
     public Optional<BuildingType> building(ResourceId id) {
         return buildings.stream().filter(type -> type.id().equals(id)).findFirst();
     }
+
+    /**
+     * The kinds of building that turn into {@code better} when improved
+     * ({@link BuildingType#upgradesTo}); empty for a building raised on new land.
+     */
+    public List<ResourceId> improvedFrom(ResourceId better) {
+        return buildings.stream()
+                .filter(type -> type.upgradesTo().filter(better::equals).isPresent())
+                .map(BuildingType::id)
+                .toList();
+    }
 }

@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.building;
 
+import com.devscafe.citymustgrow.common.work.StreetsSavedData;
 import com.devscafe.citymustgrow.core.building.Facing;
 import com.devscafe.citymustgrow.core.planning.Footpaths;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -44,9 +45,16 @@ public final class LevelFootpaths {
     private static final int DOOR_RISE = 3;
 
     private final ServerLevel level;
+    private final StreetsSavedData streets;
 
     public LevelFootpaths(ServerLevel level) {
         this.level = level;
+        this.streets = StreetsSavedData.of(level);
+    }
+
+    /** The ground as people walk it, with the village's ways (paths, gravel lanes, its paved street). */
+    public Footpaths.Ground ground() {
+        return new Ground();
     }
 
     /**
@@ -211,7 +219,10 @@ public final class LevelFootpaths {
 
         @Override
         public boolean isPath(int x, int z) {
-            return surface(x, z).map(top -> WAYS.contains(level.getBlockState(top).getBlock())).orElse(false);
+            return surface(x, z)
+                    .map(top -> WAYS.contains(level.getBlockState(top).getBlock())
+                            || streets.isStreet(top) && StreetsSavedData.isPaving(level.getBlockState(top)))
+                    .orElse(false);
         }
     }
 }

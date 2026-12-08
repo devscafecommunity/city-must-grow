@@ -38,4 +38,40 @@ class VillageCodecsTest {
         assertThat(life.hungerDays()).isEqualTo(2);
         assertThat(life.incidents()).isEmpty();
     }
+
+    @Test
+    void an_improvement_is_saved_with_the_building_it_replaces() {
+        var house = com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:house");
+        var old = new com.devscafe.citymustgrow.core.village.Lot(house,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 7, 7);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(
+                com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:improved_house"),
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 8), 7, 13);
+        var work = com.devscafe.citymustgrow.core.village.Construction.upgrade(lot,
+                com.devscafe.citymustgrow.api.ResourceId.parse("minecraft:village/plains/houses/plains_medium_house_2"), 2,
+                new com.devscafe.citymustgrow.core.village.Construction.Replaced(old,
+                        com.devscafe.citymustgrow.api.ResourceId.parse("minecraft:village/plains/houses/plains_small_house_1"), 3));
+        work.advance();
+
+        var saved = VillageCodecs.CONSTRUCTION.encodeStart(JsonOps.INSTANCE, work.state()).getOrThrow();
+        var read = VillageCodecs.CONSTRUCTION.parse(JsonOps.INSTANCE, saved).getOrThrow();
+
+        assertThat(read).isEqualTo(work.state());
+        assertThat(com.devscafe.citymustgrow.core.village.Construction.restore(read).replaces()).isEqualTo(work.replaces());
+    }
+
+    @Test
+    void a_work_saved_before_improvements_replaces_nothing() {
+        var saved = net.minecraft.util.GsonHelper.parse("""
+                {"lot": {"building": "citymustgrow:house", "origin": [1, 63, 2], "width": 7, "depth": 7},
+                 "blueprint": "minecraft:village/plains/houses/plains_small_house_1", "rotation": 1, "steps_done": 4}
+                """);
+
+        var read = VillageCodecs.CONSTRUCTION.parse(JsonOps.INSTANCE, saved);
+
+        assertThat(read.result()).hasValueSatisfying(state -> {
+            assertThat(state.replaces()).isEmpty();
+            assertThat(state.repair()).isFalse();
+        });
+    }
 }

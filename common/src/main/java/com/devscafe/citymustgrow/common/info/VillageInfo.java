@@ -56,7 +56,8 @@ public final class VillageInfo {
                         ranked.committed(), ranked.works().stream().map(work -> work.id().toString()).toList()))
                 .toList();
         var tree = growth.tree().stream()
-                .map(type -> new VillageBook.Branch(type.id().toString(), type.level(), village.standing(type.id())))
+                .map(type -> new VillageBook.Branch(type.id().toString(), type.level(), village.standing(type.id()),
+                        growth.improvedFrom(type.id()).stream().findFirst().map(Object::toString).orElse("")))
                 .toList();
         var chronicle = village.life().chronicle().entries().reversed().stream()
                 .map(entry -> new VillageBook.Event(entry.day() + 1, entry.key(), entry.amount()))
