@@ -325,8 +325,8 @@ Por resolver, anotado para os passos seguintes:
 - Uma vila sem câmara e sem lugar para ela fica no nível 1 e não constrói mais nada. Já era assim
   com bibliotecário e cartógrafo obrigatórios; com `"cartography": {"required": false}` é novo.
 - A muralha fechada é vista só nas colunas com o chunk carregado.
-- A população continua a subir no máximo 1 por dia: do nível 2 ao 3 a vila espera por 8
-  habitantes. Ver o passo 2, que não mexeu nesse ritmo.
+- A população subia no máximo 1 por dia, com 20 % de probabilidade: do nível 2 ao 3 a vila
+  esperava por 8 habitantes. Resolvido a seguir ao passo 2 (ver "Ritmo da população").
 
 ### Passo 2: necessidades (feito)
 
@@ -357,11 +357,28 @@ Onde difere do desenho, e porquê:
 
 Por resolver:
 
-- **O ritmo da população não mudou**: no máximo um nascimento por dia de jogo, e só com cama
-  livre. As casas já vêm antes das pessoas, mas do nível 2 ao 3 a vila continua a esperar por 8
-  habitantes. É uma decisão de equilíbrio, não de arquitetura, e fica em aberto.
 - Com o teto de 100 na pressão, uma vila sem câmara e muito apertada de casas já não põe as casas
   à frente da câmara. No jogo isso não acontece (sem câmara a vila está no nível 1 e só a câmara
   está aberta), mas um data pack que abra casas no nível 1 vê a câmara primeiro.
 - Uma necessidade cujas respostas estão todas fechadas pelo nível não aparece ao jogador: só o
   `debug grow why` a mostra. O atril do passo 3 é onde isso se passa a ver.
+
+### Ritmo da população (feito, a seguir ao passo 2)
+
+O passo 2 pôs as casas à frente das pessoas, mas as pessoas continuavam a chegar ao ritmo antigo:
+um nascimento por dia no máximo, com 20 % de probabilidade, ou seja um a cada 5 dias em média. A
+vila do terceiro playtest tinha 5 habitantes e 12 camas e levaria uns 15 dias de jogo a chegar aos
+8 do nível 3.
+
+Agora são as casas que puxam as pessoas (`PopulationGrowth`):
+
+- Cada cama livre pode trazer um habitante por dia, com 50 % de probabilidade
+  (`StandardSystems.BIRTH_CHANCE`).
+- Num dia não enchem mais camas do que a vila tem casais (metade dos habitantes).
+- A comida tem de chegar para a vila **já crescida** durante 3 dias; antes bastava chegar para os
+  que já lá estavam.
+- Continua a ser preciso haver 2 habitantes, e uma vila em racionamento não tem nascimentos.
+
+Com isto o ritmo é o das obras: a vila do playtest (5 habitantes, 7 camas livres) ganha em média
+um habitante por dia, e uma de 16 com as 4 camas livres que o abrigo mantém ganha dois. Os números
+são constantes no código, não estão em data pack.
