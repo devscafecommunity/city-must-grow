@@ -33,7 +33,7 @@ final class GrowthDebug {
             dimension.growth().countHomes(village);
             var needs = dimension.growth().needs(village);
             var listed = needs.stream()
-                    .map(type -> type.id() + " p=" + type.priority())
+                    .map(type -> type.id().toString())
                     .collect(Collectors.joining(", ", "[", "]"));
             reply(context, "%s pop=%d homes=%d needs %s; last decision: %s".formatted(village.name(), village.population(),
                     village.homes(), listed, describe(dimension.growth().lastDecision(village.id()))));
@@ -55,30 +55,43 @@ final class GrowthDebug {
     }
 
     /**
-     * Every building type as the nearest village ranks it: wanted or why not (its condition, its
-     * cartographer), urgency, cost, score, whether the stock affords it and whether the village is
-     * saving for it; then its last decision. Returns the number of types it wants.
+     * Every need as the nearest village ranks it: how hard it presses, its score, whether the
+     * village is saving for one of its answers, each building of its ladder with why it is or is
+     * not an answer now, and for the first answer its cost and whether the stock affords it; then
+     * the village's level with what it lacks for the next, and its last decision. Returns the
+     * number of needs it acts on.
      */
     static int why(CommandContext<CommandSourceStack> context, DimensionRuntime dimension) {
         return withNearestVillage(context, dimension, village -> {
             dimension.growth().countHomes(village);
             var reasons = dimension.growth().why(village);
-            var lines = reasons.stream().map(reason -> {
-                var ranked = reason.ranked();
-                String state = ranked.wanted() ? "wanted"
-                        : !ranked.unlocked() ? "locked until level " + ranked.type().level()
-                        : !ranked.holds() ? "not needed" : "needs a better cartographer";
-                return "%s %s: urgency %.1f, cost %d, score %.1f%s, %s%s".formatted(ranked.type().id(), state,
-                        ranked.urgency(), ranked.cost(), ranked.score(), ranked.committed() ? " (saving for it)" : "",
-                        reason.affordable() ? "affordable" : "not affordable",
-                        reason.template().map(template -> " -> " + template).orElse(" -> no template"));
-            }).collect(Collectors.joining("\n"));
+            var lines = reasons.stream().map(GrowthDebug::describe).collect(Collectors.joining("\n"));
             reply(context, "%s pop=%d homes=%d building=%s\n%s\n%s\nlast decision: %s".formatted(village.name(),
                     village.population(), village.homes(), village.construction().isPresent() ? "yes" : "no",
                     describe(dimension.growth().progress(village)), lines,
                     describe(dimension.growth().lastDecision(village.id()))));
             return (int) reasons.stream().filter(reason -> reason.ranked().wanted()).count();
         });
+    }
+
+    private static String describe(LevelGrowth.Reason reason) {
+        var ranked = reason.ranked();
+        String state = ranked.wanted() ? "wanted" : ranked.pressure() <= 0 ? "not pressing" : "no answer";
+        var ladder = ranked.considered().stream()
+                .map(considered -> "%s %s%s".formatted(considered.building().path(), switch (considered.standing()) {
+                    case OPEN -> "open";
+                    case NOT_NEEDED -> "not needed";
+                    case LOCKED -> "locked by level";
+                    case NEEDS_CARTOGRAPHER -> "needs a better cartographer";
+                    case NO_TEMPLATE -> "has no template here";
+                    case UNKNOWN -> "unknown";
+                }, considered.forNextLevel() ? " (for the next level)" : ""))
+                .collect(Collectors.joining(", ", "[", "]"));
+        var first = ranked.answers().isEmpty() ? "" : "; %s costs %d, %s%s".formatted(ranked.answers().getFirst().id().path(),
+                ranked.cost(), reason.affordable() ? "affordable" : "not affordable",
+                reason.template().map(template -> " -> " + template).orElse(" -> no template"));
+        return "%s %s: pressure %.1f, score %.1f%s %s%s".formatted(ranked.need().id().path(), state, ranked.pressure(),
+                ranked.score(), ranked.committed() ? " (saving for it)" : "", ladder, first);
     }
 
     /** The village's level and, one per line, what it lacks for the next with what each metric reads now. */

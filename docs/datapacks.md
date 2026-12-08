@@ -82,8 +82,8 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
 ```json
 // data/citymustgrow/citymustgrow/building/house.json  ->  citymustgrow:house
 {
-  "priority": 10,
-  "when": "free_homes < 2",
+  "level": 2,
+  "shelter": true,
   "templates": {
     "desert": ["minecraft:village/desert/houses/desert_small_house_1"],
     "plains": ["minecraft:village/plains/houses/plains_small_house_1"]
@@ -92,14 +92,15 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
 }
 ```
 
-- `when`: condição na linguagem de regras. Métricas úteis: `free_homes`, `food_days`,
-  `population` e `buildings.<id>` (lotes deste tipo, por exemplo `buildings.citymustgrow:farm`).
+- O edifício diz **o que é e como se constrói**. Quando a vila o quer está nas necessidades a que
+  ele responde (ver "Necessidades"): um edifício a que nenhuma necessidade responde nunca é
+  construído. `when`, `priority` e `urgency` já não existem aqui.
 - `level` (defeito 1): o nível mínimo da vila para o edifício ficar disponível (ver "Níveis da
-  vila"). Abaixo desse nível a vila não o quer, mesmo com a condição cumprida. O mod traz a câmara
-  no nível 1; casa, quinta e armazém no 2; mercado, poço e torre de vigia no 3; torre de arqueiro
-  no 4.
-- `priority` (defeito 0): a necessidade mais alta é tentada primeiro; se não houver materiais ou
-  espaço, tenta-se a seguinte.
+  vila"). Abaixo desse nível a vila não o constrói, mesmo que uma necessidade o peça. O mod traz a
+  câmara no nível 1; casa, quinta e armazém no 2; mercado, poço e torre de vigia no 3; torre de
+  arqueiro no 4.
+- `blocking` (defeito `false`): enquanto a vila poupa para este edifício não começa mais nenhum.
+  Só a câmara do mod o usa.
 - `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,
   `desert`, `savanna`, `jungle`, `swamp`, `mountain`, `coast`); `default` serve as restantes.
 - `requires_cartographer_level` (0 a 5, defeito 0): o edifício só começa quando a vila tem um
@@ -123,12 +124,68 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   template próprio `citymustgrow:archer_tower`. É uma torre de pedra de 3×7 com escada virada para
   a vila e uma plataforma com parapeito a 4 blocos do chão. Cada arqueiro contratado
   (persona `citymustgrow:archer`) fica no posto da torre livre mais perto, em dias calmos.
-- Tipos que leem métricas desconhecidas são ignorados com aviso no log, como as regras.
 
 Custos: o mod traz também `citymustgrow:village_styles` (arenito, terracota, gelo e neve em
 pedregulho; vidro em carvão; compostor em troncos) e `citymustgrow:free`, que lista com `{}` o que é
 grátis de propósito (terra, areia, culturas, lã, camas). Um GameTest verifica que todos os blocos
 dos templates enviados têm entrada num destes ficheiros.
+
+## Necessidades (`citymustgrow/need/*.json`)
+
+A vila não decide edifício a edifício: mede **necessidades**, pega na que mais aperta e constrói a
+primeira resposta que o seu nível permite.
+
+```json
+// data/citymustgrow/citymustgrow/need/security.json  ->  citymustgrow:security
+{
+  "pressure": 20,
+  "when": "population >= 8",
+  "answers": [
+    { "building": "citymustgrow:watchtower", "when": "buildings.citymustgrow:watchtower < 1" },
+    { "building": "citymustgrow:archer_tower", "when": "buildings.citymustgrow:archer_tower * 16 < population" }
+  ]
+}
+```
+
+- `pressure` (0 a 100, obrigatório): quanto a necessidade aperta quando existe.
+- `urgency` (opcional): expressão somada à pressão enquanto der mais que zero. A comida do mod usa
+  `25 - food_days * 5`: quanto menos dias de comida, mais aperta. O total nunca passa de 100.
+- `when` (opcional): a necessidade só existe enquanto esta condição se cumpre. Sem ela existe
+  sempre.
+- `answers`: a escada de respostas, por ordem. Cada uma tem o `building` e um `when` opcional, a
+  pergunta de diagnóstico ("já tenho uma torre de vigia?"). A vila salta as respostas cujo `when`
+  falha, cujo edifício pede um nível ou um cartógrafo que ela não tem, ou que não têm template para
+  a sua paisagem. Uma resposta sem lugar no terreno dá a vez à seguinte. Uma resposta sem
+  materiais **não** dá: a vila poupa para ela e passa à necessidade seguinte.
+- `next_level` (defeito `false`): a necessidade responde primeiro com o que o **nível seguinte**
+  pede. Lê os requisitos da forma `built.<id> >= n` e `buildings.<id> >= n` do ficheiro do nível e
+  propõe os edifícios de que a vila tem menos lotes que o pedido, o mais barato primeiro; só
+  depois vem a sua própria escada. É a prosperidade do mod.
+- Ordem entre necessidades: pressão, menos 0,05 por unidade de material da primeira resposta (no
+  máximo 10), mais 8 se a vila já está a poupar para uma das respostas. Empate: ordem do id.
+- As condições e a `urgency` leem as métricas das regras, mais `level`, `built.<id>` e
+  `prosperity`. Uma necessidade que lê uma métrica desconhecida é ignorada com aviso no log; uma
+  resposta com um edifício que nenhum data pack define é retirada, com aviso, e o resto da
+  necessidade carrega.
+
+As necessidades do mod:
+
+| Necessidade | Pressão | Existe quando | Respostas |
+|-------------|---------|---------------|-----------|
+| `town_hall` | 100 | 2 habitantes e nenhuma câmara | câmara |
+| `food` | 40, mais `25 - food_days * 5` | menos de 3 dias de comida, ou menos de uma quinta por 4 habitantes | quinta |
+| `shelter` | 30, mais 4 por habitante sem cama | camas livres abaixo de um quarto da população | casa |
+| `security` | 20 | 8 habitantes | torre de vigia (uma); torre de arqueiro (uma por 16 habitantes) |
+| `storage` | 12 | 4 habitantes e nenhum armazém, ou 2 bens no limite e ainda menos de um armazém a mais por cada 8 habitantes | armazém |
+| `commerce` | 10 | 6 habitantes | mercado (um) |
+| `prosperity` | 8 | 2 habitantes e 3 dias de comida | o que o nível seguinte pede; depois o poço (um, a partir de 6 habitantes) |
+
+**Prosperidade** é também uma métrica (`prosperity`, 0 a 100), a soma de cinco parcelas com teto:
+comida (25, cheia com 6 dias), camas livres (15, cheia com uma por cada 4 habitantes), tesouro (15,
+cheio com 4 esmeraldas por habitante, no mínimo 16), variedade de bens (15, cheia com 8 bens
+diferentes com pelo menos 16 unidades) e edifícios (30, cheia com 6 tipos diferentes de pé). Uma
+vila sem ninguém tem 0. Os níveis 5 e 6 do mod pedem 60 e 80.
+
 ## Níveis da vila (`citymustgrow/level/<n>.json`)
 
 Cada vila tem um nível, guardado com ela, que só sobe. Começa no 1. O ficheiro tem o nome do nível
@@ -151,7 +208,7 @@ a que leva e lista o que a vila tem de mostrar para lá chegar:
 - Além das métricas das regras, os níveis podem ler `level`, `built.<id>` (edifícios desse tipo
   já de pé; `buildings.<id>` conta também o que está em obra), `guards` (guardas contratados) e
   `wall_closed` (1 quando a muralha do estilo do nível atual não tem colunas por construir).
-  `guards` e `wall_closed` só existem nos níveis: uma regra ou um edifício que os leia é recusado.
+  `guards` e `wall_closed` só existem nos níveis: uma regra ou uma necessidade que os leia é recusada.
 - Os níveis têm de ser seguidos a partir do 2. Um nível acima de um que falta nunca seria
   alcançado, por isso é ignorado com aviso no log. O mesmo para um ficheiro cujo nome não é um
   número, ou é menor que 2.

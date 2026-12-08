@@ -1,0 +1,9 @@
+{
+  "pressure": 12,
+  "when": "population >= 4 and (buildings.citymustgrow:storehouse < 1 or (storage_full >= 2 and buildings.citymustgrow:storehouse * 8 <= population))",
+  "answers": [
+    {
+      "building": "citymustgrow:storehouse"
+    }
+  ]
+}

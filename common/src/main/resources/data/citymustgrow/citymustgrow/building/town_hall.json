@@ -1,9 +1,7 @@
 {
   "level": 1,
   "shelter": true,
-  "priority": 100,
   "blocking": true,
-  "when": "population >= 2 and buildings.citymustgrow:town_hall < 1",
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_temple_3"

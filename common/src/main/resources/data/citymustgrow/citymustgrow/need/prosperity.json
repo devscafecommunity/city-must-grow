@@ -1,0 +1,11 @@
+{
+  "pressure": 8,
+  "when": "population >= 2 and food_days >= 3",
+  "next_level": true,
+  "answers": [
+    {
+      "building": "citymustgrow:well",
+      "when": "population >= 6 and buildings.citymustgrow:well < 1"
+    }
+  ]
+}

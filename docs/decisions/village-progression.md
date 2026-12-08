@@ -326,4 +326,42 @@ Por resolver, anotado para os passos seguintes:
   com bibliotecário e cartógrafo obrigatórios; com `"cartography": {"required": false}` é novo.
 - A muralha fechada é vista só nas colunas com o chunk carregado.
 - A população continua a subir no máximo 1 por dia: do nível 2 ao 3 a vila espera por 8
-  habitantes. É o passo 2 (casas à frente da população, prosperidade) que tira esse travão.
+  habitantes. Ver o passo 2, que não mexeu nesse ritmo.
+
+### Passo 2: necessidades (feito)
+
+O que existe:
+
+- A vila decide por necessidades (`need/*.json`, sete no mod: câmara, comida, abrigo, segurança,
+  armazenamento, comércio, prosperidade). Cada uma tem pressão, uma condição para existir e uma
+  escada de respostas com perguntas de diagnóstico. Os edifícios deixaram de ter `when`,
+  `priority` e `urgency`.
+- A prosperidade é uma métrica (0 a 100, cinco parcelas com teto) e uma necessidade. Como
+  necessidade responde com o que o nível seguinte pede e a vila ainda não tem, por isso uma vila
+  alimentada e sem nada a apertar continua a construir. É o caso do terceiro playtest, e tem
+  GameTest (`a_village_with_stock_and_nothing_pressing_builds_for_prosperity`).
+- Casas à frente da população: o abrigo aperta quando as camas livres são menos de um quarto dos
+  habitantes (antes: menos de 2 camas livres).
+- Os níveis 5 e 6 pedem prosperidade 60 e 80.
+- O `debug grow why` mostra as necessidades por ordem, com a pressão, a pontuação, o estado de
+  cada resposta e o custo da primeira.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---------|--------------|--------|
+| O nível mínimo está na resposta da necessidade | Está no edifício (`level`, do passo 1) | Um edifício só tem um nível; escrevê-lo em cada necessidade que o usa permitia contradizer a árvore |
+| A prosperidade só gasta acima de uma reserva de stock | A necessidade só existe com 3 dias de comida; não há reserva de materiais | A obra já só arranca se a vila a pode pagar, e as necessidades que apertam vêm sempre antes. Uma reserva de materiais fica para quando houver demolições e melhorias a disputar o stock (passos 5 e 7) |
+| Pressão medida de 0 a 100 por necessidade | Pressão base fixa mais uma `urgency` opcional, com teto de 100 | A linguagem de regras não tem mínimo nem máximo; uma base e um acréscimo dizem o mesmo sem funções novas |
+| Luz, ligação e defesa ativa como necessidades | Só as sete acima | Candeias, muralha, pontes e guardas passam a respostas no passo 4 |
+
+Por resolver:
+
+- **O ritmo da população não mudou**: no máximo um nascimento por dia de jogo, e só com cama
+  livre. As casas já vêm antes das pessoas, mas do nível 2 ao 3 a vila continua a esperar por 8
+  habitantes. É uma decisão de equilíbrio, não de arquitetura, e fica em aberto.
+- Com o teto de 100 na pressão, uma vila sem câmara e muito apertada de casas já não põe as casas
+  à frente da câmara. No jogo isso não acontece (sem câmara a vila está no nível 1 e só a câmara
+  está aberta), mas um data pack que abra casas no nível 1 vê a câmara primeiro.
+- Uma necessidade cujas respostas estão todas fechadas pelo nível não aparece ao jogador: só o
+  `debug grow why` a mostra. O atril do passo 3 é onde isso se passa a ver.

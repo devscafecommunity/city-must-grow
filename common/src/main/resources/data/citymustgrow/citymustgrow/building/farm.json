@@ -1,9 +1,6 @@
 {
   "level": 2,
-  "priority": 40,
   "placement": "water",
-  "urgency": "25 - food_days * 5",
-  "when": "food_days < 3 or buildings.citymustgrow:farm * 4 < population",
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_small_farm_1"

@@ -54,25 +54,26 @@ public final class ContentCodecs {
     }
 
     /**
-     * {@code {"priority": 10, "when": "free_homes < 2", "templates": {"plains": [...]}, "default": [...]}}:
-     * a kind of building, when a village needs it and the structure templates it may use;
-     * {@code "shelter": true} for the ones villagers hide in once built; {@code "level": 3} for the
-     * ones only a village of that level or higher raises.
+     * {@code {"templates": {"plains": [...]}, "default": [...]}}: a kind of building and the structure
+     * templates it may use; {@code "shelter": true} for the ones villagers hide in once built;
+     * {@code "level": 3} for the ones only a village of that level or higher raises. When a village
+     * wants one is said by the need it answers ({@link NeedSpec}).
      */
-    public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                               List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
-                               int requiresCartographerLevel, Placement placement, int level) {
+    public record BuildingSpec(Map<Landscape, List<ResourceId>> templates, List<ResourceId> fallback, boolean shelter,
+                               boolean blocking, int requiresCartographerLevel, Placement placement, int level) {
+    }
 
-        public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                            List<ResourceId> fallback, boolean shelter) {
-            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0, Placement.CENTER, 1);
-        }
+    /**
+     * {@code {"pressure": 40, "urgency": "25 - food_days * 5", "when": "food_days < 3",
+     * "answers": [{"building": "citymustgrow:farm"}]}}: something a village may be short of, how hard
+     * it presses and the buildings that answer it, in order ({@link com.devscafe.citymustgrow.core.rules.Need}).
+     */
+    public record NeedSpec(double pressure, Optional<Expression> urgency, Optional<Condition> when, boolean nextLevel,
+                           List<AnswerSpec> answers) {
+    }
 
-        public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                            List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
-                            int requiresCartographerLevel) {
-            this(priority, when, templates, fallback, shelter, urgency, blocking, requiresCartographerLevel, Placement.CENTER, 1);
-        }
+    /** {@code {"building": "citymustgrow:well", "when": "buildings.citymustgrow:well < 1"}}: one answer of a need. */
+    public record AnswerSpec(ResourceId building, Optional<Condition> when) {
     }
 
     /**
@@ -154,19 +155,29 @@ public final class ContentCodecs {
     }, placement -> placement.name().toLowerCase(Locale.ROOT));
 
     public static final Codec<BuildingSpec> BUILDING = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.optionalFieldOf("priority", 0).forGetter(BuildingSpec::priority),
-            CONDITION.fieldOf("when").forGetter(BuildingSpec::when),
             Codec.unboundedMap(LANDSCAPE, VillageCodecs.RESOURCE_ID.listOf())
                     .optionalFieldOf("templates", Map.of()).forGetter(BuildingSpec::templates),
             VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback),
             Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter),
-            EXPRESSION.optionalFieldOf("urgency").forGetter(BuildingSpec::urgency),
             Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking),
             Codec.intRange(0, 5).optionalFieldOf("requires_cartographer_level", 0)
                     .forGetter(BuildingSpec::requiresCartographerLevel),
             PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("level", 1).forGetter(BuildingSpec::level)
     ).apply(instance, BuildingSpec::new));
+
+    private static final Codec<AnswerSpec> ANSWER = RecordCodecBuilder.create(instance -> instance.group(
+            VillageCodecs.RESOURCE_ID.fieldOf("building").forGetter(AnswerSpec::building),
+            CONDITION.optionalFieldOf("when").forGetter(AnswerSpec::when)
+    ).apply(instance, AnswerSpec::new));
+
+    public static final Codec<NeedSpec> NEED = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.doubleRange(0, 100).fieldOf("pressure").forGetter(NeedSpec::pressure),
+            EXPRESSION.optionalFieldOf("urgency").forGetter(NeedSpec::urgency),
+            CONDITION.optionalFieldOf("when").forGetter(NeedSpec::when),
+            Codec.BOOL.optionalFieldOf("next_level", false).forGetter(NeedSpec::nextLevel),
+            ANSWER.listOf().optionalFieldOf("answers", List.of()).forGetter(NeedSpec::answers)
+    ).apply(instance, NeedSpec::new));
 
     private static final Codec<LevelRule.Requirement> REQUIREMENT = Codec.STRING.comapFlatMap(
             raw -> parseCondition(raw).map(condition -> new LevelRule.Requirement(raw, condition)),

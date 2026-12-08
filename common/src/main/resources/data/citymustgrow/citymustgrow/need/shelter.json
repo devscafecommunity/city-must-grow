@@ -1,0 +1,10 @@
+{
+  "pressure": 30,
+  "urgency": "(population - homes) * 4",
+  "when": "free_homes * 4 < population",
+  "answers": [
+    {
+      "building": "citymustgrow:house"
+    }
+  ]
+}
