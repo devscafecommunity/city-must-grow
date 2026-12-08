@@ -22,11 +22,11 @@ public record JobProduction(Economy economy) implements SimulationSystem {
             double remaining = remainingFraction(job, workers, village.workLedger().settle(job.job()));
             for (var output : job.yields()) {
                 double expected = workers * output.perWorkerPerDay() * remaining;
-                village.stockpile().deposit(output.resource(), Quantities.stochasticRound(expected, context.random()));
+                village.stockpile().store(output.resource(), Quantities.stochasticRound(expected, context.random()));
             }
             // Rare finds are never delivered physically: always found at their full daily rate.
             for (var find : job.finds()) {
-                village.stockpile().deposit(find.resource(),
+                village.stockpile().store(find.resource(),
                         Quantities.stochasticRound(workers * find.perWorkerPerDay(), context.random()));
             }
         }

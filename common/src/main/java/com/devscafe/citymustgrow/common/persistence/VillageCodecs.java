@@ -65,10 +65,8 @@ public final class VillageCodecs {
     private static final Codec<NavigableMap<ResourceId, Integer>> WORKFORCE =
             Codec.unboundedMap(RESOURCE_ID, Codec.INT).xmap(VillageCodecs::sorted, map -> map);
 
-    public static final Codec<Storehouse.State> STOREHOUSE = RecordCodecBuilder.create(instance -> instance.group(
-            POSITION.fieldOf("chest").forGetter(Storehouse.State::chest),
-            LONG_BY_ID.lenientOptionalFieldOf("shown", sorted(Map.of())).forGetter(Storehouse.State::shown)
-    ).apply(instance, Storehouse.State::new));
+    public static final Codec<Storehouse> STOREHOUSE = POSITION.fieldOf("chest").codec()
+            .xmap(Storehouse::new, Storehouse::chest);
 
     public static final Codec<Lot> LOT = RecordCodecBuilder.create(instance -> instance.group(
             RESOURCE_ID.fieldOf("building").forGetter(Lot::building),

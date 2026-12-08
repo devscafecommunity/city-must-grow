@@ -20,9 +20,9 @@ public record Recipe(ResourceId input, int inputCount, ResourceId output, int ou
         }
     }
 
-    /** Crafts as many times as the stock allows; returns the output produced. */
+    /** Crafts as many times as the stock allows and has room for; returns the output produced. */
     public long craftAll(Stockpile stock) {
-        long times = stock.amount(input) / inputCount;
+        long times = Math.min(stock.amount(input) / inputCount, stock.room(output) / outputCount);
         if (times == 0) {
             return 0;
         }

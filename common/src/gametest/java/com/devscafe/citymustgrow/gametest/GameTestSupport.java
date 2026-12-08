@@ -35,6 +35,39 @@ final class GameTestSupport {
         return player;
     }
 
+    /** Uses the village's chest as {@code player}, as a click on the block does; the menu they then hold. */
+    static com.devscafe.citymustgrow.protocol.VillageChestMenu openVillageChest(
+            GameTestHelper helper, net.minecraft.server.level.ServerPlayer player,
+            com.devscafe.citymustgrow.core.village.Village village) {
+        var chest = village.storehouse().orElseThrow().chest();
+        var pos = new BlockPos(chest.x(), chest.y(), chest.z());
+        helper.getLevel().getBlockState(pos).useWithoutItem(helper.getLevel(), player,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),
+                        net.minecraft.core.Direction.UP, pos, false));
+        if (player.containerMenu instanceof com.devscafe.citymustgrow.protocol.VillageChestMenu menu) {
+            return menu;
+        }
+        throw helper.assertionException(net.minecraft.network.chat.Component.literal(
+                "the village chest should open, the player holds " + player.containerMenu));
+    }
+
+    /** The menu slot (of the stock, or of the player's own) holding {@code item}; -1 with none. */
+    static int slotHolding(com.devscafe.citymustgrow.protocol.VillageChestMenu menu, net.minecraft.world.item.Item item,
+                           boolean stock) {
+        return java.util.stream.IntStream.range(0, menu.slots.size())
+                .filter(index -> menu.isStock(menu.slots.get(index)) == stock && menu.slots.get(index).getItem().is(item))
+                .findFirst().orElse(-1);
+    }
+
+    /** A shift-click on the menu slot holding {@code item}, as the packet handler does it. */
+    static void shiftClick(GameTestHelper helper, com.devscafe.citymustgrow.protocol.VillageChestMenu menu,
+                           net.minecraft.server.level.ServerPlayer player, net.minecraft.world.item.Item item, boolean stock) {
+        int slot = slotHolding(menu, item, stock);
+        helper.assertTrue(slot >= 0, "the chest should show " + item + (stock ? " in the stock" : " in the inventory"));
+        menu.clicked(slot, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, player);
+        menu.broadcastChanges();
+    }
+
     /** Runs a command as the server console and returns Brigadier's result code. */
     static int execute(GameTestHelper helper, String command) {
         return execute(helper, command, helper.getLevel().getServer().createCommandSourceStack());

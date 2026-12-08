@@ -44,7 +44,7 @@ class VillageTextTest {
                 .filter(key -> !key.endsWith("."))
                 .collect(Collectors.toSet());
         // Built from the deal's status and the price's mood (core and protocol enums).
-        Stream.of("not_traded_here", "nothing_offered", "warehouse_busy", "village_cannot_pay", "out_of_stock",
+        Stream.of("not_traded_here", "nothing_offered", "warehouse_full", "village_cannot_pay", "out_of_stock",
                         "cannot_afford", "untrusted")
                 .forEach(status -> used.add("citymustgrow.market.refused." + status));
         for (var mood : MarketOffer.Mood.values()) {

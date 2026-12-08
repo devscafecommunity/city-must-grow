@@ -9,7 +9,8 @@ public record Deal(Status status, ResourceId item, long quantity, long emeralds)
         DONE,
         NOT_TRADED_HERE,
         NOTHING_OFFERED,
-        WAREHOUSE_BUSY,
+        /** The village's stock has no room for more of the good. */
+        WAREHOUSE_FULL,
         VILLAGE_CANNOT_PAY,
         OUT_OF_STOCK,
         CANNOT_AFFORD,

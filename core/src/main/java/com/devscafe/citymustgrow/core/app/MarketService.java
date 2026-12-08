@@ -22,7 +22,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.BiFunction;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -66,24 +65,19 @@ public final class MarketService {
     private final TradeLedger ledger;
     private final GameClock clock;
     private final Supplier<Market> market;
-    private final Predicate<Village> settleWarehouse;
     private final BiFunction<Village, ResourceId, Long> demand;
     private final BiFunction<Village, TraderId, Long> alliedPoints;
     private BiFunction<Village, ResourceId, MarketInterest> interest = (village, item) -> MarketInterest.NONE;
 
-    /**
-     * @param market          asked on every call, so reloaded prices take effect at once
-     * @param settleWarehouse syncs the village's warehouse chest now; false if it cannot
-     */
-    public MarketService(VillageRepository villages, TradeLedger ledger, GameClock clock, Supplier<Market> market,
-                         Predicate<Village> settleWarehouse) {
-        this(villages, ledger, clock, market, settleWarehouse, (village, item) -> 0L);
+    /** @param market asked on every call, so reloaded prices take effect at once */
+    public MarketService(VillageRepository villages, TradeLedger ledger, GameClock clock, Supplier<Market> market) {
+        this(villages, ledger, clock, market, (village, item) -> 0L);
     }
 
     /** @param demand units the village wants of a good beyond its target ({@link MarketDemand}) */
     public MarketService(VillageRepository villages, TradeLedger ledger, GameClock clock, Supplier<Market> market,
-                         Predicate<Village> settleWarehouse, BiFunction<Village, ResourceId, Long> demand) {
-        this(villages, ledger, clock, market, settleWarehouse, demand, (village, trader) -> 0L);
+                         BiFunction<Village, ResourceId, Long> demand) {
+        this(villages, ledger, clock, market, demand, (village, trader) -> 0L);
     }
 
     /**
@@ -91,13 +85,11 @@ public final class MarketService {
      *                     relations): a good name, or a thief's, travels between friends
      */
     public MarketService(VillageRepository villages, TradeLedger ledger, GameClock clock, Supplier<Market> market,
-                         Predicate<Village> settleWarehouse, BiFunction<Village, ResourceId, Long> demand,
-                         BiFunction<Village, TraderId, Long> alliedPoints) {
+                         BiFunction<Village, ResourceId, Long> demand, BiFunction<Village, TraderId, Long> alliedPoints) {
         this.villages = Objects.requireNonNull(villages, "villages");
         this.ledger = Objects.requireNonNull(ledger, "ledger");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.market = Objects.requireNonNull(market, "market");
-        this.settleWarehouse = Objects.requireNonNull(settleWarehouse, "settleWarehouse");
         this.demand = Objects.requireNonNull(demand, "demand");
         this.alliedPoints = Objects.requireNonNull(alliedPoints, "alliedPoints");
     }
@@ -170,11 +162,14 @@ public final class MarketService {
         long worth = 0;
         for (var entry : new TreeMap<>(goods).entrySet()) {
             var good = current.prices().find(entry.getKey());
-            if (good.isEmpty() || entry.getValue() <= 0) {
+            boolean money = entry.getKey().equals(Market.CURRENCY);
+            if ((good.isEmpty() && !money) || entry.getValue() <= 0) {
                 continue;
             }
-            var curve = good.get().curve(village.population(), demand.apply(village, entry.getKey()));
-            long value = current.saleValue(curve, village.stockpile().amount(entry.getKey()), entry.getValue(), 0);
+            // Emeralds out of the treasury are worth themselves.
+            long value = money ? entry.getValue() : current.saleValue(
+                    good.get().curve(village.population(), demand.apply(village, entry.getKey())),
+                    village.stockpile().amount(entry.getKey()), entry.getValue(), 0);
             worth += value;
             var standing = ledger.standing(village.id(), trader).penalize(THEFT_PENALTY * value, today());
             ledger.record(village.id(), new TradeRecord(clock.gameTime(), trader, Side.STOLE, entry.getKey(),
@@ -186,7 +181,8 @@ public final class MarketService {
     /**
      * The trader took these goods from the warehouse chest (the stock already lost them) carrying
      * {@code budget} emeralds (R4.10): as many as the budget covers are bought, at the price of buying
-     * them over the counter, good by good; the rest is {@link #theft}. The caller takes
+     * them over the counter, good by good; the rest is {@link #theft}, and so are emeralds out of
+     * the treasury ({@code budget} must not count those). The caller takes
      * {@link Taken#paid()} emeralds from the trader.
      */
     public Taken taken(Village village, TraderId trader, Map<ResourceId, Long> goods, long budget) {
@@ -199,6 +195,11 @@ public final class MarketService {
         for (var entry : new TreeMap<>(goods).entrySet()) {
             var good = current.prices().find(entry.getKey());
             long units = entry.getValue();
+            if (entry.getKey().equals(Market.CURRENCY) && units > 0) {
+                // The treasury is not for sale: emeralds taken from it are never "paid for" with emeralds.
+                stolen.put(entry.getKey(), units);
+                continue;
+            }
             if (good.isEmpty() || units <= 0) {
                 continue;
             }
@@ -240,14 +241,19 @@ public final class MarketService {
         return penalty;
     }
 
-    /** The trader offers up to {@code offered} units; the village takes as many as it can pay for. */
+    /** The trader offers up to {@code offered} units; the village takes as many as it can pay for and has room for. */
     public Deal sell(Village village, TraderId trader, ResourceId item, long offered) {
         return trade(village, trader, item, offered, terms -> {
             if (terms.standing().untrusted(terms.today())) {
                 return Deal.refused(Status.UNTRUSTED, item);
             }
             long stock = village.stockpile().amount(item);
-            long quantity = terms.market().sellable(terms.curve(), stock, offered, treasury(village), terms.bonus());
+            long room = village.stockpile().room(item);
+            if (room == 0) {
+                return Deal.refused(Status.WAREHOUSE_FULL, item);
+            }
+            long quantity = terms.market().sellable(terms.curve(), stock, Math.min(offered, room), treasury(village),
+                    terms.bonus());
             long paid = terms.market().saleValue(terms.curve(), stock, quantity, terms.bonus());
             if (quantity == 0 || paid == 0) {
                 return Deal.refused(Status.VILLAGE_CANNOT_PAY, item);
@@ -288,11 +294,6 @@ public final class MarketService {
         if (quantity <= 0) {
             return Deal.refused(Status.NOTHING_OFFERED, item);
         }
-        if (!settleWarehouse.test(village)) {
-            return Deal.refused(Status.WAREHOUSE_BUSY, item);
-        }
-        // Settling may have just found a theft by this very trader: decide on the standing after it.
-        terms = terms(village, trader, item);
         // Decided before the sale: the sale itself may cover what the village asked for.
         var care = side == Side.SOLD ? interest(village, item) : MarketInterest.NONE;
         var deal = exchange.apply(terms.get());
@@ -301,7 +302,6 @@ public final class MarketService {
             ledger.record(village.id(), new TradeRecord(clock.gameTime(), trader, side, item, deal.quantity(), deal.emeralds()),
                     terms.get().standing().earn(earned, terms.get().today()));
             villages.save(village);
-            settleWarehouse.test(village);
         }
         return deal;
     }

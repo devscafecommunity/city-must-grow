@@ -20,7 +20,7 @@ public record VillageSnapshot(
         NavigableMap<ResourceId, Policies.JobModifier> jobModifiers,
         NavigableMap<ResourceId, Long> rulesLastFired,
         NavigableMap<ResourceId, Long> workDelivered,
-        Optional<Storehouse.State> storehouse,
+        Optional<Storehouse> storehouse,
         List<Lot> lots,
         Optional<Construction.State> construction,
         Life.State life,

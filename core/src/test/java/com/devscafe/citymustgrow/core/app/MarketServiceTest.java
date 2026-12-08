@@ -19,10 +19,10 @@ import com.devscafe.citymustgrow.core.trade.TradeRecord;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,14 +38,9 @@ class MarketServiceTest {
     private final InMemoryVillageRepository villages = new InMemoryVillageRepository();
     private final InMemoryTradeLedger ledger = new InMemoryTradeLedger();
     private final ManualGameClock clock = new ManualGameClock();
-    private final List<Village> settled = new ArrayList<>();
-    private boolean warehouseFree = true;
     private final Market market = new Market(new PriceList(List.of(
             new TradeGood(IRON, 0.25, 400, 0), new TradeGood(BREAD, 0.2, 64, 0))), MarketTerms.DEFAULT);
-    private final MarketService service = new MarketService(villages, ledger, clock, () -> market, village -> {
-        settled.add(village);
-        return warehouseFree;
-    });
+    private final MarketService service = new MarketService(villages, ledger, clock, () -> market);
     private final Village village = Village.found(new VillageId(new UUID(0, 9)),
             VillageSite.at(new Position(0, 64, 0), Landscape.PLAINS), "Feira", 1L, 0L);
 
@@ -89,7 +84,7 @@ class MarketServiceTest {
 
     @Test
     void selling_what_the_village_asks_for_earns_double_standing() {
-        var wanting = new MarketService(villages, ledger, clock, () -> market, unused -> true,
+        var wanting = new MarketService(villages, ledger, clock, () -> market,
                 (target, item) -> item.equals(IRON) ? 600L : 0L)
                 .withInterest((target, item) -> item.equals(IRON)
                         ? MarketInterest.of(1_000, false, 0, 0, 0) : MarketInterest.NONE);
@@ -137,22 +132,17 @@ class MarketServiceTest {
     }
 
     @Test
-    void no_trade_while_the_warehouse_chest_cannot_be_settled() {
-        village.stockpile().deposit(EMERALD, 500);
-        warehouseFree = false;
+    void the_village_buys_only_what_its_stock_has_room_for() {
+        village.stockpile().deposit(EMERALD, 100_000);
+        village.stockpile().deposit(IRON, Storage.BASE - 10);
 
-        assertThat(service.sell(village, ALEX, IRON, 64).status()).isEqualTo(Status.WAREHOUSE_BUSY);
-        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(500);
-        assertThat(village.stockpile().amount(IRON)).isZero();
-    }
+        Deal deal = service.sell(village, ALEX, IRON, 64);
 
-    @Test
-    void the_warehouse_is_settled_before_and_after_every_trade() {
-        village.stockpile().deposit(EMERALD, 500);
-
-        service.sell(village, ALEX, IRON, 64);
-
-        assertThat(settled).containsExactly(village, village);
+        assertThat(deal.status()).isEqualTo(Status.DONE);
+        assertThat(deal.quantity()).isEqualTo(10);
+        assertThat(village.stockpile().amount(IRON)).isEqualTo(Storage.BASE);
+        assertThat(service.sell(village, ALEX, IRON, 64).status()).isEqualTo(Status.WAREHOUSE_FULL);
+        assertThat(village.stockpile().amount(IRON)).isEqualTo(Storage.BASE);
     }
 
     @Test
@@ -304,6 +294,18 @@ class MarketServiceTest {
         assertThat(village.stockpile().amount(EMERALD)).isEqualTo(price);
         assertThat(ledger.history(village.id())).extracting(TradeRecord::side).containsExactly(TradeRecord.Side.BOUGHT);
         assertThat(ledger.standing(village.id(), ALEX).untrusted(0)).isFalse();
+    }
+
+    @Test
+    void emeralds_taken_out_of_the_treasury_are_theft_whatever_the_trader_carries() {
+        village.stockpile().deposit(EMERALD, 500 - 40); // 40 already out of the chest
+
+        var taken = service.taken(village, ALEX, Map.of(EMERALD, 40L), 1_000);
+
+        assertThat(taken).isEqualTo(new MarketService.Taken(Map.of(), 0, 40));
+        assertThat(village.stockpile().amount(EMERALD)).isEqualTo(500 - 40);
+        assertThat(ledger.history(village.id())).extracting(TradeRecord::side).containsExactly(TradeRecord.Side.STOLE);
+        assertThat(ledger.standing(village.id(), ALEX).untrusted(0)).isTrue();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -14,9 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BellBlock;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /** The village's heart ({@code citymustgrow:town_hall}): where everyone gathers once it is built. */
 public final class TownHall {
@@ -86,9 +85,9 @@ public final class TownHall {
     }
 
     /**
-     * The warehouse chest follows the bell into the hall (playtest: the bell moved, the chest stayed
-     * behind): it goes, contents and all, to the free floor spot beside the bell, and the village
-     * remembers it there. Left where it is if the hall has no room or someone has it open.
+     * The village chest follows the bell into the hall (playtest: the bell moved, the chest stayed
+     * behind): it goes to the free floor spot beside the bell, and the village remembers it there.
+     * Left where it is if the hall has no room.
      */
     public static Optional<BlockPos> moveChestBeside(ServerLevel level, Village village, Lot hall, BlockPos bell) {
         var storehouse = village.storehouse();
@@ -97,8 +96,7 @@ public final class TownHall {
         }
         var old = storehouse.get().chest();
         var from = new BlockPos(old.x(), old.y(), old.z());
-        if (!level.isLoaded(from) || !(level.getBlockEntity(from) instanceof ChestBlockEntity chest)
-                || ChestBlockEntity.getOpenCount(level, from) > 0
+        if (!level.isLoaded(from) || !level.getBlockState(from).is(VillageChestBlocks.block())
                 || (insideHall(hall, from) && from.distSqr(bell) <= 8 && from.getY() == bell.getY())) {
             return Optional.empty();
         }
@@ -111,18 +109,8 @@ public final class TownHall {
                 .min(Comparator.comparingInt((BlockPos pos) -> tidiness(level, pos).orElseThrow())
                         .thenComparingDouble(pos -> pos.distSqr(bell)).thenComparing(BlockPos::asLong));
         spot.ifPresent(to -> {
-            var items = new ArrayList<ItemStack>();
-            for (int slot = 0; slot < chest.getContainerSize(); slot++) {
-                items.add(chest.removeItemNoUpdate(slot));
-            }
             level.removeBlock(from, false);
-            level.setBlockAndUpdate(to, Blocks.CHEST.defaultBlockState());
-            if (level.getBlockEntity(to) instanceof ChestBlockEntity moved) {
-                for (int slot = 0; slot < items.size() && slot < moved.getContainerSize(); slot++) {
-                    moved.setItem(slot, items.get(slot));
-                }
-                moved.setChanged();
-            }
+            level.setBlockAndUpdate(to, VillageChestBlocks.block().defaultBlockState());
             village.moveStorehouse(new Position(to.getX(), to.getY(), to.getZ()));
         });
         return spot;

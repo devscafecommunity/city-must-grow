@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.contract.ContractBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
+import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
@@ -25,6 +26,8 @@ import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageChestMenu;
+import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -59,6 +62,11 @@ public final class CityMustGrowFabric implements ModInitializer {
         // Public on Fabric through Fabric API's transitive access wideners.
         ContractMenu.bind(Registry.register(BuiltInRegistries.MENU, ContractMenu.KEY,
                 new MenuType<>(ContractMenu::new, FeatureFlags.VANILLA_SET)));
+        VillageChestBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, VillageChestBlocks.BLOCK_KEY,
+                VillageChestBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, VillageChestBlocks.ITEM_KEY, VillageChestBlocks.createItem(VillageChestBlocks.block()));
+        VillageChestMenu.bind(Registry.register(BuiltInRegistries.MENU, VillageChestMenu.KEY,
+                new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET)));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);
@@ -76,6 +84,9 @@ public final class CityMustGrowFabric implements ModInitializer {
         registerVillageInfo(mod);
         registerMarket(mod);
         registerRequests(mod);
+        PayloadTypeRegistry.playC2S().register(VillageChestSearch.TYPE, VillageChestSearch.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(VillageChestSearch.TYPE,
+                (payload, context) -> mod.onVillageChestSearch(context.player(), payload));
     }
 
     /** The market screen: offers go to the client, orders and the closing come back. */

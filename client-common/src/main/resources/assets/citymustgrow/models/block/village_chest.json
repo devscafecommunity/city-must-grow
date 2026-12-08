@@ -1,0 +1,1 @@
+{"parent": "minecraft:block/cube_bottom_top", "textures": {"top": "citymustgrow:block/village_chest_top", "bottom": "citymustgrow:block/village_chest_bottom", "side": "citymustgrow:block/village_chest_side"}}

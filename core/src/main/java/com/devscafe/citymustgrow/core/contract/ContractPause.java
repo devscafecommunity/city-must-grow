@@ -31,8 +31,10 @@ public enum ContractPause {
     NOT_TRADED,
     /** The owner stole from the village or hurt its people: it will not deal with them for now. */
     UNTRUSTED,
-    /** The market was busy (its warehouse in use, too many orders): it tries again at the next trade. */
-    BUSY;
+    /** The market was busy (too many orders): it tries again at the next trade. */
+    BUSY,
+    /** The village's stock has no room for more of the good. */
+    VILLAGE_FULL;
 
     /** The pause a refused deal means. */
     public static ContractPause of(Deal.Status status) {
@@ -41,7 +43,8 @@ public enum ContractPause {
             case NOT_TRADED_HERE -> NOT_TRADED;
             case NOTHING_OFFERED, CANNOT_AFFORD -> NO_PAYMENT;
             case OUT_OF_STOCK -> OUT_OF_STOCK;
-            case WAREHOUSE_BUSY, RATE_LIMITED -> BUSY;
+            case RATE_LIMITED -> BUSY;
+            case WAREHOUSE_FULL -> VILLAGE_FULL;
             case VILLAGE_CANNOT_PAY -> VILLAGE_CANNOT_PAY;
             case UNTRUSTED -> UNTRUSTED;
             case INVENTORY_FULL -> OUTPUT_FULL;

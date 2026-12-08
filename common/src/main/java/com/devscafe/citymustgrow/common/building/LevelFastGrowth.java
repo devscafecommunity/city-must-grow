@@ -30,7 +30,7 @@ import net.minecraft.tags.TagKey;
 
 /**
  * Debug fast growth ({@code /citymustgrow debug fastgrowth}): every village near a player gets
- * what it needs in its stock (and so in its chest) as soon as it needs it ({@link FastGrowth}),
+ * what it needs in its stock as soon as it needs it ({@link FastGrowth}),
  * and starts its next building as soon as the last one is done, without waiting for its daily
  * council. Only the village's own builder works at night: vanilla villagers keep their hours (RP.9).
  *
@@ -100,7 +100,7 @@ public final class LevelFastGrowth {
     }
 
     private void grow(Village village, Set<ResourceId> kit) {
-        boolean changed = supply(village, FastGrowth.floors(kit, wanted(village)));
+        boolean changed = supply(village, FastGrowth.floors(kit, singles(kit), wanted(village)));
         long now = level.getGameTime();
         if (village.construction().isEmpty() && retryAt.getOrDefault(village.id(), Long.MIN_VALUE) <= now) {
             var attempts = growth.decide(village);
@@ -146,6 +146,16 @@ public final class LevelFastGrowth {
                 .map(Persona::equipment)
                 .forEach(equipment -> equipment.values().forEach(item -> kit.add(Goods.id(item))));
         return kit;
+    }
+
+    /** The goods of the kit that do not stack: a few of each are enough. */
+    private static Set<ResourceId> singles(Set<ResourceId> kit) {
+        var singles = new LinkedHashSet<ResourceId>();
+        kit.forEach(good -> Optional.ofNullable(Identifier.tryBuild(good.namespace(), good.path()))
+                .flatMap(BuiltInRegistries.ITEM::getOptional)
+                .filter(item -> item.getDefaultMaxStackSize() == 1)
+                .ifPresent(item -> singles.add(good)));
+        return singles;
     }
 
     /** The bill of the building the village last could not afford, a tag paid with its first item. */

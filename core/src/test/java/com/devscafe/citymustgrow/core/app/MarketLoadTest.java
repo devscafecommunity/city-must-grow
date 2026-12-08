@@ -58,8 +58,7 @@ class MarketLoadTest {
     private final Market market = new Market(new PriceList(List.of(
             new TradeGood(GOODS.get(0), 0.2, 64, 2), new TradeGood(GOODS.get(1), 1.5, 32, 1),
             new TradeGood(GOODS.get(2), 0.25, 128, 2), new TradeGood(GOODS.get(3), 0.05, 256, 4))), MarketTerms.DEFAULT);
-    private final MarketService service = new MarketService(villages, new InMemoryTradeLedger(), clock, () -> market,
-            village -> true);
+    private final MarketService service = new MarketService(villages, new InMemoryTradeLedger(), clock, () -> market);
 
     @Test
     @Timeout(value = 20, unit = TimeUnit.SECONDS)
