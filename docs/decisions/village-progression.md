@@ -1,0 +1,293 @@
+# Progressão da vila: nível, árvore de construções e decisão por necessidades
+
+Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
+Estado: **proposta**, à espera da revisão do operador. As questões da secção 12 têm um default
+recomendado; o que não for contestado fica decidido assim.
+
+## 1. Contexto
+
+O objetivo do mod é uma vila que cresce sozinha, de um lugarejo até um reino com capital, cidades
+muradas e comércio, sem o jogador gerir nada. A inspiração é o Civilization VI: o crescimento tem
+etapas visíveis e cada etapa abre coisas novas.
+
+O terceiro playtest (2026-12-08, sem fastgrowth) mostrou que isso ainda não acontece. A vila
+"Ribeira Alegre" construiu a câmara, 2 quintas, 2 casas e o armazém, e depois só reparou o que
+tinha. O save e o log dizem porquê:
+
+- A vila tinha 5 habitantes e 12 camas.
+- Cada tipo de edifício tem uma condição fixa (`BuildingType.when`), quase sempre presa à
+  população: casa com menos de 2 camas livres, poço e mercado aos 6 habitantes, torres aos 8.
+- Só há 8 tipos de edifício.
+- A população sobe no máximo 1 por dia de jogo, e só com comida de reserva (`PopulationGrowth`).
+
+Com a população parada, nenhuma condição se cumpria e a vila não tinha nada para querer. O
+problema é de desenho: a vila decide por uma lista de condições soltas, e não há nada que a puxe
+para a etapa seguinte.
+
+Há três queixas ligadas, do mesmo playtest:
+
+- As estruturas nunca melhoram nem se reorganizam: uma casa pequena fica pequena para sempre, e
+  os caminhos são sempre terra batida.
+- A informação da vila está espalhada por vários HUD e por um livro aberto por tecla.
+- Todas as vilas do mesmo bioma são iguais, porque usam as mesmas peças vanilla.
+
+## 2. Decisão
+
+1. A vila ganha um **nível** explícito, de 1 a 6. Subir de nível é o motor do crescimento.
+2. Os edifícios formam uma **árvore linear**: cada um tem um nível mínimo.
+3. A vila decide por **necessidades**. Cada necessidade tem uma pressão medida e uma escada de
+   respostas; a vila responde à que mais aperta com a resposta que o seu nível permite.
+4. Quando nada aperta, a vila investe em **prosperidade**, que é o que a faz subir de nível. Uma
+   vila com recursos nunca fica parada.
+5. Os edifícios **melhoram no próprio lote** e as estradas melhoram com o nível. Demolir para
+   reorganizar vem depois, com regras apertadas.
+6. O **atril** no centro da vila passa a ser o sítio onde se vê tudo. O baú muda-se para o
+   armazém quando existe um.
+7. O **gerador procedural** (Fase 6) fornece os edifícios de cada nível, para cada vila ter a sua
+   identidade.
+
+O jogador continua sem gerir. Influencia a vila pelo que já existe: comércio, defesa, contratos e
+marcas de muralha. O atril mostra; não manda.
+
+## 3. Nível da vila
+
+O nível substitui o `VillageTier` de hoje (4 escalões só por população e câmara).
+
+| Nível | Nome | Requisitos para chegar aqui (valores iniciais, afináveis) | Desbloqueia |
+|-------|------|-----------------------------------------------------------|-------------|
+| 1 | Lugarejo | Sino com 3 camas (a deteção de hoje) | Câmara |
+| 2 | Aldeia | Câmara construída | Casa, quinta, armazém, caminhos, pontes, candeias de tocha |
+| 3 | Vila | 8 habitantes, armazém, 2 quintas, comida para 3 dias | Mercado, poço, torre de vigia, paliçada, guardas, lanternas, rua principal em gravilha, casa melhorada |
+| 4 | Vila murada | 16 habitantes, mercado, poço, paliçada fechada, 4 guardas | Torre de arqueiro, quartel, oficinas, muralha de pedra, segundo armazém, colónias |
+| 5 | Cidade | 30 habitantes, muralha de pedra, quartel, 2 oficinas, prosperidade 60 | Casas de dois andares, muralha de tijolo com torres, ruas calcetadas, praça, obras em paralelo |
+| 6 | Capital | 50 habitantes, prosperidade 80, 2 colónias vivas ou rotas com 2 vilas | Palácio, grande mercado, o reino (secção 9) |
+
+Regras:
+
+- O nível é guardado na vila e **só sobe**. Uma vila que perde gente depois de um ataque continua
+  cidade; o que cai é a prosperidade. Assim o que já foi desbloqueado nunca desaparece.
+- Os requisitos são condições na linguagem de regras que já existe (`RuleParser`), em data pack:
+  `data/<ns>/citymustgrow/level/<n>.json`. Um servidor pode mudar os números ou acrescentar níveis.
+- A vila verifica os requisitos no conselho diário. Subir de nível é um acontecimento: notícia
+  aos jogadores, entrada na crónica, e o nome do nível no atril e no HUD.
+- Tudo o que hoje lê `VillageTier` (estilo das candeias e da muralha, quotas de ofícios) passa a
+  ler o nível.
+
+**Prosperidade** é um número de 0 a 100, calculado todos os dias a partir do que a vila já mede:
+
+- comida de reserva (dias);
+- camas livres;
+- stock acima do alvo e esmeraldas na tesouraria;
+- qualidade das casas (quantas já foram melhoradas);
+- parte da vila iluminada e ligada por caminhos;
+- dias sem mortes nem edifícios danificados.
+
+Cada parcela tem um teto, para nenhuma compensar as outras. A prosperidade é requisito dos níveis
+5 e 6 e é o alvo da vila quando nada aperta (secção 4).
+
+## 4. Decisão por necessidades
+
+Hoje cada edifício tem a sua condição e a sua urgência, e a vila escolhe o edifício com mais
+pontos (`GrowthPriorities`). Passa a escolher primeiro **a necessidade** e só depois a resposta.
+
+Uma necessidade tem:
+
+- uma **pressão** de 0 a 100: uma expressão sobre as métricas da vila;
+- uma **escada de respostas**, por ordem. Cada resposta tem um nível mínimo e uma condição, que é
+  a pergunta de diagnóstico ("está escuro?", "a muralha está fechada?", "há quem produza?").
+
+A vila pega na necessidade com mais pressão, percorre a escada e fica com a primeira resposta que
+o nível permite e cuja condição se cumpre. Se não puder pagar, poupa para ela e pede o material
+ao mercado, como hoje.
+
+| Necessidade | A pressão sobe quando | Escada de respostas (nível mínimo) |
+|-------------|-----------------------|------------------------------------|
+| Comida | Há poucos dias de comida, há racionamento, vende-se mais comida do que se produz | Mais agricultores (2) → quinta (2) → quinta junto à água (3) → padaria (4) → celeiro (4) |
+| Abrigo | As camas livres são menos de um quarto da população | Casa (2) → melhorar uma casa (3) → casa de dois andares (5) |
+| Armazém | O stock bate no teto | Armazém (2) → segundo armazém (4) → celeiro (4) |
+| Segurança | Hostis vistos, mortes e edifícios danificados nos últimos 3 dias | Candeias, se está escuro (2) → torre de vigia (3) → paliçada, se não há muralha fechada (3) → mais guardas (3) → torre de arqueiro (4) → muralha de pedra (4) → quartel, com 6 guardas (4) → muralha de tijolo (5) |
+| Luz | Há pontos escuros dentro do terreno | Tocha (2) → lanterna (3) → poste alto (4) |
+| Comércio | Há procura por satisfazer, stock a sobrar, jogadores a trocar | Mercado (3) → segunda banca (4) → estrada para a vizinha (4) → caravançarai (5) |
+| Ofícios | Há bens pedidos sem artesão que os faça | Oficina desse ofício (4) |
+| Ligação | Há edifícios sem caminho ou caminhos longos | Caminho (2) → ponte (2) → rua principal em gravilha (3) → calçada (5) |
+| Prosperidade | Nada aperta e o stock sobra | Melhorar o edifício mais antigo → poço, praça e estandartes → o que falta para o próximo nível |
+
+Regras da decisão:
+
+- **Pontuação.** Pressão da necessidade, menos um desconto pelo custo, mais um prémio por manter
+  a escolha anterior. É a conta do `GrowthPriorities` de hoje, aplicada a necessidades.
+- **A vila nunca fica parada com recursos.** A prosperidade tem uma pressão mínima sempre que o
+  stock passa do alvo. Como as respostas dela são o que os níveis pedem, a vila caminha sozinha
+  para o nível seguinte.
+- **As casas vão à frente da população.** A regra de hoje (menos de 2 camas livres) passa a "um
+  quarto da população": a vila de 16 quer 4 camas livres. A população deixa de ser o travão.
+- **A câmara continua a bloquear** tudo o resto até ser paga, como hoje.
+- **Explicável.** O `debug grow why` e o atril mostram as necessidades por ordem, a pressão de
+  cada uma, a resposta escolhida e o que falta. O risco 3 da visão ("o jogador não percebe o que
+  acontece") é o que mais pesa aqui.
+
+Métricas novas. Hoje as regras só conhecem população, camas, comida, armazenamento e stock. As
+necessidades pedem contagens por janela de dias, guardadas na vila:
+
+- hostis vistos, hostis mortos por guardas, mortes de habitantes, edifícios danificados;
+- pontos escuros no terreno (o vigia já os procura);
+- unidades vendidas e compradas por bem, e procura que ficou por satisfazer;
+- edifícios sem caminho até à praça.
+
+Candeias, muralha, pontes e guardas não são edifícios: hoje cada sistema decide por si (o vigia
+marca, o cartógrafo desenha, a defesa recruta). No primeiro passo só mudam de `VillageTier` para
+nível. Passam a ser respostas de uma necessidade num passo próprio (secção 11, passo 4).
+
+Dados: `data/<ns>/citymustgrow/need/<id>.json` com a pressão e a escada. Os edifícios deixam de
+ter `when`, `priority` e `urgency`, que passam para a necessidade a que respondem.
+
+## 5. Árvore de construções
+
+A árvore é linear: um edifício só depende do nível. Não há ramos nem escolhas do jogador. É o que
+torna a decisão automática simples: em cada nível a vila tem uma lista fechada de respostas.
+
+Cada `BuildingType` ganha:
+
+- `level`: o nível mínimo;
+- `upgrades_to`: o tipo em que se transforma quando é melhorado (casa → casa melhorada → casa de
+  dois andares);
+- a necessidade a que responde fica na escada dessa necessidade, não no edifício.
+
+Edifícios novos que a tabela da secção 3 pede e que ainda não existem: casa melhorada, casa de
+dois andares, quartel, oficina, padaria, celeiro, praça, caravançarai, palácio. Cada um entra
+quando houver planta para ele (vanilla ou do gerador); enquanto não houver, a resposta é saltada.
+
+## 6. Melhorar e reorganizar
+
+Por ordem de risco, do menor para o maior:
+
+1. **Melhorar no lote.** O edifício é substituído pela versão seguinte no mesmo lote, ou no lote
+   alargado para a margem livre. Apoia-se na obra de reparação que já existe (o construtor
+   percorre uma planta e põe o que falta), agora com a planta nova. O material do que sai volta
+   ao stock. Os habitantes dessa casa contam
+   como alojados durante a obra.
+2. **Estradas.** A rede de caminhos melhora com o nível: terra batida, depois gravilha na rua
+   principal, depois calçada. A rua principal é o caminho entre a praça e os portões.
+3. **Demolir e mudar de sítio.** Só para abrir uma rua ou juntar dois lotes pequenos num grande.
+   Regras:
+   - só edifícios que o mod construiu, ou peças da aldeia gerada sem blocos de jogadores;
+   - nunca um bloco posto por um jogador (a obra compara com a planta e respeita os claims);
+   - os habitantes são realojados antes; se não houver camas livres, não se demole;
+   - o material volta ao stock.
+
+O ponto 3 fica para depois dos pontos 1 e 2 estarem jogados (secção 12, questão 3).
+
+## 7. O atril da vila
+
+Hoje a vila mostra-se por um HUD, um livro aberto por tecla e mensagens no chat. Passa a haver um
+sítio: o **atril** no centro da vila.
+
+- **Onde fica.** Na praça enquanto não há câmara; dentro da câmara depois (a câmara já vem com
+  atril, mesa de cartografia e suporte de poções, RP.7).
+- **O que mostra**, ao usar o atril:
+  - o nível, o nome e o que falta para o seguinte;
+  - as necessidades por ordem, com a pressão e a resposta escolhida;
+  - a árvore: o que já está desbloqueado e o que vem a seguir;
+  - a obra em curso e a fila;
+  - o stock em resumo e a crónica.
+- **O que deixa de existir.** O HUD fica só com o nome e o nível da vila. A tecla do livro abre o
+  mesmo ecrã quando o jogador está no terreno da vila.
+- **Não tem botões de gestão.** É coerente com a visão: a vila decide.
+
+**Bibliotecário e cartógrafo.** A ideia original era o atril servir de posto de trabalho aos
+dois. O vanilla não deixa: um bloco de trabalho emprega um só villager. Há duas saídas:
+
+- **A (recomendada para já): atril e mesa de cartografia lado a lado.** O atril emprega o
+  bibliotecário e abre o ecrã; a mesa emprega o cartógrafo. É o que a câmara já traz, só falta
+  pôr o par na praça desde o nível 1.
+- **B: os dois decisores passam a ser atores do mod**, como o construtor e os guardas. Ficam
+  sempre garantidos e deixam de depender da IA vanilla, mas é um passo maior.
+
+**O baú.** Hoje fica junto ao sino ou na câmara. Passa a ir para o primeiro armazém quando este
+fica pronto, e volta ao sítio default se o armazém desaparecer.
+
+## 8. Identidade pela geração procedural
+
+O gerador da Fase 6 já produz uma casa determinística a partir de uma receita (semente, tamanho,
+paleta). Liga-se à progressão assim:
+
+- A semente de cada edifício deriva da vila, por isso duas vilas do mesmo bioma são diferentes.
+- A paleta vem do bioma e do aspeto da vila (`Look`), e enriquece com o nível: madeira, depois
+  pedra, depois tijolo.
+- O tamanho vem do lote: o gerador faz a casa que cabe, em vez de procurar um lote para a peça.
+- "Melhorar no lote" (secção 6) é uma operação incremental do gerador: acrescentar um andar ou
+  uma ala à mesma receita.
+
+As peças vanilla continuam como fallback até cada tipo ter gerador próprio.
+
+## 9. Do nível 6 ao reino
+
+Um reino é uma capital e as vilas que saíram dela. As peças já existem: colónias com linhagem
+(Fase 2, sistema de colonos), rede de vilas, estradas e caravanas (Fase 5).
+
+- As colónias desbloqueiam-se no nível 4.
+- A capital é a vila de nível 6 de uma linhagem. As outras vilas da linhagem são do seu reino.
+- O que o reino faz (tributo, defesa comum, fronteiras) fica para um desenho próprio. Aqui só se
+  garante que o nível 6 tem um requisito que obriga a vila a olhar para fora.
+
+## 10. Encaixe na arquitetura
+
+- `core.village`: `VillageLevel` (o nível guardado e a prosperidade); contadores por janela de
+  dias. O `VillageTier` sai.
+- `core.rules`: as métricas novas no `VillageMetrics`.
+- `core.app`: `GrowthNeeds` substitui o `GrowthPriorities`; o `VillageGrowth` percorre
+  necessidades em vez de tipos.
+- `core.building`: `BuildingType` ganha `level` e `upgrades_to` e perde `when`, `priority` e
+  `urgency`.
+- `common`: carregamento dos data packs `level` e `need`; o `LevelGrowth` passa a decidir por
+  necessidades; a obra de melhoria; o atril.
+- `protocol` e `client-common`: o ecrã do atril e o HUD reduzido (sobe a versão do protocolo).
+- SavedData: formato novo, sem migração (decisão do projeto).
+
+O terreno que segue a forma da vila (`Land`, PR #72) é pré-requisito: sem ele, a vila bate no
+círculo de 48 blocos assim que começa a crescer.
+
+## 11. Ordem de implementação
+
+Um PR por passo; cada passo fica jogável sozinho.
+
+1. **Nível e árvore.** `VillageLevel`, data pack `level`, `level` nos edifícios, tudo o que lê o
+   tier passa a ler o nível, notícia de subida de nível. *Pronto quando:* uma vila sobe do nível
+   1 ao 3 num GameTest e o `debug grow why` mostra o que falta para o seguinte.
+2. **Necessidades.** `GrowthNeeds`, data pack `need`, prosperidade, casas à frente da população.
+   *Pronto quando:* uma vila com stock e sem nenhuma necessidade a apertar começa uma obra de
+   prosperidade em vez de parar (o caso do terceiro playtest, em GameTest).
+3. **Atril e baú.** O par atril e mesa na praça, o ecrã do atril, o HUD reduzido, o baú no
+   armazém.
+4. **Obras como respostas.** Candeias, muralha, pontes e guardas passam a ser respostas das
+   necessidades de luz, segurança e ligação, com os contadores de ameaças.
+5. **Melhorar no lote e estradas.** `upgrades_to`, a obra de melhoria, a rua principal.
+6. **Gerador por nível.** Casas do gerador como resposta de abrigo, paleta por nível.
+7. **Demolir e reino.** Só depois de os passos anteriores terem sido jogados.
+
+## 12. Questões em aberto
+
+| # | Questão | Default recomendado |
+|---|---------|---------------------|
+| 1 | O nível pode descer? | Não. Só sobe; o que cai é a prosperidade. |
+| 2 | Atril duplo | Saída A: atril e mesa de cartografia lado a lado. |
+| 3 | Demolir casas da aldeia gerada | Não nos primeiros passos. Primeiro melhorar no lote. |
+| 4 | Quantos níveis e que nomes | Os 6 da secção 3. |
+| 5 | Ritmo da população | Mantém-se 1 nascimento por dia no máximo; as casas vão à frente. Rever depois do primeiro playtest com necessidades. |
+| 6 | A tecla do livro | Fica, como atalho para o ecrã do atril dentro do terreno da vila. |
+| 7 | Os números da tabela de níveis | Os da secção 3, em data pack, afinados em playtest. |
+
+## 13. Riscos
+
+- **A vila gasta tudo em prosperidade e fica sem reserva para uma emergência.** A prosperidade só
+  gasta o que passa do alvo de stock, e qualquer necessidade com pressão acima dela passa à
+  frente.
+- **Oscilação entre duas necessidades com pressão parecida.** O prémio por manter a escolha
+  (já existe) e a decisão uma vez por dia limitam-na.
+- **Mais métricas, mais custo por tick.** Os contadores são somas feitas onde o acontecimento já
+  é tratado (a defesa já vê os hostis, o mercado já regista as trocas); a decisão continua a ser
+  diária.
+- **Melhorar uma casa com gente lá dentro.** A obra nunca tira a cama antes de pôr a nova, e os
+  habitantes contam como alojados durante a obra.
+- **Âmbito.** São 7 passos. Os dois primeiros resolvem a estagnação; os restantes podem ser
+  reordenados sem os desfazer.
