@@ -150,14 +150,20 @@ public final class CityMustGrow {
         var problems = new java.util.ArrayList<String>();
         config.reload(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT), problems::add);
         problems.forEach(problem -> LOG.error("{}", problem));
-        runtime = ServerRuntime.start(server, settings, content, config::config, personas, markets::takes,
-                markets::grievances);
+        runtime = ServerRuntime.start(server, settings, content, config::config, personas, markets::grievances);
         LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 
     public void onServerTick(MinecraftServer server) {
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));
+    }
+
+    /** Loader hook: a player typed in the search box of the village chest they have open. */
+    public void onVillageChestSearch(ServerPlayer player, com.devscafe.citymustgrow.protocol.VillageChestSearch search) {
+        if (player.containerMenu instanceof com.devscafe.citymustgrow.protocol.VillageChestMenu menu) {
+            menu.search(search.filtered() ? Optional.of(search.items()) : Optional.empty());
+        }
     }
 
     /** Loader hook: a player asked for the book of the village they stand in. */

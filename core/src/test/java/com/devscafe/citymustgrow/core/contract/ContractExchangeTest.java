@@ -34,7 +34,7 @@ class ContractExchangeTest {
 
     private final Market market = new Market(new PriceList(List.of(new TradeGood(IRON, 0.25, 400, 0))), MarketTerms.DEFAULT);
     private final MarketService service = new MarketService(new InMemoryVillageRepository(), new InMemoryTradeLedger(),
-            new ManualGameClock(), () -> market, village -> true);
+            new ManualGameClock(), () -> market);
 
     private static Village village(long iron, long emeralds) {
         var village = Village.found(new VillageId(new UUID(0, 9)), VillageSite.at(new Position(0, 64, 0), Landscape.PLAINS),

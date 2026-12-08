@@ -29,10 +29,12 @@ public final class VillageDeliveries {
                                                             List<Recipe> recipes) {
         Set<ResourceId> rawGoods = recipes.stream().map(Recipe::input).collect(Ordered.toSet());
         return items -> {
-            items.forEach(village.stockpile()::deposit);
+            // What the stock has no room for is turned away, and is not a day's work either.
             long finished = items.entrySet().stream()
-                    .filter(item -> !rawGoods.contains(item.getKey()))
-                    .mapToLong(Map.Entry::getValue)
+                    .mapToLong(item -> {
+                        long stored = village.stockpile().store(item.getKey(), item.getValue());
+                        return rawGoods.contains(item.getKey()) ? 0 : stored;
+                    })
                     .sum();
             long crafted = recipes.stream().mapToLong(recipe -> recipe.craftAll(village.stockpile())).sum();
             village.workLedger().recordDelivery(job, finished + crafted);

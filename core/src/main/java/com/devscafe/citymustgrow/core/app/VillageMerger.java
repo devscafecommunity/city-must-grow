@@ -58,7 +58,6 @@ public final class VillageMerger {
 
     /** {@code absorbed} becomes part of {@code survivor}. */
     public void merge(Village survivor, Village absorbed, long day) {
-        absorbed.loseStorehouse();
         absorbed.stockpile().snapshot().forEach((item, amount) -> {
             long moved = absorbed.stockpile().withdrawUpTo(item, amount);
             survivor.stockpile().deposit(item, moved);

@@ -10,19 +10,17 @@ import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
-import com.devscafe.citymustgrow.common.storehouse.LevelStorehouse;
 import com.devscafe.citymustgrow.core.app.MarketDemand;
 import com.devscafe.citymustgrow.core.app.MarketService;
-import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
-import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.trade.MarketTerms;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.MarketOrder;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
@@ -197,8 +195,7 @@ public final class Markets {
 
     public MarketService service(ServerLevel level) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
-        var warehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes(level));
-        return new MarketService(villages, new AuditedLedger(ledger(level), auditLog(level)), level::getGameTime, prices::market, warehouses::settle,
+        return new MarketService(villages, new AuditedLedger(ledger(level), auditLog(level)), level::getGameTime, prices::market,
                 (village, item) -> MarketDemand.of(village, item, materialsWanted(level, village),
                         content.get().economy().diet(), new LevelItemGroups()),
                 (village, trader) -> alliedPoints(level, village, trader))
@@ -238,31 +235,31 @@ public final class Markets {
     }
 
     /**
-     * What happens to players who took goods from a warehouse chest (R4.10): a player carrying
+     * What happens to a player who took goods from a village chest (R4.10): a player carrying
      * emeralds pays for them as if bought over the counter, as far as the emeralds go
      * ({@link MarketService#taken}); what is left unpaid is theft, on the village's books. They are
      * told either way.
      */
-    public StorehouseTakes takes(ServerLevel level) {
-        return (village, takers, goods) -> takers.forEach(taker -> {
-            var player = level.getPlayerByUUID(taker) instanceof ServerPlayer online ? online : null;
-            var purse = player == null ? null : new PlayerPurse(player);
-            long budget = purse == null ? 0 : purse.count(Items.EMERALD);
-            var taken = service(level).taken(village, new TraderId(taker), goods, budget);
-            if (purse != null && taken.paid() > 0) {
-                purse.take(Items.EMERALD, taken.paid());
-            }
-            if (player == null) {
-                return;
-            }
-            if (taken.stolenWorth() > 0) {
-                player.displayClientMessage(Component.translatable("citymustgrow.market.stolen", village.name(),
-                        taken.stolenWorth()).withStyle(ChatFormatting.RED), true);
-            } else if (taken.paid() > 0) {
-                player.displayClientMessage(Component.translatable("citymustgrow.market.paid_for_taken", taken.paid(),
-                        village.name()).withStyle(ChatFormatting.GREEN), true);
-            }
-        });
+    public void taken(ServerLevel level, Village village, UUID taker, Map<ResourceId, Long> goods) {
+        var player = level.getPlayerByUUID(taker) instanceof ServerPlayer online ? online : null;
+        var purse = player == null ? null : new PlayerPurse(player);
+        // Emeralds they just took out of the treasury do not pay for anything.
+        long budget = purse == null ? 0
+                : Math.max(0, purse.count(Items.EMERALD) - goods.getOrDefault(com.devscafe.citymustgrow.core.trade.Market.CURRENCY, 0L));
+        var taken = service(level).taken(village, new TraderId(taker), goods, budget);
+        if (purse != null && taken.paid() > 0) {
+            purse.take(Items.EMERALD, taken.paid());
+        }
+        if (player == null) {
+            return;
+        }
+        if (taken.stolenWorth() > 0) {
+            player.displayClientMessage(Component.translatable("citymustgrow.market.stolen", village.name(),
+                    taken.stolenWorth()).withStyle(ChatFormatting.RED), true);
+        } else if (taken.paid() > 0) {
+            player.displayClientMessage(Component.translatable("citymustgrow.market.paid_for_taken", taken.paid(),
+                    village.name()).withStyle(ChatFormatting.GREEN), true);
+        }
     }
 
     /** Players who hurt a village's villagers or golems lose standing with it (R4.9). */

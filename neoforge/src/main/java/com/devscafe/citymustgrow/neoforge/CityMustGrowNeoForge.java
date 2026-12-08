@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.contract.ContractBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
+import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
@@ -28,6 +29,8 @@ import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageChestMenu;
+import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
@@ -82,6 +85,7 @@ public final class CityMustGrowNeoForge {
         registerConnection(modBus, mod);
         registerActor(modBus);
         registerContract(modBus);
+        registerVillageChest(modBus);
     }
 
     /** The contract block, its item and its block entity type, in the order the registries open. */
@@ -102,6 +106,24 @@ public final class CityMustGrowNeoForge {
                 var menu = new MenuType<>(ContractMenu::new, FeatureFlags.VANILLA_SET);
                 helper.register(ContractMenu.KEY, menu);
                 ContractMenu.bind(menu);
+            });
+        });
+    }
+
+    /** The village chest block, its item and its menu, in the order the registries open. */
+    private static void registerVillageChest(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                var chest = VillageChestBlocks.createBlock();
+                helper.register(VillageChestBlocks.BLOCK_KEY, chest);
+                VillageChestBlocks.bind(chest);
+            });
+            event.register(Registries.ITEM, helper -> helper.register(VillageChestBlocks.ITEM_KEY,
+                    VillageChestBlocks.createItem(VillageChestBlocks.block())));
+            event.register(Registries.MENU, helper -> {
+                var menu = new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(VillageChestMenu.KEY, menu);
+                VillageChestMenu.bind(menu);
             });
         });
     }
@@ -140,6 +162,11 @@ public final class CityMustGrowNeoForge {
                     }
                 })
                 .playToClient(MarketOffer.TYPE, MarketOffer.CODEC)
+                .playToServer(VillageChestSearch.TYPE, VillageChestSearch.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onVillageChestSearch(player, payload);
+                    }
+                })
                 .playToServer(MarketOrder.TYPE, MarketOrder.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onMarketOrder(player, payload);

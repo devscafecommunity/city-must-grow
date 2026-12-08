@@ -6,6 +6,7 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.work.LevelForest;
+import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -20,7 +21,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 /**
  * Fourth playtest: a tree grown against a house is cut without the house's beams, and the
@@ -63,8 +63,7 @@ final class PlaytestFourGameTests {
         villages(helper).save(village);
         garrisoned(helper, village);
         var chestAt = helper.absolutePos(new BlockPos(6, 1, 4));
-        helper.setBlock(new BlockPos(6, 1, 4), Blocks.CHEST);
-        ((ChestBlockEntity) level.getBlockEntity(chestAt)).setItem(3, new ItemStack(Items.BREAD, 12));
+        helper.setBlock(new BlockPos(6, 1, 4), VillageChestBlocks.block());
         village.establishStorehouse(SettlementScanner.position(chestAt));
         var corner = helper.absolutePos(new BlockPos(12, 0, 12));
         var hall = new Lot(TownHall.ID, new Position(corner.getX(), corner.getY(), corner.getZ()), 7, 7);
@@ -77,8 +76,7 @@ final class PlaytestFourGameTests {
         helper.assertTrue(!newChest.equals(chestAt), "the chest moved");
         helper.assertTrue(newChest.distSqr(newBell) <= 4, "the chest stands beside the bell: " + newChest);
         helper.assertTrue(level.getBlockState(chestAt).isAir(), "the old chest is gone");
-        helper.assertTrue(level.getBlockEntity(newChest) instanceof ChestBlockEntity moved
-                && moved.getItem(3).is(Items.BREAD) && moved.getItem(3).getCount() == 12, "with what it held");
+        helper.assertTrue(level.getBlockState(newChest).is(VillageChestBlocks.block()), "and stands in the hall");
         villages(helper).remove(village.id());
         helper.succeed();
     }
@@ -105,7 +103,7 @@ final class PlaytestFourGameTests {
         villages(helper).save(village);
         garrisoned(helper, village);
         var chestAt = helper.absolutePos(new BlockPos(6, 1, 4));
-        helper.setBlock(new BlockPos(6, 1, 4), Blocks.CHEST);
+        helper.setBlock(new BlockPos(6, 1, 4), VillageChestBlocks.block());
         village.establishStorehouse(SettlementScanner.position(chestAt));
         var corner = helper.absolutePos(new BlockPos(12, 0, 12));
         var hall = new Lot(TownHall.ID, new Position(corner.getX(), corner.getY(), corner.getZ()), 7, 7);

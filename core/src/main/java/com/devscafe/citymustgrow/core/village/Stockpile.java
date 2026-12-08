@@ -5,19 +5,53 @@ import java.util.Collections;
 import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.function.ToLongFunction;
 
 /**
  * Village storage: resource id to quantity. Quantities are never negative, and iteration
  * order is always sorted by id so the simulation stays deterministic.
+ *
+ * <p>The stock has room for so much of each good ({@link #capacity}, {@link Storage}): what the
+ * village is brought or makes is {@link #store stored} as far as there is room and the rest is
+ * turned away. {@link #deposit} always takes everything (what the village is owed: founding goods,
+ * refunds, payments), so nothing it already had is ever lost to the limit.
  */
 public final class Stockpile {
 
+    /** The capacity of a stock nobody limited. */
+    public static final long UNLIMITED = Long.MAX_VALUE;
+
     private final TreeMap<ResourceId, Long> amounts = new TreeMap<>();
+    private ToLongFunction<ResourceId> capacity = good -> UNLIMITED;
+
+    /** From now on the stock has room for {@code capacity} of each good (asked every time, so it follows the village). */
+    public void limitedBy(ToLongFunction<ResourceId> capacity) {
+        this.capacity = Objects.requireNonNull(capacity, "capacity");
+    }
+
+    /** How much of {@code resource} the stock has room for in all. */
+    public long capacity(ResourceId resource) {
+        return Math.max(0, capacity.applyAsLong(resource));
+    }
+
+    /** How much more of {@code resource} the stock has room for. */
+    public long room(ResourceId resource) {
+        return Math.max(0, capacity(resource) - amount(resource));
+    }
+
+    /** Puts in as much of {@code quantity} as there is room for; returns what went in. */
+    public long store(ResourceId resource, long quantity) {
+        requireNonNegative(quantity);
+        long stored = Math.min(quantity, room(resource));
+        deposit(resource, stored);
+        return stored;
+    }
 
     public long amount(ResourceId resource) {
         return amounts.getOrDefault(resource, 0L);
     }
 
+    /** Puts in all of {@code quantity}, whatever the room. */
     public void deposit(ResourceId resource, long quantity) {
         requireNonNegative(quantity);
         Objects.requireNonNull(resource);

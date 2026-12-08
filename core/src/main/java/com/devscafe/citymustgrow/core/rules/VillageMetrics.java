@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.rules;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -26,6 +27,8 @@ public final class VillageMetrics implements Metrics {
             "free_homes", c -> Math.max(0, c.village().homes() - c.village().population()),
             "food", c -> c.diet().nutritionIn(c.village().stockpile()),
             "food_days", VillageMetrics::foodDays,
+            "storage", c -> Storage.capacity(c.village()),
+            "storage_full", c -> Storage.pressed(c.village()),
             "day", c -> GameTime.day(c.village().simulatedUntil()));
 
     private static final Map<String, BiFunction<Context, ResourceId, Double>> FAMILIES = Map.of(

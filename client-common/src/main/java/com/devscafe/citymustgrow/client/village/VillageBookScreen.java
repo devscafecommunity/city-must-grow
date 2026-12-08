@@ -178,7 +178,7 @@ public final class VillageBookScreen extends Screen {
     }
 
     /** 1234 → "1.2k", so stack counts fit under an icon. */
-    static String abbreviate(long amount) {
+    public static String abbreviate(long amount) {
         if (amount < 1000) {
             return Long.toString(amount);
         }

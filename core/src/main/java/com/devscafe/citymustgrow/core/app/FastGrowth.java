@@ -18,6 +18,8 @@ public final class FastGrowth {
 
     /** Every good the village uses is kept at least at this amount. */
     public static final long FLOOR = 64;
+    /** A good that does not stack is kept at this amount: enough to equip a few guards. */
+    public static final long SINGLE_FLOOR = 4;
     /**
      * What the village's own works are paid with, besides its buildings: logs and planks (bridges,
      * palisades, lamps), cobblestone and stone bricks (walls), torches and coal (lamps), bread (food).
@@ -34,8 +36,17 @@ public final class FastGrowth {
      * least {@code exact} of each good named there (a building's bill), whichever is more.
      */
     public static NavigableMap<ResourceId, Long> floors(Collection<ResourceId> kit, Map<ResourceId, Long> exact) {
+        return floors(kit, List.of(), exact);
+    }
+
+    /**
+     * As {@link #floors(Collection, Map)}, but the goods of {@code single} (what does not stack: a
+     * bow, a sword) are kept at {@link #SINGLE_FLOOR} only (playtest: sixty-four bows filled the chest).
+     */
+    public static NavigableMap<ResourceId, Long> floors(Collection<ResourceId> kit, Collection<ResourceId> single,
+                                                        Map<ResourceId, Long> exact) {
         var floors = new TreeMap<ResourceId, Long>();
-        kit.forEach(item -> floors.merge(item, FLOOR, Math::max));
+        kit.forEach(item -> floors.merge(item, single.contains(item) ? SINGLE_FLOOR : FLOOR, Math::max));
         exact.forEach((item, amount) -> floors.merge(item, Math.max(0, amount), Math::max));
         return Collections.unmodifiableNavigableMap(floors);
     }

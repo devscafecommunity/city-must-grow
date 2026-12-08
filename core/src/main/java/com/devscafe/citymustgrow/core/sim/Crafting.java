@@ -37,11 +37,23 @@ public record Crafting(Crafts crafts, CraftingContext context) implements Simula
         if (day - since < chain.maturityDays()) {
             return;
         }
-        long made = Math.min(batches, workers * chain.batchesPerWorker());
+        long made = Math.min(Math.min(batches, workers * chain.batchesPerWorker()), batchesStorable(village, chain));
+        if (made == 0) {
+            return;
+        }
         chain.inputs().forEach((good, n) -> village.stockpile().withdrawUpTo(good, n * made));
         chain.outputs().forEach((good, n) -> village.stockpile().deposit(good, n * made));
         life.clearReady(chain.id());
         life.chronicle().record(day, CRAFTED, made);
+    }
+
+    /** Batches whose outputs the stock has room for: nothing is made to be turned away. */
+    private static long batchesStorable(Village village, Chain chain) {
+        long batches = Long.MAX_VALUE;
+        for (var output : chain.outputs().entrySet()) {
+            batches = Math.min(batches, village.stockpile().room(output.getKey()) / Math.max(1, output.getValue()));
+        }
+        return batches;
     }
 
     /** Batches the stock allows once what the village keeps back is set aside. */

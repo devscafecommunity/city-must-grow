@@ -75,7 +75,7 @@ public final class ContractMenu extends AbstractContainerMenu {
     /** Why the contract is not trading; the names match the server's reasons, the screen shows them. */
     public enum Pause {
         NONE, NO_TEMPLATE, NO_VILLAGE, REFUSED, LEASE, NO_CRAFTSMAN, LEVEL_TOO_LOW, DAILY_LIMIT, NO_PAYMENT,
-        OUTPUT_FULL, OUT_OF_STOCK, VILLAGE_CANNOT_PAY, NOT_TRADED, UNTRUSTED, BUSY;
+        OUTPUT_FULL, OUT_OF_STOCK, VILLAGE_CANNOT_PAY, NOT_TRADED, UNTRUSTED, BUSY, VILLAGE_FULL;
 
         public static Pause of(int ordinal) {
             var all = values();

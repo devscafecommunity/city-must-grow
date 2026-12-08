@@ -64,14 +64,13 @@ class VillageMergerTest {
     }
 
     @Test
-    void what_the_warehouse_chest_shows_stays_in_the_chest_not_in_two_places() {
+    void the_village_chest_holds_nothing_so_a_merge_moves_the_whole_stock() {
         var first = village(1, 0, 5, 0);
         var second = village(2, 20, 3, 100);
         second.establishStorehouse(new Position(20, 64, 1));
-        second.storehouse().orElseThrow().reconcile(second.stockpile(), java.util.Map.of(BREAD, 100L), 27, item -> 64);
 
         merger.mergeNeighbours(0);
 
-        assertThat(first.stockpile().amount(BREAD)).isZero();
+        assertThat(first.stockpile().amount(BREAD)).isEqualTo(100);
     }
 }

@@ -71,7 +71,7 @@ Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work,
 common.persistence  VillagesSavedData (SavedData + VillageRepository), VillageCodecs
 common.server       ServerRuntime + DimensionRuntime (um por dimensão), SimulationSettings
 common.world        SettlementScanner (POIs vanilla), LandscapeClassifier (tags de bioma)
-common.storehouse   LevelStorehouse (StorehouseWorld: baús vanilla)
+common.storehouse   VillageChestBlock, VillageChestView (uma página do stock), LevelStorehouse (StorehouseWorld)
 common.planning     LevelTerrain (Terrain: heightmap + tags de chão natural)
 common.building     TemplateBlueprints (templates NBT → Blueprint), LevelConstruction, LevelItemGroups
 common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields), LevelRock (Rock),
@@ -146,19 +146,46 @@ rebaixados e nunca se abrem buracos — corta encostas e falésias.
 
 ## Armazém (baú da vila)
 
-O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
+O `Stockpile` é a única verdade. O baú da vila (`citymustgrow:village_chest`, um bloco próprio) não
+guarda nada: abre para o stock, por páginas. Substitui o baú vanilla espelhado, que só mostrava os
+maiores stocks e ficava sempre cheio (64 arcos ocupavam 64 slots).
 
-- Construção: sem baú, a vila constrói um a 2–3 blocos do centro quando tem 2 troncos de sobra
-  (um baú vanilla custa 8 tábuas) e um jogador está perto. Respeita `mob_griefing`.
-- A cada segundo (`StorehouseKeeper`), e sempre imediatamente antes de a vila ser simulada:
-  diferença entre o que o baú mostrava e o que tem agora → levantamentos saem do stock,
-  doações entram; depois o baú é reescrito com os maiores stocks que couberem.
-- Só pilhas simples (sem componentes) são da vila; itens com nome, encantamentos ou desgaste
-  pertencem a quem os pôs e nunca são lidos nem reescritos.
-- Baú aberto por um jogador ou chunk descarregado: nada muda. Baú partido ou desaparecido: o que
-  mostrava saiu da vila (foi largado no mundo), sem duplicação. A sincronização antes de simular
-  evita que um jogador tire pão que a vila já comeu nesse dia.
-- Persistido no SavedData, formato 6 (posição + último conteúdo mostrado).
+- **Construção:** sem baú, a vila constrói um a 2–3 blocos do centro quando tem 2 troncos de sobra
+  e um jogador está perto (`StorehouseKeeper`, respeita `mob_griefing`). Um baú partido não perde
+  nada (o stock fica) e a vila volta a construí-lo. Não larga item. Um baú vanilla que a vila tinha
+  de um mundo anterior passa a baú da vila no mesmo sítio (`LevelStorehouse.renew`): o que mostrava
+  era cópia do stock e desaparece, o que os jogadores lá deixaram de seu cai no chão.
+- **Menu** (`VillageChestMenu`, protocol): 54 slots por página, um bem por slot. O slot mostra até
+  uma pilha; quanto a vila tem de facto vai nos dados do menu (dois shorts por slot, até 2^30), como
+  a página, o número de páginas, o número de bens e a capacidade.
+- **Vista** (`VillageChestView`, common): os slots são uma fotografia do stock. `sync()` aplica ao
+  stock a diferença entre a fotografia e os slots (o que saiu foi tirado, o que entrou foi dado) e
+  volta a pintar a página. Corre antes e depois de cada clique e a cada tick, por isso um clique
+  nunca age sobre uma fotografia velha e nada se duplica. Clicar com um bem no slot do mesmo bem, ou
+  shift-clique do inventário, entrega direto no stock.
+- Só pilhas simples (sem componentes) são bens da vila. Itens com nome, encantamentos ou desgaste
+  não entram.
+- **Pesquisa:** o servidor não sabe a língua do jogador. O cliente envia os itens cujo nome (na sua
+  língua) ou id contém o texto (`VillageChestSearch`), e o servidor mostra os bens que estão entre
+  eles.
+- **Pagar o que se tira (R4.10):** o saldo do que o jogador tirou e deu conta ao fechar o baú
+  (`Markets.taken`). Tirar e voltar a pôr não custa nada.
+- **Capacidade** (`Storage`, core.village): o stock tem lugar para um tanto de cada bem. 1024 de
+  base, mais 1024 com a câmara, mais 2048 por armazém construído (o que está em obra ainda não
+  conta). O limite é por bem, para um bem a acumular nunca tirar lugar a outro. As esmeraldas (a
+  tesouraria) não têm limite.
+  - `Stockpile.store` guarda até haver lugar e devolve o que entrou: usa-se onde a vila recebe ou
+    produz (trabalho, receitas, ofícios, vendas dos jogadores, o baú). `Stockpile.deposit` aceita
+    sempre: é para o que já é da vila (fundação, reembolsos, pagamentos, fusões).
+  - Cheio: os trabalhadores não acrescentam esse bem, as receitas não o fazem (não gastam o
+    ingrediente), o mercado recusa a venda (`WAREHOUSE_FULL`), o contrato pausa (`VILLAGE_FULL`) e
+    o baú devolve ao jogador o que não coube.
+  - Métricas das regras: `storage` (capacidade) e `storage_full` (bens a 90% ou mais). O tipo
+    `citymustgrow:storehouse` passa a pedir outro armazém quando há dois bens quase cheios e a vila
+    tem 8 villagers por cada armazém que já tem.
+  - GameTest `every_building_is_affordable_within_the_base_storage`: nenhuma planta pede mais de
+    metade da capacidade base de um só material.
+- Persistido no SavedData: só a posição do baú.
 
 ## Plano de lotes
 
@@ -238,9 +265,9 @@ O `Stockpile` continua a ser a única verdade; o baú é uma janela para ele.
   outros lotes; `DefenseScan.rally`). A câmara é abrigo, à noite e no alarme. Em dias calmos, cada
   arqueiro fica no posto livre mais perto (`GuardOrder.Post`, o topo de uma torre de arqueiro).
 - Debug `/citymustgrow debug fastgrowth on|off|status` (`LevelFastGrowth`, não fica guardado):
-  a cada segundo de jogo, cada vila perto de um jogador recebe no stock (e por isso no baú) o que
+  a cada segundo de jogo, cada vila perto de um jogador recebe no stock o que
   precisa — `FastGrowth.WORKS_KIT` (toros, tábuas, pedra, tijolos, tochas, carvão, pão), o stock de
-  fundação, o custo do clérigo, os preços e o equipamento dos guardas, tudo a pelo menos 64, e a
+  fundação, o custo do clérigo, os preços e o equipamento dos guardas, tudo a pelo menos 64 (4 do que não empilha, como arcos), e a
   conta inteira da obra que não podia pagar (uma tag paga-se com o primeiro item dela). Sem obra,
   decide logo, sem esperar pelo conselho do dia (dez segundos de pausa se nada arrancar). Os
   villagers vanilla mantêm o horário (RP.9): só o construtor, que é nosso, trabalha de noite.
@@ -381,9 +408,8 @@ e `debug alarm`.
   O roubo penaliza (`THEFT_PENALTY`), e ferir ou matar a gente da vila também (`HARMED`). O perdão
   devolve a confiança ao fim de dias sem novas faltas.
 - **Caso de uso** `MarketService` (`core.app`): o mercado é o `Stockpile`; as esmeraldas da vila
-  são a tesouraria. Antes de cada troca assenta o baú do armazém (`StorehouseKeeper.settle`: o que
-  se tirou conta já) e depois volta a assentá-lo (nunca mostra o que já se vendeu); com o baú
-  aberto ou descarregado não há troca. Só mexe no stock; o adaptador move os itens do jogador nas
+  são a tesouraria. A vila só compra o que cabe no stock (`Storage`); cheia desse bem, recusa
+  (`WAREHOUSE_FULL`). Só mexe no stock; o adaptador move os itens do jogador nas
   quantidades exatas do `Deal`.
 - **UI**: o servidor (`MarketCounter`, `common.trade`) é a fonte de verdade. Envia o mercado como
   está (`MarketOffer`: bens, stock, preços, porquê) e recebe ordens (`MarketOrder`: bem, lado e
@@ -482,7 +508,7 @@ próxima, um lote de cada vez, alimentado e esvaziado por funis.
     de troca e da barra de XP do villager.
   - Cada loader constrói o `MenuType` (o construtor é privado no vanilla) e regista o ecrã: Fabric
     pelo `MenuScreens.register`, NeoForge pelo `RegisterMenuScreensEvent`. O protocolo passa à
-    versão 8.
+    versão 9 (baú da vila: `VillageChestMenu`, `VillageChestSearch`, pausa `VILLAGE_FULL`).
 - **Coexistência (R1.39):** o contrato nunca lê nem muda as ofertas vanilla dos villagers. O GameTest
   do pastor compara as ofertas antes e depois.
 

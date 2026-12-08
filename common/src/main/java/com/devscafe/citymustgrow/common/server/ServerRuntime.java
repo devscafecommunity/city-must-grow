@@ -17,7 +17,6 @@ import com.devscafe.citymustgrow.core.kernel.Every;
 import com.devscafe.citymustgrow.core.kernel.TickReport;
 import com.devscafe.citymustgrow.core.kernel.TickScheduler;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
-import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -64,14 +63,13 @@ public final class ServerRuntime {
 
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content,
                                       Supplier<ServerConfig> config, Personas personas,
-                                      Function<ServerLevel, StorehouseTakes> takes,
                                       Function<ServerLevel, LevelGrievances> grievances) {
         var namer = VillageNamer.defaults();
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos(), ServerRuntime::jobFailed);
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
         server.getAllLevels().forEach(level -> {
             var dimension = DimensionRuntime.create(level, content, config,
-                    () -> dimensions.values().stream().mapToInt(DimensionRuntime::worksUnderway).sum(), namer, personas, takes.apply(level));
+                    () -> dimensions.values().stream().mapToInt(DimensionRuntime::worksUnderway).sum(), namer, personas);
             dimensions.put(level.dimension(), dimension);
             var name = level.dimension().identifier().toString();
             BiFunction<Switches.System, Runnable, Runnable> gated = (system, job) -> () -> {

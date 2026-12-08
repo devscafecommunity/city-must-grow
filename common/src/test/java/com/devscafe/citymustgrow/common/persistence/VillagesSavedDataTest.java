@@ -45,8 +45,7 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         var construction = new Construction(lot, ResourceId.parse("village/plains/houses/plains_small_house_1"), 3);
         construction.advance();
         village.startConstruction(construction);
-        village.establishStorehouse(new Position(3, 70, -2))
-                .reconcile(village.stockpile(), Map.of(), 27, item -> 64);
+        village.establishStorehouse(new Position(3, 70, -2));
         village.random().nextLong();
         village.markSimulatedUntil(72_000);
         data.save(village);

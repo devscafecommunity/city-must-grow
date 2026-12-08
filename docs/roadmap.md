@@ -267,7 +267,13 @@ Os refinamentos partem só do roadmap. Alguns podem já estar tratados no códig
 
 ### Armazém
 - [x] **R1.12 (P1)** Reconciliação do espelho à prova de corridas: jogador e vila a mexer no mesmo tick, funis à volta, baú destruído (o stock mantém-se e a vila reconstrói), baú duplo. Teste de propriedade com sequências aleatórias: `Stockpile` ≡ conteúdo físico. *Feito:* testes de propriedade (`StorehouseRaceTest`): só com jogadores a mexer, `Stockpile` + bolsos conserva os bens; com vila, baú destruído e remoções, o baú mostra exatamente o `shown`, nunca acima do stock e sem negativos. Funis e baús duplos dependem do mundo real e não estão cobertos.
-- [ ] **R1.13 (P2)** Vários armazéns por vila com atribuição por proximidade. Limite de slots, com o excedente a ficar só no abstrato.
+- [x] **R1.13 (P2)** Vários armazéns por vila com atribuição por proximidade. Limite de slots, com o excedente a ficar só no abstrato. *Feito (playtest: "os baús estão sempre cheios"), de outra maneira:*
+  - O baú vanilla espelhado deu lugar ao **baú da vila** (`citymustgrow:village_chest`), um bloco próprio que abre para o stock todo por páginas de 54 bens, com pesquisa. Um bem ocupa um slot, tenha 3 ou 3000 unidades; o total vem escrito sobre o slot. Tirar e pôr mexe no stock na hora, sem espelho. Isto substitui a reconciliação de R1.12 (`StorehouseRaceTest` saiu: já não há duas cópias para divergir).
+  - **Capacidade** (`Storage`): 1024 de cada bem de base, mais 1024 com a câmara e 2048 por armazém. Cheio de um bem, a vila deixa de o aceitar (trabalho, receitas, mercado, contratos, baú). As esmeraldas não têm limite.
+  - **Vários armazéns:** a vila constrói outro quando tem dois bens quase cheios, um por cada 8 villagers.
+  - O fastgrowth guarda 4 (e não 64) do que não empilha.
+  - Protocolo na versão 9.
+  - *Não feito:* atribuição por proximidade (o stock é um só) e baús da vila dentro dos armazéns construídos.
 
 ### Mineiros
 - [x] **R1.14 (P1)** Segurança: nunca expor lava, água ou cavernas novas, nem minar em chunks de fronteira. Política explícita de minérios (ferro e carvão alimentam contratação e custos; ouro e diamante ficam de fora). *Feito (parcial):* a política de minérios é explícita em `LevelUnderground`: pedra, terra, carvão, ferro e cobre escavam-se; ouro, diamante, esmeralda, redstone e lápis ficam onde estão e a mina acaba aí; nunca se escava a menos de 16 blocos de um chunk descarregado (fronteira). Expor lava, água e cavernas já estava coberto por `dangerBeside`. O ferro e o carvão já alimentam o stock; a ligação a contratação e custos depende do R1.17+*

@@ -168,6 +168,29 @@ class ShippedContentTest {
     }
 
     @Test
+    void a_village_pressed_for_room_builds_another_storehouse_for_every_eight_villagers() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var diet = content.economy().diet();
+        var roomy = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2));
+        var pressed = full(withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2)), "cobblestone", "oak_log");
+        var onePile = full(withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2)), "cobblestone");
+        var few = full(withAlreadySettledBuildings(withFarms(village(7, 12, 1_000), 2)), "cobblestone", "oak_log");
+
+        assertThat(VillageGrowth.needs(roomy, content.buildings(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
+        assertThat(VillageGrowth.needs(pressed, content.buildings(), diet)).extracting(BuildingType::id).contains(STOREHOUSE);
+        assertThat(VillageGrowth.needs(onePile, content.buildings(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
+        assertThat(VillageGrowth.needs(few, content.buildings(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
+    }
+
+    /** The village with its stock of these goods at capacity. */
+    private static Village full(Village village, String... goods) {
+        for (var good : goods) {
+            village.stockpile().deposit(ResourceId.parse(good), com.devscafe.citymustgrow.core.village.Storage.capacity(village));
+        }
+        return village;
+    }
+
+    @Test
     void a_settled_village_builds_its_town_hall_before_anything_else() throws URISyntaxException {
         var content = loadShipped(new ArrayList<>());
 

@@ -49,7 +49,6 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.GameClock;
-import com.devscafe.citymustgrow.core.port.StorehouseTakes;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
@@ -137,13 +136,12 @@ public final class DimensionRuntime {
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
                                    java.util.function.IntSupplier serverWorks,
-                                   VillageNamer namer, Personas personas,
-                                   StorehouseTakes takes) {
+                                   VillageNamer namer, Personas personas) {
         VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
         GameClock clock = level::getGameTime;
         long seed = level.getSeed();
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
-        var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level), takes);
+        var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
         var blueprints = new TemplateBlueprints(level.getServer());
         var footpaths = new LevelFootpaths(level);
         var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
@@ -437,7 +435,7 @@ public final class DimensionRuntime {
         merchants.keep();
     }
 
-    /** Scheduler job: keep every village's warehouse chest in sync with its stock. */
+    /** Scheduler job: every village keeps its village chest standing. */
     void keepStorehouses() {
         var without = villages.all().stream().filter(village -> village.storehouse().isEmpty()).map(Village::id).toList();
         storehouses.keepAll();

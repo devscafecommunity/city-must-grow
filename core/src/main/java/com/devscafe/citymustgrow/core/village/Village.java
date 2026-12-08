@@ -32,6 +32,7 @@ public final class Village {
         this.name = Objects.requireNonNull(name, "name");
         this.site = Objects.requireNonNull(site, "site");
         this.stockpile = Objects.requireNonNull(stockpile, "stockpile");
+        this.stockpile.limitedBy(good -> Storage.capacity(this, good));
         this.workforce = Objects.requireNonNull(workforce, "workforce");
         this.random = Objects.requireNonNull(random, "random");
         this.population = population;
@@ -60,7 +61,7 @@ public final class Village {
                 snapshot.simulatedUntil());
         village.policies.restore(snapshot.jobModifiers(), snapshot.rulesLastFired());
         village.workLedger.restore(snapshot.workDelivered());
-        village.storehouse = snapshot.storehouse().map(Storehouse::restore).orElse(null);
+        village.storehouse = snapshot.storehouse().orElse(null);
         village.plan.restore(snapshot.lots());
         village.construction = snapshot.construction().map(Construction::restore).orElse(null);
         village.life.restore(snapshot.life());
@@ -139,7 +140,7 @@ public final class Village {
         construction = null;
     }
 
-    /** The village's warehouse chest in the world, once it has built one. */
+    /** The village chest in the world, once the village has built one. */
     public Optional<Storehouse> storehouse() {
         return Optional.ofNullable(storehouse);
     }
@@ -149,19 +150,16 @@ public final class Village {
         return storehouse;
     }
 
-    /** The warehouse chest was moved, with what it holds, to {@code chest}. */
+    /** The village chest was moved to {@code chest}. */
     public void moveStorehouse(Position chest) {
         if (storehouse != null) {
-            storehouse = storehouse.movedTo(chest);
+            storehouse = new Storehouse(chest);
         }
     }
 
-    /** The warehouse chest is gone, and with it everything it showed. */
+    /** The village chest is gone; the stock it opened onto stays the village's. */
     public void loseStorehouse() {
-        if (storehouse != null) {
-            storehouse.lose(stockpile);
-            storehouse = null;
-        }
+        storehouse = null;
     }
 
     public Workforce workforce() {
@@ -199,7 +197,7 @@ public final class Village {
 
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
-                policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse().map(Storehouse::state), plan.lots(),
+                policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse(), plan.lots(),
                 construction().map(Construction::state), life.state(),
                 random.state(), simulatedUntil);
     }

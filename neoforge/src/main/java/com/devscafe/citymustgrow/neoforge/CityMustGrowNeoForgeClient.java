@@ -9,7 +9,9 @@ import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
+import com.devscafe.citymustgrow.client.storehouse.VillageChestScreen;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
+import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.RequestState;
@@ -49,7 +51,10 @@ public final class CityMustGrowNeoForgeClient {
         });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> client.onDisconnect());
-        modBus.addListener(RegisterMenuScreensEvent.class, event -> event.register(ContractMenu.type(), ContractScreen::new));
+        modBus.addListener(RegisterMenuScreensEvent.class, event -> {
+            event.register(ContractMenu.type(), ContractScreen::new);
+            event.register(VillageChestMenu.type(), VillageChestScreen::new);
+        });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new));
     }
