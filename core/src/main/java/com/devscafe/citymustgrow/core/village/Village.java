@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.village;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import java.util.Objects;
 import java.util.Optional;
@@ -24,6 +25,7 @@ public final class Village {
     private Construction construction;
     private int population;
     private int homes;
+    private int level = VillageLevel.HAMLET;
     private long simulatedUntil;
 
     private Village(VillageId id, String name, VillageSite site, Stockpile stockpile, Workforce workforce,
@@ -65,6 +67,7 @@ public final class Village {
         village.plan.restore(snapshot.lots());
         village.construction = snapshot.construction().map(Construction::restore).orElse(null);
         village.life.restore(snapshot.life());
+        village.level = Math.max(VillageLevel.HAMLET, snapshot.level());
         return village;
     }
 
@@ -92,6 +95,29 @@ public final class Village {
     /** Beds observed around the meeting point: the housing capacity of the village. */
     public int homes() {
         return homes;
+    }
+
+    /** How far along the village is ({@link VillageLevel}): it starts a hamlet and only rises. */
+    public int level() {
+        return level;
+    }
+
+    /** Raises the village to {@code reached}; a level already passed is never lost. True if it rose. */
+    public boolean raiseLevel(int reached) {
+        if (reached <= level) {
+            return false;
+        }
+        level = reached;
+        return true;
+    }
+
+    /** Buildings of this kind that stand (the one going up does not count yet). */
+    public int standing(ResourceId building) {
+        var rising = underway();
+        return (int) plan.lots().stream()
+                .filter(lot -> lot.building().equals(building))
+                .filter(lot -> rising.filter(lot::equals).isEmpty())
+                .count();
     }
 
     public void updateHomes(int observedHomes) {
@@ -199,7 +225,7 @@ public final class Village {
         return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
                 policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse(), plan.lots(),
                 construction().map(Construction::state), life.state(),
-                random.state(), simulatedUntil);
+                random.state(), simulatedUntil, level);
     }
 
     private static void requireNonNegative(int amount) {

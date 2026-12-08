@@ -1,4 +1,5 @@
 {
+  "level": 2,
   "priority": 40,
   "placement": "water",
   "urgency": "25 - food_days * 5",

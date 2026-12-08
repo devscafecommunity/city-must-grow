@@ -1,0 +1,5 @@
+{
+  "requires": [
+    "built.citymustgrow:town_hall >= 1"
+  ]
+}

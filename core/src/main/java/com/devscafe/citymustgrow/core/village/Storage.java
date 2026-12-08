@@ -30,7 +30,7 @@ public final class Storage {
 
     /** Units of each good the village has room for. */
     public static long capacity(Village village) {
-        return BASE + TOWN_HALL * built(village, VillageTier.TOWN_HALL) + PER_STOREHOUSE * built(village, STOREHOUSE);
+        return BASE + TOWN_HALL * village.standing(VillageLevel.TOWN_HALL) + PER_STOREHOUSE * village.standing(STOREHOUSE);
     }
 
     /** Units of {@code good} the village has room for. */
@@ -49,15 +49,6 @@ public final class Storage {
         return (int) village.stockpile().snapshot().entrySet().stream()
                 .filter(held -> !held.getKey().equals(MONEY))
                 .filter(held -> nearlyFull(held.getValue(), capacity))
-                .count();
-    }
-
-    /** Buildings of this kind that stand (the one going up does not count yet). */
-    private static long built(Village village, ResourceId building) {
-        var underway = village.underway();
-        return village.plan().lots().stream()
-                .filter(lot -> lot.building().equals(building))
-                .filter(lot -> underway.map(rising -> !rising.equals(lot)).orElse(true))
                 .count();
     }
 }

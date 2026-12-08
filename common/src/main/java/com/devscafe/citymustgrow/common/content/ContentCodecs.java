@@ -12,6 +12,7 @@ import com.devscafe.citymustgrow.core.network.Windfalls;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Expression;
+import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.RuleAction;
 import com.devscafe.citymustgrow.core.rules.RuleParser;
 import com.devscafe.citymustgrow.core.rules.RuleSyntaxException;
@@ -55,22 +56,30 @@ public final class ContentCodecs {
     /**
      * {@code {"priority": 10, "when": "free_homes < 2", "templates": {"plains": [...]}, "default": [...]}}:
      * a kind of building, when a village needs it and the structure templates it may use;
-     * {@code "shelter": true} for the ones villagers hide in once built.
+     * {@code "shelter": true} for the ones villagers hide in once built; {@code "level": 3} for the
+     * ones only a village of that level or higher raises.
      */
     public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
                                List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
-                               int requiresCartographerLevel, Placement placement) {
+                               int requiresCartographerLevel, Placement placement, int level) {
 
         public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
                             List<ResourceId> fallback, boolean shelter) {
-            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0, Placement.CENTER);
+            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0, Placement.CENTER, 1);
         }
 
         public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
                             List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
                             int requiresCartographerLevel) {
-            this(priority, when, templates, fallback, shelter, urgency, blocking, requiresCartographerLevel, Placement.CENTER);
+            this(priority, when, templates, fallback, shelter, urgency, blocking, requiresCartographerLevel, Placement.CENTER, 1);
         }
+    }
+
+    /**
+     * {@code {"requires": ["population >= 8", "built.citymustgrow:storehouse >= 1"]}}: everything a
+     * village must show to reach the level its file is named after ({@code level/3.json}).
+     */
+    public record LevelSpec(List<LevelRule.Requirement> requires) {
     }
 
     /**
@@ -155,8 +164,16 @@ public final class ContentCodecs {
             Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking),
             Codec.intRange(0, 5).optionalFieldOf("requires_cartographer_level", 0)
                     .forGetter(BuildingSpec::requiresCartographerLevel),
-            PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement)
+            PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("level", 1).forGetter(BuildingSpec::level)
     ).apply(instance, BuildingSpec::new));
+
+    private static final Codec<LevelRule.Requirement> REQUIREMENT = Codec.STRING.comapFlatMap(
+            raw -> parseCondition(raw).map(condition -> new LevelRule.Requirement(raw, condition)),
+            LevelRule.Requirement::text);
+
+    public static final Codec<LevelSpec> LEVEL = REQUIREMENT.listOf().fieldOf("requires").codec()
+            .xmap(LevelSpec::new, LevelSpec::requires);
 
     /**
      * Tuning of the village network ({@code citymustgrow/network/*.json}), every field optional with

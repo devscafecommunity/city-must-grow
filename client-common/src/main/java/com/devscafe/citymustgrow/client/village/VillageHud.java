@@ -43,6 +43,9 @@ public final class VillageHud {
         }
         var lines = new ArrayList<Line>();
         lines.add(new Line(Component.literal(current.name()), NAME));
+        lines.add(new Line(Component.translatable("citymustgrow.hud.level",
+                Component.translatableWithFallback("citymustgrow.level." + current.level(), "level " + current.level()),
+                current.level()), TEXT));
         lines.add(new Line(Component.translatable("citymustgrow.hud.people", current.population(), current.homes(),
                 current.guards()), TEXT));
         if (current.alarm() || current.threats() > 0) {

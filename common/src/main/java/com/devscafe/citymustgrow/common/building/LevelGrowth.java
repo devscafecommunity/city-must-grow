@@ -14,11 +14,14 @@ import com.devscafe.citymustgrow.core.app.GrowthCouncil;
 import com.devscafe.citymustgrow.core.app.GrowthPriorities;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
+import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Payment;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.rules.LevelRule;
+import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
@@ -29,6 +32,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -43,6 +47,9 @@ import net.minecraft.util.profiling.Profiler;
  * was saving for ({@link GrowthPriorities}, R2.12), and dressed in the village's style and colour
  * ({@link VillageStyles}, R2.13). A decision that takes longer than {@link #BUDGET_NANOS} is logged
  * (R2.15); it shows in the profiler as {@code citymustgrow_growth}.
+ *
+ * <p>Every look also lets the village rise to the level it has earned ({@link #advance}): a level
+ * opens buildings to it, and its players hear of it.
  */
 public final class LevelGrowth {
 
@@ -93,6 +100,7 @@ public final class LevelGrowth {
     private java.util.function.IntSupplier mostWorks = () -> Integer.MAX_VALUE;
     private java.util.function.ToIntFunction<Village> cartographer = VillageGrowth.ANY_LEVEL;
     private java.util.function.ToIntFunction<Village> librarian = VillageGrowth.ANY_LEVEL;
+    private java.util.function.Function<Village, Metrics> world = village -> VillageProgress.NOTHING_SEEN;
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -156,10 +164,23 @@ public final class LevelGrowth {
         return this;
     }
 
-    /** Scheduler job: every active village recounts its beds; one whose daily council is due decides. */
+    /**
+     * What only the world knows about a village, for the requirements of its levels: how many
+     * guards it has, whether its wall is closed ({@link VillageProgress#seen}).
+     */
+    public LevelGrowth knowing(java.util.function.Function<Village, Metrics> world) {
+        this.world = world;
+        return this;
+    }
+
+    /**
+     * Scheduler job: every active village recounts its beds and rises if it earned its next level;
+     * one whose daily council is due decides.
+     */
     public void check() {
         var active = villages.all().stream().filter(this::isActive).toList();
         active.forEach(this::countHomes);
+        active.forEach(this::advance);
         active.stream().filter(village -> connected.add(village.id())).forEach(village -> {
             int laid = footpaths.connectAll(village);
             if (laid > 0) {
@@ -280,6 +301,43 @@ public final class LevelGrowth {
         }
     }
 
+    /**
+     * Raises the village as far as it has earned, saves it and tells its players; the level it
+     * reached, if it rose.
+     */
+    public OptionalInt advance(Village village) {
+        var loaded = content.get();
+        var reached = VillageProgress.advance(village, loaded.levels(), loaded.economy().diet(), world.apply(village));
+        reached.ifPresent(risen -> {
+            villages.save(village);
+            CityMustGrow.LOG.info("{} rises to level {}", village.name(), risen);
+            VillageNews.levelUp(level, village, risen);
+        });
+        return reached;
+    }
+
+    /**
+     * {@code debug grow why}: the village's level, the highest there is, and what it still lacks
+     * for the next, each requirement with what the metrics it reads are worth now.
+     */
+    public Progress progress(Village village) {
+        var loaded = content.get();
+        var diet = loaded.economy().diet();
+        var seen = world.apply(village);
+        var lacking = VillageProgress.missing(village, loaded.levels(), diet, seen).stream()
+                .map(requirement -> new Lacking(requirement, VillageProgress.readings(village, requirement, diet, seen)))
+                .toList();
+        return new Progress(village.level(), loaded.levels().top(), lacking);
+    }
+
+    /** Where a village stands on the ladder of levels; nothing {@code lacking} at the top. */
+    public record Progress(int level, int top, List<Lacking> lacking) {
+    }
+
+    /** A requirement of the next level that does not hold, and what it reads now. */
+    public record Lacking(LevelRule.Requirement requirement, Map<String, Double> readings) {
+    }
+
     public List<BuildingType> needs(Village village) {
         var loaded = content.get();
         return VillageGrowth.needs(village, loaded.buildings(), loaded.economy().diet(), cartographer, weighing(village, loaded));
@@ -327,7 +385,10 @@ public final class LevelGrowth {
     public record Reason(GrowthPriorities.Ranked ranked, Optional<ResourceId> template, boolean affordable) {
     }
 
-    /** Decides now, whatever the day: tries the village's needs until one building starts. */
+    /**
+     * Decides now, whatever the day: the village rises if it earned its next level, then tries its
+     * needs until one building starts.
+     */
     public List<VillageGrowth.Attempt> decide(Village village) {
         var profiler = Profiler.get();
         profiler.push("citymustgrow_growth");
@@ -345,6 +406,8 @@ public final class LevelGrowth {
     }
 
     private List<VillageGrowth.Attempt> decideNow(Village village) {
+        // A village that just earned a level decides with what the level opens to it.
+        advance(village);
         var loaded = content.get();
         var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups(), room);
         // One decision looks for room for several buildings over the same ground: each column is read once.

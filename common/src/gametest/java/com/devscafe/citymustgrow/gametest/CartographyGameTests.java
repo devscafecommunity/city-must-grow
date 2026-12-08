@@ -15,7 +15,7 @@ import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.village.WallExpansions;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -47,7 +47,13 @@ final class CartographyGameTests {
         var near = helper.absolutePos(center);
 
         helper.assertTrue(cartography.next(village, near).isEmpty(), "no wall before the town hall");
-        addLot(helper, village, VillageTier.TOWN_HALL, new BlockPos(11, 0, 11), 3);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(11, 0, 11), 3);
+        village.raiseLevel(VillageLevel.VILLAGE);
+        village.stockpile().deposit(OAK, 2);
+        helper.assertTrue(cartography.next(village, near).isEmpty(), "no wall before the village is a town");
+        helper.assertTrue(!cartography.wallClosed(village), "nor is a wall never begun closed");
+        village.raiseLevel(VillageLevel.TOWN);
+        village.stockpile().withdrawUpTo(OAK, 2);
         helper.assertTrue(cartography.next(village, near).isEmpty(), "no wall without logs to build it");
         village.stockpile().deposit(OAK, 2);
 
@@ -103,8 +109,8 @@ final class CartographyGameTests {
         var level = helper.getLevel();
         var center = new BlockPos(24, 1, 24);
         var village = village(helper, center);
-        addLot(helper, village, VillageTier.TOWN_HALL, new BlockPos(23, 0, 23), 3);
-        village.growPopulation(VillageTier.TOWN_POPULATION);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
         var ring = Walls.outline(VillageOutline.points(level, village), village.site().center());
         // Neighbouring tests' beds may pull the ring out of this arena: work on a run inside it.
         var min = helper.absolutePos(BlockPos.ZERO);
@@ -147,7 +153,7 @@ final class CartographyGameTests {
         var level = helper.getLevel();
         var center = new BlockPos(24, 1, 24);
         var village = village(helper, center);
-        addLot(helper, village, VillageTier.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
         villages(helper).save(village);
         // Off the axes through the center, where the default ring leaves its gates.
         var spot = helper.absolutePos(center.offset(18, 0, 6));
@@ -179,7 +185,7 @@ final class CartographyGameTests {
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.WATER));
         var village = village(helper, new BlockPos(12, 1, 3));
         addLot(helper, village, ResourceId.parse("house"), new BlockPos(10, 0, 16), 3);
-        addLot(helper, village, VillageTier.TOWN_HALL, new BlockPos(1, 0, 1), 3);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(1, 0, 1), 3);
         // Fields far either side: no walking round the channel's ends.
         var west = helper.absolutePos(new BlockPos(-40, 0, -40));
         village.plan().add(new Lot(ResourceId.parse("field"), new Position(west.getX(), west.getY(), west.getZ()), 40, 110));

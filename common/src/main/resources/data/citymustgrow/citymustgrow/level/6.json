@@ -1,0 +1,6 @@
+{
+  "requires": [
+    "population >= 50",
+    "wall_closed >= 1"
+  ]
+}

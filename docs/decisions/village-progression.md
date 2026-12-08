@@ -1,8 +1,8 @@
 # Progressão da vila: nível, árvore de construções e decisão por necessidades
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta**, à espera da revisão do operador. As questões da secção 12 têm um default
-recomendado; o que não for contestado fica decidido assim.
+Estado: **aceite** pelo operador em 2026-12-08, com os defaults da secção 12. Passo 1 (nível e
+árvore) implementado; a secção 14 diz o que ficou feito e onde difere deste texto.
 
 ## 1. Contexto
 
@@ -291,3 +291,39 @@ Um PR por passo; cada passo fica jogável sozinho.
   habitantes contam como alojados durante a obra.
 - **Âmbito.** São 7 passos. Os dois primeiros resolvem a estagnação; os restantes podem ser
   reordenados sem os desfazer.
+
+## 14. Estado da implementação
+
+### Passo 1: nível e árvore (feito)
+
+O que existe:
+
+- O nível vive na vila (`Village.level()`, só sobe) e é guardado com ela. Uma vila de um save
+  antigo carrega no nível 1 e sobe sozinha, na primeira verificação, até onde já merece.
+- Os requisitos estão em `data/citymustgrow/citymustgrow/level/2.json` a `6.json`. Cada requisito
+  é uma condição; o `debug grow why` lista os que faltam com o valor atual de cada métrica.
+- Os edifícios têm `level` no seu ficheiro: câmara 1; casa, quinta, armazém 2; mercado, poço,
+  torre de vigia 3; torre de arqueiro 4.
+- Candeias, muralha e quotas de ofícios leem o nível. O HUD mostra o nome e o número do nível.
+- Subir de nível dá notícia no chat e uma entrada `level_up` na crónica.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---------|--------------|--------|
+| A vila verifica o nível no conselho diário | Verifica a cada minuto (com a recontagem das camas) e antes de cada decisão | A câmara fica pronta e a vila passa a aldeia logo, sem esperar pelo dia seguinte; o crescimento rápido de debug também não fica à espera |
+| Nível 4 pede 4 guardas | Pede 3 | O data pack de defesa tem `max_guards: 3`. Os guardas por nível são do passo 4 |
+| Nível 5 pede muralha de pedra, quartel, 2 oficinas e prosperidade 60 | Pede 30 habitantes, uma torre de arqueiro e a muralha fechada (de pedra, que é a do nível 4) | Quartel, oficinas e prosperidade ainda não existem (passos 2 e 6) |
+| Nível 6 pede prosperidade 80 e colónias ou rotas | Pede 50 habitantes e a muralha fechada (de tijolo) | Idem; o requisito de olhar para fora entra com o reino (passo 7) |
+| Candeias de tocha no nível 2 | Igual; no nível 1 a vila não põe candeias | Antes punha tochas desde o início; agora tudo o que o lugarejo tem vai para a câmara |
+| Poste alto no nível 4 | Igual (antes era aos 20 habitantes) | Segue a escada da luz da secção 4 |
+
+Por resolver, anotado para os passos seguintes:
+
+- Com `mobGriefing` desligado a vila não faz muralha, por isso não passa do nível 3 com os
+  ficheiros do mod. Um servidor nessa situação muda o `level/4.json`.
+- Uma vila sem câmara e sem lugar para ela fica no nível 1 e não constrói mais nada. Já era assim
+  com bibliotecário e cartógrafo obrigatórios; com `"cartography": {"required": false}` é novo.
+- A muralha fechada é vista só nas colunas com o chunk carregado.
+- A população continua a subir no máximo 1 por dia: do nível 2 ao 3 a vila espera por 8
+  habitantes. É o passo 2 (casas à frente da população, prosperidade) que tira esse travão.

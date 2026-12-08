@@ -49,6 +49,16 @@ public final class VillageNews {
         tell(level, village, Component.translatable("citymustgrow.news.repairing", village.name(), building(building)));
     }
 
+    /** The village rose to a level: what it is now, by name. */
+    public static void levelUp(ServerLevel level, Village village, int reached) {
+        tell(level, village, Component.translatable("citymustgrow.news.level_up", village.name(), levelName(reached)));
+    }
+
+    /** The name of a level; a level a data pack added beyond the mod's own is called by its number. */
+    public static Component levelName(int level) {
+        return Component.translatableWithFallback("citymustgrow.level." + level, "level " + level);
+    }
+
     public static void storehouse(ServerLevel level, Village village) {
         tell(level, village, Component.translatable("citymustgrow.news.storehouse", village.name()));
     }

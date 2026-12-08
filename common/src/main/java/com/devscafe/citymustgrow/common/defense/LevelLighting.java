@@ -4,7 +4,7 @@ import com.devscafe.citymustgrow.core.defense.Lamps;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -50,10 +50,9 @@ public final class LevelLighting {
      * if the village wants more lamps ({@link Lamps#marksMore}); the post's position, if any.
      */
     public Optional<BlockPos> markDarkSpot(Village village, BlockPos around) {
-        int tier = VillageTier.of(village);
         var pending = rosters.marks(village.id());
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING)
-                || !Lamps.marksMore(pending.size(), rosters.lamps(village.id()), tier)) {
+                || !Lamps.marksMore(pending.size(), rosters.lamps(village.id()), VillageLevel.of(village))) {
             return Optional.empty();
         }
         var lots = village.plan().lots();
@@ -81,7 +80,7 @@ public final class LevelLighting {
 
     /** The best lamp the village can pay for now, if any. */
     public Optional<Lamps.Style> affordable(Village village) {
-        return Lamps.affordable(VillageTier.of(village), village.stockpile());
+        return Lamps.affordable(VillageLevel.of(village), village.stockpile());
     }
 
     /**

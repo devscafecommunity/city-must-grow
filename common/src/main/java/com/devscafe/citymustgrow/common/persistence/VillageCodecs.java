@@ -10,10 +10,13 @@ import com.devscafe.citymustgrow.core.village.Policies;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Storehouse;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.village.VillageSnapshot;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Arrays;
 import java.util.List;
@@ -96,7 +99,8 @@ public final class VillageCodecs {
             LONG_BY_ID.lenientOptionalFieldOf("ready_since", new java.util.TreeMap<>()).forGetter(Life.State::readySince)
     ).apply(instance, Life.State::new));
 
-    public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
+    /** Every field but the level: a record codec takes sixteen fields at most. */
+    private static final MapCodec<VillageSnapshot> SNAPSHOT_FIELDS = RecordCodecBuilder.mapCodec(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
             SITE.lenientOptionalFieldOf("site", LEGACY_SITE).forGetter(VillageSnapshot::site),
@@ -116,6 +120,13 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));
+
+    /** A village saved before villages had a level is a hamlet, and rises at its next look at itself. */
+    public static final Codec<VillageSnapshot> SNAPSHOT = Codec.mapPair(SNAPSHOT_FIELDS,
+                    ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("level", VillageLevel.HAMLET))
+            .xmap(read -> read.getFirst().withLevel(read.getSecond()),
+                    snapshot -> Pair.of(snapshot, snapshot.level()))
+            .codec();
 
     private VillageCodecs() {
     }

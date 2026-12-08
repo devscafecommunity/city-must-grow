@@ -33,7 +33,7 @@ public final class VillageInfo {
     public static VillageStatus status(DimensionRuntime dimension, Village village) {
         var report = dimension.defense().report(village.id());
         var building = village.construction().map(construction -> construction.lot().building().toString()).orElse("");
-        return new VillageStatus(true, village.name(), village.population(), village.homes(),
+        return new VillageStatus(true, village.name(), village.level(), village.population(), village.homes(),
                 report.map(found -> found.guards().size()).orElse(dimension.defense().hiredGuards(village.id()).size()),
                 report.map(LevelDefense.Report::alarm).orElse(false),
                 report.map(found -> found.threats().size()).orElse(0), building,

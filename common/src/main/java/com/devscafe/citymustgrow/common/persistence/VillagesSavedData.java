@@ -34,10 +34,11 @@ public final class VillagesSavedData extends SavedData implements VillageReposit
      * 6: warehouse chest (position + goods last shown in it); absent means none yet.
      * 7: urban plan (reserved lots); absent means none.
      * 8: construction in progress (lot, blueprint, rotation, steps done); absent means none.
+     * 9: the village's level; absent means a hamlet (it rises again on its own).
      * No migrations between formats while the mod is in early development: a field missing or
      * invalid takes its default, a village that cannot be read at all is isolated, never deleted.
      */
-    public static final int FORMAT = 8;
+    public static final int FORMAT = 9;
 
     public static final Codec<VillagesSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),

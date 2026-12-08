@@ -9,7 +9,7 @@ import com.devscafe.citymustgrow.core.planning.Bridges;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -170,9 +170,24 @@ public final class LevelCartography {
         return hasWork.getOrDefault(village.id(), false);
     }
 
+    /**
+     * Whether the village's wall is closed: it has built some of it, and no column of the style of
+     * its level is left to build where the world is loaded (whatever its stock can pay). A village
+     * that rises to a level with a stronger wall has it open again until it is rebuilt.
+     */
+    public boolean wallClosed(Village village) {
+        var style = Walls.styleFor(VillageLevel.of(village));
+        if (style.isEmpty() || built.columns(village.id()).isEmpty()) {
+            return false;
+        }
+        var wall = wallOf(village);
+        var ring = Set.copyOf(wall);
+        return !wall.isEmpty() && wall.stream().noneMatch(column -> wallSpot(column, style.get(), ring).isPresent());
+    }
+
     /** The next block to lay, nearest {@code near}: a bridge's deck first, else the wall. */
     public Optional<Position> next(Village village, BlockPos near) {
-        if (!VillageTier.hasTownHall(village) || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+        if (!VillageLevel.hasTownHall(village) || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             return Optional.empty();
         }
         Comparator<BlockPos> nearest = Comparator.comparingDouble((BlockPos at) -> at.distSqr(near))
@@ -185,7 +200,7 @@ public final class LevelCartography {
         }
         // Drawn first: a village grown past its wall takes the old columns down even with no material.
         var wall = wallOf(village);
-        var style = Walls.styleFor(VillageTier.of(village))
+        var style = Walls.styleFor(VillageLevel.of(village))
                 .filter(chosen -> Walls.cost(chosen, village.stockpile()).isPresent());
         if (style.isEmpty()) {
             return Optional.empty();
@@ -202,7 +217,7 @@ public final class LevelCartography {
      * deck or a column of wall. True if laid (the village must be saved).
      */
     public boolean build(Village village, Position at) {
-        if (!VillageTier.hasTownHall(village) || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+        if (!VillageLevel.hasTownHall(village) || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             return false;
         }
         var pos = pos(at);
@@ -213,7 +228,7 @@ public final class LevelCartography {
             level.setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState());
             return true;
         }
-        var style = Walls.styleFor(VillageTier.of(village));
+        var style = Walls.styleFor(VillageLevel.of(village));
         var ring = Set.copyOf(wallOf(village));
         if (style.isEmpty() || !ring.contains(new Position(at.x(), 0, at.z()))) {
             return false;
@@ -273,7 +288,7 @@ public final class LevelCartography {
     /**
      * Where the wall's column goes, if it is still to be built: on firm natural ground (never on a
      * way, a roof, a tree or water), with room for the wall above. A column of ours already
-     * standing is done unless it is of a weaker style than the village's tier calls for, or lower
+     * standing is done unless it is of a weaker style than the village's level calls for, or lower
      * than its neighbour up a slope (RP.6: a fence one block below the next lets a mob jump over):
      * then it is rebuilt where it stands.
      */
