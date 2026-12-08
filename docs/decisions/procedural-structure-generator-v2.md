@@ -111,3 +111,34 @@ registo aqui para revisão fácil. Qualquer uma pode reabrir com evidência em c
 Ver nova "Fase 6 — Gerador procedural de estruturas" em `docs/roadmap.md`, com a ordem da secção 7
 como checklist. A Fase 2 (`BuildingType`/templates NBT) não é removida: fica como fallback até cada
 `TipoDeEstrutura` ter gerador próprio testado.
+
+## 10. Passo 1 implementado (casa mínima): o que se decidiu ao fazer
+
+Registo do que o código do passo 1 fixou, onde a proposta deixava em aberto ou o código atual
+pedia outra coisa. Detalhe técnico em `docs/architecture.md`, secção "Gerador de estruturas".
+
+1. **A receita vive no id do blueprint**, não num registo novo por obra. As obras em curso
+   (`Construction.State`), as obras feitas (`WorksSavedData.Work`), as reparações e a inspeção já
+   conhecem um edifício só pelo id, e o `Look` (lote 8) já guarda o estilo e a cor no id. Um id
+   gerado (`citymustgrow:generated/house/v1/7x9/oak/<seed>`) resolve-se em
+   `TemplateBlueprints.find` voltando a gerar: nenhum formato de save mudou. As operações
+   incrementais (passo 8) acrescentam segmentos ao id ou, se ficar comprido de mais, um registo
+   por obra: decide-se nesse passo.
+2. **A reparação continua a ser por comparação com o blueprint** (`LevelRepairs`), como nos
+   templates: o blueprint regenera-se da receita. O "registo de danos" da proposta fica para o
+   passo 8; o que já protege as alterações do jogador é a regra existente (só se repõe o que falta
+   e só o que é natural é substituído).
+3. **Corre na thread do servidor.** O mod não tem execução assíncrona e uma casa gera-se e
+   verifica-se em 0,07 a 0,3 ms (medido). "Fora da thread" só volta a ser questão com K candidatas
+   (passo 4).
+4. **Paleta por stock, gravada na receita**, mais a cor da vila pelo `Look`. Sem estilo de
+   paisagem por agora: como os dois se combinam decide-se com as fachadas (passo 2).
+5. **O gerador vive em `core.structure`**, acima de `core.building` e abaixo de `core.app`
+   (regra ArchUnit nova). Não vê `core.planning`: o terreno real entra no passo 5 como dado do
+   pedido (`Site`), não como dependência.
+6. **O piso fica ao nível do terreno.** A camada de baixo de um lote substitui o bloco de cima do
+   chão (`Lot.origin.y` é o Y do chão), por isso a porta abre diretamente para o terreno, sem
+   degrau.
+7. **Muros, postes de luz e torres já existem** (`core.defense.Walls` e `Lamps`, torres de
+   arqueiro), ao contrário do que a secção 1 dá a entender. Os passos 6 e 7 são, por isso,
+   migrações para o gerador, a avaliar pelo que acrescentam ao que já funciona.

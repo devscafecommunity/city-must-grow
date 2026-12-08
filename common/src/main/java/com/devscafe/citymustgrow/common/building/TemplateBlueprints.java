@@ -7,6 +7,9 @@ import com.devscafe.citymustgrow.core.building.Facing;
 import com.devscafe.citymustgrow.core.building.Look;
 import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.building.Style;
+import com.devscafe.citymustgrow.core.structure.Emission;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,6 +55,11 @@ import net.minecraft.world.level.block.state.BlockState;
  * torches, workstations, anything with a block entity or that hangs on something) is a
  * {@link Placement.Kind#DETAIL}. A dressed id ({@link Look}, R2.13) reads the template under it and
  * swaps its blocks for the village's style and colour, so its bill and its items follow.
+ *
+ * <p>A generated id ({@link StructureRecipe}) has no template: its recipe is in the id, and the
+ * structure generator raises the same blueprint from it every time, on any server. It is dressed
+ * like a template, and whoever asks for a blueprint by its id (builders, repairs, inspections)
+ * cannot tell the two apart.
  */
 public final class TemplateBlueprints {
 
@@ -88,6 +96,9 @@ public final class TemplateBlueprints {
             return Optional.empty();
         }
         var style = look.flatMap(found -> styles().find(found.style()));
+        if (StructureRecipe.read(template).isPresent()) {
+            return Structures.emit(template).flatMap(emission -> generated(id, emission, look, style));
+        }
         var key = Identifier.tryBuild(template.namespace(), template.path());
         return Optional.ofNullable(key)
                 .flatMap(server.getStructureManager()::get)
@@ -104,9 +115,7 @@ public final class TemplateBlueprints {
             CityMustGrow.LOG.warn("structure {} has no single palette; it cannot be built", id);
             return Optional.empty();
         }
-        var palette = new ArrayList<BlockState>();
-        var indexOf = new HashMap<BlockState, Integer>();
-        var placements = new ArrayList<Placement>();
+        var blueprint = new Assembly();
         Facing front = null;
         for (var block : tag.getListOrEmpty("blocks").compoundStream().toList()) {
             var pos = block.getListOrEmpty("pos");
@@ -123,23 +132,75 @@ public final class TemplateBlueprints {
             int y = pos.getIntOr(1, 0);
             int z = pos.getIntOr(2, 0);
             var state = look.map(dress -> dressed(raw, x, y, z, dress, style)).orElse(raw);
+            blueprint.add(x, y, z, state, kindOf(state));
+        }
+        return Optional.of(blueprint.loaded(id, size.getIntOr(0, 1), size.getIntOr(1, 1), size.getIntOr(2, 1),
+                front != null ? front : Facing.NORTH));
+    }
+
+    /**
+     * The blueprint the structure generator gave, its block states read as the game writes them and
+     * dressed in the village's look. Its steps keep the kind the generator gave them: it knows a
+     * door from a wall by what the cell is for, not by its block.
+     */
+    private Optional<Loaded> generated(ResourceId id, Emission emission, Optional<Look> look, Optional<Style> style) {
+        HolderLookup.RegistryLookup<Block> blocks = server.registryAccess().lookupOrThrow(Registries.BLOCK);
+        var states = new ArrayList<BlockState>();
+        for (var written : emission.states()) {
+            try {
+                states.add(BlockStateParser.parseForBlock(blocks, written, false).blockState());
+            } catch (CommandSyntaxException e) {
+                CityMustGrow.LOG.warn("generated structure {} asks for {}, which is no block state here; it cannot be built",
+                        id, written);
+                return Optional.empty();
+            }
+        }
+        var generated = emission.blueprint();
+        var blueprint = new Assembly();
+        for (var placement : generated.placements()) {
+            if (placement.state() == Placement.NO_STATE) {
+                blueprint.add(placement);
+                continue;
+            }
+            var raw = states.get(placement.state());
+            var state = look.map(dress -> dressed(raw, placement.x(), placement.y(), placement.z(), dress, style)).orElse(raw);
+            blueprint.add(placement.x(), placement.y(), placement.z(), state, placement.kind());
+        }
+        return Optional.of(blueprint.loaded(id, generated.width(), generated.height(), generated.depth(), generated.front()));
+    }
+
+    /** A blueprint being put together: its placements and the palette they index, each state once. */
+    private static final class Assembly {
+
+        private final List<BlockState> palette = new ArrayList<>();
+        private final Map<BlockState, Integer> indexOf = new HashMap<>();
+        private final List<Placement> placements = new ArrayList<>();
+
+        void add(int x, int y, int z, BlockState state, Placement.Kind kind) {
             int index = indexOf.computeIfAbsent(state, unused -> {
                 palette.add(state);
                 return palette.size() - 1;
             });
-            placements.add(new Placement(x, y, z, index, kindOf(state)));
+            placements.add(new Placement(x, y, z, index, kind));
         }
-        var items = new HashMap<Integer, ResourceId>();
-        for (int index = 0; index < palette.size(); index++) {
-            var item = palette.get(index).getBlock().asItem();
-            if (item != Items.AIR) {
-                var itemKey = BuiltInRegistries.ITEM.getKey(item);
-                items.put(index, ResourceId.of(itemKey.getNamespace(), itemKey.getPath()));
+
+        /** A step that places no block of the palette (levelling the ground). */
+        void add(Placement placement) {
+            placements.add(placement);
+        }
+
+        /** The blueprint, each palette state costing the item its block is placed from, if it has one. */
+        Loaded loaded(ResourceId id, int width, int height, int depth, Facing front) {
+            var items = new HashMap<Integer, ResourceId>();
+            for (int index = 0; index < palette.size(); index++) {
+                var item = palette.get(index).getBlock().asItem();
+                if (item != Items.AIR) {
+                    var itemKey = BuiltInRegistries.ITEM.getKey(item);
+                    items.put(index, ResourceId.of(itemKey.getNamespace(), itemKey.getPath()));
+                }
             }
+            return new Loaded(new Blueprint(id, width, height, depth, placements, items, front), List.copyOf(palette));
         }
-        var blueprint = new Blueprint(id, size.getIntOr(0, 1), size.getIntOr(1, 1), size.getIntOr(2, 1), placements,
-                items, front != null ? front : Facing.NORTH);
-        return Optional.of(new Loaded(blueprint, List.copyOf(palette)));
     }
 
     /** The block the look puts in place of {@code state} at the template's {@code (x, y, z)}, shaped alike. */

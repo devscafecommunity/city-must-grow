@@ -50,6 +50,8 @@ public final class CityMustGrowGameTests {
             new Entry("villagers_build_a_vanilla_house", BuildingGameTests::villagersBuildAVanillaHouse),
             new Entry("a_village_repairs_what_an_attack_took_from_a_house",
                     BuildingGameTests::aVillageRepairsWhatAnAttackTookFromAHouse),
+            new Entry("a_village_builds_and_repairs_a_generated_house",
+                    BuildingGameTests::aVillageBuildsAndRepairsAGeneratedHouse),
             new Entry("a_builder_clears_a_wild_tree_from_its_lot", BuildingGameTests::aBuilderClearsAWildTreeFromItsLot),
             new Entry("construction_turns_blocks_and_respects_builds",
                     BuildingGameTests::constructionTurnsBlocksAndRespectsBuilds),

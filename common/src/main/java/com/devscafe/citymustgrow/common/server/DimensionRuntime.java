@@ -53,6 +53,10 @@ import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Land;
+import com.devscafe.citymustgrow.common.building.LevelConstruction;
+import com.devscafe.citymustgrow.core.building.BuildOrder;
+import com.devscafe.citymustgrow.core.building.ConstructionWorld;
+import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Storage;
@@ -342,6 +346,38 @@ public final class DimensionRuntime {
     public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId blueprintId) {
         return blueprints.find(blueprintId)
                 .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
+    }
+
+    /**
+     * Starts building a blueprint in the village as a building of kind {@code building} (a generated
+     * house has an id of its own, but its lot is a house's).
+     */
+    public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId building,
+                                                                   ResourceId blueprintId) {
+        return blueprints.find(blueprintId)
+                .map(loaded -> constructions(villages, content).start(village, building, loaded.blueprint(), terrain));
+    }
+
+    /**
+     * Debug: raises a blueprint whole, at once and for nothing, unturned, the north-west corner of
+     * its ground layer at {@code origin}. It goes in as a builder would put it (nothing anyone built
+     * is replaced). Returns how many blocks changed; empty if there is no such blueprint.
+     */
+    public OptionalInt raise(ResourceId blueprintId, BlockPos origin) {
+        var loaded = blueprints.find(blueprintId);
+        if (loaded.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        var blueprint = loaded.get().blueprint();
+        var lot = new Lot(blueprintId, SettlementScanner.position(origin), blueprint.width(), blueprint.depth());
+        var world = new LevelConstruction(level, blueprints);
+        int changed = 0;
+        for (var step : BuildOrder.steps(blueprint)) {
+            if (world.place(Orientation.place(lot, blueprint, 0, step), blueprint, step, 0) == ConstructionWorld.Result.PLACED) {
+                changed++;
+            }
+        }
+        return OptionalInt.of(changed);
     }
 
     /** Works going in this dimension's villages now. */

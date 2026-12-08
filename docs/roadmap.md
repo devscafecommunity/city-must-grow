@@ -174,10 +174,15 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md)
 para o pipeline completo, o modelo de dados e as decisões já fechadas. A Fase 2 (templates NBT)
 não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador próprio testado.
-- [ ] Modelo de dados simbólico no `core` (grelha `short[]` de papéis semânticos, `Site`, `Brief`,
-      `StructureRecipe`, `Plan`) e pipeline com falha precoce (reporta inviável sem gerar blocos)
-- [ ] Casa mínima: caixa, telhado de duas águas, porta, uma cama, validador voxel (apoio, caminho,
-      altura livre, selagem) e `StructureRecipe` determinística (RNG por fase, versão do gerador)
+- [x] Modelo de dados simbólico no `core` (`core.structure`: grelha `short[]` de papéis semânticos,
+      `Brief`, `StructureRecipe`, `StructurePlan`) e pipeline com falha precoce (reporta inviável e em
+      que passo, sem gerar blocos). O `Site` (terreno real) entra com o passo do terreno: por agora
+      a casa assume o lote nivelado que o `LotPlanner` entrega
+- [x] Casa mínima: caixa, telhado de duas águas (com beirais a partir de 7 de largura), porta, uma
+      cama e uma luz, validador voxel (apoio, caminho, altura livre, selagem, por perfil de agente) e
+      `StructureRecipe` determinística (RNG por fase, versão do gerador). A receita é o id do
+      blueprint, por isso obras, reparações e saves funcionam sem formato novo. Atrás de
+      `/citymustgrow debug structure house|place`; as vilas ainda crescem com templates
 - [ ] Fachadas e janelas com ritmo periódico/simétrico, luz por cobertura (propagação + fontes
       gananciosas até ao limiar)
 - [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo,
@@ -193,7 +198,10 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
 - [ ] Operações incrementais (acrescentar andar/ala, subir nível de muro) e reparação a partir do
       registo de danos, nunca por comparação cega com o mundo (não desfaz alterações do jogador)
 - [ ] Testes: propriedades por seed×estilo×terreno (grafo ligado, camas ≥ N, apoio, luz, selagem,
-      determinismo), golden tests em texto, taxa de aceitação ≥ 95% com ≤ 3 repetições
+      determinismo), golden tests em texto, taxa de aceitação ≥ 95% com ≤ 3 repetições. Feito para a
+      casa mínima (propriedades por seed×tamanho, 5 golden em texto, meta-testes do validador, taxa
+      de aceitação, e um GameTest em que o villager do jogo acha caminho até à cama); faltam os
+      eixos de estilo e terreno, que ainda não existem
 
 ## Fase 7 — Progressão da vila
 Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md): o nível, a
