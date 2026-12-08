@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_village_builds_and_repairs_a_generated_house",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 40
+}

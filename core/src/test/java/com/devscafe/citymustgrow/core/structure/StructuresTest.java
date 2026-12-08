@@ -1,0 +1,102 @@
+package com.devscafe.citymustgrow.core.structure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Storage;
+import java.util.Map;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.Test;
+
+class StructuresTest {
+
+    private static final long HALF_THE_STORE = Storage.BASE / 2;
+
+    private static Brief house(int min, int max, long bound, long seed) {
+        return new Brief(HouseGenerator.TYPE, 1, min, max, min, max, Palettes.DEFAULT, bound, seed);
+    }
+
+    @Test
+    void a_brief_gets_the_same_recipe_every_time() {
+        var brief = house(5, 11, HALF_THE_STORE, 77L);
+
+        assertThat(Structures.design(brief)).isPresent().isEqualTo(Structures.design(brief));
+    }
+
+    @Test
+    void the_recipe_keeps_to_the_sizes_the_brief_allows() {
+        for (long seed = 0; seed < 200; seed++) {
+            var recipe = Structures.design(new Brief(HouseGenerator.TYPE, 1, 6, 8, 9, 12, "spruce", HALF_THE_STORE, seed))
+                    .orElseThrow();
+
+            assertThat(recipe.width()).isBetween(6, 8);
+            assertThat(recipe.depth()).isBetween(9, 12);
+            assertThat(recipe.palette()).isEqualTo("spruce");
+            assertThat(recipe.version()).isEqualTo(HouseGenerator.VERSION);
+        }
+    }
+
+    @Test
+    void sizes_no_generator_builds_are_cut_to_those_it_does() {
+        var recipe = Structures.design(house(1, 40, HALF_THE_STORE, 3L)).orElseThrow();
+
+        assertThat(recipe.width()).isBetween(HouseGenerator.MIN_SIZE, HouseGenerator.MAX_SIZE);
+        assertThat(Structures.design(house(2, 4, HALF_THE_STORE, 3L))).isEmpty();
+        assertThat(Structures.design(house(20, 30, HALF_THE_STORE, 3L))).isEmpty();
+    }
+
+    /** The statistic the generator is held to: at least 95 briefs in 100 are answered in three tries. */
+    @Test
+    void nearly_every_brief_is_answered_within_its_tries() {
+        long answered = LongStream.range(0, 1_000)
+                .filter(seed -> Structures.design(house(5, 15, HALF_THE_STORE, seed)).isPresent()).count();
+
+        assertThat(answered).isGreaterThanOrEqualTo(950);
+    }
+
+    @Test
+    void no_recipe_takes_more_of_a_material_than_the_brief_allows() {
+        long bound = 120;
+        int answered = 0;
+        for (long seed = 0; seed < 300; seed++) {
+            var recipe = Structures.design(house(5, 15, bound, seed));
+            if (recipe.isPresent()) {
+                answered++;
+                assertThat(Structures.emit(recipe.get()).orElseThrow().blueprint().bill().values())
+                        .allMatch(amount -> amount <= bound);
+            }
+        }
+
+        assertThat(answered).isBetween(1, 299);
+        assertThat(Structures.design(house(5, 15, 10, 1L))).isEmpty();
+    }
+
+    /** No building may ask for more than half the base storage of a material: the largest house does not. */
+    @Test
+    void the_largest_house_fits_within_half_the_base_storage() {
+        for (long seed = 0; seed < 50; seed++) {
+            var bill = Structures.emit(Houses.recipe(HouseGenerator.MAX_SIZE, HouseGenerator.MAX_SIZE, seed)).orElseThrow()
+                    .blueprint().bill();
+
+            assertThat(bill.values()).allMatch(amount -> amount <= HALF_THE_STORE);
+        }
+    }
+
+    @Test
+    void a_house_for_more_than_one_is_not_designed_yet() {
+        assertThat(Structures.design(new Brief(HouseGenerator.TYPE, 2, 5, 11, 5, 11, "oak", HALF_THE_STORE, 1L))).isEmpty();
+        assertThat(Structures.design(new Brief("tower", 1, 5, 11, 5, 11, "oak", HALF_THE_STORE, 1L))).isEmpty();
+        assertThat(Structures.design(new Brief(HouseGenerator.TYPE, 1, 5, 11, 5, 11, "marble", HALF_THE_STORE, 1L))).isEmpty();
+    }
+
+    @Test
+    void the_palette_follows_the_wood_the_village_holds_most_of() {
+        var stock = Map.of(ResourceId.parse("oak_planks"), 30L, ResourceId.parse("spruce_log"), 8L,
+                ResourceId.parse("birch_log"), 7L, ResourceId.parse("cobblestone"), 500L);
+
+        assertThat(Palettes.forStock(good -> stock.getOrDefault(good, 0L))).isEqualTo("spruce");
+        assertThat(Palettes.forStock(good -> 0L)).isEqualTo(Palettes.DEFAULT);
+        assertThat(Palettes.WOODS).allMatch(wood -> Palettes.find(wood).isPresent());
+        assertThat(Palettes.find("marble")).isEmpty();
+    }
+}
