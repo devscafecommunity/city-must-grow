@@ -386,11 +386,28 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   ainda não pode construir. `LevelGrowth.advance` corre em cada verificação (1200 ticks) e antes de
   cada decisão, guarda a vila e avisa os jogadores (`VillageNews.levelUp`). `Lamps`, `Walls` e
   `JobQuota` leem o nível.
+- **Obras como respostas** (Fase 7, passo 4). Candeias, caminhos, pontes, muralha e guardas além
+  da guarnição são `VillageWork` (`core.rules`): uma `Need.Answer` pode ser um edifício ou uma
+  obra (`work`), que abre a um nível como um edifício mas não ocupa lote nem a vez do construtor.
+  `GrowthNeeds.ordered` dá as obras que a vila faz agora (todas as abertas de todas as necessidades
+  que apertam) e o `rank` mostra-as em `Ranked.works`. No mundo, `LevelGrowth.orders` guarda a
+  resposta por 100 ticks e cada sistema pergunta antes de trabalhar (`orderedBy`): o vigia antes de
+  marcar um poste (`LevelDefense.lookForDark`), o cartógrafo antes de cada coluna de muralha ou de
+  ponte (`LevelCartography`), a contratação além da guarnição (`GuardRecruitment.tryHire`), e os
+  caminhos em `LevelGrowth.layWays` (ao acabar um edifício e em cada verificação).
+- **O que a vila sabe para decidir isso.** `Incidents` (`core.village`, em `Life`, guardado com a
+  vila) conta por dia hostis vistos, hostis mortos por guardas, aldeões mortos e edifícios
+  danificados; `Village.lately` soma os últimos 3 dias e o `VillageMetrics` expõe-nos. Quem conta é
+  o `LevelDefense` (compara a vigia deste passo com a do anterior) e o `LevelRepairs` (o que
+  encontra ao olhar pelos edifícios depois de um ataque). Os factos do mundo
+  (`VillageProgress.WORLD`: `guards`, `wall_closed`, `dark_spots`, `lamps`, `unconnected`,
+  `bridges_missing`) vêm do `DimensionRuntime` por `VillageProgress.seen`, cada um calculado só
+  quando uma condição o lê, e servem os níveis e as necessidades.
 - **O atril da vila** (Fase 7, passo 3) é o sítio onde o jogador lê tudo. Usar um atril vazio no
   terreno de uma vila abre o livro dela (`VillageLectern`, no gancho `onBlockUse` dos dois
   loaders): com livro pousado, com um livro na mão ou a agachar, o vanilla (e o mercado do
   bibliotecário) seguem como antes. A tecla do livro abre o mesmo ecrã dentro do terreno.
-  O `VillageBook` (protocolo v12) leva o nível e o mais alto que há, a prosperidade, o que o nível
+  O `VillageBook` (protocolo v13) leva o nível e o mais alto que há, a prosperidade, o que o nível
   seguinte pede (`VillageProgress.goals`: cumprido ou não, e "tem / pede" quando o requisito é
   `métrica >= n`), as necessidades que apertam com a resposta escolhida (`LevelGrowth.ranking`), a
   árvore (`LevelGrowth.tree` e quantos de cada estão de pé) e a crónica, além do que já levava.

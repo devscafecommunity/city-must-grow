@@ -14,9 +14,11 @@ import java.util.TreeSet;
  *
  * <p>Its {@code answers} are a ladder, in order: the village takes the first building its level has
  * opened to it and whose own condition holds (the question that tells one answer from the next:
- * "is there a watchtower yet?"). A need that looks to the {@code nextLevel} also answers, before
- * its ladder, with every building the village's next level asks for and it has too few of: that
- * is how a village with nothing pressing walks on to its next level by itself.
+ * "is there a watchtower yet?"). An answer may also be a work that is no building
+ * ({@link VillageWork}: lamps, the wall, more guards): the village does every one of those that is
+ * open while the need presses, alongside the building. A need that looks to the {@code nextLevel}
+ * also answers, before its ladder, with every building the village's next level asks for and it
+ * has too few of: that is how a village with nothing pressing walks on to its next level by itself.
  */
 public record Need(ResourceId id, double pressure, Expression urgency, Condition when, boolean nextLevel,
                    List<Answer> answers) {
@@ -25,17 +27,30 @@ public record Need(ResourceId id, double pressure, Expression urgency, Condition
 
     private static final Expression NONE = new Expression.Number(0);
 
-    /** A building that answers the need, while {@code when} holds. */
-    public record Answer(ResourceId building, Condition when) {
+    /**
+     * What answers the need, while {@code when} holds: the building {@code id}, or, if it is a
+     * {@code work}, the {@link VillageWork} of that id.
+     */
+    public record Answer(ResourceId id, Condition when, boolean work) {
 
         public Answer {
-            Objects.requireNonNull(building, "building");
+            Objects.requireNonNull(id, "id");
             Objects.requireNonNull(when, "when");
         }
 
-        /** An answer whenever the need exists. */
+        /** A building, while {@code when} holds. */
+        public Answer(ResourceId building, Condition when) {
+            this(building, when, false);
+        }
+
+        /** A building, whenever the need exists. */
         public Answer(ResourceId building) {
             this(building, Condition.ALWAYS);
+        }
+
+        /** A work that is no building, while {@code when} holds. */
+        public static Answer work(VillageWork work, String when) {
+            return new Answer(work.id(), RuleParser.condition(when), true);
         }
     }
 

@@ -11,12 +11,16 @@ import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.rules.LevelLadder;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Need;
+import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.rules.RuleParser;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.util.List;
 import java.util.Map;
@@ -218,5 +222,94 @@ class GrowthNeedsTest {
 
         assertThat(only(rank(town, List.of(PROSPERITY), costs(0, 0), Optional.empty()), PROSPERITY).answers())
                 .containsExactly(WELL);
+    }
+
+    /** Lamps while it is dark, the wall while it is open: works that are no building, for security. */
+    private static final Need WATCHFUL = SECURITY.answeredBy(List.of(
+            Need.Answer.work(VillageWork.LAMPS, "dark_spots > 0"),
+            new Need.Answer(WATCHTOWER.id(), RuleParser.condition("buildings.citymustgrow:watchtower < 1")),
+            Need.Answer.work(VillageWork.WALL, "wall_closed < 1"),
+            new Need.Answer(ResourceId.parse("citymustgrow:moat"), RuleParser.condition("population > 0"), true)));
+
+    private static Metrics world(double darkSpots, double wallClosed) {
+        return VillageProgress.seen(Map.of(VillageProgress.DARK_SPOTS, () -> darkSpots,
+                VillageProgress.WALL_CLOSED, () -> wallClosed));
+    }
+
+    private static Ranked watchful(Village village, Metrics world) {
+        return only(GrowthNeeds.rank(village, new Progression(List.of(WATCHFUL), List.of(WATCHTOWER), LADDER), DIET, world,
+                VillageGrowth.ANY_LEVEL, type -> 0, Optional.empty()), WATCHFUL);
+    }
+
+    @Test
+    void a_need_answers_with_works_that_are_no_building_alongside_its_building() {
+        var village = village(4, 8, 100);
+        village.raiseLevel(VillageLevel.TOWN);
+
+        var dark = watchful(village, world(2, 0));
+
+        assertThat(dark.works()).containsExactly(VillageWork.LAMPS, VillageWork.WALL);
+        assertThat(dark.answers()).containsExactly(WATCHTOWER);
+        assertThat(dark.wanted()).isTrue();
+        assertThat(dark.considered()).containsExactly(
+                new Considered(VillageWork.LAMPS.id(), Standing.OPEN, false, true),
+                new Considered(WATCHTOWER.id(), Standing.OPEN, false),
+                new Considered(VillageWork.WALL.id(), Standing.OPEN, false, true),
+                new Considered(ResourceId.parse("citymustgrow:moat"), Standing.UNKNOWN, false, true));
+        assertThat(watchful(village, world(0, 1)).works()).as("lit and walled").isEmpty();
+    }
+
+    @Test
+    void a_work_opens_at_its_level_like_a_building() {
+        var hamlet = village(4, 8, 100);
+        var settled = village(4, 8, 100);
+        settled.raiseLevel(VillageLevel.VILLAGE);
+
+        assertThat(watchful(hamlet, world(2, 0)).considered()).extracting(Considered::standing)
+                .containsExactly(Standing.LOCKED, Standing.LOCKED, Standing.LOCKED, Standing.UNKNOWN);
+        assertThat(watchful(settled, world(2, 0)).works()).as("lamps from a village on, the wall from a town on")
+                .containsExactly(VillageWork.LAMPS);
+    }
+
+    @Test
+    void a_need_with_only_works_to_do_acts_without_taking_the_builders_turn() {
+        var village = village(4, 8, 100);
+        village.raiseLevel(VillageLevel.TOWN);
+        village.plan().add(new Lot(WATCHTOWER.id(), new Position(30, 0, 0), 5, 5));
+
+        var walling = watchful(village, world(0, 0));
+
+        assertThat(walling.works()).containsExactly(VillageWork.WALL);
+        assertThat(walling.wanted()).as("no building to raise").isFalse();
+        assertThat(walling.acts()).isTrue();
+    }
+
+    @Test
+    void the_works_a_village_does_are_those_of_the_needs_that_press() {
+        var progression = new Progression(List.of(WATCHFUL, SHELTER), List.of(WATCHTOWER, HOUSE), LADDER);
+        var town = village(4, 8, 100);
+        town.raiseLevel(VillageLevel.TOWN);
+        var empty = village(1, 8, 100);
+        empty.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(GrowthNeeds.ordered(town, progression, DIET, world(1, 0)))
+                .containsExactlyInAnyOrder(VillageWork.LAMPS, VillageWork.WALL);
+        assertThat(GrowthNeeds.ordered(town, progression, DIET, world(0, 1))).isEmpty();
+        assertThat(GrowthNeeds.ordered(empty, progression, DIET, world(1, 0))).as("security does not press on one villager")
+                .isEmpty();
+        assertThat(GrowthNeeds.ordered(town, progression, DIET, VillageProgress.NOTHING_SEEN))
+                .as("nobody watching: nothing seen dark, no wall seen").containsExactly(VillageWork.WALL);
+    }
+
+    @Test
+    void what_threatened_the_village_lately_makes_its_need_press_harder() {
+        var need = SECURITY.rising("hostiles_seen * 2 + villagers_killed * 10");
+        var quiet = village(4, 8, 100);
+        var attacked = village(4, 8, 100);
+        attacked.witness(Incidents.Kind.HOSTILES_SEEN, 3);
+        attacked.witness(Incidents.Kind.VILLAGERS_KILLED, 1);
+
+        assertThat(only(rank(quiet, List.of(need), costs(0, 0), Optional.empty()), need).pressure()).isEqualTo(20);
+        assertThat(only(rank(attacked, List.of(need), costs(0, 0), Optional.empty()), need).pressure()).isEqualTo(36);
     }
 }

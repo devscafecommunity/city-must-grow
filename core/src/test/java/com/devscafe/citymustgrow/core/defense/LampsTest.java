@@ -66,16 +66,9 @@ class LampsTest {
     }
 
     @Test
-    void the_spotter_marks_a_few_at_a_time_and_never_floods_the_village() {
-        assertThat(Lamps.marksMore(0, 0, VillageLevel.VILLAGE)).isTrue();
-        assertThat(Lamps.marksMore(Lamps.MOST_PENDING, 0, VillageLevel.VILLAGE)).isFalse();
-        assertThat(Lamps.marksMore(0, Lamps.most(VillageLevel.VILLAGE), VillageLevel.VILLAGE)).isFalse();
-        assertThat(Lamps.most(VillageLevel.CITY)).isGreaterThan(Lamps.most(VillageLevel.VILLAGE));
-    }
-
-    @Test
-    void a_hamlet_puts_up_no_lamps_while_it_saves_for_its_town_hall() {
-        assertThat(Lamps.most(VillageLevel.HAMLET)).isZero();
-        assertThat(Lamps.marksMore(0, 0, VillageLevel.HAMLET)).isFalse();
+    void the_spotter_marks_a_few_at_a_time() {
+        assertThat(Lamps.marksMore(0)).isTrue();
+        assertThat(Lamps.marksMore(Lamps.MOST_PENDING - 1)).isTrue();
+        assertThat(Lamps.marksMore(Lamps.MOST_PENDING)).isFalse();
     }
 }

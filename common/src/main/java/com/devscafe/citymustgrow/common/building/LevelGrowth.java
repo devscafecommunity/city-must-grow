@@ -18,10 +18,12 @@ import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Payment;
+import com.devscafe.citymustgrow.core.building.Facing;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Metrics;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
@@ -67,6 +69,16 @@ public final class LevelGrowth {
      */
     static final long NO_ROOM_RETRY_TICKS = 1_200;
 
+    /**
+     * How long a village's answer about its works stands: whoever does a work asks before every
+     * block, and the answer reads the whole wall.
+     */
+    static final long ORDERS_STAND_TICKS = 100;
+
+    /** The works a village's needs ordered at {@code time}. */
+    private record Orders(long time, Set<VillageWork> works) {
+    }
+
     /** No room was found for a building while the village had these lots; looked for again at {@code retryAt}. */
     private record NoRoom(List<Lot> lots, long retryAt) {
     }
@@ -92,8 +104,12 @@ public final class LevelGrowth {
     private final Map<VillageId, Long> plotRetry = new HashMap<>();
     /** Villages whose houses were already looked at for a town hall since the server started. */
     private final Set<VillageId> houseLooked = new HashSet<>();
-    /** Villages whose older buildings got their footpaths this server run. */
-    private final Set<VillageId> connected = new HashSet<>();
+    /** The buildings of each village whose footpath was laid (or found impossible) this server run. */
+    private final Map<VillageId, Set<Lot>> ways = new HashMap<>();
+    /** Which way each building just finished faces, till its footpath is laid. */
+    private final Map<Lot, Facing> fronts = new HashMap<>();
+    /** The works that are no building each village does, as last asked of its needs. */
+    private final Map<VillageId, Orders> orders = new HashMap<>();
     private final LevelFootpaths footpaths;
     private java.util.function.Predicate<Village> calm = village -> true;
     private java.util.function.IntSupplier worksUnderway = () -> 0;
@@ -165,8 +181,9 @@ public final class LevelGrowth {
     }
 
     /**
-     * What only the world knows about a village, for the requirements of its levels: how many
-     * guards it has, whether its wall is closed ({@link VillageProgress#seen}).
+     * What only the world knows about a village, for the requirements of its levels and for its
+     * needs: how many guards it has, whether its wall is closed, its dark spots
+     * ({@link VillageProgress#seen}).
      */
     public LevelGrowth knowing(java.util.function.Function<Village, Metrics> world) {
         this.world = world;
@@ -181,12 +198,7 @@ public final class LevelGrowth {
         var active = villages.all().stream().filter(this::isActive).toList();
         active.forEach(this::countHomes);
         active.forEach(this::advance);
-        active.stream().filter(village -> connected.add(village.id())).forEach(village -> {
-            int laid = footpaths.connectAll(village);
-            if (laid > 0) {
-                CityMustGrow.LOG.info("{} lays {} blocks of footpath to its buildings", village.name(), laid);
-            }
-        });
+        active.forEach(this::layWays);
         var met = council.nextToMeet(active.stream().map(Village::id).toList(), level.getGameTime())
                 .flatMap(id -> active.stream().filter(village -> village.id().equals(id)).findFirst());
         met.ifPresent(this::decide);
@@ -196,6 +208,73 @@ public final class LevelGrowth {
                 .filter(village -> met.filter(village::equals).isEmpty())
                 .filter(village -> village.construction().isEmpty() && waitingForMaterials(village))
                 .forEach(this::decide);
+    }
+
+    /**
+     * The works that are no building the village does now ({@link GrowthNeeds#ordered}): lamps, its
+     * wall, more guards, footpaths, bridges, each while a need that presses asks for it. The answer
+     * stands for {@link #ORDERS_STAND_TICKS}.
+     */
+    public Set<VillageWork> orders(Village village) {
+        long now = level.getGameTime();
+        var last = orders.get(village.id());
+        if (last == null || now - last.time() >= ORDERS_STAND_TICKS || now < last.time()) {
+            var loaded = content.get();
+            last = new Orders(now, GrowthNeeds.ordered(village, loaded.progression(), loaded.economy().diet(),
+                    world.apply(village)));
+            orders.put(village.id(), last);
+        }
+        return last.works();
+    }
+
+    /** Whether a need of the village asks for {@code work} now ({@link #orders}). */
+    public boolean ordered(Village village, VillageWork work) {
+        return orders(village).contains(work);
+    }
+
+    /** Buildings of the village that stand and whose footpath has not been laid yet. */
+    public int unconnected(Village village) {
+        var laid = ways.getOrDefault(village.id(), Set.of());
+        return (int) standing(village).filter(lot -> !laid.contains(lot)).count();
+    }
+
+    private static java.util.stream.Stream<Lot> standing(Village village) {
+        var underway = village.underway();
+        return village.plan().lots().stream()
+                .filter(lot -> !Plots.isPlot(lot) && underway.filter(lot::equals).isEmpty());
+    }
+
+    /** The building just finished on {@code lot} has its door on {@code front}: its footpath starts there. */
+    public void faces(Lot lot, Facing front) {
+        fronts.put(lot, front);
+    }
+
+    /**
+     * Lays the footpaths of the village's buildings that have none yet, if a need asks for them
+     * ({@link VillageWork#PATHS}): each joins the nearest way, so most are short. A building no way
+     * can reach is not tried again this run. Returns the blocks laid.
+     */
+    public int layWays(Village village) {
+        if (unconnected(village) == 0) {
+            return 0;
+        }
+        orders.remove(village.id());
+        if (!ordered(village, VillageWork.PATHS)) {
+            return 0;
+        }
+        var laid = ways.computeIfAbsent(village.id(), fresh -> new HashSet<>());
+        int blocks = standing(village).filter(lot -> !laid.contains(lot)).toList().stream()
+                .mapToInt(lot -> {
+                    laid.add(lot);
+                    return footpaths.connect(village, lot, Optional.ofNullable(fronts.remove(lot)));
+                })
+                .sum();
+        laid.retainAll(village.plan().lots());
+        orders.remove(village.id());
+        if (blocks > 0) {
+            CityMustGrow.LOG.info("{} lays {} blocks of footpath to its buildings", village.name(), blocks);
+        }
+        return blocks;
     }
 
     private boolean waitingForMaterials(Village village) {
@@ -346,7 +425,7 @@ public final class LevelGrowth {
     /** What weighs on the village's choice besides need: what each building costs it, and what it is saving for. */
     private VillageGrowth.Weighing weighing(Village village, WorldContent loaded) {
         return new VillageGrowth.Weighing(type -> units(village, type, loaded),
-                Optional.ofNullable(committed.get(village.id())));
+                Optional.ofNullable(committed.get(village.id())), world.apply(village));
     }
 
     /** Units of material the building would cost the village now, in its style; 0 without a template. */
@@ -383,7 +462,7 @@ public final class LevelGrowth {
     /** The village's needs in the order it weighs them now, pressing or not: what its lectern shows. */
     public List<GrowthNeeds.Ranked> ranking(Village village) {
         var loaded = content.get();
-        return GrowthNeeds.rank(village, loaded.progression(), loaded.economy().diet(), cartographer,
+        return GrowthNeeds.rank(village, loaded.progression(), loaded.economy().diet(), world.apply(village), cartographer,
                 type -> units(village, type, loaded), Optional.ofNullable(committed.get(village.id())));
     }
 

@@ -66,10 +66,11 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
 
     /**
      * A need that presses: its id ({@code citymustgrow:shelter}), how much (1 to 100), the building
-     * the village answers it with (empty when its level opens none yet) and whether the village is
-     * saving for that answer.
+     * the village answers it with (empty when its level opens none yet), whether the village is
+     * saving for that answer, and the {@code works} that are no building it does for it meanwhile
+     * ({@code citymustgrow:lamps}, {@code citymustgrow:wall}).
      */
-    public record Pressure(String need, int pressure, String answer, boolean saving) {
+    public record Pressure(String need, int pressure, String answer, boolean saving, List<String> works) {
 
         static final StreamCodec<FriendlyByteBuf, Pressure> CODEC = StreamCodec.of(
                 (buffer, pressure) -> {
@@ -77,10 +78,21 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                     buffer.writeVarInt(pressure.pressure());
                     buffer.writeUtf(pressure.answer(), Wire.MAX_STRING);
                     buffer.writeBoolean(pressure.saving());
+                    Wire.writeList(buffer, pressure.works(), ID);
                 },
                 buffer -> new Pressure(Wire.readString(buffer), buffer.readVarInt(), Wire.readString(buffer),
-                        buffer.readBoolean()));
+                        buffer.readBoolean(), Wire.readList(buffer, ID)));
 
+        public Pressure {
+            works = List.copyOf(works);
+        }
+
+        /** A need answered by a building, or by nothing yet. */
+        public Pressure(String need, int pressure, String answer, boolean saving) {
+            this(need, pressure, answer, saving, List.of());
+        }
+
+        /** Whether the village builds something for it. */
         public boolean answered() {
             return !answer.isEmpty();
         }
@@ -110,8 +122,28 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                 buffer -> new Event(buffer.readVarLong(), Wire.readString(buffer), buffer.readVarLong()));
     }
 
-    /** How the village defends itself right now. */
-    public record Defense(int guards, int borrowed, boolean alarm, int threats, int shelters, boolean townHall) {
+    /** What threatened the village these last few days: what its need for security weighs. */
+    public record Lately(int hostilesSeen, int hostilesKilled, int villagersKilled, int buildingsDamaged) {
+
+        public static final Lately QUIET = new Lately(0, 0, 0, 0);
+
+        static final StreamCodec<FriendlyByteBuf, Lately> CODEC = StreamCodec.of(
+                (buffer, lately) -> {
+                    buffer.writeVarInt(lately.hostilesSeen());
+                    buffer.writeVarInt(lately.hostilesKilled());
+                    buffer.writeVarInt(lately.villagersKilled());
+                    buffer.writeVarInt(lately.buildingsDamaged());
+                },
+                buffer -> new Lately(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt()));
+
+        public boolean quiet() {
+            return equals(QUIET);
+        }
+    }
+
+    /** How the village defends itself right now, and what threatened it {@code lately}. */
+    public record Defense(int guards, int borrowed, boolean alarm, int threats, int shelters, boolean townHall,
+                          Lately lately) {
 
         static final StreamCodec<FriendlyByteBuf, Defense> CODEC = StreamCodec.of(
                 (buffer, defense) -> {
@@ -121,9 +153,15 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                     buffer.writeVarInt(defense.threats());
                     buffer.writeVarInt(defense.shelters());
                     buffer.writeBoolean(defense.townHall());
+                    Lately.CODEC.encode(buffer, defense.lately());
                 },
                 buffer -> new Defense(buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean(), buffer.readVarInt(),
-                        buffer.readVarInt(), buffer.readBoolean()));
+                        buffer.readVarInt(), buffer.readBoolean(), Lately.CODEC.decode(buffer)));
+
+        /** Nothing seen lately. */
+        public Defense(int guards, int borrowed, boolean alarm, int threats, int shelters, boolean townHall) {
+            this(guards, borrowed, alarm, threats, shelters, townHall, Lately.QUIET);
+        }
     }
 
     /** A neighbouring village: how far, how fond of each other, and whether a road joins them. */

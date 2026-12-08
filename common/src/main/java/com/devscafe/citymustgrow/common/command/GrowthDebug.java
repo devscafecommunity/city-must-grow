@@ -76,9 +76,10 @@ final class GrowthDebug {
 
     private static String describe(LevelGrowth.Reason reason) {
         var ranked = reason.ranked();
-        String state = ranked.wanted() ? "wanted" : ranked.pressure() <= 0 ? "not pressing" : "no answer";
+        String state = ranked.wanted() ? "wanted" : ranked.pressure() <= 0 ? "not pressing"
+                : ranked.acts() ? "works only" : "no answer";
         var ladder = ranked.considered().stream()
-                .map(considered -> "%s %s%s".formatted(considered.building().path(), switch (considered.standing()) {
+                .map(considered -> "%s%s %s%s".formatted(considered.work() ? "work " : "", considered.id().path(), switch (considered.standing()) {
                     case OPEN -> "open";
                     case NOT_NEEDED -> "not needed";
                     case LOCKED -> "locked by level";

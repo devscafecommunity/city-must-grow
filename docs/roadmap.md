@@ -9,7 +9,8 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **Progressão da vila (Fase 7)**: o terceiro playtest mostrou a vila a estagnar por decidir com
 > condições soltas presas à população. A Fase 7 dá-lhe um nível, uma árvore de construções e
 > decisão por necessidades. Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md)
-> (passos 1 a 3, nível, árvore, necessidades e atril, feitos; os restantes por fazer).
+> (passos 1 a 4, nível, árvore, necessidades, atril e obras como respostas, feitos; os restantes
+> por fazer).
 
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
@@ -209,8 +210,10 @@ pré-requisito.
 - [x] Atril no centro da vila como o sítio onde se vê tudo (nível e o que falta, necessidades,
       árvore, obras, stock, crónica); atril e mesa de cartografia na praça desde o nível 1; HUD
       reduzido a nome, nível e alarme; o baú muda-se para o primeiro armazém
-- [ ] Candeias, muralha, pontes e guardas como respostas das necessidades de luz, segurança e
-      ligação, com contadores de ameaças por janela de dias
+- [x] Candeias, muralha, pontes, caminhos e guardas como respostas das necessidades de luz,
+      segurança e ligação (`"work"` em `need/*.json`), com contadores de ameaças dos últimos 3 dias
+      guardados na vila (hostis vistos e mortos, aldeões mortos, edifícios danificados); guardas por
+      nível (o nível 4 pede 4); o atril mostra as obras de cada necessidade e as ameaças recentes
 - [ ] Melhorar edifícios no próprio lote e estradas por nível (terra batida → gravilha → calçada)
 - [ ] Edifícios do gerador (Fase 6) por nível, com a semente e a paleta da vila
 - [ ] Demolir e mudar de sítio para reorganizar; o reino (capital e as vilas da sua linhagem)

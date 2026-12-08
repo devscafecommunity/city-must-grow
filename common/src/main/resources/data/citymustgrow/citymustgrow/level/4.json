@@ -3,7 +3,7 @@
     "population >= 16",
     "built.citymustgrow:market >= 1",
     "built.citymustgrow:well >= 1",
-    "guards >= 3",
+    "guards >= 4",
     "wall_closed >= 1"
   ]
 }

@@ -33,13 +33,14 @@ class VillagePayloadsTest {
                         new VillageBook.Goal("built.citymustgrow:farm >= 2", "built.citymustgrow:farm", 1, 2, false),
                         new VillageBook.Goal("food_days >= 3 or homes > 20", "", 0, 0, false)),
                 List.of(new VillageBook.Pressure("citymustgrow:shelter", 34, "citymustgrow:house", true),
-                        new VillageBook.Pressure("citymustgrow:security", 20, "", false)),
+                        new VillageBook.Pressure("citymustgrow:security", 20, "", false),
+                        new VillageBook.Pressure("citymustgrow:light", 18, "", false, List.of("citymustgrow:lamps"))),
                 List.of(new VillageBook.Branch("citymustgrow:town_hall", 1, 1), new VillageBook.Branch("citymustgrow:market", 3, 0)),
                 List.of(new VillageBook.Count("minecraft:farmer", 3), new VillageBook.Count("citymustgrow:woodcutter", 2)),
                 List.of(new VillageBook.Count("minecraft:bread", 64), new VillageBook.Count("minecraft:oak_log", 20)),
                 List.of("citymustgrow:town_hall", "citymustgrow:house"),
                 List.of(new VillageBook.Count("#minecraft:logs", 40)),
-                "citymustgrow:house", 55, new VillageBook.Defense(2, 1, false, 0, 3, true),
+                "citymustgrow:house", 55, new VillageBook.Defense(2, 1, false, 0, 3, true, new VillageBook.Lately(9, 4, 1, 2)),
                 List.of(new VillageBook.Neighbour("Vale Fundo", 180, 4, true)), 1,
                 List.of(new VillageBook.Event(11, "level_up", 2), new VillageBook.Event(4, "rationing_begins", 8)));
         var buffer = buffer();
@@ -50,7 +51,9 @@ class VillagePayloadsTest {
         assertThat(buffer.readableBytes()).isZero();
         assertThat(book.canRise()).isTrue();
         assertThat(book.goals()).extracting(VillageBook.Goal::counted).containsExactly(true, true, false);
-        assertThat(book.pressures()).extracting(VillageBook.Pressure::answered).containsExactly(true, false);
+        assertThat(book.pressures()).extracting(VillageBook.Pressure::answered).containsExactly(true, false, false);
+        assertThat(book.defense().lately().quiet()).isFalse();
+        assertThat(new VillageBook.Defense(0, 0, false, 0, 0, false).lately().quiet()).isTrue();
     }
 
     @Test

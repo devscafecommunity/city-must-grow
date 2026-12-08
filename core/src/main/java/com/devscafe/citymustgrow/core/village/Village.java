@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.village;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import java.util.Objects;
 import java.util.Optional;
@@ -204,6 +205,21 @@ public final class Village {
     /** Game time (ticks) up to which the abstract simulation has been applied. */
     public long simulatedUntil() {
         return simulatedUntil;
+    }
+
+    /** The day the village is living, by its own clock (what its chronicle dates by). */
+    public long day() {
+        return GameTime.day(simulatedUntil);
+    }
+
+    /** {@code amount} more of {@code kind} happened to the village today ({@link Incidents}). */
+    public void witness(Incidents.Kind kind, long amount) {
+        life.incidents().record(day(), kind, amount);
+    }
+
+    /** How many of {@code kind} the village counted these last {@link Incidents#WINDOW_DAYS} days. */
+    public long lately(Incidents.Kind kind) {
+        return life.incidents().recent(kind, day());
     }
 
     public void growPopulation(int amount) {

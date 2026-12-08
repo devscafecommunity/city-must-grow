@@ -7,11 +7,14 @@ import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.rules.Need;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
 
@@ -21,7 +24,8 @@ import java.util.function.ToLongFunction;
  * its ladder the village can raise now, in order: open to its level, with the cartographer they
  * ask for, a template in the village's style and their own condition holding. A need looking to
  * the next level answers first with what that level asks for and the village has too few of, the
- * cheapest first.
+ * cheapest first. Answers that are no building ({@link VillageWork}) are its {@code works}: the
+ * village does every open one of a need that presses ({@link #ordered}), whatever it is building.
  *
  * <p>A need's score is its pressure, less {@link #COST_WEIGHT} per unit of material its first
  * answer costs (at most {@link #MOST_COST_PENALTY}, so cost breaks near ties but never turns the
@@ -53,45 +57,83 @@ public final class GrowthNeeds {
         UNKNOWN
     }
 
-    /** A building of a need's ladder as the village sees it now; {@code forNextLevel} if its next level asks for it. */
-    public record Considered(ResourceId building, Standing standing, boolean forNextLevel) {
+    /**
+     * An answer of a need's ladder (a building, or a {@code work} that is none) as the village sees
+     * it now; {@code forNextLevel} if its next level asks for it.
+     */
+    public record Considered(ResourceId id, Standing standing, boolean forNextLevel, boolean work) {
+
+        /** A building. */
+        public Considered(ResourceId building, Standing standing, boolean forNextLevel) {
+            this(building, standing, forNextLevel, false);
+        }
     }
 
     /**
-     * A need with why it ranks where it does: how hard it presses, every building of its ladder
-     * with its standing, and {@code answers}, the open ones in the order the village tries them.
+     * A need with why it ranks where it does: how hard it presses, every answer of its ladder with
+     * its standing, {@code answers}, the open buildings in the order the village tries them, and
+     * {@code works}, the open works that are no building.
      */
-    public record Ranked(Need need, double pressure, List<Considered> considered, List<BuildingType> answers, long cost,
-                         boolean committed, double score) {
+    public record Ranked(Need need, double pressure, List<Considered> considered, List<BuildingType> answers,
+                         List<VillageWork> works, long cost, boolean committed, double score) {
 
         public Ranked {
             considered = List.copyOf(considered);
             answers = List.copyOf(answers);
+            works = List.copyOf(works);
         }
 
-        /** Whether the village acts on it now: it presses and has an answer. */
+        /** Whether the village builds for it now: it presses and has a building for an answer. */
         public boolean wanted() {
             return pressure > 0 && !answers.isEmpty();
+        }
+
+        /** Whether the village does anything about it now: a building, or a work that is none. */
+        public boolean acts() {
+            return pressure > 0 && (!answers.isEmpty() || !works.isEmpty());
         }
     }
 
     private GrowthNeeds() {
     }
 
-    /** Every need ranked: the wanted ones first, best score first (then by id), then the rest. */
+    /** As {@link #rank(Village, Progression, Diet, Metrics, ToIntFunction, ToLongFunction, Optional)}, nobody watching the world. */
     public static List<Ranked> rank(Village village, Progression progression, Diet diet, ToIntFunction<Village> cartographer,
                                     ToLongFunction<BuildingType> cost, Optional<ResourceId> committed) {
-        var metrics = VillageMetrics.of(village, diet);
+        return rank(village, progression, diet, VillageProgress.NOTHING_SEEN, cartographer, cost, committed);
+    }
+
+    /**
+     * Every need ranked: the ones the village acts on first, best score first (then by id), then
+     * the rest. {@code world} is what only the world knows about the village
+     * ({@link VillageProgress#seen}): its guards, its wall, its dark spots.
+     */
+    public static List<Ranked> rank(Village village, Progression progression, Diet diet, Metrics world,
+                                    ToIntFunction<Village> cartographer, ToLongFunction<BuildingType> cost,
+                                    Optional<ResourceId> committed) {
+        var metrics = VillageMetrics.of(village, diet).orElse(world);
         int planner = cartographer.applyAsInt(village);
         return progression.needs().stream()
                 .map(need -> {
                     var considered = new ArrayList<Considered>();
                     var answers = new ArrayList<BuildingType>();
+                    var works = new ArrayList<VillageWork>();
                     for (var step : ladder(need, village, progression, cost)) {
-                        var type = progression.building(step.answer().building());
-                        var standing = type.map(found -> standing(found, step.answer().when(), village, metrics, planner))
+                        var answer = step.answer();
+                        if (answer.work()) {
+                            var work = VillageWork.of(answer.id());
+                            var standing = work.map(found -> standing(found, answer.when(), village, metrics))
+                                    .orElse(Standing.UNKNOWN);
+                            considered.add(new Considered(answer.id(), standing, false, true));
+                            if (standing == Standing.OPEN && !works.contains(work.get())) {
+                                works.add(work.get());
+                            }
+                            continue;
+                        }
+                        var type = progression.building(answer.id());
+                        var standing = type.map(found -> standing(found, answer.when(), village, metrics, planner))
                                 .orElse(Standing.UNKNOWN);
-                        considered.add(new Considered(step.answer().building(), standing, step.forNextLevel()));
+                        considered.add(new Considered(answer.id(), standing, step.forNextLevel()));
                         if (standing == Standing.OPEN && !answers.contains(type.get())) {
                             answers.add(type.get());
                         }
@@ -101,12 +143,32 @@ public final class GrowthNeeds {
                     boolean sticking = committed.filter(building -> answers.stream().anyMatch(type -> type.id().equals(building)))
                             .isPresent();
                     double score = pressure - Math.min(MOST_COST_PENALTY, units * COST_WEIGHT) + (sticking ? COMMITMENT : 0);
-                    return new Ranked(need, pressure, considered, answers, units, sticking, score);
+                    return new Ranked(need, pressure, considered, answers, works, units, sticking, score);
                 })
-                .sorted(Comparator.comparing((Ranked ranked) -> !ranked.wanted())
+                .sorted(Comparator.comparing((Ranked ranked) -> !ranked.acts())
                         .thenComparingDouble(ranked -> -ranked.score())
                         .thenComparing(ranked -> ranked.need().id()))
                 .toList();
+    }
+
+    /**
+     * The works that are no building the village does now: every open one of every need that
+     * presses. Cheap (no building is weighed), so whoever does a work can ask before each stretch.
+     */
+    public static Set<VillageWork> ordered(Village village, Progression progression, Diet diet, Metrics world) {
+        var metrics = VillageMetrics.of(village, diet).orElse(world);
+        var ordered = EnumSet.noneOf(VillageWork.class);
+        for (var need : progression.needs()) {
+            if (need.answers().stream().noneMatch(Need.Answer::work) || need.pressureFor(metrics) <= 0) {
+                continue;
+            }
+            need.answers().stream()
+                    .filter(Need.Answer::work)
+                    .forEach(answer -> VillageWork.of(answer.id())
+                            .filter(work -> standing(work, answer.when(), village, metrics) == Standing.OPEN)
+                            .ifPresent(ordered::add));
+        }
+        return ordered;
     }
 
     private record Step(Need.Answer answer, boolean forNextLevel) {
@@ -130,6 +192,13 @@ public final class GrowthNeeds {
     /** Lots of this kind, the one going up too: what the village has already decided to have. */
     private static long planned(Village village, ResourceId building) {
         return village.plan().lots().stream().filter(lot -> lot.building().equals(building)).count();
+    }
+
+    private static Standing standing(VillageWork work, Condition when, Village village, Metrics metrics) {
+        if (village.level() < work.level()) {
+            return Standing.LOCKED;
+        }
+        return when.test(metrics) ? Standing.OPEN : Standing.NOT_NEEDED;
     }
 
     private static Standing standing(BuildingType type, Condition when, Village village, Metrics metrics, int planner) {

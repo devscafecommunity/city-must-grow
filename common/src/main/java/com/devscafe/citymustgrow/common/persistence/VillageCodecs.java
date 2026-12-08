@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Life;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Policies;
@@ -92,11 +93,23 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("amount").forGetter(Chronicle.Entry::amount)
     ).apply(instance, Chronicle.Entry::new));
 
+    private static final Codec<Incidents.Kind> INCIDENT_KIND = Codec.STRING.comapFlatMap(
+            key -> Incidents.Kind.of(key).map(DataResult::success)
+                    .orElseGet(() -> DataResult.error(() -> "unknown incident: " + key)),
+            Incidents.Kind::key);
+
+    public static final Codec<Incidents.Count> INCIDENT = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.LONG.fieldOf("day").forGetter(Incidents.Count::day),
+            INCIDENT_KIND.fieldOf("kind").forGetter(Incidents.Count::kind),
+            Codec.LONG.fieldOf("amount").forGetter(Incidents.Count::amount)
+    ).apply(instance, Incidents.Count::new));
+
     public static final Codec<Life.State> LIFE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hunger_days", 0).forGetter(Life.State::hungerDays),
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("empty_days", 0).forGetter(Life.State::emptyDays),
             CHRONICLE_ENTRY.listOf().lenientOptionalFieldOf("chronicle", List.of()).forGetter(Life.State::chronicle),
-            LONG_BY_ID.lenientOptionalFieldOf("ready_since", new java.util.TreeMap<>()).forGetter(Life.State::readySince)
+            LONG_BY_ID.lenientOptionalFieldOf("ready_since", new java.util.TreeMap<>()).forGetter(Life.State::readySince),
+            INCIDENT.listOf().lenientOptionalFieldOf("incidents", List.of()).forGetter(Life.State::incidents)
     ).apply(instance, Life.State::new));
 
     /** Every field but the level: a record codec takes sixteen fields at most. */

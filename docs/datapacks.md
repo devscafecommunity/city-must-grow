@@ -133,15 +133,21 @@ dos templates enviados têm entrada num destes ficheiros.
 ## Necessidades (`citymustgrow/need/*.json`)
 
 A vila não decide edifício a edifício: mede **necessidades**, pega na que mais aperta e constrói a
-primeira resposta que o seu nível permite.
+primeira resposta que o seu nível permite. Uma resposta pode também ser uma **obra que não é
+edifício** (candeias, muralha, pontes, caminhos, mais guardas): essas a vila faz todas, ao lado do
+que estiver a construir.
 
 ```json
 // data/citymustgrow/citymustgrow/need/security.json  ->  citymustgrow:security
 {
   "pressure": 20,
-  "when": "population >= 8",
+  "urgency": "hostiles_seen + villagers_killed * 10 + buildings_damaged * 5",
+  "when": "population >= 8 or villagers_killed > 0 or buildings_damaged > 0",
   "answers": [
+    { "work": "citymustgrow:lamps", "when": "dark_spots > 0 and lamps < 4 + level * 4" },
     { "building": "citymustgrow:watchtower", "when": "buildings.citymustgrow:watchtower < 1" },
+    { "work": "citymustgrow:wall", "when": "wall_closed < 1" },
+    { "work": "citymustgrow:guards", "when": "guards < level * 2 - 2 and guards * 4 < population" },
     { "building": "citymustgrow:archer_tower", "when": "buildings.citymustgrow:archer_tower * 16 < population" }
   ]
 }
@@ -157,16 +163,56 @@ primeira resposta que o seu nível permite.
   falha, cujo edifício pede um nível ou um cartógrafo que ela não tem, ou que não têm template para
   a sua paisagem. Uma resposta sem lugar no terreno dá a vez à seguinte. Uma resposta sem
   materiais **não** dá: a vila poupa para ela e passa à necessidade seguinte.
+- Em vez de `building`, uma resposta pode ter `work`: uma obra que não é edifício (tabela abaixo).
+  Uma resposta tem um dos dois, nunca ambos. Enquanto a necessidade aperta, a vila faz **todas** as
+  obras abertas da escada (as do seu nível cujo `when` se cumpre), sem gastar a vez do construtor:
+  a muralha sobe enquanto a casa se constrói. Quando nenhuma necessidade que aperta pede uma obra,
+  ela para: o vigia deixa de marcar postes, o cartógrafo pousa a muralha, a vila não contrata.
 - `next_level` (defeito `false`): a necessidade responde primeiro com o que o **nível seguinte**
   pede. Lê os requisitos da forma `built.<id> >= n` e `buildings.<id> >= n` do ficheiro do nível e
   propõe os edifícios de que a vila tem menos lotes que o pedido, o mais barato primeiro; só
   depois vem a sua própria escada. É a prosperidade do mod.
 - Ordem entre necessidades: pressão, menos 0,05 por unidade de material da primeira resposta (no
   máximo 10), mais 8 se a vila já está a poupar para uma das respostas. Empate: ordem do id.
-- As condições e a `urgency` leem as métricas das regras, mais `level`, `built.<id>` e
-  `prosperity`. Uma necessidade que lê uma métrica desconhecida é ignorada com aviso no log; uma
-  resposta com um edifício que nenhum data pack define é retirada, com aviso, e o resto da
+- As condições e a `urgency` leem as métricas das regras, mais `level`, `built.<id>`,
+  `prosperity`, os contadores de ameaças e os factos do mundo (tabelas abaixo). Uma necessidade que
+  lê uma métrica desconhecida é ignorada com aviso no log; uma resposta com um edifício que nenhum
+  data pack define, ou com uma obra que o mod não conhece, é retirada, com aviso, e o resto da
   necessidade carrega.
+
+As obras que não são edifícios (o aspeto de cada uma segue o nível da vila):
+
+| `work` | Desde o nível | O que a vila faz enquanto é pedida |
+|--------|---------------|------------------------------------|
+| `citymustgrow:lamps` | 2 | O vigia marca os pontos escuros que vê com um poste (3 à espera, no máximo) e o construtor acende-os: tocha, lanterna a partir do nível 3, poste alto a partir do 4 |
+| `citymustgrow:paths` | 2 | Caminho de terra batida da porta de cada edifício até à praça |
+| `citymustgrow:bridges` | 2 | O cartógrafo pousa o tabuleiro onde um caminho atravessa água |
+| `citymustgrow:wall` | 3 | O cartógrafo levanta a muralha: paliçada, pedra a partir do nível 4, tijolo a partir do 5 |
+| `citymustgrow:guards` | 3 | A vila contrata mais um guarda (um por dia, até `max_guards`) além dos 3 da guarnição |
+
+Os postes já marcados são sempre acesos, e a guarnição de 3 guardas é sempre mantida (um guarda
+que cai é substituído), peçam as necessidades ou não.
+
+Contadores de ameaças: a vila conta o que lhe acontece dia a dia e as métricas somam os **últimos
+3 dias**. Ficam guardados com a vila.
+
+| Métrica | Conta |
+|---------|-------|
+| `hostiles_seen` | hostis que entraram na vista da vigia |
+| `hostiles_killed` | hostis mortos pelos guardas da vila |
+| `villagers_killed` | aldeões mortos na vila |
+| `buildings_damaged` | edifícios encontrados com blocos em falta depois de um ataque |
+
+Factos do mundo: só existem com a vila carregada; longe do mundo valem 0.
+
+| Métrica | Vale |
+|---------|------|
+| `guards` | guardas contratados |
+| `wall_closed` | 1 quando a muralha do estilo do nível atual não tem colunas por construir |
+| `dark_spots` | postes à espera de luz, mais os pontos escuros que o vigia viu nas últimas rondas e não marcou (esquece-os ao fim de um dia, ou quando volta a olhar para lá) |
+| `lamps` | candeias da vila, acesas ou com o poste à espera |
+| `unconnected` | edifícios de pé ainda sem caminho até à praça |
+| `bridges_missing` | colunas de tabuleiro de ponte por pousar |
 
 As necessidades do mod:
 
@@ -175,7 +221,9 @@ As necessidades do mod:
 | `town_hall` | 100 | 2 habitantes e nenhuma câmara | câmara |
 | `food` | 40, mais `25 - food_days * 5` | menos de 3 dias de comida, ou menos de uma quinta por 4 habitantes | quinta |
 | `shelter` | 30, mais 4 por habitante sem cama | camas livres abaixo de um quarto da população | casa |
-| `security` | 20 | 8 habitantes | torre de vigia (uma); torre de arqueiro (uma por 16 habitantes) |
+| `security` | 20, mais 1 por hostil visto, 10 por aldeão morto e 5 por edifício danificado (3 dias) | 8 habitantes, ou um morto ou um edifício danificado nos últimos 3 dias | candeias, se há pontos escuros; torre de vigia (uma); muralha, enquanto não está fechada; mais guardas (até `2 × nível − 2`, um por 4 habitantes); torre de arqueiro (uma por 16 habitantes) |
+| `connection` | 16, mais 2 por edifício sem caminho | há edifícios sem caminho ou pontes por pousar | caminhos; pontes |
+| `light` | 14, mais 2 por ponto escuro | há pontos escuros | candeias (até `4 + 4 × nível`) |
 | `storage` | 12 | 4 habitantes e nenhum armazém, ou 2 bens no limite e ainda menos de um armazém a mais por cada 8 habitantes | armazém |
 | `commerce` | 10 | 6 habitantes | mercado (um) |
 | `prosperity` | 8 | 2 habitantes e 3 dias de comida | o que o nível seguinte pede; depois o poço (um, a partir de 6 habitantes) |
@@ -206,16 +254,18 @@ a que leva e lista o que a vila tem de mostrar para lá chegar:
 - `requires`: condições na linguagem de regras. A vila sobe quando todas se cumprem; o
   `debug grow why` mostra as que faltam, com o valor atual de cada métrica.
 - Além das métricas das regras, os níveis podem ler `level`, `built.<id>` (edifícios desse tipo
-  já de pé; `buildings.<id>` conta também o que está em obra), `guards` (guardas contratados) e
-  `wall_closed` (1 quando a muralha do estilo do nível atual não tem colunas por construir).
-  `guards` e `wall_closed` só existem nos níveis: uma regra ou uma necessidade que os leia é recusada.
+  já de pé; `buildings.<id>` conta também o que está em obra) e os factos do mundo que as
+  necessidades também leem (`guards`, `wall_closed`, `dark_spots`, `lamps`, `unconnected`,
+  `bridges_missing`; ver Necessidades). Uma **regra** que leia um facto do mundo é recusada: as
+  regras correm também longe do mundo.
 - Os níveis têm de ser seguidos a partir do 2. Um nível acima de um que falta nunca seria
   alcançado, por isso é ignorado com aviso no log. O mesmo para um ficheiro cujo nome não é um
   número, ou é menor que 2.
 - Dois data packs com o mesmo nível: ganha o de id maior.
-- O que o nível muda além dos edifícios: candeias (nenhuma no 1, tocha no 2, lanterna no 3, poste
-  alto a partir do 4), muralha (nenhuma antes do 3, paliçada no 3, pedra no 4, tijolo a partir do
-  5) e quantos lenhadores e mineiros a vila tem (até um por nível).
+- O que o nível muda além dos edifícios: as obras que não são edifícios que abre e o aspeto delas
+  (candeias: nenhuma no 1, tocha no 2, lanterna no 3, poste alto a partir do 4; muralha: nenhuma
+  antes do 3, paliçada no 3, pedra no 4, tijolo a partir do 5) e quantos lenhadores e mineiros a
+  vila tem (até um por nível). Quando a vila as faz é com as necessidades.
 - O mod traz os níveis 2 a 6 (Aldeia, Vila, Vila murada, Cidade, Capital). Um data pack pode
   acrescentar níveis acima do 6; sem tradução (`citymustgrow.level.<n>`) aparecem como "level n".
 
@@ -313,6 +363,10 @@ A taxa deriva do preço vanilla: a rota vanilla para um item encantado custa `va
 Os ficheiros juntam-se por ordem de id: valem os números do último; uma opção da mesma profissão e item, ou um encantamento raro, de um ficheiro mais alto substitui o anterior. Itens e encantamentos que o servidor não conheça são ignorados.
 
 ## Limites da defesa (`citymustgrow/defense/*.json`)
+
+`max_guards` (defeito 8) é o teto de guardas de uma vila, peçam as necessidades o que pedirem: é
+quantos a vigia comanda de uma vez. Quantos a vila quer em cada nível é a resposta
+`citymustgrow:guards` da necessidade de segurança. `villagers_per_guard` deixou de existir.
 
 O objeto opcional `limits` (R3.2, R3.4, R3.16) mantém a defesa barata e calma; o último ficheiro ganha.
 

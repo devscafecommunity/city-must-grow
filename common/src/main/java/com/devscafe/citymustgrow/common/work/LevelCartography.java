@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.common.defense.VillageOutline;
 import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Bridges;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -62,6 +64,8 @@ public final class LevelCartography {
     private final WallsSavedData built;
     /** Saves a village whose stock changed (material back from a column taken down). */
     private final Consumer<Village> villages;
+    /** Whether a need of the village asks for a work now (its wall, bridges); everything, till someone says. */
+    private BiPredicate<Village, VillageWork> ordered = (village, work) -> true;
 
     public LevelCartography(ServerLevel level) {
         this(level, village -> { });
@@ -72,6 +76,21 @@ public final class LevelCartography {
         this.footpaths = new LevelFootpaths(level);
         this.built = level.getDataStorage().computeIfAbsent(WallsSavedData.TYPE);
         this.villages = villages;
+    }
+
+    /**
+     * The wall and the bridges are answers of the village's needs ({@link VillageWork#WALL},
+     * {@link VillageWork#BRIDGES}): the cartographer lays them only while {@code ordered} says a need
+     * asks for them.
+     */
+    public LevelCartography orderedBy(BiPredicate<Village, VillageWork> ordered) {
+        this.ordered = ordered;
+        return this;
+    }
+
+    /** Columns of bridge deck the village's footpaths still need over water. */
+    public int bridgesMissing(Village village) {
+        return (int) bridgesOf(village).stream().map(LevelCartography::pos).filter(footpaths::isOpenWater).count();
     }
 
     /**
@@ -192,7 +211,7 @@ public final class LevelCartography {
         }
         Comparator<BlockPos> nearest = Comparator.comparingDouble((BlockPos at) -> at.distSqr(near))
                 .thenComparing(Comparator.naturalOrder());
-        if (Bridges.cost(village.stockpile()).isPresent()) {
+        if (ordered.test(village, VillageWork.BRIDGES) && Bridges.cost(village.stockpile()).isPresent()) {
             var deck = bridgesOf(village).stream().map(LevelCartography::pos).filter(footpaths::isOpenWater).min(nearest);
             if (deck.isPresent()) {
                 return deck.map(LevelCartography::position);
@@ -202,7 +221,7 @@ public final class LevelCartography {
         var wall = wallOf(village);
         var style = Walls.styleFor(VillageLevel.of(village))
                 .filter(chosen -> Walls.cost(chosen, village.stockpile()).isPresent());
-        if (style.isEmpty()) {
+        if (style.isEmpty() || !ordered.test(village, VillageWork.WALL)) {
             return Optional.empty();
         }
         var ring = Set.copyOf(wall);
@@ -222,7 +241,7 @@ public final class LevelCartography {
         }
         var pos = pos(at);
         if (bridgesOf(village).contains(at) && footpaths.isOpenWater(pos)) {
-            if (!Bridges.pay(village.stockpile())) {
+            if (!ordered.test(village, VillageWork.BRIDGES) || !Bridges.pay(village.stockpile())) {
                 return false;
             }
             level.setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState());
@@ -230,7 +249,7 @@ public final class LevelCartography {
         }
         var style = Walls.styleFor(VillageLevel.of(village));
         var ring = Set.copyOf(wallOf(village));
-        if (style.isEmpty() || !ring.contains(new Position(at.x(), 0, at.z()))) {
+        if (style.isEmpty() || !ring.contains(new Position(at.x(), 0, at.z())) || !ordered.test(village, VillageWork.WALL)) {
             return false;
         }
         var column = new Position(at.x(), 0, at.z());

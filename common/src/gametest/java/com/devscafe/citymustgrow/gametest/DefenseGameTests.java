@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.defense.GuardTactics;
 import com.devscafe.citymustgrow.core.network.Link;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -117,7 +118,7 @@ final class DefenseGameTests {
     static void aFoundVillageGetsItsGarrison(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Ferro Teste", CENTER, false);
-        village.growPopulation(GuardRecruitment.VILLAGERS_PER_GUARD);
+        village.growPopulation(6);
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
         village.stockpile().deposit(ResourceId.parse("bow"), 1);
         villages(helper).save(village);
@@ -185,6 +186,10 @@ final class DefenseGameTests {
             helper.assertFalse(husk.isAlive(), "the husk should have been killed by a hired actor");
             helper.assertTrue(husk.getLastHurtByMob() instanceof Actor, "a hired actor should be the one that killed it");
             helper.assertFalse(leftAlone.get(), "one actor must stay with the villagers at the center during the fight");
+            // Step 4 of the progression: the village counts what threatened it (its need for security reads it).
+            helper.assertTrue(village.lately(Incidents.Kind.HOSTILES_SEEN) >= 1, "the village should count the husk it saw");
+            helper.assertTrue(village.lately(Incidents.Kind.HOSTILES_KILLED) >= 1,
+                    "the village should count the husk its guard killed");
             cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
         });
     }

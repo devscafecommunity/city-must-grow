@@ -5,12 +5,15 @@ import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 /**
- * When a village hires a guard and what it pays: one guard per {@code villagersPerGuard} villagers,
- * but one per round ({@link GuardTactics#ROUND_GUARDS}) as soon as it has {@link #SETTLED_POPULATION}
- * villagers (its founding garrison, given free; a lost one is replaced and paid for), at most {@code maxGuards},
- * and at most one hire per {@code cooldownTicks} so a guard lost far away is not paid for twice.
+ * When a village hires a guard and what it pays. A village keeps a guard on each round
+ * ({@link GuardTactics#ROUND_GUARDS}) as soon as it has {@link #SETTLED_POPULATION} villagers: its
+ * founding garrison, given free; a lost one is replaced and paid for. Beyond that it hires one more
+ * only while its needs ask for more guards ({@code citymustgrow:guards}, the answer of its need for
+ * security), never past {@code maxGuards}, and at most one hire per {@code cooldownTicks} so a
+ * guard lost far away is not paid for twice.
  *
  * <p>A guard is paid with the first of the {@code prices} the stock can afford (iron, else the
  * emeralds of the treasury). A village's very first guard is raised by the villagers themselves
@@ -20,7 +23,7 @@ import java.util.Optional;
  * <p>Common guards are actors of the {@code persona} (R3.23): the adapter falls back to an iron
  * golem only when no such persona is loaded. Golems as elite infantry come later (R3.33).
  */
-public record GuardRecruitment(List<Price> prices, int villagersPerGuard, int maxGuards, long cooldownTicks,
+public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownTicks,
                                ResourceId persona, List<ResourceId> archetypes) {
 
     /** One way to pay for a guard: {@code amount} of {@code item}. */
@@ -41,8 +44,8 @@ public record GuardRecruitment(List<Price> prices, int villagersPerGuard, int ma
     /** The same kit bought from the treasury. */
     public static final long EMERALD_COST = 6;
     public static final ResourceId GUARD_PERSONA = ResourceId.parse("citymustgrow:guard");
-    public static final int MAX_GUARDS = 3;
-    public static final int VILLAGERS_PER_GUARD = 6;
+    /** No village has more guards than this, whatever its needs say (what its watch commands at once). */
+    public static final int MAX_GUARDS = 8;
     /** From this many villagers on, a village wants at least one guard. */
     public static final int SETTLED_POPULATION = 2;
     /** One Minecraft day. */
@@ -56,9 +59,8 @@ public record GuardRecruitment(List<Price> prices, int villagersPerGuard, int ma
             List.of(GUARD_PERSONA, ARCHER_PERSONA, GUARD_PERSONA, HEAVY_PERSONA);
 
     /** A single archetype: every guard is {@code persona}. */
-    public GuardRecruitment(List<Price> prices, int villagersPerGuard, int maxGuards, long cooldownTicks,
-                            ResourceId persona) {
-        this(prices, villagersPerGuard, maxGuards, cooldownTicks, persona,
+    public GuardRecruitment(List<Price> prices, int maxGuards, long cooldownTicks, ResourceId persona) {
+        this(prices, maxGuards, cooldownTicks, persona,
                 persona.equals(GUARD_PERSONA) ? DEFAULT_ARCHETYPES : List.of(persona));
     }
 
@@ -80,22 +82,34 @@ public record GuardRecruitment(List<Price> prices, int villagersPerGuard, int ma
 
     public static GuardRecruitment defaults() {
         return new GuardRecruitment(List.of(new Price(IRON, IRON_COST), new Price(EMERALD, EMERALD_COST)),
-                VILLAGERS_PER_GUARD, MAX_GUARDS, HIRE_COOLDOWN_TICKS, GUARD_PERSONA);
+                MAX_GUARDS, HIRE_COOLDOWN_TICKS, GUARD_PERSONA);
     }
 
-    /** A settled village keeps a guard on each of its rounds ({@link GuardTactics#ROUND_GUARDS}), more as it grows. */
-    public int wanted(int population) {
-        int floor = population >= SETTLED_POPULATION ? GuardTactics.ROUND_GUARDS : 0;
-        return Math.min(maxGuards, Math.max(floor, population / villagersPerGuard));
+    /** The guards a village keeps whatever its needs say: one on each round, once it is settled. */
+    public int garrison(int population) {
+        return population >= SETTLED_POPULATION ? Math.min(maxGuards, GuardTactics.ROUND_GUARDS) : 0;
     }
 
     /**
-     * Hires a guard if the village needs one and can pay: free if it never had one, else the first
-     * price it can afford, taken from the stock. Returns what was paid (to refund it if no guard
-     * could be placed), or empty if no guard is hired now.
+     * The guards a village with {@code guards} wants now: its garrison, and one more than it has
+     * while its needs ask for {@code more}.
      */
-    public Optional<Price> tryHire(Village village, int guards, long ticksSinceLastHire, boolean everHired) {
-        if (guards >= wanted(village.population()) || ticksSinceLastHire < cooldownTicks) {
+    public int wanted(int population, int guards, boolean more) {
+        return Math.min(maxGuards, Math.max(garrison(population), more ? guards + 1 : 0));
+    }
+
+    /**
+     * Hires a guard if the village wants one and can pay: free if it never had one, else the first
+     * price it can afford, taken from the stock. {@code more} says whether its needs ask for more
+     * guards (asked only when the garrison is whole and the hiring pace allows). Returns what was
+     * paid (to refund it if no guard could be placed), or empty if no guard is hired now.
+     */
+    public Optional<Price> tryHire(Village village, int guards, BooleanSupplier more, long ticksSinceLastHire,
+                                   boolean everHired) {
+        if (ticksSinceLastHire < cooldownTicks || guards >= maxGuards) {
+            return Optional.empty();
+        }
+        if (guards >= garrison(village.population()) && !more.getAsBoolean()) {
             return Optional.empty();
         }
         if (!everHired) {

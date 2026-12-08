@@ -12,13 +12,15 @@ import java.util.Map;
 import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
+import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
 
 /**
  * How a village rises through its levels ({@link LevelLadder}): when it shows everything the next
  * level asks, it rises, for good, and writes it in its chronicle. A level's requirements read the
  * village's own metrics ({@link VillageMetrics}) and a few facts only the world knows
- * ({@link #GUARDS}, {@link #WALL_CLOSED}), which whoever watches the world hands in.
+ * ({@link #WORLD}: its guards, its wall, its dark spots), which whoever watches the world hands in.
+ * The village's needs read the same facts ({@link GrowthNeeds}).
  */
 public final class VillageProgress {
 
@@ -26,36 +28,58 @@ public final class VillageProgress {
     public static final String GUARDS = "guards";
     /** 1 when the village's wall, of the style of its level, has no column left to build; else 0. */
     public static final String WALL_CLOSED = "wall_closed";
-    /** The world's facts for a village nobody is looking at: no guards, no wall. */
-    public static final Metrics NOTHING_SEEN = Metrics.of(Map.of(GUARDS, 0.0, WALL_CLOSED, 0.0));
+    /** Dark spots the village knows of: those its spotter saw on its last round and the posts waiting for a light. */
+    public static final String DARK_SPOTS = "dark_spots";
+    /** The village's lamps, lit or with their post waiting for a light. */
+    public static final String LAMPS = "lamps";
+    /** Buildings standing whose footpath to the square has not been laid yet. */
+    public static final String UNCONNECTED = "unconnected";
+    /** Columns of bridge deck the village's footpaths still need over water. */
+    public static final String BRIDGES_MISSING = "bridges_missing";
+    /** Every fact only the world knows. */
+    public static final List<String> WORLD = List.of(GUARDS, WALL_CLOSED, DARK_SPOTS, LAMPS, UNCONNECTED, BRIDGES_MISSING);
+    /** The world's facts for a village nobody is looking at: no guards, no wall, nothing seen. */
+    public static final Metrics NOTHING_SEEN = seen(Map.of());
     /** Chronicle key: the village rose; the amount is its new level. */
     public static final String LEVEL_UP = "level_up";
 
     private VillageProgress() {
     }
 
-    /** The world's facts about a village, each looked up only when a requirement reads it. */
+    /** The village's guards and whether its wall is closed; nothing else seen. */
     public static Metrics seen(IntSupplier guards, BooleanSupplier wallClosed) {
+        return seen(Map.of(GUARDS, guards::getAsInt, WALL_CLOSED, () -> wallClosed.getAsBoolean() ? 1 : 0));
+    }
+
+    /**
+     * The world's facts about a village ({@link #WORLD}), each looked up only when a requirement or
+     * a need reads it; a fact nobody hands in is 0.
+     */
+    public static Metrics seen(Map<String, DoubleSupplier> facts) {
+        facts.keySet().stream().filter(name -> !WORLD.contains(name)).findFirst().ifPresent(name -> {
+            throw new IllegalArgumentException("not a fact of the world: " + name);
+        });
+        var known = Map.copyOf(facts);
         return new Metrics() {
             @Override
             public double value(String name) {
-                return switch (name) {
-                    case GUARDS -> guards.getAsInt();
-                    case WALL_CLOSED -> wallClosed.getAsBoolean() ? 1 : 0;
-                    default -> throw new IllegalArgumentException("unknown metric: " + name);
-                };
+                if (!WORLD.contains(name)) {
+                    throw new IllegalArgumentException("unknown metric: " + name);
+                }
+                var fact = known.get(name);
+                return fact == null ? 0 : fact.getAsDouble();
             }
 
             @Override
             public boolean knows(String name) {
-                return NOTHING_SEEN.knows(name);
+                return WORLD.contains(name);
             }
         };
     }
 
     /** Whether a level's requirement can read this metric. */
     public static boolean isKnown(String metric) {
-        return VillageMetrics.isKnown(metric) || NOTHING_SEEN.knows(metric);
+        return VillageMetrics.isKnown(metric) || WORLD.contains(metric);
     }
 
     /**

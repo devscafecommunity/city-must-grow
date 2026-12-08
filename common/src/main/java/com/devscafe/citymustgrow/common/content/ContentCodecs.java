@@ -66,14 +66,18 @@ public final class ContentCodecs {
     /**
      * {@code {"pressure": 40, "urgency": "25 - food_days * 5", "when": "food_days < 3",
      * "answers": [{"building": "citymustgrow:farm"}]}}: something a village may be short of, how hard
-     * it presses and the buildings that answer it, in order ({@link com.devscafe.citymustgrow.core.rules.Need}).
+     * it presses and what answers it, in order ({@link com.devscafe.citymustgrow.core.rules.Need}).
      */
     public record NeedSpec(double pressure, Optional<Expression> urgency, Optional<Condition> when, boolean nextLevel,
                            List<AnswerSpec> answers) {
     }
 
-    /** {@code {"building": "citymustgrow:well", "when": "buildings.citymustgrow:well < 1"}}: one answer of a need. */
-    public record AnswerSpec(ResourceId building, Optional<Condition> when) {
+    /**
+     * {@code {"building": "citymustgrow:well", "when": "buildings.citymustgrow:well < 1"}}, or
+     * {@code {"work": "citymustgrow:lamps", "when": "dark_spots > 0"}} for a work that is no building
+     * ({@link com.devscafe.citymustgrow.core.rules.VillageWork}): one answer of a need. Exactly one of the two.
+     */
+    public record AnswerSpec(Optional<ResourceId> building, Optional<ResourceId> work, Optional<Condition> when) {
     }
 
     /**
@@ -91,7 +95,7 @@ public final class ContentCodecs {
      */
     public record DefenseSpec(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
-                              List<GuardRecruitment.Price> guardCost, int villagersPerGuard, int maxGuards,
+                              List<GuardRecruitment.Price> guardCost, int maxGuards,
                               long hireCooldownTicks, int watchtowerSightRadius, ResourceId guardPersona,
                               int reinforceRadius, DefenseExtras extras) {
     }
@@ -166,10 +170,13 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("level", 1).forGetter(BuildingSpec::level)
     ).apply(instance, BuildingSpec::new));
 
-    private static final Codec<AnswerSpec> ANSWER = RecordCodecBuilder.create(instance -> instance.group(
-            VillageCodecs.RESOURCE_ID.fieldOf("building").forGetter(AnswerSpec::building),
+    private static final Codec<AnswerSpec> ANSWER = RecordCodecBuilder.<AnswerSpec>create(instance -> instance.group(
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("building").forGetter(AnswerSpec::building),
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("work").forGetter(AnswerSpec::work),
             CONDITION.optionalFieldOf("when").forGetter(AnswerSpec::when)
-    ).apply(instance, AnswerSpec::new));
+    ).apply(instance, AnswerSpec::new)).validate(answer -> answer.building().isPresent() != answer.work().isPresent()
+            ? DataResult.success(answer)
+            : DataResult.error(() -> "an answer is a building or a work, one of the two"));
 
     public static final Codec<NeedSpec> NEED = RecordCodecBuilder.create(instance -> instance.group(
             Codec.doubleRange(0, 100).fieldOf("pressure").forGetter(NeedSpec::pressure),
@@ -349,8 +356,7 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("utility_range", 64).forGetter(DefenseSpec::utilityRange),
             GUARD_PRICE.listOf(1, Integer.MAX_VALUE).optionalFieldOf("guard_cost", GuardRecruitment.defaults().prices())
                     .forGetter(DefenseSpec::guardCost),
-            ExtraCodecs.POSITIVE_INT.optionalFieldOf("villagers_per_guard", 6).forGetter(DefenseSpec::villagersPerGuard),
-            ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_guards", 3).forGetter(DefenseSpec::maxGuards),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_guards", GuardRecruitment.MAX_GUARDS).forGetter(DefenseSpec::maxGuards),
             ExtraCodecs.POSITIVE_LONG.optionalFieldOf("hire_cooldown_ticks", 24_000L).forGetter(DefenseSpec::hireCooldownTicks),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("watchtower_sight_radius", 40).forGetter(DefenseSpec::watchtowerSightRadius),
             VillageCodecs.RESOURCE_ID.optionalFieldOf("guard_persona", GuardRecruitment.GUARD_PERSONA)
