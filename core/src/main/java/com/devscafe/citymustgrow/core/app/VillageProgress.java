@@ -80,6 +80,31 @@ public final class VillageProgress {
         return ladder.above(village.level()).map(rule -> rule.missing(metrics)).orElse(List.of());
     }
 
+    /**
+     * One thing the next level asks, and whether the village shows it. When it is plainly
+     * {@code metric >= n}, {@code metric} names what is counted, {@code have} what it is worth now
+     * and {@code want} the least asked; otherwise {@code metric} is empty and only the text says it.
+     */
+    public record Goal(LevelRule.Requirement requirement, boolean met, String metric, double have, double want) {
+
+        public boolean counted() {
+            return !metric.isEmpty();
+        }
+    }
+
+    /** Everything the village's next level asks, met or not, in the order written; empty at the top of the ladder. */
+    public static List<Goal> goals(Village village, LevelLadder ladder, Diet diet, Metrics world) {
+        var metrics = VillageMetrics.of(village, diet).orElse(world);
+        return ladder.above(village.level()).map(LevelRule::requires).orElse(List.of()).stream()
+                .map(requirement -> {
+                    boolean met = requirement.condition().test(metrics);
+                    return requirement.asks()
+                            .map(asked -> new Goal(requirement, met, asked.metric(), metrics.value(asked.metric()), asked.atLeast()))
+                            .orElseGet(() -> new Goal(requirement, met, "", 0, 0));
+                })
+                .toList();
+    }
+
     /** What each metric a requirement reads is worth now, for whoever explains why the village has not risen. */
     public static Map<String, Double> readings(Village village, LevelRule.Requirement requirement, Diet diet, Metrics world) {
         var metrics = VillageMetrics.of(village, diet).orElse(world);

@@ -23,6 +23,24 @@ public record LevelRule(int level, List<Requirement> requires) {
         public static Requirement parse(String text) {
             return new Requirement(text, RuleParser.condition(text));
         }
+
+        /**
+         * What the requirement asks when it is plainly {@code metric >= n}: something a village can
+         * count towards ("5 of 8 people"). Empty for anything written another way.
+         */
+        public Optional<Asked> asks() {
+            if (condition instanceof Condition.Compare(var comparison, var left, var right)
+                    && comparison == Condition.Comparison.GREATER_OR_EQUAL
+                    && left instanceof Expression.Variable(var name)
+                    && right instanceof Expression.Number(var count)) {
+                return Optional.of(new Asked(name, count));
+            }
+            return Optional.empty();
+        }
+    }
+
+    /** A metric and the least it must be worth. */
+    public record Asked(String metric, double atLeast) {
     }
 
     public LevelRule {
@@ -54,12 +72,8 @@ public record LevelRule(int level, List<Requirement> requires) {
     public Map<ResourceId, Integer> buildingsAsked() {
         var asked = new TreeMap<ResourceId, Integer>();
         for (var requirement : requires) {
-            if (requirement.condition() instanceof Condition.Compare(var comparison, var left, var right)
-                    && comparison == Condition.Comparison.GREATER_OR_EQUAL
-                    && left instanceof Expression.Variable(var name)
-                    && right instanceof Expression.Number(var count)) {
-                building(name).ifPresent(id -> asked.merge(id, (int) Math.ceil(count), Math::max));
-            }
+            requirement.asks().ifPresent(plain -> building(plain.metric())
+                    .ifPresent(id -> asked.merge(id, (int) Math.ceil(plain.atLeast()), Math::max)));
         }
         return asked;
     }

@@ -68,6 +68,17 @@ final class GameTestSupport {
         menu.broadcastChanges();
     }
 
+    /**
+     * Before every test: villages here set no lectern or cartography table in their squares. Tests
+     * run side by side, and a lectern gives a vanilla trade to an unemployed villager up to 48
+     * blocks away: the woodcutter of the test next door would turn librarian. The square has its
+     * own test, which furnishes it directly.
+     */
+    static void quietSquares(GameTestHelper helper) {
+        com.devscafe.citymustgrow.common.CityMustGrow.running().flatMap(com.devscafe.citymustgrow.common.CityMustGrow::runtime)
+                .ifPresent(runtime -> runtime.dimensions().forEach(dimension -> dimension.furnishSquares(false)));
+    }
+
     /** Runs a command as the server console and returns Brigadier's result code. */
     static int execute(GameTestHelper helper, String command) {
         return execute(helper, command, helper.getLevel().getServer().createCommandSourceStack());

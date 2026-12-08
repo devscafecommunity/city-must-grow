@@ -20,6 +20,35 @@ public final class VillageNames {
         return Component.translatableWithFallback("citymustgrow.building." + path, pretty(path));
     }
 
+    /** A village level by its name ({@code citymustgrow.level.3}), "level 7" for one a data pack added. */
+    public static Component level(int level) {
+        return Component.translatableWithFallback("citymustgrow.level." + level, "level " + level);
+    }
+
+    /** {@code citymustgrow:shelter} → "Shelter" ({@code citymustgrow.need.shelter}). */
+    public static Component need(String id) {
+        var path = path(id);
+        return Component.translatableWithFallback("citymustgrow.need." + path, pretty(path));
+    }
+
+    /**
+     * What a level counts: a building for {@code built.<id>} and {@code buildings.<id>}, else the
+     * metric by its own name ({@code citymustgrow.metric.population}).
+     */
+    public static Component metric(String metric) {
+        for (var family : java.util.List.of("built.", "buildings.")) {
+            if (metric.startsWith(family)) {
+                return building(metric.substring(family.length()));
+            }
+        }
+        return Component.translatableWithFallback("citymustgrow.metric." + metric, pretty(metric));
+    }
+
+    /** A line of the chronicle ({@code citymustgrow.chronicle.level_up}), with its number. */
+    public static Component event(String key, long amount) {
+        return Component.translatableWithFallback("citymustgrow.chronicle." + key, pretty(key) + " (%s)", amount);
+    }
+
     /** Vanilla professions by their own name; the mod's jobs by {@code citymustgrow.job.<name>}. */
     public static Component job(String id) {
         var parsed = Identifier.tryParse(id);

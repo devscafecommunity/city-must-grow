@@ -9,7 +9,7 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **Progressão da vila (Fase 7)**: o terceiro playtest mostrou a vila a estagnar por decidir com
 > condições soltas presas à população. A Fase 7 dá-lhe um nível, uma árvore de construções e
 > decisão por necessidades. Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md)
-> (passos 1 e 2, nível, árvore e necessidades, feitos; os restantes por fazer).
+> (passos 1 a 3, nível, árvore, necessidades e atril, feitos; os restantes por fazer).
 
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
@@ -206,8 +206,9 @@ pré-requisito.
       população; a vila com comida e nada a apertar constrói o que o nível seguinte pede
 - [x] Ritmo da população pelas casas: cada cama livre pode trazer um habitante por dia (50 %), até
       um por casal, com comida de reserva para a vila já crescida (antes: um por dia, 20 %)
-- [ ] Atril no centro da vila como o sítio onde se vê tudo (nível, necessidades, árvore, obra,
-      stock); HUD reduzido; o baú muda-se para o armazém
+- [x] Atril no centro da vila como o sítio onde se vê tudo (nível e o que falta, necessidades,
+      árvore, obras, stock, crónica); atril e mesa de cartografia na praça desde o nível 1; HUD
+      reduzido a nome, nível e alarme; o baú muda-se para o primeiro armazém
 - [ ] Candeias, muralha, pontes e guardas como respostas das necessidades de luz, segurança e
       ligação, com contadores de ameaças por janela de dias
 - [ ] Melhorar edifícios no próprio lote e estradas por nível (terra batida → gravilha → calçada)

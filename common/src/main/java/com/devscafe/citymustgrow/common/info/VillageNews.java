@@ -63,6 +63,11 @@ public final class VillageNews {
         tell(level, village, Component.translatable("citymustgrow.news.storehouse", village.name()));
     }
 
+    /** The village chest left the bell for the storehouse: whoever looks for it should know. */
+    public static void storehouseMoved(ServerLevel level, Village village) {
+        tell(level, village, Component.translatable("citymustgrow.news.storehouse.moved", village.name()));
+    }
+
     private static void tell(ServerLevel level, Village village, Component message) {
         var center = village.site().center();
         var styled = message.copy().withStyle(ChatFormatting.YELLOW);
