@@ -272,7 +272,9 @@ public final class LevelGrowth {
         int blocks = standing(village).filter(lot -> !laid.contains(lot)).toList().stream()
                 .mapToInt(lot -> {
                     laid.add(lot);
-                    return footpaths.connect(village, lot, Optional.ofNullable(fronts.remove(lot)));
+                    int paved = footpaths.connect(village, lot, Optional.ofNullable(fronts.remove(lot)));
+                    noteNoWay(village, lot);
+                    return paved;
                 })
                 .sum();
         laid.retainAll(village.plan().lots());
@@ -281,6 +283,25 @@ public final class LevelGrowth {
             CityMustGrow.LOG.info("{} lays {} blocks of footpath to its buildings", village.name(), blocks);
         }
         return blocks;
+    }
+
+    /**
+     * R2.8: with its footpath laid, a building's door opens onto a way. One whose door still does
+     * not (no way could be reached, or the ground before it is not ground a path is laid on) is told.
+     */
+    private void noteNoWay(Village village, Lot lot) {
+        if (!level.isLoaded(new BlockPos(lot.origin().x(), lot.origin().y(), lot.origin().z()))
+                || !level.isLoaded(new BlockPos(lot.maxX(), lot.origin().y(), lot.maxZ()))) {
+            return;
+        }
+        works.of(village.id()).stream()
+                .filter(work -> work.lot().equals(lot))
+                .findFirst()
+                .flatMap(work -> blueprints.find(work.blueprint())
+                        .flatMap(loaded -> BuildingInspection.inspect(level, loaded, lot, work.rotation()).door()))
+                .filter(door -> !BuildingInspection.opensOntoAWay(level, door, lot, village.site().center()))
+                .ifPresent(door -> CityMustGrow.LOG.warn("{}: the door of its {} at {} opens onto no way, even with its"
+                        + " footpath laid", village.name(), lot.building(), door.toShortString()));
     }
 
     private boolean waitingForMaterials(Village village) {

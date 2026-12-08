@@ -196,8 +196,7 @@ public final class DimensionRuntime {
                     .ifPresent(moved -> VillageNews.storehouseMoved(level, village));
             // R2.8: the builder looks the building over; missing blocks go to the repairs.
             var report = village.construction().flatMap(construction -> blueprints.find(construction.blueprint())
-                    .map(found -> BuildingInspection.inspect(level, found, construction.lot(), construction.rotation(),
-                            village.site().center())));
+                    .map(found -> BuildingInspection.inspect(level, found, construction.lot(), construction.rotation())));
             report.ifPresent(found -> {
                 if (!found.sound()) {
                     CityMustGrow.LOG.warn("{} finished a {} with problems: {}", village.name(),

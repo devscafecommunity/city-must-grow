@@ -270,9 +270,12 @@ O planeador:
   colocação vanilla de estruturas). Respeita `mob_griefing`. Cada bloco posto toca o seu som e
   solta partículas. Um bloco que pode ter água só a tem se já lá havia uma fonte (R2.8).
 - **Inspeção** (R2.8, `BuildingInspection`, no fim da obra): as duas metades de portas e camas, a
-  camada de cima do telhado e chão para andar à frente da porta. Problemas vão para o log e os
-  blocos em falta para `LevelRepairs.lookNow`. A câmara pendura o estandarte da vila ao lado da
-  porta.
+  camada mais alta do corpo do edifício (o telhado) e, numa quinta, a terra arável (pisada, volta a
+  ser terra: `Problem.FIELD`). Problemas vão para o log e para `LevelRepairs.lookNow`, que os
+  repara (a terra pisada conta como dano: lavra primeiro, semeia depois). O chão para andar à
+  frente da porta é perguntado mais tarde, quando o caminho do edifício é posto
+  (`LevelGrowth.layWays`, `BuildingInspection.opensOntoAWay`): a casa acaba antes do caminho. A
+  câmara pendura o estandarte da vila ao lado da porta.
 - **Desgaste** (R2.14, `LevelRepairs.weather`, a cada minuto, uma vez por dia por vila): só em vilas
   cujo estilo tenha `weathering`; algumas pedras de um edifício ficam com musgo ou rachadas
   (`Weathering`). A pedra gasta continua a contar como construída.

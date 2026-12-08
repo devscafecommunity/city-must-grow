@@ -93,6 +93,22 @@ continua a contar para a vila não estar calma (não começa obras enquanto ela 
 dos villagers continua a não precisar de linha de vista à superfície (um zombie atrás de uma
 parede conta).
 
+### Avisos da vistoria no log do sexto playtest
+
+No log, duas das três casas geradas acabaram "with problems: [PATH]" e uma quinta "[ROOF]", e a
+vila foi logo "reparar" a quinta. Lido no log, no save (os blocos das duas quintas, lidos dos
+ficheiros de região) e reproduzido em GameTest:
+
+| Item | Aviso | Causa | Correção |
+|------|-------|-------|----------|
+| RV.1 | Casa acabada "with problems: [PATH]" | Falso alarme de ordem. A vistoria (R2.8) perguntava pelo caminho à porta no instante em que a casa acabava; o caminho é posto depois, quando a necessidade o pede (no log, 1 a 20 s depois: `lays 15 blocks of footpath`). As mesmas três receitas, construídas num teste, ficam sãs com o caminho posto | A vistoria ao acabar só olha para os blocos (porta, cama, telhado, campo). O caminho à porta é perguntado quando o caminho é posto (`LevelGrowth.layWays` → `BuildingInspection.opensOntoAWay`); se mesmo assim a porta não dá para caminho nenhum, o log diz `the door of its <edifício> at x y z opens onto no way, even with its footpath laid` |
+| RV.2 | Quinta acabada "with problems: [ROOF]", e reparada sem fim | Dano verdadeiro, com o nome errado. Alguém caiu em cima da terra arável (`FarmBlock.fallOn`: quem cai de mais de meio bloco transforma-a em terra, e o trigo salta). No save: 1 talhão na primeira quinta, 3 na segunda, terra com ar por cima; o modelo tem humidade 7, por isso não secou. "Telhado" era a camada mais alta do modelo, que numa quinta é o trigo. A reparação só via o trigo em falta (terra não é "bloco em falta") e voltava a pô-lo em cima de terra, onde não se aguenta: paga, não resolve, e repete | O telhado é a camada mais alta do **corpo** do edifício (um trigo, uma lanterna ou um sino por cima não são telhado). Terra arável pisada é um problema próprio (`Problem.FIELD`, `BuildingInspection.trodden`), e a reparação conta-a como dano (`LevelRepairs.damage`): lavra primeiro, semeia depois |
+
+Não se sabe quem pisou as quintas (o construtor, um villager, um zombie ou o jogador): o save só
+mostra o resultado. Por fazer: impedir que a gente da vila pise as suas próprias quintas (precisa
+de um mixin no Fabric; o NeoForge tem evento); a quinta só é olhada pela reparação depois de um
+ataque ou ao acabar, por isso um talhão pisado em tempo de paz fica à espera do próximo.
+
 ## Regras de trabalho
 
 - Cada lote termina com build completo (`./gradlew build`, ambos os loaders) e PR com o que ficou por fazer.
