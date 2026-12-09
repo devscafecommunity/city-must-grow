@@ -404,6 +404,10 @@ casas do mod são geradas, com os templates vanilla como recurso.
   lado de quem pede, sem vila nem custo, para ver o que uma seed dá
   (`debug structure place 7 9 9 2 4 spruce_brick`). A resposta traz o id, e
   `debug build <id>` constrói exatamente a mesma casa.
+- **Afinar.** `Measures` tira números das células de um plano, um `Refinement` prende uma medida
+  entre dois limites (`Refinements.HOUSE`) e um `Survey` desenha muitas receitas e diz como as
+  medidas se espalham e que regras são quebradas, com receitas para ir ver. O `SurveyTest` é o
+  trinco. Em jogo: `debug structure gallery|survey|inspect|raise` (ver `docs/dev-tools.md`).
 - **Por fazer** (passos seguintes): luz por cobertura, várias salas, variantes de telhado com K
   candidatas pontuadas, terreno desnivelado, e geradores para os outros edifícios (só as casas são
   geradas).
