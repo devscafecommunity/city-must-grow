@@ -2,6 +2,7 @@
   "requires": [
     "population >= 50",
     "prosperity >= 80",
-    "wall_closed >= 1"
+    "wall_closed >= 1",
+    "allies >= 2"
   ]
 }

@@ -9,8 +9,9 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **Progressão da vila (Fase 7)**: o terceiro playtest mostrou a vila a estagnar por decidir com
 > condições soltas presas à população. A Fase 7 dá-lhe um nível, uma árvore de construções e
 > decisão por necessidades. Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md)
-> (passos 1 a 6, nível, árvore, necessidades, atril, obras como respostas, melhoria no lote, rua
-> principal e casas do gerador por nível, feitos; falta demolir e o reino).
+> (os 7 passos feitos: nível, árvore, necessidades, atril, obras como respostas, melhoria no lote,
+> rua principal, casas do gerador por nível, demolir e o reino; o que o reino faz fica para um
+> desenho próprio).
 
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
@@ -236,7 +237,12 @@ pré-requisito.
 - [x] Casas do gerador (Fase 6) como resposta de abrigo, com a semente da vila e a paleta da
       paisagem e do nível; a melhoria é a mesma casa crescida no mesmo lote (uma cama, depois um
       andar). Os outros edifícios continuam em templates vanilla
-- [ ] Demolir e mudar de sítio para reorganizar; o reino (capital e as vilas da sua linhagem)
+- [x] Demolir para reorganizar (juntar duas casas pequenas numa grande quando a melhoria não tem
+      para onde crescer; uma cidade deita abaixo a casa que está sozinha no caminho da rua
+      principal), só o que a vila construiu e com camas livres para quem lá mora; o reino (o nível 6
+      pede duas colónias ou vilas ligadas por estrada, e a primeira vila de uma linhagem a chegar
+      lá é coroada capital)
+- [ ] O que o reino faz: tributo, defesa comum, fronteiras (desenho próprio)
 
 ---
 

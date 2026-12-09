@@ -38,9 +38,19 @@ public final class VillageProgress {
     public static final String BRIDGES_MISSING = "bridges_missing";
     /** Blocks of the main street (square to gates) still to pave as the village's level calls for. */
     public static final String STREETS_MISSING = "streets_missing";
+    /** Colonies the village founded that still stand. */
+    public static final String COLONIES = "colonies";
+    /** Villages a road joins the village to. */
+    public static final String ROUTES = "routes";
+    /** Villages the village looks out to: its standing colonies and those a road joins it to, each counted once. */
+    public static final String ALLIES = "allies";
     /** Every fact only the world knows. */
     public static final List<String> WORLD = List.of(GUARDS, WALL_CLOSED, DARK_SPOTS, LAMPS, UNCONNECTED, BRIDGES_MISSING,
-            STREETS_MISSING);
+            STREETS_MISSING, COLONIES, ROUTES, ALLIES);
+    /** Chronicle key: the village became the capital of its kingdom; the amount is the villages of the kingdom. */
+    public static final String CROWNED = "crowned";
+    /** Chronicle key: the village's line has a capital now, and the village is of its kingdom. */
+    public static final String JOINED_KINGDOM = "joined_kingdom";
     /** The world's facts for a village nobody is looking at: no guards, no wall, nothing seen. */
     public static final Metrics NOTHING_SEEN = seen(Map.of());
     /** Chronicle key: the village rose; the amount is its new level. */

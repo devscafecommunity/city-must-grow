@@ -32,7 +32,9 @@ import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -125,6 +127,11 @@ public final class LevelGrowth {
     private java.util.function.ToIntFunction<Village> cartographer = VillageGrowth.ANY_LEVEL;
     private java.util.function.ToIntFunction<Village> librarian = VillageGrowth.ANY_LEVEL;
     private java.util.function.Function<Village, Metrics> world = village -> VillageProgress.NOTHING_SEEN;
+    /** The building, of those handed in, that stands in the way of a village's main street; none if nobody looks. */
+    private java.util.function.BiFunction<Village, List<Lot>, Optional<Lot>> inTheStreetsWay = (village, removable) -> Optional.empty();
+    private java.util.function.Consumer<Village> looked = village -> { };
+    /** When each village last looked for a building in its main street's way. */
+    private final Map<VillageId, Long> streetLooked = new HashMap<>();
 
     public LevelGrowth(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                        Supplier<WorldContent> content, LotPlanner planner) {
@@ -200,6 +207,21 @@ public final class LevelGrowth {
     }
 
     /**
+     * A city opens its main street: {@code inTheWay} says which of the houses handed in, if one
+     * alone, stands in the street's way ({@link #openStreet}).
+     */
+    public LevelGrowth openingStreets(java.util.function.BiFunction<Village, List<Lot>, Optional<Lot>> inTheWay) {
+        this.inTheStreetsWay = inTheWay;
+        return this;
+    }
+
+    /** {@code looked} is told of every active village each time the villages are looked at, once it rose as far as it earned. */
+    public LevelGrowth afterLooking(java.util.function.Consumer<Village> looked) {
+        this.looked = looked;
+        return this;
+    }
+
+    /**
      * Scheduler job: every active village recounts its beds and rises if it earned its next level;
      * one whose daily council is due decides.
      */
@@ -207,6 +229,7 @@ public final class LevelGrowth {
         var active = villages.all().stream().filter(this::isActive).toList();
         active.forEach(this::countHomes);
         active.forEach(this::advance);
+        active.forEach(looked);
         active.forEach(this::layWays);
         var met = council.nextToMeet(active.stream().map(Village::id).toList(), level.getGameTime())
                 .flatMap(id -> active.stream().filter(village -> village.id().equals(id)).findFirst());
@@ -624,7 +647,50 @@ public final class LevelGrowth {
         }
         lastDecision.put(village.id(), attempts);
         rememberWanted(village, attempts, loaded);
+        if (attempts.stream().noneMatch(attempt -> attempt.outcome() == Outcome.STARTED)) {
+            openStreet(village, service, loaded);
+        }
         return attempts;
+    }
+
+    /** A city looks for a building in its main street's way this often. */
+    static final long STREET_LOOK_TICKS = GameTime.TICKS_PER_DAY;
+
+    /**
+     * A city with nothing else to start opens its main street: if one house it built, alone,
+     * stands in the way from the square to a gate ({@link com.devscafe.citymustgrow.core.planning.Streets#inTheWay}),
+     * it takes the house down ({@link ConstructionService#demolish}: only with free beds for whoever
+     * lives there). Looked at once a day. True if a demolition started.
+     */
+    boolean openStreet(Village village, ConstructionService service, WorldContent loaded) {
+        long now = level.getGameTime();
+        var last = streetLooked.get(village.id());
+        if (VillageLevel.of(village) < VillageLevel.CITY || village.construction().isPresent() || !calm.test(village)
+                || !level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING)
+                || worksUnderway.getAsInt() >= mostWorks.getAsInt()
+                || librarian.applyAsInt(village) < 1 || cartographer.applyAsInt(village) < 1
+                || (last != null && now >= last && now - last < STREET_LOOK_TICKS)) {
+            return false;
+        }
+        streetLooked.put(village.id(), now);
+        var built = works.of(village.id());
+        var houses = standing(village)
+                .filter(lot -> loaded.progression().improves(lot.building()))
+                .filter(lot -> built.stream().anyMatch(work -> work.lot().equals(lot)))
+                .toList();
+        var blocking = inTheStreetsWay.apply(village, houses);
+        var work = blocking.flatMap(lot -> built.stream().filter(known -> known.lot().equals(lot)).findFirst());
+        var blueprint = work.flatMap(known -> blueprints.find(known.blueprint()));
+        if (blueprint.isEmpty()
+                || service.demolish(village, work.get().lot(), blueprint.get().blueprint(), work.get().rotation()) != Outcome.STARTED) {
+            return false;
+        }
+        // The building is no more: nothing of it is repaired while it comes down.
+        works.forget(village.id(), work.get().lot());
+        CityMustGrow.LOG.info("{} takes down its {} at {} to open its main street", village.name(),
+                work.get().lot().building(), work.get().lot().origin());
+        VillageNews.demolishing(level, village, work.get().lot().building());
+        return true;
     }
 
     /**
@@ -664,6 +730,63 @@ public final class LevelGrowth {
                 }
                 if (outcome != Outcome.NO_ROOM) {
                     return outcome;
+                }
+            }
+        }
+        return join(village, type, templates, service, ground);
+    }
+
+    /**
+     * No building of the village can grow into a {@code type} on free ground: one may grow over
+     * a neighbour, the two lots joined into one ({@link ConstructionService#join}). The neighbour
+     * is a building of a kind that grows into the type too (a house, for a house), one the village
+     * built itself, the one with the fewest beds first; whoever lives in it must have a free bed
+     * elsewhere. {@link Outcome#NO_ROOM} if nothing can be joined.
+     */
+    private Outcome join(Village village, BuildingType type, List<ResourceId> templates, ConstructionService service,
+                         com.devscafe.citymustgrow.core.planning.Terrain ground) {
+        if (!level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING)) {
+            // Where the village's people may change no block, no house is taken down.
+            return Outcome.NO_ROOM;
+        }
+        var progression = content.get().progression();
+        var from = progression.improvedFrom(type.id());
+        var kinds = progression.grownFrom(type.id());
+        var built = works.of(village.id());
+        var known = new java.util.ArrayList<com.devscafe.citymustgrow.core.building.BuildOrder.Standing>();
+        for (var lot : standing(village).filter(standing -> kinds.contains(standing.building())).toList()) {
+            built.stream().filter(work -> work.lot().equals(lot)).findFirst()
+                    .flatMap(work -> blueprints.find(work.blueprint())
+                            .map(found -> new com.devscafe.citymustgrow.core.building.BuildOrder.Standing(found.blueprint(), lot, work.rotation())))
+                    .ifPresent(known::add);
+        }
+        for (var old : known.stream().filter(standing -> from.contains(standing.lot().building())).toList()) {
+            var designs = new java.util.ArrayList<>(VillageDesigns.grown(village, type, old.lot(), old.blueprint().id()));
+            designs.addAll(templates);
+            for (var template : designs) {
+                var found = blueprints.find(blueprints.styles().dress(template, village));
+                if (found.isEmpty()) {
+                    continue;
+                }
+                int reach = Math.max(found.get().blueprint().width(), found.get().blueprint().depth());
+                var neighbours = known.stream()
+                        .filter(other -> !other.lot().equals(old.lot()) && other.lot().overlaps(old.lot(), reach))
+                        .sorted(java.util.Comparator.comparingInt(
+                                (com.devscafe.citymustgrow.core.building.BuildOrder.Standing other) -> ConstructionService.beds(other.blueprint())))
+                        .toList();
+                for (var neighbour : neighbours) {
+                    var outcome = service.join(village, old, neighbour, type.id(), found.get().blueprint(), ground);
+                    if (outcome == Outcome.STARTED) {
+                        works.forget(village.id(), old.lot());
+                        works.forget(village.id(), neighbour.lot());
+                        CityMustGrow.LOG.info("{} joins its {} at {} and its {} at {} into a {} ({})", village.name(),
+                                old.lot().building(), old.lot().origin(), neighbour.lot().building(), neighbour.lot().origin(),
+                                type.id(), template);
+                        return outcome;
+                    }
+                    if (outcome != Outcome.NO_ROOM) {
+                        return outcome;
+                    }
                 }
             }
         }
@@ -727,8 +850,12 @@ public final class LevelGrowth {
     private void tell(Village village, List<VillageGrowth.Attempt> attempts) {
         var started = attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst();
         if (started.isPresent()) {
+            var joined = village.construction().map(Construction::absorbs).orElse(List.of()).stream().findFirst();
             village.construction().flatMap(Construction::replaces).ifPresentOrElse(
-                    old -> VillageNews.improving(level, village, old.lot().building(), started.get().building()),
+                    old -> joined.ifPresentOrElse(
+                            neighbour -> VillageNews.joining(level, village, old.lot().building(), neighbour.lot().building(),
+                                    started.get().building()),
+                            () -> VillageNews.improving(level, village, old.lot().building(), started.get().building())),
                     () -> VillageNews.started(level, village, started.get().building()));
             return;
         }

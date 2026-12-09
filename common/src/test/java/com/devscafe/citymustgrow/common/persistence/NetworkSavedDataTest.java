@@ -72,11 +72,13 @@ class NetworkSavedDataTest {
         colonies.reject(A, new Position(70, 64, 90));
         colonies.founding(A, 13);
         colonies.supportUntil(C, 20);
+        colonies.crown(B);
 
         var restored = roundTrip(data);
 
         assertThat(restored.network().colonies().state()).isEqualTo(colonies.state());
         assertThat(restored.network().colonies().lineage(C).orElseThrow().letter()).isEqualTo("C");
+        assertThat(restored.network().colonies().capitalOf(C)).contains(B);
     }
 
     @Test

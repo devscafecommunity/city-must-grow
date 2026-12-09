@@ -158,4 +158,50 @@ class StreetsTest {
         assertThat(stock.amount(COBBLESTONE)).isZero();
         assertThat(Streets.cost(Streets.Paving.COBBLED, stock)).isEmpty();
     }
+
+    private static final ResourceId HOUSE = ResourceId.parse("house");
+    private static final ResourceId BARN = ResourceId.parse("barn");
+    private static final Position SOUTH_GATE = new Position(0, 0, 30);
+
+    @Test
+    void a_house_alone_between_the_square_and_a_gate_out_of_reach_is_in_the_way() {
+        var west = new Lot(BARN, new Position(-8, 64, 10), 5, 3);
+        var house = new Lot(HOUSE, new Position(-3, 64, 10), 7, 3);
+        var east = new Lot(BARN, new Position(4, 64, 10), 5, 3);
+        var lots = List.of(west, house, east);
+
+        assertThat(plan(SOUTH_GATE, lots, List.of(), new Flat())).isEmpty();
+        assertThat(Streets.inTheWay(CENTER, PLAZA, List.of(SOUTH_GATE), lots, List.of(house), List.of(), new Flat())).contains(house);
+        // With the barns the village's to take down too, the street still asks for one building only: the one it crosses.
+        assertThat(Streets.inTheWay(CENTER, PLAZA, List.of(SOUTH_GATE), lots, lots, List.of(), new Flat())).contains(house);
+        // Whoever asks says what may come down: were it only a barn, the street would go through the barn.
+        assertThat(Streets.inTheWay(CENTER, PLAZA, List.of(SOUTH_GATE), lots, List.of(west), List.of(), new Flat())).contains(west);
+        assertThat(Streets.inTheWay(CENTER, PLAZA, List.of(SOUTH_GATE), lots, List.of(), List.of(), new Flat())).isEmpty();
+        // Once it is down, the street runs where it stood.
+        assertThat(plan(SOUTH_GATE, List.of(west, east), List.of(), new Flat())).contains(new Position(0, 64, 11));
+    }
+
+    @Test
+    void a_house_the_street_goes_far_round_is_in_the_way_and_one_it_steps_round_is_not() {
+        var house = new Lot(HOUSE, new Position(-3, 64, 10), 7, 3);
+        var west = new Lot(BARN, new Position(-8, 64, 10), 5, 3);
+        var terrace = new Lot(BARN, new Position(4, 64, 10), 27, 3);
+        // A second gate to the east widens the land the street may look for a way over.
+        var gates = List.of(SOUTH_GATE, new Position(40, 0, 0));
+
+        assertThat(Streets.inTheWay(CENTER, PLAZA, gates, List.of(house), List.of(house), List.of(), new Flat())).isEmpty();
+        var lots = List.of(west, house, terrace);
+        assertThat(Streets.plan(CENTER, PLAZA, gates, lots, List.of(), new Flat())).contains(new Position(0, 64, 30));
+        assertThat(Streets.inTheWay(CENTER, PLAZA, gates, lots, List.of(house), List.of(), new Flat())).contains(house);
+    }
+
+    @Test
+    void two_houses_in_the_way_are_both_left_standing() {
+        var first = new Lot(HOUSE, new Position(-8, 64, 10), 17, 3);
+        var second = new Lot(HOUSE, new Position(-8, 64, 16), 17, 3);
+        var lots = List.of(first, second);
+
+        assertThat(Streets.inTheWay(CENTER, PLAZA, List.of(SOUTH_GATE), lots, lots, List.of(), new Flat())).isEmpty();
+        assertThat(Streets.inTheWay(CENTER, PLAZA, List.of(SOUTH_GATE), lots, List.of(), List.of(), new Flat())).isEmpty();
+    }
 }

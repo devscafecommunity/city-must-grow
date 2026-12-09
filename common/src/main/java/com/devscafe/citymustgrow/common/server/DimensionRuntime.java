@@ -38,6 +38,7 @@ import com.devscafe.citymustgrow.core.app.ColonyService;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.ConstructionWatch;
 import com.devscafe.citymustgrow.core.app.Switches;
+import com.devscafe.citymustgrow.core.app.Kingdoms;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.MarketDemand;
@@ -150,7 +151,12 @@ public final class DimensionRuntime {
                 VillageProgress.LAMPS, () -> defense.lamps(village),
                 VillageProgress.UNCONNECTED, () -> growth.unconnected(village),
                 VillageProgress.BRIDGES_MISSING, () -> physicalWork.bridgesMissing(village),
-                VillageProgress.STREETS_MISSING, () -> physicalWork.streetsMissing(village))));
+                VillageProgress.STREETS_MISSING, () -> physicalWork.streetsMissing(village),
+                VillageProgress.COLONIES, () -> network.network().colonies().coloniesOf(village.id()).size(),
+                VillageProgress.ROUTES, () -> network.network().linked(village.id()).size(),
+                VillageProgress.ALLIES, () -> network.network().allies(village.id()).size())));
+        growth.openingStreets(physicalWork::inTheStreetsWay);
+        growth.afterLooking(this::crown);
         // Lamps, the wall, bridges and more guards are answers of the village's needs: each system
         // does its work only while a need that presses asks for it.
         defense.orderedBy(growth::ordered);
@@ -169,7 +175,28 @@ public final class DimensionRuntime {
         var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
         var repairsLater = new java.util.concurrent.atomic.AtomicReference<LevelRepairs>();
         var growthLater = new java.util.concurrent.atomic.AtomicReference<LevelGrowth>();
+        var workLater = new java.util.concurrent.atomic.AtomicReference<PhysicalWork>();
         Consumer<Village> finishBuilding = village -> {
+            var demolition = village.construction().filter(Construction::demolition);
+            if (demolition.isPresent()) {
+                // The building is down: its ground is the village's street now, its material back in stock.
+                var lot = demolition.get().lot();
+                var back = blueprints.find(demolition.get().blueprint())
+                        .map(found -> constructions(villages, content).demolished(village, found.blueprint()))
+                        .orElse(Map.of());
+                if (village.construction().isPresent()) {
+                    village.plan().remove(lot);
+                    village.finishConstruction();
+                }
+                village.life().chronicle().record(GameTime.day(village.simulatedUntil()), DEMOLISHED, 1);
+                villages.save(village);
+                works.forget(village.id(), lot);
+                int trodden = java.util.Optional.ofNullable(workLater.get()).map(work -> work.openStreetOver(village, lot)).orElse(0);
+                CityMustGrow.LOG.info("{} took down its {} at {}: {} back in stock, {} blocks of street trodden", village.name(),
+                        lot.building(), lot.origin(), back, trodden);
+                VillageNews.demolished(level, village, lot.building());
+                return;
+            }
             if (village.construction().filter(Construction::repair).isPresent()) {
                 // A repair (R3.12): the building was there all along; only the work is done.
                 constructions(villages, content).finish(village);
@@ -252,7 +279,7 @@ public final class DimensionRuntime {
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding())
                         .withRules(() -> config.get().detection())
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
-                new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
+                remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas)),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
@@ -384,6 +411,24 @@ public final class DimensionRuntime {
         return OptionalInt.of(changed);
     }
 
+    /** Chronicle key: the village took a building down to open its main street. */
+    public static final String DEMOLISHED = "demolished";
+
+    /**
+     * A village that rose to a capital is crowned the capital of its line, if the line has none
+     * ({@link Kingdoms#crown}): its players hear it, and so do those of the other villages of the
+     * new kingdom.
+     */
+    public void crown(Village village) {
+        var book = network.network().colonies();
+        Kingdoms.crown(village, villages, book).ifPresent(others -> {
+            network.store().changed();
+            CityMustGrow.LOG.info("{} is the capital of a kingdom of {} villages", village.name(), others.size() + 1);
+            VillageNews.crowned(level, village, others.size() + 1);
+            others.forEach(other -> VillageNews.joinedKingdom(level, other, village.name()));
+        });
+    }
+
     /** Works going in this dimension's villages now. */
     int worksUnderway() {
         return (int) villages.all().stream().filter(village -> village.construction().isPresent()).count();
@@ -427,7 +472,8 @@ public final class DimensionRuntime {
     public OptionalInt constructionProgress(Village village) {
         return village.construction()
                 .flatMap(construction -> blueprints.find(construction.blueprint()).map(found -> {
-                    int total = found.blueprint().placements().size();
+                    int total = construction.demolition() ? BuildOrder.demolition(found.blueprint()).size()
+                            : found.blueprint().placements().size();
                     return total == 0 ? 100 : Math.min(100, construction.stepsDone() * 100 / total);
                 }))
                 .map(OptionalInt::of)

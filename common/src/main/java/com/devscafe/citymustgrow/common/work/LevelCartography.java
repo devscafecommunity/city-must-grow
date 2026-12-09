@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Bridges;
 import com.devscafe.citymustgrow.core.planning.Streets;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -97,6 +98,18 @@ public final class LevelCartography {
             wallOf(village);
             return closed.getOrDefault(village.id(), List.of());
         });
+    }
+
+    /** The building of {@code removable} in the way of the village's main street, if one alone is ({@link LevelStreets#inTheWay}). */
+    public Optional<Lot> inTheStreetsWay(Village village, List<Lot> removable) {
+        wallOf(village);
+        return streets.inTheWay(village, removable, gates.getOrDefault(village.id(), List.of()),
+                closed.getOrDefault(village.id(), List.of()));
+    }
+
+    /** A building came down on {@code freed}: the main street, planned again, is trodden across it at once ({@link LevelStreets#tread}). */
+    public int openStreetOver(Village village, Lot freed) {
+        return streets.tread(streetOf(village), freed);
     }
 
     /** Blocks of the main street the village's level calls for that are still to pave. */

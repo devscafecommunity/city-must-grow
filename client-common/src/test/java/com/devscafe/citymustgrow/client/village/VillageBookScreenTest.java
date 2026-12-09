@@ -147,4 +147,26 @@ class VillageBookScreenTest {
         assertThat(lines.get(5).text().getString()).contains("citymustgrow.book.tree.improved");
         assertThat(lines).hasSize(6);
     }
+
+    private static VillageBook realm(VillageBook.Kingdom kingdom, boolean demolishing) {
+        return new VillageBook("Pedra Alta", 12, 6, 6, 90, 52, 60, 370, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), "citymustgrow:house", 40, new VillageBook.Defense(6, 0, false, 0, 3, true), List.of(), 0,
+                List.of(), kingdom, demolishing);
+    }
+
+    @Test
+    void the_overview_says_whose_kingdom_the_village_is_of_and_what_it_takes_down() {
+        var seat = VillageBookScreen.overview(realm(new VillageBook.Kingdom("Pedra Alta", true, 3), true)).stream()
+                .map(VillageBookScreenTest::key).toList();
+        var subject = VillageBookScreen.overview(realm(new VillageBook.Kingdom("Vale Fundo", false, 3), false)).stream()
+                .map(VillageBookScreenTest::key).toList();
+        var alone = VillageBookScreen.overview(realm(VillageBook.Kingdom.NONE, false)).stream()
+                .map(VillageBookScreenTest::key).toList();
+
+        assertThat(seat).contains("citymustgrow.book.kingdom.seat").anyMatch(line -> line.startsWith("citymustgrow.book.demolishing"));
+        assertThat(subject).contains("citymustgrow.book.kingdom").anyMatch(line -> line.startsWith("citymustgrow.hud.building"));
+        assertThat(alone).noneMatch(line -> line.startsWith("citymustgrow.book.kingdom"));
+        assertThat(VillageBookScreen.works(realm(VillageBook.Kingdom.NONE, true))).extracting(VillageBookScreenTest::key)
+                .anyMatch(line -> line.startsWith("citymustgrow.book.demolishing"));
+    }
 }

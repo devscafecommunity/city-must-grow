@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.work;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Streets;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -90,6 +91,44 @@ public final class LevelStreets {
             counts.remove(village.id());
         }
         return last.columns();
+    }
+
+    /**
+     * The building of {@code removable} that stands in the way of the village's main street to one
+     * of its {@code gates} ({@link Streets#inTheWay}); none for a village that paves nothing yet.
+     */
+    Optional<Lot> inTheWay(Village village, List<Lot> removable, List<Position> gates, Collection<Position> wall) {
+        if (pavingOf(village).isEmpty() || removable.isEmpty()) {
+            return Optional.empty();
+        }
+        var built = village.plan().lots().stream().filter(lot -> !Plots.isPlot(lot)).toList();
+        return Streets.inTheWay(village.site().center(), LevelFootpaths.PLAZA_RADIUS, gates, built, removable, wall,
+                footpaths.ground());
+    }
+
+    /**
+     * Treads the stretch of {@code street} over {@code freed}, the ground a building just left: a
+     * beaten path at once, so the village plans no building there before the street is paved.
+     * How many blocks were trodden.
+     */
+    int tread(List<Position> street, Lot freed) {
+        int trodden = 0;
+        for (var column : street) {
+            boolean within = column.x() >= freed.origin().x() && column.x() <= freed.maxX()
+                    && column.z() >= freed.origin().z() && column.z() <= freed.maxZ();
+            var at = pos(column);
+            if (!within || !level.isLoaded(at) || !isSurface(at) || !GROUND.contains(level.getBlockState(at).getBlock())
+                    || level.getBlockState(at).is(Blocks.DIRT_PATH)
+                    || !TRAMPLED.contains(level.getBlockState(at.above()).getBlock())) {
+                continue;
+            }
+            if (!level.getBlockState(at.above()).isAir()) {
+                level.removeBlock(at.above(), false);
+            }
+            level.setBlockAndUpdate(at, Blocks.DIRT_PATH.defaultBlockState());
+            trodden++;
+        }
+        return trodden;
     }
 
     /** Blocks of the street still to pave (counted now and then); the ones found paved are remembered. */

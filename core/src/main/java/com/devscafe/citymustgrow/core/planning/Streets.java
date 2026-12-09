@@ -42,6 +42,10 @@ public final class Streets {
     static final int CLIMB_COST = 1;
     /** The street looks this far past its gates and its square for a way round. */
     static final int REACH = 8;
+    /** A building is in the street's way when the way round it is this many halves as long as the way through... */
+    static final int DETOUR_TIMES_HALF = 3;
+    /** ...and this many columns longer. */
+    static final int DETOUR_COLUMNS = 12;
     /** The longest main street, in columns, all its branches together. */
     public static final int MAX_LENGTH = 1_200;
 
@@ -103,8 +107,124 @@ public final class Streets {
      */
     public static List<Position> plan(Position center, int plazaRadius, List<Position> gates, List<Lot> lots,
                                       Collection<Position> closed, Footpaths.Ground ground) {
-        if (gates.isEmpty()) {
+        var found = search(center, plazaRadius, gates, lots, List.of(), closed, ground);
+        if (found.isEmpty()) {
             return List.of();
+        }
+        int minX = found.get().minX();
+        int minZ = found.get().minZ();
+        int width = found.get().width();
+        int maxX = minX + width - 1;
+        int maxZ = minZ + found.get().depth() - 1;
+        var inLot = found.get().inLot();
+        var heights = found.get().heights();
+        var best = found.get().best();
+        var cameFrom = found.get().cameFrom();
+        long plaza = (long) plazaRadius * plazaRadius;
+        var street = new LinkedHashSet<Position>();
+        gates.stream()
+                .map(gate -> (gate.x() - minX) + (gate.z() - minZ) * width)
+                .filter(cell -> best[cell] != Integer.MAX_VALUE)
+                .sorted(Comparator.comparingInt((Integer cell) -> best[cell]).thenComparing(Comparator.naturalOrder()))
+                .forEach(gate -> {
+                    var branch = new ArrayList<Integer>();
+                    for (int cell = gate; cell != -1 && best[cell] > 0; cell = cameFrom[cell]) {
+                        branch.add(cell);
+                    }
+                    for (int i = 0; i < branch.size(); i++) {
+                        int cell = branch.get(i);
+                        int x = cell % width + minX;
+                        int z = cell / width + minZ;
+                        street.add(new Position(x, heights[cell], z));
+                        // Its sides, across the way it comes from and across the way it goes on.
+                        for (int other : new int[] {i > 0 ? branch.get(i - 1) : cell, i + 1 < branch.size() ? branch.get(i + 1) : cell}) {
+                            int alongX = other % width - cell % width;
+                            int alongZ = other / width - cell / width;
+                            if (alongX != 0 || alongZ != 0) {
+                                for (var side : sides(x, z, alongX, alongZ, heights[cell], center, plaza, ground)) {
+                                    boolean within = side.x() >= minX && side.x() <= maxX && side.z() >= minZ && side.z() <= maxZ;
+                                    if (within && !inLot[(side.x() - minX) + (side.z() - minZ) * width]) {
+                                        street.add(side);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+        return street.size() > MAX_LENGTH ? List.of() : List.copyOf(street);
+    }
+
+    /**
+     * The building in the main street's way, if taking it down would open the street: the one of
+     * {@code removable} (lots of {@code lots}) the way to some gate would cross were they no
+     * obstacle, when round it the gate is out of reach, or the street is at least
+     * {@link #DETOUR_TIMES_HALF} halves as long and {@link #DETOUR_COLUMNS} columns longer. Only
+     * a street that one building alone stands in the way of is opened; the gate nearest the square
+     * that asks for it is seen to first.
+     */
+    public static Optional<Lot> inTheWay(Position center, int plazaRadius, List<Position> gates, List<Lot> lots,
+                                         List<Lot> removable, Collection<Position> closed, Footpaths.Ground ground) {
+        var open = removable.stream().filter(lots::contains).toList();
+        if (open.isEmpty()) {
+            return Optional.empty();
+        }
+        var around = search(center, plazaRadius, gates, lots, List.of(), closed, ground);
+        var through = search(center, plazaRadius, gates, lots, open, closed, ground);
+        if (around.isEmpty() || through.isEmpty()) {
+            return Optional.empty();
+        }
+        int minX = through.get().minX();
+        int minZ = through.get().minZ();
+        int width = through.get().width();
+        var straight = through.get();
+        var cells = gates.stream()
+                .map(gate -> (gate.x() - minX) + (gate.z() - minZ) * width)
+                .filter(cell -> straight.best()[cell] != Integer.MAX_VALUE)
+                .sorted(Comparator.comparingInt((Integer cell) -> straight.best()[cell]).thenComparing(Comparator.naturalOrder()))
+                .toList();
+        for (int gate : cells) {
+            var direct = straight.branch(gate);
+            var crossed = new TreeSet<Lot>(Comparator.comparing(Lot::origin).thenComparingInt(Lot::width).thenComparingInt(Lot::depth));
+            for (int cell : direct) {
+                int x = cell % width + minX;
+                int z = cell / width + minZ;
+                open.stream().filter(lot -> x >= lot.origin().x() && x <= lot.maxX() && z >= lot.origin().z() && z <= lot.maxZ())
+                        .forEach(crossed::add);
+            }
+            if (crossed.size() != 1) {
+                continue;
+            }
+            boolean reached = around.get().best()[gate] != Integer.MAX_VALUE;
+            int detour = reached ? around.get().branch(gate).size() : Integer.MAX_VALUE;
+            if (!reached || (2L * detour >= (long) DETOUR_TIMES_HALF * direct.size() && detour - direct.size() >= DETOUR_COLUMNS)) {
+                return Optional.of(crossed.first());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The cheapest way from the square to every column in reach of the gates. */
+    private record Search(int minX, int minZ, int width, int depth, boolean[] inLot, int[] heights, int[] best, int[] cameFrom) {
+
+        /** The columns of the way to {@code gate}, from the gate back to the edge of the square. */
+        List<Integer> branch(int gate) {
+            var branch = new ArrayList<Integer>();
+            for (int cell = gate; cell != -1 && best[cell] > 0; cell = cameFrom[cell]) {
+                branch.add(cell);
+            }
+            return branch;
+        }
+    }
+
+    /**
+     * Walks out from the square over everything the street may run on: never a lot of {@code lots}
+     * nor a column of {@code closed}, except the lots of {@code through}, crossed as open ground at
+     * the height they were levelled to. Empty with no gate, or over too wide a land.
+     */
+    private static Optional<Search> search(Position center, int plazaRadius, List<Position> gates, List<Lot> lots,
+                                           List<Lot> through, Collection<Position> closed, Footpaths.Ground ground) {
+        if (gates.isEmpty()) {
+            return Optional.empty();
         }
         int minX = Math.min(center.x(), gates.stream().mapToInt(Position::x).min().orElseThrow()) - REACH;
         int maxX = Math.max(center.x(), gates.stream().mapToInt(Position::x).max().orElseThrow()) + REACH;
@@ -113,10 +233,13 @@ public final class Streets {
         int width = maxX - minX + 1;
         int depth = maxZ - minZ + 1;
         if ((long) width * depth > 400L * 400L) {
-            return List.of();
+            return Optional.empty();
         }
         var inLot = new boolean[width * depth];
         for (var lot : lots) {
+            if (through.contains(lot)) {
+                continue;
+            }
             for (int x = Math.max(minX, lot.origin().x()); x <= Math.min(maxX, lot.maxX()); x++) {
                 for (int z = Math.max(minZ, lot.origin().z()); z <= Math.min(maxZ, lot.maxZ()); z++) {
                     inLot[(x - minX) + (z - minZ) * width] = true;
@@ -131,6 +254,14 @@ public final class Streets {
         // Heights: read once a column; Integer.MIN_VALUE where nobody walks.
         var heights = new int[width * depth];
         var read = new boolean[width * depth];
+        for (var lot : through) {
+            for (int x = Math.max(minX, lot.origin().x()); x <= Math.min(maxX, lot.maxX()); x++) {
+                for (int z = Math.max(minZ, lot.origin().z()); z <= Math.min(maxZ, lot.maxZ()); z++) {
+                    heights[(x - minX) + (z - minZ) * width] = lot.origin().y();
+                    read[(x - minX) + (z - minZ) * width] = true;
+                }
+            }
+        }
         var best = new int[width * depth];
         var cameFrom = new int[width * depth];
         java.util.Arrays.fill(best, Integer.MAX_VALUE);
@@ -180,37 +311,7 @@ public final class Streets {
                 }
             }
         }
-        var street = new LinkedHashSet<Position>();
-        gates.stream()
-                .map(gate -> (gate.x() - minX) + (gate.z() - minZ) * width)
-                .filter(cell -> best[cell] != Integer.MAX_VALUE)
-                .sorted(Comparator.comparingInt((Integer cell) -> best[cell]).thenComparing(Comparator.naturalOrder()))
-                .forEach(gate -> {
-                    var branch = new ArrayList<Integer>();
-                    for (int cell = gate; cell != -1 && best[cell] > 0; cell = cameFrom[cell]) {
-                        branch.add(cell);
-                    }
-                    for (int i = 0; i < branch.size(); i++) {
-                        int cell = branch.get(i);
-                        int x = cell % width + minX;
-                        int z = cell / width + minZ;
-                        street.add(new Position(x, heights[cell], z));
-                        // Its sides, across the way it comes from and across the way it goes on.
-                        for (int other : new int[] {i > 0 ? branch.get(i - 1) : cell, i + 1 < branch.size() ? branch.get(i + 1) : cell}) {
-                            int alongX = other % width - cell % width;
-                            int alongZ = other / width - cell / width;
-                            if (alongX != 0 || alongZ != 0) {
-                                for (var side : sides(x, z, alongX, alongZ, heights[cell], center, plaza, ground)) {
-                                    boolean within = side.x() >= minX && side.x() <= maxX && side.z() >= minZ && side.z() <= maxZ;
-                                    if (within && !inLot[(side.x() - minX) + (side.z() - minZ) * width]) {
-                                        street.add(side);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
-        return street.size() > MAX_LENGTH ? List.of() : List.copyOf(street);
+        return Optional.of(new Search(minX, minZ, width, depth, inLot, heights, best, cameFrom));
     }
 
     /**

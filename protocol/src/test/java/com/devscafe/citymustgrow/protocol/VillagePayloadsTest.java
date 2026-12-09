@@ -150,4 +150,24 @@ class VillagePayloadsTest {
 
         assertThat(BuildZones.CODEC.decode(buffer).edge()).containsExactly(new BuildZones.Edge(40, -3));
     }
+
+    @Test
+    void a_village_book_carries_its_kingdom_and_whether_it_is_taking_a_building_down() {
+        var book = new VillageBook("Pedra Alta", 12, 6, 6, 90, 52, 60, 370, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), "citymustgrow:house", 40, new VillageBook.Defense(6, 0, false, 0, 3, true), List.of(), 0,
+                List.of(new VillageBook.Event(30, "crowned", 3)), new VillageBook.Kingdom("Pedra Alta", true, 3), true);
+        var buffer = buffer();
+
+        VillageBook.CODEC.encode(buffer, book);
+
+        assertThat(VillageBook.CODEC.decode(buffer)).isEqualTo(book);
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(book.kingdom().exists()).isTrue();
+        assertThat(VillageBook.Kingdom.NONE.exists()).isFalse();
+        // A book written the old way is of no kingdom and takes nothing down.
+        var plain = new VillageBook("Ermo", 0, 6, 6, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), "", 0, new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0, List.of());
+        assertThat(plain.kingdom()).isEqualTo(VillageBook.Kingdom.NONE);
+        assertThat(plain.demolishing()).isFalse();
+    }
 }

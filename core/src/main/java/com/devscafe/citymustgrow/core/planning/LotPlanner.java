@@ -217,9 +217,27 @@ public final class LotPlanner {
      */
     public Optional<Lot> enlarge(Lot old, ResourceId building, int width, int depth, Position center, VillagePlan plan,
                                  Terrain terrain) {
+        return enlarge(old, Optional.empty(), building, width, depth, center, plan, terrain);
+    }
+
+    /**
+     * As {@link #enlarge}, the building taking the ground of its neighbour too: the lot found
+     * reaches into {@code neighbour}'s lot or its margin (it could not be without it gone), and the
+     * neighbour's ground, built on today, counts as free at the height it was levelled to.
+     */
+    public Optional<Lot> enlargeOver(Lot old, Lot neighbour, ResourceId building, int width, int depth, Position center,
+                                     VillagePlan plan, Terrain terrain) {
+        return enlarge(old, Optional.of(neighbour), building, width, depth, center, plan, terrain);
+    }
+
+    private Optional<Lot> enlarge(Lot old, Optional<Lot> absorbed, ResourceId building, int width, int depth, Position center,
+                                  VillagePlan plan, Terrain terrain) {
         int base = old.origin().y();
         long plaza = (long) settings.plazaRadius() * settings.plazaRadius();
-        var others = plan.lots().stream().filter(lot -> !lot.equals(old)).toList();
+        if (absorbed.filter(lot -> Math.abs(lot.origin().y() - base) > settings.maxHeightSpread()).isPresent()) {
+            return Optional.empty();
+        }
+        var others = plan.lots().stream().filter(lot -> !lot.equals(old) && !absorbed.filter(lot::equals).isPresent()).toList();
         int fromX = Math.min(old.origin().x(), old.maxX() - width + 1);
         int toX = Math.max(old.origin().x(), old.maxX() - width + 1);
         int fromZ = Math.min(old.origin().z(), old.maxZ() - depth + 1);
@@ -229,10 +247,11 @@ public final class LotPlanner {
             for (int z = fromZ; z <= toZ; z++) {
                 var lot = new Lot(building, new Position(x, base, z), width, depth);
                 if (lot.distanceSquaredTo(center) < plaza
-                        || others.stream().anyMatch(other -> other.overlaps(lot, settings.pathMargin()))) {
+                        || others.stream().anyMatch(other -> other.overlaps(lot, settings.pathMargin()))
+                        || absorbed.filter(gone -> !gone.overlaps(lot, settings.pathMargin())).isPresent()) {
                     continue;
                 }
-                long cost = newGround(lot, old, base, terrain);
+                long cost = newGround(lot, old, absorbed, base, terrain);
                 if (cost < 0) {
                     continue;
                 }
@@ -248,11 +267,20 @@ public final class LotPlanner {
     }
 
     /** Blocks of earth to move on the columns of {@code lot} outside {@code old}; -1 if one of them cannot be built on. */
-    private long newGround(Lot lot, Lot old, int base, Terrain terrain) {
+    private long newGround(Lot lot, Lot old, Optional<Lot> absorbed, int base, Terrain terrain) {
         long cost = 0;
         for (int x = lot.origin().x(); x <= lot.maxX(); x++) {
             for (int z = lot.origin().z(); z <= lot.maxZ(); z++) {
                 if (x >= old.origin().x() && x <= old.maxX() && z >= old.origin().z() && z <= old.maxZ()) {
+                    continue;
+                }
+                int atX = x;
+                int atZ = z;
+                var joined = absorbed.filter(gone -> atX >= gone.origin().x() && atX <= gone.maxX()
+                        && atZ >= gone.origin().z() && atZ <= gone.maxZ());
+                if (joined.isPresent()) {
+                    // The neighbour's own ground: levelled when it was built, free once it is down.
+                    cost += Math.abs(joined.get().origin().y() - base);
                     continue;
                 }
                 var column = terrain.column(x, z);

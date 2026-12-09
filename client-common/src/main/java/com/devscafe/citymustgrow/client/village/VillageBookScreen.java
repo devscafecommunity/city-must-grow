@@ -101,6 +101,11 @@ public final class VillageBookScreen extends Screen {
     static List<Line> overview(VillageBook book) {
         var lines = new ArrayList<Line>();
         lines.add(line(Component.translatable("citymustgrow.book.level", VillageNames.level(book.level()), book.level()), TITLE));
+        if (book.kingdom().exists()) {
+            lines.add(line(book.kingdom().seat()
+                    ? Component.translatable("citymustgrow.book.kingdom.seat", book.kingdom().villages())
+                    : Component.translatable("citymustgrow.book.kingdom", book.kingdom().capital()), TEXT));
+        }
         lines.add(line(Component.translatable("citymustgrow.book.prosperity", book.prosperity()), TEXT));
         lines.add(line(Component.translatable("citymustgrow.book.people", book.population(), book.homes()), TEXT));
         lines.add(line(Component.translatable("citymustgrow.book.treasury", book.treasury()), TEXT));
@@ -109,8 +114,8 @@ public final class VillageBookScreen extends Screen {
                 : line(Component.translatable("citymustgrow.book.guards", book.defense().guards()), TEXT));
         lines.add(book.building().isEmpty()
                 ? muted("citymustgrow.book.building.none")
-                : line(Component.translatable("citymustgrow.hud.building", VillageNames.building(book.building()),
-                        book.progress()), TEXT));
+                : line(Component.translatable(book.demolishing() ? "citymustgrow.book.demolishing" : "citymustgrow.hud.building",
+                        VillageNames.building(book.building()), book.progress()), TEXT));
         if (!book.canRise()) {
             lines.add(muted("citymustgrow.book.goals.top"));
             return lines;
@@ -198,8 +203,8 @@ public final class VillageBookScreen extends Screen {
         var lines = new ArrayList<Line>();
         lines.add(book.building().isEmpty()
                 ? muted("citymustgrow.book.building.none")
-                : line(Component.translatable("citymustgrow.hud.building", VillageNames.building(book.building()),
-                        book.progress()), TEXT));
+                : line(Component.translatable(book.demolishing() ? "citymustgrow.book.demolishing" : "citymustgrow.hud.building",
+                        VillageNames.building(book.building()), book.progress()), TEXT));
         lines.add(line(Component.translatable("citymustgrow.book.needs"), TITLE));
         if (book.needs().isEmpty()) {
             lines.add(muted("citymustgrow.book.needs.none"));
