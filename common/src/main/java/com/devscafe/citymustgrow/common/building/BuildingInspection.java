@@ -15,15 +15,19 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.WallBannerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 /**
  * The look a builder takes at a finished building (R2.8): its door stands whole (both halves), its
- * beds too (head and foot), its roof is closed (the template's top layer is all there) and its door
- * opens onto a way (a path, ground footpaths do not pave, or the plaza). What is wrong is reported;
- * missing blocks are put back by the village's repairs.
+ * beds too (head and foot), its roof is closed (the highest layer of its body is all there) and, at
+ * a farm, its field is whole (no farmland trodden back into dirt). What is wrong is reported, and
+ * put back by the village's repairs.
+ *
+ * <p>Whether its door opens onto a way ({@link #opensOntoAWay}) is asked later, once its footpath
+ * is laid: a house is finished before its path, so asking then found every one wanting.
  */
 public final class BuildingInspection {
 
@@ -34,8 +38,8 @@ public final class BuildingInspection {
         BED,
         /** A block of the roof is missing. */
         ROOF,
-        /** Nothing to walk on out of the door: no path, and the plaza is not right there. */
-        PATH
+        /** Farmland of the field is gone: trodden back into dirt, and its crop with it. */
+        FIELD
     }
 
     /** What was found, and where the building's door is (its lower half), if it has one standing. */
@@ -45,9 +49,9 @@ public final class BuildingInspection {
             return problems.isEmpty();
         }
 
-        /** Whether blocks are missing that a repair puts back. */
+        /** Whether blocks are missing that a repair puts back: any problem is one of those. */
         public boolean missingBlocks() {
-            return problems.contains(Problem.DOOR) || problems.contains(Problem.BED) || problems.contains(Problem.ROOF);
+            return !problems.isEmpty();
         }
     }
 
@@ -57,10 +61,11 @@ public final class BuildingInspection {
     private BuildingInspection() {
     }
 
-    public static Report inspect(ServerLevel level, TemplateBlueprints.Loaded loaded, Lot lot, int rotation, Position center) {
+    public static Report inspect(ServerLevel level, TemplateBlueprints.Loaded loaded, Lot lot, int rotation) {
         var blueprint = loaded.blueprint();
         var problems = EnumSet.noneOf(Problem.class);
-        int roof = blueprint.placements().stream().filter(placement -> placement.kind().builds())
+        // The roof is of the body: a crop, a lantern or a bell on top of it is not the roof.
+        int roof = blueprint.placements().stream().filter(placement -> placement.kind() == Placement.Kind.SOLID)
                 .filter(placement -> blueprint.items().containsKey(placement.state()))
                 .mapToInt(Placement::y).max().orElse(Integer.MIN_VALUE);
         BlockPos door = null;
@@ -81,23 +86,34 @@ public final class BuildingInspection {
                 }
             } else if (wanted.getBlock() instanceof BedBlock && !there) {
                 problems.add(Problem.BED);
-            } else if (placement.y() == roof && blueprint.items().containsKey(placement.state()) && !there
+            } else if (wanted.getBlock() instanceof FarmBlock) {
+                if (trodden(wanted, current)) {
+                    problems.add(Problem.FIELD);
+                }
+            } else if (placement.y() == roof && placement.kind() == Placement.Kind.SOLID
+                    && blueprint.items().containsKey(placement.state()) && !there
                     && (current.isAir() || current.canBeReplaced())) {
                 problems.add(Problem.ROOF);
             }
-        }
-        if (door != null && !walkable(level, door, lot, center)) {
-            problems.add(Problem.PATH);
         }
         return new Report(problems, Optional.ofNullable(door));
     }
 
     /**
+     * Whether farmland a building has ({@code wanted}) was trodden back into soil: whoever falls on
+     * farmland turns it to dirt, its crop pops off, and nothing grows there again till it is tilled.
+     */
+    public static boolean trodden(BlockState wanted, BlockState current) {
+        return wanted.getBlock() instanceof FarmBlock && !(current.getBlock() instanceof FarmBlock)
+                && current.is(BlockTags.DIRT);
+    }
+
+    /**
      * Whether one can walk out of the door: in front of it (on the side away from the middle of the
      * lot) the ground is a path, or ground footpaths leave as it is (sand, stone, planks), or the
-     * plaza is right there.
+     * plaza is right there. Asked once the building's footpath is laid.
      */
-    private static boolean walkable(ServerLevel level, BlockPos door, Lot lot, Position center) {
+    public static boolean opensOntoAWay(ServerLevel level, BlockPos door, Lot lot, Position center) {
         if (Math.abs(door.getX() - center.x()) <= PLAZA_REACH && Math.abs(door.getZ() - center.z()) <= PLAZA_REACH) {
             return true;
         }

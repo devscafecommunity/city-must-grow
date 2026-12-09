@@ -36,7 +36,8 @@ import net.minecraft.server.level.ServerLevel;
  * (blown up by a creeper, broken by a ravager), pays for what is missing and has its builder put
  * it back ({@link ConstructionService#repair}). Then it looks again, until nothing is missing or
  * it cannot pay (it tries again every minute). A block the template has where something else now
- * stands (a player's change) is not touched.
+ * stands (a player's change) is not touched, but for farmland trodden back into dirt: that is
+ * damage too, and the crop put back on it would not stand.
  *
  * <p>Aesthetic decay (R2.14): in a village whose style weathers ({@link Style#weathering()}), once
  * a day a few stones of one of its buildings turn mossy or cracked ({@link Weathering}). A worn
@@ -161,7 +162,8 @@ public final class LevelRepairs {
                 }
                 var current = level.getBlockState(pos);
                 var target = LevelConstruction.turned(loaded.palette().get(placement.state()), work.rotation());
-                if (!current.equals(target) && (current.isAir() || current.canBeReplaced())) {
+                if (!current.equals(target) && (current.isAir() || current.canBeReplaced())
+                        || BuildingInspection.trodden(target, current)) {
                     missing.add(placement);
                 }
             }

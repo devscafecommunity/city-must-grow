@@ -46,7 +46,9 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -234,8 +236,8 @@ final class BuildingGameTests {
                 .toList();
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " blocks of the house differ from its plan: "
                 + wrong.stream().limit(4).toList());
-        var report = BuildingInspection.inspect(level, house, site.lot(), site.rotation(), village.site().center());
-        helper.assertTrue(!report.missingBlocks() && report.door().isPresent(),
+        var report = BuildingInspection.inspect(level, house, site.lot(), site.rotation());
+        helper.assertTrue(report.sound() && report.door().isPresent(),
                 "the builder's look at the house should find it whole, found " + report.problems());
 
         // The plan says who comes from the land reaches the bed: the game's own villager agrees. It stands
@@ -287,6 +289,149 @@ final class BuildingGameTests {
     }
 
     /** Where a cell of the blueprint is in the world, on the work's lot and turned as it is. */
+    /**
+     * Sixth playtest: the houses the village of that playtest built (the very recipes in its log)
+     * finished "with problems: [PATH]": the builder asked for the way to their door a second before
+     * the village laid it. Each is built here as it was there: looked over, it is sound; its door
+     * opens onto a way once its footpath is laid, which is when that is asked.
+     */
+    static void theHousesOfThePlaytestOpenOntoAWayOnceTheirFootpathIsLaid(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = foundVillage(helper);
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 400);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 400);
+        village.stockpile().deposit(ResourceId.parse("coal"), 40);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        var footpaths = new LevelFootpaths(level);
+        var center = village.site().center();
+        var findings = new java.util.ArrayList<String>();
+        for (var recipe : List.of("7x7/1f1b/oak/21aed04d8a0481bf", "6x5/1f1b/oak/a6a3f334e01d8d7f",
+                "5x7/1f1b/oak/3bedb4a36a2cd6e9")) {
+            var id = ResourceId.parse("citymustgrow:generated/house/v2/" + recipe);
+            var house = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
+            var outcome = service.start(village, ResourceId.of("citymustgrow", "house"), house.blueprint(),
+                    new LevelTerrain(level));
+            if (outcome != ConstructionService.Outcome.STARTED) {
+                findings.add(recipe + " did not start: " + outcome);
+                continue;
+            }
+            var site = village.construction().orElseThrow();
+            buildAtOnce(village, house.blueprint(), new LevelConstruction(level, blueprints));
+            var finished = BuildingInspection.inspect(level, house, site.lot(), site.rotation());
+            footpaths.connect(village, site.lot(), Optional.of(house.blueprint().front().rotated(site.rotation())));
+            boolean way = finished.door().filter(door -> BuildingInspection.opensOntoAWay(level, door, site.lot(), center))
+                    .isPresent();
+            service.finish(village);
+            if (!finished.sound() || !way) {
+                findings.add(recipe + ": finished with " + finished.problems() + ", door " + finished.door()
+                        .map(BlockPos::toShortString).orElse("none") + (way ? " on a way" : " on no way")
+                        + ", lot " + site.lot() + " turned " + site.rotation());
+            }
+        }
+        villages(helper).remove(village.id());
+        // Nothing of the houses is left for the tests beside this one: three beds by a bell left on
+        // another plot are a settlement, which the world then founds as a village of its own.
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(23, ROOF - 1, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        helper.assertTrue(findings.isEmpty(), "every house should be sound, and on a way once its footpath is laid: "
+                + findings);
+        helper.succeed();
+    }
+
+    /**
+     * Sixth playtest: a farm was found "with problems: [ROOF]" the moment it was finished, and the
+     * village went on to repair it to no end. Somebody had fallen on its farmland: it was dirt
+     * again and its wheat had popped off, and the repair put wheat back on the dirt. A farm just
+     * built is sound; a trodden patch is found for what it is, and the repair tills it before it sows.
+     */
+    static void aTroddenFieldIsFoundAndPutRight(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = foundVillage(helper);
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        var farm = blueprints.find(ResourceId.parse("village/plains/houses/plains_small_farm_1")).orElseThrow();
+        for (var item : List.of("oak_log", "cobblestone", "coal", "wheat_seeds", "dirt", "wheat", "stick", "string")) {
+            village.stockpile().deposit(ResourceId.parse(item), 200);
+        }
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        var outcome = service.start(village, ResourceId.of("citymustgrow", "farm"), farm.blueprint(), new LevelTerrain(level));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "the farm should start, got " + outcome
+                + " for cost " + materials.costOf(farm.blueprint().bill()));
+        var site = village.construction().orElseThrow();
+        var world = new LevelConstruction(level, blueprints);
+        buildAtOnce(village, farm.blueprint(), world);
+        service.finish(village);
+        var repairs = new LevelRepairs(level, villages(helper), blueprints, () -> service, unused -> false);
+        repairs.works().finished(village.id(), site.lot(), farm.blueprint().id(), site.rotation());
+        var built = BuildingInspection.inspect(level, farm, site.lot(), site.rotation());
+        int damaged = repairs.inspect(village).size();
+        if (!built.sound() || damaged != 0) {
+            villages(helper).remove(village.id());
+        }
+        helper.assertTrue(built.sound() && damaged == 0, "a farm just built is sound, found " + built.problems() + " and "
+                + damaged + " to repair");
+
+        // Somebody falls on a patch under its wheat, as FarmBlock#fallOn has it.
+        var patch = farm.blueprint().placements().stream()
+                .filter(placement -> farm.palette().get(placement.state()).getBlock() instanceof FarmBlock)
+                .map(placement -> blockAt(site, farm.blueprint(), placement.x(), placement.y(), placement.z()))
+                .filter(pos -> level.getBlockState(pos.above()).getBlock() instanceof CropBlock)
+                .findFirst()
+                .orElseThrow(() -> helper.assertionException(Component.literal("the farm should have wheat on farmland")));
+        FarmBlock.turnToDirt(null, level.getBlockState(patch), level, patch);
+        boolean popped = level.getBlockState(patch).is(Blocks.DIRT) && level.getBlockState(patch.above()).isAir();
+        var trodden = BuildingInspection.inspect(level, farm, site.lot(), site.rotation());
+        var missing = repairs.inspect(village).stream().flatMap(found -> found.missing().stream())
+                .map(placement -> blockAt(site, farm.blueprint(), placement.x(), placement.y(), placement.z()))
+                .toList();
+        if (!popped || !trodden.problems().equals(java.util.Set.of(BuildingInspection.Problem.FIELD))
+                || !missing.equals(List.of(patch, patch.above()))) {
+            villages(helper).remove(village.id());
+        }
+        helper.assertTrue(popped, "trodden farmland is dirt and its wheat pops off, got " + level.getBlockState(patch)
+                + " under " + level.getBlockState(patch.above()));
+        helper.assertTrue(trodden.problems().equals(java.util.Set.of(BuildingInspection.Problem.FIELD)) && trodden.missingBlocks(),
+                "the trodden patch is the field's damage, not the roof's: " + trodden.problems());
+        helper.assertTrue(missing.equals(List.of(patch, patch.above())), "the farmland, then its wheat, are to be put"
+                + " back at " + patch.toShortString() + ", got " + missing);
+
+        var started = repairs.repairWorst(village);
+        if (started.equals(Optional.of(ConstructionService.Outcome.STARTED))) {
+            buildAtOnce(village, farm.blueprint(), world);
+            service.finish(village);
+        }
+        var repaired = BuildingInspection.inspect(level, farm, site.lot(), site.rotation());
+        var after = level.getBlockState(patch).getBlock() + " under " + level.getBlockState(patch.above()).getBlock();
+        boolean whole = level.getBlockState(patch).getBlock() instanceof FarmBlock
+                && level.getBlockState(patch.above()).getBlock() instanceof CropBlock;
+        int left = repairs.inspect(village).size();
+        villages(helper).remove(village.id());
+        // Nothing of the farm is left for the tests beside this one: its composter is a job a villager
+        // of theirs would take, and its wheat a field theirs would work.
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(23, 3, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        helper.assertTrue(started.equals(Optional.of(ConstructionService.Outcome.STARTED)), "the repair should start, got "
+                + started);
+        helper.assertTrue(whole, "the patch should be farmland under wheat again, got " + after);
+        helper.assertTrue(repaired.sound() && left == 0, "nothing should be left to repair, found " + repaired.problems()
+                + " and " + left + " to repair");
+        helper.succeed();
+    }
+
     private static BlockPos blockAt(Construction site, com.devscafe.citymustgrow.core.building.Blueprint blueprint, int x,
                                     int y, int z) {
         var at = Orientation.place(site.lot(), blueprint, site.rotation(), new Placement(x, y, z, Placement.NO_STATE,
