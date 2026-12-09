@@ -330,6 +330,10 @@ O planeador:
     por isso de noite podem nascer monstros lá em cima. Um hostil encostado à base da muralha
     fica fora da linha de vista de quem está por cima dele. Uma coluna com uma árvore em cima
     fica por fazer até a árvore sair. Um rio estreito abre a muralha como o mar.
+  - Debug: `/citymustgrow debug village wall [<nível>]` ergue a muralha toda de uma vez e de graça
+    (`LevelCartography.raiseNow`), pelo mesmo código do construtor; com um nível, no estilo desse
+    nível, que fica fixo em memória (`forced`) até `wall remove` ou o servidor parar. O que estava
+    de pé é desmontado primeiro. Uma coluna onde está alguém fica por fazer.
   - `/citymustgrow wall plan` diz o estilo, quantas colunas se muram, em quantos troços, quanta
     água fica aberta, quantas escadas e quantos postos para arqueiros há no adarve.
 - Muralha do jogador (RP.3): `/citymustgrow wall expand` marca o sítio onde o jogador está

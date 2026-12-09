@@ -39,6 +39,10 @@ import net.minecraft.network.chat.Component;
  * <li>{@code demolish [force]}: it takes down the building whoever asks stands in (one it built);
  * with {@code force}, even if whoever sleeps there has no other bed;
  * <li>{@code crown}: it rises to a capital and is crowned, if its line has no capital;
+ * <li>{@code wall [<level>]}: its whole wall and the stairs up to it raised at once, for nothing;
+ * with a level, in the style of a village of that level (3 a palisade, 4 cobblestone, 5 and up
+ * stone bricks), which the wall then keeps whatever the village's level;
+ * <li>{@code wall remove}: its wall taken down at once, and of its own level's style again;
  * <li>{@code stock clear}: its stock is emptied;
  * <li>{@code remove}: the village is forgotten (its blocks stay).
  * </ul>
@@ -84,6 +88,13 @@ public final class VillageDebug {
                         .then(literal("force").executes(ctx -> debug.withNearestVillage(ctx,
                                 (c, dimension, village) -> demolish(c, dimension, village, true)))))
                 .then(literal("crown").executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::crown)))
+                .then(literal("wall")
+                        .executes(ctx -> debug.withNearestVillage(ctx,
+                                (c, dimension, village) -> wall(c, dimension, village, java.util.OptionalInt.empty())))
+                        .then(argument("level", IntegerArgumentType.integer(VillageLevel.HAMLET))
+                                .executes(ctx -> debug.withNearestVillage(ctx, (c, dimension, village) -> wall(c, dimension,
+                                        village, java.util.OptionalInt.of(IntegerArgumentType.getInteger(c, "level"))))))
+                        .then(literal("remove").executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::removeWall))))
                 .then(literal("stock").then(literal("clear")
                         .executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::clearStock))))
                 .then(literal("remove").executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::remove)));
@@ -158,6 +169,36 @@ public final class VillageDebug {
         }
         return reply(context, "%s finished its %s: %d steps done at once".formatted(village.name(),
                 building.map(Object::toString).orElse("work"), placed.getAsInt()));
+    }
+
+    private static int wall(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village,
+                            java.util.OptionalInt asLevel) {
+        var raised = dimension.physicalWork().raiseWallNow(village, asLevel);
+        dimension.villages().save(village);
+        if (raised.style().isEmpty()) {
+            return fail(context, "a village of level %d has no wall: the palisade comes at level %d".formatted(
+                    asLevel.orElse(village.level()), VillageLevel.TOWN));
+        }
+        var style = raised.style().get().name().toLowerCase(Locale.ROOT);
+        if (raised.columns() == 0) {
+            return fail(context, "%s has nowhere to raise a %s wall (%d columns of its ring are water)".formatted(
+                    village.name(), style, raised.water()));
+        }
+        return reply(context, "%s raised its %s wall%s: %d columns, %d steps of stairs%s%s".formatted(village.name(), style,
+                asLevel.isPresent() ? " (as a village of level %d; it keeps this style whatever its level)".formatted(
+                        asLevel.getAsInt()) : "",
+                raised.columns(), raised.steps(),
+                raised.water() > 0 ? ", %d columns of water left open".formatted(raised.water()) : "",
+                raised.left() > 0 ? "; %d columns left (someone stands there, or something is in the way)".formatted(
+                        raised.left()) : ""));
+    }
+
+    private static int removeWall(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
+        int down = dimension.physicalWork().razeWallNow(village);
+        dimension.villages().save(village);
+        return down > 0 ? reply(context, "%s took its wall down: %d columns; its builder raises it again if it needs one"
+                .formatted(village.name(), down))
+                : fail(context, village.name() + " has no wall of its own to take down");
     }
 
     private static int abandon(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {

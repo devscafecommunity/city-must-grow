@@ -79,6 +79,13 @@ public final class LevelCartography {
     private final Map<VillageId, List<Position>> rings = new HashMap<>();
     private final Map<VillageId, WallPlan> plans = new HashMap<>();
     private final Map<VillageId, List<WallPlan.Stair>> stairs = new HashMap<>();
+    /**
+     * Debug: the style a village's wall is drawn in whatever its level ({@link #raiseNow}), till
+     * it is lifted or the server stops.
+     */
+    private final Map<VillageId, Walls.Style> forced = new HashMap<>();
+    /** Debug, while {@link #raiseNow} or {@link #razeNow} runs: nothing is paid, nothing given back, nobody asked. */
+    private boolean free;
     /** The walk on each village's wall, as last looked at. */
     private final Map<VillageId, Walk> walks = new HashMap<>();
     /** Spots not to be tried before a time (nobody could get there, or someone stood in the way). */
@@ -200,7 +207,7 @@ public final class LevelCartography {
      * style. Empty for a village too young for a wall.
      */
     Optional<WallPlan> planOf(Village village) {
-        var style = Walls.styleFor(VillageLevel.of(village));
+        var style = styleOf(village);
         if (style.isEmpty()) {
             return Optional.empty();
         }
@@ -224,6 +231,105 @@ public final class LevelCartography {
         return Optional.of(plan);
     }
 
+    /** The style of the village's wall: that of its level, unless a debug command set another. */
+    private Optional<Walls.Style> styleOf(Village village) {
+        var set = forced.get(village.id());
+        return set != null ? Optional.of(set) : Walls.styleFor(VillageLevel.of(village));
+    }
+
+    /** What {@link #raiseNow} did. */
+    public record Raised(Optional<Walls.Style> style, int columns, int steps, int left, int water) {
+    }
+
+    /**
+     * Debug: the village's whole wall and its stairs, raised at once and for nothing, as its
+     * builder would raise them. {@code asLevel}: in the style of a village of that level, and the
+     * wall keeps that style whatever the village's level till {@link #razeNow} or another call
+     * lifts it; empty: in the style of its own level. What stood is taken down first (a wall is not
+     * rebuilt weaker over a stronger one), nothing given back. A column somebody stands in is left
+     * ({@link Raised#left}). An empty style: a village of that level has no wall.
+     */
+    public Raised raiseNow(Village village, java.util.OptionalInt asLevel) {
+        var style = asLevel.isPresent() ? Walls.styleFor(asLevel.getAsInt()) : Walls.styleFor(VillageLevel.of(village));
+        if (style.isEmpty()) {
+            return new Raised(Optional.empty(), 0, 0, 0, 0);
+        }
+        free = true;
+        try {
+            clear(village);
+            if (asLevel.isPresent()) {
+                forced.put(village.id(), style.get());
+            }
+            var plan = planOf(village).orElseThrow();
+            int columns = 0;
+            int steps = 0;
+            // The columns, then the stairs up to them; again while something more was laid (a
+            // column takes the place of what stood in its way).
+            for (int pass = 0; pass < 3; pass++) {
+                var mine = ours(village);
+                int before = columns + steps;
+                for (var column : plan.columns()) {
+                    var spot = wallSpot(column, plan, mine);
+                    if (spot.isPresent() && build(village, position(spot.get()))) {
+                        columns++;
+                    }
+                }
+                var stood = ours(village);
+                for (var stair : stairsOf(village)) {
+                    for (int step = 1; step <= stair.steps(); step++) {
+                        var spot = stairSpot(stair, step, plan, stood);
+                        if (spot.isPresent() && build(village, position(spot.get()))) {
+                            steps++;
+                        }
+                    }
+                }
+                if (columns + steps == before) {
+                    break;
+                }
+            }
+            var mine = ours(village);
+            int left = (int) plan.columns().stream().filter(column -> wallSpot(column, plan, mine).isPresent()).count();
+            notBefore.remove(village.id());
+            return new Raised(style, columns, steps, left, plan.waterColumns());
+        } finally {
+            free = false;
+        }
+    }
+
+    /**
+     * Debug: every column of wall and step of stairs the village built is taken down, nothing
+     * given back, and its wall is of its own level's style again. Its builder raises it anew if a
+     * need asks for a wall. How many columns came down.
+     */
+    public int razeNow(Village village) {
+        free = true;
+        try {
+            return clear(village);
+        } finally {
+            free = false;
+        }
+    }
+
+    /** Takes down all the village built and forgets what was drawn for it, so it is drawn anew. */
+    private int clear(Village village) {
+        int down = 0;
+        for (var column : built.columns(village.id())) {
+            if (level.isLoaded(pos(column))) {
+                takeDown(village, pos(column));
+                built.remove(village.id(), column);
+                down++;
+            }
+        }
+        forced.remove(village.id());
+        outlinedAt.remove(village.id());
+        plans.remove(village.id());
+        stairs.remove(village.id());
+        walks.remove(village.id());
+        notBefore.remove(village.id());
+        lookedAt.remove(village.id());
+        return down;
+    }
+
     /**
      * {@code wall plan}: what the village's wall is to be, and how far along it is, in a line.
      */
@@ -232,12 +338,13 @@ public final class LevelCartography {
         if (plan.isEmpty()) {
             return "no wall at level " + VillageLevel.of(village);
         }
+        var setByDebug = forced.containsKey(village.id()) ? " (set by debug, whatever its level)" : "";
         var mine = ours(village);
         long toBuild = plan.get().columns().stream().filter(column -> wallSpot(column, plan.get(), mine).isPresent()).count();
         var steps = stairsOf(village);
         return ("%s wall, ring of %d columns: %d to wall in %d stretches (%d still to build), %d water left open, %d stairs,"
                 + " %d posts for archers on the walk%s")
-                .formatted(plan.get().style().name().toLowerCase(java.util.Locale.ROOT),
+                .formatted(plan.get().style().name().toLowerCase(java.util.Locale.ROOT) + setByDebug,
                         rings.getOrDefault(village.id(), List.of()).size(), plan.get().columns().size(),
                         plan.get().stretches().size(), toBuild, plan.get().waterColumns(), steps.size(),
                         surveyWalk(village).posts().size(),
@@ -439,7 +546,9 @@ public final class LevelCartography {
             var state = level.getBlockState(at);
             var item = state.is(Blocks.OAK_FENCE) ? "oak_log" : state.is(Blocks.COBBLESTONE_WALL) || state.is(Blocks.COBBLESTONE)
                     || state.is(Blocks.COBBLESTONE_STAIRS) ? "cobblestone" : "stone_bricks";
-            village.stockpile().deposit(ResourceId.parse(item), 1);
+            if (!free) {
+                village.stockpile().deposit(ResourceId.parse(item), 1);
+            }
             level.removeBlock(at, false);
             refunded = true;
         }
@@ -542,7 +651,7 @@ public final class LevelCartography {
      * deck or a column of wall. True if laid (the village must be saved).
      */
     public boolean build(Village village, Position at) {
-        if (!VillageLevel.hasTownHall(village) || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+        if (!free && (!VillageLevel.hasTownHall(village) || !level.getGameRules().get(GameRules.MOB_GRIEFING))) {
             return false;
         }
         var pos = pos(at);
@@ -558,7 +667,7 @@ public final class LevelCartography {
             return ordered.test(village, VillageWork.STREETS) && streets.pave(village, street, at);
         }
         var plan = planOf(village);
-        if (plan.isEmpty() || !ordered.test(village, VillageWork.WALL)) {
+        if (plan.isEmpty() || !(free || ordered.test(village, VillageWork.WALL))) {
             return false;
         }
         wallOf(village);
@@ -593,7 +702,7 @@ public final class LevelCartography {
         }
         // A block, an item: a column raised down a slope costs more. One the stock cannot pay yet
         // waits a little, so the cartographer goes on with a column it can pay.
-        if (!Walls.pay(style, village.stockpile(), height)) {
+        if (!free && !Walls.pay(style, village.stockpile(), height)) {
             notBefore.computeIfAbsent(village.id(), id -> new HashMap<>()).put(at, level.getGameTime() + STAND_CLEAR_TICKS);
             return false;
         }

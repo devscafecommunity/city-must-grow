@@ -186,6 +186,16 @@ public final class PhysicalWork {
         return cartography.wallReport(village);
     }
 
+    /** Debug: the village's whole wall raised at once ({@link LevelCartography#raiseNow}). */
+    public LevelCartography.Raised raiseWallNow(Village village, java.util.OptionalInt asLevel) {
+        return cartography.raiseNow(village, asLevel);
+    }
+
+    /** Debug: the village's wall taken down at once ({@link LevelCartography#razeNow}). */
+    public int razeWallNow(Village village) {
+        return cartography.razeNow(village);
+    }
+
     /** The walk on the village's wall, for its defense ({@link LevelCartography#walkOf}). */
     public com.devscafe.citymustgrow.common.defense.WallWalk wallWalk(Village village) {
         return cartography.walkOf(village);
