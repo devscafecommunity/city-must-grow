@@ -48,6 +48,7 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         village.establishStorehouse(new Position(3, 70, -2));
         village.random().nextLong();
         village.markSimulatedUntil(72_000);
+        village.raiseLevel(4);
         data.save(village);
         data.save(Village.found(new VillageId(new UUID(0, 2)),
                 VillageSite.at(new Position(-120, 71, 3_400), Landscape.MOUNTAIN), "Pedra Alta", 42L, 0L));
@@ -87,6 +88,20 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         Tag tag = VillagesSavedData.CODEC.encodeStart(NbtOps.INSTANCE, new VillagesSavedData()).getOrThrow();
 
         assertThat(tag.asCompound().orElseThrow().getIntOr("format", -1)).isEqualTo(VillagesSavedData.FORMAT);
+    }
+
+    @Test
+    void a_village_saved_before_villages_had_a_level_is_a_hamlet() {
+        var town = village(6, "Subida");
+        town.raiseLevel(3);
+        var saved = (CompoundTag) VillageCodecs.SNAPSHOT.encodeStart(NbtOps.INSTANCE, town.snapshot()).getOrThrow();
+
+        assertThat(saved.getIntOr("level", -1)).isEqualTo(3);
+        assertThat(VillageCodecs.SNAPSHOT.parse(NbtOps.INSTANCE, saved).getOrThrow().level()).isEqualTo(3);
+
+        saved.remove("level");
+
+        assertThat(VillageCodecs.SNAPSHOT.parse(NbtOps.INSTANCE, saved).getOrThrow().level()).isEqualTo(1);
     }
 
     @Test

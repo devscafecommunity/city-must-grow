@@ -7,7 +7,7 @@ import com.devscafe.citymustgrow.core.defense.Walls.Style;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Stockpile;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +21,13 @@ class WallsTest {
     private static final ResourceId STONE = ResourceId.parse("stone");
 
     @Test
-    void walls_come_with_the_town_hall_and_grow_sturdier() {
-        assertThat(Walls.styleFor(VillageTier.HAMLET)).isEmpty();
-        assertThat(Walls.styleFor(VillageTier.VILLAGE)).contains(Style.PALISADE);
-        assertThat(Walls.styleFor(VillageTier.TOWN)).contains(Style.STONE);
-        assertThat(Walls.styleFor(VillageTier.CITY)).contains(Style.BRICK);
+    void walls_come_when_the_village_is_a_town_and_grow_sturdier() {
+        assertThat(Walls.styleFor(VillageLevel.HAMLET)).isEmpty();
+        assertThat(Walls.styleFor(VillageLevel.VILLAGE)).isEmpty();
+        assertThat(Walls.styleFor(VillageLevel.TOWN)).contains(Style.PALISADE);
+        assertThat(Walls.styleFor(VillageLevel.WALLED_TOWN)).contains(Style.STONE);
+        assertThat(Walls.styleFor(VillageLevel.CITY)).contains(Style.BRICK);
+        assertThat(Walls.styleFor(VillageLevel.CAPITAL)).contains(Style.BRICK);
     }
 
     @Test

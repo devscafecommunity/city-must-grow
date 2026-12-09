@@ -5,7 +5,7 @@ import com.devscafe.citymustgrow.core.kernel.Chamfer;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Stockpile;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,7 +21,7 @@ import java.util.Optional;
  * playtest). It is open {@link #GATE_WIDTH} wide where it crosses the four cardinal lines through
  * the center (villagers cannot open gates) and wherever a way crosses it. It grows sturdier with
  * the village: a palisade of fences, then a cobblestone wall, then a stone brick wall two blocks
- * high. A village waits for the material of its tier rather than mixing them. A village too spread
+ * high. A village waits for the material of its level rather than mixing them. A village too spread
  * out ({@link #MAX_LENGTH}) is not walled.
  */
 public final class Walls {
@@ -74,15 +74,15 @@ public final class Walls {
     private Walls() {
     }
 
-    /** The wall a village of this tier builds; none before its town hall. */
-    public static Optional<Style> styleFor(int tier) {
-        if (tier < VillageTier.VILLAGE) {
+    /** The wall a village of this level builds: none before it is a town, then a palisade, stone, and brick for a city. */
+    public static Optional<Style> styleFor(int level) {
+        if (level < VillageLevel.TOWN) {
             return Optional.empty();
         }
-        if (tier >= VillageTier.CITY) {
+        if (level >= VillageLevel.CITY) {
             return Optional.of(Style.BRICK);
         }
-        return Optional.of(tier >= VillageTier.TOWN ? Style.STONE : Style.PALISADE);
+        return Optional.of(level >= VillageLevel.WALLED_TOWN ? Style.STONE : Style.PALISADE);
     }
 
     public static boolean isWorkingHours(long dayTime) {

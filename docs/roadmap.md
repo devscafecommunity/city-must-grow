@@ -6,6 +6,11 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > cliente obrigatório; só 1.21.11). Ver [`docs/decisions/server-client-transition.md`](decisions/server-client-transition.md)
 > para o contexto, as decisões tomadas e o impacto nos itens abaixo (secção 8).
 
+> **Progressão da vila (Fase 7)**: o terceiro playtest mostrou a vila a estagnar por decidir com
+> condições soltas presas à população. A Fase 7 dá-lhe um nível, uma árvore de construções e
+> decisão por necessidades. Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md)
+> (passo 1, nível e árvore, feito; os restantes por fazer).
+
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
 > gradualmente. Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md).
@@ -196,6 +201,23 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
       casa mínima (propriedades por seed×tamanho, 5 golden em texto, meta-testes do validador, taxa
       de aceitação, e um GameTest em que o villager do jogo acha caminho até à cama); faltam os
       eixos de estilo e terreno, que ainda não existem
+
+## Fase 7 — Progressão da vila
+Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md): o nível, a
+árvore, as necessidades e as questões em aberto. O terreno que segue a forma da vila (`Land`) é
+pré-requisito.
+- [x] Nível da vila (1 a 6) guardado, com requisitos por data pack (`level/<n>.json`); os edifícios
+      ganham nível mínimo; o que lia `VillageTier` (candeias, muralha, ofícios) lê o nível; notícia
+      e crónica ao subir; o HUD e o `debug grow why` mostram o nível e o que falta para o seguinte
+- [ ] Decisão por necessidades (pressão medida e escada de respostas) em vez de uma condição por
+      edifício; prosperidade; casas à frente da população; a vila com recursos nunca fica parada
+- [ ] Atril no centro da vila como o sítio onde se vê tudo (nível, necessidades, árvore, obra,
+      stock); HUD reduzido; o baú muda-se para o armazém
+- [ ] Candeias, muralha, pontes e guardas como respostas das necessidades de luz, segurança e
+      ligação, com contadores de ameaças por janela de dias
+- [ ] Melhorar edifícios no próprio lote e estradas por nível (terra batida → gravilha → calçada)
+- [ ] Edifícios do gerador (Fase 6) por nível, com a semente e a paleta da vila
+- [ ] Demolir e mudar de sítio para reorganizar; o reino (capital e as vilas da sua linhagem)
 
 ---
 

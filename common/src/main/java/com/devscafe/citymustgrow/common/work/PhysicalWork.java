@@ -14,7 +14,7 @@ import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.work.CropHarvesting;
 import com.devscafe.citymustgrow.core.work.Seeds;
 import com.devscafe.citymustgrow.core.work.FarmZone;
@@ -147,6 +147,11 @@ public final class PhysicalWork {
         return cartography.hasWork(village);
     }
 
+    /** Whether the village's wall is closed ({@link LevelCartography#wallClosed}). */
+    public boolean wallClosed(Village village) {
+        return cartography.wallClosed(village);
+    }
+
     /** A walk to the next bridge deck or wall column, laying it there. */
     private Optional<WorkerTask> errandFor(Village village, WorkerBody body, BlockPos near) {
         return cartography.next(village, near).map(spot -> new ErrandTask(body, spot, () -> {
@@ -161,7 +166,7 @@ public final class PhysicalWork {
      * a village with its town hall also opens a staircase mine ({@link Mining}) once there is none.
      */
     private WorkSource rockFor(Village village) {
-        if (!VillageTier.hasTownHall(village)) {
+        if (!VillageLevel.hasTownHall(village)) {
             return quarry;
         }
         var mine = mines.computeIfAbsent(village.id(), id -> new Mining(new LevelUnderground(level, () -> village.plan().lots()),
@@ -343,7 +348,7 @@ public final class PhysicalWork {
     /**
      * Gives the village's unemployed their jobs: first the trades the village has always had
      * (builder, farmers, and woodcutters and miners as its workforce plans), then, among those idle
-     * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the tier's
+     * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the level's
      * quota, then a builder's helper. Returns who does what in this village. Only in
      * working hours: at night vanilla villagers rest (RP.9); the bookkeeping of who is idle goes on.
      */
@@ -364,7 +369,7 @@ public final class PhysicalWork {
         List.of(BUILDER, FARMER, WOODCUTTER, MINER).forEach(job -> usual.put(job, trades.get(job).wanted().applyAsInt(village)));
         var jobs = new LinkedHashMap<>(WorkerAssignment.assign(usual, current, List.copyOf(candidates.keySet())));
 
-        int quota = JobQuota.perTrade(VillageTier.of(village), village.population());
+        int quota = JobQuota.perTrade(VillageLevel.of(village), village.population());
         var extra = new LinkedHashMap<ResourceId, Integer>();
         extra.put(WOODCUTTER, Math.max(0, quota - count(jobs, WOODCUTTER)));
         extra.put(MINER, Math.max(0, quota - count(jobs, MINER)));

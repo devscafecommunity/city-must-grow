@@ -414,6 +414,19 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   uma vila por verificação (`nextToMeet`), para não somar várias decisões no mesmo tick.
 - Métrica nova `buildings.<id>`: lotes do plano com esse tipo de edifício (o lote guarda o tipo,
   não o template).
+- **Nível da vila** (Fase 7, passo 1). `Village.level()` é guardado com a vila, começa em 1 e só
+  sobe (`raiseLevel`); `VillageLevel` dá nome aos seis níveis do mod e substitui o `VillageTier`.
+  `LevelLadder` (`core.rules`) é a escada: uma `LevelRule` por nível, cada uma com os seus
+  requisitos (condição mais o texto em que foi escrita). `VillageProgress.advance` (`core.app`)
+  sobe a vila enquanto o nível seguinte se cumpre e regista `level_up` na crónica;
+  `missing`/`readings` dizem o que falta. As métricas dos níveis são as do `VillageMetrics` (com
+  `level` e `built.<id>`, os edifícios de pé) mais dois factos do mundo, `guards` e `wall_closed`,
+  que o `DimensionRuntime` fornece por `VillageProgress.seen` (só são lidos quando um requisito os
+  pede e os anteriores já se cumprem; longe do mundo valem 0).
+- `BuildingType.level` é o nível mínimo: o `GrowthPriorities` marca cada tipo como `unlocked` e só
+  quer os desbloqueados. `LevelGrowth.advance` corre em cada verificação (1200 ticks) e antes de
+  cada decisão, guarda a vila e avisa os jogadores (`VillageNews.levelUp`). `Lamps`, `Walls` e
+  `JobQuota` leem o nível.
 - **Adaptador** `LevelGrowth` (job de `DimensionRuntime`, a cada 1200 ticks): para vilas com o
   centro ativo, reconta as camas pelos POIs de casa (`SettlementScanner.homesAround`: as vilas de
   comando não têm sino e as casas novas registam POIs um tick depois) e, se o conselho reunir,

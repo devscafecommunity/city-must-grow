@@ -1,4 +1,5 @@
 {
+  "level": 4,
   "priority": 22,
   "placement": "edge",
   "when": "population >= 8 and buildings.citymustgrow:archer_tower * 16 < population",

@@ -16,7 +16,7 @@ class VillagePayloadsTest {
 
     @Test
     void a_village_status_survives_the_wire() {
-        var status = new VillageStatus(true, "Pedra Alta", 8, 10, 2, true, 3, "citymustgrow:town_hall", 40);
+        var status = new VillageStatus(true, "Pedra Alta", 3, 8, 10, 2, true, 3, "citymustgrow:town_hall", 40);
         var buffer = buffer();
 
         VillageStatus.CODEC.encode(buffer, status);

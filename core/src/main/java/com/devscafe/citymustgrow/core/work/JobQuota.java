@@ -5,7 +5,7 @@ import com.devscafe.citymustgrow.core.kernel.GameTime;
 /**
  * How many villagers with nothing to do take up the village's own trades. A villager unemployed
  * for {@link #IDLE_TICKS} (a day) becomes a woodcutter, then a miner, as many of each as the
- * village's tier allows and its people can spare (one per {@link #PEOPLE_PER_WORKER}); then one
+ * village's level allows and its people can spare (one per {@link #PEOPLE_PER_WORKER}); then one
  * more lends the builder a hand while there are works.
  */
 public final class JobQuota {
@@ -17,12 +17,12 @@ public final class JobQuota {
     private JobQuota() {
     }
 
-    /** Woodcutters (and as many miners) for a village of this tier and population. */
-    public static int perTrade(int tier, int population) {
+    /** Woodcutters (and as many miners) for a village of this level and population. */
+    public static int perTrade(int level, int population) {
         if (population <= 0) {
             return 0;
         }
-        return Math.min(Math.max(1, tier), Math.max(1, population / PEOPLE_PER_WORKER));
+        return Math.min(Math.max(1, level), Math.max(1, population / PEOPLE_PER_WORKER));
     }
 
     /** One extra builder while the village builds. */

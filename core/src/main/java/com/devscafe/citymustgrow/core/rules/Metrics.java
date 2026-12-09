@@ -9,6 +9,22 @@ public interface Metrics {
 
     boolean knows(String name);
 
+    /** These metrics, and {@code other}'s for the names these do not know. */
+    default Metrics orElse(Metrics other) {
+        var first = this;
+        return new Metrics() {
+            @Override
+            public double value(String name) {
+                return first.knows(name) ? first.value(name) : other.value(name);
+            }
+
+            @Override
+            public boolean knows(String name) {
+                return first.knows(name) || other.knows(name);
+            }
+        };
+    }
+
     /** Fixed metrics, mainly for tests. */
     static Metrics of(Map<String, Double> values) {
         var copy = Map.copyOf(values);

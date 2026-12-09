@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.command;
 
+import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
@@ -64,17 +65,40 @@ final class GrowthDebug {
             var reasons = dimension.growth().why(village);
             var lines = reasons.stream().map(reason -> {
                 var ranked = reason.ranked();
-                String state = ranked.wanted() ? "wanted" : !ranked.holds() ? "not needed" : "needs a better cartographer";
+                String state = ranked.wanted() ? "wanted"
+                        : !ranked.unlocked() ? "locked until level " + ranked.type().level()
+                        : !ranked.holds() ? "not needed" : "needs a better cartographer";
                 return "%s %s: urgency %.1f, cost %d, score %.1f%s, %s%s".formatted(ranked.type().id(), state,
                         ranked.urgency(), ranked.cost(), ranked.score(), ranked.committed() ? " (saving for it)" : "",
                         reason.affordable() ? "affordable" : "not affordable",
                         reason.template().map(template -> " -> " + template).orElse(" -> no template"));
             }).collect(Collectors.joining("\n"));
-            reply(context, "%s pop=%d homes=%d building=%s\n%s\nlast decision: %s".formatted(village.name(),
-                    village.population(), village.homes(), village.construction().isPresent() ? "yes" : "no", lines,
+            reply(context, "%s pop=%d homes=%d building=%s\n%s\n%s\nlast decision: %s".formatted(village.name(),
+                    village.population(), village.homes(), village.construction().isPresent() ? "yes" : "no",
+                    describe(dimension.growth().progress(village)), lines,
                     describe(dimension.growth().lastDecision(village.id()))));
             return (int) reasons.stream().filter(reason -> reason.ranked().wanted()).count();
         });
+    }
+
+    /** The village's level and, one per line, what it lacks for the next with what each metric reads now. */
+    private static String describe(LevelGrowth.Progress progress) {
+        var header = "level %d of %d".formatted(progress.level(), progress.top());
+        if (progress.level() >= progress.top()) {
+            return header + ": the highest there is";
+        }
+        if (progress.lacking().isEmpty()) {
+            return header + ": has all it takes for level %d, rises at its next look".formatted(progress.level() + 1);
+        }
+        return progress.lacking().stream()
+                .map(lacking -> "  lacks %s (now %s)".formatted(lacking.requirement().text(), lacking.readings().entrySet()
+                        .stream().map(reading -> "%s = %s".formatted(reading.getKey(), number(reading.getValue())))
+                        .collect(Collectors.joining(", "))))
+                .collect(Collectors.joining("\n", header + "; for level %d:\n".formatted(progress.level() + 1), ""));
+    }
+
+    private static String number(double value) {
+        return value == Math.rint(value) ? Long.toString((long) value) : "%.1f".formatted(value);
     }
 
     private static String describe(List<VillageGrowth.Attempt> attempts) {

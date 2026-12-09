@@ -25,5 +25,22 @@ public record VillageSnapshot(
         Optional<Construction.State> construction,
         Life.State life,
         long randomState,
-        long simulatedUntil) {
+        long simulatedUntil,
+        int level) {
+
+    /** A hamlet: the level every village starts at. */
+    public VillageSnapshot(VillageId id, String name, VillageSite site, int population, int homes,
+                           NavigableMap<ResourceId, Long> stock, NavigableMap<ResourceId, Integer> workforce,
+                           NavigableMap<ResourceId, Policies.JobModifier> jobModifiers,
+                           NavigableMap<ResourceId, Long> rulesLastFired, NavigableMap<ResourceId, Long> workDelivered,
+                           Optional<Storehouse> storehouse, List<Lot> lots, Optional<Construction.State> construction,
+                           Life.State life, long randomState, long simulatedUntil) {
+        this(id, name, site, population, homes, stock, workforce, jobModifiers, rulesLastFired, workDelivered, storehouse,
+                lots, construction, life, randomState, simulatedUntil, VillageLevel.HAMLET);
+    }
+
+    public VillageSnapshot withLevel(int reached) {
+        return new VillageSnapshot(id, name, site, population, homes, stock, workforce, jobModifiers, rulesLastFired,
+                workDelivered, storehouse, lots, construction, life, randomState, simulatedUntil, reached);
+    }
 }

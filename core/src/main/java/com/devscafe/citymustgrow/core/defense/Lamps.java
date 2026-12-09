@@ -2,7 +2,7 @@ package com.devscafe.citymustgrow.core.defense;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Stockpile;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,9 +11,9 @@ import java.util.Optional;
 /**
  * Lighting the village's edge, where monsters would spawn. The spotter marks a dark spot with a
  * fence post on its rounds; the builder, between works, turns the post into a lamp if the village
- * can pay for it. Lamps grow prettier with the village ({@link VillageTier}): a torch on a post,
+ * can pay for it. Lamps grow prettier with the village ({@link VillageLevel}): a torch on a post,
  * then a lantern, then a tall lantern post. Only truly dark spots are marked (any lamp nearby lights
- * them), and a village has at most {@link #most} lamps for its tier: lit, not flooded with torches.
+ * them), and a village has at most {@link #most} lamps for its level: lit, not flooded with torches.
  */
 public final class Lamps {
 
@@ -41,21 +41,25 @@ public final class Lamps {
     private Lamps() {
     }
 
-    public static Style styleFor(int tier) {
-        if (tier >= VillageTier.TOWN) {
+    /** The lamp a village of this level puts up: torches, lanterns from a town on, tall ones from a walled town. */
+    public static Style styleFor(int level) {
+        if (level >= VillageLevel.WALLED_TOWN) {
             return Style.TALL_LANTERN;
         }
-        return tier >= VillageTier.VILLAGE ? Style.LANTERN_POST : Style.TORCH_POST;
+        return level >= VillageLevel.TOWN ? Style.LANTERN_POST : Style.TORCH_POST;
     }
 
-    /** The most lamps a village of this tier puts up. */
-    public static int most(int tier) {
-        return 4 + 4 * Math.max(1, tier);
+    /**
+     * The most lamps a village of this level puts up; none before its town hall stands, when all
+     * it has goes to the hall.
+     */
+    public static int most(int level) {
+        return level < VillageLevel.VILLAGE ? 0 : 4 + 4 * level;
     }
 
     /** Whether the spotter marks another spot: few enough pending, and lamps to spare. */
-    public static boolean marksMore(int pending, int lit, int tier) {
-        return pending < MOST_PENDING && pending + lit < most(tier);
+    public static boolean marksMore(int pending, int lit, int level) {
+        return pending < MOST_PENDING && pending + lit < most(level);
     }
 
     /**
@@ -89,11 +93,11 @@ public final class Lamps {
     }
 
     /**
-     * The best lamp the village can pay for, up to its tier's style: a village short of iron still
+     * The best lamp the village can pay for, up to its level's style: a village short of iron still
      * lights its edge with torches. Empty if it cannot pay even for a torch post.
      */
-    public static Optional<Style> affordable(int tier, Stockpile stock) {
-        var best = styleFor(tier);
+    public static Optional<Style> affordable(int level, Stockpile stock) {
+        var best = styleFor(level);
         if (best != Style.TORCH_POST && cost(best, stock).isPresent()) {
             return Optional.of(best);
         }

@@ -13,13 +13,16 @@ import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.FastGrowth;
+import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -36,7 +39,8 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 /**
  * Villages decide what to build from the shipped building types: a crowded desert village raises a
  * desert house and gains its bed, a settled one builds nothing, and every shipped template is
- * buildable at a fair price.
+ * buildable at a fair price. What is open to a village depends on its level: a hamlet rises to a
+ * village and then to a town by the shipped levels.
  *
  * <p>The two village tests run in their own environment ({@code citymustgrow:isolated}), so in a
  * batch of their own: a village living for a whole construction would otherwise sit within
@@ -282,6 +286,81 @@ final class GrowthGameTests {
         helper.succeed();
     }
 
+    /**
+     * Village progression, step 1: a hamlet wants nothing but its town hall; the hall standing makes
+     * it a village, and houses and farms open to it; people, a storehouse, two farms and food make
+     * it a town, and the market, the well and the watchtower open. At each level it can say what it
+     * lacks for the next, and {@code debug grow why} runs on it.
+     */
+    static void aHamletRisesToAVillageAndThenToATown(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundHamlet(helper, Landscape.PLAINS, "Subida Teste");
+        village.growPopulation(CROWD);
+        village.stockpile().deposit(ResourceId.parse("bread"), 400);
+        var growth = growth(helper);
+        var problems = new ArrayList<String>();
+
+        var asHamlet = growth.needs(village).stream().map(BuildingType::id).toList();
+        if (!asHamlet.equals(java.util.List.of(TOWN_HALL))) {
+            problems.add("a hamlet wants only its town hall, got " + asHamlet);
+        }
+        var hall = new Lot(TOWN_HALL, ELSEWHERE_1, 1, 1);
+        village.plan().add(hall);
+        village.startConstruction(new Construction(hall, ResourceId.parse("hall"), 0));
+        if (growth.advance(village).isPresent()) {
+            problems.add("a hall still going up makes no village");
+        }
+        village.finishConstruction();
+        var asVillage = growth.advance(village);
+        if (asVillage.isEmpty() || asVillage.getAsInt() != VillageLevel.VILLAGE) {
+            problems.add("with its hall standing the hamlet is a village, got " + asVillage);
+        }
+        var villageNeeds = growth.needs(village).stream().map(BuildingType::id).toList();
+        if (!villageNeeds.contains(HOUSE) || !villageNeeds.contains(FARM) || villageNeeds.contains(WELL)) {
+            problems.add("a village wants houses and farms, not yet a well, got " + villageNeeds);
+        }
+        var lacking = growth.progress(village).lacking().stream().map(lack -> lack.requirement().text()).toList();
+        if (!lacking.equals(java.util.List.of("built.citymustgrow:storehouse >= 1", "built.citymustgrow:farm >= 2"))) {
+            problems.add("a fed, peopled village lacks a storehouse and two farms for a town, got " + lacking);
+        }
+        var readings = growth.progress(village).lacking().stream().map(LevelGrowth.Lacking::readings).toList();
+        if (!readings.equals(java.util.List.of(java.util.Map.of("built.citymustgrow:storehouse", 0.0),
+                java.util.Map.of("built.citymustgrow:farm", 0.0)))) {
+            problems.add("and says what it has of each, got " + readings);
+        }
+
+        village.plan().add(new Lot(STOREHOUSE, ELSEWHERE_2, 1, 1));
+        village.plan().add(new Lot(FARM, new Position(10_200, 1, 10_200), 1, 1));
+        village.plan().add(new Lot(FARM, new Position(10_300, 1, 10_300), 1, 1));
+        // Deciding is enough to rise: the village looks at itself before it chooses what to build.
+        growth.decide(village);
+        if (village.level() != VillageLevel.TOWN) {
+            problems.add("a storehouse, two farms, food and people make a town, got level " + village.level());
+        }
+        var townNeeds = growth.needs(village).stream().map(BuildingType::id).toList();
+        if (!townNeeds.contains(WELL)) {
+            problems.add("a town wants a well, got " + townNeeds);
+        }
+        boolean chronicled = village.life().chronicle().entries().stream()
+                .filter(entry -> entry.key().equals(com.devscafe.citymustgrow.core.app.VillageProgress.LEVEL_UP))
+                .map(com.devscafe.citymustgrow.core.village.Chronicle.Entry::amount).toList()
+                .equals(java.util.List.of((long) VillageLevel.VILLAGE, (long) VillageLevel.TOWN));
+        if (!chronicled) {
+            problems.add("both rises are in its chronicle, got " + village.life().chronicle().entries());
+        }
+        var progress = growth.progress(village);
+        if (progress.level() != VillageLevel.TOWN || progress.top() != VillageLevel.CAPITAL || progress.lacking().isEmpty()) {
+            problems.add("a town knows what it lacks to be a walled town, got " + progress);
+        }
+        int explained = executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug grow why");
+
+        village.construction().ifPresent(started -> village.finishConstruction());
+        villages(helper).remove(village.id());
+        helper.assertTrue(problems.isEmpty(), problems.toString());
+        helper.assertTrue(explained >= 1, "debug grow why should explain a town that wants a well, got " + explained);
+        helper.succeed();
+    }
+
     private static Outcome outcomeOf(java.util.List<com.devscafe.citymustgrow.core.app.VillageGrowth.Attempt> attempts,
                                      ResourceId building) {
         return attempts.stream().filter(attempt -> attempt.building().equals(building))
@@ -316,7 +395,15 @@ final class GrowthGameTests {
         helper.getLevel().setBlockAndUpdate(foot.north(), bed.setValue(BedBlock.PART, BedPart.HEAD));
     }
 
+    /** A town: every building these tests are about is open to it. */
     private static Village foundVillage(GameTestHelper helper, Landscape landscape, String name) {
+        var village = foundHamlet(helper, landscape, name);
+        village.raiseLevel(VillageLevel.TOWN);
+        return village;
+    }
+
+    /** A village as the world gives it: level 1, with everything still to earn. */
+    private static Village foundHamlet(GameTestHelper helper, Landscape landscape, String name) {
         var level = helper.getLevel();
         var center = SettlementScanner.position(helper.absolutePos(CENTER));
         var village = Village.found(new VillageId(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8))),

@@ -89,4 +89,17 @@ class GrowthPrioritiesTest {
         assertThat(ranked).filteredOn(r -> r.type() == WELL).singleElement()
                 .satisfies(r -> assertThat(r.holds()).isFalse());
     }
+
+    @Test
+    void a_building_of_a_higher_level_waits_for_the_village_to_reach_it() {
+        var market = FARM.fromLevel(3);
+        var village = crowdedAndHungry();
+
+        var locked = GrowthPriorities.rank(village, List.of(market), DIET, any -> 5, type -> 0, Optional.empty());
+        village.raiseLevel(3);
+        var open = GrowthPriorities.rank(village, List.of(market), DIET, any -> 5, type -> 0, Optional.empty());
+
+        assertThat(locked).singleElement().satisfies(r -> assertThat(r.holds() && !r.unlocked() && !r.wanted()).isTrue());
+        assertThat(open).singleElement().satisfies(r -> assertThat(r.unlocked() && r.wanted()).isTrue());
+    }
 }

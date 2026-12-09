@@ -94,6 +94,10 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
 
 - `when`: condição na linguagem de regras. Métricas úteis: `free_homes`, `food_days`,
   `population` e `buildings.<id>` (lotes deste tipo, por exemplo `buildings.citymustgrow:farm`).
+- `level` (defeito 1): o nível mínimo da vila para o edifício ficar disponível (ver "Níveis da
+  vila"). Abaixo desse nível a vila não o quer, mesmo com a condição cumprida. O mod traz a câmara
+  no nível 1; casa, quinta e armazém no 2; mercado, poço e torre de vigia no 3; torre de arqueiro
+  no 4.
 - `priority` (defeito 0): a necessidade mais alta é tentada primeiro; se não houver materiais ou
   espaço, tenta-se a seguinte.
 - `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,
@@ -125,6 +129,39 @@ Custos: o mod traz também `citymustgrow:village_styles` (arenito, terracota, ge
 pedregulho; vidro em carvão; compostor em troncos) e `citymustgrow:free`, que lista com `{}` o que é
 grátis de propósito (terra, areia, culturas, lã, camas). Um GameTest verifica que todos os blocos
 dos templates enviados têm entrada num destes ficheiros.
+## Níveis da vila (`citymustgrow/level/<n>.json`)
+
+Cada vila tem um nível, guardado com ela, que só sobe. Começa no 1. O ficheiro tem o nome do nível
+a que leva e lista o que a vila tem de mostrar para lá chegar:
+
+```json
+// data/citymustgrow/citymustgrow/level/3.json  ->  o que é preciso para o nível 3
+{
+  "requires": [
+    "population >= 8",
+    "built.citymustgrow:storehouse >= 1",
+    "built.citymustgrow:farm >= 2",
+    "food_days >= 3"
+  ]
+}
+```
+
+- `requires`: condições na linguagem de regras. A vila sobe quando todas se cumprem; o
+  `debug grow why` mostra as que faltam, com o valor atual de cada métrica.
+- Além das métricas das regras, os níveis podem ler `level`, `built.<id>` (edifícios desse tipo
+  já de pé; `buildings.<id>` conta também o que está em obra), `guards` (guardas contratados) e
+  `wall_closed` (1 quando a muralha do estilo do nível atual não tem colunas por construir).
+  `guards` e `wall_closed` só existem nos níveis: uma regra ou um edifício que os leia é recusado.
+- Os níveis têm de ser seguidos a partir do 2. Um nível acima de um que falta nunca seria
+  alcançado, por isso é ignorado com aviso no log. O mesmo para um ficheiro cujo nome não é um
+  número, ou é menor que 2.
+- Dois data packs com o mesmo nível: ganha o de id maior.
+- O que o nível muda além dos edifícios: candeias (nenhuma no 1, tocha no 2, lanterna no 3, poste
+  alto a partir do 4), muralha (nenhuma antes do 3, paliçada no 3, pedra no 4, tijolo a partir do
+  5) e quantos lenhadores e mineiros a vila tem (até um por nível).
+- O mod traz os níveis 2 a 6 (Aldeia, Vila, Vila murada, Cidade, Capital). Um data pack pode
+  acrescentar níveis acima do 6; sem tradução (`citymustgrow.level.<n>`) aparecem como "level n".
+
 ## Preços do mercado (`citymustgrow/price/*.json`)
 
 ```json

@@ -29,12 +29,16 @@ public final class GrowthPriorities {
     /** What sticking to the building already chosen is worth. */
     public static final double COMMITMENT = 8;
 
-    /** Every type with why it ranks where it does; {@link #wanted()} if it may be built now. */
-    public record Ranked(BuildingType type, boolean holds, boolean cartographerReady, double urgency, long cost,
-                         boolean committed, double score) {
+    /**
+     * Every type with why it ranks where it does; {@link #wanted()} if it may be built now: its
+     * condition holds, the village has reached its level ({@code unlocked}) and has the cartographer
+     * it asks for.
+     */
+    public record Ranked(BuildingType type, boolean holds, boolean unlocked, boolean cartographerReady, double urgency,
+                         long cost, boolean committed, double score) {
 
         public boolean wanted() {
-            return holds && cartographerReady;
+            return holds && unlocked && cartographerReady;
         }
     }
 
@@ -49,12 +53,13 @@ public final class GrowthPriorities {
         return types.stream()
                 .map(type -> {
                     boolean holds = type.when().test(metrics);
+                    boolean unlocked = village.level() >= type.level();
                     boolean ready = type.requiresCartographerLevel() == 0 || level >= type.requiresCartographerLevel();
                     double urgency = type.urgencyFor(metrics);
                     long units = Math.max(0, cost.applyAsLong(type));
                     boolean sticking = committed.filter(type.id()::equals).isPresent();
                     double score = urgency - Math.min(MOST_COST_PENALTY, units * COST_WEIGHT) + (sticking ? COMMITMENT : 0);
-                    return new Ranked(type, holds, ready, urgency, units, sticking, score);
+                    return new Ranked(type, holds, unlocked, ready, urgency, units, sticking, score);
                 })
                 .sorted(Comparator.comparing((Ranked ranked) -> !ranked.wanted())
                         .thenComparingDouble(ranked -> -ranked.score())

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -53,6 +54,38 @@ class VillageMetricsTest {
 
         assertThat(metrics.value("buildings.citymustgrow:house")).isEqualTo(2);
         assertThat(metrics.value("buildings.citymustgrow:farm")).isZero();
+    }
+
+    @Test
+    void counts_apart_the_buildings_that_stand() {
+        var farm = ResourceId.parse("citymustgrow:farm");
+        var rising = new Lot(farm, new Position(-10, 0, 0), 5, 5);
+        village.plan().add(new Lot(farm, new Position(10, 0, 0), 5, 5));
+        village.plan().add(rising);
+        village.startConstruction(new Construction(rising, ResourceId.parse("farm"), 0));
+
+        assertThat(metrics.value("buildings.citymustgrow:farm")).isEqualTo(2);
+        assertThat(metrics.value("built.citymustgrow:farm")).isEqualTo(1);
+    }
+
+    @Test
+    void exposes_the_level_the_village_has_reached() {
+        assertThat(metrics.value("level")).isEqualTo(1);
+
+        village.raiseLevel(3);
+
+        assertThat(metrics.value("level")).isEqualTo(3);
+    }
+
+    @Test
+    void falls_back_on_other_metrics_for_the_names_it_does_not_know() {
+        var both = metrics.orElse(Metrics.of(Map.of("guards", 4.0, "population", 99.0)));
+        village.growPopulation(5);
+
+        assertThat(both.knows("guards")).isTrue();
+        assertThat(both.value("guards")).isEqualTo(4);
+        assertThat(both.value("population")).isEqualTo(5);
+        assertThat(both.knows("mood")).isFalse();
     }
 
     @Test

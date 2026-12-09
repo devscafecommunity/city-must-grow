@@ -45,6 +45,7 @@ import com.devscafe.citymustgrow.core.app.SimulationService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.app.VillageFounder;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
+import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
@@ -136,6 +137,8 @@ public final class DimensionRuntime {
         this.fastGrowth = fastGrowth;
         this.repairs = repairs;
         this.training = new CartographerTraining(level, villages);
+        growth.knowing(village -> VillageProgress.seen(() -> defense.hiredGuards(village.id()).size(),
+                () -> physicalWork.wallClosed(village)));
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,

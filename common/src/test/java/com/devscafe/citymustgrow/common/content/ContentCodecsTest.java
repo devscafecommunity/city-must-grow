@@ -134,6 +134,65 @@ class ContentCodecsTest {
     }
 
     @Test
+    void a_building_may_wait_for_a_village_level() {
+        var market = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE,
+                json("{\"when\": \"population >= 6\", \"level\": 3}")).getOrThrow();
+        var plain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"when\": \"population >= 6\"}")).getOrThrow();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "market"), market,
+                Identifier.fromNamespaceAndPath("citymustgrow", "hut"), plain)), 2, problem -> { });
+
+        assertThat(content.buildings()).extracting(type -> type.id().path() + " " + type.level())
+                .containsExactly("hut 1", "market 3");
+        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE,
+                json("{\"when\": \"population >= 6\", \"level\": 0}")).result()).isEmpty();
+    }
+
+    @Test
+    void levels_are_named_after_the_level_they_lead_to_and_keep_the_words_of_what_they_ask() {
+        var village = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE,
+                json("{\"requires\": [\"built.citymustgrow:town_hall >= 1\"]}")).getOrThrow();
+        var town = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE,
+                json("{\"requires\": [\"population >= 8\", \"guards >= 1\", \"wall_closed >= 1\"]}")).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withLevels(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "3"), town,
+                Identifier.fromNamespaceAndPath("citymustgrow", "2"), village)), 2, problems::add);
+
+        assertThat(problems).isEmpty();
+        assertThat(content.levels().top()).isEqualTo(3);
+        assertThat(content.levels().above(2).orElseThrow().requires())
+                .extracting(com.devscafe.citymustgrow.core.rules.LevelRule.Requirement::text)
+                .containsExactly("population >= 8", "guards >= 1", "wall_closed >= 1");
+        assertThat(ContentCodecs.LEVEL.parse(JsonOps.INSTANCE, json("{\"requires\": [\"population >\"]}")).result())
+                .isEmpty();
+    }
+
+    @Test
+    void a_level_file_that_cannot_be_used_is_reported_and_the_levels_below_it_still_load() {
+        var fine = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE, json("{\"requires\": [\"population >= 2\"]}")).getOrThrow();
+        var moody = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE, json("{\"requires\": [\"mood >= 2\"]}")).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withLevels(Map.of(
+                Identifier.fromNamespaceAndPath("pack", "2"), fine,
+                Identifier.fromNamespaceAndPath("pack", "3"), moody,
+                Identifier.fromNamespaceAndPath("pack", "4"), fine,
+                Identifier.fromNamespaceAndPath("pack", "capital"), fine,
+                Identifier.fromNamespaceAndPath("pack", "1"), fine)), 2, problems::add);
+
+        assertThat(content.levels().top()).isEqualTo(2);
+        assertThat(problems).hasSize(4)
+                .anyMatch(problem -> problem.contains("pack:capital"))
+                .anyMatch(problem -> problem.contains("pack:1"))
+                .anyMatch(problem -> problem.contains("level 3 reads unknown metrics: mood"))
+                .anyMatch(problem -> problem.contains("level 4 can never be reached"));
+        assertThat(ContentLoader.assemble(ContentFiles.NONE, 2, problems::add).levels().top()).isEqualTo(1);
+    }
+
+    @Test
     void unknown_landscapes_are_rejected_and_unknown_metrics_reported() {
         assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
                 {"when": "free_homes < 2", "templates": {"moon": []}}
