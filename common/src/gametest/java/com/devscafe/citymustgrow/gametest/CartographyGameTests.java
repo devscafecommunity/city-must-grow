@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.common.defense.VillageOutline;
 import com.devscafe.citymustgrow.common.work.LevelCartography;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.Walls;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -97,8 +98,9 @@ final class CartographyGameTests {
     }
 
     /**
-     * RP.6: a town (cobblestone tier) rebuilds the palisade it raised as a village in stone, its
-     * logs back in stock; and a column below its neighbour up a step stands as high as it.
+     * RP.6: a walled town rebuilds the palisade it raised as a town in whole blocks of cobblestone,
+     * four high, its logs back in stock; and the walk on top never drops more than a block: a
+     * column below a step of two stands a block higher.
      */
     static void theWallIsReinforcedInStoneAndRaisedOnSteps(GameTestHelper helper) {
         // The big arena: the ring, a dozen blocks round the hall, stays inside it.
@@ -110,7 +112,7 @@ final class CartographyGameTests {
         var center = new BlockPos(24, 1, 24);
         var village = village(helper, center);
         addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
-        village.raiseLevel(VillageLevel.WALLED_TOWN);
+        village.raiseLevel(VillageLevel.TOWN);
         var ring = Walls.outline(VillageOutline.points(level, village), village.site().center());
         // Neighbouring tests' beds may pull the ring out of this arena: work on a run inside it.
         var min = helper.absolutePos(BlockPos.ZERO);
@@ -124,23 +126,151 @@ final class CartographyGameTests {
         var high = new Position(low.x() + 1, 0, low.z());
         var other = new Position(low.x() - 1, 0, low.z());
         var lowSpot = top(level, low);
-        // An old palisade where the ring runs, and the ground a block higher under the next column.
-        level.setBlockAndUpdate(top(level, other), Blocks.OAK_FENCE.defaultBlockState());
+        var otherSpot = top(level, other);
+        var otherAt = new Position(otherSpot.getX(), otherSpot.getY(), otherSpot.getZ());
+        // The town's palisade where the ring runs.
+        village.stockpile().deposit(OAK, 1);
+        helper.assertTrue(new LevelCartography(level).build(village, otherAt) && level.getBlockState(otherSpot).is(Blocks.OAK_FENCE),
+                "a town's wall is a palisade");
+        // The town grows into a walled town; and the ground is two blocks higher under the next column.
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
         level.setBlockAndUpdate(top(level, high), Blocks.GRASS_BLOCK.defaultBlockState());
-        village.stockpile().deposit(ResourceId.parse("cobblestone"), 20);
-        var cartography = new LevelCartography(level);
+        level.setBlockAndUpdate(top(level, high), Blocks.GRASS_BLOCK.defaultBlockState());
+        var cobblestone = ResourceId.parse("cobblestone");
+        village.stockpile().deposit(cobblestone, 3);
+        // Only its wall: a walled town paves its main street in cobblestone too.
+        var cartography = new LevelCartography(level).orderedBy((asked, work) -> work == VillageWork.WALL);
 
-        var otherSpot = top(level, other).below();
-        helper.assertTrue(cartography.build(village, new Position(otherSpot.getX(), otherSpot.getY(), otherSpot.getZ())),
-                "the palisade is rebuilt in stone");
-        helper.assertTrue(level.getBlockState(otherSpot).is(Blocks.COBBLESTONE_WALL), "a town's wall is cobblestone");
+        helper.assertTrue(cartography.next(village, otherSpot).isEmpty(), "a column of four blocks is not begun with three");
+        village.stockpile().deposit(cobblestone, 17);
+        helper.assertTrue(cartography.build(village, otherAt), "the palisade is rebuilt in stone");
+        for (int up = 0; up < Walls.RAMPART; up++) {
+            helper.assertTrue(level.getBlockState(otherSpot.above(up)).is(Blocks.COBBLESTONE),
+                    "a walled town's wall is whole blocks of cobblestone, four high: " + level.getBlockState(otherSpot.above(up)));
+        }
+        helper.assertTrue(level.getBlockState(otherSpot.above(Walls.RAMPART)).isAir(), "and no higher on level ground");
         helper.assertTrue(village.stockpile().amount(OAK) == 1, "the palisade's log is back in stock");
+        helper.assertTrue(village.stockpile().amount(cobblestone) == 20 - Walls.RAMPART, "a block, a cobblestone");
+        helper.assertTrue(!cartography.build(village, otherAt), "a column is built once");
 
         helper.assertTrue(cartography.build(village, new Position(lowSpot.getX(), lowSpot.getY(), lowSpot.getZ())),
                 "the column below the step is built");
-        helper.assertTrue(level.getBlockState(lowSpot).is(Blocks.COBBLESTONE_WALL)
-                        && level.getBlockState(lowSpot.above()).is(Blocks.COBBLESTONE_WALL),
-                "the column below the step stands two high");
+        helper.assertTrue(level.getBlockState(lowSpot.above(Walls.RAMPART)).is(Blocks.COBBLESTONE)
+                        && level.getBlockState(lowSpot.above(Walls.RAMPART + 1)).isAir(),
+                "the column below a step of two stands a block higher, so the walk drops one block only");
+        helper.assertTrue(village.stockpile().amount(cobblestone) == 20 - 2 * Walls.RAMPART - 1, "and costs a block more");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /**
+     * A walled town by the sea: the wall is raised on the land side only, never in the water; it
+     * has stairs up to its walk; and a spot nobody could get to is left for later instead of
+     * holding the cartographer.
+     */
+    static void theWallLeavesTheSeaOpenAndHasStairsUpToItsWalk(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        // The sea, east of the village.
+        int shore = 31;
+        BlockPos.betweenClosed(new BlockPos(shore, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.WATER));
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
+        var cobblestone = ResourceId.parse("cobblestone");
+        long stocked = 4_000;
+        village.stockpile().deposit(cobblestone, stocked);
+        var cartography = new LevelCartography(level).orderedBy((asked, work) -> work == VillageWork.WALL);
+        var near = helper.absolutePos(center);
+        var min = helper.absolutePos(BlockPos.ZERO);
+        var max = helper.absolutePos(new BlockPos(BIG, 0, BIG));
+        java.util.function.Predicate<Position> inArena = at -> at.x() >= Math.min(min.getX(), max.getX())
+                && at.x() <= Math.max(min.getX(), max.getX()) && at.z() >= Math.min(min.getZ(), max.getZ())
+                && at.z() <= Math.max(min.getZ(), max.getZ());
+
+        // Everything the cartographer finds to do in the arena is done; what is beyond it (a
+        // neighbouring test's beds may pull the ring out) is given up, and it goes on with the rest.
+        int beyond = 0;
+        int laid = 0;
+        for (int turn = 0; turn < 6_000; turn++) {
+            var spot = cartography.next(village, near);
+            if (spot.isEmpty()) {
+                break;
+            }
+            if (!inArena.test(spot.get())) {
+                cartography.giveUp(village, spot.get());
+                beyond++;
+                continue;
+            }
+            if (!cartography.build(village, spot.get())) {
+                var at = new BlockPos(spot.get().x(), spot.get().y(), spot.get().z());
+                throw helper.assertionException(Component.literal("the cartographer could not build where it was sent: " + spot.get()
+                        + " (arena from " + min + "), " + level.getBlockState(at) + " on " + level.getBlockState(at.below())
+                        + " on " + level.getBlockState(at.below(2)) + ", stairs " + cartography.stairsOf(village) + ", "
+                        + cartography.wallReport(village) + ", stock " + village.stockpile().amount(cobblestone)));
+            }
+            laid++;
+        }
+        helper.assertTrue(cartography.next(village, near).isEmpty(), "the work should end: " + laid + " laid, " + beyond + " given up");
+
+        var ring = Walls.outline(VillageOutline.points(level, village), village.site().center());
+        long walled = 0;
+        long wet = 0;
+        for (var column : ring) {
+            if (!inArena.test(column)) {
+                continue;
+            }
+            var floor = new BlockPos(column.x(), min.getY() + 1, column.z());
+            boolean sea = !level.getFluidState(floor.below()).isEmpty();
+            if (sea) {
+                wet++;
+                helper.assertTrue(level.getBlockState(floor).isAir(), "nothing is built in the water: " + level.getBlockState(floor)
+                        + " at " + column);
+            } else {
+                walled++;
+                helper.assertTrue(level.getBlockState(floor).is(Blocks.COBBLESTONE)
+                                && level.getBlockState(floor.above(Walls.RAMPART - 1)).is(Blocks.COBBLESTONE)
+                                && level.getBlockState(floor.above(Walls.RAMPART)).isAir(),
+                        "the land side is walled four blocks high: " + level.getBlockState(floor) + " at " + column);
+            }
+        }
+        helper.assertTrue(walled >= 30 && wet >= 10, "the ring should run on land and in the sea: " + walled + " walled, " + wet + " wet");
+
+        // The stairs: each a flight going in from the wall, one block lower each step, the last on the ground.
+        var stairs = cartography.stairsOf(village).stream().filter(stair -> inArena.test(stair.wall())
+                && stair.cells().stream().allMatch(inArena)).toList();
+        helper.assertTrue(!stairs.isEmpty(), "a wall of whole blocks has stairs up to it");
+        for (var stair : stairs) {
+            helper.assertTrue(stair.steps() == Walls.RAMPART, "a step for each block of the wall: " + stair);
+            for (int step = 1; step <= stair.steps(); step++) {
+                var cell = stair.cell(step);
+                var block = new BlockPos(cell.x(), min.getY() + 1 + Walls.RAMPART - step, cell.z());
+                var state = level.getBlockState(block);
+                helper.assertTrue(state.is(Blocks.COBBLESTONE_STAIRS) && level.getBlockState(block.above()).isAir()
+                                && state.getValue(net.minecraft.world.level.block.StairBlock.FACING).getStepX() == -stair.dx()
+                                && state.getValue(net.minecraft.world.level.block.StairBlock.FACING).getStepZ() == -stair.dz(),
+                        "step " + step + " of " + stair + " should be a stair rising towards the wall, not " + state);
+                helper.assertTrue(step == stair.steps() || level.getBlockState(block.below()).is(Blocks.COBBLESTONE),
+                        "a step stands on whole blocks");
+            }
+        }
+        long blocks = BlockPos.betweenClosedStream(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .map(helper::absolutePos)
+                .filter(pos -> level.getBlockState(pos).is(Blocks.COBBLESTONE) || level.getBlockState(pos).is(Blocks.COBBLESTONE_STAIRS))
+                .count();
+        helper.assertTrue(stocked - village.stockpile().amount(cobblestone) == blocks,
+                "a block, a cobblestone: " + blocks + " blocks, " + (stocked - village.stockpile().amount(cobblestone)) + " paid");
+        helper.assertTrue(beyond > 0 || cartography.wallClosed(village), "with all of it built, the wall is closed");
+
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF - 1, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
         villages(helper).remove(village.id());
         helper.succeed();
     }

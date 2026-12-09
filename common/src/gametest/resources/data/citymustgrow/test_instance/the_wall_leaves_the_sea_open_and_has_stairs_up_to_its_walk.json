@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_wall_leaves_the_sea_open_and_has_stairs_up_to_its_walk",
+  "environment": "citymustgrow:wall_solo",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 40
+}

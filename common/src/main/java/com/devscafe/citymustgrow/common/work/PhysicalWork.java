@@ -181,13 +181,18 @@ public final class PhysicalWork {
         return cartography.wallClosed(village);
     }
 
+    /** What the village's wall is to be and how far along it is ({@link LevelCartography#wallReport}). */
+    public String wallReport(Village village) {
+        return cartography.wallReport(village);
+    }
+
     /** A walk to the next bridge deck or wall column, laying it there. */
     private Optional<WorkerTask> errandFor(Village village, WorkerBody body, BlockPos near) {
         return cartography.next(village, near).map(spot -> new ErrandTask(body, spot, () -> {
             if (cartography.build(village, spot)) {
                 villages.save(village);
             }
-        }));
+        }, () -> cartography.giveUp(village, spot)));
     }
 
     /**
