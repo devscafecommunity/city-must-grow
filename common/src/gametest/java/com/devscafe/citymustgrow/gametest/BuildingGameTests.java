@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.gametest;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.building.BuildingInspection;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
@@ -13,13 +14,21 @@ import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.building.ConstructionWorld;
+import com.devscafe.citymustgrow.core.building.Look;
 import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
+import com.devscafe.citymustgrow.core.structure.Anchor;
+import com.devscafe.citymustgrow.core.structure.Brief;
+import com.devscafe.citymustgrow.core.structure.HouseGenerator;
+import com.devscafe.citymustgrow.core.structure.Outcome;
+import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
@@ -30,9 +39,12 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -168,6 +180,118 @@ final class BuildingGameTests {
         helper.assertTrue(repairs.inspect(village).isEmpty(), "nothing should be missing after the repair");
         villages(helper).remove(village.id());
         helper.succeed();
+    }
+
+    /**
+     * Fase 6: a village builds a house the structure generator designed, and all that is kept of it
+     * is its blueprint's id, which is its recipe. That is enough to raise the very same blueprint
+     * again (as a server does after a restart), to stand the house as its plan says (a villager finds
+     * its way from the door to the bed), to see what an attack took and to put it back.
+     */
+    static void aVillageBuildsAndRepairsAGeneratedHouse(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = foundVillage(helper);
+        var recipe = Structures.design(Brief.sized(HouseGenerator.TYPE, 1, 7, 7, Palettes.DEFAULT, Storage.BASE / 2, 11L))
+                .orElseThrow(() -> helper.assertionException(Component.literal("no house was designed")));
+        var colour = Look.colourOf(village);
+        var id = new Look(Look.NO_STYLE, colour).on(recipe.id());
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var house = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
+        var again = new TemplateBlueprints(level.getServer()).find(id).orElseThrow();
+        helper.assertTrue(again.blueprint().equals(house.blueprint()) && again.palette().equals(house.palette()),
+                "the same id should give the same blueprint to another reader");
+        helper.assertTrue(house.palette().stream().anyMatch(state -> state.getBlock() instanceof BedBlock
+                        && BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals(colour + "_bed")),
+                "the bed should be in the village's colour, " + colour);
+
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 80);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 80);
+        village.stockpile().deposit(ResourceId.parse("coal"), 8);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        var outcome = service.start(village, ResourceId.of("citymustgrow", "house"), house.blueprint(), new LevelTerrain(level));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "the generated house should start, got " + outcome
+                + " for cost " + materials.costOf(house.blueprint().bill()));
+        var site = village.construction().orElseThrow();
+        helper.assertTrue(site.blueprint().equals(id), "the work is known by the recipe's id");
+        var world = new LevelConstruction(level, blueprints);
+        buildAtOnce(village, house.blueprint(), world);
+        service.finish(village);
+
+        var wrong = house.blueprint().placements().stream()
+                .filter(placement -> placement.kind().builds())
+                .map(placement -> {
+                    var pos = blockAt(site, house.blueprint(), placement.x(), placement.y(), placement.z());
+                    var expected = LevelConstruction.turned(house.palette().get(placement.state()), site.rotation());
+                    var actual = level.getBlockState(pos);
+                    return sameBuild(actual, expected) ? null : pos.toShortString() + " " + expected + " but " + actual;
+                })
+                .filter(Objects::nonNull)
+                .toList();
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " blocks of the house differ from its plan: "
+                + wrong.stream().limit(4).toList());
+        var report = BuildingInspection.inspect(level, house, site.lot(), site.rotation(), village.site().center());
+        helper.assertTrue(!report.missingBlocks() && report.door().isPresent(),
+                "the builder's look at the house should find it whole, found " + report.problems());
+
+        // The plan says who comes from the land reaches the bed: the game's own villager agrees. It stands
+        // on the land before the door, and is never let loose in the world: only its way is asked for.
+        var plan = ((Outcome.Built) Structures.generate(recipe)).plan();
+        var door = plan.anchors(Anchor.Kind.ENTRANCE).getFirst();
+        var bed = plan.anchors(Anchor.Kind.BED).getFirst();
+        var land = blockAt(site, house.blueprint(), door.x() + door.facing().dx(), 1, door.z() + door.facing().dz());
+        var bedFoot = blockAt(site, house.blueprint(), bed.x(), 1, bed.z());
+        helper.assertTrue(level.getBlockState(bedFoot).getBlock() instanceof BedBlock, "the bed should be where the plan has it");
+        helper.assertTrue(level.getBlockState(land).isAir() && level.getBlockState(land.below()).is(Blocks.GRASS_BLOCK),
+                "the door should open onto the land, at " + land.toShortString() + ": " + level.getBlockState(land)
+                        + " over " + level.getBlockState(land.below()));
+        var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        villager.snapTo(land.getX() + 0.5, land.getY(), land.getZ() + 0.5);
+        villager.setOnGround(true);
+        var path = villager.getNavigation().createPath(bedFoot, 1);
+        helper.assertTrue(path != null && path.canReach(), "a villager on the land before the door should find its way to"
+                + " the bed, got " + (path == null ? "no path" : "a path ending at " + path.getEndNode()) + " for the bed at "
+                + bedFoot.toShortString() + " in\n" + plan.grid().render());
+
+        var repairs = new LevelRepairs(level, villages(helper), blueprints, () -> service, unused -> false);
+        repairs.works().finished(village.id(), site.lot(), id, site.rotation());
+        helper.assertTrue(repairs.inspect(village).isEmpty(), "a whole house is not damaged");
+        var blown = house.blueprint().placements().stream()
+                .filter(placement -> placement.kind() == Placement.Kind.SOLID && placement.y() >= 1)
+                .filter(placement -> house.palette().get(placement.state()).is(net.minecraft.tags.BlockTags.PLANKS))
+                .limit(3)
+                .map(placement -> blockAt(site, house.blueprint(), placement.x(), placement.y(), placement.z()))
+                .toList();
+        var before = blown.stream().map(level::getBlockState).toList();
+
+        blown.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+        var missing = repairs.inspect(village).stream().flatMap(found -> found.missing().stream())
+                .map(placement -> blockAt(site, house.blueprint(), placement.x(), placement.y(), placement.z()))
+                .toList();
+        helper.assertTrue(blown.size() == 3 && missing.containsAll(blown), "the three planks should be missing, got " + missing);
+        helper.assertTrue(repairs.repairWorst(village).equals(Optional.of(ConstructionService.Outcome.STARTED)),
+                "the repair should start");
+        buildAtOnce(village, house.blueprint(), world);
+        service.finish(village);
+        for (int i = 0; i < blown.size(); i++) {
+            helper.assertTrue(level.getBlockState(blown.get(i)).equals(before.get(i)),
+                    "the builder should put back " + before.get(i) + " at " + blown.get(i).toShortString());
+        }
+        helper.assertTrue(repairs.inspect(village).isEmpty(), "nothing should be missing after the repair");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /** Where a cell of the blueprint is in the world, on the work's lot and turned as it is. */
+    private static BlockPos blockAt(Construction site, com.devscafe.citymustgrow.core.building.Blueprint blueprint, int x,
+                                    int y, int z) {
+        var at = Orientation.place(site.lot(), blueprint, site.rotation(), new Placement(x, y, z, Placement.NO_STATE,
+                Placement.Kind.AIR));
+        return new BlockPos(at.x(), at.y(), at.z());
     }
 
     /** R1.9: a wild tree standing on the lot is cleared whole by the builder, not built round. */
