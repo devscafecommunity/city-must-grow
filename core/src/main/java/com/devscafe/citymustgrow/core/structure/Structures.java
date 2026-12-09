@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.structure;
 import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The generators there are, and the two ways into them: {@link #design} answers a village's
@@ -15,6 +16,16 @@ public final class Structures {
     public static final int ATTEMPTS = 3;
 
     private static final List<StructureGenerator> GENERATORS = List.of(new HouseGenerator());
+    /**
+     * The blueprints and recipes last asked for. A recipe always gives the same blueprint and a brief
+     * the same recipe, and a village asks for the same few every time it weighs what to build (what
+     * each answer costs, what it would raise, what an improved house would become): drawn anew each
+     * time, one decision ran the generator a dozen times over.
+     */
+    private static final int REMEMBERED = 128;
+    private static final Remembered<StructureRecipe, Optional<Emission>> EMITTED = new Remembered<>(REMEMBERED);
+    private static final Remembered<Brief, Optional<StructureRecipe>> DESIGNED = new Remembered<>(REMEMBERED);
+    private static final AtomicLong GENERATED = new AtomicLong();
 
     private Structures() {
     }
@@ -23,8 +34,14 @@ public final class Structures {
         return GENERATORS.stream().filter(generator -> generator.type().equals(type)).findFirst();
     }
 
-    /** What the recipe's generator makes of it. */
+    /** How many structures the generators have drawn so far: what remembering them saves is seen here. */
+    public static long generated() {
+        return GENERATED.get();
+    }
+
+    /** What the recipe's generator makes of it, drawn now. */
     public static Outcome generate(StructureRecipe recipe) {
+        GENERATED.incrementAndGet();
         return generator(recipe.type())
                 .map(generator -> generator.generate(recipe))
                 .orElseGet(() -> new Outcome.Inviable(Phase.PROGRAM, "no generator for " + recipe.type()));
@@ -32,9 +49,9 @@ public final class Structures {
 
     /** The blueprint of a recipe; empty if the recipe gives no structure. */
     public static Optional<Emission> emit(StructureRecipe recipe) {
-        return generate(recipe) instanceof Outcome.Built built
-                ? Palettes.find(recipe.palette()).map(palette -> Emission.of(built.plan(), palette))
-                : Optional.empty();
+        return EMITTED.get(recipe, asked -> generate(asked) instanceof Outcome.Built built
+                ? Palettes.find(asked.palette()).map(palette -> Emission.of(built.plan(), palette))
+                : Optional.empty());
     }
 
     /** The blueprint a generated id stands for; empty for any other id. */
@@ -48,6 +65,10 @@ public final class Structures {
      * from the brief's seed, so the same brief always gets the same recipe.
      */
     public static Optional<StructureRecipe> design(Brief brief) {
+        return DESIGNED.get(brief, Structures::designNow);
+    }
+
+    private static Optional<StructureRecipe> designNow(Brief brief) {
         var generator = generator(brief.type());
         if (generator.isEmpty()) {
             return Optional.empty();

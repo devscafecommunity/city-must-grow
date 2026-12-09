@@ -370,6 +370,11 @@ casas do mod são geradas, com os templates vanilla como recurso.
   tentativas tiradas da seed do pedido. O máximo por material é restrição dura; o comando usa
   metade de `Storage.BASE`, o invariante que nenhum edifício pode ultrapassar. Uma casa tem 1 a 6
   camas e 1 ou 2 andares; um segundo andar precisa de 7 de lado ao longo da escada.
+- **O que já foi desenhado fica lembrado.** `Structures.design` e `Structures.emit` guardam as
+  últimas 128 respostas (`Remembered`, a menos pedida há mais tempo sai): uma receita dá sempre o
+  mesmo projeto, e uma vila pede os mesmos poucos de cada vez que pesa o que construir.
+  `Structures.generate` desenha sempre, e `Structures.generated()` conta os desenhos feitos (o
+  aviso de decisão lenta diz quantos foram).
 - **Paleta pela paisagem e pelo nível.** `Palettes.forVillage(paisagem, nível)`: a base é a da
   paisagem (carvalho; abeto na taiga e na neve; acácia na savana; arenito, com telhado plano, no
   deserto; as paisagens sem edifícios próprios usam a da sua parente e o `Style` troca depois os
