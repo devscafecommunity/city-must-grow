@@ -254,7 +254,9 @@ public final class DimensionRuntime {
         var network = NetworkRuntime.create(level, villages, content, storehouses::keep,
                 (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),
                 personas);
-        var defense = new LevelDefense(level, villages, content::content, personas, network);
+        var defense = new LevelDefense(level, villages, content::content, personas, network)
+                .mannedOn(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.wallWalk(village))
+                        .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE));
         growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
         var dimensionName = level.dimension().identifier().toString();
         var colony = level.dimension() == Level.OVERWORLD

@@ -27,26 +27,28 @@ import net.minecraft.world.entity.npc.villager.Villager;
  * What one village's defense sees this step: its villagers, its guards (hired actors and iron golems), the hostiles
  * around it, whether a raid is on or its bell is ringing, and its watchtowers (its
  * {@link #watchtowers()} lots, which see far and need no relay), the posts on its archer
- * towers ({@link #posts()}, RP.1), its houses ({@link #shelters()}) and the villagers inside one
+ * towers and on the walk of its wall ({@link #posts()}, RP.1; {@link #wall()} has the way up to
+ * those of the wall), its houses ({@link #shelters()}) and the villagers inside one
  * of them right now ({@link #indoors()}).
  */
 record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                     List<Mob> hostiles, boolean raid, boolean bellRinging, List<Position> watchtowers,
                     List<Position> shelters, boolean night, Position rally, List<Position> perimeter,
                     List<Position> inner, Optional<PathfinderMob> spotter, List<Position> posts,
-                    Map<UUID, Position> indoors) {
+                    Map<UUID, Position> indoors, WallWalk wall) {
 
     /** A village with no watchtower lots nor shelters, by day. */
     VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
                 List<Mob> hostiles, boolean raid, boolean bellRinging) {
         this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of(), List.of(), false,
-                SettlementScanner.position(center), List.of(), List.of(), Optional.empty(), List.of(), Map.of());
+                SettlementScanner.position(center), List.of(), List.of(), Optional.empty(), List.of(), Map.of(),
+                WallWalk.NONE);
     }
 
     /** The same watch with other guards (lent to or borrowed from neighbours). */
     VillageWatch withGuards(List<PathfinderMob> otherGuards) {
         return new VillageWatch(village, center, civilians, otherGuards, hostiles, raid, bellRinging, watchtowers,
-                shelters, night, rally, perimeter, inner, spotter, posts, indoors);
+                shelters, night, rally, perimeter, inner, spotter, posts, indoors, wall);
     }
 
     static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");

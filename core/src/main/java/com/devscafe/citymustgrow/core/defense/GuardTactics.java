@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -17,7 +16,14 @@ import java.util.stream.Stream;
  * villager in danger, hold the rally point, patrol) gets a score from simple considerations:
  * distance, how close the threat is to the village and to villagers, whether the alarm is on.
  *
- * <p>Orders are given in three passes:
+ * <p>Before anything else the archers man the posts ({@link #manPosts}): the top of an archer
+ * tower, the walk of the wall. Calm, each holds a post while there is one free, spread out. With
+ * threats known, a post is manned only where it is of use: a threat within {@link #POST_COVER}
+ * blocks of it, and the archer no farther from the post than from that threat (walls are for
+ * what is beyond them; a hostile already among the houses is fought on the ground). Under alarm
+ * with nothing seen yet, they go up and wait.
+ *
+ * <p>The other guards get their orders in three passes:
  * <ol>
  *   <li><b>Reserve</b>: whenever there is danger, someone stays with the villagers (one guard, or a
  *       third of them under alarm). The reserve is the guard nearest the rally point (one out on its
@@ -74,6 +80,16 @@ public final class GuardTactics {
     /** Guards within this many blocks of each other count as equally near the rally point for the reserve. */
     private static final int RESERVE_STEP = 8;
     private static final long DAY_TICKS = 24_000;
+    /** A post is manned against a threat this close to it: it will soon be within bowshot. */
+    static final int POST_COVER = 24;
+    /** An archer already on its post keeps it while a threat is this close: no going up and down as the threat wavers. */
+    static final int POST_KEEP = 32;
+    /** An archer this close to its post is on it. */
+    private static final int ON_POST = 2;
+    /** With nothing to shoot at, archers stand at least this far from each other if there are posts enough. */
+    static final int POST_SPREAD = 16;
+    /** What a post beside a manned one costs, in blocks of walking. */
+    private static final double CROWDED_POST = 1_000;
 
     /** A candidate action: guards competing for the same {@code job} crowd each other. */
     private record Option(Object job, boolean exclusive, double score, GuardOrder order) {
@@ -121,8 +137,8 @@ public final class GuardTactics {
         var points = holdPoints.isEmpty() ? List.of(situation.rally()) : List.copyOf(holdPoints);
         var picture = new Picture(situation, threats.stream().sorted(Comparator.comparing(Threat::id)).toList(), alarm,
                 points, refuges);
-        var orders = new TreeMap<UUID, GuardOrder>();
-        var free = new ArrayList<>(guards);
+        var orders = new TreeMap<UUID, GuardOrder>(manPosts(situation, guards, picture.threats));
+        var free = new ArrayList<>(guards.stream().filter(guard -> !orders.containsKey(guard.id())).toList());
         var reserve = reserve(picture, free, orders);
         assignGreedily(picture, free, orders, reserve);
         formSquad(picture, guards, orders, squad);
@@ -150,8 +166,64 @@ public final class GuardTactics {
     }
 
     /**
-     * Calm: every archer holds a post on an archer tower while there is one free (RP.1); of the
-     * rest, the perimeter guards walk it one each way, the third the inner round; the others live
+     * The archers that hold a post, and which. The pair of archer and free post that costs least
+     * is taken, again and again: the walk from the archer to the post, and with threats known how
+     * far the post is from the nearest of them (see the class comment for which posts count then);
+     * with none, a post beside one already manned comes last, so the archers spread out.
+     */
+    private static Map<UUID, GuardOrder> manPosts(Situation situation, List<Actor> guards, List<Threat> threats) {
+        var posted = new TreeMap<UUID, GuardOrder>();
+        var archers = new ArrayList<>(guards.stream().filter(guard -> situation.archers().contains(guard.id())).toList());
+        var freePosts = new ArrayList<>(situation.posts().stream().sorted().distinct().toList());
+        var manned = new ArrayList<Position>();
+        while (!archers.isEmpty() && !freePosts.isEmpty()) {
+            Actor bestArcher = null;
+            Position bestPost = null;
+            double bestCost = Double.MAX_VALUE;
+            for (var archer : archers) {
+                for (var post : freePosts) {
+                    double cost = postCost(archer, post, threats, manned);
+                    if (cost < bestCost) {
+                        bestArcher = archer;
+                        bestPost = post;
+                        bestCost = cost;
+                    }
+                }
+            }
+            if (bestArcher == null) {
+                break;
+            }
+            archers.remove(bestArcher);
+            freePosts.remove(bestPost);
+            manned.add(bestPost);
+            posted.put(bestArcher.id(), new GuardOrder.Post(bestArcher.id(), bestPost));
+        }
+        return posted;
+    }
+
+    /** What it costs the archer to man the post, in blocks; {@link Double#MAX_VALUE} if the post is of no use now. */
+    private static double postCost(Actor archer, Position post, List<Threat> threats, List<Position> manned) {
+        double walk = Math.sqrt(archer.position().distanceSquared(post));
+        if (threats.isEmpty()) {
+            boolean crowded = manned.stream().anyMatch(other -> other.distanceSquared(post) < (long) POST_SPREAD * POST_SPREAD);
+            return walk + (crowded ? CROWDED_POST : 0);
+        }
+        var nearest = threats.stream()
+                .min(Comparator.comparingLong((Threat threat) -> threat.position().distanceSquared(post))
+                        .thenComparing(Threat::id))
+                .orElseThrow();
+        double fromPost = Math.sqrt(nearest.position().distanceSquared(post));
+        boolean onIt = archer.isWithin(post, ON_POST);
+        if (fromPost > (onIt ? POST_KEEP : POST_COVER)
+                || (!onIt && walk > Math.sqrt(archer.position().distanceSquared(nearest.position())))) {
+            return Double.MAX_VALUE;
+        }
+        return walk + fromPost;
+    }
+
+    /**
+     * Calm: every archer holds a post (the top of an archer tower, the walk of the wall) while
+     * there is one free (RP.1, {@link #manPosts}); of the rest, the perimeter guards walk it one each way, the third the inner round; the others live
      * their vanilla life by day and, at night, take turns between the perimeter and resting.
      */
     private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards, Rounds rounds) {
@@ -161,29 +233,11 @@ public final class GuardTactics {
                 .min(Comparator.comparingLong(shelter -> shelter.distanceSquared(situation.rally())))
                 .orElse(situation.rally());
         long night = situation.now() / DAY_TICKS;
-        var orders = new ArrayList<GuardOrder>();
-        // RP.1: the closest archer and free post (the top of an archer tower) pair up first, then the
-        // next closest, so an archer standing by a tower keeps it.
-        var posted = new TreeSet<UUID>();
-        var archers = new ArrayList<>(guards.stream().filter(guard -> situation.archers().contains(guard.id())).toList());
-        var freePosts = new ArrayList<>(situation.posts().stream().sorted().toList());
-        while (!archers.isEmpty() && !freePosts.isEmpty()) {
-            Actor bestArcher = archers.getFirst();
-            Position bestPost = freePosts.getFirst();
-            for (var archer : archers) {
-                for (var post : freePosts) {
-                    if (post.distanceSquared(archer.position()) < bestPost.distanceSquared(bestArcher.position())) {
-                        bestArcher = archer;
-                        bestPost = post;
-                    }
-                }
-            }
-            archers.remove(bestArcher);
-            freePosts.remove(bestPost);
-            posted.add(bestArcher.id());
-            orders.add(new GuardOrder.Post(bestArcher.id(), bestPost));
-        }
-        var others = guards.stream().filter(guard -> !posted.contains(guard.id())).toList();
+        // RP.1: the closest archer and free post pair up first, then the next closest, so an
+        // archer standing by a tower keeps it.
+        var posted = manPosts(situation, guards, List.of());
+        var orders = new ArrayList<GuardOrder>(posted.values());
+        var others = guards.stream().filter(guard -> !posted.containsKey(guard.id())).toList();
         for (int i = 0; i < others.size(); i++) {
             var guard = others.get(i);
             orders.add(switch (i) {

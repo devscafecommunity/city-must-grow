@@ -24,7 +24,7 @@ public sealed interface GuardOrder {
     record HoldRally(UUID guard, Position rally) implements GuardOrder {
     }
 
-    /** Hold a post on an archer tower: stand on it and shoot from up there (RP.1). */
+    /** Hold a post on an archer tower or on the walk of the wall: stand on it and shoot from up there (RP.1). */
     record Post(UUID guard, Position at) implements GuardOrder {
     }
 

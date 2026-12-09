@@ -186,6 +186,11 @@ public final class PhysicalWork {
         return cartography.wallReport(village);
     }
 
+    /** The walk on the village's wall, for its defense ({@link LevelCartography#walkOf}). */
+    public com.devscafe.citymustgrow.common.defense.WallWalk wallWalk(Village village) {
+        return cartography.walkOf(village);
+    }
+
     /** A walk to the next bridge deck or wall column, laying it there. */
     private Optional<WorkerTask> errandFor(Village village, WorkerBody body, BlockPos near) {
         return cartography.next(village, near).map(spot -> new ErrandTask(body, spot, () -> {

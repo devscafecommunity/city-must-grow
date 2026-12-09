@@ -189,6 +189,15 @@ public final class LevelDefense {
     }
 
     /**
+     * Where the archers stand besides the archer towers: the walk on the village's wall, as its
+     * cartographer built it.
+     */
+    public LevelDefense mannedOn(java.util.function.Function<Village, WallWalk> walls) {
+        scan.wallsFrom(walls);
+        return this;
+    }
+
+    /**
      * Lamps and guards beyond the garrison are answers of the village's needs
      * ({@link VillageWork#LAMPS}, {@link VillageWork#GUARDS}): the spotter marks dark spots and the
      * village hires only while {@code ordered} says a need asks for it.
@@ -352,7 +361,7 @@ public final class LevelDefense {
                 .toList();
         var guards = watch.guardsById();
         var civilians = watch.civiliansById();
-        guardOrders.forEach(order -> GuardCommands.carryOut(order, guards.get(order.guard()), level));
+        guardOrders.forEach(order -> GuardCommands.carryOut(order, guards.get(order.guard()), level, watch.wall()));
         orders.civilians().forEach(order -> {
             boolean stayingIn = order instanceof CivilianOrder.Shelter shelter
                     && shelter.rally().equals(watch.indoors().get(order.civilian()));

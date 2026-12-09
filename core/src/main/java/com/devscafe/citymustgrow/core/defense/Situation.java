@@ -27,6 +27,9 @@ import java.util.UUID;
  * @param perimeter   the round around the outer buildings, on dry ground ({@link Routes#perimeter});
  *                    empty: a plain ring around the rally point
  * @param inner       the round around the village's heart, along its ways out; empty: a plain ring
+ * @param posts       where archers stand: the top of each archer tower, and the posts on the walk
+ *                    of a wall of whole blocks ({@link WallPosts})
+ * @param archers     the guards (among {@code guards}) that shoot
  * @param indoors     the villagers inside a house right now (under its roof, no hostile in there with
  *                    them) and the shelter, one of {@code shelters}, they are in
  */
@@ -47,6 +50,12 @@ public record Situation(Position rally, List<Actor> civilians, List<Actor> guard
         shelters = List.copyOf(shelters);
         perimeter = List.copyOf(perimeter);
         inner = List.copyOf(inner);
+    }
+
+    /** The same situation with other posts (those nobody found a way to left out). */
+    public Situation withPosts(List<Position> others) {
+        return new Situation(rally, civilians, guards, hostiles, meleeUnsafe, watchtowers, shelters, raid, night, now,
+                perimeter, inner, others, archers, indoors);
     }
 
     /** Nobody indoors. */

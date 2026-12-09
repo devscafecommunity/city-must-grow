@@ -80,6 +80,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     private boolean ephemeral;
     /** Game time until which the actor follows orders instead of strolling (transient). */
     private long ordersUntil = Long.MIN_VALUE;
+    private long groundUntil = Long.MIN_VALUE;
 
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
@@ -163,6 +164,18 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     @Override
     public boolean shouldBeSaved() {
         return !ephemeral && super.shouldBeSaved();
+    }
+
+    /**
+     * The defense posted this actor (an archer on a tower or on the wall): until {@code until} it
+     * shoots what comes within range from where it stands or walks, and chases nothing.
+     */
+    public void holdGroundUntil(long until) {
+        groundUntil = Math.max(groundUntil, until);
+    }
+
+    public boolean holdingGround() {
+        return level().getGameTime() <= groundUntil;
     }
 
     public boolean underOrders() {

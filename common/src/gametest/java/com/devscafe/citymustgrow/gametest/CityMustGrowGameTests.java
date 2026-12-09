@@ -86,6 +86,8 @@ public final class CityMustGrowGameTests {
             new Entry("the_player_moves_the_wall_out_with_a_mark", CartographyGameTests::thePlayerMovesTheWallOutWithAMark),
             new Entry("the_wall_leaves_the_sea_open_and_has_stairs_up_to_its_walk",
                     CartographyGameTests::theWallLeavesTheSeaOpenAndHasStairsUpToItsWalk),
+            new Entry("an_archer_goes_up_the_stairs_to_a_post_on_the_wall",
+                    CartographyGameTests::anArcherGoesUpTheStairsToAPostOnTheWall),
             new Entry("the_cartographer_bridges_water_a_footpath_cannot_walk_round",
                     CartographyGameTests::theCartographerBridgesWaterAFootpathCannotWalkRound),
             new Entry("a_village_deciding_again_draws_nothing_new", GrowthGameTests::aVillageDecidingAgainDrawsNothingNew),
