@@ -10,9 +10,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * A small panel in the top-left corner while the player stands in a village: its name, people,
- * guards, alarm and what it is building, and the key that opens its book. Nothing to click: the
- * player watches the village, the village decides.
+ * A small panel in the top-left corner while the player stands in a village: its name and level,
+ * the alarm when there is one, and how to read the rest (its lectern, or the book key). Little on
+ * purpose: everything else is in the village's book. Nothing to click: the player watches the
+ * village, the village decides.
  */
 public final class VillageHud {
 
@@ -43,19 +44,12 @@ public final class VillageHud {
         }
         var lines = new ArrayList<Line>();
         lines.add(new Line(Component.literal(current.name()), NAME));
-        lines.add(new Line(Component.translatable("citymustgrow.hud.level",
-                Component.translatableWithFallback("citymustgrow.level." + current.level(), "level " + current.level()),
+        lines.add(new Line(Component.translatable("citymustgrow.hud.level", VillageNames.level(current.level()),
                 current.level()), TEXT));
-        lines.add(new Line(Component.translatable("citymustgrow.hud.people", current.population(), current.homes(),
-                current.guards()), TEXT));
         if (current.alarm() || current.threats() > 0) {
             lines.add(new Line(current.alarm()
                     ? Component.translatable("citymustgrow.hud.alarm", current.threats())
                     : Component.translatable("citymustgrow.hud.threats", current.threats()), ALARM));
-        }
-        if (current.constructing()) {
-            lines.add(new Line(Component.translatable("citymustgrow.hud.building",
-                    VillageNames.building(current.building()), current.progress()), TEXT));
         }
         lines.add(new Line(Component.translatable("citymustgrow.hud.book", VillageKeys.OPEN_BOOK.getTranslatedKeyMessage()),
                 HINT));

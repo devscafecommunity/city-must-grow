@@ -32,17 +32,34 @@ public final class VillageInfo {
 
     public static VillageStatus status(DimensionRuntime dimension, Village village) {
         var report = dimension.defense().report(village.id());
-        var building = village.construction().map(construction -> construction.lot().building().toString()).orElse("");
-        return new VillageStatus(true, village.name(), village.level(), village.population(), village.homes(),
-                report.map(found -> found.guards().size()).orElse(dimension.defense().hiredGuards(village.id()).size()),
+        return new VillageStatus(true, village.name(), village.level(),
                 report.map(LevelDefense.Report::alarm).orElse(false),
-                report.map(found -> found.threats().size()).orElse(0), building,
-                dimension.constructionProgress(village).orElse(0));
+                report.map(found -> found.threats().size()).orElse(0));
     }
 
     public static VillageBook book(DimensionRuntime dimension, Village village, long gameTime) {
         var status = status(dimension, village);
         var report = dimension.defense().report(village.id());
+        var growth = dimension.growth();
+        int guards = report.map(found -> found.guards().size()).orElse(dimension.defense().hiredGuards(village.id()).size());
+        var building = village.construction().map(construction -> construction.lot().building().toString()).orElse("");
+        var goals = growth.goals(village).stream()
+                .map(goal -> new VillageBook.Goal(clip(goal.requirement().text()), goal.metric(), (long) Math.floor(goal.have()),
+                        (long) Math.ceil(goal.want()), goal.met()))
+                .toList();
+        var pressures = growth.ranking(village).stream()
+                .filter(ranked -> ranked.pressure() > 0)
+                .map(ranked -> new VillageBook.Pressure(ranked.need().id().toString(),
+                        (int) Math.max(1, Math.round(ranked.pressure())),
+                        ranked.answers().stream().findFirst().map(type -> type.id().toString()).orElse(""),
+                        ranked.committed()))
+                .toList();
+        var tree = growth.tree().stream()
+                .map(type -> new VillageBook.Branch(type.id().toString(), type.level(), village.standing(type.id())))
+                .toList();
+        var chronicle = village.life().chronicle().entries().reversed().stream()
+                .map(entry -> new VillageBook.Event(entry.day() + 1, entry.key(), entry.amount()))
+                .toList();
         var jobs = village.workforce().assignments().entrySet().stream()
                 .map(job -> new VillageBook.Count(job.getKey().toString(), job.getValue()))
                 .toList();
@@ -58,7 +75,7 @@ public final class VillageInfo {
                 .map(want -> new VillageBook.Count(want.getKey().toString(), want.getValue()))
                 .sorted(Comparator.comparing(VillageBook.Count::id))
                 .toList();
-        var defense = new VillageBook.Defense(status.guards(), report.map(found -> found.borrowed().size()).orElse(0),
+        var defense = new VillageBook.Defense(guards, report.map(found -> found.borrowed().size()).orElse(0),
                 status.alarm(), status.threats(), report.map(found -> found.shelters()).orElse(0),
                 TownHall.built(village).isPresent());
         var network = dimension.network();
@@ -72,8 +89,17 @@ public final class VillageInfo {
                 .sorted(Comparator.comparingInt(VillageBook.Neighbour::distance))
                 .toList();
         int caravans = (int) network.network().caravans().stream().filter(caravan -> caravan.involves(village.id())).count();
-        return new VillageBook(village.name(), GameTime.day(gameTime) + 1, village.population(), village.homes(),
-                village.stockpile().amount(Market.CURRENCY), jobs, stock, needs, wanted, status.building(),
-                status.progress(), defense, neighbours, caravans);
+        return new VillageBook(village.name(), GameTime.day(gameTime) + 1, village.level(), growth.topLevel(),
+                growth.prosperity(village), village.population(), village.homes(),
+                village.stockpile().amount(Market.CURRENCY), goals, pressures, tree, jobs, stock, needs, wanted, building,
+                dimension.constructionProgress(village).orElse(0), defense, neighbours, caravans, chronicle);
     }
+
+    /** A condition as its data pack wrote it, short enough for the wire. */
+    private static String clip(String text) {
+        return text.length() <= MOST_TEXT ? text : text.substring(0, MOST_TEXT - 1) + "…";
+    }
+
+    /** The longest condition text sent whole. */
+    static final int MOST_TEXT = 120;
 }

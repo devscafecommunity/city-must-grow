@@ -87,6 +87,12 @@ public final class CityMustGrowGameTests {
             new Entry("a_populous_village_builds_a_well_once_storehouse_is_secure",
                     GrowthGameTests::aPopulousVillageBuildsAWellOnceStorehouseIsSecure),
             new Entry("a_settled_village_builds_nothing", GrowthGameTests::aSettledVillageBuildsNothing),
+            new Entry("a_hamlet_has_a_lectern_and_a_cartography_table_in_its_square",
+                    LecternGameTests::aHamletHasALecternAndACartographyTableInItsSquare),
+            new Entry("the_village_chest_moves_into_the_first_storehouse",
+                    LecternGameTests::theVillageChestMovesIntoTheFirstStorehouse),
+            new Entry("using_an_empty_lectern_opens_the_village_book",
+                    LecternGameTests::usingAnEmptyLecternOpensTheVillageBook),
             new Entry("a_village_with_stock_and_nothing_pressing_builds_for_prosperity",
                     GrowthGameTests::aVillageWithStockAndNothingPressingBuildsForProsperity),
             new Entry("fast_growth_supplies_an_empty_village_and_starts_a_building",
@@ -191,7 +197,10 @@ public final class CityMustGrowGameTests {
     }
 
     public static void registerAll(BiConsumer<ResourceKey<Consumer<GameTestHelper>>, Consumer<GameTestHelper>> registrar) {
-        TESTS.forEach(test -> registrar.accept(key(test.name()), test.body()));
+        TESTS.forEach(test -> registrar.accept(key(test.name()), helper -> {
+            GameTestSupport.quietSquares(helper);
+            test.body().accept(helper);
+        }));
     }
 
     private static ResourceKey<Consumer<GameTestHelper>> key(String name) {

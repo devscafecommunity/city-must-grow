@@ -157,6 +157,12 @@ maiores stocks e ficava sempre cheio (64 arcos ocupavam 64 slots).
   nada (o stock fica) e a vila volta a construí-lo. Não larga item. Um baú vanilla que a vila tinha
   de um mundo anterior passa a baú da vila no mesmo sítio (`LevelStorehouse.renew`): o que mostrava
   era cópia do stock e desaparece, o que os jogadores lá deixaram de seu cai no chão.
+- **Onde fica** (`ChestHome`, Fase 7, passo 3): nasce junto ao sino e segue-o para a câmara
+  (`TownHall.moveChestBeside`); com um armazém de pé, a casa do baú é o **primeiro armazém**. Muda-se
+  quando o armazém fica pronto e, para os mundos que já o tinham, na verificação periódica
+  (`DimensionRuntime.keepStorehouses`), para o canto mais arrumado do lote (`TownHall.tidiness`).
+  Um baú perdido é refeito junto ao sino, como sempre, e volta para o armazém na verificação
+  seguinte; a câmara já não o tira de lá. Os jogadores perto recebem a notícia da mudança.
 - **Menu** (`VillageChestMenu`, protocol): 54 slots por página, um bem por slot. O slot mostra até
   uma pilha; quanto a vila tem de facto vai nos dados do menu (dois shorts por slot, até 2^30), como
   a página, o número de páginas, o número de bens e a capacidade.
@@ -206,7 +212,7 @@ não é um círculo à volta do sino:
   planeador usa um terreno redondo com o raio das definições (`LotPlanner.heart`).
 - No jogo, `VillageLands` (common) guarda o terreno de cada vila e redesenha-o quando os lotes
   mudam ou de minuto a minuto. É ele que diz onde a vila constrói (`LevelGrowth.onItsLand`), que
-  camas contam como casas (`SettlementScanner.homesOn`), em que vila está o jogador (HUD, livro) e
+  camas contam como casas (`SettlementScanner.homesOn`), em que vila está o jogador (HUD, livro, atril) e
   que borda o cliente desenha (`BuildZones.edge`, protocolo v10).
 
 O planeador:
@@ -380,6 +386,20 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   ainda não pode construir. `LevelGrowth.advance` corre em cada verificação (1200 ticks) e antes de
   cada decisão, guarda a vila e avisa os jogadores (`VillageNews.levelUp`). `Lamps`, `Walls` e
   `JobQuota` leem o nível.
+- **O atril da vila** (Fase 7, passo 3) é o sítio onde o jogador lê tudo. Usar um atril vazio no
+  terreno de uma vila abre o livro dela (`VillageLectern`, no gancho `onBlockUse` dos dois
+  loaders): com livro pousado, com um livro na mão ou a agachar, o vanilla (e o mercado do
+  bibliotecário) seguem como antes. A tecla do livro abre o mesmo ecrã dentro do terreno.
+  O `VillageBook` (protocolo v12) leva o nível e o mais alto que há, a prosperidade, o que o nível
+  seguinte pede (`VillageProgress.goals`: cumprido ou não, e "tem / pede" quando o requisito é
+  `métrica >= n`), as necessidades que apertam com a resposta escolhida (`LevelGrowth.ranking`), a
+  árvore (`LevelGrowth.tree` e quantos de cada estão de pé) e a crónica, além do que já levava.
+  O `VillageBookScreen` mostra-o em nove separadores; o servidor calcula tudo e o cliente só
+  traduz ids. O `VillageStatus` (o HUD) ficou só com nome, nível e alarme.
+- **A praça** (`VillageSquare`): enquanto não há câmara, a vila põe um atril e uma mesa de
+  cartografia lado a lado a 3 blocos do sino, e repõe o que faltar (como o baú: só com um jogador
+  perto e com `mob_griefing`; olha pela praça quando é vista pela primeira vez e depois uma vez por
+  dia). Dão-lhe bibliotecário e cartógrafo desde o nível 1, à custa de dois desempregados.
 - **Adaptador** `LevelGrowth` (job de `DimensionRuntime`, a cada 1200 ticks): para vilas com o
   centro ativo, reconta as camas pelos POIs de casa (`SettlementScanner.homesAround`: as vilas de
   comando não têm sino e as casas novas registam POIs um tick depois) e, se o conselho reunir,

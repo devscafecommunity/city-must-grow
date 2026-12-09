@@ -382,3 +382,46 @@ Agora são as casas que puxam as pessoas (`PopulationGrowth`):
 Com isto o ritmo é o das obras: a vila do playtest (5 habitantes, 7 camas livres) ganha em média
 um habitante por dia, e uma de 16 com as 4 camas livres que o abrigo mantém ganha dois. Os números
 são constantes no código, não estão em data pack.
+
+### Passo 3: atril e baú (feito)
+
+O que existe:
+
+- **O atril abre o livro da vila.** Usar um atril vazio no terreno de uma vila abre o livro dela,
+  com qualquer coisa na mão exceto um livro (que é para pousar no atril, como no vanilla). Um atril
+  com livro pousado continua a ser do vanilla, e agachar continua a abrir o mercado do
+  bibliotecário. A tecla do livro abre o mesmo ecrã dentro do terreno.
+- **O livro tem nove separadores em duas filas.** Em cima, o progresso: *Geral* (nível,
+  prosperidade e a lista do que o nível seguinte pede, com "tem / pede" e o que já está cumprido),
+  *Necessidades* (as que apertam, por ordem, com a pressão e a resposta; as que o nível ainda não
+  consegue responder aparecem a cinzento), *Árvore* (edifícios por nível, quantos de pé, níveis por
+  alcançar a cinzento) e *Obras*. Em baixo, o dia a dia: *Armazém*, *Crónica* (nova: o registo da
+  vila nunca tinha aparecido em lado nenhum), *Trabalho*, *Defesa* e *Vizinhos*.
+- **Atril e mesa de cartografia na praça** desde o nível 1, lado a lado a 3 blocos do sino,
+  repostos se desaparecerem (a vila olha pela praça uma vez por dia). A vila passa a ter
+  bibliotecário e cartógrafo antes da câmara: dois aldeões desempregados ganham essas profissões
+  mais cedo, e deixam de estar disponíveis como lenhadores, mineiros ou agricultores.
+- **HUD reduzido**: nome, nível, o alarme quando há, e a indicação de como ler o resto.
+- **O baú vive no primeiro armazém** desde que este fica pronto. A câmara já não o leva. Num mundo
+  que já tinha armazém, muda-se sozinho na verificação seguinte, com notícia no chat.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---------|--------------|--------|
+| O atril da vila é o do centro | Qualquer atril vazio no terreno da vila | O jogador não tem como distinguir "o" atril; e um bibliotecário com atril em casa serve igualmente |
+| O HUD fica só com nome e nível | Fica também o alarme | É a única coisa urgente: o jogador tem de a ver sem ir ao atril |
+| O baú volta ao sítio default se o armazém desaparecer | Um baú perdido é refeito junto ao sino e volta ao armazém; sem armazém, fica junto ao sino | Ainda não há demolições (passo 7): um armazém não desaparece do plano |
+| O atril mostra a fila de obras | Mostra a obra em curso e o que a vila construía a seguir, por ordem | A vila não tem fila: decide uma obra de cada vez |
+
+Por resolver:
+
+- Os requisitos escritos de outra forma que não `métrica >= n` aparecem com o texto do data pack
+  (`food_days >= 3 or homes > 20`), sem tradução.
+- O par da praça não é retirado quando a câmara fica pronta: ficam dois atris na vila.
+- O atril e a mesa da praça não custam materiais (o baú custa 2 troncos).
+- Nos GameTests a praça está desligada (`DimensionRuntime.furnishSquares(false)`, posto antes de
+  cada teste): os testes correm lado a lado e o atril de uma vila dava profissão ao lenhador da
+  vila do teste vizinho. A praça tem o seu próprio teste, que a mobila diretamente.
+- No cliente, usar um atril vazio fora de qualquer vila deixa a resposta para o servidor: pôr um
+  bloco encostado a um atril vazio funciona, mas sem a previsão imediata do cliente.

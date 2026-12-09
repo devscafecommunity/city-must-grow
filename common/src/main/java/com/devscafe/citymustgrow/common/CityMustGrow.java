@@ -115,9 +115,19 @@ public final class CityMustGrow {
         return asked != InteractionResult.PASS ? asked : markets.onEntityUse(player, hand, target);
     }
 
-    /** Loader hook for players using a block: sneak + use on a village's job site block opens its market there. */
+    /**
+     * Loader hook for players using a block: sneak + use on a village's job site block opens its
+     * market there; using an empty lectern on a village's land opens that village's book.
+     */
     public InteractionResult onBlockUse(Player player, InteractionHand hand, BlockPos pos) {
-        return markets.onBlockUse(player, hand, pos);
+        var market = markets.onBlockUse(player, hand, pos);
+        if (market != InteractionResult.PASS) {
+            return market;
+        }
+        return com.devscafe.citymustgrow.common.info.VillageLectern.use(player, hand, pos, (reader, lectern) -> runtime()
+                .flatMap(server -> server.dimension(reader.level().dimension()))
+                .map(dimension -> dimension.sendBook(reader, lectern))
+                .orElse(false));
     }
 
     /** Loader hook: a trade asked for on the market screen. */

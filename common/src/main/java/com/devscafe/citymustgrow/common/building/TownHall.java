@@ -87,12 +87,13 @@ public final class TownHall {
     /**
      * The village chest follows the bell into the hall (playtest: the bell moved, the chest stayed
      * behind): it goes to the free floor spot beside the bell, and the village remembers it there.
-     * Left where it is if the hall has no room.
+     * Left where it is if the hall has no room, or if the village has a storehouse: the chest lives
+     * there ({@link ChestHome}).
      */
     public static Optional<BlockPos> moveChestBeside(ServerLevel level, Village village, Lot hall, BlockPos bell) {
         var storehouse = village.storehouse();
-        if (storehouse.isEmpty()) {
-            return Optional.empty();
+        if (storehouse.isEmpty() || ChestHome.storehouse(village).isPresent()) {
+            return Optional.empty(); // no chest, or it lives in the storehouse and stays there
         }
         var old = storehouse.get().chest();
         var from = new BlockPos(old.x(), old.y(), old.z());

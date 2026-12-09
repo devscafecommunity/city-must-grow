@@ -16,43 +16,53 @@ class VillagePayloadsTest {
 
     @Test
     void a_village_status_survives_the_wire() {
-        var status = new VillageStatus(true, "Pedra Alta", 3, 8, 10, 2, true, 3, "citymustgrow:town_hall", 40);
+        var status = new VillageStatus(true, "Pedra Alta", 3, true, 3);
         var buffer = buffer();
 
         VillageStatus.CODEC.encode(buffer, status);
 
         assertThat(VillageStatus.CODEC.decode(buffer)).isEqualTo(status);
         assertThat(buffer.readableBytes()).isZero();
-        assertThat(status.constructing()).isTrue();
         assertThat(VillageStatus.OUTSIDE.inside()).isFalse();
     }
 
     @Test
     void a_village_book_survives_the_wire_with_every_section() {
-        var book = new VillageBook("Pedra Alta", 12, 8, 10, 37,
+        var book = new VillageBook("Pedra Alta", 12, 2, 6, 41, 8, 10, 37,
+                List.of(new VillageBook.Goal("population >= 8", "population", 8, 8, true),
+                        new VillageBook.Goal("built.citymustgrow:farm >= 2", "built.citymustgrow:farm", 1, 2, false),
+                        new VillageBook.Goal("food_days >= 3 or homes > 20", "", 0, 0, false)),
+                List.of(new VillageBook.Pressure("citymustgrow:shelter", 34, "citymustgrow:house", true),
+                        new VillageBook.Pressure("citymustgrow:security", 20, "", false)),
+                List.of(new VillageBook.Branch("citymustgrow:town_hall", 1, 1), new VillageBook.Branch("citymustgrow:market", 3, 0)),
                 List.of(new VillageBook.Count("minecraft:farmer", 3), new VillageBook.Count("citymustgrow:woodcutter", 2)),
                 List.of(new VillageBook.Count("minecraft:bread", 64), new VillageBook.Count("minecraft:oak_log", 20)),
                 List.of("citymustgrow:town_hall", "citymustgrow:house"),
                 List.of(new VillageBook.Count("#minecraft:logs", 40)),
                 "citymustgrow:house", 55, new VillageBook.Defense(2, 1, false, 0, 3, true),
-                List.of(new VillageBook.Neighbour("Vale Fundo", 180, 4, true)), 1);
+                List.of(new VillageBook.Neighbour("Vale Fundo", 180, 4, true)), 1,
+                List.of(new VillageBook.Event(11, "level_up", 2), new VillageBook.Event(4, "rationing_begins", 8)));
         var buffer = buffer();
 
         VillageBook.CODEC.encode(buffer, book);
 
         assertThat(VillageBook.CODEC.decode(buffer)).isEqualTo(book);
         assertThat(buffer.readableBytes()).isZero();
+        assertThat(book.canRise()).isTrue();
+        assertThat(book.goals()).extracting(VillageBook.Goal::counted).containsExactly(true, true, false);
+        assertThat(book.pressures()).extracting(VillageBook.Pressure::answered).containsExactly(true, false);
     }
 
     @Test
     void an_empty_book_survives_the_wire_too() {
-        var book = new VillageBook("Ermo", 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), "", 0,
-                new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0);
+        var book = new VillageBook("Ermo", 0, 6, 6, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), "", 0, new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0, List.of());
         var buffer = buffer();
 
         VillageBook.CODEC.encode(buffer, book);
 
         assertThat(VillageBook.CODEC.decode(buffer)).isEqualTo(book);
+        assertThat(book.canRise()).isFalse();
     }
 
     @Test

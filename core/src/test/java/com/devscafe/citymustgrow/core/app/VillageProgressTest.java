@@ -146,4 +146,36 @@ class VillageProgressTest {
 
         assertThat(asked).as("eight people are not sixteen: nobody counts guards or walks the wall").isEmpty();
     }
+
+    @Test
+    void the_goals_of_the_next_level_say_what_is_met_and_how_far_the_rest_is() {
+        lot(VillageLevel.TOWN_HALL);
+        VillageProgress.advance(village, LADDER, DIET, VillageProgress.NOTHING_SEEN);
+        lot(FARM);
+        village.growPopulation(5);
+        village.stockpile().deposit(BREAD, 100);
+
+        var goals = VillageProgress.goals(village, LADDER, DIET, VillageProgress.NOTHING_SEEN);
+
+        assertThat(goals).extracting(goal -> goal.requirement().text() + " " + goal.met() + " "
+                        + (int) goal.have() + "/" + (int) goal.want())
+                .containsExactly("population >= 8 false 5/8", "built.citymustgrow:storehouse >= 1 false 0/1",
+                        "built.citymustgrow:farm >= 2 false 1/2", "food_days >= 3 true 40/3");
+        assertThat(goals).allMatch(VillageProgress.Goal::counted);
+    }
+
+    @Test
+    void a_goal_written_another_way_is_only_its_text_and_the_top_of_the_ladder_asks_nothing() {
+        var odd = LevelLadder.of(List.of(LevelRule.of(2, "population >= 2 or food_days > 9", "homes < 3")),
+                VillageProgress::isKnown);
+        village.growPopulation(3);
+
+        assertThat(VillageProgress.goals(village, odd, DIET, VillageProgress.NOTHING_SEEN))
+                .extracting(goal -> goal.requirement().text() + " " + goal.met() + " " + goal.counted())
+                .containsExactly("population >= 2 or food_days > 9 true false", "homes < 3 true false");
+
+        VillageProgress.advance(village, odd, DIET, VillageProgress.NOTHING_SEEN);
+
+        assertThat(VillageProgress.goals(village, odd, DIET, VillageProgress.NOTHING_SEEN)).isEmpty();
+    }
 }

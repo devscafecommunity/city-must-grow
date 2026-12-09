@@ -366,9 +366,7 @@ public final class LevelGrowth {
     public List<Reason> why(Village village) {
         var loaded = content.get();
         var groups = new LevelItemGroups();
-        return GrowthNeeds.rank(village, loaded.progression(), loaded.economy().diet(), cartographer,
-                        type -> units(village, type, loaded), Optional.ofNullable(committed.get(village.id())))
-                .stream()
+        return ranking(village).stream()
                 .map(ranked -> {
                     var template = ranked.answers().stream().findFirst()
                             .flatMap(type -> VillageGrowth.templateFor(village, type))
@@ -380,6 +378,36 @@ public final class LevelGrowth {
                     return new Reason(ranked, template, affordable);
                 })
                 .toList();
+    }
+
+    /** The village's needs in the order it weighs them now, pressing or not: what its lectern shows. */
+    public List<GrowthNeeds.Ranked> ranking(Village village) {
+        var loaded = content.get();
+        return GrowthNeeds.rank(village, loaded.progression(), loaded.economy().diet(), cartographer,
+                type -> units(village, type, loaded), Optional.ofNullable(committed.get(village.id())));
+    }
+
+    /** Everything the village's next level asks, met or not ({@link VillageProgress#goals}); empty at the top. */
+    public List<VillageProgress.Goal> goals(Village village) {
+        var loaded = content.get();
+        return VillageProgress.goals(village, loaded.levels(), loaded.economy().diet(), world.apply(village));
+    }
+
+    /** The highest level a village can reach with the levels loaded. */
+    public int topLevel() {
+        return content.get().levels().top();
+    }
+
+    /** Every building a village may ever raise, the lowest level first: the tree. */
+    public List<BuildingType> tree() {
+        return content.get().buildings().stream()
+                .sorted(java.util.Comparator.comparingInt(BuildingType::level).thenComparing(BuildingType::id))
+                .toList();
+    }
+
+    /** How well the village is doing, 0 to 100 ({@link com.devscafe.citymustgrow.core.rules.Prosperity}). */
+    public int prosperity(Village village) {
+        return com.devscafe.citymustgrow.core.rules.Prosperity.of(village, content.get().economy().diet()).total();
     }
 
     /** One line of {@link #why}: the need's ranking, the template of its first answer, whether the village can pay it. */

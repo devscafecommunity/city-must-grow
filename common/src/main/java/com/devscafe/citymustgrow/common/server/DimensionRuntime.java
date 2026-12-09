@@ -9,7 +9,9 @@ import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
+import com.devscafe.citymustgrow.common.building.ChestHome;
 import com.devscafe.citymustgrow.common.building.TownHall;
+import com.devscafe.citymustgrow.common.building.VillageSquare;
 import com.devscafe.citymustgrow.common.care.LevelCare;
 import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelRepairs;
@@ -54,6 +56,7 @@ import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
+import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -103,6 +106,9 @@ public final class DimensionRuntime {
     private final CartographerTraining training;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
+    /** When each village last looked over its square ({@link VillageSquare}); not saved: a look costs nothing. */
+    private final Map<com.devscafe.citymustgrow.core.village.VillageId, Long> squaresLookedAt = new HashMap<>();
+    private boolean furnishingSquares = true;
     /** Players showing build zones, and what they were last sent. */
     private final Map<UUID, BuildZones> zonesSent = new HashMap<>();
 
@@ -168,6 +174,11 @@ public final class DimensionRuntime {
                         TownHall.moveBellInto(level, village, hall);
                         TownHall.furnish(level, hall);
                     });
+            village.construction().map(Construction::lot)
+                    .filter(lot -> lot.building().equals(Storage.STOREHOUSE))
+                    .filter(lot -> ChestHome.storehouse(village).isEmpty())
+                    .flatMap(storehouse -> ChestHome.moveInto(level, village, storehouse))
+                    .ifPresent(moved -> VillageNews.storehouseMoved(level, village));
             // R2.8: the builder looks the building over; missing blocks go to the repairs.
             var report = village.construction().flatMap(construction -> blueprints.find(construction.blueprint())
                     .map(found -> BuildingInspection.inspect(level, found, construction.lot(), construction.rotation(),
@@ -437,7 +448,12 @@ public final class DimensionRuntime {
 
     /** The book of the village the player stands in, sent to them; false if they are in none. */
     public boolean sendBook(ServerPlayer player) {
-        return villageAt(player.blockPosition())
+        return sendBook(player, player.blockPosition());
+    }
+
+    /** The book of the village whose land {@code at} is on (its lectern), sent to the player; false if it is on none. */
+    public boolean sendBook(ServerPlayer player, BlockPos at) {
+        return villageAt(at)
                 .map(village -> {
                     ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()));
                     return true;
@@ -457,6 +473,34 @@ public final class DimensionRuntime {
         without.forEach(id -> villages.find(id)
                 .filter(village -> village.storehouse().isPresent())
                 .ifPresent(village -> VillageNews.storehouse(level, village)));
+        long now = level.getGameTime();
+        for (var village : villages.all()) {
+            // The chest lives in the storehouse once there is one; the square has the lectern until the hall does.
+            if (ChestHome.settle(level, village).isPresent()) {
+                villages.save(village);
+                VillageNews.storehouseMoved(level, village);
+            }
+            var center = village.site().center();
+            Long looked = squaresLookedAt.get(village.id());
+            if (furnishingSquares && (looked == null || now - looked >= SQUARE_PERIOD_TICKS)
+                    && level.isPositionEntityTicking(new BlockPos(center.x(), center.y(), center.z()))) {
+                squaresLookedAt.put(village.id(), now);
+                VillageSquare.furnish(level, village);
+            }
+        }
+        squaresLookedAt.keySet().removeIf(id -> villages.find(id).isEmpty());
+    }
+
+    /** A village looks over its square (the lectern and the cartography table) once a day, and when first seen. */
+    static final long SQUARE_PERIOD_TICKS = 24_000;
+
+    /**
+     * Whether villages furnish their squares here (they do, unless told otherwise). Off for whoever
+     * founds villages to watch something else, side by side: a lectern in one square gives a vanilla
+     * trade to an unemployed villager up to 48 blocks away, in the village next door too.
+     */
+    public void furnishSquares(boolean on) {
+        furnishingSquares = on;
     }
 
     /** Candidates a colony search judges per scheduler turn: each one reads the generator for dozens of columns. */
