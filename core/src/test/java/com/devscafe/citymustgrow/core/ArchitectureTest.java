@@ -38,6 +38,7 @@ class ArchitectureTest {
     private static final String DEFENSE = "com.devscafe.citymustgrow.core.defense..";
     private static final String TRADE = "com.devscafe.citymustgrow.core.trade..";
     private static final String NETWORK = "com.devscafe.citymustgrow.core.network..";
+    private static final String STRUCTURE = "com.devscafe.citymustgrow.core.structure..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -84,7 +85,7 @@ class ArchitectureTest {
             .orShould().callMethod(System.class, "nanoTime")
             .orShould().dependOnClassesThat().resideInAPackage("java.time..");
 
-    // Layers inside core: kernel <- village <- economy <- rules <- (sim, port, naming, work, planning, defense) <- building <- app.
+    // Layers inside core: kernel <- village <- economy <- rules <- (sim, port, naming, work, planning, defense) <- building <- structure <- app.
 
     @ArchTest
     static final ArchRule kernel_is_the_bottom_layer = noClasses()
@@ -121,6 +122,22 @@ class ArchitectureTest {
             .that().resideInAPackage(BUILDING)
             .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, PLANNING);
 
+    /**
+     * The structure generator is pure geometry: it draws from the kernel's random streams and hands
+     * a blueprint to the building layer, and knows nothing of the village that asked.
+     */
+    @ArchTest
+    static final ArchRule the_structure_generator_only_sees_the_kernel_the_domain_and_blueprints = noClasses()
+            .that().resideInAPackage(STRUCTURE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, ECONOMY, WORK, PLANNING,
+                    DEFENSE, TRADE, NETWORK);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_depends_on_the_structure_generator = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK)
+            .should().dependOnClassesThat().resideInAPackage(STRUCTURE);
+
     @ArchTest
     static final ArchRule defense_decides_from_the_domain_alone = noClasses()
             .that().resideInAPackage(DEFENSE)
@@ -140,7 +157,8 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule only_the_application_layer_orchestrates = noClasses()
-            .that().resideInAnyPackage(SIM, PORT, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING, DEFENSE, NETWORK)
+            .that().resideInAnyPackage(SIM, PORT, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING, DEFENSE, NETWORK,
+                    STRUCTURE)
             .should().dependOnClassesThat().resideInAPackage(APP);
 
     // Trade: pricing and reputation are pure math over the domain; only the application layer uses them.
