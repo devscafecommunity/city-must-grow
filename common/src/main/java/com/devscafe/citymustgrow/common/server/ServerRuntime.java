@@ -97,6 +97,7 @@ public final class ServerRuntime {
                     gated.apply(Switches.System.CONSTRUCTION, dimension.growth()::setAsideTownHalls)));
             scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.defense()::step)));
+            scheduler.add(gated.apply(Switches.System.DEFENSE, dimension.defense()::holdIndoors));
             scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.care()::step)));
             scheduler.add(gated.apply(Switches.System.NETWORK, dimension.network()::step));

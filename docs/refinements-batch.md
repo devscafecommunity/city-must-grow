@@ -82,9 +82,10 @@ ronda sem caminho e as ameaças fora de alcance.
 
 Quem fica em casa é mantido a 2 blocos do meio dela (`CivilianCommands.stayIn`): entregue a si
 próprio, um villager sai por uma porta a 3 blocos e, cá fora, já tem de correr para outra casa. Se
-se afastou, volta ao meio; se está lá e a cabeça dele acabou de escolher um passeio que o leva para
-longe do meio, o passeio é cancelado. Sem isto último o teste falhava uma vez em cada cinco: entre
-duas ordens (meio segundo) o villager chegava à porta e saía.
+se afastou, volta ao meio; se a cabeça dele escolheu um caminho que o leva para longe do meio (um
+passeio, o trabalho, o sino), o caminho é cancelado. Isto é feito a cada tick
+(`LevelDefense.holdIndoors`), não só a cada ordem: de meio em meio segundo não chegava, o villager
+alcançava a porta entre duas ordens e o teste falhava uma vez em cada cinco.
 
 Por fazer: o pânico vanilla ainda pode fazer um villager sair de casa ao ver um zombie (a ordem
 puxa-o de volta para o meio da casa de meio em meio segundo, mas não lhe tira o pânico); as casas

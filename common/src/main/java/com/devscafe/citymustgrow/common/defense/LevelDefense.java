@@ -150,6 +150,8 @@ public final class LevelDefense {
     private final Map<VillageId, Long> clericMissed = new HashMap<>();
     private final Map<VillageId, Integer> kitTaken = new HashMap<>();
     private Set<UUID> offDuty = Set.of();
+    /** The villagers told to stay in their house at the last step, and the middle of that house. */
+    private Map<UUID, Position> stayingIn = Map.of();
     /** Villages a raid is on right now. */
     private final Set<VillageId> raided = new HashSet<>();
     private final Map<VillageId, RaidLog> raids = new HashMap<>();
@@ -216,12 +218,27 @@ public final class LevelDefense {
     public void step() {
         long now = level.getGameTime();
         var busy = new HashSet<UUID>();
+        var staying = new HashMap<UUID, Position>();
         var watches = reinforce(scan.watch(villages.all()), now);
-        watches.forEach(watch -> defend(watch, now, busy));
+        watches.forEach(watch -> defend(watch, now, busy, staying));
         var active = watches.stream().map(watch -> watch.village().id()).toList();
         defenses.keySet().retainAll(active);
         reports.keySet().retainAll(active);
         offDuty = busy;
+        stayingIn = staying;
+    }
+
+    /**
+     * Scheduler job, every tick: the villagers told to stay in their house at the last step are
+     * held there ({@link CivilianCommands#stayIn}). Their own minds set them walking between two
+     * steps, and half a second is enough to be out of the door.
+     */
+    public void holdIndoors() {
+        stayingIn.forEach((id, spot) -> {
+            if (level.getEntity(id) instanceof Villager villager && villager.isAlive()) {
+                CivilianCommands.stayIn(villager, spot);
+            }
+        });
     }
 
     /**
@@ -320,7 +337,7 @@ public final class LevelDefense {
         return rosters.hired(village);
     }
 
-    private void defend(VillageWatch watch, long now, Set<UUID> busy) {
+    private void defend(VillageWatch watch, long now, Set<UUID> busy, Map<UUID, Position> staying) {
         var defense = defense(watch.village().id());
         if (watch.bellRinging()) {
             defense.soundAlarm(now);
@@ -336,9 +353,14 @@ public final class LevelDefense {
         var guards = watch.guardsById();
         var civilians = watch.civiliansById();
         guardOrders.forEach(order -> GuardCommands.carryOut(order, guards.get(order.guard()), level));
-        orders.civilians().forEach(order -> CivilianCommands.carryOut(order, civilians.get(order.civilian()),
-                order instanceof CivilianOrder.Shelter shelter
-                        && shelter.rally().equals(watch.indoors().get(order.civilian()))));
+        orders.civilians().forEach(order -> {
+            boolean stayingIn = order instanceof CivilianOrder.Shelter shelter
+                    && shelter.rally().equals(watch.indoors().get(order.civilian()));
+            CivilianCommands.carryOut(order, civilians.get(order.civilian()), stayingIn);
+            if (stayingIn) {
+                staying.put(order.civilian(), watch.indoors().get(order.civilian()));
+            }
+        });
         orders.civilians().forEach(order -> busy.add(order.civilian()));
         reports.put(watch.village().id(), new Report(now, defense.alarmed(now), defense.squadPhase(), defense.threats(),
                 guardOrders, orders.civilians(), borrowedBy(watch.village().id()), watch.shelters().size(),

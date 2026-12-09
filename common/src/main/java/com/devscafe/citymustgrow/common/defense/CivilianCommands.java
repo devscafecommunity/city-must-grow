@@ -46,19 +46,26 @@ final class CivilianCommands {
     }
 
     /**
-     * Back to the middle of the house if it strayed; there, a stroll its own mind has just set off
-     * on that leads away from the middle is called off, before it takes the villager out of the door.
+     * Keeps a villager in its house, near the middle of it. A walk its own mind set off on that
+     * leads away from the middle (a stroll, the way to its work or to the bell) is called off, or
+     * turned back to the middle if it has already strayed. Asked every tick
+     * ({@code LevelDefense.holdIndoors}): between two of the village's orders, half a second apart,
+     * a villager got to the doorway three blocks away and out of it.
      */
-    private static void stayIn(Villager villager, Position spot) {
-        if (!new VillagerBody(villager).isNear(spot, STAYING_IN)) {
-            shelter(villager, spot, STAYING_IN);
-            return;
-        }
+    static void stayIn(Villager villager, Position spot) {
         var brain = villager.getBrain();
-        brain.getMemory(MemoryModuleType.WALK_TARGET)
+        var body = new VillagerBody(villager);
+        boolean leaving = brain.getMemory(MemoryModuleType.WALK_TARGET)
                 .map(target -> SettlementScanner.position(target.getTarget().currentBlockPosition()))
                 .filter(target -> target.distanceSquared(spot) > STAYING_IN * STAYING_IN)
-                .ifPresent(away -> brain.eraseMemory(MemoryModuleType.WALK_TARGET));
+                .isPresent();
+        if (body.isNear(spot, STAYING_IN)) {
+            if (leaving) {
+                brain.eraseMemory(MemoryModuleType.WALK_TARGET);
+            }
+        } else if (leaving || !brain.hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
+            body.walkTo(spot);
+        }
     }
 
     private static void shelter(Villager villager, Position rally, double near) {
