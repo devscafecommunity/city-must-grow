@@ -1,0 +1,3 @@
+[submodule "minetest"]
+	path = minetest
+	url = git@github.com:LyeZinho/minetest.git
