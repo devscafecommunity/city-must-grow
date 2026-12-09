@@ -19,7 +19,7 @@ import java.util.UUID;
  * and the villagers react ({@link CivilianProtocol}). A raid, or the bell, sounds the alarm: for a
  * while every villager hides in the houses at the heart of the village ({@link Refuges}) and the
  * guards hold them. Calm guards walk their {@link Rounds}; a threat no guard finds a way to is
- * left alone a while ({@link Pursuit}).
+ * left alone a while ({@link Pursuit}), and so is a post an archer finds no way up to.
  *
  * <p>Pure and deterministic: the adapter feeds a {@link Situation} and carries out the orders.
  */
@@ -41,6 +41,14 @@ public final class VillageDefense {
     private final Map<UUID, Long> shelterUntil = new LinkedHashMap<>();
     /** Those that walk the rounds besides the guards (the spotter). */
     private final Set<UUID> roundWalkers = new TreeSet<>();
+    /** An archer that has not come a block nearer its post in this long has no way up to it (20 s). */
+    static final long POST_PATIENCE_TICKS = 400;
+    /** A post nobody found a way up to is left out this long (two minutes). */
+    static final long POST_GIVEN_UP_TICKS = 2_400;
+    /** An archer this close to its post is on it. */
+    private static final int ON_POST = 2;
+    private final Progress climbing = new Progress();
+    private final Map<Position, Long> postsGivenUp = new LinkedHashMap<>();
     private boolean alarmSounded;
     private long alarmUntil;
 
@@ -52,10 +60,13 @@ public final class VillageDefense {
         this.civilians = new CivilianProtocol(settings);
     }
 
-    public Orders step(Situation situation) {
-        if (situation.raid()) {
-            soundAlarm(situation.now());
+    public Orders step(Situation seen) {
+        if (seen.raid()) {
+            soundAlarm(seen.now());
         }
+        postsGivenUp.values().removeIf(until -> until <= seen.now() || until > seen.now() + POST_GIVEN_UP_TICKS);
+        var situation = postsGivenUp.isEmpty() ? seen
+                : seen.withPosts(seen.posts().stream().filter(post -> !postsGivenUp.containsKey(post)).toList());
         var hostiles = nearestHostiles(situation);
         var alert = network.propagate(situation.civilians(), situation.guards(), hostiles, situation.watchtowers());
         threats.update(hostiles, alert.reported(), situation.now());
@@ -76,7 +87,32 @@ public final class VillageDefense {
         var guardOrders = calledBack(situation, commitment.apply(situation.now(), tactics.plan(situation, chased, alarm,
                 squad, Refuges.holdPoints(situation, civilianOrders), rounds, refuges), situation, chased));
         pursuit.follow(guardOrders, situation, situation.now());
+        followToPosts(guardOrders, situation);
         return new Orders(guardOrders, civilianOrders);
+    }
+
+    /** Notes how every archer sent to a post is doing; a post one of them finds no way up to is left out a while. */
+    private void followToPosts(List<GuardOrder> orders, Situation situation) {
+        var guards = new LinkedHashMap<UUID, Actor>();
+        situation.guards().forEach(guard -> guards.put(guard.id(), guard));
+        climbing.keepOnly(guards.keySet());
+        for (var order : orders) {
+            var guard = guards.get(order.guard());
+            if (!(order instanceof GuardOrder.Post post) || guard == null || guard.isWithin(post.at(), ON_POST)) {
+                climbing.forget(order.guard());
+                continue;
+            }
+            double distance = Math.sqrt(guard.position().distanceSquared(post.at()));
+            if (climbing.stalled(guard.id(), post.at(), distance, situation.now(), POST_PATIENCE_TICKS)) {
+                postsGivenUp.put(post.at(), situation.now() + POST_GIVEN_UP_TICKS);
+                climbing.forget(guard.id());
+            }
+        }
+    }
+
+    /** The posts no archer is sent to right now: one of them found no way up. */
+    public Set<Position> postsOutOfReach() {
+        return Set.copyOf(postsGivenUp.keySet());
     }
 
     /**

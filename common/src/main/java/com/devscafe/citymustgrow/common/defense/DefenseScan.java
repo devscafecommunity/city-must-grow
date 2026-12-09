@@ -104,6 +104,13 @@ final class DefenseScan {
     private record Gathering(Optional<Lot> hall, Position center, Position rally) {
     }
 
+    /** The walk on a village's wall, where its archers stand besides the towers; none, till someone says. */
+    private java.util.function.Function<Village, WallWalk> walls = village -> WallWalk.NONE;
+
+    void wallsFrom(java.util.function.Function<Village, WallWalk> source) {
+        this.walls = source;
+    }
+
     DefenseScan(ServerLevel level, DefenseSavedData rosters, Supplier<WorldContent> content) {
         this.level = level;
         this.rosters = rosters;
@@ -136,11 +143,14 @@ final class DefenseScan {
         var houses = houses(village, active);
         var watchedCivilians = VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS);
         var watchedHostiles = VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES);
+        var wall = walls.apply(village);
+        var posts = new ArrayList<>(posts(village));
+        wall.posts().keySet().stream().sorted().forEach(posts::add);
         return new VillageWatch(village, center, watchedCivilians, guards,
                 watchedHostiles, raid != null && raid.isActive(),
                 bellRinging(center), watchtowers, houses.stream().map(House::spot).toList(), level.isDarkOutside(),
-                rally(village), routes.perimeter(), routes.inner(), spotter(village), posts(village),
-                indoors(watchedCivilians, watchedHostiles, houses));
+                rally(village), routes.perimeter(), routes.inner(), spotter(village), posts,
+                indoors(watchedCivilians, watchedHostiles, houses), wall);
     }
 
     /** The village's spotter, if it is around; one that is gone is struck off. */

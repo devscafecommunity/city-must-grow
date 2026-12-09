@@ -4,7 +4,9 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.defense.VillageOutline;
+import com.devscafe.citymustgrow.common.defense.WallWalk;
 import com.devscafe.citymustgrow.core.defense.WallPlan;
+import com.devscafe.citymustgrow.core.defense.WallPosts;
 import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Bridges;
@@ -60,6 +62,11 @@ public final class LevelCartography {
     static final long GIVE_UP_TICKS = GameTime.TICKS_PER_DAY / 4;
     /** A column someone stands in is tried again after this long. */
     static final long STAND_CLEAR_TICKS = 100;
+    /** The walk on the wall is looked at again this often: what of it stands, its stairs, its posts. */
+    static final long WALK_TICKS = 100;
+
+    private record Walk(long at, WallWalk walk) {
+    }
 
     private final ServerLevel level;
     private final LevelFootpaths footpaths;
@@ -72,6 +79,8 @@ public final class LevelCartography {
     private final Map<VillageId, List<Position>> rings = new HashMap<>();
     private final Map<VillageId, WallPlan> plans = new HashMap<>();
     private final Map<VillageId, List<WallPlan.Stair>> stairs = new HashMap<>();
+    /** The walk on each village's wall, as last looked at. */
+    private final Map<VillageId, Walk> walks = new HashMap<>();
     /** Spots not to be tried before a time (nobody could get there, or someone stood in the way). */
     private final Map<VillageId, Map<Position, Long>> notBefore = new HashMap<>();
     /** One gate for each gap of the village's ring: where its main street leads. */
@@ -226,11 +235,92 @@ public final class LevelCartography {
         var mine = ours(village);
         long toBuild = plan.get().columns().stream().filter(column -> wallSpot(column, plan.get(), mine).isPresent()).count();
         var steps = stairsOf(village);
-        return "%s wall, ring of %d columns: %d to wall in %d stretches (%d still to build), %d water left open, %d stairs%s"
+        return ("%s wall, ring of %d columns: %d to wall in %d stretches (%d still to build), %d water left open, %d stairs,"
+                + " %d posts for archers on the walk%s")
                 .formatted(plan.get().style().name().toLowerCase(java.util.Locale.ROOT),
                         rings.getOrDefault(village.id(), List.of()).size(), plan.get().columns().size(),
                         plan.get().stretches().size(), toBuild, plan.get().waterColumns(), steps.size(),
+                        surveyWalk(village).posts().size(),
                         plan.get().shutByNature() ? "; water all round, nothing to wall" : "");
+    }
+
+    /**
+     * The walk on the village's wall, for its defense: the posts its archers stand on and the way
+     * up to each ({@link WallPosts}); none for a palisade, nor before a flight of stairs is built.
+     * Looked at again every {@link #WALK_TICKS}.
+     */
+    public WallWalk walkOf(Village village) {
+        long now = level.getGameTime();
+        var known = walks.get(village.id());
+        if (known != null && now >= known.at() && now - known.at() < WALK_TICKS) {
+            return known.walk();
+        }
+        var walk = surveyWalk(village);
+        walks.put(village.id(), new Walk(now, walk));
+        return walk;
+    }
+
+    private WallWalk surveyWalk(Village village) {
+        var plan = planOf(village);
+        if (plan.isEmpty() || !plan.get().style().walkable()) {
+            return WallWalk.NONE;
+        }
+        var mine = ours(village);
+        // The columns that stand in the style of the level, with room for someone on top.
+        var tops = new HashMap<Position, Integer>();
+        for (var column : plan.get().columns()) {
+            var own = mine.get(column);
+            if (own == null || !level.isLoaded(own) || !isWallBlock(level.getBlockState(own))
+                    || rank(level.getBlockState(own)) < plan.get().style().ordinal()) {
+                continue;
+            }
+            var top = own.above(standing(own));
+            if (replaceable(top) && replaceable(top.above())) {
+                tops.put(column, top.getY());
+            }
+        }
+        var climbable = stairsOf(village).stream().filter(stair -> isClimbable(stair, tops)).toList();
+        var posts = WallPosts.of(tops, climbable);
+        if (posts.posts().isEmpty()) {
+            return WallWalk.NONE;
+        }
+        var ways = new HashMap<Position, WallWalk.WayUp>();
+        for (var post : posts.posts()) {
+            var stair = post.stair();
+            var before = stair.cell(stair.steps() + 1);
+            var foot = new Position(before.x(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, before.x(), before.z()),
+                    before.z());
+            var head = new Position(stair.wall().x(), tops.get(stair.wall()), stair.wall().z());
+            ways.put(post.at(), new WallWalk.WayUp(foot, head));
+        }
+        var way = new HashSet<Position>();
+        posts.reached().forEach((column, top) -> way.add(new Position(column.x(), top, column.z())));
+        for (var stair : climbable) {
+            int top = tops.get(stair.wall());
+            for (int step = 1; step <= stair.steps(); step++) {
+                var cell = stair.cell(step);
+                way.add(new Position(cell.x(), top - step, cell.z()));
+            }
+        }
+        return new WallWalk(ways, way);
+    }
+
+    /** Whether every step of the flight is laid, up to a column that stands, with room to go up. */
+    private boolean isClimbable(WallPlan.Stair stair, Map<Position, Integer> tops) {
+        var top = tops.get(stair.wall());
+        if (top == null) {
+            return false;
+        }
+        for (int step = 1; step <= stair.steps(); step++) {
+            var cell = stair.cell(step);
+            var block = new BlockPos(cell.x(), top - step, cell.z());
+            var state = level.getBlockState(block);
+            if (!(state.is(Blocks.COBBLESTONE_STAIRS) || state.is(Blocks.STONE_BRICK_STAIRS))
+                    || !replaceable(block.above()) || !replaceable(block.above(2))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The stairs up to the village's wall (none for a palisade). */

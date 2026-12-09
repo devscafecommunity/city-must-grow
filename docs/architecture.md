@@ -305,11 +305,33 @@ O planeador:
   - *O cartógrafo não fica preso.* Uma coluna a que ninguém conseguiu chegar (o recado esgotou a
     paciência) fica de parte um quarto de dia; uma que o stock não paga, ou onde está alguém (blocos
     inteiros sufocavam-no), fica de parte uns segundos, e ele segue para a seguinte.
-  - *Limites.* Os guardas ainda não sobem ao adarve por iniciativa própria. O topo não é iluminado.
-    Uma coluna com uma árvore em cima fica por fazer até a árvore sair. Um rio estreito abre a
-    muralha como o mar.
+  - *Postos no adarve* (`WallPosts`). O adarve é seguido a partir da cabeça de cada lanço de
+    escadas já construído, de coluna em coluna, enquanto o topo não sobe nem desce mais de um
+    bloco. Só no que assim se alcança há postos: um em cada ponta (junto a um portão, onde a
+    muralha acaba na água) e depois um a cada 8 colunas. A cabeça das escadas fica livre. Um troço
+    sem escadas feitas, ou para lá de uma falha ou de uma falésia, não tem postos.
+  - *Arqueiros na muralha.* Os postos do adarve juntam-se aos das torres de arqueiro
+    (`Situation.posts`) e quem os ocupa são os arqueiros (`GuardTactics.manPosts`):
+    - Em calma, de dia e de noite, cada arqueiro fica num posto livre, espalhados (um posto a
+      menos de 16 blocos de outro ocupado fica para o fim).
+    - Com ameaças conhecidas, um posto só é ocupado se uma ameaça estiver a 24 blocos dele ou menos
+      e o arqueiro não estiver mais longe do posto do que dessa ameaça: a muralha é para o que está
+      do lado de fora, e um hostil já entre as casas combate-se no chão. Quem já está no posto
+      fica nele até a ameaça se afastar mais de 32 blocos.
+    - Sob alarme sem nada à vista, sobem e esperam.
+    - No posto, e a caminho dele, o arqueiro dispara sobre o que chega ao alcance do arco mas não
+      persegue nada (`Actor.holdGroundUntil`).
+    - A subida faz-se por pontos de passagem (`WallWalk`, `GuardCommands.holdPost`): pé das
+      escadas, cabeça das escadas, posto. Sem isso o arqueiro ia a direito até à base da muralha
+      por baixo do posto e ficava lá, porque a procura de caminho só vê 24 blocos.
+    - Um arqueiro que não se aproxima um bloco do posto em 20 segundos desiste dele: o posto fica
+      de fora dois minutos (`VillageDefense.postsOutOfReach`) e ele toma outro, ou volta às rondas.
+  - *Limites.* Só os arqueiros sobem; os outros guardas ficam em baixo. O topo não é iluminado,
+    por isso de noite podem nascer monstros lá em cima. Um hostil encostado à base da muralha
+    fica fora da linha de vista de quem está por cima dele. Uma coluna com uma árvore em cima
+    fica por fazer até a árvore sair. Um rio estreito abre a muralha como o mar.
   - `/citymustgrow wall plan` diz o estilo, quantas colunas se muram, em quantos troços, quanta
-    água fica aberta e quantas escadas.
+    água fica aberta, quantas escadas e quantos postos para arqueiros há no adarve.
 - Muralha do jogador (RP.3): `/citymustgrow wall expand` marca o sítio onde o jogador está
   (`WallExpansions`: um lote `citymustgrow:plot/expansion` de 1×1 no plano da vila, até 16 marcas e
   96 blocos do centro). O contorno da muralha inclui todos os lotes, por isso o cartógrafo
@@ -327,7 +349,8 @@ O planeador:
   jogador que mata hostis ganha reputação, e os jogadores próximos recebem o aviso na actionbar.
 - Defesa (RP.1): a reunião é a praça à porta da câmara (2 blocos fora da porta virada para os
   outros lotes; `DefenseScan.rally`). A câmara é abrigo, à noite e no alarme. Em dias calmos, cada
-  arqueiro fica no posto livre mais perto (`GuardOrder.Post`, o topo de uma torre de arqueiro).
+  arqueiro fica no posto livre mais perto (`GuardOrder.Post`: o topo de uma torre de arqueiro ou
+  um posto no adarve da muralha; ver "Arqueiros na muralha" acima).
 - Abrigo (sexto playtest, RS.1–RS.2): os villagers escondem-se nas casas, nunca na praça. Casas
   são os lotes de abrigo e as camas debaixo de teto (`DefenseScan.houses`). `Refuges.keep` escolhe
   as mais perto do coração da vila (uma por 4 villagers, 2 no mínimo) e cada um vai para a casa

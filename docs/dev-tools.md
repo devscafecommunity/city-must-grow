@@ -206,7 +206,7 @@ here B`, `debug network befriend`, `debug network road`, `debug give minecraft:b
 
 | Comando | Para quê |
 |---|---|
-| `wall plan` | O que a muralha vai ser: estilo, colunas a murar e por fazer, troços, água deixada aberta, escadas (fora do `debug`: `/citymustgrow wall plan`) |
+| `wall plan` | O que a muralha vai ser: estilo, colunas a murar e por fazer, troços, água deixada aberta, escadas, postos para arqueiros no adarve (fora do `debug`: `/citymustgrow wall plan`) |
 | `debug`, `debug villages`, `debug content` | O que está a correr, as vilas, o que o data pack carregou |
 | `debug found <nome>`, `debug scan` | Fundar uma vila onde se está; procurar vilas do jogo à volta |
 | `debug give <item> <n>`, `debug build <template>` | Encher o stock; mandar construir um projeto concreto |

@@ -354,6 +354,76 @@ final class CartographyGameTests {
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
     }
 
+    /**
+     * The wall is for standing on: when the alarm sounds, a walled town's archer goes to the foot
+     * of the stairs, up them, and along the walk to a post on the wall; a plain guard stays below.
+     */
+    static void anArcherGoesUpTheStairsToAPostOnTheWall(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 4_000);
+        villages(helper).save(village);
+        var cartography = new LevelCartography(level).orderedBy((asked, work) -> work == VillageWork.WALL);
+        var near = helper.absolutePos(center);
+        var min = helper.absolutePos(BlockPos.ZERO);
+        var max = helper.absolutePos(new BlockPos(BIG, 0, BIG));
+        // Only what is in the arena is built (a neighbouring plot may pull the ring out of it).
+        for (int turn = 0; turn < 6_000; turn++) {
+            var spot = cartography.next(village, near);
+            if (spot.isEmpty()) {
+                break;
+            }
+            boolean inArena = spot.get().x() >= Math.min(min.getX(), max.getX()) && spot.get().x() <= Math.max(min.getX(), max.getX())
+                    && spot.get().z() >= Math.min(min.getZ(), max.getZ()) && spot.get().z() <= Math.max(min.getZ(), max.getZ());
+            if (!inArena || !cartography.build(village, spot.get())) {
+                cartography.giveUp(village, spot.get());
+            }
+        }
+        int walkY = min.getY() + 1 + Walls.RAMPART;
+        var runtime = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                .dimension(level.dimension()).orElseThrow();
+        var walk = runtime.physicalWork().wallWalk(village);
+        helper.assertTrue(!walk.posts().isEmpty() && walk.posts().keySet().stream().allMatch(post -> post.y() == walkY),
+                "a wall with its stairs built has posts on its walk: " + walk.posts().keySet());
+        helper.assertTrue(walk.posts().values().stream().allMatch(way -> way.foot().y() == walkY - Walls.RAMPART
+                        && way.head().y() == walkY), "each post has its way up, from the ground to the walk: " + walk.posts());
+
+        var archer = hire(helper, village, center.offset(1, 0, 1), "citymustgrow:archer");
+        var guard = hire(helper, village, center.offset(-1, 0, 1), "citymustgrow:guard");
+        runtime.defense().soundAlarm(village);
+        helper.runAfterDelay(100, () -> runtime.defense().soundAlarm(village));
+
+        helper.succeedWhen(() -> {
+            var at = archer.blockPosition();
+            helper.assertTrue(at.getY() == walkY && walk.onWay(at) && walk.posts().keySet().stream()
+                            .anyMatch(post -> Math.abs(post.x() - at.getX()) + Math.abs(post.z() - at.getZ()) <= 1),
+                    "the archer should stand on a post of the wall's walk (y " + walkY + "), is at " + at + "; posts "
+                            + walk.posts().keySet());
+            helper.assertTrue(guard.blockPosition().getY() < walkY, "a plain guard does not go up: " + guard.blockPosition());
+            archer.discard();
+            guard.discard();
+            BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF - 1, BIG))
+                    .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+            villages(helper).remove(village.id());
+        });
+    }
+
+    private static net.minecraft.world.entity.Entity hire(GameTestHelper helper, Village village, BlockPos relative, String persona) {
+        helper.assertTrue(executeAt(helper, helper.absolutePos(relative), "citymustgrow debug actor " + persona) == 1,
+                "debug actor should spawn a guard");
+        var guard = helper.getEntities(com.devscafe.citymustgrow.common.actor.ActorType.get(), relative, 1).getFirst();
+        helper.getLevel().getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.defense.DefenseSavedData.TYPE)
+                .hire(village.id(), guard.getUUID(), helper.getLevel().getGameTime());
+        return guard;
+    }
+
     private static void addLot(GameTestHelper helper, Village village, ResourceId building, BlockPos corner, int size) {
         var at = helper.absolutePos(corner);
         village.plan().add(new Lot(building, new Position(at.getX(), at.getY(), at.getZ()), size, size));
