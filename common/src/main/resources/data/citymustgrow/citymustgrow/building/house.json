@@ -1,6 +1,7 @@
 {
   "level": 2,
   "shelter": true,
+  "upgrades_to": "citymustgrow:improved_house",
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_small_house_1",

@@ -145,7 +145,8 @@ public final class DimensionRuntime {
                 VillageProgress.DARK_SPOTS, () -> defense.darkSpots(village),
                 VillageProgress.LAMPS, () -> defense.lamps(village),
                 VillageProgress.UNCONNECTED, () -> growth.unconnected(village),
-                VillageProgress.BRIDGES_MISSING, () -> physicalWork.bridgesMissing(village))));
+                VillageProgress.BRIDGES_MISSING, () -> physicalWork.bridgesMissing(village),
+                VillageProgress.STREETS_MISSING, () -> physicalWork.streetsMissing(village))));
         // Lamps, the wall, bridges and more guards are answers of the village's needs: each system
         // does its work only while a need that presses asks for it.
         defense.orderedBy(growth::ordered);

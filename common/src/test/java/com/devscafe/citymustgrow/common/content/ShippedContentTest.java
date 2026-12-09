@@ -493,4 +493,71 @@ class ShippedContentTest {
         assertThat(content.levels().above(VillageLevel.CITY).orElseThrow().requires())
                 .extracting(LevelRule.Requirement::text).contains("prosperity >= 80");
     }
+
+    private static final ResourceId IMPROVED_HOUSE = ResourceId.parse("citymustgrow:improved_house");
+    private static final ResourceId TWO_STOREY_HOUSE = ResourceId.parse("citymustgrow:two_storey_house");
+
+    @Test
+    void houses_are_improved_from_a_town_on_and_get_a_second_storey_in_a_city() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var house = building(content, HOUSE);
+        var improved = building(content, IMPROVED_HOUSE);
+        var twoStoreys = building(content, TWO_STOREY_HOUSE);
+
+        assertThat(house.upgradesTo()).contains(IMPROVED_HOUSE);
+        assertThat(improved.upgradesTo()).contains(TWO_STOREY_HOUSE);
+        assertThat(twoStoreys.upgradesTo()).isEmpty();
+        assertThat(improved.level()).isEqualTo(VillageLevel.TOWN);
+        assertThat(twoStoreys.level()).isEqualTo(VillageLevel.CITY);
+        assertThat(improved.shelter()).isTrue();
+        assertThat(twoStoreys.shelter()).isTrue();
+        for (var landscape : Landscape.values()) {
+            assertThat(improved.templatesFor(landscape)).as("improved house in " + landscape).isNotEmpty()
+                    .allSatisfy(template -> assertThat(template.path()).contains("_medium_house_"));
+        }
+        // Only the plains have a vanilla house of two storeys; the others wait for the generator.
+        assertThat(twoStoreys.templatesFor(Landscape.PLAINS)).isNotEmpty();
+        assertThat(twoStoreys.templatesFor(Landscape.CHERRY)).isNotEmpty();
+        assertThat(twoStoreys.templatesFor(Landscape.DESERT)).isEmpty();
+        assertThat(twoStoreys.templatesFor(Landscape.TAIGA)).isEmpty();
+    }
+
+    @Test
+    void a_crowded_town_may_improve_a_house_where_a_village_only_builds_another() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var village = withTownHall(withFarms(village(12, 8, 1_000), 3));
+        village.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
+        var town = withTownHall(withFarms(village(12, 8, 1_000), 3));
+        town.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
+        town.raiseLevel(VillageLevel.TOWN);
+        var houseless = withTownHall(withFarms(village(12, 8, 1_000), 3));
+        houseless.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(answersTo(content, village, "shelter")).containsExactly(HOUSE);
+        assertThat(answersTo(content, town, "shelter")).containsExactly(HOUSE, IMPROVED_HOUSE);
+        assertThat(answersTo(content, houseless, "shelter")).as("nothing to improve").containsExactly(HOUSE);
+    }
+
+    @Test
+    void a_town_with_nothing_pressing_improves_its_houses() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var town = withTownHall(withFarms(village(8, 16, 1_000), 3));
+        town.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
+        town.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(answersTo(content, town, "shelter")).isEmpty();
+        assertThat(answersTo(content, town, "prosperity")).contains(IMPROVED_HOUSE).doesNotContain(TWO_STOREY_HOUSE);
+    }
+
+    @Test
+    void a_town_paves_its_main_street_while_some_of_it_is_missing() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var village = withTownHall(withFarms(village(4, 8, 1_000), 1));
+        var town = withTownHall(withFarms(village(4, 8, 1_000), 1));
+        town.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(works(content, village, Map.of("streets_missing", 40.0))).as("a village walks on beaten earth").isEmpty();
+        assertThat(works(content, town, Map.of("streets_missing", 40.0))).containsExactly(VillageWork.STREETS);
+        assertThat(works(content, town, Map.of("streets_missing", 0.0))).isEmpty();
+    }
 }

@@ -53,4 +53,37 @@ class BuildOrderTest {
 
         assertThat(BuildOrder.steps(hut)).isEqualTo(BuildOrder.steps(hut));
     }
+
+    @Test
+    void an_improvement_builds_the_new_and_then_takes_away_what_is_left_of_the_old() {
+        var old = Blueprints.hut(4, 5, 4, Facing.WEST);
+        var oldLot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 4, 4);
+        var better = Blueprints.hut(6, 3, 6, Facing.WEST);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(9, 63, 9), 6, 6);
+
+        var steps = BuildOrder.upgrade(better, lot, 0, old, oldLot, 0);
+
+        // The old hut stands two layers higher than the new one: its upper walls (12) and its roof (16) are left.
+        var build = BuildOrder.steps(better);
+        assertThat(steps).hasSize(build.size() + 12 + 16).startsWith(build.toArray(Placement[]::new));
+        var leftovers = steps.subList(build.size(), steps.size());
+        assertThat(leftovers).allMatch(step -> step.kind() == Placement.Kind.AIR && step.y() >= 3);
+        assertThat(leftovers).isSortedAccordingTo(Comparator.comparingInt(Placement::y).reversed());
+        assertThat(leftovers).contains(new Placement(1, 4, 1, Placement.NO_STATE, Placement.Kind.AIR),
+                new Placement(4, 3, 4, Placement.NO_STATE, Placement.Kind.AIR));
+    }
+
+    @Test
+    void nothing_is_left_of_an_old_building_the_new_one_covers() {
+        var old = Blueprints.hut(4, 3, 4, Facing.WEST);
+        var better = Blueprints.hut(6, 3, 6, Facing.WEST);
+        var oldLot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 4, 4);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(9, 63, 9), 6, 6);
+
+        assertThat(BuildOrder.upgrade(better, lot, 2, old, oldLot, 1)).isEqualTo(BuildOrder.steps(better));
+    }
 }

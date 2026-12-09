@@ -1,7 +1,7 @@
 {
   "pressure": 16,
   "urgency": "unconnected * 2",
-  "when": "unconnected > 0 or bridges_missing > 0",
+  "when": "unconnected > 0 or bridges_missing > 0 or streets_missing > 0",
   "answers": [
     {
       "work": "citymustgrow:paths",
@@ -10,6 +10,10 @@
     {
       "work": "citymustgrow:bridges",
       "when": "bridges_missing > 0"
+    },
+    {
+      "work": "citymustgrow:streets",
+      "when": "streets_missing > 0"
     }
   ]
 }

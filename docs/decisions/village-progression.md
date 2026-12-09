@@ -479,3 +479,53 @@ Por resolver:
 - Com `mobGriefing` desligado, a vila não vê pontos escuros nem lança caminhos (não pode pôr
   blocos), por isso essas necessidades não apertam; a muralha continua por fechar e o nível 4
   fica fora de alcance, como já ficava.
+
+### Passo 5: melhorar no lote e estradas (feito)
+
+O que existe:
+
+- **`upgrades_to` nos edifícios.** Uma casa transforma-se em casa melhorada (as casas médias
+  vanilla que cabem em 13 blocos, 2 camas, nível 3) e esta em casa de dois andares (nível 5). O tipo de destino nunca é
+  construído em terreno novo: quando uma necessidade o pede, a vila melhora o edifício mais antigo
+  que se transforma nele.
+- **A obra de melhoria.** O lote novo contém o antigo, à mesma altura, e cresce só para terreno
+  natural, seco e livre, a um caminho de distância dos vizinhos e fora da praça (a planta pode
+  deitar-se para o outro lado). A vila paga a diferença entre o edifício novo e o antigo. O
+  construtor percorre a planta nova e pode tirar os blocos do edifício antigo que ainda são o que
+  ele lá pôs (um baú ou uma parede de um jogador ficam); no fim tira o que sobrar do antigo onde a
+  planta nova não põe nada. O lote novo fica no lugar do antigo na ordem dos lotes.
+- **Abrigo e prosperidade pedem-na.** O abrigo constrói uma casa e, sem espaço para ela, melhora
+  uma; a prosperidade, quando nada aperta, melhora a casa mais antiga.
+- **A rua principal.** Mais uma obra que não é edifício (`citymustgrow:streets`, nível 3),
+  resposta da ligação enquanto `streets_missing > 0`. Vai da borda da praça a cada portão, segue
+  os caminhos que já existem, tem 3 de largura e é pavimentada pelo cartógrafo bloco a bloco, paga
+  do stock: gravilha no nível 3, calçada (pedregulho com alguma andesite) no 5. Os blocos ficam
+  guardados e contam como caminho: nenhum lote é planeado em cima e a muralha deixa-os abertos.
+- **O atril e o debug.** A árvore do livro diz de que edifício cada um é melhorado; a notícia diz
+  "está a melhorar: Casa passa a Casa melhorada"; o `debug grow why` marca as respostas que são
+  melhorias e a obra em curso.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---------|--------------|--------|
+| "A obra nunca tira a cama antes de pôr a nova" | A cama antiga sai quando a obra chega à camada dela; a contagem de camas da vila não desce enquanto a melhoria dura | A ordem de construção é por camadas e os detalhes (camas) vão no fim; guardar a cama antiga obrigava a saltar e a voltar atrás. O que o desenho quer, que os habitantes contem como alojados, cumpre-se |
+| "O material do que sai volta ao stock" | A vila paga só a diferença entre o novo e o antigo, à cabeça | Dá o mesmo saldo sem depender de quantos blocos o construtor chega a tirar |
+| "Melhorar o edifício mais antigo" (qualquer) | Só os tipos com `upgrades_to`; o mod traz as casas | Os outros edifícios ainda não têm versão seguinte (vêm com o gerador, passo 6) |
+| Casa de dois andares no nível 5 | Só nas planícies e nas paisagens que constroem como elas | Só aí há planta vanilla com mais camas; nas outras a resposta é saltada, como o desenho prevê |
+| "Terra batida, depois gravilha na rua principal, depois calçada" em toda a rede | Só a rua principal muda (gravilha, depois calçada); as outras ruas ficam em terra batida | Pavimentar todos os caminhos gastava centenas de blocos e semanas do cartógrafo; a rua principal chega para a vila se ler como vila |
+| Ponte como parte da rua | A rua não atravessa água onde não há ponte | As pontes continuam a ser as dos caminhos (passo 4) |
+
+Por resolver:
+
+- Só são melhorados os edifícios que a vila construiu (sabe de que são feitos). As casas de uma
+  vila gerada pelo vanilla ficam como estão.
+- Casas encostadas umas às outras podem não ter para onde crescer: a resposta dá "sem espaço" e a
+  vila fica com as casas pequenas até ter plantas de dois andares no mesmo lote (gerador).
+- O custo mostrado no livro e pedido ao mercado para uma melhoria é o do edifício novo inteiro, não
+  a diferença: a vila pode pedir mais material do que vai gastar.
+- Uma melhoria abandonada (obra parada) fica com o lote do tipo novo e o edifício a meio.
+- A rua é planeada uma vez por dia: um portão novo ou um lote no caminho só entram no traçado no
+  dia seguinte (ou quando a vila ganha ou perde um lote).
+- Em desertos e praias a rua é pavimentada sobre areia; em rocha nua não há rua.
+- Nada disto foi visto em jogo: só em testes.

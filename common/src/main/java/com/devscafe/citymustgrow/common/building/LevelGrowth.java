@@ -24,6 +24,7 @@ import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
@@ -111,6 +112,8 @@ public final class LevelGrowth {
     /** The works that are no building each village does, as last asked of its needs. */
     private final Map<VillageId, Orders> orders = new HashMap<>();
     private final LevelFootpaths footpaths;
+    /** What each village built and how: an improvement needs to know the building it replaces. */
+    private final WorksSavedData works;
     private java.util.function.Predicate<Village> calm = village -> true;
     private java.util.function.IntSupplier worksUnderway = () -> 0;
     private java.util.function.IntSupplier mostWorks = () -> Integer.MAX_VALUE;
@@ -129,6 +132,7 @@ public final class LevelGrowth {
         this.lands = new VillageLands(level, villages);
         this.room = village -> planner.heart(village.site().center());
         this.footpaths = new LevelFootpaths(level);
+        this.works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
     }
 
     /** Each village's land: it follows the village's shape, not a circle round its bell. */
@@ -371,9 +375,16 @@ public final class LevelGrowth {
         return plot;
     }
 
-    /** Recounts the village's beds from the home POIs on its land. */
+    /**
+     * Recounts the village's beds from the home POIs on its land. While it improves a building
+     * the count never falls: the beds of the house coming down go with it for a while, and the
+     * people who sleep there still count as housed until the new ones are in.
+     */
     public void countHomes(Village village) {
         int homes = SettlementScanner.homesOn(level, lands.of(village));
+        if (village.construction().flatMap(Construction::replaces).isPresent()) {
+            homes = Math.max(homes, village.homes());
+        }
         if (homes != village.homes()) {
             village.updateHomes(homes);
             villages.save(village);
@@ -484,6 +495,11 @@ public final class LevelGrowth {
                 .toList();
     }
 
+    /** The kinds of building improved into {@code better} where they stand; empty for one raised on new land. */
+    public List<ResourceId> improvedFrom(ResourceId better) {
+        return content.get().progression().improvedFrom(better);
+    }
+
     /** How well the village is doing, 0 to 100 ({@link com.devscafe.citymustgrow.core.rules.Prosperity}). */
     public int prosperity(Village village) {
         return com.devscafe.citymustgrow.core.rules.Prosperity.of(village, content.get().economy().diet()).total();
@@ -535,6 +551,15 @@ public final class LevelGrowth {
             if (stillNoRoom(target, template)) {
                 return Outcome.NO_ROOM;
             }
+            var improved = loaded.progression().improvedFrom(type.id());
+            if (!improved.isEmpty()) {
+                var outcome = improve(target, type, template, improved, service, ground);
+                if (outcome == Outcome.NO_ROOM) {
+                    noRoom.computeIfAbsent(target.id(), id -> new HashMap<>()).put(template,
+                            new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
+                }
+                return outcome;
+            }
             var outcome = blueprints.find(blueprints.styles().dress(template, target))
                     .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
                     .orElse(Outcome.NO_TEMPLATE);
@@ -554,6 +579,46 @@ public final class LevelGrowth {
         lastDecision.put(village.id(), attempts);
         rememberWanted(village, attempts, loaded);
         return attempts;
+    }
+
+    /**
+     * Improves one of the village's buildings into a {@code type} where it stands
+     * ({@link ConstructionService#upgrade}): the oldest of the kinds that turn into it
+     * ({@code from}) whose lot can take one of the type's templates, the village's choice
+     * ({@code first}) tried first. Only buildings the village built itself are improved (it knows
+     * what they are made of, {@link WorksSavedData}). {@link Outcome#NO_ROOM} if none can grow.
+     */
+    private Outcome improve(Village village, BuildingType type, ResourceId first, List<ResourceId> from,
+                            ConstructionService service, com.devscafe.citymustgrow.core.planning.Terrain ground) {
+        var templates = new java.util.ArrayList<>(type.templatesFor(village.site().landscape()));
+        java.util.Collections.rotate(templates, -Math.max(0, templates.indexOf(first)));
+        var built = works.of(village.id());
+        for (var lot : standing(village).filter(standing -> from.contains(standing.building())).toList()) {
+            var old = built.stream().filter(work -> work.lot().equals(lot)).findFirst();
+            var oldBlueprint = old.flatMap(work -> blueprints.find(work.blueprint()));
+            if (oldBlueprint.isEmpty()) {
+                continue;
+            }
+            for (var template : templates) {
+                var found = blueprints.find(blueprints.styles().dress(template, village));
+                if (found.isEmpty()) {
+                    continue;
+                }
+                var outcome = service.upgrade(village, lot, oldBlueprint.get().blueprint(), old.get().rotation(), type.id(),
+                        found.get().blueprint(), ground);
+                if (outcome == Outcome.STARTED) {
+                    // The old building is no more: nothing of it is repaired while the new one goes up.
+                    works.forget(village.id(), lot);
+                    CityMustGrow.LOG.info("{} improves its {} at {} into a {} ({})", village.name(), lot.building(),
+                            lot.origin(), type.id(), template);
+                    return outcome;
+                }
+                if (outcome != Outcome.NO_ROOM) {
+                    return outcome;
+                }
+            }
+        }
+        return Outcome.NO_ROOM;
     }
 
     /** Whether the village looked for room for this template not long ago, with the lots it has now, and found none. */
@@ -613,7 +678,9 @@ public final class LevelGrowth {
     private void tell(Village village, List<VillageGrowth.Attempt> attempts) {
         var started = attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst();
         if (started.isPresent()) {
-            VillageNews.started(level, village, started.get().building());
+            village.construction().flatMap(Construction::replaces).ifPresentOrElse(
+                    old -> VillageNews.improving(level, village, old.lot().building(), started.get().building()),
+                    () -> VillageNews.started(level, village, started.get().building()));
             return;
         }
         attempts.stream()

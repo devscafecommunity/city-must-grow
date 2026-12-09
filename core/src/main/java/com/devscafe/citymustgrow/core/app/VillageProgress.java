@@ -36,8 +36,11 @@ public final class VillageProgress {
     public static final String UNCONNECTED = "unconnected";
     /** Columns of bridge deck the village's footpaths still need over water. */
     public static final String BRIDGES_MISSING = "bridges_missing";
+    /** Blocks of the main street (square to gates) still to pave as the village's level calls for. */
+    public static final String STREETS_MISSING = "streets_missing";
     /** Every fact only the world knows. */
-    public static final List<String> WORLD = List.of(GUARDS, WALL_CLOSED, DARK_SPOTS, LAMPS, UNCONNECTED, BRIDGES_MISSING);
+    public static final List<String> WORLD = List.of(GUARDS, WALL_CLOSED, DARK_SPOTS, LAMPS, UNCONNECTED, BRIDGES_MISSING,
+            STREETS_MISSING);
     /** The world's facts for a village nobody is looking at: no guards, no wall, nothing seen. */
     public static final Metrics NOTHING_SEEN = seen(Map.of());
     /** Chronicle key: the village rose; the amount is its new level. */

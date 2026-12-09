@@ -22,7 +22,8 @@ import java.util.function.ToLongFunction;
  * How a village chooses what to build: it looks at its needs first, and only then at buildings.
  * Each need presses with its pressure ({@link Need#pressureFor}); its answers are the buildings of
  * its ladder the village can raise now, in order: open to its level, with the cartographer they
- * ask for, a template in the village's style and their own condition holding. A need looking to
+ * ask for, a template in the village's style and their own condition holding (and, for a building
+ * others are improved into, one of those standing: {@link BuildingType#upgradesTo}). A need looking to
  * the next level answers first with what that level asks for and the village has too few of, the
  * cheapest first. Answers that are no building ({@link VillageWork}) are its {@code works}: the
  * village does every open one of a need that presses ({@link #ordered}), whatever it is building.
@@ -131,7 +132,7 @@ public final class GrowthNeeds {
                             continue;
                         }
                         var type = progression.building(answer.id());
-                        var standing = type.map(found -> standing(found, answer.when(), village, metrics, planner))
+                        var standing = type.map(found -> standing(found, answer.when(), village, metrics, planner, progression))
                                 .orElse(Standing.UNKNOWN);
                         considered.add(new Considered(answer.id(), standing, step.forNextLevel()));
                         if (standing == Standing.OPEN && !answers.contains(type.get())) {
@@ -201,11 +202,17 @@ public final class GrowthNeeds {
         return when.test(metrics) ? Standing.OPEN : Standing.NOT_NEEDED;
     }
 
-    private static Standing standing(BuildingType type, Condition when, Village village, Metrics metrics, int planner) {
+    private static Standing standing(BuildingType type, Condition when, Village village, Metrics metrics, int planner,
+                                     Progression progression) {
         if (village.level() < type.level()) {
             return Standing.LOCKED;
         }
         if (!when.test(metrics)) {
+            return Standing.NOT_NEEDED;
+        }
+        // What other buildings turn into is never raised on new land: with none of them standing, nothing to improve.
+        var from = progression.improvedFrom(type.id());
+        if (!from.isEmpty() && from.stream().noneMatch(source -> village.standing(source) > 0)) {
             return Standing.NOT_NEEDED;
         }
         if (type.requiresCartographerLevel() > 0 && planner < type.requiresCartographerLevel()) {

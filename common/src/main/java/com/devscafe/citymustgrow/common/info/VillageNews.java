@@ -44,6 +44,11 @@ public final class VillageNews {
         tell(level, village, Component.translatable("citymustgrow.news.no_room", village.name(), building(building)));
     }
 
+    /** The village improves one of its buildings where it stands: a {@code from} becomes an {@code into}. */
+    public static void improving(ServerLevel level, Village village, ResourceId from, ResourceId into) {
+        tell(level, village, Component.translatable("citymustgrow.news.improving", village.name(), building(from), building(into)));
+    }
+
     /** The village puts back what an attack took from one of its buildings (R3.12). */
     public static void repairing(ServerLevel level, Village village, ResourceId building) {
         tell(level, village, Component.translatable("citymustgrow.news.repairing", village.name(), building(building)));

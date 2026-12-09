@@ -4,6 +4,12 @@
   "next_level": true,
   "answers": [
     {
+      "building": "citymustgrow:improved_house"
+    },
+    {
+      "building": "citymustgrow:two_storey_house"
+    },
+    {
       "building": "citymustgrow:well",
       "when": "population >= 6 and buildings.citymustgrow:well < 1"
     }

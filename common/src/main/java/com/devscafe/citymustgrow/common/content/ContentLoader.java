@@ -100,7 +100,7 @@ public final class ContentLoader {
                         entry.getValue().priority(), entry.getValue().cooldown()))
                 .toList(), VillageMetrics::isKnown, problems);
         var defense = sorted(files.defense());
-        var buildings = buildings(files.buildings());
+        var buildings = buildings(files.buildings(), problems);
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
                 materialCosts(files.materials()), buildings,
                 defenseSettings(defense), guardRecruitment(defense), networkSettings(files.network()),
@@ -225,12 +225,26 @@ public final class ContentLoader {
         return new GuardRecruitment(spec.guardCost(), spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
     }
 
-    private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files) {
-        return sorted(files).entrySet().stream()
-                .map(entry -> new BuildingType(entry.getKey(), entry.getValue().templates(), entry.getValue().fallback(),
-                        entry.getValue().shelter(), entry.getValue().blocking(),
-                        entry.getValue().requiresCartographerLevel(), entry.getValue().placement(),
-                        entry.getValue().level()))
+    /**
+     * The kinds of building, in id order. One that upgrades to itself or to a building no data pack
+     * defines is reported and loads as a building that is never improved.
+     */
+    private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files, Consumer<String> problems) {
+        var all = sorted(files);
+        return all.entrySet().stream()
+                .map(entry -> {
+                    var spec = entry.getValue();
+                    var better = spec.upgradesTo().filter(id -> {
+                        boolean known = all.containsKey(id) && !id.equals(entry.getKey());
+                        if (!known) {
+                            problems.accept("building " + entry.getKey() + " upgrades to " + id
+                                    + ", which is no other building; it is never improved");
+                        }
+                        return known;
+                    });
+                    return new BuildingType(entry.getKey(), spec.templates(), spec.fallback(), spec.shelter(), spec.blocking(),
+                            spec.requiresCartographerLevel(), spec.placement(), spec.level(), better);
+                })
                 .toList();
     }
 

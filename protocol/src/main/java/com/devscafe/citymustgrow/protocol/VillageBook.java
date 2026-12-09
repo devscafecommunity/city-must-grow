@@ -98,16 +98,26 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
         }
     }
 
-    /** A building of the tree: the level that opens it and how many the village has standing. */
-    public record Branch(String building, int level, int standing) {
+    /**
+     * A building of the tree: the level that opens it and how many the village has standing;
+     * {@code from} is the building it is improved from where that one stands, empty for a building
+     * raised on new land.
+     */
+    public record Branch(String building, int level, int standing, String from) {
+
+        /** A building raised on new land. */
+        public Branch(String building, int level, int standing) {
+            this(building, level, standing, "");
+        }
 
         static final StreamCodec<FriendlyByteBuf, Branch> CODEC = StreamCodec.of(
                 (buffer, branch) -> {
                     buffer.writeUtf(branch.building(), Wire.MAX_STRING);
                     buffer.writeVarInt(branch.level());
                     buffer.writeVarInt(branch.standing());
+                    buffer.writeUtf(branch.from(), Wire.MAX_STRING);
                 },
-                buffer -> new Branch(Wire.readString(buffer), buffer.readVarInt(), buffer.readVarInt()));
+                buffer -> new Branch(Wire.readString(buffer), buffer.readVarInt(), buffer.readVarInt(), Wire.readString(buffer)));
     }
 
     /** Something that happened to the village on {@code day}: {@code key} says what, {@code amount} how much. */

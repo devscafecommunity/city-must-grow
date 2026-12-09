@@ -296,4 +296,70 @@ class ConstructionServiceTest {
         assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(2);
         assertThat(village.construction().orElseThrow().lot().origin()).isEqualTo(new Position(10, 63, 10));
     }
+
+    private Lot built(Blueprint blueprint) {
+        assertThat(service.start(village, blueprint, FLAT)).isEqualTo(Outcome.STARTED);
+        var lot = village.construction().orElseThrow().lot();
+        service.finish(village);
+        return lot;
+    }
+
+    @Test
+    void improving_pays_the_difference_and_the_new_lot_takes_the_old_ones_place() {
+        village.stockpile().deposit(OAK_LOG, 3);
+        var shed = built(SHED);
+        var other = built(SHED);
+
+        var outcome = service.upgrade(village, shed, SHED, 2, BARN.id(), BARN, FLAT);
+
+        assertThat(outcome).isEqualTo(Outcome.STARTED);
+        assertThat(village.stockpile().amount(OAK_LOG)).isZero(); // 8 planks less the 4 that come out: 1 log
+        var lot = village.plan().lots().getFirst();
+        assertThat(lot.building()).isEqualTo(BARN.id());
+        assertThat(lot.origin().y()).isEqualTo(shed.origin().y());
+        assertThat(lot.overlaps(shed, 0)).isTrue();
+        assertThat(village.plan().lots()).containsExactly(lot, other);
+        assertThat(village.construction()).hasValueSatisfying(work -> {
+            assertThat(work.lot()).isEqualTo(lot);
+            assertThat(work.blueprint()).isEqualTo(BARN.id());
+            assertThat(work.repair()).isFalse();
+            assertThat(work.replaces()).contains(new com.devscafe.citymustgrow.core.village.Construction.Replaced(shed, SHED.id(), 2));
+        });
+        assertThat(village.standing(BARN.id())).isZero(); // going up: not standing yet
+    }
+
+    @Test
+    void an_improvement_needs_the_difference_room_and_idle_builders() {
+        village.stockpile().deposit(OAK_LOG, 1);
+        var shed = built(SHED);
+
+        assertThat(service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, FLAT)).isEqualTo(Outcome.CANNOT_AFFORD);
+        village.stockpile().deposit(OAK_LOG, 3);
+        assertThat(service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, LAKE)).isEqualTo(Outcome.NO_ROOM);
+        var gone = new Lot(SHED.id(), new Position(90, 63, 90), 3, 3);
+        assertThat(service.upgrade(village, gone, SHED, 0, BARN.id(), BARN, FLAT)).isEqualTo(Outcome.NO_ROOM);
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(3);
+        assertThat(village.plan().lots()).containsExactly(shed);
+
+        service.start(village, SHED, FLAT);
+        assertThat(service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, FLAT)).isEqualTo(Outcome.BUSY);
+    }
+
+    @Test
+    void what_comes_out_of_the_old_building_is_never_owed_back() {
+        assertThat(service.upgradeCost(BARN, SHED)).containsExactly(Map.entry(MaterialKey.parse("#minecraft:logs"), 1L));
+        assertThat(service.upgradeCost(SHED, BARN)).isEmpty();
+    }
+
+    @Test
+    void an_improvement_given_up_keeps_the_lot() {
+        village.stockpile().deposit(OAK_LOG, 2);
+        var shed = built(SHED);
+        service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, FLAT);
+
+        assertThat(service.abandon(village, BARN)).isEmpty();
+
+        assertThat(village.construction()).isEmpty();
+        assertThat(village.plan().lots()).singleElement().satisfies(lot -> assertThat(lot.building()).isEqualTo(BARN.id()));
+    }
 }

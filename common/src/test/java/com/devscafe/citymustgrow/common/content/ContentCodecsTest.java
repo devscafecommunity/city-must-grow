@@ -383,4 +383,26 @@ class ContentCodecsTest {
                 {"cooldown_days": 10, "guarantee_days": 5}
                 """)).error()).isPresent();
     }
+
+    @Test
+    void a_building_may_be_improved_into_another_and_only_into_one_that_exists() {
+        var house = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:manor\"}")).getOrThrow();
+        var manor = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"level\": 3}")).getOrThrow();
+        var lost = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:nowhere\"}")).getOrThrow();
+        var vain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:tower\"}")).getOrThrow();
+        var problems = new java.util.ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "house"), house,
+                Identifier.fromNamespaceAndPath("citymustgrow", "manor"), manor,
+                Identifier.fromNamespaceAndPath("citymustgrow", "hut"), lost,
+                Identifier.fromNamespaceAndPath("citymustgrow", "tower"), vain)), 2, problems::add);
+
+        assertThat(content.buildings()).extracting(type -> type.id().path() + " " + type.upgradesTo().map(better -> better.path()).orElse("-"))
+                .containsExactly("house manor", "hut -", "manor -", "tower -");
+        assertThat(content.progression().improvedFrom(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:manor")))
+                .containsExactly(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:house"));
+        assertThat(problems).hasSize(2).anyMatch(problem -> problem.contains("citymustgrow:hut"))
+                .anyMatch(problem -> problem.contains("citymustgrow:tower"));
+    }
 }

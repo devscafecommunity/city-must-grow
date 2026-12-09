@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.defense.LevelLighting;
 import com.devscafe.citymustgrow.core.app.VillageDeliveries;
+import com.devscafe.citymustgrow.core.building.BuildOrder;
 import com.devscafe.citymustgrow.core.building.BuilderTask;
 import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.economy.Recipe;
@@ -27,6 +28,7 @@ import com.devscafe.citymustgrow.core.work.TreeFelling;
 import com.devscafe.citymustgrow.core.work.UnreachablePlaces;
 import com.devscafe.citymustgrow.core.work.WorkSource;
 import com.devscafe.citymustgrow.core.work.WorkerAssignment;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.work.WorkerBody;
 import com.devscafe.citymustgrow.core.work.WorkerTask;
 import java.util.Comparator;
@@ -158,6 +160,11 @@ public final class PhysicalWork {
         return cartography.bridgesMissing(village);
     }
 
+    /** Blocks of main street the village still has to pave ({@link LevelCartography#streetsMissing}). */
+    public int streetsMissing(Village village) {
+        return cartography.streetsMissing(village);
+    }
+
     /** Whether the village's wall is closed ({@link LevelCartography#wallClosed}). */
     public boolean wallClosed(Village village) {
         return cartography.wallClosed(village);
@@ -259,8 +266,21 @@ public final class PhysicalWork {
 
     private Optional<WorkerTask> startBuilding(Village village, Villager villager) {
         return village.construction().flatMap(site -> blueprints.find(site.blueprint())
-                .map(loaded -> new BuilderTask(site, loaded.blueprint(), construction, new VillagerBody(villager),
-                        () -> villages.save(village), () -> onBuilt.accept(village))));
+                .map(loaded -> builderTask(village, site, loaded, new VillagerBody(villager))));
+    }
+
+    /**
+     * A builder on the village's work. An improvement ({@link Construction#replaces}) follows its own
+     * steps ({@link BuildOrder#upgrade}) and may take the old building's blocks out of the way.
+     */
+    private BuilderTask builderTask(Village village, Construction site, TemplateBlueprints.Loaded loaded, WorkerBody body) {
+        var world = site.replaces().map(construction::replacing).orElse(construction);
+        var steps = site.replaces()
+                .flatMap(old -> blueprints.find(old.blueprint()).map(found -> BuildOrder.upgrade(loaded.blueprint(),
+                        site.lot(), site.rotation(), found.blueprint(), old.lot(), old.rotation())))
+                .orElseGet(() -> BuildOrder.steps(loaded.blueprint()));
+        return new BuilderTask(site, loaded.blueprint(), steps, world, body, () -> villages.save(village),
+                () -> onBuilt.accept(village));
     }
 
     /**
@@ -347,8 +367,7 @@ public final class PhysicalWork {
             return Optional.of(existing);
         }
         return village.construction().flatMap(site -> blueprints.find(site.blueprint())
-                .map(loaded -> new Assignment(BUILDER, new BuilderTask(site, loaded.blueprint(), construction,
-                        new ActorBody(actor), () -> villages.save(village), () -> onBuilt.accept(village)))));
+                .map(loaded -> new Assignment(BUILDER, builderTask(village, site, loaded, new ActorBody(actor)))));
     }
 
     private boolean isActive(Village village) {

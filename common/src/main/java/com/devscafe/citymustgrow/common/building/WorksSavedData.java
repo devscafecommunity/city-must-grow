@@ -61,6 +61,14 @@ public final class WorksSavedData extends SavedData {
         setDirty();
     }
 
+    /** The building on {@code lot} is no more (it is being improved into another): its work is forgotten. */
+    public void forget(VillageId village, Lot lot) {
+        var list = works.get(village);
+        if (list != null && list.removeIf(work -> work.lot().equals(lot))) {
+            setDirty();
+        }
+    }
+
     public List<Work> of(VillageId village) {
         return List.copyOf(works.getOrDefault(village, List.of()));
     }

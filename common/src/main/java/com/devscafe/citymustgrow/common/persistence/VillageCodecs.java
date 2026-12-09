@@ -79,12 +79,20 @@ public final class VillageCodecs {
             ExtraCodecs.POSITIVE_INT.fieldOf("depth").forGetter(Lot::depth)
     ).apply(instance, Lot::new));
 
+    /** The building an improvement takes the place of. */
+    private static final Codec<Construction.Replaced> REPLACED = RecordCodecBuilder.create(instance -> instance.group(
+            LOT.fieldOf("lot").forGetter(Construction.Replaced::lot),
+            RESOURCE_ID.fieldOf("blueprint").forGetter(Construction.Replaced::blueprint),
+            Codec.intRange(0, 3).fieldOf("rotation").forGetter(Construction.Replaced::rotation)
+    ).apply(instance, Construction.Replaced::new));
+
     public static final Codec<Construction.State> CONSTRUCTION = RecordCodecBuilder.create(instance -> instance.group(
             LOT.fieldOf("lot").forGetter(Construction.State::lot),
             RESOURCE_ID.fieldOf("blueprint").forGetter(Construction.State::blueprint),
             Codec.intRange(0, 3).fieldOf("rotation").forGetter(Construction.State::rotation),
             ExtraCodecs.NON_NEGATIVE_INT.fieldOf("steps_done").forGetter(Construction.State::stepsDone),
-            Codec.BOOL.lenientOptionalFieldOf("repair", false).forGetter(Construction.State::repair)
+            Codec.BOOL.lenientOptionalFieldOf("repair", false).forGetter(Construction.State::repair),
+            REPLACED.lenientOptionalFieldOf("replaces").forGetter(Construction.State::replaces)
     ).apply(instance, Construction.State::new));
 
     public static final Codec<Chronicle.Entry> CHRONICLE_ENTRY = RecordCodecBuilder.create(instance -> instance.group(

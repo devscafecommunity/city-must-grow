@@ -207,6 +207,65 @@ public final class LotPlanner {
     }
 
     /**
+     * The lot of {@code width} by {@code depth} for a building improved where it stands: it holds
+     * the {@code old} lot (or lies within it, if smaller), at the same height, and whatever it takes
+     * beyond the old lot is free, natural, dry ground within {@link Settings#maxHeightSpread()} of
+     * that height, out of the plaza and a path's width from every other lot: never a way, a tree
+     * or a neighbour's garden. Of the spots that fit, the one with the least earth to move wins,
+     * then the one reaching furthest from the center (the village's streets stay clear). Empty if
+     * the building cannot grow there.
+     */
+    public Optional<Lot> enlarge(Lot old, ResourceId building, int width, int depth, Position center, VillagePlan plan,
+                                 Terrain terrain) {
+        int base = old.origin().y();
+        long plaza = (long) settings.plazaRadius() * settings.plazaRadius();
+        var others = plan.lots().stream().filter(lot -> !lot.equals(old)).toList();
+        int fromX = Math.min(old.origin().x(), old.maxX() - width + 1);
+        int toX = Math.max(old.origin().x(), old.maxX() - width + 1);
+        int fromZ = Math.min(old.origin().z(), old.maxZ() - depth + 1);
+        int toZ = Math.max(old.origin().z(), old.maxZ() - depth + 1);
+        Candidate best = null;
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = fromZ; z <= toZ; z++) {
+                var lot = new Lot(building, new Position(x, base, z), width, depth);
+                if (lot.distanceSquaredTo(center) < plaza
+                        || others.stream().anyMatch(other -> other.overlaps(lot, settings.pathMargin()))) {
+                    continue;
+                }
+                long cost = newGround(lot, old, base, terrain);
+                if (cost < 0) {
+                    continue;
+                }
+                long midX = 2L * x + width - 1 - 2L * center.x();
+                long midZ = 2L * z + depth - 1 - 2L * center.z();
+                var candidate = new Candidate(lot, cost, -(midX * midX + midZ * midZ));
+                if (best == null || PREFERENCE.compare(candidate, best) < 0) {
+                    best = candidate;
+                }
+            }
+        }
+        return Optional.ofNullable(best).map(Candidate::lot);
+    }
+
+    /** Blocks of earth to move on the columns of {@code lot} outside {@code old}; -1 if one of them cannot be built on. */
+    private long newGround(Lot lot, Lot old, int base, Terrain terrain) {
+        long cost = 0;
+        for (int x = lot.origin().x(); x <= lot.maxX(); x++) {
+            for (int z = lot.origin().z(); z <= lot.maxZ(); z++) {
+                if (x >= old.origin().x() && x <= old.maxX() && z >= old.origin().z() && z <= old.maxZ()) {
+                    continue;
+                }
+                var column = terrain.column(x, z);
+                if (column.surface() != Surface.BUILDABLE || Math.abs(column.groundY() - base) > settings.maxHeightSpread()) {
+                    return -1;
+                }
+                cost += Math.abs(column.groundY() - base);
+            }
+        }
+        return cost;
+    }
+
+    /**
      * Whether villagers can walk to and from the lot levelled at {@code base}: at least half of the
      * ring of columns around it, and {@link #FRONT_ACCESS} on the side facing {@code center} if
      * known, are dry and within {@link #STEP} of the base.

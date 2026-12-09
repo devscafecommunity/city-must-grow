@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.common.defense.VillageOutline;
 import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Bridges;
+import com.devscafe.citymustgrow.core.planning.Streets;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -34,8 +35,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /**
  * The cartographer's works in the world, once the village has its town hall: first the bridges
  * its footpaths need over water ({@link LevelFootpaths#bridges}), a plank deck at the water's
- * surface; then its wall ({@link Walls}), column by column on natural ground, leaving the
- * gateways and every way that crosses it open. Each block is paid from the village's stock when
+ * surface; then its main street, from the square to the gates ({@link LevelStreets}); then its
+ * wall ({@link Walls}), column by column on natural ground, leaving the gateways and every way
+ * that crosses it open. Each block is paid from the village's stock when
  * laid; a village short of material waits.
  */
 public final class LevelCartography {
@@ -58,6 +60,12 @@ public final class LevelCartography {
     private final Map<VillageId, Long> lookedAt = new HashMap<>();
     private final Map<VillageId, Boolean> hasWork = new HashMap<>();
     private final Map<VillageId, List<Position>> walls = new HashMap<>();
+    /** One gate for each gap of the village's ring: where its main street leads. */
+    private final Map<VillageId, List<Position>> gates = new HashMap<>();
+    /** The ring's columns no way crosses: the main street never runs over them. */
+    private final Map<VillageId, List<Position>> closed = new HashMap<>();
+    private final LevelStreets streets;
+    private final StreetsSavedData paved;
     private final Map<VillageId, Long> outlinedAt = new HashMap<>();
     /** Villages whose first wall (round the town hall) was looked at this run. */
     private final Set<VillageId> legacyChecked = new HashSet<>();
@@ -76,11 +84,32 @@ public final class LevelCartography {
         this.footpaths = new LevelFootpaths(level);
         this.built = level.getDataStorage().computeIfAbsent(WallsSavedData.TYPE);
         this.villages = villages;
+        this.streets = new LevelStreets(level, footpaths);
+        this.paved = StreetsSavedData.of(level);
+    }
+
+    /** The village's main street, planned to its gates ({@link LevelStreets#streetOf}). */
+    List<Position> streetOf(Village village) {
+        return streets.streetOf(village, () -> {
+            wallOf(village);
+            return gates.getOrDefault(village.id(), List.of());
+        }, () -> {
+            wallOf(village);
+            return closed.getOrDefault(village.id(), List.of());
+        });
+    }
+
+    /** Blocks of the main street the village's level calls for that are still to pave. */
+    public int streetsMissing(Village village) {
+        if (LevelStreets.pavingOf(village).isEmpty() || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+            return 0;
+        }
+        return streets.missing(village, streetOf(village));
     }
 
     /**
-     * The wall and the bridges are answers of the village's needs ({@link VillageWork#WALL},
-     * {@link VillageWork#BRIDGES}): the cartographer lays them only while {@code ordered} says a need
+     * The wall, the bridges and the main street are answers of the village's needs
+     * ({@link VillageWork#WALL}, {@link VillageWork#BRIDGES}, {@link VillageWork#STREETS}): the cartographer lays them only while {@code ordered} says a need
      * asks for them.
      */
     public LevelCartography orderedBy(BiPredicate<Village, VillageWork> ordered) {
@@ -107,8 +136,15 @@ public final class LevelCartography {
             // RP.6: the gates are where the village's ways cross the ring; only a village with
             // fewer than two such crossings gets gateways cut on the axes through its center.
             var whole = Walls.outline(points, village.site().center(), false);
-            var wall = crossings(whole) >= MIN_WAY_GATES ? whole : Walls.outline(points, village.site().center());
+            var crossed = whole.stream().filter(this::isCrossed).toList();
+            var wall = crossed.size() >= MIN_WAY_GATES ? whole : Walls.outline(points, village.site().center());
             walls.put(village.id(), wall);
+            // Its gates: the gaps of the ring (the gateways cut on the axes) and where its ways cross it.
+            var standing = Set.copyOf(wall);
+            var open = Set.copyOf(crossed);
+            closed.put(village.id(), wall.stream().filter(column -> !open.contains(column)).toList());
+            gates.put(village.id(), Streets.gates(Stream.concat(crossed.stream(),
+                    whole.stream().filter(column -> !standing.contains(column))).toList()));
             if (!wall.isEmpty() && takeDownLeftovers(village, Set.copyOf(wall))) {
                 villages.accept(village);
             }
@@ -116,13 +152,15 @@ public final class LevelCartography {
         return walls.getOrDefault(village.id(), List.of());
     }
 
-    /** Columns of the ring a way runs across (a footpath): each is a gate. */
-    private long crossings(List<Position> ring) {
-        return ring.stream().filter(column -> {
-            var base = new BlockPos(column.x(), level.getMinY(), column.z());
-            return level.isLoaded(base) && level.getBlockState(
-                    level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base).below()).is(Blocks.DIRT_PATH);
-        }).count();
+    /** Whether a way runs across the ring's column (a footpath, the paved street): it is a gate. */
+    private boolean isCrossed(Position column) {
+        var base = new BlockPos(column.x(), level.getMinY(), column.z());
+        if (!level.isLoaded(base)) {
+            return false;
+        }
+        var top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base).below();
+        var state = level.getBlockState(top);
+        return state.is(Blocks.DIRT_PATH) || paved.isStreet(top) && StreetsSavedData.isPaving(state);
     }
 
     private boolean takeDownLeftovers(Village village, Set<Position> wall) {
@@ -204,7 +242,7 @@ public final class LevelCartography {
         return !wall.isEmpty() && wall.stream().noneMatch(column -> wallSpot(column, style.get(), ring).isPresent());
     }
 
-    /** The next block to lay, nearest {@code near}: a bridge's deck first, else the wall. */
+    /** The next block to lay, nearest {@code near}: a bridge's deck first, then the main street, else the wall. */
     public Optional<Position> next(Village village, BlockPos near) {
         if (!VillageLevel.hasTownHall(village) || !level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             return Optional.empty();
@@ -219,6 +257,12 @@ public final class LevelCartography {
         }
         // Drawn first: a village grown past its wall takes the old columns down even with no material.
         var wall = wallOf(village);
+        if (ordered.test(village, VillageWork.STREETS)) {
+            var block = streets.next(village, streetOf(village), near);
+            if (block.isPresent()) {
+                return block;
+            }
+        }
         var style = Walls.styleFor(VillageLevel.of(village))
                 .filter(chosen -> Walls.cost(chosen, village.stockpile()).isPresent());
         if (style.isEmpty() || !ordered.test(village, VillageWork.WALL)) {
@@ -246,6 +290,10 @@ public final class LevelCartography {
             }
             level.setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState());
             return true;
+        }
+        var street = streetOf(village);
+        if (streets.isStreet(street, at)) {
+            return ordered.test(village, VillageWork.STREETS) && streets.pave(village, street, at);
         }
         var style = Walls.styleFor(VillageLevel.of(village));
         var ring = Set.copyOf(wallOf(village));
