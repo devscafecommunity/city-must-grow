@@ -17,8 +17,7 @@
       "amount": 6
     }
   ],
-  "villagers_per_guard": 6,
-  "max_guards": 3,
+  "max_guards": 8,
   "hire_cooldown_ticks": 24000,
   "watchtower_sight_radius": 40,
   "guard_persona": "citymustgrow:guard",

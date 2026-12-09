@@ -13,7 +13,8 @@ import java.util.Optional;
  * fence post on its rounds; the builder, between works, turns the post into a lamp if the village
  * can pay for it. Lamps grow prettier with the village ({@link VillageLevel}): a torch on a post,
  * then a lantern, then a tall lantern post. Only truly dark spots are marked (any lamp nearby lights
- * them), and a village has at most {@link #most} lamps for its level: lit, not flooded with torches.
+ * them), a few at a time, and only while a need of the village asks for lamps: lit, not flooded
+ * with torches.
  */
 public final class Lamps {
 
@@ -50,16 +51,11 @@ public final class Lamps {
     }
 
     /**
-     * The most lamps a village of this level puts up; none before its town hall stands, when all
-     * it has goes to the hall.
+     * Whether the spotter marks another spot: few enough waiting for the builder. Whether the
+     * village wants more lamps at all is its needs' to say ({@code citymustgrow:lamps}).
      */
-    public static int most(int level) {
-        return level < VillageLevel.VILLAGE ? 0 : 4 + 4 * level;
-    }
-
-    /** Whether the spotter marks another spot: few enough pending, and lamps to spare. */
-    public static boolean marksMore(int pending, int lit, int level) {
-        return pending < MOST_PENDING && pending + lit < most(level);
+    public static boolean marksMore(int pending) {
+        return pending < MOST_PENDING;
     }
 
     /**

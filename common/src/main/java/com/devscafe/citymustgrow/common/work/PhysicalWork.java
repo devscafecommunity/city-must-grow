@@ -147,6 +147,17 @@ public final class PhysicalWork {
         return cartography.hasWork(village);
     }
 
+    /** The cartographer lays the wall and the bridges only while a need of the village asks ({@link LevelCartography#orderedBy}). */
+    public PhysicalWork orderedBy(java.util.function.BiPredicate<Village, com.devscafe.citymustgrow.core.rules.VillageWork> ordered) {
+        cartography.orderedBy(ordered);
+        return this;
+    }
+
+    /** Columns of bridge deck the village's footpaths still need ({@link LevelCartography#bridgesMissing}). */
+    public int bridgesMissing(Village village) {
+        return cartography.bridgesMissing(village);
+    }
+
     /** Whether the village's wall is closed ({@link LevelCartography#wallClosed}). */
     public boolean wallClosed(Village village) {
         return cartography.wallClosed(village);

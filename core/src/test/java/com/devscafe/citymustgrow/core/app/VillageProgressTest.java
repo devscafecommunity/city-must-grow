@@ -178,4 +178,20 @@ class VillageProgressTest {
 
         assertThat(VillageProgress.goals(village, odd, DIET, VillageProgress.NOTHING_SEEN)).isEmpty();
     }
+
+    @Test
+    void the_world_hands_in_only_the_facts_it_knows_and_the_rest_read_as_nothing() {
+        var seen = VillageProgress.seen(Map.of(VillageProgress.DARK_SPOTS, () -> 3, VillageProgress.LAMPS, () -> 5));
+
+        assertThat(seen.value(VillageProgress.DARK_SPOTS)).isEqualTo(3);
+        assertThat(seen.value(VillageProgress.GUARDS)).as("nobody counted the guards").isZero();
+        assertThat(VillageProgress.WORLD).allSatisfy(fact -> {
+            assertThat(seen.knows(fact)).isTrue();
+            assertThat(VillageProgress.isKnown(fact)).isTrue();
+            assertThat(VillageProgress.NOTHING_SEEN.value(fact)).isZero();
+        });
+        assertThat(seen.knows("mood")).isFalse();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> VillageProgress.seen(Map.of("mood", () -> 1)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

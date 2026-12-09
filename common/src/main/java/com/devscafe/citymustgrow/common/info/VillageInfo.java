@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.network.Neighbourhood;
 import com.devscafe.citymustgrow.core.trade.Market;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -52,7 +53,7 @@ public final class VillageInfo {
                 .map(ranked -> new VillageBook.Pressure(ranked.need().id().toString(),
                         (int) Math.max(1, Math.round(ranked.pressure())),
                         ranked.answers().stream().findFirst().map(type -> type.id().toString()).orElse(""),
-                        ranked.committed()))
+                        ranked.committed(), ranked.works().stream().map(work -> work.id().toString()).toList()))
                 .toList();
         var tree = growth.tree().stream()
                 .map(type -> new VillageBook.Branch(type.id().toString(), type.level(), village.standing(type.id())))
@@ -77,7 +78,10 @@ public final class VillageInfo {
                 .toList();
         var defense = new VillageBook.Defense(guards, report.map(found -> found.borrowed().size()).orElse(0),
                 status.alarm(), status.threats(), report.map(found -> found.shelters()).orElse(0),
-                TownHall.built(village).isPresent());
+                TownHall.built(village).isPresent(), new VillageBook.Lately(
+                        (int) village.lately(Incidents.Kind.HOSTILES_SEEN), (int) village.lately(Incidents.Kind.HOSTILES_KILLED),
+                        (int) village.lately(Incidents.Kind.VILLAGERS_KILLED),
+                        (int) village.lately(Incidents.Kind.BUILDINGS_DAMAGED)));
         var network = dimension.network();
         List<VillageBook.Neighbour> neighbours = Neighbourhood.of(dimension.villages().all(),
                         network.settings().neighbourRadius()).lanes().stream()

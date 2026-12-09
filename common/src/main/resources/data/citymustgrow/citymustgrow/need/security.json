@@ -1,10 +1,23 @@
 {
   "pressure": 20,
-  "when": "population >= 8",
+  "urgency": "hostiles_seen + villagers_killed * 10 + buildings_damaged * 5",
+  "when": "population >= 8 or villagers_killed > 0 or buildings_damaged > 0",
   "answers": [
+    {
+      "work": "citymustgrow:lamps",
+      "when": "dark_spots > 0 and lamps < 4 + level * 4"
+    },
     {
       "building": "citymustgrow:watchtower",
       "when": "buildings.citymustgrow:watchtower < 1"
+    },
+    {
+      "work": "citymustgrow:wall",
+      "when": "wall_closed < 1"
+    },
+    {
+      "work": "citymustgrow:guards",
+      "when": "guards < level * 2 - 2 and guards * 4 < population"
     },
     {
       "building": "citymustgrow:archer_tower",

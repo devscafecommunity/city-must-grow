@@ -25,6 +25,7 @@ import com.devscafe.citymustgrow.core.rules.Need;
 import com.devscafe.citymustgrow.core.rules.Rule;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
@@ -109,8 +110,8 @@ public final class ContentLoader {
 
     /**
      * The needs villages feel, in id order. A need reading unknown metrics is reported and left out,
-     * like a rule; an answer naming a building no data pack defines is reported and dropped, the
-     * rest of the need still loads.
+     * like a rule; an answer naming a building no data pack defines, or a work the mod does not
+     * know, is reported and dropped, the rest of the need still loads.
      */
     private static List<Need> needs(Map<Identifier, ContentCodecs.NeedSpec> files, List<BuildingType> buildings,
                                     Consumer<String> problems) {
@@ -119,15 +120,22 @@ public final class ContentLoader {
         sorted(files).forEach((id, spec) -> {
             var answers = new java.util.ArrayList<Need.Answer>();
             for (var answer : spec.answers()) {
-                if (known.contains(answer.building())) {
-                    answers.add(new Need.Answer(answer.building(), answer.when().orElse(Condition.ALWAYS)));
+                var when = answer.when().orElse(Condition.ALWAYS);
+                if (answer.work().isPresent()) {
+                    if (VillageWork.of(answer.work().get()).isPresent()) {
+                        answers.add(new Need.Answer(answer.work().get(), when, true));
+                    } else {
+                        problems.accept("need " + id + " answers with unknown work " + answer.work().get());
+                    }
+                } else if (known.contains(answer.building().orElseThrow())) {
+                    answers.add(new Need.Answer(answer.building().get(), when));
                 } else {
-                    problems.accept("need " + id + " answers with unknown building " + answer.building());
+                    problems.accept("need " + id + " answers with unknown building " + answer.building().get());
                 }
             }
             var need = new Need(id, spec.pressure(), spec.urgency().orElse(new Expression.Number(0)),
                     spec.when().orElse(Condition.ALWAYS), spec.nextLevel(), answers);
-            var unknown = need.variables().stream().filter(name -> !VillageMetrics.isKnown(name)).toList();
+            var unknown = need.variables().stream().filter(name -> !VillageProgress.isKnown(name)).toList();
             if (unknown.isEmpty()) {
                 needs.add(need);
             } else {
@@ -214,8 +222,7 @@ public final class ContentLoader {
             return GuardRecruitment.defaults();
         }
         var spec = defense.get(defense.lastKey());
-        return new GuardRecruitment(spec.guardCost(), spec.villagersPerGuard(),
-                spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
+        return new GuardRecruitment(spec.guardCost(), spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
     }
 
     private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files) {

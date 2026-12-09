@@ -45,18 +45,22 @@ public final class LevelLighting {
         return rosters.marks(village.id());
     }
 
+    /** The village's lamps: those lit and the posts waiting for a light. */
+    public int lamps(Village village) {
+        return rosters.lamps(village.id()) + rosters.marks(village.id()).size();
+    }
+
     /**
-     * Marks the darkest open spot within {@link #LOOK_AROUND} of {@code around} with a fence post,
-     * if the village wants more lamps ({@link Lamps#marksMore}); the post's position, if any.
+     * The darkest open spot within {@link #LOOK_AROUND} of {@code around} where a post could stand,
+     * away from the posts already waiting; none where the world does not let villages build.
      */
-    public Optional<BlockPos> markDarkSpot(Village village, BlockPos around) {
-        var pending = rosters.marks(village.id());
-        if (!level.getGameRules().get(GameRules.MOB_GRIEFING)
-                || !Lamps.marksMore(pending.size(), rosters.lamps(village.id()), VillageLevel.of(village))) {
+    public Optional<BlockPos> darkSpot(Village village, BlockPos around) {
+        if (!level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             return Optional.empty();
         }
+        var pending = rosters.marks(village.id());
         var lots = village.plan().lots();
-        var spot = BlockPos.betweenClosedStream(around.offset(-LOOK_AROUND, 0, -LOOK_AROUND),
+        return BlockPos.betweenClosedStream(around.offset(-LOOK_AROUND, 0, -LOOK_AROUND),
                         around.offset(LOOK_AROUND, 0, LOOK_AROUND))
                 .map(column -> new BlockPos(column.getX(), 0, column.getZ()))
                 .filter(level::isLoaded)
@@ -68,14 +72,27 @@ public final class LevelLighting {
                 .min(Comparator.comparingInt((BlockPos post) -> level.getBrightness(LightLayer.BLOCK, post))
                         .thenComparingDouble(post -> post.distSqr(around))
                         .thenComparing(Comparator.naturalOrder()));
-        spot.ifPresent(post -> {
-            if (!level.getBlockState(post).isAir()) {
-                level.removeBlock(post, false);
-            }
-            level.setBlockAndUpdate(post, Blocks.OAK_FENCE.defaultBlockState());
-            rosters.mark(village.id(), new Position(post.getX(), post.getY(), post.getZ()));
-        });
-        return spot;
+    }
+
+    /**
+     * Marks {@code post} with a fence post for the builder to light, unless enough are waiting
+     * already ({@link Lamps#marksMore}). True if marked.
+     */
+    public boolean mark(Village village, BlockPos post) {
+        if (!level.getGameRules().get(GameRules.MOB_GRIEFING) || !Lamps.marksMore(rosters.marks(village.id()).size())) {
+            return false;
+        }
+        if (!level.getBlockState(post).isAir()) {
+            level.removeBlock(post, false);
+        }
+        level.setBlockAndUpdate(post, Blocks.OAK_FENCE.defaultBlockState());
+        rosters.mark(village.id(), new Position(post.getX(), post.getY(), post.getZ()));
+        return true;
+    }
+
+    /** Marks the darkest open spot near {@code around} ({@link #darkSpot}, {@link #mark}); the post's position, if any. */
+    public Optional<BlockPos> markDarkSpot(Village village, BlockPos around) {
+        return darkSpot(village, around).filter(post -> mark(village, post));
     }
 
     /** The best lamp the village can pay for now, if any. */

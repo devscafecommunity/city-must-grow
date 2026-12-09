@@ -5,7 +5,6 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.BuildingInspection;
-import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
@@ -140,8 +139,17 @@ public final class DimensionRuntime {
         this.fastGrowth = fastGrowth;
         this.repairs = repairs;
         this.training = new CartographerTraining(level, villages);
-        growth.knowing(village -> VillageProgress.seen(() -> defense.hiredGuards(village.id()).size(),
-                () -> physicalWork.wallClosed(village)));
+        growth.knowing(village -> VillageProgress.seen(Map.of(
+                VillageProgress.GUARDS, () -> defense.hiredGuards(village.id()).size(),
+                VillageProgress.WALL_CLOSED, () -> physicalWork.wallClosed(village) ? 1 : 0,
+                VillageProgress.DARK_SPOTS, () -> defense.darkSpots(village),
+                VillageProgress.LAMPS, () -> defense.lamps(village),
+                VillageProgress.UNCONNECTED, () -> growth.unconnected(village),
+                VillageProgress.BRIDGES_MISSING, () -> physicalWork.bridgesMissing(village))));
+        // Lamps, the wall, bridges and more guards are answers of the village's needs: each system
+        // does its work only while a need that presses asks for it.
+        defense.orderedBy(growth::ordered);
+        physicalWork.orderedBy(growth::ordered);
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -153,9 +161,9 @@ public final class DimensionRuntime {
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
         var blueprints = new TemplateBlueprints(level.getServer());
-        var footpaths = new LevelFootpaths(level);
         var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
         var repairsLater = new java.util.concurrent.atomic.AtomicReference<LevelRepairs>();
+        var growthLater = new java.util.concurrent.atomic.AtomicReference<LevelGrowth>();
         Consumer<Village> finishBuilding = village -> {
             if (village.construction().filter(Construction::repair).isPresent()) {
                 // A repair (R3.12): the building was there all along; only the work is done.
@@ -165,9 +173,11 @@ public final class DimensionRuntime {
             var building = village.construction().map(construction -> construction.lot().building());
             village.construction().ifPresent(construction -> works.finished(village.id(), construction.lot(),
                     construction.blueprint(), construction.rotation()));
-            village.construction().ifPresent(construction -> footpaths.connect(village, construction.lot(),
-                    blueprints.find(construction.blueprint())
-                            .map(found -> found.blueprint().front().rotated(construction.rotation()))));
+            // Its footpath starts at its front; it is laid below, once the building stands, if a need asks.
+            village.construction().ifPresent(construction -> blueprints.find(construction.blueprint())
+                    .map(found -> found.blueprint().front().rotated(construction.rotation()))
+                    .ifPresent(front -> java.util.Optional.ofNullable(growthLater.get())
+                            .ifPresent(growth -> growth.faces(construction.lot(), front))));
             village.construction().map(Construction::lot)
                     .filter(lot -> lot.building().equals(TownHall.ID))
                     .ifPresent(hall -> {
@@ -198,11 +208,12 @@ public final class DimensionRuntime {
                     .ifPresent(hall -> report.flatMap(BuildingInspection.Report::door).ifPresent(door ->
                             BuildingInspection.hangBanner(level, door, hall, Look.colourOf(village))));
             constructions(villages, content).finish(village);
+            java.util.Optional.ofNullable(growthLater.get()).ifPresent(growth -> growth.layWays(village));
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
         var cartographers = new LevelCartographers(level);
-        var growth = new LevelGrowth(level, villages, blueprints, content::content,
-                new LotPlanner(LotPlanner.Settings.defaults()))
+        var growth = remember(growthLater, new LevelGrowth(level, villages, blueprints, content::content,
+                new LotPlanner(LotPlanner.Settings.defaults())))
                 .onItsLand()
                 .planningBy(village -> config.get().cartographerRequired() ? cartographers.levelOf(village)
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))

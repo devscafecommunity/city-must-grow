@@ -169,11 +169,41 @@ class ContentCodecsTest {
         var read = content.needs().getLast();
         assertThat(read.pressure()).isEqualTo(20);
         assertThat(read.nextLevel()).isFalse();
-        assertThat(read.answers()).extracting(answer -> answer.building().toString())
+        assertThat(read.answers()).extracting(answer -> answer.id().toString())
                 .containsExactly("pack:watchtower", "pack:archer_tower");
         assertThat(content.needs().getFirst().nextLevel()).isTrue();
         assertThat(content.needs().getFirst().answers()).isEmpty();
         assertThat(content.progression().needs()).isEqualTo(content.needs());
+    }
+
+    @Test
+    void a_need_may_answer_with_a_work_that_is_no_building_and_read_what_the_world_knows() {
+        var light = ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 14, "when": "dark_spots > 0", "answers": [
+                  {"work": "citymustgrow:lamps", "when": "lamps < 12"},
+                  {"work": "citymustgrow:moat"}]}
+                """)).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE
+                .withNeeds(Map.of(Identifier.fromNamespaceAndPath("pack", "light"), light)), 2, problems::add);
+
+        assertThat(content.needs()).singleElement().satisfies(need -> assertThat(need.answers()).singleElement()
+                .satisfies(answer -> {
+                    assertThat(answer.id()).isEqualTo(ResourceId.parse("citymustgrow:lamps"));
+                    assertThat(answer.work()).isTrue();
+                }));
+        assertThat(problems).singleElement().asString().contains("need pack:light answers with unknown work citymustgrow:moat");
+    }
+
+    @Test
+    void an_answer_is_a_building_or_a_work_never_both_nor_neither() {
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 5, "answers": [{"building": "pack:hut", "work": "citymustgrow:lamps"}]}
+                """)).result()).isEmpty();
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 5, "answers": [{"when": "population > 2"}]}
+                """)).result()).isEmpty();
     }
 
     @Test
@@ -208,7 +238,7 @@ class ContentCodecsTest {
 
         assertThat(content.needs()).singleElement().satisfies(need -> {
             assertThat(need.id()).isEqualTo(ResourceId.parse("pack:pomp"));
-            assertThat(need.answers()).extracting(answer -> answer.building().toString()).containsExactly("pack:hut");
+            assertThat(need.answers()).extracting(answer -> answer.id().toString()).containsExactly("pack:hut");
         });
         assertThat(problems).hasSize(3)
                 .anyMatch(problem -> problem.contains("need pack:joy reads unknown metrics") && problem.contains("mood"))

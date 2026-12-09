@@ -18,6 +18,8 @@ import com.devscafe.citymustgrow.core.defense.Squad;
 import com.devscafe.citymustgrow.core.defense.Threat;
 import com.devscafe.citymustgrow.core.defense.VillageDefense;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -30,15 +32,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 import com.devscafe.citymustgrow.core.trade.TraderId;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.phys.AABB;
@@ -88,6 +93,8 @@ public final class LevelDefense {
     static final long WARNING_TICKS = 1_200;
     /** Standing a player earns with a village for each hostile it kills there (R3.13). */
     public static final long DEFENSE_POINTS = 1;
+    /** A dark spot the spotter saw and has not looked at again is forgotten after a day. */
+    static final long DARK_REMEMBERED_TICKS = 24_000;
 
     /** A raid on the village, from its start: how many guards the village had lost by then. */
     private record RaidLog(Raid raid, int lostBefore) {
@@ -128,6 +135,12 @@ public final class LevelDefense {
     private final Map<VillageId, Long> warnedAt = new HashMap<>();
     /** The hostiles each village watched last step, to see who killed them. */
     private final Map<VillageId, List<Mob>> watched = new HashMap<>();
+    /** The villagers each village watched last step, to count those that are killed. */
+    private final Map<VillageId, List<Villager>> watchedCivilians = new HashMap<>();
+    /** The dark spots each village's spotter saw and could not mark, and when ({@link #DARK_REMEMBERED_TICKS}). */
+    private final Map<VillageId, Map<BlockPos, Long>> darkSeen = new HashMap<>();
+    /** Whether a need of the village asks for a work now (lamps, more guards); everything, till someone says. */
+    private BiPredicate<Village, VillageWork> ordered = (village, work) -> true;
     /** This step's loans: lent guard → village it helps. */
     private Map<UUID, VillageId> loans = Map.of();
 
@@ -147,6 +160,32 @@ public final class LevelDefense {
         this.scan = new DefenseScan(level, rosters, content);
         this.lighting = new LevelLighting(level);
         this.ward = new ClericWard(level);
+    }
+
+    /**
+     * Lamps and guards beyond the garrison are answers of the village's needs
+     * ({@link VillageWork#LAMPS}, {@link VillageWork#GUARDS}): the spotter marks dark spots and the
+     * village hires only while {@code ordered} says a need asks for it.
+     */
+    public LevelDefense orderedBy(BiPredicate<Village, VillageWork> ordered) {
+        this.ordered = ordered;
+        return this;
+    }
+
+    /**
+     * Dark spots the village knows of: the posts waiting for a light, and the spots its spotter saw
+     * on its last rounds and did not mark (no need asked for lamps, or enough posts were waiting).
+     */
+    public int darkSpots(Village village) {
+        long now = level.getGameTime();
+        var seen = darkSeen.getOrDefault(village.id(), Map.of());
+        return lighting.marks(village).size()
+                + (int) seen.values().stream().filter(when -> now - when < DARK_REMEMBERED_TICKS && now >= when).count();
+    }
+
+    /** The village's lamps, lit or waiting for their light. */
+    public int lamps(Village village) {
+        return lighting.lamps(village);
     }
 
     /** Scheduler job. */
@@ -317,7 +356,24 @@ public final class LevelDefense {
             if (spotter.blockPosition().distSqr(DefenseScan.blockPos(target)) > SPOTTER_ARRIVED * SPOTTER_ARRIVED) {
                 spotter.getNavigation().moveTo(target.x() + 0.5, target.y(), target.z() + 0.5, threatened ? 0.9 : 0.6);
             } else if (!threatened && !Long.valueOf(period).equals(lookedForDark.put(watch.village().id(), period))) {
-                lighting.markDarkSpot(watch.village(), spotter.blockPosition());
+                lookForDark(watch.village(), spotter.blockPosition(), now);
+            }
+        });
+    }
+
+    /**
+     * The spotter looks round for a dark spot. What it sees is what the village's need for light
+     * reads ({@link #darkSpots}); it marks the spot for the builder only while a need asks for
+     * lamps, else it remembers it for a day, or until it looks there again.
+     */
+    private void lookForDark(Village village, BlockPos around, long now) {
+        var seen = darkSeen.computeIfAbsent(village.id(), fresh -> new HashMap<>());
+        seen.entrySet().removeIf(spot -> now - spot.getValue() >= DARK_REMEMBERED_TICKS || now < spot.getValue()
+                || (Math.abs(spot.getKey().getX() - around.getX()) <= LevelLighting.LOOK_AROUND
+                && Math.abs(spot.getKey().getZ() - around.getZ()) <= LevelLighting.LOOK_AROUND));
+        lighting.darkSpot(village, around).ifPresent(spot -> {
+            if (!ordered.test(village, VillageWork.LAMPS) || !lighting.mark(village, spot)) {
+                seen.put(spot.immutable(), now);
             }
         });
     }
@@ -361,22 +417,45 @@ public final class LevelDefense {
     /**
      * A player who killed a hostile the village was watching helped defend it (R3.13): it earns
      * {@link #DEFENSE_POINTS} of standing with the village, as fair trade would, and is thanked.
+     * The village also counts what threatened it this step ({@link Incidents}): the hostiles that
+     * came into its sight, those its guards killed and the villagers that were killed.
      */
     private void thankDefenders(VillageWatch watch) {
         var village = watch.village();
         long today = level.getGameTime() / com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY;
         var before = watched.getOrDefault(village.id(), List.of());
         var now = Set.copyOf(watch.hostiles());
+        var known = Set.copyOf(before);
+        // What threatened the village today, for its need for security (Incidents).
+        long seen = watch.hostiles().stream().filter(hostile -> !known.contains(hostile)).count();
+        long killedByGuards = 0;
         for (var hostile : before) {
             // Counted once: the step its body leaves the watch.
-            if (!hostile.isAlive() && !now.contains(hostile) && hostile.getKillCredit() instanceof ServerPlayer player) {
+            if (hostile.isAlive() || now.contains(hostile)) {
+                continue;
+            }
+            var killer = hostile.getKillCredit();
+            if (killer instanceof ServerPlayer player) {
                 com.devscafe.citymustgrow.common.trade.Markets.ledger(level)
                         .credit(village.id(), new TraderId(player.getUUID()), DEFENSE_POINTS, today);
                 player.displayClientMessage(Component.translatable("citymustgrow.news.defended", village.name())
                         .withStyle(ChatFormatting.GREEN), true);
+            } else if (killer != null && watch.guards().contains(killer)) {
+                killedByGuards++;
             }
         }
         watched.put(village.id(), List.copyOf(watch.hostiles()));
+        var living = Set.copyOf(watch.civilians());
+        long killed = watchedCivilians.getOrDefault(village.id(), List.of()).stream()
+                .filter(villager -> villager.isDeadOrDying() && !living.contains(villager))
+                .count();
+        watchedCivilians.put(village.id(), List.copyOf(watch.civilians()));
+        if (seen + killedByGuards + killed > 0) {
+            village.witness(Incidents.Kind.HOSTILES_SEEN, seen);
+            village.witness(Incidents.Kind.HOSTILES_KILLED, killedByGuards);
+            village.witness(Incidents.Kind.VILLAGERS_KILLED, killed);
+            villages.save(village);
+        }
     }
 
     /**
@@ -455,7 +534,9 @@ public final class LevelDefense {
         boolean replacing = rosters.unreplaced(village.id()) > 0 && !underAttack(village.id());
         long sinceLastHire = replacing ? Long.MAX_VALUE
                 : lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
-        var paid = recruitment.tryHire(village, watch.guards().size(), sinceLastHire, lastHire.isPresent());
+        // Beyond its garrison a village hires only while its need for security asks for more guards.
+        var paid = recruitment.tryHire(village, watch.guards().size(), () -> ordered.test(village, VillageWork.GUARDS),
+                sinceLastHire, lastHire.isPresent());
         if (paid.isEmpty()) {
             return;
         }

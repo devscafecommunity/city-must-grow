@@ -312,7 +312,7 @@ Onde difere do desenho, e porquê:
 | Desenho | Implementado | Porquê |
 |---------|--------------|--------|
 | A vila verifica o nível no conselho diário | Verifica a cada minuto (com a recontagem das camas) e antes de cada decisão | A câmara fica pronta e a vila passa a aldeia logo, sem esperar pelo dia seguinte; o crescimento rápido de debug também não fica à espera |
-| Nível 4 pede 4 guardas | Pede 3 | O data pack de defesa tem `max_guards: 3`. Os guardas por nível são do passo 4 |
+| Nível 4 pede 4 guardas | Pedia 3 até ao passo 4; agora pede 4 | O data pack de defesa tinha `max_guards: 3`. Os guardas por nível chegaram no passo 4 |
 | Nível 5 pede muralha de pedra, quartel, 2 oficinas e prosperidade 60 | Pede 30 habitantes, uma torre de arqueiro e a muralha fechada (de pedra, que é a do nível 4) | Quartel, oficinas e prosperidade ainda não existem (passos 2 e 6) |
 | Nível 6 pede prosperidade 80 e colónias ou rotas | Pede 50 habitantes e a muralha fechada (de tijolo) | Idem; o requisito de olhar para fora entra com o reino (passo 7) |
 | Candeias de tocha no nível 2 | Igual; no nível 1 a vila não põe candeias | Antes punha tochas desde o início; agora tudo o que o lugarejo tem vai para a câmara |
@@ -425,3 +425,57 @@ Por resolver:
   vila do teste vizinho. A praça tem o seu próprio teste, que a mobila diretamente.
 - No cliente, usar um atril vazio fora de qualquer vila deixa a resposta para o servidor: pôr um
   bloco encostado a um atril vazio funciona, mas sem a previsão imediata do cliente.
+
+### Passo 4: obras como respostas (feito)
+
+O que existe:
+
+- **Uma resposta pode ser uma obra que não é edifício.** No data pack, `{"work": "citymustgrow:lamps",
+  "when": "..."}` ao lado de `{"building": ...}`. As obras são cinco: candeias (nível 2), caminhos
+  (2), pontes (2), muralha (3) e mais guardas (3). O aspeto continua a seguir o nível (tocha,
+  lanterna, poste alto; paliçada, pedra, tijolo).
+- **Cada sistema pergunta às necessidades antes de trabalhar.** O vigia só marca um poste se uma
+  necessidade que aperta pede candeias; o cartógrafo só pousa muralha ou ponte se lhe pedem; a vila
+  só contrata além da guarnição se a segurança pede mais guardas; os caminhos são lançados quando
+  a ligação os pede. Antes, cada um decidia por si, com limites no código.
+- **Contadores de ameaças na vila**: hostis vistos, hostis mortos pelos guardas, aldeões mortos e
+  edifícios danificados, por dia, guardados com a vila. As métricas somam os últimos 3 dias.
+- **Segurança aperta com o que aconteceu**: 20 de base (a partir de 8 habitantes), mais 1 por
+  hostil visto, 10 por aldeão morto e 5 por edifício danificado. Uma vila pequena que perdeu
+  alguém sente-a durante 3 dias, mesmo com menos de 8 habitantes.
+- **Luz e ligação** são necessidades novas: a luz aperta com os pontos escuros que o vigia vê, a
+  ligação com os edifícios sem caminho e as pontes por pousar.
+- **Guardas por nível**: a guarnição de 3 mantém-se sempre; a segurança pede mais até `2 × nível − 2`
+  (4 no nível 3, 6 no 4, 8 no 5), um por cada 4 habitantes. O teto geral passou de 3 para 8 e o
+  nível 4 pede agora 4 guardas, como no desenho.
+- **O atril mostra-o**: nas *Necessidades*, cada uma traz as obras que a vila faz por ela; na
+  *Defesa*, o que a ameaçou nos últimos 3 dias. O `debug grow why` marca as obras na escada.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---------|--------------|--------|
+| Escada: a vila pega na primeira resposta aberta | As obras que não são edifícios fazem-se todas ao mesmo tempo, ao lado do edifício | Não ocupam lote nem o construtor da obra principal; pô-las em fila fazia uma vila às escuras esperar pela muralha |
+| Tocha, lanterna e poste alto são três respostas; paliçada, pedra e tijolo também | Uma obra por tipo (`lamps`, `wall`); o estilo vem do nível | Já era assim no código, e uma vila que sobe de nível reabre a muralha sozinha (`wall_closed` volta a 0) |
+| Caminho, ponte, rua em gravilha e calçada | Só caminho e ponte | Gravilha e calçada são o passo 5 (estradas por nível) |
+| Quartel com 6 guardas | Sem quartel; 6 guardas no nível 4 pela necessidade | O quartel ainda não existe como edifício |
+| "Edifícios sem caminho até à praça" | Edifícios cujo caminho ainda não foi lançado nesta sessão do servidor | Um edifício a que nenhum caminho chega (longe demais, cercado) contava para sempre e a necessidade nunca deixava de apertar |
+| "Caminhos longos" apertam a ligação | Não medido | Fica para as estradas do passo 5 |
+| Prosperidade conta a parte iluminada e ligada e os dias sem mortes | A prosperidade não mudou | Mexia nos requisitos dos níveis 5 e 6; os contadores já existem para o fazer depois |
+| Limite de candeias por nível no código | Na condição da resposta (`lamps < 4 + level * 4`) | Passa a ser afinável por data pack, como o resto |
+
+Por resolver:
+
+- Os pontos escuros que o vigia viu e não marcou vivem só em memória: depois de reiniciar o
+  servidor, a luz só volta a apertar quando o vigia passar por lá outra vez.
+- Depois de reiniciar, todos os edifícios contam como "sem caminho" até à primeira verificação (um
+  minuto): a ligação aperta nesse minuto e os caminhos são relançados (só pousa o que falta).
+- Uma vila de nível 1 com edifícios mostra a ligação a apertar sem resposta até ter câmara.
+- Um aldeão que morre fora da vista da vigia (longe do centro) não é contado.
+- `hostiles_seen` conta cada hostil uma vez por entrada na vista: o mesmo zombie que sai e volta
+  conta duas vezes.
+- Os contadores datam-se pelo relógio da vila (o da simulação, como a crónica). Com a economia
+  desligada na configuração esse relógio para, e o que foi contado não chega a caducar.
+- Com `mobGriefing` desligado, a vila não vê pontos escuros nem lança caminhos (não pode pôr
+  blocos), por isso essas necessidades não apertam; a muralha continua por fechar e o nível 4
+  fica fora de alcance, como já ficava.

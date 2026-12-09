@@ -138,12 +138,21 @@ public final class VillageBookScreen extends Screen {
         lines.add(line(Component.translatable("citymustgrow.book.pressures"), TITLE));
         for (var pressure : book.pressures()) {
             var need = VillageNames.need(pressure.need());
-            if (!pressure.answered()) {
-                lines.add(line(Component.translatable("citymustgrow.book.pressure.unanswered", need, pressure.pressure()), MUTED));
-            } else {
+            var works = Component.empty();
+            for (int i = 0; i < pressure.works().size(); i++) {
+                works.append(i == 0 ? "" : ", ").append(VillageNames.work(pressure.works().get(i)));
+            }
+            if (pressure.answered()) {
                 lines.add(line(Component.translatable(
                         pressure.saving() ? "citymustgrow.book.pressure.saving" : "citymustgrow.book.pressure",
                         need, pressure.pressure(), VillageNames.building(pressure.answer())), TEXT));
+                if (!pressure.works().isEmpty()) {
+                    lines.add(line(Component.translatable("citymustgrow.book.pressure.also", works), TEXT));
+                }
+            } else if (!pressure.works().isEmpty()) {
+                lines.add(line(Component.translatable("citymustgrow.book.pressure", need, pressure.pressure(), works), TEXT));
+            } else {
+                lines.add(line(Component.translatable("citymustgrow.book.pressure.unanswered", need, pressure.pressure()), MUTED));
             }
         }
         return lines;
@@ -227,6 +236,15 @@ public final class VillageBookScreen extends Screen {
                 ? line(Component.translatable("citymustgrow.book.town_hall.yes"), GOOD)
                 : muted("citymustgrow.book.town_hall.no"));
         lines.add(line(Component.translatable("citymustgrow.book.caravans", book.caravans()), TEXT));
+        var lately = defense.lately();
+        if (lately.quiet()) {
+            lines.add(line(Component.translatable("citymustgrow.book.lately.quiet"), GOOD));
+        } else {
+            lines.add(line(Component.translatable("citymustgrow.book.lately.hostiles", lately.hostilesSeen(),
+                    lately.hostilesKilled()), TEXT));
+            lines.add(line(Component.translatable("citymustgrow.book.lately.losses", lately.villagersKilled(),
+                    lately.buildingsDamaged()), lately.villagersKilled() + lately.buildingsDamaged() > 0 ? ALARM : TEXT));
+        }
         return lines;
     }
 

@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Need;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
@@ -359,7 +360,7 @@ class ShippedContentTest {
         assertThat(VillageProgress.missing(village, content.levels(), diet, VillageProgress.NOTHING_SEEN))
                 .extracting(LevelRule.Requirement::text)
                 .containsExactly("population >= 16", "built.citymustgrow:market >= 1", "built.citymustgrow:well >= 1",
-                        "guards >= 3", "wall_closed >= 1");
+                        "guards >= 4", "wall_closed >= 1");
     }
 
     /** The buildings the village would answer this shipped need with now; none while it does not press. */
@@ -371,14 +372,84 @@ class ShippedContentTest {
                 .flatMap(ranked -> ranked.answers().stream()).map(BuildingType::id).toList();
     }
 
+    /** The works that are no building the shipped needs order for the village, given what the world knows. */
+    private static java.util.Set<VillageWork> works(WorldContent content, Village village, Map<String, Double> seen) {
+        var facts = new java.util.TreeMap<String, java.util.function.DoubleSupplier>();
+        seen.forEach((name, value) -> facts.put(name, () -> value));
+        return GrowthNeeds.ordered(village, content.progression(), content.economy().diet(), VillageProgress.seen(facts));
+    }
+
+    @Test
+    void a_village_lights_its_dark_spots_from_its_town_hall_on_and_never_floods_itself_with_lamps() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var hamlet = withFarms(village(4, 8, 1_000), 1);
+        var village = withTownHall(withFarms(village(4, 8, 1_000), 1));
+
+        assertThat(works(content, hamlet, Map.of("dark_spots", 3.0))).as("all a hamlet has goes to its hall").isEmpty();
+        assertThat(works(content, village, Map.of("dark_spots", 3.0, "unconnected", 0.0))).containsExactly(VillageWork.LAMPS);
+        assertThat(works(content, village, Map.of("dark_spots", 0.0))).as("nothing dark").isEmpty();
+        assertThat(works(content, village, Map.of("dark_spots", 3.0, "lamps", 12.0))).as("twelve lamps at level 2").isEmpty();
+    }
+
+    @Test
+    void a_village_lays_its_footpaths_and_bridges_while_some_are_missing() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var hamlet = withFarms(village(4, 8, 1_000), 1);
+        var village = withTownHall(withFarms(village(4, 8, 1_000), 1));
+
+        assertThat(works(content, hamlet, Map.of("unconnected", 2.0))).isEmpty();
+        assertThat(works(content, village, Map.of("unconnected", 2.0))).containsExactly(VillageWork.PATHS);
+        assertThat(works(content, village, Map.of("bridges_missing", 5.0))).containsExactly(VillageWork.BRIDGES);
+        assertThat(works(content, village, Map.of())).isEmpty();
+    }
+
+    @Test
+    void a_town_walls_itself_and_hires_guards_as_it_grows() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var town = withTownHall(withFarms(village(16, 20, 1_000), 4));
+        town.raiseLevel(VillageLevel.TOWN);
+        var few = withTownHall(withFarms(village(7, 12, 1_000), 2));
+        few.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(works(content, town, Map.of("guards", 3.0))).containsExactlyInAnyOrder(VillageWork.WALL, VillageWork.GUARDS);
+        assertThat(works(content, town, Map.of("guards", 4.0, "wall_closed", 1.0)))
+                .as("walled, with the four guards a walled town asks for").isEmpty();
+        assertThat(works(content, few, Map.of("guards", 3.0))).as("security does not press on seven in peace").isEmpty();
+
+        var city = withTownHall(withFarms(village(40, 50, 1_000), 10));
+        city.raiseLevel(VillageLevel.CITY);
+        assertThat(works(content, city, Map.of("guards", 7.0, "wall_closed", 1.0))).containsExactly(VillageWork.GUARDS);
+        assertThat(works(content, city, Map.of("guards", 8.0, "wall_closed", 1.0))).isEmpty();
+    }
+
+    @Test
+    void a_village_that_was_attacked_feels_unsafe_however_small_for_three_days() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var attacked = withTownHall(withFarms(village(5, 8, 1_000), 2));
+        attacked.raiseLevel(VillageLevel.TOWN);
+        attacked.witness(com.devscafe.citymustgrow.core.village.Incidents.Kind.VILLAGERS_KILLED, 1);
+        attacked.witness(com.devscafe.citymustgrow.core.village.Incidents.Kind.HOSTILES_SEEN, 6);
+
+        assertThat(works(content, attacked, Map.of("guards", 3.0))).containsExactly(VillageWork.WALL);
+        var security = GrowthNeeds.rank(attacked, content.progression(), content.economy().diet(), VillageGrowth.ANY_LEVEL,
+                        type -> 0L, Optional.empty()).stream()
+                .filter(ranked -> ranked.need().id().path().equals("security")).findFirst().orElseThrow();
+        assertThat(security.pressure()).as("20, six hostiles seen, a villager killed").isEqualTo(20 + 6 + 10);
+
+        attacked.markSimulatedUntil(4 * com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY);
+        assertThat(works(content, attacked, Map.of("guards", 3.0))).as("left in peace").isEmpty();
+    }
+
     @Test
     void the_shipped_needs_all_load_and_every_building_answers_one() throws URISyntaxException {
         var content = loadShipped(new ArrayList<>());
 
         assertThat(content.needs()).extracting(need -> need.id().path())
-                .containsExactly("commerce", "food", "prosperity", "security", "shelter", "storage", "town_hall");
+                .containsExactly("commerce", "connection", "food", "light", "prosperity", "security", "shelter", "storage",
+                        "town_hall");
         assertThat(content.needs()).allSatisfy(need -> assertThat(need.pressure()).isBetween(1.0, 100.0));
-        assertThat(content.needs().stream().flatMap(need -> need.answers().stream()).map(Need.Answer::building).distinct())
+        assertThat(content.needs().stream().flatMap(need -> need.answers().stream())
+                .filter(answer -> !answer.work()).map(Need.Answer::id).distinct())
                 .containsExactlyInAnyOrderElementsOf(content.buildings().stream().map(BuildingType::id).toList());
     }
 

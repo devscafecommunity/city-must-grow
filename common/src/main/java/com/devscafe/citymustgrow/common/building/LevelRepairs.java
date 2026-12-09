@@ -12,6 +12,7 @@ import com.devscafe.citymustgrow.core.building.Style;
 import com.devscafe.citymustgrow.core.building.Weathering;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.ArrayList;
@@ -64,6 +65,8 @@ public final class LevelRepairs {
     private final Predicate<VillageId> underAttack;
     /** When each village damaged by an attack looks at its buildings next. */
     private final Map<VillageId, Long> lookAt = new HashMap<>();
+    /** Villages attacked since they last looked at their buildings: the damage they find then is counted. */
+    private final Set<VillageId> attacked = new java.util.HashSet<>();
     /** The day each village's buildings last weathered. */
     private final Map<VillageId, Long> weatheredOn = new HashMap<>();
 
@@ -91,11 +94,20 @@ public final class LevelRepairs {
             var id = village.id();
             if (underAttack.test(id)) {
                 lookAt.put(id, now + SETTLE_TICKS);
+                attacked.add(id);
                 continue;
             }
             var when = lookAt.get(id);
             if (when == null || now < when || village.construction().isPresent()) {
                 continue;
+            }
+            if (attacked.remove(id)) {
+                // What the attack cost the village, for its need for security (Incidents).
+                int damaged = inspect(village).size();
+                if (damaged > 0) {
+                    village.witness(Incidents.Kind.BUILDINGS_DAMAGED, damaged);
+                    villages.save(village);
+                }
             }
             var outcome = repairWorst(village);
             if (outcome.isEmpty()) {

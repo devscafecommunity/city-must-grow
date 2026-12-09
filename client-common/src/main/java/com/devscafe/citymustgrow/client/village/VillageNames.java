@@ -31,6 +31,12 @@ public final class VillageNames {
         return Component.translatableWithFallback("citymustgrow.need." + path, pretty(path));
     }
 
+    /** {@code citymustgrow:lamps} → "Lamps" ({@code citymustgrow.work.lamps}): a work that is no building. */
+    public static Component work(String id) {
+        var path = path(id);
+        return Component.translatableWithFallback("citymustgrow.work." + path, pretty(path));
+    }
+
     /**
      * What a level counts: a building for {@code built.<id>} and {@code buildings.<id>}, else the
      * metric by its own name ({@code citymustgrow.metric.population}).

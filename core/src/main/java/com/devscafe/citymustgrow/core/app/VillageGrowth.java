@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.Diet;
+import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,13 +34,19 @@ public final class VillageGrowth {
     }
 
     /**
-     * What weighs on the ranking besides need: what each type costs (in units of material) and the
-     * type the village was already set on, if any.
+     * What weighs on the ranking besides need: what each type costs (in units of material), the
+     * type the village was already set on, if any, and what only the {@code world} knows about the
+     * village ({@link VillageProgress#seen}).
      */
-    public record Weighing(ToLongFunction<BuildingType> cost, Optional<ResourceId> committed) {
+    public record Weighing(ToLongFunction<BuildingType> cost, Optional<ResourceId> committed, Metrics world) {
 
         /** Need alone: every type free, nothing chosen before. */
         public static final Weighing NEED_ONLY = new Weighing(type -> 0, Optional.empty());
+
+        /** Nobody watching the world. */
+        public Weighing(ToLongFunction<BuildingType> cost, Optional<ResourceId> committed) {
+            this(cost, committed, VillageProgress.NOTHING_SEEN);
+        }
     }
 
     private VillageGrowth() {
@@ -67,7 +74,7 @@ public final class VillageGrowth {
      */
     public static List<BuildingType> needs(Village village, Progression progression, Diet diet,
                                            ToIntFunction<Village> cartographer, Weighing weighing) {
-        return GrowthNeeds.rank(village, progression, diet, cartographer, weighing.cost(), weighing.committed()).stream()
+        return GrowthNeeds.rank(village, progression, diet, weighing.world(), cartographer, weighing.cost(), weighing.committed()).stream()
                 .filter(GrowthNeeds.Ranked::wanted)
                 .flatMap(ranked -> ranked.answers().stream())
                 .distinct()
@@ -90,7 +97,7 @@ public final class VillageGrowth {
             return attempts;
         }
         var tried = new TreeSet<ResourceId>();
-        var ranking = GrowthNeeds.rank(village, progression, diet, cartographer, weighing.cost(), weighing.committed());
+        var ranking = GrowthNeeds.rank(village, progression, diet, weighing.world(), cartographer, weighing.cost(), weighing.committed());
         for (var ranked : ranking) {
             if (!ranked.wanted()) {
                 continue;

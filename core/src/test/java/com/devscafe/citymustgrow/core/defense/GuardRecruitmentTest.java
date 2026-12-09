@@ -17,21 +17,40 @@ class GuardRecruitmentTest {
     private final GuardRecruitment recruitment = GuardRecruitment.defaults();
 
     @Test
-    void a_settled_village_wants_a_guard_on_each_round_and_bigger_ones_more_up_to_a_cap() {
-        var large = new GuardRecruitment(GuardRecruitment.defaults().prices(), GuardRecruitment.VILLAGERS_PER_GUARD, 6,
-                GuardRecruitment.HIRE_COOLDOWN_TICKS, GuardRecruitment.GUARD_PERSONA);
-        assertThat(recruitment.wanted(1)).isZero();
-        assertThat(recruitment.wanted(GuardRecruitment.SETTLED_POPULATION)).isEqualTo(GuardTactics.ROUND_GUARDS);
-        assertThat(recruitment.wanted(100)).isEqualTo(GuardRecruitment.MAX_GUARDS);
-        assertThat(large.wanted(12)).isEqualTo(GuardTactics.ROUND_GUARDS);
-        assertThat(large.wanted(30)).isEqualTo(5);
+    void a_settled_village_keeps_a_guard_on_each_round_and_hires_more_only_while_its_needs_ask() {
+        assertThat(recruitment.garrison(1)).isZero();
+        assertThat(recruitment.garrison(GuardRecruitment.SETTLED_POPULATION)).isEqualTo(GuardTactics.ROUND_GUARDS);
+        assertThat(recruitment.wanted(100, GuardTactics.ROUND_GUARDS, false)).isEqualTo(GuardTactics.ROUND_GUARDS);
+        assertThat(recruitment.wanted(100, GuardTactics.ROUND_GUARDS, true)).isEqualTo(GuardTactics.ROUND_GUARDS + 1);
+        assertThat(recruitment.wanted(100, GuardRecruitment.MAX_GUARDS, true)).isEqualTo(GuardRecruitment.MAX_GUARDS);
+    }
+
+    @Test
+    void a_guard_beyond_the_garrison_is_hired_only_while_the_needs_ask_for_more() {
+        var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
+
+        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, () -> false, Long.MAX_VALUE, true)).isEmpty();
+        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, () -> true, Long.MAX_VALUE, true))
+                .hasValue(new Price(GuardRecruitment.IRON, GuardRecruitment.IRON_COST));
+        assertThat(recruitment.tryHire(village, GuardRecruitment.MAX_GUARDS, () -> true, Long.MAX_VALUE, true)).isEmpty();
+    }
+
+    @Test
+    void the_needs_are_not_asked_while_the_garrison_is_short_or_the_hiring_pace_forbids() {
+        var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
+        java.util.function.BooleanSupplier never = () -> {
+            throw new AssertionError("the needs should not be asked");
+        };
+
+        assertThat(recruitment.tryHire(village, 1, never, Long.MAX_VALUE, true)).isPresent();
+        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, never, 0, true)).isEmpty();
     }
 
     @Test
     void the_first_guard_is_raised_for_free_even_by_a_village_without_iron() {
         var village = village(3, 0, 0);
 
-        assertThat(recruitment.tryHire(village, 0, Long.MAX_VALUE, false))
+        assertThat(recruitment.tryHire(village, 0, () -> false, Long.MAX_VALUE, false))
                 .hasValue(new Price(GuardRecruitment.IRON, 0));
     }
 
@@ -39,7 +58,7 @@ class GuardRecruitmentTest {
     void later_guards_are_paid_with_iron_first() {
         var village = village(12, GuardRecruitment.IRON_COST + 1, 50);
 
-        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true))
+        assertThat(recruitment.tryHire(village, 1, () -> false, Long.MAX_VALUE, true))
                 .hasValue(new Price(GuardRecruitment.IRON, GuardRecruitment.IRON_COST));
         assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(1);
         assertThat(village.stockpile().amount(GuardRecruitment.EMERALD)).isEqualTo(50);
@@ -49,7 +68,7 @@ class GuardRecruitmentTest {
     void without_iron_the_treasury_pays_in_emeralds() {
         var village = village(12, 0, GuardRecruitment.EMERALD_COST);
 
-        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true))
+        assertThat(recruitment.tryHire(village, 1, () -> false, Long.MAX_VALUE, true))
                 .hasValue(new Price(GuardRecruitment.EMERALD, GuardRecruitment.EMERALD_COST));
         assertThat(village.stockpile().amount(GuardRecruitment.EMERALD)).isZero();
     }
@@ -58,7 +77,7 @@ class GuardRecruitmentTest {
     void no_iron_nor_emeralds_no_guard() {
         var village = village(12, GuardRecruitment.IRON_COST - 1, GuardRecruitment.EMERALD_COST - 1);
 
-        assertThat(recruitment.tryHire(village, 1, Long.MAX_VALUE, true)).isEmpty();
+        assertThat(recruitment.tryHire(village, 1, () -> false, Long.MAX_VALUE, true)).isEmpty();
         assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(GuardRecruitment.IRON_COST - 1);
     }
 
@@ -66,7 +85,7 @@ class GuardRecruitmentTest {
     void a_village_with_enough_guards_keeps_its_iron() {
         var village = village(6, GuardRecruitment.IRON_COST, 0);
 
-        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, Long.MAX_VALUE, true)).isEmpty();
+        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, () -> false, Long.MAX_VALUE, true)).isEmpty();
         assertThat(village.stockpile().amount(GuardRecruitment.IRON)).isEqualTo(GuardRecruitment.IRON_COST);
     }
 
@@ -74,8 +93,8 @@ class GuardRecruitmentTest {
     void at_most_one_guard_is_hired_per_day() {
         var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
 
-        assertThat(recruitment.tryHire(village, 0, GuardRecruitment.HIRE_COOLDOWN_TICKS - 1, true)).isEmpty();
-        assertThat(recruitment.tryHire(village, 0, GuardRecruitment.HIRE_COOLDOWN_TICKS, true)).isPresent();
+        assertThat(recruitment.tryHire(village, 0, () -> false, GuardRecruitment.HIRE_COOLDOWN_TICKS - 1, true)).isEmpty();
+        assertThat(recruitment.tryHire(village, 0, () -> false, GuardRecruitment.HIRE_COOLDOWN_TICKS, true)).isPresent();
     }
 
     private static Village village(int population, long iron, long emeralds) {
@@ -99,7 +118,7 @@ class GuardRecruitmentTest {
     @org.junit.jupiter.api.Test
     void a_custom_guard_persona_is_the_only_archetype() {
         var custom = com.devscafe.citymustgrow.api.ResourceId.parse("mymod:knight");
-        var recruitment = new GuardRecruitment(GuardRecruitment.defaults().prices(), 6, 3, 100, custom);
+        var recruitment = new GuardRecruitment(GuardRecruitment.defaults().prices(), 3, 100, custom);
 
         org.assertj.core.api.Assertions.assertThat(recruitment.personaFor(1)).isEqualTo(custom);
     }

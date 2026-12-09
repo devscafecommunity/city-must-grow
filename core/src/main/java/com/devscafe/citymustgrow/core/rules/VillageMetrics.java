@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.rules;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Map;
@@ -13,7 +14,8 @@ import java.util.function.ToDoubleFunction;
  * The metrics a rule can read about a village. Plain names come from a table; families such as
  * {@code stock.<resource>} and {@code workers.<job>} are resolved by prefix. Of a kind of building,
  * {@code buildings.<id>} counts the lots (the one going up too: what the village already decided)
- * and {@code built.<id>} only those that stand.
+ * and {@code built.<id>} only those that stand. {@code hostiles_seen}, {@code hostiles_killed},
+ * {@code villagers_killed} and {@code buildings_damaged} count the last few days ({@link Incidents}).
  */
 public final class VillageMetrics implements Metrics {
 
@@ -33,7 +35,11 @@ public final class VillageMetrics implements Metrics {
             Map.entry("storage_full", c -> Storage.pressed(c.village())),
             Map.entry("level", c -> c.village().level()),
             Map.entry("prosperity", c -> Prosperity.of(c.village(), c.diet()).total()),
-            Map.entry("day", c -> GameTime.day(c.village().simulatedUntil())));
+            Map.entry("day", c -> GameTime.day(c.village().simulatedUntil())),
+            Map.entry(Incidents.Kind.HOSTILES_SEEN.key(), c -> c.village().lately(Incidents.Kind.HOSTILES_SEEN)),
+            Map.entry(Incidents.Kind.HOSTILES_KILLED.key(), c -> c.village().lately(Incidents.Kind.HOSTILES_KILLED)),
+            Map.entry(Incidents.Kind.VILLAGERS_KILLED.key(), c -> c.village().lately(Incidents.Kind.VILLAGERS_KILLED)),
+            Map.entry(Incidents.Kind.BUILDINGS_DAMAGED.key(), c -> c.village().lately(Incidents.Kind.BUILDINGS_DAMAGED)));
 
     private static final Map<String, BiFunction<Context, ResourceId, Double>> FAMILIES = Map.of(
             "stock.", (c, id) -> (double) c.village().stockpile().amount(id),

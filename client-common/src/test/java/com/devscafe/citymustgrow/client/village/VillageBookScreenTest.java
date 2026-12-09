@@ -68,6 +68,36 @@ class VillageBookScreenTest {
     }
 
     @Test
+    void works_that_are_no_building_are_listed_with_the_need_they_answer() {
+        var book = book(3, 6, List.of(), List.of(
+                new VillageBook.Pressure("citymustgrow:security", 26, "citymustgrow:watchtower", false,
+                        List.of("citymustgrow:lamps", "citymustgrow:wall")),
+                new VillageBook.Pressure("citymustgrow:connection", 18, "", false, List.of("citymustgrow:paths"))),
+                List.of(), List.of());
+
+        var lines = VillageBookScreen.needs(book);
+
+        assertThat(lines).extracting(VillageBookScreenTest::key).containsExactly(
+                "citymustgrow.book.pressures",
+                "citymustgrow.book.pressure[citymustgrow.need.security, citymustgrow.building.watchtower]",
+                "citymustgrow.book.pressure.also[Lamps, Wall]",
+                "citymustgrow.book.pressure[citymustgrow.need.connection, Paths]");
+    }
+
+    @Test
+    void the_defense_page_tells_what_threatened_the_village_lately() {
+        var quiet = book(3, 6, List.of(), List.of(), List.of(), List.of());
+        var attacked = new VillageBook("Pedra Alta", 12, 3, 6, 41, 8, 10, 37, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), "", 0,
+                new VillageBook.Defense(2, 0, false, 0, 3, true, new VillageBook.Lately(9, 4, 1, 0)), List.of(), 0, List.of());
+
+        assertThat(VillageBookScreen.defense(quiet)).extracting(VillageBookScreenTest::key)
+                .endsWith("citymustgrow.book.lately.quiet");
+        assertThat(VillageBookScreen.defense(attacked)).extracting(VillageBookScreenTest::key)
+                .endsWith("citymustgrow.book.lately.hostiles", "citymustgrow.book.lately.losses");
+    }
+
+    @Test
     void the_tree_groups_buildings_by_level_and_greys_what_is_not_reached() {
         var book = book(2, 6, List.of(), List.of(), List.of(new VillageBook.Branch("citymustgrow:town_hall", 1, 1),
                 new VillageBook.Branch("citymustgrow:farm", 2, 2), new VillageBook.Branch("citymustgrow:house", 2, 0),
