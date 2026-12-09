@@ -204,6 +204,8 @@ pré-requisito.
 - [x] Decisão por necessidades (pressão medida e escada de respostas, data pack `need/*.json`) em
       vez de uma condição por edifício; prosperidade (métrica e necessidade); casas à frente da
       população; a vila com comida e nada a apertar constrói o que o nível seguinte pede
+- [x] Ritmo da população pelas casas: cada cama livre pode trazer um habitante por dia (50 %), até
+      um por casal, com comida de reserva para a vila já crescida (antes: um por dia, 20 %)
 - [ ] Atril no centro da vila como o sítio onde se vê tudo (nível, necessidades, árvore, obra,
       stock); HUD reduzido; o baú muda-se para o armazém
 - [ ] Candeias, muralha, pontes e guardas como respostas das necessidades de luz, segurança e

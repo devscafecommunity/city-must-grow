@@ -10,7 +10,8 @@ import java.util.List;
 public final class StandardSystems {
 
     public static final int RESERVE_DAYS = 3;
-    public static final double BIRTH_CHANCE = 0.2;
+    /** The chance each free home has of filling in a day ({@link PopulationGrowth}). */
+    public static final double BIRTH_CHANCE = 0.5;
 
     private StandardSystems() {
     }

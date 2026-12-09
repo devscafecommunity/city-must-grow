@@ -139,14 +139,55 @@ class EconomySystemsTest {
     }
 
     @Test
-    void growth_needs_a_food_reserve() {
+    void growth_needs_food_in_reserve_for_the_newcomers_too() {
         var hungry = village(6, 20);
         var growth = new PopulationGrowth(ECONOMY.diet(), 3, 1.0);
 
         growth.simulateDay(hungry, day());
-        hungry.stockpile().deposit(BREAD, 9); // 36 nutrition = 6 villagers * 2/day * 3 days
+        hungry.stockpile().deposit(BREAD, 9); // 36 nutrition = 6 villagers * 2/day * 3 days: nothing for a seventh
+        growth.simulateDay(hungry, day());
+        assertThat(hungry.population()).isEqualTo(6);
+
+        hungry.stockpile().deposit(BREAD, 3); // 48 nutrition: eight mouths for three days
         growth.simulateDay(hungry, day());
 
-        assertThat(hungry.population()).isEqualTo(7);
+        assertThat(hungry.population()).isEqualTo(8);
+    }
+
+    @Test
+    void every_free_home_may_fill_in_a_day_but_no_more_than_the_village_has_couples() {
+        var roomy = village(6, 20);
+        var oneBed = village(6, 7);
+        var pair = village(2, 20);
+        for (var village : java.util.List.of(roomy, oneBed, pair)) {
+            village.stockpile().deposit(BREAD, 1_000);
+        }
+        var growth = new PopulationGrowth(ECONOMY.diet(), 3, 1.0);
+
+        growth.simulateDay(roomy, day());
+        growth.simulateDay(oneBed, day());
+        growth.simulateDay(pair, day());
+
+        assertThat(roomy.population()).isEqualTo(9); // three couples
+        assertThat(oneBed.population()).isEqualTo(7);
+        assertThat(pair.population()).isEqualTo(3);
+    }
+
+    @Test
+    void a_village_of_one_has_no_births_and_chance_decides_how_many_homes_fill() {
+        var alone = village(1, 20);
+        alone.stockpile().deposit(BREAD, 1_000);
+        var never = village(8, 20);
+        never.stockpile().deposit(BREAD, 1_000);
+        var sometimes = village(40, 80);
+        sometimes.stockpile().deposit(BREAD, 10_000);
+
+        new PopulationGrowth(ECONOMY.diet(), 3, 1.0).simulateDay(alone, day());
+        new PopulationGrowth(ECONOMY.diet(), 3, 0.0).simulateDay(never, day());
+        new PopulationGrowth(ECONOMY.diet(), 3, 0.5).simulateDay(sometimes, day());
+
+        assertThat(alone.population()).isEqualTo(1);
+        assertThat(never.population()).isEqualTo(8);
+        assertThat(sometimes.population()).isBetween(41, 59); // twenty homes at a coin toss each
     }
 }
