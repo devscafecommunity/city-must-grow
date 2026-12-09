@@ -450,17 +450,58 @@ public final class DimensionRuntime {
             if (!constructionWatch.abandoned(village, now)) {
                 continue;
             }
-            var refund = village.construction()
-                    .flatMap(construction -> blueprints.find(construction.blueprint()))
-                    .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
-                    .orElse(Map.of());
-            if (village.construction().isPresent()) {
-                village.finishConstruction();
-                villages.save(village);
-            }
-            constructionWatch.forget(village);
+            var refund = abandonWork(village).orElse(Map.of());
             CityMustGrow.LOG.info("{} abandoned a stalled work; refunded {}", village.name(), refund);
         }
+    }
+
+    /**
+     * The village gives up its work: the lot is freed and the unbuilt share of the materials
+     * refunded. What was refunded; empty if it had no work.
+     */
+    public Optional<Map<ResourceId, Long>> abandonWork(Village village) {
+        if (village.construction().isEmpty()) {
+            return Optional.empty();
+        }
+        var refund = village.construction()
+                .flatMap(construction -> blueprints.find(construction.blueprint()))
+                .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
+                .orElse(Map.of());
+        if (village.construction().isPresent()) {
+            village.finishConstruction();
+            villages.save(village);
+        }
+        constructionWatch.forget(village);
+        return Optional.of(refund);
+    }
+
+    /**
+     * Debug: the village takes down the building on {@code lot}, by the rules it takes one down by
+     * itself (free beds for whoever lives there, nothing else under way); with
+     * {@code whateverTheBeds}, even with no bed left for them. Empty if the village did not build
+     * it: it does not know what it is made of.
+     */
+    public Optional<ConstructionService.Outcome> demolish(Village village, Lot lot, boolean whateverTheBeds) {
+        var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
+        var work = works.of(village.id()).stream().filter(known -> known.lot().equals(lot)).findFirst();
+        var blueprint = work.flatMap(known -> blueprints.find(known.blueprint()));
+        if (blueprint.isEmpty()) {
+            return Optional.empty();
+        }
+        var outcome = constructions(villages, content).demolish(village, lot, blueprint.get().blueprint(),
+                work.get().rotation(), whateverTheBeds);
+        if (outcome == ConstructionService.Outcome.STARTED) {
+            works.forget(village.id(), lot);
+            VillageNews.demolishing(level, village, lot.building());
+        }
+        return Optional.of(outcome);
+    }
+
+    /** Debug: the village is forgotten, by the villages and by their network. Its blocks stay. */
+    public void forget(Village village) {
+        villages.remove(village.id());
+        network.forget(village.id());
+        constructionWatch.forget(village);
     }
 
     /** What a blueprint costs in raw village resources, or empty if there is no such template. */

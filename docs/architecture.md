@@ -763,6 +763,7 @@ core.app      NetworkService (dias da rede em lockstep com as vilas), RoadPlanni
 common.network      NetworkRuntime (job do scheduler), LevelRoadGround, LevelRoads (dirt_path)
 common.persistence  NetworkSavedData (citymustgrow_network.dat, formato próprio)
 common.command      NetworkDebug (/citymustgrow debug network ...)
+                    VillageDebug (/citymustgrow debug village ...): nível, obras, coroa, à força
 ```
 
 - **Camadas**: `core.network` só vê `village`, `economy` e `kernel`; nada abaixo de `app` depende

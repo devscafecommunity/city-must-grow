@@ -221,10 +221,19 @@ public final class ConstructionService {
      * ({@link #demolished}).
      */
     public Outcome demolish(Village village, Lot lot, Blueprint blueprint, int rotation) {
+        return demolish(village, lot, blueprint, rotation, false);
+    }
+
+    /**
+     * As {@link #demolish(Village, Lot, Blueprint, int)}; with {@code whateverTheBeds} (debug) the
+     * building comes down even if whoever sleeps in it has no other bed.
+     */
+    public Outcome demolish(Village village, Lot lot, Blueprint blueprint, int rotation, boolean whateverTheBeds) {
         if (village.construction().isPresent()) {
             return Outcome.BUSY;
         }
-        if (!village.plan().lots().contains(lot) || village.homes() - village.population() < beds(blueprint)) {
+        if (!village.plan().lots().contains(lot)
+                || (!whateverTheBeds && village.homes() - village.population() < beds(blueprint))) {
             return Outcome.NO_ROOM;
         }
         village.startConstruction(Construction.demolition(lot, blueprint.id(), rotation));
@@ -246,6 +255,39 @@ public final class ConstructionService {
         village.finishConstruction();
         repository.save(village);
         return back;
+    }
+
+    /**
+     * Debug: puts in the village's stock what {@code blueprint} costs. A cost by tag is given as
+     * the member of the tag the village holds most of; if it holds none, as the member
+     * {@code memberOf} names for the tag (nothing, if it names none). What was given.
+     */
+    public java.util.Map<ResourceId, Long> grant(Village village, Blueprint blueprint,
+                                                 java.util.function.Function<ResourceId, java.util.Optional<ResourceId>> memberOf) {
+        var given = new java.util.TreeMap<ResourceId, Long>();
+        costs.costOf(blueprint.bill()).forEach((key, amount) -> {
+            if (amount <= 0) {
+                return;
+            }
+            switch (key) {
+                case MaterialKey.Item item -> given.merge(item.id(), amount, Long::sum);
+                case MaterialKey.Tag tag -> mostHeld(village, tag).or(() -> memberOf.apply(tag.id()))
+                        .ifPresent(member -> given.merge(member, amount, Long::sum));
+            }
+        });
+        given.forEach(village.stockpile()::deposit);
+        repository.save(village);
+        return java.util.Map.copyOf(given);
+    }
+
+    /** The member of {@code tag} the village holds most of, if it holds any. */
+    private java.util.Optional<ResourceId> mostHeld(Village village, MaterialKey.Tag tag) {
+        return village.stockpile().snapshot().entrySet().stream()
+                .filter(held -> groups.contains(tag.id(), held.getKey()))
+                .filter(held -> held.getValue() > 0)
+                .max(java.util.Map.Entry.<ResourceId, Long>comparingByValue().thenComparing(
+                        java.util.Map.Entry.comparingByKey(java.util.Comparator.reverseOrder())))
+                .map(java.util.Map.Entry::getKey);
     }
 
     /**
@@ -302,12 +344,7 @@ public final class ConstructionService {
             }
             switch (key) {
                 case MaterialKey.Item item -> back.merge(item.id(), amount, Long::sum);
-                case MaterialKey.Tag tag -> village.stockpile().snapshot().entrySet().stream()
-                        .filter(held -> groups.contains(tag.id(), held.getKey()))
-                        .filter(held -> held.getValue() > 0)
-                        .max(java.util.Map.Entry.<ResourceId, Long>comparingByValue().thenComparing(
-                                java.util.Map.Entry.comparingByKey(java.util.Comparator.reverseOrder())))
-                        .map(java.util.Map.Entry::getKey)
+                case MaterialKey.Tag tag -> mostHeld(village, tag)
                         .or(() -> from.stream().flatMap(blueprint -> blueprint.bill().keySet().stream())
                                 .filter(item -> groups.contains(tag.id(), item))
                                 .sorted()

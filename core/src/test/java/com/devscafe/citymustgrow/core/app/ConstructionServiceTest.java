@@ -85,6 +85,33 @@ class ConstructionServiceTest {
         assertThat(village.construction()).isEmpty();
     }
 
+    @Test
+    void a_village_granted_a_buildings_cost_can_start_it() {
+        var given = service.grant(village, SHED, tag -> java.util.Optional.of(OAK_LOG));
+
+        assertThat(given).containsExactly(Map.entry(OAK_LOG, 1L));
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.STARTED);
+        assertThat(village.stockpile().amount(OAK_LOG)).isZero();
+    }
+
+    @Test
+    void a_grant_by_tag_is_of_the_wood_the_village_holds() {
+        var spruce = ResourceId.parse("spruce_log");
+        village.stockpile().deposit(spruce, 2);
+
+        var given = service.grant(village, SHED, tag -> java.util.Optional.of(OAK_LOG));
+
+        assertThat(given).containsExactly(Map.entry(spruce, 1L));
+        assertThat(village.stockpile().amount(spruce)).isEqualTo(3);
+        assertThat(service.grant(village, SHED, tag -> java.util.Optional.empty())).containsExactly(Map.entry(spruce, 1L));
+    }
+
+    @Test
+    void a_grant_with_no_member_for_its_tag_gives_nothing() {
+        assertThat(service.grant(village, SHED, tag -> java.util.Optional.empty())).isEmpty();
+        assertThat(village.stockpile().snapshot()).isEmpty();
+    }
+
     private Lot builtShed() {
         village.stockpile().deposit(OAK_LOG, 1);
         service.start(village, SHED, FLAT);
@@ -440,6 +467,9 @@ class ConstructionServiceTest {
 
         village.updateHomes(village.population());
         assertThat(service.demolish(village, cottage, COTTAGE, 3)).isEqualTo(Outcome.NO_ROOM);
+        // Debug: whatever the beds, it comes down.
+        assertThat(service.demolish(village, cottage, COTTAGE, 3, true)).isEqualTo(Outcome.STARTED);
+        village.finishConstruction();
         village.updateHomes(village.population() + 1);
         assertThat(service.demolish(village, new Lot(COTTAGE.id(), new Position(90, 63, 90), 3, 3), COTTAGE, 0)).isEqualTo(Outcome.NO_ROOM);
         assertThat(service.demolish(village, cottage, COTTAGE, 3)).isEqualTo(Outcome.STARTED);

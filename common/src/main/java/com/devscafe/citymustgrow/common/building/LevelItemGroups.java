@@ -20,4 +20,18 @@ public final class LevelItemGroups implements ItemGroups {
         var tag = TagKey.create(Registries.ITEM, groupKey);
         return BuiltInRegistries.ITEM.get(itemKey).map(holder -> holder.is(tag)).orElse(false);
     }
+
+    /** One item of the tag {@code group}, always the same one (the first by name), if it has any. */
+    public static java.util.Optional<ResourceId> first(ResourceId group) {
+        var groupKey = Identifier.tryBuild(group.namespace(), group.path());
+        if (groupKey == null) {
+            return java.util.Optional.empty();
+        }
+        return BuiltInRegistries.ITEM.get(TagKey.create(Registries.ITEM, groupKey)).stream()
+                .flatMap(net.minecraft.core.HolderSet::stream)
+                .flatMap(holder -> holder.unwrapKey().stream())
+                .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()))
+                .sorted()
+                .findFirst();
+    }
 }

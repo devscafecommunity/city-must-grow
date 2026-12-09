@@ -605,25 +605,7 @@ public final class LevelGrowth {
             if (stillNoRoom(target, template)) {
                 return Outcome.NO_ROOM;
             }
-            var improved = loaded.progression().improvedFrom(type.id());
-            if (!improved.isEmpty()) {
-                var outcome = improve(target, type, template, improved, service, ground);
-                if (outcome == Outcome.NO_ROOM) {
-                    noRoom.computeIfAbsent(target.id(), id -> new HashMap<>()).put(template,
-                            new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
-                }
-                return outcome;
-            }
-            var outcome = blueprints.find(blueprints.styles().dress(template, target))
-                    .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
-                    .orElse(Outcome.NO_TEMPLATE);
-            if (outcome == Outcome.NO_ROOM) {
-                // A generated building is made to fit: where its first size has no room, its smallest may.
-                outcome = VillageDesigns.smallest(target, type)
-                        .flatMap(small -> blueprints.find(blueprints.styles().dress(small, target)))
-                        .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
-                        .orElse(outcome);
-            }
+            var outcome = raise(target, type, template, loaded, service, ground);
             if (outcome == Outcome.NO_ROOM) {
                 noRoom.computeIfAbsent(target.id(), id -> new HashMap<>()).put(template,
                         new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
@@ -651,6 +633,60 @@ public final class LevelGrowth {
             openStreet(village, service, loaded);
         }
         return attempts;
+    }
+
+    /**
+     * Starts a building of {@code type} from {@code template}: where the type is what another turns
+     * into, by improving one that stands ({@link #improve}); else on a lot of its own, a generated
+     * building at its smallest where its first size has no room.
+     */
+    private Outcome raise(Village target, BuildingType type, ResourceId template, WorldContent loaded,
+                          ConstructionService service, com.devscafe.citymustgrow.core.planning.Terrain ground) {
+        var improved = loaded.progression().improvedFrom(type.id());
+        if (!improved.isEmpty()) {
+            return improve(target, type, template, improved, service, ground);
+        }
+        var outcome = blueprints.find(blueprints.styles().dress(template, target))
+                .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
+                .orElse(Outcome.NO_TEMPLATE);
+        if (outcome == Outcome.NO_ROOM) {
+            // A generated building is made to fit: where its first size has no room, its smallest may.
+            outcome = VillageDesigns.smallest(target, type)
+                    .flatMap(small -> blueprints.find(blueprints.styles().dress(small, target)))
+                    .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
+                    .orElse(outcome);
+        }
+        return outcome;
+    }
+
+    /**
+     * Debug: the village starts a building of the kind {@code building} now, by the design it would
+     * pick itself, whatever its level, its needs, its librarian and the works under way elsewhere
+     * say. With {@code free} it is first given what the design costs. Empty if the data pack has no
+     * such building.
+     */
+    public Optional<VillageGrowth.Attempt> force(Village village, ResourceId building, boolean free) {
+        var loaded = content.get();
+        var type = loaded.buildings().stream().filter(known -> known.id().equals(building)).findFirst();
+        if (type.isEmpty()) {
+            return Optional.empty();
+        }
+        var template = VillageGrowth.templateFor(village, type.get());
+        if (template.isEmpty()) {
+            return Optional.of(new VillageGrowth.Attempt(building, building, Outcome.NO_TEMPLATE));
+        }
+        var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups(), room);
+        if (village.construction().isPresent()) {
+            return Optional.of(new VillageGrowth.Attempt(building, template.get(), Outcome.BUSY));
+        }
+        if (free) {
+            blueprints.find(blueprints.styles().dress(template.get(), village))
+                    .ifPresent(found -> service.grant(village, found.blueprint(), LevelItemGroups::first));
+        }
+        var outcome = raise(village, type.get(), template.get(), loaded, service, new RememberedTerrain(terrain));
+        var attempt = new VillageGrowth.Attempt(building, template.get(), outcome);
+        log(village, attempt);
+        return Optional.of(attempt);
     }
 
     /** A city looks for a building in its main street's way this often. */

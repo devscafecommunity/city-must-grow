@@ -223,7 +223,10 @@ public final class CityMustGrowGameTests {
             new Entry("a_forged_request_payload_is_rejected", RequestGameTests::aForgedRequestPayloadIsRejected),
             new Entry("the_editor_sets_copies_pastes_and_undoes", EditorGameTests::theEditorSetsCopiesPastesAndUndoes),
             new Entry("a_gallery_a_survey_and_an_inspection_of_generated_houses",
-                    StructureToolsGameTests::aGalleryASurveyAndAnInspectionOfGeneratedHouses));
+                    StructureToolsGameTests::aGalleryASurveyAndAnInspectionOfGeneratedHouses),
+            new Entry("debug_commands_shape_a_village_and_its_works", VillageDebugGameTests::debugCommandsShapeAVillageAndItsWorks),
+            new Entry("debug_commands_found_a_colony_befriend_and_crown",
+                    VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown));
 
     private CityMustGrowGameTests() {
     }
