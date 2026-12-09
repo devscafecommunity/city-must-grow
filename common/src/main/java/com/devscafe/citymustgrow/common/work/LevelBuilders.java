@@ -5,10 +5,12 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.work.BuilderLeash;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
@@ -22,8 +24,8 @@ import net.minecraft.world.phys.AABB;
 final class LevelBuilders {
 
     static final ResourceId BUILDER = ResourceId.parse("citymustgrow:builder");
-    /** A builder of the village this close to its center counts as present. */
-    private static final int LOOK_AROUND = 64;
+    /** A builder of the village this close to its center counts as present ({@link BuilderLeash}). */
+    private static final int LOOK_AROUND = BuilderLeash.LENGTH;
     /** Between works the builder strolls this close to the center. */
     private static final int HOME_RADIUS = 24;
 
@@ -52,12 +54,14 @@ final class LevelBuilders {
     }
 
     /**
-     * The village's builder: the one it had (wherever it wandered: one far from the center is
-     * brought back), else one of its builders around, else a new one sent for at its center. It
-     * strolls only near the center between works (second playtest: the builder wandered off into
-     * the world and the works stopped). Empty without the persona.
+     * The village's builder: the one it had (wherever it wandered: one past everything the village
+     * may have a work at is brought back), else one of its builders around, else a new one sent for
+     * at its center. It strolls only near the center between works (second playtest: the builder
+     * wandered off into the world and the works stopped); a work far from the center it walks to
+     * ({@link ActorBody} steps it over if it makes no headway), and one {@code atWork} is never
+     * taken from what it is doing. Empty without the persona.
      */
-    Optional<Actor> builder(Village village) {
+    Optional<Actor> builder(Village village, Predicate<UUID> atWork) {
         var center = village.site().center();
         var centerPos = new BlockPos(center.x(), center.y(), center.z());
         var builder = existing(village)
@@ -68,7 +72,7 @@ final class LevelBuilders {
                 }));
         builder.ifPresent(actor -> {
             known.put(village.id(), actor.getUUID());
-            if (actor.blockPosition().distSqr(centerPos) > (double) LOOK_AROUND * LOOK_AROUND) {
+            if (BuilderLeash.strayed(actor.blockPosition().distSqr(centerPos), atWork.test(actor.getUUID()))) {
                 actor.getNavigation().stop();
                 actor.teleportTo(centerPos.getX() + 0.5, centerPos.getY() + 1, centerPos.getZ() + 0.5);
             }

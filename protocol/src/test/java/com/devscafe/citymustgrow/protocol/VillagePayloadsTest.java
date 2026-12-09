@@ -109,7 +109,10 @@ class VillagePayloadsTest {
     @Test
     void build_zones_and_their_switch_survive_the_wire() {
         var buffer = buffer();
-        var zones = new BuildZones(true, 10, 64, -20, 48, List.of(
+        var edge = java.util.stream.IntStream.range(0, 700)
+                .mapToObj(i -> new BuildZones.Edge(10 + i % 257 - 128, -20 + (i * 7) % 257 - 128))
+                .toList();
+        var zones = new BuildZones(true, 10, 64, -20, edge, List.of(
                 new BuildZones.Zone(BuildZones.Kind.UNDERWAY, 3, 64, 5, 9, 7),
                 new BuildZones.Zone(BuildZones.Kind.PLOT, -12, 63, 0, 13, 13)));
 
@@ -121,5 +124,16 @@ class VillagePayloadsTest {
         assertThat(BuildZones.CODEC.decode(buffer)).isEqualTo(BuildZones.NONE);
         assertThat(BuildZonesWatch.CODEC.decode(buffer)).isEqualTo(new BuildZonesWatch(true));
         assertThat(buffer.readableBytes()).isZero();
+    }
+
+    @Test
+    void an_edge_column_far_from_the_center_is_not_sent() {
+        var buffer = buffer();
+        var zones = new BuildZones(true, 0, 64, 0, List.of(new BuildZones.Edge(40, -3),
+                new BuildZones.Edge(BuildZones.MAX_REACH + 1, 0)), List.of());
+
+        BuildZones.CODEC.encode(buffer, zones);
+
+        assertThat(BuildZones.CODEC.decode(buffer).edge()).containsExactly(new BuildZones.Edge(40, -3));
     }
 }

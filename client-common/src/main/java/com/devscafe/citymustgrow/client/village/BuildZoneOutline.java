@@ -15,7 +15,7 @@ public final class BuildZoneOutline {
 
     /** Outlines are drawn again this often (particles live about a second). */
     private static final int DRAW_EVERY_TICKS = 10;
-    /** Lots farther than this from the player are not drawn. */
+    /** Lots and edge columns farther than this from the player are not drawn. */
     private static final int DRAW_RANGE = 64;
     private static final DustParticleOptions EDGE = new DustParticleOptions(0x40C040, 1.2f);
     private static final DustParticleOptions UNDERWAY = new DustParticleOptions(0xFF8020, 1.0f);
@@ -83,15 +83,19 @@ public final class BuildZoneOutline {
         }
     }
 
-    /** The circle the village builds within, on the ground, a dot every two blocks or so. */
+    /**
+     * The edge of the land the village builds on (it follows the village's shape), on the ground:
+     * a dot every other column, near the player only.
+     */
     private void outlineEdge(Minecraft minecraft) {
-        int points = Math.max(8, (int) (Math.PI * zones.radius()));
-        for (int i = 0; i < points; i++) {
-            double angle = 2 * Math.PI * i / points;
-            int x = zones.x() + (int) Math.round(zones.radius() * Math.cos(angle));
-            int z = zones.z() + (int) Math.round(zones.radius() * Math.sin(angle));
-            int ground = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            dot(minecraft, EDGE, x, ground + 0.3, z);
+        var player = minecraft.player.blockPosition();
+        for (var column : zones.edge()) {
+            if (((column.x() + column.z()) & 1) != 0 || Math.abs(column.x() - player.getX()) >= DRAW_RANGE
+                    || Math.abs(column.z() - player.getZ()) >= DRAW_RANGE) {
+                continue;
+            }
+            int ground = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.x(), column.z());
+            dot(minecraft, EDGE, column.x() + 0.5, ground + 0.3, column.z() + 0.5);
         }
     }
 

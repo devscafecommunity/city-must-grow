@@ -6,10 +6,13 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import com.devscafe.citymustgrow.core.planning.Terrain.Column;
 import com.devscafe.citymustgrow.core.planning.Terrain.Surface;
+import com.devscafe.citymustgrow.core.village.Land;
+import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillagePlan;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.stream.IntStream;
@@ -299,5 +302,58 @@ class LotPlannerTest {
         double millis = (System.nanoTime() - start) / 1_000_000.0 / runs;
 
         assertThat(millis).as("ms per plan").isLessThan(40.0);
+    }
+
+    /** A lake all round the center, dry land only from 60 blocks east on. */
+    private static FakeTerrain lakeWithAFarShore() {
+        return new FakeTerrain((x, z) -> new Column(63, x >= 60 ? Surface.BUILDABLE : Surface.WATER));
+    }
+
+    @Test
+    void a_village_out_of_room_round_its_center_builds_beside_what_it_has_further_out() {
+        var terrain = lakeWithAFarShore();
+        assertThat(planner.plan(HOUSE, 5, 5, CENTER, plan, terrain)).isEmpty();
+
+        // A house of the village already stands on the far shore: its land reaches round it.
+        var far = new Lot(HOUSE, new Position(62, 63, -2), 5, 5);
+        plan.add(far);
+        var land = Land.of(CENTER, List.of(far.origin(), new Position(far.maxX(), 63, far.maxZ())), List.of());
+
+        var lot = planner.plan(HOUSE, 5, 5, land, plan, terrain, Placement.CENTER).orElseThrow();
+
+        assertThat(lot.origin().x()).isGreaterThanOrEqualTo(60);
+        assertThat(lot.overlaps(far, SETTINGS.pathMargin())).isFalse();
+        assertThat(land.contains(lot.origin().x() + 2, lot.origin().z() + 2)).isTrue();
+        assertThat(lot.distanceSquaredTo(CENTER)).isGreaterThan((long) SETTINGS.maxRadius() * SETTINGS.maxRadius());
+    }
+
+    @Test
+    void no_lot_goes_on_land_that_is_not_the_villages() {
+        // Dry land everywhere, but the village's land is a small round patch.
+        var land = Land.around(CENTER, 12);
+        var terrain = flat();
+
+        var lots = IntStream.range(0, 40)
+                .mapToObj(i -> planner.plan(HOUSE, 5, 5, land, plan, terrain, Placement.CENTER))
+                .takeWhile(java.util.Optional::isPresent)
+                .map(java.util.Optional::orElseThrow)
+                .peek(plan::add)
+                .toList();
+
+        assertThat(lots).isNotEmpty().hasSizeLessThan(40);
+        assertThat(lots).allSatisfy(lot -> assertThat(land.contains(lot.origin().x() + 2, lot.origin().z() + 2)).isTrue());
+    }
+
+    @Test
+    void planning_reads_only_the_ground_of_the_land() {
+        var water = new FakeTerrain((x, z) -> new Column(63, Surface.WATER));
+
+        assertThat(planner.plan(HOUSE, 5, 5, Land.around(CENTER, 12), plan, water, Placement.CENTER)).isEmpty();
+
+        assertThat(water.reads).isNotEmpty();
+        assertThat(water.reads.keySet()).allSatisfy(key -> {
+            int x = (int) (key >> 32);
+            assertThat(Math.abs(x)).isLessThanOrEqualTo(12 + 5 + LotPlanner.WATER_REACH + 1);
+        });
     }
 }

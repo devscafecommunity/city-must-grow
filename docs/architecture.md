@@ -43,8 +43,10 @@ ser um único jar por loader. As únicas dependências em runtime são os própr
 ## Pacotes do core
 
 ```
-core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta)
-core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, VillagePlan/Lot, VillageSnapshot
+core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta),
+              Chamfer (distâncias numa grelha, usada pela muralha e pelo terreno)
+core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, VillagePlan/Lot, VillageSnapshot,
+              Land (o terreno onde a vila pode construir)
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
               RuleSystem → WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
 core.port     Portas: VillageRepository, GameClock, StorehouseWorld (fakes + contract tests em testFixtures)
@@ -191,7 +193,25 @@ maiores stocks e ficava sempre cheio (64 arcos ocupavam 64 slots).
 
 ## Plano de lotes
 
-`LotPlanner` (core, puro) escolhe onde vai o próximo edifício:
+`LotPlanner` (core, puro) escolhe onde vai o próximo edifício, dentro do terreno da vila.
+
+**Terreno da vila** (`core.village.Land`, terceiro playtest). O terreno segue a forma da vila; já
+não é um círculo à volta do sino:
+
+- É a união de duas coisas: tudo a ≤ 48 blocos do centro (`HEART`) e tudo a ≤ 32 blocos
+  (`REACH`) do que a vila tem, ou seja, os seus lotes e as casas e ruas da aldeia gerada (os mesmos
+  pontos que contornam a muralha, `VillageOutline`). Cada obra empurra o terreno um pouco mais
+  para fora, por isso a vila cresce para onde já está a ir.
+- Nunca passa de 128 blocos do centro (`MAX_REACH`) nem entra em chão mais perto do centro de
+  outra vila.
+- Um lote é do terreno se a sua coluna do meio o for. Sem `Land` dado (testes, câmara, colónias), o
+  planeador usa um terreno redondo com o raio das definições (`LotPlanner.heart`).
+- No jogo, `VillageLands` (common) guarda o terreno de cada vila e redesenha-o quando os lotes
+  mudam ou de minuto a minuto. É ele que diz onde a vila constrói (`LevelGrowth.onItsLand`), que
+  camas contam como casas (`SettlementScanner.homesOn`), em que vila está o jogador (HUD, livro) e
+  que borda o cliente desenha (`BuildZones.edge`, protocolo v10).
+
+O planeador:
 
 - Candidatos em anéis à volta do centro, de dentro para fora (a vila cresce compacta à volta da
   praça). Dentro do anel ganha o lote que exige menos terra movida, depois o mais perto, depois
@@ -202,7 +222,11 @@ maiores stocks e ficava sempre cheio (64 arcos ocupavam 64 slots).
   lava, troncos, tábuas, caminhos ou construções), com desnível ≤ 2 e sem lava a 2 blocos ou menos
   (`Surface.LAVA`, R2.3). O lote é nivelado na altura mediana.
 - Cada coluna do terreno é lida no máximo uma vez por planeamento; chunks descarregados contam
-  como bloqueados.
+  como bloqueados. Só se lê chão do terreno da vila.
+- Uma decisão que procura lugar para vários edifícios lê cada coluna uma só vez
+  (`RememberedTerrain`). Uma planta que não coube não volta a ser procurada durante um minuto,
+  salvo se os lotes da vila mudarem (`LevelGrowth.NO_ROOM_RETRY_TICKS`); os jogadores ouvem que a
+  vila quer construir mas não tem lugar (`VillageNews.noRoom`).
 - Os lotes ficam no `VillagePlan` da vila (SavedData formato 7). Debug: `/citymustgrow debug plan
   <largura> <profundidade>` reserva e desenha o contorno com partículas; `debug lots` lista e
   desenha os lotes da vila mais próxima.

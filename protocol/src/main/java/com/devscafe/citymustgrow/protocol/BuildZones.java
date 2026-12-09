@@ -9,14 +9,19 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * Server to client, while the player shows build zones ({@link BuildZonesWatch}): the land of the
  * village they stand in, to outline in the world. {@link #NONE} outside any village.
  *
- * @param x      the village center
- * @param radius how far from the center the village may build
- * @param zones  its lots: built, being built, set aside
+ * @param x     the village center
+ * @param edge  the columns along the edge of the land the village may build on: it follows the
+ *              village's shape, further out wherever the village has built
+ * @param zones its lots: built, being built, set aside
  */
-public record BuildZones(boolean inside, int x, int y, int z, int radius, List<Zone> zones)
+public record BuildZones(boolean inside, int x, int y, int z, List<Edge> edge, List<Zone> zones)
         implements CustomPacketPayload {
 
-    public static final BuildZones NONE = new BuildZones(false, 0, 0, 0, 0, List.of());
+    public static final BuildZones NONE = new BuildZones(false, 0, 0, 0, List.of(), List.of());
+
+    /** A column of the land's edge. */
+    public record Edge(int x, int z) {
+    }
 
     public enum Kind {
         /** A finished building. */
@@ -51,7 +56,10 @@ public record BuildZones(boolean inside, int x, int y, int z, int radius, List<Z
 
     /** No lot is wider than this; a bad packet cannot ask the client to outline half the world. */
     static final int MAX_SIDE = 64;
-    static final int MAX_RADIUS = 128;
+    /** The edge of the widest land, with room to spare; columns past it are not sent. */
+    static final int MAX_EDGE = 4096;
+    /** No land reaches this far from its center. */
+    static final int MAX_REACH = 256;
 
     public static final Type<BuildZones> TYPE = new Type<>(ProtocolVersion.channel("build_zones"));
 
@@ -61,14 +69,46 @@ public record BuildZones(boolean inside, int x, int y, int z, int radius, List<Z
                 buffer.writeInt(zones.x());
                 buffer.writeInt(zones.y());
                 buffer.writeInt(zones.z());
-                buffer.writeVarInt(zones.radius());
+                writeEdge(buffer, zones);
                 Wire.writeList(buffer, zones.zones(), Zone.CODEC);
             },
-            buffer -> new BuildZones(buffer.readBoolean(), buffer.readInt(), buffer.readInt(), buffer.readInt(),
-                    Math.clamp(buffer.readVarInt(), 0, MAX_RADIUS), Wire.readList(buffer, Zone.CODEC)));
+            buffer -> {
+                boolean inside = buffer.readBoolean();
+                int x = buffer.readInt();
+                int y = buffer.readInt();
+                int z = buffer.readInt();
+                return new BuildZones(inside, x, y, z, readEdge(buffer, x, z), Wire.readList(buffer, Zone.CODEC));
+            });
 
     public BuildZones {
+        edge = List.copyOf(edge);
         zones = List.copyOf(zones);
+    }
+
+    /** The edge goes as offsets from the center, two shorts a column: a land has many hundreds. */
+    private static void writeEdge(FriendlyByteBuf buffer, BuildZones zones) {
+        var near = zones.edge().stream()
+                .filter(column -> Math.abs(column.x() - zones.x()) <= MAX_REACH && Math.abs(column.z() - zones.z()) <= MAX_REACH)
+                .limit(MAX_EDGE)
+                .toList();
+        buffer.writeVarInt(near.size());
+        near.forEach(column -> {
+            buffer.writeShort(column.x() - zones.x());
+            buffer.writeShort(column.z() - zones.z());
+        });
+    }
+
+    private static List<Edge> readEdge(FriendlyByteBuf buffer, int x, int z) {
+        int size = buffer.readVarInt();
+        if (size < 0 || size > MAX_EDGE) {
+            throw new IllegalArgumentException("edge too long on the wire: " + size);
+        }
+        var edge = new java.util.ArrayList<Edge>(size);
+        for (int i = 0; i < size; i++) {
+            edge.add(new Edge(x + Math.clamp(buffer.readShort(), -MAX_REACH, MAX_REACH),
+                    z + Math.clamp(buffer.readShort(), -MAX_REACH, MAX_REACH)));
+        }
+        return List.copyOf(edge);
     }
 
     @Override

@@ -106,6 +106,7 @@
   "citymustgrow.news.raid_lost": "%s caiu no raid: %s guardas perdidos",
   "citymustgrow.news.defended": "%s agradece a tua ajuda na defesa",
   "citymustgrow.news.wants": "%s quer construir: %s, mas falta material: o mercado paga mais por ele",
+  "citymustgrow.news.no_room": "%s quer construir: %s, mas não encontra lugar no seu terreno",
   "citymustgrow.news.storehouse": "%s montou o baú da vila junto ao sino",
   "citymustgrow.market.interest.building": "Obras: pede %s · rep. ×%s",
   "citymustgrow.market.interest.food": "Comida · rep. ×%s",
