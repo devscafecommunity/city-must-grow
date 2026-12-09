@@ -1,7 +1,5 @@
 {
   "level": 3,
-  "priority": 10,
-  "when": "population >= 6 and buildings.citymustgrow:market < 1",
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_armorer_house_1"

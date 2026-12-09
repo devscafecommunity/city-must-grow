@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
+import com.devscafe.citymustgrow.core.rules.Need;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
+import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
@@ -129,9 +131,9 @@ class ShippedContentTest {
         var crowded = withTownHall(withFarms(village(4, 4, 100), 1));
         var hungry = withTownHall(village(2, 6, 0));
 
-        assertThat(VillageGrowth.needs(crowded, content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(VillageGrowth.needs(crowded, content.progression(), diet)).extracting(BuildingType::id)
                 .startsWith(HOUSE);
-        assertThat(VillageGrowth.needs(hungry, content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(VillageGrowth.needs(hungry, content.progression(), diet)).extracting(BuildingType::id)
                 .containsExactly(FARM);
     }
 
@@ -144,11 +146,11 @@ class ShippedContentTest {
         var fedButBig = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 1));
         var fedWithFarms = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2));
 
-        assertThat(VillageGrowth.needs(hungryWithAFarm, content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(VillageGrowth.needs(hungryWithAFarm, content.progression(), diet)).extracting(BuildingType::id)
                 .containsExactly(FARM);
-        assertThat(VillageGrowth.needs(fedButBig, content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(VillageGrowth.needs(fedButBig, content.progression(), diet)).extracting(BuildingType::id)
                 .containsExactly(FARM);
-        assertThat(VillageGrowth.needs(fedWithFarms, content.buildings(), diet)).isEmpty();
+        assertThat(VillageGrowth.needs(fedWithFarms, content.progression(), diet)).isEmpty();
     }
 
     @Test
@@ -164,13 +166,13 @@ class ShippedContentTest {
         eight.raiseLevel(VillageLevel.WALLED_TOWN);
         var guarded = withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2));
 
-        assertThat(VillageGrowth.needs(small, content.buildings(), diet)).extracting(BuildingType::id)
+        // Security is what asks for it; a walled town of seven would still raise one, as a work of
+        // prosperity, because the city it wants to be asks for an archer tower.
+        assertThat(answersTo(content, small, "security")).doesNotContain(ARCHER_TOWER);
+        assertThat(VillageGrowth.needs(town, content.progression(), diet)).extracting(BuildingType::id)
                 .doesNotContain(ARCHER_TOWER);
-        assertThat(VillageGrowth.needs(town, content.buildings(), diet)).extracting(BuildingType::id)
-                .doesNotContain(ARCHER_TOWER);
-        assertThat(VillageGrowth.needs(eight, content.buildings(), diet)).extracting(BuildingType::id)
-                .contains(ARCHER_TOWER);
-        assertThat(VillageGrowth.needs(guarded, content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(answersTo(content, eight, "security")).containsExactly(WATCHTOWER, ARCHER_TOWER);
+        assertThat(VillageGrowth.needs(guarded, content.progression(), diet)).extracting(BuildingType::id)
                 .doesNotContain(ARCHER_TOWER);
         assertThat(content.buildings()).filteredOn(type -> type.id().equals(ARCHER_TOWER)).singleElement()
                 .extracting(BuildingType::placement).isEqualTo(com.devscafe.citymustgrow.core.village.Placement.EDGE);
@@ -185,10 +187,10 @@ class ShippedContentTest {
         var onePile = full(withAlreadySettledBuildings(withFarms(village(8, 12, 1_000), 2)), "cobblestone");
         var few = full(withAlreadySettledBuildings(withFarms(village(7, 12, 1_000), 2)), "cobblestone", "oak_log");
 
-        assertThat(VillageGrowth.needs(roomy, content.buildings(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
-        assertThat(VillageGrowth.needs(pressed, content.buildings(), diet)).extracting(BuildingType::id).contains(STOREHOUSE);
-        assertThat(VillageGrowth.needs(onePile, content.buildings(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
-        assertThat(VillageGrowth.needs(few, content.buildings(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
+        assertThat(VillageGrowth.needs(roomy, content.progression(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
+        assertThat(VillageGrowth.needs(pressed, content.progression(), diet)).extracting(BuildingType::id).contains(STOREHOUSE);
+        assertThat(VillageGrowth.needs(onePile, content.progression(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
+        assertThat(VillageGrowth.needs(few, content.progression(), diet)).extracting(BuildingType::id).doesNotContain(STOREHOUSE);
     }
 
     /** The village with its stock of these goods at capacity. */
@@ -205,9 +207,9 @@ class ShippedContentTest {
 
         var crowdedAndHungry = village(4, 4, 0);
 
-        assertThat(VillageGrowth.needs(crowdedAndHungry, content.buildings(), content.economy().diet()))
+        assertThat(VillageGrowth.needs(crowdedAndHungry, content.progression(), content.economy().diet()))
                 .extracting(BuildingType::id).startsWith(TOWN_HALL);
-        assertThat(VillageGrowth.needs(withTownHall(crowdedAndHungry), content.buildings(), content.economy().diet()))
+        assertThat(VillageGrowth.needs(withTownHall(crowdedAndHungry), content.progression(), content.economy().diet()))
                 .extracting(BuildingType::id).doesNotContain(TOWN_HALL);
     }
 
@@ -217,7 +219,7 @@ class ShippedContentTest {
 
         var settled = village(0, 4, 100);
 
-        assertThat(VillageGrowth.needs(settled, content.buildings(), content.economy().diet())).isEmpty();
+        assertThat(VillageGrowth.needs(settled, content.progression(), content.economy().diet())).isEmpty();
     }
 
     @Test
@@ -319,9 +321,9 @@ class ShippedContentTest {
 
         var hungryAndCrowded = village(4, 4, 0);
 
-        assertThat(VillageGrowth.needs(hungryAndCrowded, content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(VillageGrowth.needs(hungryAndCrowded, content.progression(), diet)).extracting(BuildingType::id)
                 .containsExactly(TOWN_HALL);
-        assertThat(VillageGrowth.needs(withTownHall(hungryAndCrowded), content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(VillageGrowth.needs(withTownHall(hungryAndCrowded), content.progression(), diet)).extracting(BuildingType::id)
                 .startsWith(FARM, HOUSE);
         assertThat(content.buildings()).filteredOn(BuildingType::blocking).extracting(BuildingType::id)
                 .containsExactly(TOWN_HALL);
@@ -352,11 +354,72 @@ class ShippedContentTest {
 
         assertThat(VillageProgress.advance(village, content.levels(), diet, VillageProgress.NOTHING_SEEN))
                 .hasValue(VillageLevel.TOWN);
-        assertThat(VillageGrowth.needs(village, content.buildings(), diet)).extracting(BuildingType::id)
+        assertThat(VillageGrowth.needs(village, content.progression(), diet)).extracting(BuildingType::id)
                 .contains(MARKET, WELL, WATCHTOWER).doesNotContain(ARCHER_TOWER);
         assertThat(VillageProgress.missing(village, content.levels(), diet, VillageProgress.NOTHING_SEEN))
                 .extracting(LevelRule.Requirement::text)
                 .containsExactly("population >= 16", "built.citymustgrow:market >= 1", "built.citymustgrow:well >= 1",
                         "guards >= 3", "wall_closed >= 1");
+    }
+
+    /** The buildings the village would answer this shipped need with now; none while it does not press. */
+    private static List<ResourceId> answersTo(WorldContent content, Village village, String need) {
+        return GrowthNeeds.rank(village, content.progression(), content.economy().diet(), VillageGrowth.ANY_LEVEL,
+                        type -> 0L, Optional.empty()).stream()
+                .filter(ranked -> ranked.need().id().equals(ResourceId.parse("citymustgrow:" + need)))
+                .filter(GrowthNeeds.Ranked::wanted)
+                .flatMap(ranked -> ranked.answers().stream()).map(BuildingType::id).toList();
+    }
+
+    @Test
+    void the_shipped_needs_all_load_and_every_building_answers_one() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        assertThat(content.needs()).extracting(need -> need.id().path())
+                .containsExactly("commerce", "food", "prosperity", "security", "shelter", "storage", "town_hall");
+        assertThat(content.needs()).allSatisfy(need -> assertThat(need.pressure()).isBetween(1.0, 100.0));
+        assertThat(content.needs().stream().flatMap(need -> need.answers().stream()).map(Need.Answer::building).distinct())
+                .containsExactlyInAnyOrderElementsOf(content.buildings().stream().map(BuildingType::id).toList());
+    }
+
+    @Test
+    void a_fed_village_with_nothing_pressing_builds_what_its_next_level_asks_for() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var diet = content.economy().diet();
+        // The third playtest: a hall, a storehouse, one farm, spare beds and food. Nothing presses.
+        var idle = withTownHall(withFarms(village(4, 8, 1_000), 1));
+        idle.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
+
+        for (var pressing : List.of("food", "shelter", "storage", "security", "commerce", "town_hall")) {
+            assertThat(answersTo(content, idle, pressing)).as(pressing).isEmpty();
+        }
+        assertThat(VillageGrowth.needs(idle, content.progression(), diet)).extracting(BuildingType::id)
+                .containsExactly(FARM); // the town it wants to be asks for two
+        assertThat(answersTo(content, idle, "prosperity")).containsExactly(FARM);
+
+        // Short of food it saves its stock instead: prosperity is for villages that have enough.
+        var lean = withTownHall(withFarms(village(4, 8, 4), 1));
+        lean.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
+        assertThat(answersTo(content, lean, "prosperity")).isEmpty();
+    }
+
+    @Test
+    void houses_come_before_the_people_who_will_live_in_them() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        // Beds for everyone is no longer enough: a quarter more must be free, or nobody is born.
+        assertThat(answersTo(content, withTownHall(withFarms(village(8, 9, 1_000), 2)), "shelter")).containsExactly(HOUSE);
+        assertThat(answersTo(content, withTownHall(withFarms(village(8, 10, 1_000), 2)), "shelter")).isEmpty();
+        assertThat(answersTo(content, withTownHall(withFarms(village(4, 5, 1_000), 1)), "shelter")).isEmpty();
+    }
+
+    @Test
+    void the_last_levels_ask_for_a_village_that_thrives() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        assertThat(content.levels().above(VillageLevel.WALLED_TOWN).orElseThrow().requires())
+                .extracting(LevelRule.Requirement::text).contains("prosperity >= 60");
+        assertThat(content.levels().above(VillageLevel.CITY).orElseThrow().requires())
+                .extracting(LevelRule.Requirement::text).contains("prosperity >= 80");
     }
 }

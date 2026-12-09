@@ -17,9 +17,11 @@ import com.devscafe.citymustgrow.core.economy.MaterialCosts;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
+import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Expression;
 import com.devscafe.citymustgrow.core.rules.LevelLadder;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
+import com.devscafe.citymustgrow.core.rules.Need;
 import com.devscafe.citymustgrow.core.rules.Rule;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
@@ -57,6 +59,7 @@ public final class ContentLoader {
     public static final FileToIdConverter CHAINS = FileToIdConverter.json("citymustgrow/chain");
     public static final FileToIdConverter WINDFALLS = FileToIdConverter.json("citymustgrow/windfall");
     public static final FileToIdConverter LEVELS = FileToIdConverter.json("citymustgrow/level");
+    public static final FileToIdConverter NEEDS = FileToIdConverter.json("citymustgrow/need");
 
     /** Highest data pack file format this version reads; a file may declare its own with a {@code format} field. */
     public static final int FORMAT = 1;
@@ -80,7 +83,8 @@ public final class ContentLoader {
                 scan(resources, FOUNDING, ContentCodecs.FOUNDING, problems),
                 scan(resources, CHAINS, ContentCodecs.CHAIN, problems),
                 scan(resources, WINDFALLS, ContentCodecs.WINDFALLS, problems),
-                scan(resources, LEVELS, ContentCodecs.LEVEL, problems)), nutritionPerVillager, problems);
+                scan(resources, LEVELS, ContentCodecs.LEVEL, problems),
+                scan(resources, NEEDS, ContentCodecs.NEED, problems)), nutritionPerVillager, problems);
     }
 
     static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
@@ -95,11 +99,42 @@ public final class ContentLoader {
                         entry.getValue().priority(), entry.getValue().cooldown()))
                 .toList(), VillageMetrics::isKnown, problems);
         var defense = sorted(files.defense());
+        var buildings = buildings(files.buildings());
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
-                materialCosts(files.materials()), buildings(files.buildings(), problems),
+                materialCosts(files.materials()), buildings,
                 defenseSettings(defense), guardRecruitment(defense), networkSettings(files.network()),
                 founding(files.founding()), crafts(files.chains(), problems), windfalls(files.windfalls()),
-                levels(files.levels(), problems));
+                levels(files.levels(), problems), needs(files.needs(), buildings, problems));
+    }
+
+    /**
+     * The needs villages feel, in id order. A need reading unknown metrics is reported and left out,
+     * like a rule; an answer naming a building no data pack defines is reported and dropped, the
+     * rest of the need still loads.
+     */
+    private static List<Need> needs(Map<Identifier, ContentCodecs.NeedSpec> files, List<BuildingType> buildings,
+                                    Consumer<String> problems) {
+        var known = buildings.stream().map(BuildingType::id).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+        var needs = new java.util.ArrayList<Need>();
+        sorted(files).forEach((id, spec) -> {
+            var answers = new java.util.ArrayList<Need.Answer>();
+            for (var answer : spec.answers()) {
+                if (known.contains(answer.building())) {
+                    answers.add(new Need.Answer(answer.building(), answer.when().orElse(Condition.ALWAYS)));
+                } else {
+                    problems.accept("need " + id + " answers with unknown building " + answer.building());
+                }
+            }
+            var need = new Need(id, spec.pressure(), spec.urgency().orElse(new Expression.Number(0)),
+                    spec.when().orElse(Condition.ALWAYS), spec.nextLevel(), answers);
+            var unknown = need.variables().stream().filter(name -> !VillageMetrics.isKnown(name)).toList();
+            if (unknown.isEmpty()) {
+                needs.add(need);
+            } else {
+                problems.accept("need " + id + " reads unknown metrics " + unknown);
+            }
+        });
+        return needs;
     }
 
     /**
@@ -183,27 +218,13 @@ public final class ContentLoader {
                 spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
     }
 
-    /** Building types whose condition reads unknown metrics are reported and skipped, like rules. */
-    private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files, Consumer<String> problems) {
+    private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files) {
         return sorted(files).entrySet().stream()
-                .filter(entry -> knowsAll(entry.getKey(), entry.getValue(), problems))
-                .map(entry -> new BuildingType(entry.getKey(), entry.getValue().priority(), entry.getValue().when(),
-                        entry.getValue().templates(), entry.getValue().fallback(), entry.getValue().shelter(),
-                        entry.getValue().urgency().orElse(new Expression.Number(0)), entry.getValue().blocking(),
+                .map(entry -> new BuildingType(entry.getKey(), entry.getValue().templates(), entry.getValue().fallback(),
+                        entry.getValue().shelter(), entry.getValue().blocking(),
                         entry.getValue().requiresCartographerLevel(), entry.getValue().placement(),
                         entry.getValue().level()))
                 .toList();
-    }
-
-    private static boolean knowsAll(ResourceId id, BuildingSpec spec, Consumer<String> problems) {
-        var variables = new TreeSet<String>();
-        spec.when().collectVariables(variables);
-        spec.urgency().ifPresent(urgency -> urgency.collectVariables(variables));
-        var unknown = variables.stream().filter(name -> !VillageMetrics.isKnown(name)).toList();
-        if (!unknown.isEmpty()) {
-            problems.accept("building " + id + " reads unknown metrics " + unknown);
-        }
-        return unknown.isEmpty();
     }
 
     /** All cost files merged in id order: a later file overrides an item's cost from an earlier one. */

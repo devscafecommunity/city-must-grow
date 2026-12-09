@@ -1,8 +1,6 @@
 {
   "level": 2,
   "shelter": true,
-  "priority": 12,
-  "when": "population >= 4 and (buildings.citymustgrow:storehouse < 1 or (storage_full >= 2 and buildings.citymustgrow:storehouse * 8 <= population))",
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_masons_house_1"

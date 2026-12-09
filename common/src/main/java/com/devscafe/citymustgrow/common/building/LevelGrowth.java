@@ -11,7 +11,7 @@ import com.devscafe.citymustgrow.common.world.VillageLands;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.GrowthCouncil;
-import com.devscafe.citymustgrow.core.app.GrowthPriorities;
+import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
@@ -42,9 +42,9 @@ import net.minecraft.util.profiling.Profiler;
 /**
  * Villages near a player decide on their own what to build. Their beds are recounted from the
  * world's home POIs first (villages founded without a bell, and every finished house, change
- * them), then, at most once a day ({@link GrowthCouncil}), the best need of the data pack building
- * types is started from a vanilla template: ranked by urgency and cost, sticking to the building it
- * was saving for ({@link GrowthPriorities}, R2.12), and dressed in the village's style and colour
+ * them), then, at most once a day ({@link GrowthCouncil}), the answer to its most pressing need
+ * is started from a vanilla template: needs ranked by pressure and cost, sticking to the building it
+ * was saving for ({@link GrowthNeeds}, R2.12), and dressed in the village's style and colour
  * ({@link VillageStyles}, R2.13). A decision that takes longer than {@link #BUDGET_NANOS} is logged
  * (R2.15); it shows in the profiler as {@code citymustgrow_growth}.
  *
@@ -340,7 +340,7 @@ public final class LevelGrowth {
 
     public List<BuildingType> needs(Village village) {
         var loaded = content.get();
-        return VillageGrowth.needs(village, loaded.buildings(), loaded.economy().diet(), cartographer, weighing(village, loaded));
+        return VillageGrowth.needs(village, loaded.progression(), loaded.economy().diet(), cartographer, weighing(village, loaded));
     }
 
     /** What weighs on the village's choice besides need: what each building costs it, and what it is saving for. */
@@ -359,18 +359,19 @@ public final class LevelGrowth {
     }
 
     /**
-     * R2.12, {@code debug grow why}: every building type, ranked as the village sees it now, with
-     * whether its condition holds, its urgency and cost, whether the stock affords it, and whether
-     * the village is set on it.
+     * R2.12, {@code debug grow why}: every need, ranked as the village sees it now, with how hard
+     * it presses, the buildings of its ladder and why each is or is not an answer, what the first
+     * answer costs, whether the stock affords it, and whether the village is set on it.
      */
     public List<Reason> why(Village village) {
         var loaded = content.get();
         var groups = new LevelItemGroups();
-        return GrowthPriorities.rank(village, loaded.buildings(), loaded.economy().diet(), cartographer,
+        return GrowthNeeds.rank(village, loaded.progression(), loaded.economy().diet(), cartographer,
                         type -> units(village, type, loaded), Optional.ofNullable(committed.get(village.id())))
                 .stream()
                 .map(ranked -> {
-                    var template = VillageGrowth.templateFor(village, ranked.type())
+                    var template = ranked.answers().stream().findFirst()
+                            .flatMap(type -> VillageGrowth.templateFor(village, type))
                             .map(found -> blueprints.styles().dress(found, village));
                     boolean affordable = template.flatMap(blueprints::find)
                             .map(found -> Payment.canPay(village.stockpile(), loaded.materials().costOf(found.blueprint().bill()),
@@ -381,8 +382,8 @@ public final class LevelGrowth {
                 .toList();
     }
 
-    /** One line of {@link #why}: the ranking, the template the village would use, whether it can pay. */
-    public record Reason(GrowthPriorities.Ranked ranked, Optional<ResourceId> template, boolean affordable) {
+    /** One line of {@link #why}: the need's ranking, the template of its first answer, whether the village can pay it. */
+    public record Reason(GrowthNeeds.Ranked ranked, Optional<ResourceId> template, boolean affordable) {
     }
 
     /**
@@ -436,7 +437,7 @@ public final class LevelGrowth {
             }
             return outcome;
         };
-        var attempts = VillageGrowth.grow(village, loaded.buildings(), loaded.economy().diet(), cartographer,
+        var attempts = VillageGrowth.grow(village, loaded.progression(), loaded.economy().diet(), cartographer,
                 weighing(village, loaded), starter);
         commit(village, attempts);
         attempts.forEach(attempt -> log(village, attempt));

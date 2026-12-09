@@ -1,6 +1,7 @@
 {
   "requires": [
     "population >= 30",
+    "prosperity >= 60",
     "built.citymustgrow:archer_tower >= 1",
     "wall_closed >= 1"
   ]

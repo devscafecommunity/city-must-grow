@@ -201,6 +201,49 @@ final class GrowthGameTests {
         });
     }
 
+    /**
+     * The third playtest: a village with its hall, a storehouse, a farm, spare beds, food and
+     * materials felt no need and stopped for good. Now it builds what the town it wants to be asks
+     * for: a second farm, as a work of prosperity.
+     */
+    static void aVillageWithStockAndNothingPressingBuildsForProsperity(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundHamlet(helper, Landscape.PLAINS, "Prosperidade Teste");
+        village.raiseLevel(VillageLevel.VILLAGE);
+        village.growPopulation(4);
+        for (int x = 2; x <= 10; x += 2) {
+            placeBed(helper, new BlockPos(x, 1, 3)); // five beds: one spare, a quarter of the people
+        }
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 200);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 200);
+        village.stockpile().deposit(ResourceId.parse("coal"), 20);
+        village.stockpile().deposit(ResourceId.parse("bread"), 80);
+        village.plan().add(new Lot(TOWN_HALL, new Position(10_200, 1, 10_200), 1, 1));
+        village.plan().add(new Lot(FARM, ELSEWHERE_1, 1, 1));
+        village.plan().add(new Lot(STOREHOUSE, ELSEWHERE_2, 1, 1));
+        var growth = growth(helper);
+        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+
+        helper.runAfterDelay(2, () -> {
+            growth.countHomes(village);
+            var pressing = growth.why(village).stream().filter(reason -> reason.ranked().wanted())
+                    .map(reason -> reason.ranked().need().id().path()).toList();
+            helper.assertTrue(pressing.equals(java.util.List.of("prosperity")),
+                    "only prosperity should press, got " + pressing + " with " + village.homes() + " beds");
+            var attempts = growth.decide(village);
+            boolean builtFarm = !attempts.isEmpty() && attempts.getFirst().building().equals(FARM)
+                    && attempts.getFirst().outcome() == Outcome.STARTED;
+            helper.assertTrue(builtFarm, "a second farm should start, got " + attempts);
+        });
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(village.construction().isEmpty() && village.plan().lots().size() == 4,
+                    "the farm should finish");
+            villages(helper).remove(village.id());
+            builder.discard();
+        });
+    }
+
     static void aSettledVillageBuildsNothing(GameTestHelper helper) {
         prepareGround(helper);
         var village = foundVillage(helper, Landscape.PLAINS, "Sossego Teste");
@@ -264,6 +307,7 @@ final class GrowthGameTests {
         BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.OAK_PLANKS));
         var village = foundVillage(helper, Landscape.DESERT, "Sem Lugar Teste");
+        village.plan().add(new Lot(TOWN_HALL, ELSEWHERE_2, 1, 1)); // a town has its hall: nothing holds the houses back
         village.growPopulation(CROWD);
         village.stockpile().deposit(ResourceId.parse("cobblestone"), 120);
         village.stockpile().deposit(ResourceId.parse("oak_log"), 10);

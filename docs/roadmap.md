@@ -9,7 +9,7 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **Progressão da vila (Fase 7)**: o terceiro playtest mostrou a vila a estagnar por decidir com
 > condições soltas presas à população. A Fase 7 dá-lhe um nível, uma árvore de construções e
 > decisão por necessidades. Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md)
-> (passo 1, nível e árvore, feito; os restantes por fazer).
+> (passos 1 e 2, nível, árvore e necessidades, feitos; os restantes por fazer).
 
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
@@ -209,8 +209,9 @@ pré-requisito.
 - [x] Nível da vila (1 a 6) guardado, com requisitos por data pack (`level/<n>.json`); os edifícios
       ganham nível mínimo; o que lia `VillageTier` (candeias, muralha, ofícios) lê o nível; notícia
       e crónica ao subir; o HUD e o `debug grow why` mostram o nível e o que falta para o seguinte
-- [ ] Decisão por necessidades (pressão medida e escada de respostas) em vez de uma condição por
-      edifício; prosperidade; casas à frente da população; a vila com recursos nunca fica parada
+- [x] Decisão por necessidades (pressão medida e escada de respostas, data pack `need/*.json`) em
+      vez de uma condição por edifício; prosperidade (métrica e necessidade); casas à frente da
+      população; a vila com comida e nada a apertar constrói o que o nível seguinte pede
 - [ ] Atril no centro da vila como o sítio onde se vê tudo (nível, necessidades, árvore, obra,
       stock); HUD reduzido; o baú muda-se para o armazém
 - [ ] Candeias, muralha, pontes e guardas como respostas das necessidades de luz, segurança e

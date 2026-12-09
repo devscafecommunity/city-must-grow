@@ -23,16 +23,17 @@ public final class VillageMetrics implements Metrics {
     private record Context(Village village, Diet diet) {
     }
 
-    private static final Map<String, ToDoubleFunction<Context>> NAMED = Map.of(
-            "population", c -> c.village().population(),
-            "homes", c -> c.village().homes(),
-            "free_homes", c -> Math.max(0, c.village().homes() - c.village().population()),
-            "food", c -> c.diet().nutritionIn(c.village().stockpile()),
-            "food_days", VillageMetrics::foodDays,
-            "storage", c -> Storage.capacity(c.village()),
-            "storage_full", c -> Storage.pressed(c.village()),
-            "level", c -> c.village().level(),
-            "day", c -> GameTime.day(c.village().simulatedUntil()));
+    private static final Map<String, ToDoubleFunction<Context>> NAMED = Map.ofEntries(
+            Map.entry("population", c -> c.village().population()),
+            Map.entry("homes", c -> c.village().homes()),
+            Map.entry("free_homes", c -> Math.max(0, c.village().homes() - c.village().population())),
+            Map.entry("food", c -> c.diet().nutritionIn(c.village().stockpile())),
+            Map.entry("food_days", c -> foodDays(c.village(), c.diet())),
+            Map.entry("storage", c -> Storage.capacity(c.village())),
+            Map.entry("storage_full", c -> Storage.pressed(c.village())),
+            Map.entry("level", c -> c.village().level()),
+            Map.entry("prosperity", c -> Prosperity.of(c.village(), c.diet()).total()),
+            Map.entry("day", c -> GameTime.day(c.village().simulatedUntil())));
 
     private static final Map<String, BiFunction<Context, ResourceId, Double>> FAMILIES = Map.of(
             "stock.", (c, id) -> (double) c.village().stockpile().amount(id),
@@ -88,8 +89,9 @@ public final class VillageMetrics implements Metrics {
         }
     }
 
-    private static double foodDays(Context c) {
-        long need = c.diet().dailyNeed(c.village().population());
-        return need == 0 ? PLENTY_OF_DAYS : (double) c.diet().nutritionIn(c.village().stockpile()) / need;
+    /** Days the village's food lasts at what its people eat; {@link #PLENTY_OF_DAYS} with no one to feed. */
+    public static double foodDays(Village village, Diet diet) {
+        long need = diet.dailyNeed(village.population());
+        return need == 0 ? PLENTY_OF_DAYS : (double) diet.nutritionIn(village.stockpile()) / need;
     }
 }

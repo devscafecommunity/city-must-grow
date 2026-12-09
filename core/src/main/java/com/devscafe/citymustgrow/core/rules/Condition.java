@@ -6,6 +6,9 @@ import java.util.Set;
 /** Boolean expression of the rule language: comparisons combined with {@code and/or/not}. */
 public sealed interface Condition {
 
+    /** Holds whatever the metrics say: what a need or an answer with no condition of its own asks. */
+    Condition ALWAYS = new Compare(Comparison.EQUAL, new Expression.Number(0), new Expression.Number(0));
+
     boolean test(Metrics metrics);
 
     void collectVariables(Set<String> into);

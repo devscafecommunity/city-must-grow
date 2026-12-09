@@ -403,13 +403,27 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
 
 ## Crescimento (o que construir)
 
-- **Core**: `BuildingType` (id, prioridade, condição na linguagem de regras, templates por
-  `Landscape` + `default`). `VillageGrowth.needs` filtra os tipos cuja condição se verifica e
-  ordena-os com `GrowthPriorities` (R2.12): urgência − 0,05 × unidades de material (máx. 10) + 8 se
-  a vila já poupa para esse tipo (histerese; `LevelGrowth` guarda o compromisso até a obra
-  arrancar). `debug grow why` mostra a tabela inteira; `VillageGrowth.grow` tenta-os por ordem (uma obra de cada vez) até um
-  arrancar: uma necessidade sem dinheiro ou sem espaço não bloqueia a seguinte. O template é
-  escolhido de forma determinística pela vila e pelo número de lotes (as ruas não ficam iguais).
+- **Core**: `BuildingType` diz o que o edifício é e como se constrói (id, templates por
+  `Landscape` + `default`, abrigo, se bloqueia, colocação, nível mínimo). Quando a vila o quer
+  está nas **necessidades** (Fase 7, passo 2): `Need` (`core.rules`) tem uma pressão de 0 a 100
+  (base mais `urgency`, zero enquanto o `when` falha) e uma escada de `Answer` (edifício e
+  pergunta de diagnóstico). `Progression` (`core.app`) junta necessidades, edifícios e escada de
+  níveis, que é tudo o que a decisão lê.
+- `GrowthNeeds.rank` ordena as necessidades: pressão − 0,05 × unidades de material da primeira
+  resposta (máx. 10) + 8 se a vila já poupa para uma das respostas (histerese, R2.12; `LevelGrowth`
+  guarda o compromisso até a obra arrancar). Para cada uma diz o estado de cada resposta
+  (`OPEN`, `NOT_NEEDED`, `LOCKED`, `NEEDS_CARTOGRAPHER`, `NO_TEMPLATE`, `UNKNOWN`), que é o que o
+  `debug grow why` mostra. Uma necessidade com `nextLevel` responde primeiro com o que a
+  `LevelRule` seguinte pede (`LevelRule.buildingsAsked`) e a vila ainda não tem: é assim que uma
+  vila com tudo em ordem continua a construir.
+- `VillageGrowth.grow` percorre as necessidades por essa ordem (uma obra de cada vez) até uma
+  arrancar. Dentro de uma necessidade, a resposta sem lugar dá a vez à seguinte; a resposta sem
+  materiais fecha a necessidade (a vila poupa para ela) e passa-se à necessidade seguinte, exceto
+  se o edifício bloqueia (a câmara), que para tudo. Um edifício pedido por duas necessidades é
+  tentado uma vez. O template é escolhido de forma determinística pela vila e pelo número de
+  lotes (as ruas não ficam iguais).
+- `Prosperity` (`core.rules`) mede a vila de 0 a 100 em cinco parcelas com teto (comida, camas
+  livres, tesouro, variedade de bens, tipos de edifício de pé); é a métrica `prosperity`.
 - `GrowthCouncil`: no máximo uma decisão por dia por vila, nunca no dia em que a vila é vista, e
   uma vila por verificação (`nextToMeet`), para não somar várias decisões no mesmo tick.
 - Métrica nova `buildings.<id>`: lotes do plano com esse tipo de edifício (o lote guarda o tipo,
@@ -423,8 +437,8 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   `level` e `built.<id>`, os edifícios de pé) mais dois factos do mundo, `guards` e `wall_closed`,
   que o `DimensionRuntime` fornece por `VillageProgress.seen` (só são lidos quando um requisito os
   pede e os anteriores já se cumprem; longe do mundo valem 0).
-- `BuildingType.level` é o nível mínimo: o `GrowthPriorities` marca cada tipo como `unlocked` e só
-  quer os desbloqueados. `LevelGrowth.advance` corre em cada verificação (1200 ticks) e antes de
+- `BuildingType.level` é o nível mínimo: o `GrowthNeeds` marca como `LOCKED` a resposta que a vila
+  ainda não pode construir. `LevelGrowth.advance` corre em cada verificação (1200 ticks) e antes de
   cada decisão, guarda a vila e avisa os jogadores (`VillageNews.levelUp`). `Lamps`, `Walls` e
   `JobQuota` leem o nível.
 - **Adaptador** `LevelGrowth` (job de `DimensionRuntime`, a cada 1200 ticks): para vilas com o

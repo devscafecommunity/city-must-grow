@@ -1,7 +1,11 @@
 package com.devscafe.citymustgrow.core.rules;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -40,6 +44,33 @@ public record LevelRule(int level, List<Requirement> requires) {
     /** The requirements that do not hold yet, in the order they were written. */
     public List<Requirement> missing(Metrics metrics) {
         return requires.stream().filter(requirement -> !requirement.condition().test(metrics)).toList();
+    }
+
+    /**
+     * The buildings the level plainly asks for, and how many of each: the requirements written as
+     * {@code built.<id> >= n} (or {@code buildings.<id> >= n}). What a level asks in any other way
+     * (people, food, a closed wall) is not something a village can simply build.
+     */
+    public Map<ResourceId, Integer> buildingsAsked() {
+        var asked = new TreeMap<ResourceId, Integer>();
+        for (var requirement : requires) {
+            if (requirement.condition() instanceof Condition.Compare(var comparison, var left, var right)
+                    && comparison == Condition.Comparison.GREATER_OR_EQUAL
+                    && left instanceof Expression.Variable(var name)
+                    && right instanceof Expression.Number(var count)) {
+                building(name).ifPresent(id -> asked.merge(id, (int) Math.ceil(count), Math::max));
+            }
+        }
+        return asked;
+    }
+
+    private static Optional<ResourceId> building(String metric) {
+        for (var family : List.of("built.", "buildings.")) {
+            if (metric.startsWith(family)) {
+                return Optional.of(ResourceId.parse(metric.substring(family.length())));
+            }
+        }
+        return Optional.empty();
     }
 
     /** Every metric the requirements read, sorted. */

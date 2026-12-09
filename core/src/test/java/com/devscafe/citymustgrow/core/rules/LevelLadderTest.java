@@ -69,4 +69,15 @@ class LevelLadderTest {
     void no_rule_leads_to_the_level_every_village_starts_at() {
         assertThatThrownBy(() -> LevelRule.of(1, "population >= 1")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void a_level_knows_the_buildings_it_plainly_asks_for() {
+        var rule = LevelRule.of(4, "population >= 16", "built.citymustgrow:market >= 1", "buildings.citymustgrow:farm >= 2",
+                "built.citymustgrow:farm >= 3", "wall_closed >= 1", "built.citymustgrow:well < 2",
+                "built.citymustgrow:house >= 1 or population >= 40");
+
+        assertThat(rule.buildingsAsked()).containsExactly(
+                Map.entry(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:farm"), 3),
+                Map.entry(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:market"), 1));
+    }
 }
