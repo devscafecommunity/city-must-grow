@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_hostile_down_in_a_cave_is_no_threat",
+  "environment": "citymustgrow:defense",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 200
+}

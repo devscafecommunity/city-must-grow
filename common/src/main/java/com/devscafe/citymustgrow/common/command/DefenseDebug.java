@@ -58,11 +58,15 @@ public final class DefenseDebug {
         var defense = view.dimension().defense();
         return defense.report(view.village().id())
                 .map(report -> {
-                    reply(context, ("%s: alarm=%s squad=%s hired=%d borrowed=%d shelters=%d\nthreats: %s\nguards: %s"
+                    reply(context, ("%s: alarm=%s squad=%s hired=%d borrowed=%d shelters=%d indoors=%d"
+                            + "\nno way to: %s round points, %d threats\nthreats: %s\nguards: %s"
                             + "\nvillagers: %s").formatted(
                             view.village().name(), report.alarm() ? "on" : "off",
                             report.squad().name().toLowerCase(Locale.ROOT),
                             defense.hiredGuards(view.village().id()).size(), report.borrowed().size(), report.shelters(),
+                            report.indoors(),
+                            report.noWay().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]")),
+                            report.outOfReach().size(),
                             report.threats().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]")),
                             report.guards().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]")),
                             report.civilians().stream().map(DefenseDebug::describe).collect(Collectors.joining(", ", "[", "]"))));

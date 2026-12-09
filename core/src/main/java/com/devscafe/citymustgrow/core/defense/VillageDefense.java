@@ -1,18 +1,25 @@
 package com.devscafe.citymustgrow.core.defense;
 
+import com.devscafe.citymustgrow.core.village.Position;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 
 /**
  * The defense of one village, step by step: warnings spread ({@link AlertNetwork}), the village
  * remembers what its guards heard of ({@link ThreatMap}), the guards decide ({@link GuardTactics})
  * and the villagers react ({@link CivilianProtocol}). A raid, or the bell, sounds the alarm: for a
- * while every villager gathers at the rally point and the guards hold it.
+ * while every villager hides in the houses at the heart of the village ({@link Refuges}) and the
+ * guards hold them. Calm guards walk their {@link Rounds}; a threat no guard finds a way to is
+ * left alone a while ({@link Pursuit}).
  *
  * <p>Pure and deterministic: the adapter feeds a {@link Situation} and carries out the orders.
  */
@@ -25,11 +32,15 @@ public final class VillageDefense {
     private final CivilianProtocol civilians;
     private final Squad squad = new Squad();
     private final GuardCommitment commitment = new GuardCommitment(GuardCommitment.DEFAULT_MIN_TICKS);
+    private final Rounds rounds = new Rounds();
+    private final Pursuit pursuit = new Pursuit();
     /** Villagers sent to a refuge keep going there this long after the danger is out of sight (10 s). */
     static final long SHELTER_HOLD_TICKS = 200;
     /** Last refuge order per villager and until when it holds: no turning back halfway (R3.10). */
     private final Map<UUID, CivilianOrder.Shelter> sheltering = new LinkedHashMap<>();
     private final Map<UUID, Long> shelterUntil = new LinkedHashMap<>();
+    /** Those that walk the rounds besides the guards (the spotter). */
+    private final Set<UUID> roundWalkers = new TreeSet<>();
     private boolean alarmSounded;
     private long alarmUntil;
 
@@ -51,10 +62,41 @@ public final class VillageDefense {
         boolean alarm = alarmed(situation.now());
         var civilianOrders = keepSheltering(situation,
                 civilians.orders(situation, alarm, alert.alertedCivilians()), alarm);
-        var chased = withinLeash(situation, threats.known());
-        var guardOrders = commitment.apply(situation.now(), tactics.plan(situation, chased, alarm, squad,
-                Refuges.holdPoints(situation, civilianOrders)), situation, chased);
-        return new Orders(calledBack(situation, guardOrders), civilianOrders);
+        var chased = pursuit.within(withinLeash(situation, threats.known()), situation.now());
+        var refuges = new TreeMap<UUID, Position>();
+        civilianOrders.forEach(order -> {
+            if (order instanceof CivilianOrder.Shelter shelter) {
+                refuges.put(shelter.civilian(), shelter.rally());
+            }
+        });
+        var walkers = new TreeSet<UUID>();
+        situation.guards().forEach(guard -> walkers.add(guard.id()));
+        walkers.addAll(roundWalkers);
+        rounds.keepOnly(walkers);
+        var guardOrders = calledBack(situation, commitment.apply(situation.now(), tactics.plan(situation, chased, alarm,
+                squad, Refuges.holdPoints(situation, civilianOrders), rounds, refuges), situation, chased));
+        pursuit.follow(guardOrders, situation, situation.now());
+        return new Orders(guardOrders, civilianOrders);
+    }
+
+    /**
+     * The next point of {@code route} for someone who walks the village's rounds without being one
+     * of its guards (its spotter): it shares what the guards found out about the route, the points
+     * nobody has a way to. Empty: a break from the round.
+     */
+    public Optional<Position> round(UUID walker, Position here, List<Position> route, int direction, long now) {
+        roundWalkers.add(walker);
+        return rounds.next(walker, here, route, direction, now);
+    }
+
+    /** The points of the rounds nobody found a way to lately, left out of them for now. */
+    public List<Position> blockedWaypoints() {
+        return rounds.avoided();
+    }
+
+    /** The known threats no guard is sent after right now: one of them found no way to it. */
+    public Set<UUID> outOfReach() {
+        return pursuit.givenUp();
     }
 
     /** A guard already beyond the leash is called back to the rally point whatever it was doing (R3.4). */
@@ -141,7 +183,7 @@ public final class VillageDefense {
     }
 
     /** Why a guard does what it does now (the last step), for {@code debug ai why}. */
-    public java.util.Optional<String> why(UUID guard) {
+    public Optional<String> why(UUID guard) {
         return commitment.why(guard);
     }
 

@@ -39,7 +39,8 @@ class SheltersAndNightTest {
         var orders = new VillageDefense(SETTINGS).step(situation(List.of(at(1, 26, 0)), List.of(),
                 List.of(at(100, 30, 2)), List.of(EAST_HOUSE, WEST_HOUSE), false, NOON));
 
-        assertThat(orders.civilians()).containsExactly(new CivilianOrder.Shelter(id(1), RALLY));
+        // The other house, across the village: never the open square at its center.
+        assertThat(orders.civilians()).containsExactly(new CivilianOrder.Shelter(id(1), WEST_HOUSE));
     }
 
     @Test
@@ -61,11 +62,11 @@ class SheltersAndNightTest {
 
         assertThat(orders.civilians()).containsExactlyInAnyOrder(new CivilianOrder.Shelter(id(1), EAST_HOUSE),
                 new CivilianOrder.Shelter(id(2), EAST_HOUSE), new CivilianOrder.Shelter(id(3), WEST_HOUSE),
-                new CivilianOrder.Shelter(id(4), RALLY));
-        // No threat to chase: every guard holds a refuge, spread over all three, busiest first.
+                new CivilianOrder.Shelter(id(4), EAST_HOUSE));
+        // No threat to chase: every guard holds a house the villagers are in, spread over both, busiest first.
         assertThat(orders.guards()).hasSize(6).allMatch(GuardOrder.HoldRally.class::isInstance)
                 .extracting(order -> ((GuardOrder.HoldRally) order).rally())
-                .contains(EAST_HOUSE, WEST_HOUSE, RALLY);
+                .containsOnly(EAST_HOUSE, WEST_HOUSE);
     }
 
     @Test

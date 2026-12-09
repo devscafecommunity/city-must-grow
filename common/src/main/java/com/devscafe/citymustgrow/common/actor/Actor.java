@@ -14,8 +14,11 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -31,19 +34,17 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.RangedAttackMob;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.Items;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The mod's own actor ({@code citymustgrow:actor}): one generic humanoid with a villager's head
@@ -166,6 +167,21 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     public boolean underOrders() {
         return level().getGameTime() <= ordersUntil;
+    }
+
+    /**
+     * The home only bounds its strolls. Under orders the defense decides how far it goes (its own
+     * leash): vanilla melee drops a target outside the home every tick, which left a guard sent
+     * after a zombie beyond it standing still in front of it (sixth playtest).
+     */
+    @Override
+    public boolean isWithinHome(BlockPos pos) {
+        return underOrders() || super.isWithinHome(pos);
+    }
+
+    @Override
+    public boolean isWithinHome(Vec3 pos) {
+        return underOrders() || super.isWithinHome(pos);
     }
 
     public Optional<VillageId> village() {

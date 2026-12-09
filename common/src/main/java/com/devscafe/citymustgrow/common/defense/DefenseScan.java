@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -63,6 +64,17 @@ final class DefenseScan {
     private static final int MAX_GUARDS = 8;
     private static final int MAX_HOSTILES = 24;
     private static final long ROUTES_TICKS = 1_200;
+    /** The village's houses are looked up again every five seconds (a new house, a bed moved). */
+    private static final long HOUSES_TICKS = 100;
+    /** Beds this far from the center are the village's, like its villagers. */
+    private static final int HOUSE_RADIUS = MEMBER_RADIUS;
+    /** Beds this close to each other (on the map) are in the same house. */
+    private static final int SAME_HOUSE = 4;
+    private static final int ROOM_HEIGHT = 3;
+    /** A built house counts as inside up to this far above its ground (two floors and a roof). */
+    private static final int LOT_HEIGHT = 12;
+    /** A hostile this close that the villager can see is in the room with it. */
+    private static final double IN_THE_ROOM = 5;
     /** A hired guard away this long (a day) is struck off the roster (R3.6). */
     static final long AWAY_TICKS = 24_000;
     /** The rally point stands this many blocks out of the hall's door (RP.1). */
@@ -76,8 +88,17 @@ final class DefenseScan {
     private final Supplier<WorldContent> content;
     private final Map<VillageId, GuardRoutes> routes = new HashMap<>();
     private final Map<VillageId, Gathering> gatherings = new HashMap<>();
+    private final Map<VillageId, Houses> houses = new HashMap<>();
     /** Since when each hired guard that was not found has been away. */
     private final Map<UUID, Long> away = new HashMap<>();
+
+    /** A house villagers hide in: where they stand in it, and the space that counts as inside it. */
+    private record House(Position spot, BoundingBox inside) {
+    }
+
+    /** The village's houses as of {@code at}: looked up again every {@link #HOUSES_TICKS}. */
+    private record Houses(long at, List<House> all) {
+    }
 
     /** Where a village gathers, worked out for one hall and center (the door is looked up once). */
     private record Gathering(Optional<Lot> hall, Position center, Position rally) {
@@ -112,10 +133,14 @@ final class DefenseScan {
                 .map(Lot::origin)
                 .toList();
         var routes = routes(village);
-        return new VillageWatch(village, center, VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS), guards,
-                VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES), raid != null && raid.isActive(),
-                bellRinging(center), watchtowers, shelters(village), level.isDarkOutside(), rally(village),
-                routes.perimeter(), routes.inner(), spotter(village), posts(village));
+        var houses = houses(village, active);
+        var watchedCivilians = VillageWatch.nearestFirst(civilians, center, MAX_CIVILIANS);
+        var watchedHostiles = VillageWatch.nearestFirst(hostiles, center, MAX_HOSTILES);
+        return new VillageWatch(village, center, watchedCivilians, guards,
+                watchedHostiles, raid != null && raid.isActive(),
+                bellRinging(center), watchtowers, houses.stream().map(House::spot).toList(), level.isDarkOutside(),
+                rally(village), routes.perimeter(), routes.inner(), spotter(village), posts(village),
+                indoors(watchedCivilians, watchedHostiles, houses));
     }
 
     /** The village's spotter, if it is around; one that is gone is struck off. */
@@ -264,20 +289,74 @@ final class DefenseScan {
 
     /**
      * Where villagers can hide: the middle of every built lot of a shelter type (houses, the
-     * storehouse), one block above its ground. The lot still under construction does not count.
+     * storehouse), one block above its ground (the lot still under construction does not count),
+     * and every house the village did not build itself: wherever it has a bed under a roof (nearer
+     * its center than any other village's), beds {@link #SAME_HOUSE} blocks apart or less being one
+     * house. A village the world generated has nothing but those to begin with.
      */
-    private List<Position> shelters(Village village) {
+    private List<House> houses(Village village, List<Village> active) {
+        long now = level.getGameTime();
+        var known = houses.get(village.id());
+        if (known != null && now >= known.at() && now - known.at() < HOUSES_TICKS) {
+            return known.all();
+        }
         var shelterTypes = content.get().buildings().stream()
                 .filter(BuildingType::shelter)
                 .map(BuildingType::id)
                 .collect(Collectors.toSet());
         var building = village.underway();
-        return village.plan().lots().stream()
+        var all = new ArrayList<House>();
+        village.plan().lots().stream()
                 .filter(lot -> shelterTypes.contains(lot.building()))
                 .filter(lot -> building.map(underway -> !underway.equals(lot)).orElse(true))
-                .map(lot -> new Position(lot.origin().x() + lot.width() / 2, lot.origin().y() + 1,
-                        lot.origin().z() + lot.depth() / 2))
-                .toList();
+                .forEach(lot -> all.add(new House(new Position(lot.origin().x() + lot.width() / 2, lot.origin().y() + 1,
+                        lot.origin().z() + lot.depth() / 2),
+                        new BoundingBox(lot.origin().x(), lot.origin().y(), lot.origin().z(), lot.maxX(),
+                                lot.origin().y() + LOT_HEIGHT, lot.maxZ()))));
+        var lots = village.plan().lots();
+        var center = blockPos(village.site().center());
+        level.getPoiManager().findAll(type -> type.is(PoiTypes.HOME), pos -> true, center, HOUSE_RADIUS,
+                        PoiManager.Occupancy.ANY)
+                .map(BlockPos::immutable)
+                .sorted(Comparator.comparingDouble((BlockPos bed) -> bed.distSqr(center)).thenComparing(Comparator.naturalOrder()))
+                .filter(bed -> level.isLoaded(bed) && !level.canSeeSky(bed.above()))
+                .filter(bed -> nearest(bed, active).equals(village.id()))
+                .filter(bed -> lots.stream().noneMatch(lot -> lot.origin().x() <= bed.getX() && bed.getX() <= lot.maxX()
+                        && lot.origin().z() <= bed.getZ() && bed.getZ() <= lot.maxZ()))
+                .forEach(bed -> {
+                    if (all.stream().noneMatch(house -> house.inside().isInside(bed))) {
+                        all.add(new House(new Position(bed.getX(), bed.getY(), bed.getZ()), new BoundingBox(bed.getX() - SAME_HOUSE,
+                                bed.getY() - 1, bed.getZ() - SAME_HOUSE, bed.getX() + SAME_HOUSE, bed.getY() + ROOM_HEIGHT,
+                                bed.getZ() + SAME_HOUSE)));
+                    }
+                });
+        houses.put(village.id(), new Houses(now, List.copyOf(all)));
+        return all;
+    }
+
+    /**
+     * The villagers inside a house right now, and the house each is in: within its walls, under a
+     * roof, and with no hostile in there with it (none within {@link #IN_THE_ROOM} blocks that it
+     * can see: one behind a wall or a shut door is outside).
+     */
+    private Map<UUID, Position> indoors(List<Villager> civilians, List<Mob> hostiles, List<House> houses) {
+        var indoors = new HashMap<UUID, Position>();
+        if (houses.isEmpty()) {
+            return indoors;
+        }
+        for (var villager : civilians) {
+            var at = villager.blockPosition();
+            if (level.canSeeSky(at)) {
+                continue;
+            }
+            houses.stream()
+                    .filter(house -> house.inside().isInside(at))
+                    .findFirst()
+                    .filter(house -> hostiles.stream().noneMatch(hostile -> hostile.distanceToSqr(villager)
+                            <= IN_THE_ROOM * IN_THE_ROOM && villager.hasLineOfSight(hostile)))
+                    .ifPresent(house -> indoors.put(villager.getUUID(), house.spot()));
+        }
+        return indoors;
     }
 
     /** Whether any of the village's bells (vanilla meeting points) is ringing. */
@@ -315,12 +394,15 @@ final class DefenseScan {
 
     /** Whether {@code village} is the active village nearest to the entity (ties: lowest id). */
     private static boolean ownedBy(Entity entity, Village village, List<Village> active) {
-        var here = entity.blockPosition();
-        VillageId nearest = active.stream()
+        return nearest(entity.blockPosition(), active).equals(village.id());
+    }
+
+    /** The active village whose center is nearest to {@code here} (ties: lowest id). */
+    private static VillageId nearest(BlockPos here, List<Village> active) {
+        return active.stream()
                 .min(Comparator.comparingDouble((Village candidate) -> blockPos(candidate.site().center()).distSqr(here))
                         .thenComparing(Village::id))
                 .orElseThrow().id();
-        return nearest.equals(village.id());
     }
 
     private boolean isActive(Village village) {

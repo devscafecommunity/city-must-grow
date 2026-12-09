@@ -31,10 +31,13 @@ import java.util.stream.Stream;
  * Ties break by id, so the same situation always gives the same orders.
  *
  * <p>Escorting is covering a villager's way to safety: a villager is exposed when a threat is close
- * to it or to its path to the rally point, and the guard stands on that path between the threat and
+ * to it or to its path to its refuge (the house it was told to hide in; the rally point if it has
+ * no order), and the guard stands on that path between the threat and
  * the villager, so the villager runs past the guard instead of the guard chasing the villager.
  *
- * <p>When the village is calm, day and night, the first two guards walk the perimeter round
+ * <p>The rounds are walked through {@link Rounds}: the route is a suggestion, and a guard with no
+ * way to a point of it goes on to the next, or strolls a while. When the village is calm, day
+ * and night, the first two guards walk the perimeter round
  * around the outer buildings, one each way (so between them they pass every point twice as often),
  * and the third walks the inner round around the village's heart, keeping its ways out clear
  * (second playtest: one guard on a plain ring was not a watch). Any guard beyond those goes about
@@ -94,22 +97,30 @@ public final class GuardTactics {
         return plan(situation, threats, alarm, squad, List.of(situation.rally()));
     }
 
-    /**
-     * One order per guard, by guard id. The reserve spreads over {@code holdPoints} (the refuges
-     * where villagers gather, busiest first), one guard per point in turn.
-     */
+    /** Rounds with no memory (each guard makes for the point after the one nearest to it), villagers bound for the rally point. */
     public List<GuardOrder> plan(Situation situation, List<Threat> threats, boolean alarm, Squad squad,
                                  List<Position> holdPoints) {
+        return plan(situation, threats, alarm, squad, holdPoints, new Rounds(), Map.of());
+    }
+
+    /**
+     * One order per guard, by guard id. The reserve spreads over {@code holdPoints} (the refuges
+     * where villagers gather, busiest first), one guard per point in turn. Calm guards walk their
+     * {@code rounds}; {@code refuges} is where each villager under orders is going, so the guards
+     * cover its way there.
+     */
+    public List<GuardOrder> plan(Situation situation, List<Threat> threats, boolean alarm, Squad squad,
+                                 List<Position> holdPoints, Rounds rounds, Map<UUID, Position> refuges) {
         var guards = Actor.byId(situation.guards());
         if (threats.isEmpty()) {
             squad.standDown();
         }
         if (threats.isEmpty() && !alarm) {
-            return calmWatch(situation, guards);
+            return calmWatch(situation, guards, rounds);
         }
         var points = holdPoints.isEmpty() ? List.of(situation.rally()) : List.copyOf(holdPoints);
         var picture = new Picture(situation, threats.stream().sorted(Comparator.comparing(Threat::id)).toList(), alarm,
-                points);
+                points, refuges);
         var orders = new TreeMap<UUID, GuardOrder>();
         var free = new ArrayList<>(guards);
         var reserve = reserve(picture, free, orders);
@@ -143,7 +154,7 @@ public final class GuardTactics {
      * rest, the perimeter guards walk it one each way, the third the inner round; the others live
      * their vanilla life by day and, at night, take turns between the perimeter and resting.
      */
-    private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards) {
+    private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards, Rounds rounds) {
         var perimeter = roundRoute(situation);
         var inner = innerRoute(situation);
         var rest = situation.shelters().stream().sorted()
@@ -175,17 +186,23 @@ public final class GuardTactics {
         var others = guards.stream().filter(guard -> !posted.contains(guard.id())).toList();
         for (int i = 0; i < others.size(); i++) {
             var guard = others.get(i);
-            var here = guard.position();
             orders.add(switch (i) {
-                case 0 -> new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, 1));
-                case 1 -> new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, -1));
-                case 2 -> new GuardOrder.Round(guard.id(), Routes.next(inner, here, 1));
+                case 0 -> round(rounds, guard, perimeter, 1, situation.now());
+                case 1 -> round(rounds, guard, perimeter, -1, situation.now());
+                case 2 -> round(rounds, guard, inner, 1, situation.now());
                 default -> !situation.night() ? new GuardOrder.Patrol(guard.id())
-                        : (i + night) % 2 == 0 ? new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, 1))
+                        : (i + night) % 2 == 0 ? round(rounds, guard, perimeter, 1, situation.now())
                         : new GuardOrder.Rest(guard.id(), rest);
             });
         }
         return orders;
+    }
+
+    /** On to the next point of the round; a guard that found no way along it strolls a while instead ({@link Rounds}). */
+    private static GuardOrder round(Rounds rounds, Actor guard, List<Position> route, int direction, long now) {
+        return rounds.next(guard.id(), guard.position(), route, direction, now)
+                .<GuardOrder>map(waypoint -> new GuardOrder.Round(guard.id(), waypoint))
+                .orElseGet(() -> new GuardOrder.Patrol(guard.id()));
     }
 
     /** The perimeter round, or {@link #ROUND_POINTS} points on a ring {@link #ROUND_RADIUS} blocks around the rally point. */
@@ -294,8 +311,11 @@ public final class GuardTactics {
         private final Map<UUID, Position> covers = new TreeMap<>();
         private final Map<UUID, Double> danger = new LinkedHashMap<>();
         private final List<Position> holdPoints;
+        private final Map<UUID, Position> refuges;
 
-        Picture(Situation situation, List<Threat> threats, boolean alarm, List<Position> holdPoints) {
+        Picture(Situation situation, List<Threat> threats, boolean alarm, List<Position> holdPoints,
+                Map<UUID, Position> refuges) {
+            this.refuges = refuges;
             this.situation = situation;
             this.threats = threats;
             this.alarm = alarm;
@@ -309,13 +329,14 @@ public final class GuardTactics {
         }
 
         /**
-         * Where to stand to cover the villager's way to the rally point from the threat nearest that
+         * Where to stand to cover the villager's way to its refuge (the rally point, if it has no order) from the threat nearest that
          * way, if one is within the danger radius of it: on the way, a step towards the threat.
          */
         private Optional<Position> cover(Actor civilian) {
             long reach = (long) settings.dangerRadius() * settings.dangerRadius();
             return threats.stream()
-                    .map(threat -> new Cover(threat, closestOnPath(civilian.position(), rally(), threat.position())))
+                    .map(threat -> new Cover(threat, closestOnPath(civilian.position(),
+                            refuges.getOrDefault(civilian.id(), rally()), threat.position())))
                     .filter(candidate -> candidate.distanceSquared() <= reach)
                     .min(Comparator.comparingDouble(Cover::distanceSquared).thenComparing(candidate -> candidate.threat().id()))
                     .map(Cover::standAt);

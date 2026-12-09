@@ -64,6 +64,36 @@ Vila "Ribeira Alegre", junto a um rio, com fastgrowth, deixada a correr vários 
 
 Por fazer: as notícias da vila ainda só chegam a quem está a 48 blocos do centro; os trabalhadores vanilla continuam a ser procurados a 48 blocos; a muralha deixa de ser desenhada acima de 1600 colunas.
 
+## Sexto playtest (2026-12-08): abrigo nas casas, vigia e guardas presos
+
+Vila "Ribeira Alegre" (nível 2, gerada pelo mundo), com as casas geradas do passo 6. No log: um
+arqueiro e dois villagers mortos por zombies, um deles a 46 blocos do sino.
+
+| Item | Queixa | Causa (lida no código e no log) | Correção |
+|------|--------|-------|----------|
+| RS.1 | Os villagers correm para o centro da vila | O ponto de reunião (o sino, ou a praça da câmara) era o primeiro refúgio, e o único numa vila gerada pelo mundo: só os lotes construídos pelo mod contavam como abrigo. Sob alarme, quem estava em casa era tirado de lá e atravessava a vila, passando pelos zombies, para ficar ao ar livre | Os refúgios são as casas: os lotes de abrigo e qualquer cama debaixo de teto (`DefenseScan.houses`, camas a 4 blocos ou menos contam como a mesma casa; só as que estão a 32 blocos do centro e mais perto dele do que do de outra vila). A vila recolhe-se na **reduto** (`Refuges.keep`): as casas mais perto do coração da vila, uma por cada 4 villagers, 2 no mínimo. Só uma vila sem casa nenhuma se junta no ponto de reunião |
+| RS.2 | Com zombies à volta da casa, o villager sai na mesma | A ordem não sabia quem estava dentro de casa | `Situation.indoors`: quem está dentro de uma casa, debaixo de teto e sem hostil lá dentro (nenhum a 5 blocos que ele veja). Com hostis a menos do raio de perigo dessa casa, fica (`CivilianProtocol`), com ou sem alarme. Sem alarme fica sempre. Só sai para o reduto com o alarme a tocar e o caminho livre |
+| RS.3 | O vigia faz pouco | Ficava 30 s parado num ponto alto e 30 s a ir para **um** ponto da ronda: um ponto por minuto, e só procurava escuro uma vez em cada paragem | Anda a ronda sem parar (`LevelDefense.lookOut`), 3 s em cada ponto (8 s nos 4 mais altos) a olhar para fora da vila; em cada paragem procura um sítio escuro. Usa as mesmas rondas dos guardas, por isso também não fica preso |
+| RS.4 | Os guardas ficam presos em sítios sem sentido, com o caminho livre | Quatro causas. **(a)** Um guarda contratado tem "casa" de 32 blocos à volta do sino, e o ataque vanilla (`MeleeAttackGoal.canContinueToUse`) larga, a cada tick, um alvo que esteja fora dela: mandado contra um zombie a mais de 32 blocos do sino, o guarda ficava parado à frente dele. Os testes não o apanhavam: os guardas de teste não tinham casa. **(b)** Hostis em cavernas debaixo da vila contavam como ameaça ("visto" é só distância), e os guardas iam pôr-se por cima deles. **(c)** A ronda era um carril: o guarda ia sempre para o ponto a seguir ao mais próximo, sem memória; um ponto inalcançável (em cima de uma árvore, de um telhado, da própria muralha: a altura vinha do mapa de alturas) prendia-o para sempre. **(d)** Um guarda a lutar com algo que a vila não conta como ameaça era puxado para a ronda duas vezes por segundo | **(a)** Sob ordens a casa não prende o ator (`Actor.isWithinHome`); a casa acompanha a ronda da vila (`LevelDefense.keepHome`). **(b)** `ThreatFilter.buried`: 3 blocos cheios seguidos por cima da cabeça é caverna, não é ameaça. **(c)** `Rounds`: a rota é uma sugestão. Um ponto de que o guarda não se aproxima em 5 s fica fora das rondas de todos durante 2 minutos; ao terceiro seguido, o guarda passeia 10 s à vontade e volta a entrar na ronda onde estiver. Os pontos em cima de coisas, ou dentro de lotes, já nem entram na rota (`GuardRoutes.walkable`). **(d)** Ronda e descanso não mexem num guarda que está a lutar. E uma ameaça a que nenhum guarda chega em 8 s é deixada em paz meio minuto (`Pursuit`), a não ser que se mexa |
+
+Para o próximo playtest: o log diz, uma vez por ponto, `no way to the round's point at x y z` e
+`its guards found no way to <mob>`, e `/citymustgrow debug threats` mostra `indoors`, os pontos de
+ronda sem caminho e as ameaças fora de alcance.
+
+Quem fica em casa é mantido a 2 blocos do meio dela (`CivilianCommands.stayIn`): entregue a si
+próprio, um villager sai por uma porta a 3 blocos e, cá fora, já tem de correr para outra casa. Se
+se afastou, volta ao meio; se a cabeça dele escolheu um caminho que o leva para longe do meio (um
+passeio, o trabalho, o sino), o caminho é cancelado. Isto é feito a cada tick
+(`LevelDefense.holdIndoors`), não só a cada ordem: de meio em meio segundo não chegava, o villager
+alcançava a porta entre duas ordens e o teste falhava uma vez em cada cinco.
+
+Por fazer: o pânico vanilla ainda pode fazer um villager sair de casa ao ver um zombie (a ordem
+puxa-o de volta para o meio da casa de meio em meio segundo, mas não lhe tira o pânico); as casas
+de camas não sabem onde é a porta (o villager vai para junto da cama); uma ameaça fora de alcance
+continua a contar para a vila não estar calma (não começa obras enquanto ela lá estiver); a vista
+dos villagers continua a não precisar de linha de vista à superfície (um zombie atrás de uma
+parede conta).
+
 ## Regras de trabalho
 
 - Cada lote termina com build completo (`./gradlew build`, ambos os loaders) e PR com o que ficou por fazer.
