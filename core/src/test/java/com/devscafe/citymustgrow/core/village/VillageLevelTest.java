@@ -36,6 +36,20 @@ class VillageLevelTest {
     }
 
     @Test
+    void a_debug_level_is_set_up_or_down_and_the_village_rises_from_there() {
+        var village = village();
+        village.raiseLevel(VillageLevel.CITY);
+
+        village.setLevel(VillageLevel.VILLAGE);
+
+        assertThat(village.level()).isEqualTo(VillageLevel.VILLAGE);
+        assertThat(village.raiseLevel(VillageLevel.TOWN)).isTrue();
+        assertThat(Village.restore(village.snapshot()).level()).isEqualTo(VillageLevel.TOWN);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> village.setLevel(0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void the_level_is_kept_with_the_village() {
         var village = village();
         village.raiseLevel(VillageLevel.CITY);

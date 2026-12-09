@@ -112,6 +112,17 @@ public final class Village {
         return true;
     }
 
+    /**
+     * Debug: puts the village at {@code level}, up or down. Nothing else goes by this way: a
+     * village earns its levels ({@link #raiseLevel}) and keeps them.
+     */
+    public void setLevel(int level) {
+        if (level < 1) {
+            throw new IllegalArgumentException("no level " + level);
+        }
+        this.level = level;
+    }
+
     /** Buildings of this kind that stand (the one going up does not count yet). */
     public int standing(ResourceId building) {
         var rising = underway();

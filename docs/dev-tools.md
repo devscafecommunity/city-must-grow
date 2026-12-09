@@ -153,3 +153,73 @@ Sem paleta, vale a da vila mais próxima (ou `oak`).
 - Só as casas têm gerador, medidas e regras. A muralha, as ruas e os lotes não têm levantamento.
 - As medidas olham para as células, não para o aspeto: uma casa pode cumprir todas e ser feia.
 - A galeria não limpa o terreno: ergue as casas como um construtor as poria.
+
+## Comandos de debug da vila (`/citymustgrow debug ...`)
+
+Servem para pôr uma vila no estado que um teste precisa, sem esperar que ela lá chegue. Todos agem
+sobre a **vila mais próxima** de quem dá o comando (até 128 blocos), salvo indicação em contrário.
+
+### Moldar a vila (`debug village ...`)
+
+| Comando | O que faz |
+|---|---|
+| `debug village` | Resumo: nível, pessoas e camas, prosperidade, reino, edifícios e a obra em curso |
+| `debug village level <n>` | Põe a vila nesse nível, para cima ou para baixo. Nível 6 coroa-a, se a linhagem não tiver capital |
+| `debug village population <n>` | Acerta as pessoas que a vila conta |
+| `debug village construct <edifício> [free]` | Começa já um edifício desse tipo, com o desenho que a vila escolheria. Com `free`, recebe antes o que ele custa |
+| `debug village finish` | Acaba de uma vez a obra em curso (construção, melhoria, reparação ou demolição) |
+| `debug village abandon` | Desiste da obra em curso: o lote fica livre e o que não foi posto é devolvido |
+| `debug village demolish [force]` | Deita abaixo o edifício onde se está. Com `force`, mesmo sem cama para quem lá dorme |
+| `debug village crown` | Sobe-a a capital e coroa-a, se a linhagem ainda não tiver capital |
+| `debug village stock clear` | Esvazia o stock (`debug give <item> <n>` enche-o) |
+| `debug village remove` | Esquece a vila e tudo o que a rede sabe dela. Os blocos ficam |
+
+O que cada um ignora e o que respeita:
+
+- `level` não mexe em mais nada: o que a vila já construiu fica, e ela volta a subir sozinha se
+  tiver o que o nível seguinte pede (`debug grow why` diz o que falta).
+- `population` muda só a conta: os aldeões que andam no mundo ficam como estavam.
+- `construct` ignora o nível, as necessidades, o bibliotecário, o cartógrafo e o limite de obras
+  do servidor. Continua a precisar de lugar no terreno, dos materiais (sem `free`) e de não ter
+  outra obra. Um tipo que nasce de outro (`improved_house`) melhora um edifício que a vila tenha
+  construído; sem nenhum, responde `no_room`.
+- `finish` põe os blocos que faltam como um construtor os poria e fecha a obra como ele a fecha
+  (vistoria, estandarte na câmara, lote libertado numa demolição).
+- `demolish` só deita abaixo o que a vila construiu ela própria: é a única coisa de que sabe o
+  material. Depois, `finish` acaba a demolição.
+
+### Colónias, rotas e reino
+
+| Comando | O que faz |
+|---|---|
+| `debug colonize here <nome>` | Funda já uma colónia da vila mais próxima (até 2048 blocos) onde se está, sem procura nem expedição. Fica na linhagem e no reino dela |
+| `debug colonize force` | Já existia: a vila começa agora a procurar sítio para uma colónia |
+| `debug network befriend` | Põe a vila na afinidade máxima com todas as vizinhas: passam a planear estradas, a emprestar guardas e a partilhar reputação |
+| `debug network road` | Já existia: planeia e pavimenta as estradas da vila |
+| `debug network trade`, `debug network arrive` | Já existiam: manda as caravanas agora, e fá-las chegar |
+
+Uma rota comercial de ponta a ponta: `debug found A`, afastar-se uns 200 blocos, `debug colonize
+here B`, `debug network befriend`, `debug network road`, `debug give minecraft:bread 200` e
+`debug network trade`.
+
+### Os outros
+
+| Comando | Para quê |
+|---|---|
+| `debug`, `debug villages`, `debug content` | O que está a correr, as vilas, o que o data pack carregou |
+| `debug found <nome>`, `debug scan` | Fundar uma vila onde se está; procurar vilas do jogo à volta |
+| `debug give <item> <n>`, `debug build <template>` | Encher o stock; mandar construir um projeto concreto |
+| `debug plan <l> <p>`, `debug lots` | Reservar um lote; listar os lotes |
+| `debug needs`, `debug grow`, `debug grow why` | O que a vila quer, uma decisão agora, o que falta para o nível seguinte |
+| `debug structure ...` | O gerador de estruturas (acima) |
+| `debug ultratick <n>`, `debug fastgrowth on\|off` | Acelerar o tempo; dar às vilas os materiais de que precisam, sem esperar por eles |
+| `debug threats`, `debug alarm`, `debug care`, `debug ai` | Defesa |
+| `debug prices`, `debug trades`, `debug market`, `debug contracts`, `debug requests`, `debug actor` | Mercado, contratos, encomendas, atores |
+
+### Limites
+
+- `construct` escolhe o desenho pela vila; para um projeto exato usa-se `debug build <id>`.
+- `demolish` não deita abaixo edifícios de vilas do jogo nem o que um jogador construiu.
+- `colonize here` não constrói nada: a colónia começa sem edifícios, com 2 pessoas, e cresce
+  como qualquer vila. Duas vilas mais perto do que a distância de fusão configurada acabam juntas.
+- `remove` não apaga blocos nem aldeões, e um `debug scan` pode voltar a encontrar a vila.

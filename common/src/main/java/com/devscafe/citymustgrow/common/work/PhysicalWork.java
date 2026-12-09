@@ -285,8 +285,41 @@ public final class PhysicalWork {
      * steps ({@link BuildOrder#upgrade}) and may take the old building's blocks out of the way.
      */
     private BuilderTask builderTask(Village village, Construction site, TemplateBlueprints.Loaded loaded, WorkerBody body) {
+        // The work may have ended without this builder (abandoned, or finished by a debug command):
+        // only the work still under way is ended.
         return new BuilderTask(site, loaded.blueprint(), stepsOf(site, loaded, blueprints), worldOf(site, construction), body,
-                () -> villages.save(village), () -> onBuilt.accept(village));
+                () -> villages.save(village), () -> {
+                    if (village.construction().filter(now -> now == site).isPresent()) {
+                        onBuilt.accept(village);
+                    }
+                });
+    }
+
+    /**
+     * Debug: the village's work is done at once. Every step left is placed as a builder would
+     * place it, and the work ends as a builder ends it (the building is looked over, a demolition
+     * frees its lot). How many steps were done; empty if there is no work, or its blueprint
+     * cannot be read.
+     */
+    public java.util.OptionalInt finishNow(Village village) {
+        var work = village.construction();
+        var loaded = work.flatMap(site -> blueprints.find(site.blueprint()));
+        if (loaded.isEmpty()) {
+            return java.util.OptionalInt.empty();
+        }
+        var site = work.get();
+        var steps = stepsOf(site, loaded.get(), blueprints);
+        var world = worldOf(site, construction);
+        int done = 0;
+        while (site.stepsDone() < steps.size()) {
+            var step = steps.get(site.stepsDone());
+            world.place(com.devscafe.citymustgrow.core.building.Orientation.place(site.lot(), loaded.get().blueprint(),
+                    site.rotation(), step), loaded.get().blueprint(), step, site.rotation());
+            site.advance();
+            done++;
+        }
+        onBuilt.accept(village);
+        return java.util.OptionalInt.of(done);
     }
 
     /**
