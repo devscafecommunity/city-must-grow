@@ -83,13 +83,20 @@ public final class LevelConstruction implements ConstructionWorld {
      * template nothing more may go.
      */
     public LevelConstruction replacing(Construction.Replaced old) {
+        return replacing(List.of(old));
+    }
+
+    /** As above, for every building a work takes down (the one improved and the neighbours joined to it, or the one demolished). */
+    public LevelConstruction replacing(List<Construction.Replaced> olds) {
         var own = new HashMap<BlockPos, Block>();
-        blueprints.find(old.blueprint()).ifPresent(loaded -> loaded.blueprint().placements().stream()
-                .filter(placement -> placement.kind().builds())
-                .forEach(placement -> {
-                    var at = Orientation.place(old.lot(), loaded.blueprint(), old.rotation(), placement);
-                    own.put(new BlockPos(at.x(), at.y(), at.z()), loaded.palette().get(placement.state()).getBlock());
-                }));
+        for (var old : olds) {
+            blueprints.find(old.blueprint()).ifPresent(loaded -> loaded.blueprint().placements().stream()
+                    .filter(placement -> placement.kind().builds())
+                    .forEach(placement -> {
+                        var at = Orientation.place(old.lot(), loaded.blueprint(), old.rotation(), placement);
+                        own.put(new BlockPos(at.x(), at.y(), at.z()), loaded.palette().get(placement.state()).getBlock());
+                    }));
+        }
         return new LevelConstruction(level, blueprints, Map.copyOf(own));
     }
 

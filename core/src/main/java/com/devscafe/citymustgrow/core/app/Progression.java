@@ -40,4 +40,27 @@ public record Progression(List<Need> needs, List<BuildingType> buildings, LevelL
                 .map(BuildingType::id)
                 .toList();
     }
+
+    /**
+     * Every kind of building that grows, improvement after improvement, into {@code better}: those
+     * it is improved from, the ones those are improved from, and so on; nearest first.
+     */
+    public List<ResourceId> grownFrom(ResourceId better) {
+        var found = new java.util.ArrayList<ResourceId>();
+        var next = new java.util.ArrayDeque<>(improvedFrom(better));
+        while (!next.isEmpty()) {
+            var kind = next.poll();
+            if (!kind.equals(better) && !found.contains(kind)) {
+                found.add(kind);
+                next.addAll(improvedFrom(kind));
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /** Whether {@code building} is a step of an improvement: it turns into another kind, or another turns into it. */
+    public boolean improves(ResourceId building) {
+        return !improvedFrom(building).isEmpty()
+                || building(building).flatMap(BuildingType::upgradesTo).isPresent();
+    }
 }

@@ -61,6 +61,37 @@ class VillageCodecsTest {
     }
 
     @Test
+    void a_joined_work_and_a_demolition_are_saved_as_what_they_are() {
+        var house = com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:house");
+        var small = com.devscafe.citymustgrow.api.ResourceId.parse("minecraft:village/plains/houses/plains_small_house_1");
+        var old = new com.devscafe.citymustgrow.core.village.Lot(house,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 5, 5);
+        var neighbour = new com.devscafe.citymustgrow.core.village.Lot(house,
+                new com.devscafe.citymustgrow.core.village.Position(17, 64, 10), 5, 5);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(
+                com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:improved_house"),
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 11, 5);
+        var joining = com.devscafe.citymustgrow.core.village.Construction.joining(lot,
+                com.devscafe.citymustgrow.api.ResourceId.parse("minecraft:village/plains/houses/plains_medium_house_2"), 2,
+                new com.devscafe.citymustgrow.core.village.Construction.Replaced(old, small, 3),
+                java.util.List.of(new com.devscafe.citymustgrow.core.village.Construction.Replaced(neighbour, small, 1)));
+        var demolition = com.devscafe.citymustgrow.core.village.Construction.demolition(neighbour, small, 1);
+        demolition.advance();
+
+        for (var work : java.util.List.of(joining, demolition)) {
+            var saved = VillageCodecs.CONSTRUCTION.encodeStart(JsonOps.INSTANCE, work.state()).getOrThrow();
+            var read = VillageCodecs.CONSTRUCTION.parse(JsonOps.INSTANCE, saved).getOrThrow();
+
+            assertThat(read).isEqualTo(work.state());
+            var restored = com.devscafe.citymustgrow.core.village.Construction.restore(read);
+            assertThat(restored.absorbs()).isEqualTo(work.absorbs());
+            assertThat(restored.demolition()).isEqualTo(work.demolition());
+        }
+        assertThat(joining.takesDown()).hasSize(2);
+        assertThat(demolition.takesDown()).isEmpty();
+    }
+
+    @Test
     void a_work_saved_before_improvements_replaces_nothing() {
         var saved = net.minecraft.util.GsonHelper.parse("""
                 {"lot": {"building": "citymustgrow:house", "origin": [1, 63, 2], "width": 7, "depth": 7},

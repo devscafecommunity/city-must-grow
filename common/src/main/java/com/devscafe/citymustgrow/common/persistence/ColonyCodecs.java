@@ -90,6 +90,15 @@ final class ColonyCodecs {
             Codec.LONG.fieldOf("day").forGetter(Rest::day)
     ).apply(instance, Rest::new));
 
+    /** The capital of the line rooted at {@code root}. */
+    private record Crown(VillageId root, VillageId capital) {
+    }
+
+    private static final Codec<Crown> CROWN = RecordCodecBuilder.create(instance -> instance.group(
+            VillageCodecs.VILLAGE_ID.fieldOf("root").forGetter(Crown::root),
+            VillageCodecs.VILLAGE_ID.fieldOf("capital").forGetter(Crown::capital)
+    ).apply(instance, Crown::new));
+
     static final Codec<ColonyBook.State> STATE = RecordCodecBuilder.create(instance -> instance.group(
             LenientCodecs.skipping(LINE, "lineage").fieldOf("lineages").forGetter(ColonyCodecs::lines),
             LenientCodecs.skipping(VillageCodecs.VILLAGE_ID, "contacted line").fieldOf("contacted")
@@ -105,7 +114,9 @@ final class ColonyCodecs {
             LenientCodecs.skipping(REST, "founding day").optionalFieldOf("founded", java.util.List.of())
                     .forGetter(state -> state.founded().entrySet().stream().map(e -> new Rest(e.getKey(), e.getValue())).toList()),
             LenientCodecs.skipping(REST, "support agreement").optionalFieldOf("support", java.util.List.of())
-                    .forGetter(state -> state.support().entrySet().stream().map(e -> new Rest(e.getKey(), e.getValue())).toList())
+                    .forGetter(state -> state.support().entrySet().stream().map(e -> new Rest(e.getKey(), e.getValue())).toList()),
+            LenientCodecs.skipping(CROWN, "capital").optionalFieldOf("capitals", java.util.List.of())
+                    .forGetter(state -> state.capitals().entrySet().stream().map(e -> new Crown(e.getKey(), e.getValue())).toList())
     ).apply(instance, ColonyCodecs::decode));
 
     private ColonyCodecs() {
@@ -114,7 +125,8 @@ final class ColonyCodecs {
     private static ColonyBook.State decode(java.util.List<Line> lines, java.util.List<VillageId> contacted,
                                            java.util.List<Proc> procs, java.util.List<Rest> rests,
                                            java.util.List<Trip> trips, java.util.List<Settled> waiting,
-                                           java.util.List<Rejects> rejects, java.util.List<Rest> founding, java.util.List<Rest> supporting) {
+                                           java.util.List<Rejects> rejects, java.util.List<Rest> founding, java.util.List<Rest> supporting,
+                                           java.util.List<Crown> crowns) {
         var lineages = new TreeMap<VillageId, Lineage>();
         lines.forEach(line -> lineages.put(line.village(), new Lineage(line.root(), line.generation(), line.parent())));
         var processes = new TreeMap<VillageId, ColonyBook.Process>();
@@ -133,7 +145,10 @@ final class ColonyCodecs {
         founding.forEach(rest -> founded.put(rest.village(), rest.day()));
         var support = new TreeMap<VillageId, Long>();
         supporting.forEach(rest -> support.put(rest.village(), rest.day()));
-        return new ColonyBook.State(lineages, new TreeSet<>(contacted), processes, last, expeditions, settled, rejected, founded, support);
+        var capitals = new TreeMap<VillageId, VillageId>();
+        crowns.forEach(crown -> capitals.put(crown.root(), crown.capital()));
+        return new ColonyBook.State(lineages, new TreeSet<>(contacted), processes, last, expeditions, settled, rejected, founded,
+                support, capitals);
     }
 
     private static java.util.List<Line> lines(ColonyBook.State state) {

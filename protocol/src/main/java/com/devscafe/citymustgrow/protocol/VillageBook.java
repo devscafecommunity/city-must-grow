@@ -22,12 +22,46 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param building   building id under construction, empty if none; {@code progress} percent of it
  * @param neighbours villages it trades with
  * @param chronicle  what happened to the village, latest first
+ * @param kingdom    the kingdom the village is of, if its line has a capital
+ * @param demolishing whether the work on {@code building} is taking it down
  */
 public record VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
                           long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
                           List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
-                          Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle)
+                          Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle,
+                          Kingdom kingdom, boolean demolishing)
         implements CustomPacketPayload {
+
+    /** A village of no kingdom, building or idle. */
+    public VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
+                       long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
+                       List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
+                       Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle) {
+        this(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree, jobs, stock, needs,
+                wanted, building, progress, defense, neighbours, caravans, chronicle, Kingdom.NONE, false);
+    }
+
+    /**
+     * The kingdom a village is of: a capital and the villages of its line. {@code capital} is the
+     * capital's name, empty for a village of no kingdom; {@code seat} whether this village is the
+     * capital; {@code villages} how many the kingdom has, the capital counted.
+     */
+    public record Kingdom(String capital, boolean seat, int villages) {
+
+        public static final Kingdom NONE = new Kingdom("", false, 0);
+
+        static final StreamCodec<FriendlyByteBuf, Kingdom> CODEC = StreamCodec.of(
+                (buffer, kingdom) -> {
+                    buffer.writeUtf(kingdom.capital(), Wire.MAX_STRING);
+                    buffer.writeBoolean(kingdom.seat());
+                    buffer.writeVarInt(kingdom.villages());
+                },
+                buffer -> new Kingdom(Wire.readString(buffer), buffer.readBoolean(), buffer.readVarInt()));
+
+        public boolean exists() {
+            return !capital.isEmpty();
+        }
+    }
 
     /** An id and how many. */
     public record Count(String id, long amount) {
@@ -216,6 +250,8 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                 Wire.writeList(buffer, book.neighbours(), Neighbour.CODEC);
                 buffer.writeVarInt(book.caravans());
                 Wire.writeList(buffer, book.chronicle(), Event.CODEC);
+                Kingdom.CODEC.encode(buffer, book.kingdom());
+                buffer.writeBoolean(book.demolishing());
             },
             buffer -> new VillageBook(Wire.readString(buffer), buffer.readVarLong(), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
@@ -223,7 +259,8 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                     Wire.readList(buffer, Branch.CODEC), Wire.readList(buffer, Count.CODEC),
                     Wire.readList(buffer, Count.CODEC), Wire.readList(buffer, ID), Wire.readList(buffer, Count.CODEC),
                     Wire.readString(buffer), buffer.readVarInt(), Defense.CODEC.decode(buffer),
-                    Wire.readList(buffer, Neighbour.CODEC), buffer.readVarInt(), Wire.readList(buffer, Event.CODEC)));
+                    Wire.readList(buffer, Neighbour.CODEC), buffer.readVarInt(), Wire.readList(buffer, Event.CODEC),
+                    Kingdom.CODEC.decode(buffer), buffer.readBoolean()));
 
     public VillageBook {
         goals = List.copyOf(goals);

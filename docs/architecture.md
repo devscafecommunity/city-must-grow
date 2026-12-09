@@ -523,6 +523,25 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   Gravilha e pedregulho são chão como outro qualquer, por isso `StreetsSavedData` guarda os blocos
   pavimentados: `LevelTerrain` dá-os como `WAY`, os caminhos juntam-se a eles e o anel da muralha
   conta-os como cruzamento (um portão).
+- **Juntar e demolir** (Fase 7, passo 7). Uma `Construction` pode levar consigo vizinhos
+  (`absorbs`, numa melhoria) ou ser só uma demolição (`demolition`); `takesDown()` dá tudo o que a
+  obra tira do caminho. `LotPlanner.enlargeOver` é o `enlarge` com um vizinho a contar como terreno
+  livre (o lote tem de chegar a ele); `ConstructionService.join` paga o novo menos os dois antigos
+  e devolve a sobra, `demolish` começa a demolição e `demolished` liberta o lote e devolve o
+  material. Os dois exigem camas livres para quem mora na casa que desce
+  (`ConstructionService.beds`). `BuildOrder.upgrade` aceita vários edifícios antigos e repõe terra
+  onde um chão fica de fora; `BuildOrder.demolition` tira tudo de cima para baixo e repõe o chão.
+  `PhysicalWork.stepsOf` e `worldOf` escolhem os passos e o que o construtor pode tirar.
+  No `LevelGrowth`, `improve` tenta a junção (`join`) quando nenhuma casa cresce em terreno livre,
+  e `openStreet` (cidade, uma vez por dia, sem mais nada começado) pergunta ao `Streets.inTheWay`
+  que casa está sozinha no caminho da rua: dois Dijkstras, um à volta dos lotes e outro com as
+  casas da vila como terreno aberto. No fim, o `DimensionRuntime` tira o lote do plano e o
+  `LevelStreets.tread` pisa a rua no terreno livre.
+- **O reino** (Fase 7, passo 7). O `ColonyBook` guarda a capital de cada linhagem (`crown`,
+  `capitalOf`, `line`); `Kingdoms.crown` coroa a primeira vila da linhagem a chegar ao nível 6 e
+  escreve-o nas crónicas. O `LevelGrowth` avisa o `DimensionRuntime` de cada vila ativa depois de
+  ela subir de nível (`afterLooking`). Os factos `colonies`, `routes` e `allies`
+  (`VillageNetwork.allies`) entram no `VillageProgress.WORLD`; o nível 6 pede `allies >= 2`.
 - **O que a vila sabe para decidir isso.** `Incidents` (`core.village`, em `Life`, guardado com a
   vila) conta por dia hostis vistos, hostis mortos por guardas, aldeões mortos e edifícios
   danificados; `Village.lately` soma os últimos 3 dias e o `VillageMetrics` expõe-nos. Quem conta é

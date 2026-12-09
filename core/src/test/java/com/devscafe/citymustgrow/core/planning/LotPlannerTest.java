@@ -420,4 +420,30 @@ class LotPlannerTest {
 
         assertThat(planner.enlarge(old, IMPROVED, 9, 5, CENTER, plan, flat())).isEmpty();
     }
+
+    @Test
+    void a_building_boxed_in_grows_over_a_neighbour_joined_to_it() {
+        var old = standing(10, 10, 5, 5);
+        standing(3, 10, 5, 5);
+        var east = standing(18, 10, 5, 5);
+        // What stands on the neighbour's lot is in the way of any other building.
+        var built = new FakeTerrain((x, z) -> new Column(63, x >= 18 && x <= 22 && z >= 10 && z <= 14 ? Surface.BLOCKED : Surface.BUILDABLE));
+
+        assertThat(planner.enlarge(old, IMPROVED, 9, 5, CENTER, plan, built)).isEmpty();
+        var lot = planner.enlargeOver(old, east, IMPROVED, 9, 5, CENTER, plan, built).orElseThrow();
+
+        // Over the path between them and into the neighbour's ground; its other neighbour keeps its path.
+        assertThat(lot).isEqualTo(new Lot(IMPROVED, new Position(10, 63, 10), 9, 5));
+    }
+
+    @Test
+    void a_neighbour_is_joined_only_when_the_building_reaches_it_and_stands_level_with_it() {
+        var old = standing(10, 10, 5, 5);
+        var far = standing(30, 10, 5, 5);
+        var high = new Lot(HOUSE, new Position(18, 67, 10), 5, 5);
+        plan.add(high);
+
+        assertThat(planner.enlargeOver(old, far, IMPROVED, 7, 5, CENTER, plan, flat())).isEmpty();
+        assertThat(planner.enlargeOver(old, high, IMPROVED, 9, 5, CENTER, plan, flat())).isEmpty();
+    }
 }

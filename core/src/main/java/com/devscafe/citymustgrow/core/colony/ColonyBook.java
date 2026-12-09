@@ -56,7 +56,16 @@ public final class ColonyBook {
                         NavigableMap<VillageId, Process> processes, NavigableMap<VillageId, Long> lastSearch,
                         NavigableMap<VillageId, Expedition> expeditions, NavigableMap<VillageId, Settled> settled,
                         NavigableMap<VillageId, List<Position>> rejected, NavigableMap<VillageId, Long> founded,
-                        NavigableMap<VillageId, Long> support) {
+                        NavigableMap<VillageId, Long> support, NavigableMap<VillageId, VillageId> capitals) {
+
+        /** No kingdoms (saves from before the first capital). */
+        public State(NavigableMap<VillageId, Lineage> lineages, NavigableSet<VillageId> contacted,
+                     NavigableMap<VillageId, Process> processes, NavigableMap<VillageId, Long> lastSearch,
+                     NavigableMap<VillageId, Expedition> expeditions, NavigableMap<VillageId, Settled> settled,
+                     NavigableMap<VillageId, List<Position>> rejected, NavigableMap<VillageId, Long> founded,
+                     NavigableMap<VillageId, Long> support) {
+            this(lineages, contacted, processes, lastSearch, expeditions, settled, rejected, founded, support, new TreeMap<>());
+        }
 
         /** No support agreements (saves from before the first support). */
         public State(NavigableMap<VillageId, Lineage> lineages, NavigableSet<VillageId> contacted,
@@ -83,6 +92,7 @@ public final class ColonyBook {
         }
 
         public State {
+            capitals = Collections.unmodifiableNavigableMap(new TreeMap<>(capitals));
             founded = Collections.unmodifiableNavigableMap(new TreeMap<>(founded));
             support = Collections.unmodifiableNavigableMap(new TreeMap<>(support));
             expeditions = Collections.unmodifiableNavigableMap(new TreeMap<>(expeditions));
@@ -108,6 +118,8 @@ public final class ColonyBook {
     private final TreeMap<VillageId, Long> founded = new TreeMap<>();
     /** Last day (inclusive) each new colony is fed by its origin (R2.35). */
     private final TreeMap<VillageId, Long> support = new TreeMap<>();
+    /** The capital of each line that has one, by the line's root (a village of no line is its own root). */
+    private final TreeMap<VillageId, VillageId> capitals = new TreeMap<>();
     /** Sites remembered per origin as unfit (R2.27, in part): the newest ones. */
     public static final int REJECTED_KEPT = 16;
 
@@ -122,11 +134,12 @@ public final class ColonyBook {
         book.rejected.putAll(state.rejected());
         book.founded.putAll(state.founded());
         book.support.putAll(state.support());
+        book.capitals.putAll(state.capitals());
         return book;
     }
 
     public State state() {
-        return new State(lineages, contacted, processes, lastSearch, expeditions, settled, rejected, founded, support);
+        return new State(lineages, contacted, processes, lastSearch, expeditions, settled, rejected, founded, support, capitals);
     }
 
     /** A colony of the line rooted at {@code root} was founded on {@code day}. */
@@ -188,6 +201,55 @@ public final class ColonyBook {
     /** Colonies {@code parent} founded that still stand. */
     public long childrenOf(VillageId parent) {
         return lineages.values().stream().filter(lineage -> lineage.parent().filter(parent::equals).isPresent()).count();
+    }
+
+    /** The root of the village's line; a village of no line stands alone, its own root. */
+    public VillageId lineOf(VillageId village) {
+        var lineage = lineages.get(village);
+        return lineage == null ? village : lineage.root();
+    }
+
+    /** The villages of the line rooted at {@code root}, in village order; a village of no line is alone in its own. */
+    public List<VillageId> line(VillageId root) {
+        var members = new java.util.TreeSet<VillageId>();
+        lineages.forEach((village, lineage) -> {
+            if (lineage.root().equals(root)) {
+                members.add(village);
+            }
+        });
+        if (!lineages.containsKey(root)) {
+            members.add(root);
+        }
+        return List.copyOf(members);
+    }
+
+    /**
+     * The capital of the kingdom the village belongs to: the village of its line that was crowned
+     * ({@link #crown}). A kingdom is a capital and the villages of its line.
+     */
+    public Optional<VillageId> capitalOf(VillageId village) {
+        return Optional.ofNullable(capitals.get(lineOf(village)));
+    }
+
+    /**
+     * Makes {@code village} the capital of its line, if the line has none yet: the first of a line
+     * to become a capital keeps the crown while it stands. True if it was crowned now.
+     */
+    public boolean crown(VillageId village) {
+        return capitals.putIfAbsent(lineOf(village), village) == null;
+    }
+
+    /** The kingdoms whose capital is not among {@code alive} lose it: another village of the line may be crowned. */
+    public void uncrownAllBut(java.util.Collection<VillageId> alive) {
+        capitals.values().removeIf(capital -> !alive.contains(capital));
+    }
+
+    /** The colonies {@code parent} founded that still stand, in village order. */
+    public List<VillageId> coloniesOf(VillageId parent) {
+        return lineages.entrySet().stream()
+                .filter(entry -> entry.getValue().parent().filter(parent::equals).isPresent())
+                .map(java.util.Map.Entry::getKey)
+                .toList();
     }
 
     public boolean contacted(VillageId root) {
@@ -280,5 +342,6 @@ public final class ColonyBook {
         settled.remove(village);
         rejected.remove(village);
         support.remove(village);
+        capitals.values().removeIf(village::equals);
     }
 }

@@ -169,13 +169,154 @@ public final class ConstructionService {
     }
 
     /**
+     * As {@link #upgrade}, the new building taking the ground of a {@code neighbour} too, which
+     * comes down with the old one: two small lots become a large one
+     * ({@link LotPlanner#enlargeOver}). Whoever lived in the neighbour is housed first: with fewer
+     * free beds in the village than the neighbour has ({@link #beds}), nothing is joined. Its
+     * material goes into the new building like the old one's, and what the new one does not use
+     * goes back to the stock.
+     */
+    public Outcome join(Village village, BuildOrder.Standing old, BuildOrder.Standing neighbour, ResourceId building,
+                        Blueprint blueprint, Terrain terrain) {
+        if (village.construction().isPresent()) {
+            return Outcome.BUSY;
+        }
+        var lots = village.plan().lots();
+        if (!lots.contains(old.lot()) || !lots.contains(neighbour.lot()) || old.lot().equals(neighbour.lot())
+                || village.homes() - village.population() < beds(neighbour.blueprint())) {
+            return Outcome.NO_ROOM;
+        }
+        var olds = List.of(old.blueprint(), neighbour.blueprint());
+        var cost = upgradeCost(blueprint, olds);
+        if (!Payment.canPay(village.stockpile(), cost, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
+        var center = village.site().center();
+        var lot = planner.enlargeOver(old.lot(), neighbour.lot(), building, blueprint.width(), blueprint.depth(), center,
+                        village.plan(), terrain)
+                .or(() -> blueprint.isSquare() ? Optional.empty()
+                        : planner.enlargeOver(old.lot(), neighbour.lot(), building, blueprint.depth(), blueprint.width(),
+                                center, village.plan(), terrain));
+        if (lot.isEmpty()) {
+            return Outcome.NO_ROOM;
+        }
+        if (!Payment.tryPay(village.stockpile(), cost, groups)) {
+            return Outcome.CANNOT_AFFORD;
+        }
+        giveBack(village, spare(blueprint, olds), olds);
+        village.plan().remove(neighbour.lot());
+        village.plan().replace(old.lot(), lot.get());
+        village.startConstruction(Construction.joining(lot.get(), blueprint.id(),
+                Orientation.facingCenter(blueprint, lot.get(), center),
+                new Construction.Replaced(old.lot(), old.blueprint().id(), old.rotation()),
+                List.of(new Construction.Replaced(neighbour.lot(), neighbour.blueprint().id(), neighbour.rotation()))));
+        repository.save(village);
+        return Outcome.STARTED;
+    }
+
+    /**
+     * Starts taking down the building on {@code lot} (built from {@code blueprint}, turned
+     * {@code rotation}). Whoever lives there is housed first: with fewer free beds in the village
+     * than the building has, it stays. The lot is the village's until the work is done
+     * ({@link #demolished}).
+     */
+    public Outcome demolish(Village village, Lot lot, Blueprint blueprint, int rotation) {
+        if (village.construction().isPresent()) {
+            return Outcome.BUSY;
+        }
+        if (!village.plan().lots().contains(lot) || village.homes() - village.population() < beds(blueprint)) {
+            return Outcome.NO_ROOM;
+        }
+        village.startConstruction(Construction.demolition(lot, blueprint.id(), rotation));
+        repository.save(village);
+        return Outcome.STARTED;
+    }
+
+    /**
+     * The building of the village's demolition is down: its lot is free ground again and what it
+     * was made of goes back to the stock. What went back; nothing if the village demolishes nothing.
+     */
+    public java.util.Map<ResourceId, Long> demolished(Village village, Blueprint blueprint) {
+        var construction = village.construction().filter(Construction::demolition);
+        if (construction.isEmpty()) {
+            return java.util.Map.of();
+        }
+        var back = giveBack(village, costs.costOf(blueprint.bill()), List.of(blueprint));
+        village.plan().remove(construction.get().lot());
+        village.finishConstruction();
+        repository.save(village);
+        return back;
+    }
+
+    /**
+     * The beds a building has: whoever sleeps in them needs another when it comes down. A bed is
+     * two blocks, head and foot, each billed as a bed.
+     */
+    public static int beds(Blueprint blueprint) {
+        long halves = blueprint.bill().entrySet().stream()
+                .filter(entry -> entry.getKey().path().endsWith("_bed"))
+                .mapToLong(java.util.Map.Entry::getValue)
+                .sum();
+        return (int) ((halves + 1) / 2);
+    }
+
+    /**
      * What improving a building from {@code old} into {@code blueprint} takes: the new one's
      * materials less the old one's, which come out of it and go back in (never below nothing).
      */
     public java.util.Map<MaterialKey, Long> upgradeCost(Blueprint blueprint, Blueprint old) {
+        return upgradeCost(blueprint, List.of(old));
+    }
+
+    /** As above, with every building of {@code olds} coming out and going back in. */
+    public java.util.Map<MaterialKey, Long> upgradeCost(Blueprint blueprint, List<Blueprint> olds) {
         var cost = new java.util.LinkedHashMap<MaterialKey, Long>(costs.costOf(blueprint.bill()));
-        costs.costOf(old.bill()).forEach((key, had) -> cost.computeIfPresent(key, (same, owed) -> owed > had ? owed - had : null));
+        had(olds).forEach((key, had) -> cost.computeIfPresent(key, (same, owed) -> owed > had ? owed - had : null));
         return java.util.Map.copyOf(cost);
+    }
+
+    /** What comes out of {@code olds} and {@code blueprint} has no use for. */
+    private java.util.Map<MaterialKey, Long> spare(Blueprint blueprint, List<Blueprint> olds) {
+        var spare = had(olds);
+        costs.costOf(blueprint.bill()).forEach((key, owed) -> spare.computeIfPresent(key, (same, had) -> had > owed ? had - owed : null));
+        return spare;
+    }
+
+    private java.util.Map<MaterialKey, Long> had(List<Blueprint> olds) {
+        var had = new java.util.LinkedHashMap<MaterialKey, Long>();
+        olds.forEach(old -> costs.costOf(old.bill()).forEach((key, amount) -> had.merge(key, amount, Long::sum)));
+        return had;
+    }
+
+    /**
+     * Puts materials back in the village's stock: an item as itself, a cost by tag as the member of
+     * the tag the village holds most of; if it holds none, as the first member of the tag among
+     * {@code from}, the buildings the material comes out of (lost if they have none). What went back.
+     */
+    private java.util.Map<ResourceId, Long> giveBack(Village village, java.util.Map<MaterialKey, Long> materials,
+                                                     List<Blueprint> from) {
+        var back = new java.util.TreeMap<ResourceId, Long>();
+        materials.forEach((key, amount) -> {
+            if (amount <= 0) {
+                return;
+            }
+            switch (key) {
+                case MaterialKey.Item item -> back.merge(item.id(), amount, Long::sum);
+                case MaterialKey.Tag tag -> village.stockpile().snapshot().entrySet().stream()
+                        .filter(held -> groups.contains(tag.id(), held.getKey()))
+                        .filter(held -> held.getValue() > 0)
+                        .max(java.util.Map.Entry.<ResourceId, Long>comparingByValue().thenComparing(
+                                java.util.Map.Entry.comparingByKey(java.util.Comparator.reverseOrder())))
+                        .map(java.util.Map.Entry::getKey)
+                        .or(() -> from.stream().flatMap(blueprint -> blueprint.bill().keySet().stream())
+                                .filter(item -> groups.contains(tag.id(), item))
+                                .sorted()
+                                .findFirst())
+                        .ifPresent(member -> back.merge(member, amount, Long::sum));
+            }
+        });
+        back.forEach(village.stockpile()::deposit);
+        return java.util.Map.copyOf(back);
     }
 
     /** What putting back {@code missing} of {@code blueprint} takes. */
@@ -196,6 +337,18 @@ public final class ConstructionService {
         if (construction.isEmpty()) {
             return java.util.Map.of();
         }
+        if (construction.get().demolition()) {
+            // What already came down goes back to the stock; what is left of the building is nobody's.
+            int steps = Math.max(1, BuildOrder.demolition(blueprint).size());
+            int done = Math.min(steps, construction.get().stepsDone());
+            var share = new java.util.LinkedHashMap<MaterialKey, Long>();
+            costs.costOf(blueprint.bill()).forEach((key, amount) -> share.put(key, amount * done / steps));
+            var back = giveBack(village, share, List.of(blueprint));
+            village.plan().remove(construction.get().lot());
+            village.finishConstruction();
+            repository.save(village);
+            return back;
+        }
         if (construction.get().repair() || construction.get().replaces().isPresent()) {
             // The building stays (as far as the improvement got); what was not put in is not refunded.
             village.finishConstruction();
@@ -204,26 +357,13 @@ public final class ConstructionService {
         }
         int total = Math.max(1, BuildOrder.steps(blueprint).size());
         int left = Math.max(0, total - construction.get().stepsDone());
-        var refund = new java.util.TreeMap<ResourceId, Long>();
-        costs.costOf(blueprint.bill()).forEach((key, amount) -> {
-            long share = amount * left / total;
-            if (share <= 0) {
-                return;
-            }
-            switch (key) {
-                case MaterialKey.Item item -> refund.merge(item.id(), share, Long::sum);
-                case MaterialKey.Tag tag -> village.stockpile().snapshot().entrySet().stream()
-                        .filter(held -> groups.contains(tag.id(), held.getKey()))
-                        .max(java.util.Map.Entry.<ResourceId, Long>comparingByValue().thenComparing(
-                                java.util.Map.Entry.comparingByKey(java.util.Comparator.reverseOrder())))
-                        .ifPresent(held -> refund.merge(held.getKey(), share, Long::sum));
-            }
-        });
-        refund.forEach(village.stockpile()::deposit);
+        var unbuilt = new java.util.LinkedHashMap<MaterialKey, Long>();
+        costs.costOf(blueprint.bill()).forEach((key, amount) -> unbuilt.put(key, amount * left / total));
+        var refund = giveBack(village, unbuilt, List.of(blueprint));
         village.plan().remove(construction.get().lot());
         village.finishConstruction();
         repository.save(village);
-        return java.util.Map.copyOf(refund);
+        return refund;
     }
 
     public void finish(Village village) {

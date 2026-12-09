@@ -12,6 +12,7 @@ import com.devscafe.citymustgrow.core.building.BuilderTask;
 import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.economy.Recipe;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -165,6 +166,16 @@ public final class PhysicalWork {
         return cartography.streetsMissing(village);
     }
 
+    /** The building of {@code removable} in the way of the village's main street ({@link LevelCartography#inTheStreetsWay}). */
+    public Optional<Lot> inTheStreetsWay(Village village, List<Lot> removable) {
+        return cartography.inTheStreetsWay(village, removable);
+    }
+
+    /** The main street is trodden across the ground a building just left ({@link LevelCartography#openStreetOver}). */
+    public int openStreetOver(Village village, Lot freed) {
+        return cartography.openStreetOver(village, freed);
+    }
+
     /** Whether the village's wall is closed ({@link LevelCartography#wallClosed}). */
     public boolean wallClosed(Village village) {
         return cartography.wallClosed(village);
@@ -274,13 +285,33 @@ public final class PhysicalWork {
      * steps ({@link BuildOrder#upgrade}) and may take the old building's blocks out of the way.
      */
     private BuilderTask builderTask(Village village, Construction site, TemplateBlueprints.Loaded loaded, WorkerBody body) {
-        var world = site.replaces().map(construction::replacing).orElse(construction);
-        var steps = site.replaces()
-                .flatMap(old -> blueprints.find(old.blueprint()).map(found -> BuildOrder.upgrade(loaded.blueprint(),
-                        site.lot(), site.rotation(), found.blueprint(), old.lot(), old.rotation())))
-                .orElseGet(() -> BuildOrder.steps(loaded.blueprint()));
-        return new BuilderTask(site, loaded.blueprint(), steps, world, body, () -> villages.save(village),
-                () -> onBuilt.accept(village));
+        return new BuilderTask(site, loaded.blueprint(), stepsOf(site, loaded, blueprints), worldOf(site, construction), body,
+                () -> villages.save(village), () -> onBuilt.accept(village));
+    }
+
+    /**
+     * The steps of a work: a building's ({@link BuildOrder#steps}), an improvement's with every
+     * building it takes down ({@link BuildOrder#upgrade}), or a demolition's.
+     */
+    public static List<com.devscafe.citymustgrow.core.building.Placement> stepsOf(Construction site, TemplateBlueprints.Loaded loaded,
+                                                                                 TemplateBlueprints blueprints) {
+        if (site.demolition()) {
+            return BuildOrder.demolition(loaded.blueprint());
+        }
+        var olds = site.takesDown().stream()
+                .flatMap(old -> blueprints.find(old.blueprint()).stream()
+                        .map(found -> new BuildOrder.Standing(found.blueprint(), old.lot(), old.rotation())))
+                .toList();
+        return olds.isEmpty() ? BuildOrder.steps(loaded.blueprint())
+                : BuildOrder.upgrade(loaded.blueprint(), site.lot(), site.rotation(), olds);
+    }
+
+    /** The world a work is done in: the builder may take out of its way the buildings the work takes down, and no others. */
+    public static LevelConstruction worldOf(Construction site, LevelConstruction construction) {
+        if (site.demolition()) {
+            return construction.replacing(new Construction.Replaced(site.lot(), site.blueprint(), site.rotation()));
+        }
+        return site.takesDown().isEmpty() ? construction : construction.replacing(site.takesDown());
     }
 
     /**

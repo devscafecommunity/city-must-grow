@@ -153,6 +153,18 @@ public final class VillageNetwork {
         return Collections.unmodifiableNavigableMap(roads);
     }
 
+    /** The villages a road joins {@code village} to, in village order. */
+    public List<VillageId> linked(VillageId village) {
+        return roads.keySet().stream().filter(link -> link.involves(village)).map(link -> link.other(village)).sorted().toList();
+    }
+
+    /** The villages {@code village} looks out to: the colonies it founded and those a road joins it to, each once. */
+    public List<VillageId> allies(VillageId village) {
+        var allies = new TreeSet<>(colonies.coloniesOf(village));
+        allies.addAll(linked(village));
+        return List.copyOf(allies);
+    }
+
     public Optional<Road> road(Link link) {
         return Optional.ofNullable(roads.get(link));
     }
@@ -180,6 +192,7 @@ public final class VillageNetwork {
         blindRoads.removeIf(link -> !alive.contains(link.first()) || !alive.contains(link.second()));
         colonies.state().lineages().keySet().stream().filter(village -> !alive.contains(village))
                 .forEach(colonies::forget);
+        colonies.uncrownAllBut(alive);
     }
 
     /** Erases a village from the network: its relations, roads and every caravan to or from it. */

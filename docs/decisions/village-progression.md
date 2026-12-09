@@ -263,7 +263,8 @@ Um PR por passo; cada passo fica jogável sozinho.
    necessidades de luz, segurança e ligação, com os contadores de ameaças.
 5. **Melhorar no lote e estradas.** `upgrades_to`, a obra de melhoria, a rua principal.
 6. **Gerador por nível.** Casas do gerador como resposta de abrigo, paleta por nível.
-7. **Demolir e reino.** Só depois de os passos anteriores terem sido jogados.
+7. **Demolir e reino.** Só depois de os passos anteriores terem sido jogados. *Feito a pedido,
+   antes de os passos 5 e 6 terem sido vistos em jogo* (ver o estado do passo 7).
 
 ## 12. Questões em aberto
 
@@ -314,7 +315,7 @@ Onde difere do desenho, e porquê:
 | A vila verifica o nível no conselho diário | Verifica a cada minuto (com a recontagem das camas) e antes de cada decisão | A câmara fica pronta e a vila passa a aldeia logo, sem esperar pelo dia seguinte; o crescimento rápido de debug também não fica à espera |
 | Nível 4 pede 4 guardas | Pedia 3 até ao passo 4; agora pede 4 | O data pack de defesa tinha `max_guards: 3`. Os guardas por nível chegaram no passo 4 |
 | Nível 5 pede muralha de pedra, quartel, 2 oficinas e prosperidade 60 | Pede 30 habitantes, uma torre de arqueiro e a muralha fechada (de pedra, que é a do nível 4) | Quartel, oficinas e prosperidade ainda não existem (passos 2 e 6) |
-| Nível 6 pede prosperidade 80 e colónias ou rotas | Pede 50 habitantes e a muralha fechada (de tijolo) | Idem; o requisito de olhar para fora entra com o reino (passo 7) |
+| Nível 6 pede prosperidade 80 e colónias ou rotas | Pede 50 habitantes e a muralha fechada (de tijolo) | Idem; o requisito de olhar para fora entrou com o reino (passo 7): `allies >= 2` |
 | Candeias de tocha no nível 2 | Igual; no nível 1 a vila não põe candeias | Antes punha tochas desde o início; agora tudo o que o lugarejo tem vai para a câmara |
 | Poste alto no nível 4 | Igual (antes era aos 20 habitantes) | Segue a escada da luz da secção 4 |
 
@@ -411,7 +412,7 @@ Onde difere do desenho, e porquê:
 |---------|--------------|--------|
 | O atril da vila é o do centro | Qualquer atril vazio no terreno da vila | O jogador não tem como distinguir "o" atril; e um bibliotecário com atril em casa serve igualmente |
 | O HUD fica só com nome e nível | Fica também o alarme | É a única coisa urgente: o jogador tem de a ver sem ir ao atril |
-| O baú volta ao sítio default se o armazém desaparecer | Um baú perdido é refeito junto ao sino e volta ao armazém; sem armazém, fica junto ao sino | Ainda não há demolições (passo 7): um armazém não desaparece do plano |
+| O baú volta ao sítio default se o armazém desaparecer | Um baú perdido é refeito junto ao sino e volta ao armazém; sem armazém, fica junto ao sino | Só as casas são demolidas (passo 7): um armazém não desaparece do plano |
 | O atril mostra a fila de obras | Mostra a obra em curso e o que a vila construía a seguir, por ordem | A vila não tem fila: decide uma obra de cada vez |
 
 Por resolver:
@@ -584,3 +585,66 @@ Por resolver:
   e não a diferença.
 - A paleta está em Java (`Palettes`); um data pack escolhe o tipo, a forma e os tamanhos, não os
   blocos.
+
+### Passo 7: demolir e reino (feito)
+
+O que existe:
+
+- **Juntar dois lotes.** Quando uma melhoria não tem para onde crescer em terreno livre, a casa
+  pode crescer por cima da vizinha: as duas descem e no lugar delas sobe uma só. A vizinha é uma
+  casa (um tipo que também se transforma no tipo novo) que a vila construiu, com o chão a não mais
+  de 2 blocos de diferença, a que tiver menos camas primeiro. O lote novo contém o antigo, entra
+  pelo caminho que as separava e pelo lote da vizinha, e continua a um caminho de distância de
+  todos os outros. A vila paga o edifício novo menos o material das duas; o que sobra volta ao
+  stock. O construtor só tira os blocos que ainda são o que a vila lá pôs, e onde a vizinha tinha
+  chão fora da casa nova fica terra, não um buraco.
+- **Abrir a rua principal.** Uma cidade (nível 5) que não tem mais nada para começar olha, uma vez
+  por dia, para a rua da praça a cada portão. Se uma casa que ela construiu está sozinha no caminho
+  (sem ela a rua passava por ali, e com ela o portão não tem caminho, ou o desvio tem pelo menos
+  mais metade do comprimento e mais 12 colunas), deita-a abaixo. A demolição é uma obra como as
+  outras: o construtor tira os blocos de cima para baixo e repõe terra no chão; o lote é da vila
+  até ao fim; o material volta ao stock quando acaba. A rua é logo pisada (terra batida) por cima
+  do terreno livre, para nenhum lote ser planeado ali antes de o cartógrafo a pavimentar.
+- **Ninguém fica sem cama.** Nos dois casos, só se a vila tiver camas livres para quem mora na
+  casa que desce (camas menos habitantes, pelo menos as camas dessa casa). Sem elas, a casa fica.
+  Com a regra `mobGriefing` desligada a vila não muda blocos, e também não deita nada abaixo.
+- **O nível 6 olha para fora.** Pede `allies >= 2`: colónias que a vila fundou e que estão de pé,
+  mais vilas a que uma estrada a liga, cada uma contada uma vez. Há também `colonies` e `routes`
+  em separado, para quem quiser escrever a condição de outra maneira num data pack.
+- **O reino.** A primeira vila de uma linhagem a chegar ao nível 6 é coroada capital, e fica com a
+  coroa enquanto existir; as outras vilas da linhagem (a que a fundou, as colónias dela e as
+  delas) são do seu reino. Uma vila sem linhagem é um reino de uma vila só. Fica guardado com a
+  rede de vilas. Se a capital desaparece, a próxima vila da linhagem que seja de nível 6 é coroada.
+- **Onde se vê.** A notícia no chat ("é agora a capital de um reino de N vilas", "é agora do reino
+  de X", "está a juntar duas casas numa", "está a demolir"), a crónica, e o atril: uma linha com o
+  reino, e "A demolir: Casa (n%)" em vez de "A construir". O `debug grow why` diz se a obra é uma
+  junção ou uma demolição. O protocolo passou à versão 15.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---------|--------------|--------|
+| Demolir "edifícios que o mod construiu, ou peças da aldeia gerada sem blocos de jogadores" | Só casas que a vila construiu | A vila só sabe de que é feito o que construiu; é a mesma regra das melhorias e das reparações |
+| "Os habitantes são realojados antes" | Conta-se que há camas livres; ninguém é levado para outra casa | Um villager sem cama procura sozinho uma cama livre; a regra garante que ela existe |
+| "Demolir e mudar de sítio" | Nada é reconstruído noutro sítio de propósito | Se as camas fizerem falta, a necessidade de abrigo constrói outra casa |
+| "O material volta ao stock" | Numa junção entra no edifício novo e só a sobra volta, no início; numa demolição volta tudo no fim | É o mesmo saldo das melhorias (passo 5). Um custo por etiqueta (toros) volta como o item dessa etiqueta que a vila mais tem ou, se não tiver nenhum, o do próprio edifício |
+| "2 colónias vivas ou rotas com 2 vilas" | `allies >= 2`: colónias e vilas ligadas por estrada contadas juntas | Uma métrica só mostra-se no atril como "1 / 2"; uma condição com "ou" aparecia como texto do data pack. Uma colónia e uma estrada também é olhar para fora |
+| "A capital é a vila de nível 6 de uma linhagem" | A primeira a lá chegar; as seguintes são do reino dela, mesmo a vila-mãe | Uma linhagem pode ter mais de uma vila de nível 6, e a capital não deve mudar de sítio |
+| Demolir "para abrir uma rua" | Só a rua principal, só numa cidade, e só quando uma casa sozinha resolve | "Regras apertadas": um caso em que a vila perde uma casa tem de ser raro e claro |
+
+Por resolver:
+
+- **Nada disto foi visto em jogo.** Os passos 5 e 6 também não: o desenho pedia que este passo
+  viesse depois de os anteriores serem jogados.
+- O nome do nível 6 é "Capital" para todas as vilas que lá chegam, mesmo as que são de um reino
+  com outra capital.
+- O reino ainda não faz nada: tributo, defesa comum e fronteiras ficam para um desenho próprio.
+- Só se junta uma vizinha de cada vez, e só casas. Uma junção abandonada (obra parada) fica com as
+  duas casas a meio, como qualquer melhoria abandonada.
+- Depois de uma demolição só o traçado da rua fica protegido; o resto do terreno livre pode voltar
+  a receber um edifício.
+- Os limites do desvio (metade a mais, 12 colunas) estão em Java (`Streets`), não num data pack.
+- O fim de uma demolição no jogo (o lote sai do plano, o material volta, a rua é pisada) corre no
+  `DimensionRuntime`; os testes cobrem cada peça, não essa ligação.
+- A reserva de materiais para emergências (nota do passo 2) continua por fazer.
+

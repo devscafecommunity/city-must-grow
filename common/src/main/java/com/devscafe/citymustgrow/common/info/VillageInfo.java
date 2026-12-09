@@ -5,7 +5,9 @@ import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.app.Kingdoms;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.network.Neighbourhood;
 import com.devscafe.citymustgrow.core.trade.Market;
 import com.devscafe.citymustgrow.core.village.Incidents;
@@ -36,6 +38,16 @@ public final class VillageInfo {
         return new VillageStatus(true, village.name(), village.level(),
                 report.map(LevelDefense.Report::alarm).orElse(false),
                 report.map(found -> found.threats().size()).orElse(0));
+    }
+
+    /** The kingdom the village is of: its capital's name, whether it is the capital, and how many villages it has. */
+    private static VillageBook.Kingdom kingdom(DimensionRuntime dimension, Village village) {
+        var book = dimension.network().network().colonies();
+        return book.capitalOf(village.id())
+                .flatMap(capital -> dimension.villages().find(capital))
+                .map(capital -> new VillageBook.Kingdom(clip(capital.name()), capital.id().equals(village.id()),
+                        Kingdoms.size(village, dimension.villages(), book)))
+                .orElse(VillageBook.Kingdom.NONE);
     }
 
     public static VillageBook book(DimensionRuntime dimension, Village village, long gameTime) {
@@ -97,7 +109,8 @@ public final class VillageInfo {
         return new VillageBook(village.name(), GameTime.day(gameTime) + 1, village.level(), growth.topLevel(),
                 growth.prosperity(village), village.population(), village.homes(),
                 village.stockpile().amount(Market.CURRENCY), goals, pressures, tree, jobs, stock, needs, wanted, building,
-                dimension.constructionProgress(village).orElse(0), defense, neighbours, caravans, chronicle);
+                dimension.constructionProgress(village).orElse(0), defense, neighbours, caravans, chronicle,
+                kingdom(dimension, village), village.construction().filter(Construction::demolition).isPresent());
     }
 
     /** A condition as its data pack wrote it, short enough for the wire. */

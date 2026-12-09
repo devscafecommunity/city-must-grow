@@ -68,8 +68,10 @@ final class GrowthDebug {
             var lines = reasons.stream().map(reason -> describe(reason, dimension.growth())).collect(Collectors.joining("\n"));
             reply(context, "%s pop=%d homes=%d building=%s\n%s\n%s\nlast decision: %s".formatted(village.name(),
                     village.population(), village.homes(), village.construction()
-                            .map(work -> work.replaces().map(old -> "improving " + old.lot().building().path() + " into "
-                                    + work.lot().building().path()).orElse(work.repair() ? "repairing" : "yes"))
+                            .map(work -> work.replaces().map(old -> (work.absorbs().isEmpty() ? "improving " : "joining a neighbour to ")
+                                    + old.lot().building().path() + " into " + work.lot().building().path())
+                                    .orElse(work.demolition() ? "taking down " + work.lot().building().path()
+                                            : work.repair() ? "repairing" : "yes"))
                             .orElse("no"),
                     describe(dimension.growth().progress(village)), lines,
                     describe(dimension.growth().lastDecision(village.id()))));

@@ -92,7 +92,9 @@ public final class VillageCodecs {
             Codec.intRange(0, 3).fieldOf("rotation").forGetter(Construction.State::rotation),
             ExtraCodecs.NON_NEGATIVE_INT.fieldOf("steps_done").forGetter(Construction.State::stepsDone),
             Codec.BOOL.lenientOptionalFieldOf("repair", false).forGetter(Construction.State::repair),
-            REPLACED.lenientOptionalFieldOf("replaces").forGetter(Construction.State::replaces)
+            REPLACED.lenientOptionalFieldOf("replaces").forGetter(Construction.State::replaces),
+            REPLACED.listOf().lenientOptionalFieldOf("absorbs", List.of()).forGetter(Construction.State::absorbs),
+            Codec.BOOL.lenientOptionalFieldOf("demolition", false).forGetter(Construction.State::demolition)
     ).apply(instance, Construction.State::new));
 
     public static final Codec<Chronicle.Entry> CHRONICLE_ENTRY = RecordCodecBuilder.create(instance -> instance.group(
