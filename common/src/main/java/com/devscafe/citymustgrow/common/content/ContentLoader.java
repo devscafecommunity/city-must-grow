@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.common.content.ContentCodecs.JobSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.MaterialCostSpec;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.Diet;
@@ -242,8 +243,16 @@ public final class ContentLoader {
                         }
                         return known;
                     });
+                    var generated = spec.generated().filter(asked -> {
+                        boolean made = Structures.generator(asked.type()).isPresent();
+                        if (!made) {
+                            problems.accept("building " + entry.getKey() + " asks for a generated " + asked.type()
+                                    + ", which no generator makes; it is built from its templates");
+                        }
+                        return made;
+                    });
                     return new BuildingType(entry.getKey(), spec.templates(), spec.fallback(), spec.shelter(), spec.blocking(),
-                            spec.requiresCartographerLevel(), spec.placement(), spec.level(), better);
+                            spec.requiresCartographerLevel(), spec.placement(), spec.level(), better, generated);
                 })
                 .toList();
     }

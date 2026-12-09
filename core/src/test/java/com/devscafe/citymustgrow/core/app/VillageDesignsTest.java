@@ -1,0 +1,159 @@
+package com.devscafe.citymustgrow.core.app;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.building.Look;
+import com.devscafe.citymustgrow.core.structure.HouseGenerator;
+import com.devscafe.citymustgrow.core.structure.Outcome;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.structure.Structures;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Lot;
+import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
+import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class VillageDesignsTest {
+
+    private static final ResourceId HOUSE_ID = ResourceId.parse("citymustgrow:house");
+    private static final ResourceId VANILLA = ResourceId.parse("minecraft:village/plains/houses/plains_small_house_1");
+    private static final BuildingType TEMPLATED = new BuildingType(HOUSE_ID, Map.of(), List.of(VANILLA));
+    private static final BuildingType HOUSE = TEMPLATED.generatedAs(new BuildingType.Generated("house", 1, 1, 5, 9));
+    private static final BuildingType IMPROVED = new BuildingType(ResourceId.parse("citymustgrow:improved_house"), Map.of(),
+            List.of(VANILLA)).generatedAs(new BuildingType.Generated("house", 1, 2, 5, 11));
+    private static final BuildingType TWO_STOREYS = new BuildingType(ResourceId.parse("citymustgrow:two_storey_house"),
+            Map.of(), List.of()).generatedAs(new BuildingType.Generated("house", 2, 4, 7, 11));
+
+    private static Village village(long id, Landscape landscape, int level) {
+        var village = Village.found(new VillageId(new UUID(0, id)), VillageSite.at(Position.ORIGIN, landscape), "Desenha", 1L, 0L);
+        village.raiseLevel(level);
+        return village;
+    }
+
+    private static StructureRecipe recipe(ResourceId id) {
+        return StructureRecipe.read(id).orElseThrow();
+    }
+
+    @Test
+    void a_generated_building_is_drawn_for_the_village_in_its_landscapes_palette_and_its_levels_tier() {
+        var hamlet = recipe(VillageDesigns.fresh(village(5, Landscape.TAIGA, VillageLevel.HAMLET), HOUSE).orElseThrow());
+        var town = recipe(VillageDesigns.fresh(village(5, Landscape.TAIGA, VillageLevel.TOWN), HOUSE).orElseThrow());
+        var desert = recipe(VillageDesigns.fresh(village(5, Landscape.DESERT, VillageLevel.CITY), HOUSE).orElseThrow());
+
+        assertThat(hamlet.palette()).isEqualTo("spruce");
+        assertThat(town.palette()).isEqualTo("spruce_stone");
+        assertThat(desert.palette()).isEqualTo("sandstone_brick");
+        for (var drawn : List.of(hamlet, town, desert)) {
+            assertThat(drawn.type()).isEqualTo(HouseGenerator.TYPE);
+            assertThat(List.of(drawn.floors(), drawn.beds())).containsExactly(1, 1);
+            assertThat(List.of(drawn.width(), drawn.depth())).allMatch(side -> side >= 5 && side <= 9);
+            assertThat(Structures.generate(drawn)).isInstanceOf(Outcome.Built.class);
+        }
+    }
+
+    @Test
+    void the_same_village_draws_the_same_house_for_the_same_lot_and_another_for_the_next() {
+        var village = village(5, Landscape.PLAINS, VillageLevel.VILLAGE);
+        var first = VillageDesigns.fresh(village, HOUSE);
+
+        assertThat(VillageDesigns.fresh(village, HOUSE)).isEqualTo(first);
+        village.plan().add(new Lot(HOUSE_ID, new Position(20, 64, 20), 7, 7));
+        assertThat(VillageDesigns.fresh(village, HOUSE)).isPresent().isNotEqualTo(first);
+    }
+
+    @Test
+    void two_villages_of_one_landscape_are_not_built_alike() {
+        var houses = new TreeSet<ResourceId>();
+        for (long id = 1; id <= 20; id++) {
+            houses.add(VillageDesigns.fresh(village(id, Landscape.PLAINS, VillageLevel.VILLAGE), HOUSE).orElseThrow());
+        }
+        assertThat(houses).hasSizeGreaterThan(15);
+    }
+
+    @Test
+    void a_building_that_is_not_generated_is_not_drawn() {
+        var village = village(5, Landscape.PLAINS, VillageLevel.VILLAGE);
+
+        assertThat(VillageDesigns.fresh(village, TEMPLATED)).isEmpty();
+        assertThat(VillageDesigns.smallest(village, TEMPLATED)).isEmpty();
+        assertThat(VillageDesigns.grown(village, TEMPLATED, new Lot(HOUSE_ID, new Position(20, 64, 20), 7, 7), VANILLA)).isEmpty();
+        assertThat(VillageGrowth.templateFor(village, TEMPLATED)).contains(VANILLA);
+        assertThat(VillageGrowth.templateFor(village, HOUSE)).isEqualTo(VillageDesigns.fresh(village, HOUSE));
+        // No generator for it: the village falls back to the templates.
+        var unknown = TEMPLATED.generatedAs(new BuildingType.Generated("castle", 1, 1, 5, 9));
+        assertThat(VillageGrowth.templateFor(village, unknown)).contains(VANILLA);
+    }
+
+    @Test
+    void where_the_first_size_has_no_room_the_smallest_is_offered() {
+        for (long id = 1; id <= 20; id++) {
+            var village = village(id, Landscape.PLAINS, VillageLevel.VILLAGE);
+            var first = recipe(VillageDesigns.fresh(village, HOUSE).orElseThrow());
+            var smallest = VillageDesigns.smallest(village, HOUSE).map(VillageDesignsTest::recipe);
+            if (first.width() == 5 && first.depth() == 5) {
+                assertThat(smallest).isEmpty();
+            } else {
+                assertThat(smallest).isPresent();
+                assertThat(List.of(smallest.get().width(), smallest.get().depth())).containsExactly(5, 5);
+                assertThat(smallest.get().palette()).isEqualTo(first.palette());
+            }
+        }
+    }
+
+    @Test
+    void a_generated_house_improved_is_the_same_recipe_grown_on_its_own_footprint_first() {
+        var town = village(5, Landscape.PLAINS, VillageLevel.TOWN);
+        var stood = new StructureRecipe("house", HouseGenerator.VERSION, 7, 9, "oak", 77L);
+        // The lot lies the other way round: the house was turned to face the plaza.
+        var lot = new Lot(HOUSE_ID, new Position(20, 64, 20), 9, 7);
+        var dressed = new Look(Look.NO_STYLE, "red").on(stood.id());
+
+        var designs = VillageDesigns.grown(town, IMPROVED, lot, dressed).stream().map(VillageDesignsTest::recipe).toList();
+
+        assertThat(designs.getFirst()).isEqualTo(stood.formed(1, 2).in("oak_stone"));
+        assertThat(designs).hasSizeGreaterThan(1).doesNotHaveDuplicates()
+                .allMatch(design -> design.seed() == 77L && design.beds() == 2 && design.palette().equals("oak_stone"))
+                .allMatch(design -> design.width() >= 7 && design.depth() >= 9 && design.width() <= 11 && design.depth() <= 11);
+    }
+
+    @Test
+    void a_house_too_small_for_stairs_grows_into_its_second_floor() {
+        var city = village(5, Landscape.PLAINS, VillageLevel.CITY);
+        var stood = new StructureRecipe("house", HouseGenerator.VERSION, 5, 5, 1, 2, "oak_stone", 9L);
+
+        var designs = VillageDesigns.grown(city, TWO_STOREYS, new Lot(HOUSE_ID, new Position(20, 64, 20), 5, 5), stood.id())
+                .stream().map(VillageDesignsTest::recipe).toList();
+
+        // Never under the type's smallest side, and only what the generator can make.
+        assertThat(designs).isNotEmpty()
+                .allMatch(design -> design.floors() == 2 && design.beds() == 4 && design.palette().equals("oak_brick"))
+                .allMatch(design -> design.width() >= 7 && design.depth() >= 7)
+                .allMatch(design -> Structures.generate(design) instanceof Outcome.Built);
+    }
+
+    @Test
+    void a_vanilla_house_improved_is_drawn_anew_for_its_lot() {
+        var town = village(5, Landscape.PLAINS, VillageLevel.TOWN);
+        var lot = new Lot(HOUSE_ID, new Position(20, 64, 20), 7, 6);
+
+        var designs = VillageDesigns.grown(town, IMPROVED, lot, VANILLA).stream().map(VillageDesignsTest::recipe).toList();
+        var again = VillageDesigns.grown(town, IMPROVED, lot, VANILLA).stream().map(VillageDesignsTest::recipe).toList();
+        var elsewhere = VillageDesigns.grown(town, IMPROVED, new Lot(HOUSE_ID, new Position(40, 64, 20), 7, 6), VANILLA)
+                .stream().map(VillageDesignsTest::recipe).toList();
+
+        assertThat(List.of(designs.getFirst().width(), designs.getFirst().depth())).containsExactly(7, 6);
+        assertThat(again).isEqualTo(designs);
+        assertThat(elsewhere.getFirst().seed()).isNotEqualTo(designs.getFirst().seed());
+        assertThat(Optional.of(designs.getFirst().palette())).contains("oak_stone");
+    }
+}

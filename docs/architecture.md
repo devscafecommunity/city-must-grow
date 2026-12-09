@@ -59,11 +59,13 @@ core.work     Trabalho físico como máquinas de estados puras: GatheringTask (g
               WorkerAssignment (quem faz o quê). Testado com um mundo falso em memória
 core.planning Planeamento urbano puro: LotPlanner sobre a porta Terrain
 core.building Blueprint/Placement, BuildOrder, Orientation, BuilderTask sobre a porta ConstructionWorld
+core.structure Gerador procedural de estruturas (Fase 6): Grid de Role, StructureRecipe, HouseGenerator,
+              VoxelValidator, Emission (plano simbólico → Blueprint). Geometria pura, sem vila nem mundo
 core.app      Casos de uso: SimulationService, VillageFounder, SettlementDetector, VillageDeliveries,
               StorehouseKeeper, LotPlanning, ConstructionService
 ```
 
-Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work, planning) ← building ← app` (verificado por ArchUnit). Aleatoriedade só via
+Camadas: `kernel ← village ← economy ← rules ← (sim, port, naming, work, planning) ← building ← structure ← app` (verificado por ArchUnit). Aleatoriedade só via
 `SimRandom` e tempo só via portas: `java.util.Random`, `Math.random`, `System.nanoTime`,
 `currentTimeMillis` e `java.time` são proibidos no core.
 
@@ -302,6 +304,85 @@ O planeador:
   decide logo, sem esperar pelo conselho do dia (dez segundos de pausa se nada arrancar). Os
   villagers vanilla mantêm o horário (RP.9): só o construtor, que é nosso, trabalha de noite.
   Corre em ticks de jogo, por isso o `ultratick` acelera-o com o resto do mundo.
+
+## Gerador de estruturas (Fase 6, `core.structure`)
+
+Decisão e proposta em `docs/decisions/procedural-structure-generator-v2.md`. Está feita a **casa**
+(versão 2: janelas, várias camas, segundo andar, paletas por nível) e as vilas já a constroem: as
+casas do mod são geradas, com os templates vanilla como recurso.
+
+- **Primeiro símbolos, depois blocos.** Uma estrutura é uma `Grid` densa (`short[]`, índice
+  `y·W·D + z·W + x`, sem objeto por célula) de `Role` (PLINTH, FLOOR, WALL, POST, BEAM, GABLE, ROOF,
+  RIDGE, WINDOW, STEP, DOOR_*, BED_*, LIGHT, CLEAR, GROUND) com uma orientação por célula. Só a `Palette`
+  conhece blocos, e só no fim.
+- **A receita é o id do blueprint.** `StructureRecipe(type, version, width, depth, floors, beds,
+  palette, seed)` escreve-se e lê-se como
+  `citymustgrow:generated/house/v2/7x9/1f1b/oak/00c0ffee00c0ffee`. As obras, as
+  reparações, a inspeção e os saves já guardam um edifício só pelo id do blueprint, por isso não
+  mudou nenhum formato: `TemplateBlueprints.find(id)` reconhece um id gerado e volta a gerar o mesmo
+  blueprint (função pura da receita), e o `Look` da vila veste-o como veste um template
+  (`.../_look/citymustgrow/none/red`). Quem pede um blueprint pelo id não distingue um do outro.
+- **Versão do gerador.** Uma alteração que mude o que uma receita dá sobe `HouseGenerator.VERSION`
+  e mantém o gerador antigo: o que está construído foi feito pela versão que o id diz. Os golden
+  tests (`core/src/test/resources/structure/golden`) apanham a mudança que não era para acontecer.
+- **Passos com falha precoce**, cada um com o seu fluxo aleatório (`Phase.random(seed)`, sal fixo
+  por passo, nunca o ordinal): `MASSING` (caixa, altura das paredes 3–4, cumeeira ao longo do lado
+  maior, beirais de 1 a partir de 7 de largura), `FACADE` (frente e porta, ao meio ou um ao lado),
+  `STAIRS` (num segundo andar: um lanço direito encostado a uma parede, um degrau por nível, com o
+  poço aberto no soalho por cima), `INTERIOR` (cada cama com a cabeceira na parede, o mais longe da
+  entrada, de preferência num canto, sem cortar o caminho às outras nem ao pé da escada; primeiro
+  no andar de cima; uma luz por piso), `VOXEL` (escrita e verificação das células). O que um
+  passo tira não desloca o que outro decidiu: a mesma receita com mais uma cama, mais um andar ou
+  outra paleta (`formed`, `in`) mantém a caixa, a porta, as janelas e a primeira cama. É isso que
+  faz de uma melhoria a mesma casa crescida.
+- **Janelas** a um compasso par contado das duas pontas de cada parede (uma ao meio numa parede
+  curta, um par de cada lado do meio numa comprida), nunca num canto; a porta fica com o lugar da
+  janela em que calha. Num segundo andar repetem-se por cima.
+- **A camada de baixo substitui o bloco de cima do terreno**, como o lote a entrega (`Lot.origin.y`
+  é o Y do chão): o piso fica ao nível do terreno e a porta abre diretamente para ele. Debaixo dos
+  beirais o terreno fica (`GROUND`: aterra-se com terra só onde faltar).
+- **`VoxelValidator`** verifica as células, venha de onde vierem: apoio (nada no ar; porta, cama
+  e luz com chão por baixo), caminho do terreno à volta até um lugar ao lado de cada cama, altura
+  livre em todo o piso, selagem (o ar do interior não chega ao limite da estrutura senão pelas
+  portas) e portas e camas inteiras. Caminho e altura são por `AgentProfile` (altura, degrau que
+  sobe, queda que aguenta, se abre portas); a casa é verificada para o villager e para o jogador.
+  Os meta-testes estragam uma casa boa de cada maneira e exigem que o validador a apanhe.
+- **`Structures.design(Brief)`** responde ao pedido de uma vila (camas, tamanhos que o terreno
+  permite, paleta, máximo de cada material, seed) com uma receita que funciona, em até 3
+  tentativas tiradas da seed do pedido. O máximo por material é restrição dura; o comando usa
+  metade de `Storage.BASE`, o invariante que nenhum edifício pode ultrapassar. Uma casa tem 1 a 6
+  camas e 1 ou 2 andares; um segundo andar precisa de 7 de lado ao longo da escada.
+- **Paleta pela paisagem e pelo nível.** `Palettes.forVillage(paisagem, nível)`: a base é a da
+  paisagem (carvalho; abeto na taiga e na neve; acácia na savana; arenito, com telhado plano, no
+  deserto; as paisagens sem edifícios próprios usam a da sua parente e o `Style` troca depois os
+  blocos) e o escalão (`Tier`) é o do nível: `oak` (tábuas entre postes de toro) até ao nível 2,
+  `oak_stone` (paredes de pedregulho, empena e telhado em madeira) no 3 e no 4, `oak_brick`
+  (tijolo sobre pedra talhada) a partir do 5. A escolha fica na receita, por isso a casa não muda
+  quando a vila sobe; só uma melhoria lhe dá a paleta nova. As paletas vivem em Java (`Palettes`)
+  até a forma estar assente; depois passam a data packs.
+- **As vilas constroem-no** (`core.app.VillageDesigns`, progressão passo 6): um `BuildingType` com
+  `generated` é desenhado para a vila (`fresh`: semente da vila e do número de lotes, tamanho
+  dentro dos limites do tipo; `smallest` quando o primeiro tamanho não tem lugar), e
+  `VillageGrowth.templateFor` devolve essa receita em vez de um template. Numa melhoria,
+  `grown` dá a mesma receita com a forma e a paleta do tipo novo, primeiro no mesmo lote e depois
+  2 e 4 mais larga; uma casa vanilla melhorada é desenhada de novo para o seu lote.
+- **`Emission`** transforma o plano num `Blueprint` normal: corpo `SOLID`, porta, cama e luz
+  `DETAIL`, o que fica livre `AIR`, o terreno debaixo dos beirais `FILL`. A `BuildOrder`, o custo
+  (`bill()`), o `BuilderTask`, as reparações (`LevelRepairs`, por comparação com o blueprint, como
+  nos templates) e a `BuildingInspection` não sabem que a casa foi gerada.
+- **Onde corre.** Na thread do servidor, na primeira vez que o id é pedido (depois fica na cache
+  de `TemplateBlueprints`). Gerar, verificar e emitir mede 0,07 ms (5×5) a 0,3 ms (15×15), por isso
+  cabe no orçamento de crescimento. Gerar fora da thread fica para quando houver K candidatas.
+- **Debug.** `/citymustgrow debug structure house [seed] [largura profundidade] [andares camas]
+  [paleta]`: a vila mais próxima constrói uma casa gerada como qualquer outra obra (paga-a, o
+  construtor ergue-a, fica registada e é reparada), na paleta que ela usa (ou na pedida) e com o
+  estilo e a cor dela. `debug structure place ...` (os mesmos argumentos): ergue-a de uma vez ao
+  lado de quem pede, sem vila nem custo, para ver o que uma seed dá
+  (`debug structure place 7 9 9 2 4 spruce_brick`). A resposta traz o id, e
+  `debug build <id>` constrói exatamente a mesma casa.
+- **Por fazer** (passos seguintes): luz por cobertura, várias salas, variantes de telhado com K
+  candidatas pontuadas, terreno desnivelado, e geradores para os outros edifícios (só as casas são
+  geradas).
 
 ## Camadas de execução
 

@@ -2,6 +2,13 @@
   "level": 3,
   "shelter": true,
   "upgrades_to": "citymustgrow:two_storey_house",
+  "generated": {
+    "type": "house",
+    "floors": 1,
+    "beds": 2,
+    "min_size": 5,
+    "max_size": 11
+  },
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_medium_house_2",

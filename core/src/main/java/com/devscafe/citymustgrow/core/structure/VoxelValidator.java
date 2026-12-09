@@ -1,0 +1,266 @@
+package com.devscafe.citymustgrow.core.structure;
+
+import com.devscafe.citymustgrow.core.building.Facing;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The checks on a structure's cells, whoever drew them: nothing hangs in the air (support), every
+ * bed can be walked to from the door (paths), there is room to stand on the whole floor (headroom),
+ * the weather only gets in by the doors (sealing) and doors and beds are whole. Paths and headroom
+ * are checked for each {@link AgentProfile} the structure is for.
+ *
+ * <p>The structure is taken to stand in level land, as a lot's levelling leaves it: its bottom
+ * layer takes the place of the land's top block, so the land around (and whatever of the bottom
+ * layer is left {@link Role#OUTSIDE}) is as high as its floor.
+ */
+public final class VoxelValidator {
+
+    private static final int[][] SIX = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+    private VoxelValidator() {
+    }
+
+    public static List<Flaw> check(StructurePlan plan, List<AgentProfile> agents) {
+        var flaws = new ArrayList<Flaw>();
+        support(plan.grid(), flaws);
+        wholeness(plan, flaws);
+        sealing(plan, flaws);
+        for (var agent : agents) {
+            headroom(plan.grid(), agent, flaws);
+            paths(plan, agent, flaws);
+        }
+        return List.copyOf(flaws);
+    }
+
+    /** Every solid cell holds on to the ground through other solid cells; a detail has a solid cell under it. */
+    private static void support(Grid grid, List<Flaw> flaws) {
+        var held = new boolean[grid.size()];
+        var queue = new ArrayDeque<int[]>();
+        for (int z = 0; z < grid.depth(); z++) {
+            for (int x = 0; x < grid.width(); x++) {
+                if (grid.role(x, 0, z).solid()) {
+                    held[grid.index(x, 0, z)] = true;
+                    queue.add(new int[] {x, 0, z});
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            var cell = queue.poll();
+            for (var step : SIX) {
+                int x = cell[0] + step[0];
+                int y = cell[1] + step[1];
+                int z = cell[2] + step[2];
+                if (grid.holds(x, y, z) && grid.role(x, y, z).solid() && !held[grid.index(x, y, z)]) {
+                    held[grid.index(x, y, z)] = true;
+                    queue.add(new int[] {x, y, z});
+                }
+            }
+        }
+        forEachCell(grid, (x, y, z) -> {
+            var role = grid.role(x, y, z);
+            boolean hangs = role.solid() && !held[grid.index(x, y, z)];
+            boolean unfounded = role.detail() && role != Role.DOOR_UPPER && !isGround(grid, x, y - 1, z);
+            if (hangs || unfounded) {
+                flaws.add(new Flaw(Flaw.Kind.UNSUPPORTED, x, y, z, ""));
+            }
+        });
+    }
+
+    /** Doors have both halves, one over the other; beds too, foot then head, turned alike. */
+    private static void wholeness(StructurePlan plan, List<Flaw> flaws) {
+        var grid = plan.grid();
+        for (var door : plan.anchors(Anchor.Kind.ENTRANCE)) {
+            if (grid.role(door.x(), door.y(), door.z()) != Role.DOOR_LOWER
+                    || grid.role(door.x(), door.y() + 1, door.z()) != Role.DOOR_UPPER) {
+                flaws.add(new Flaw(Flaw.Kind.BROKEN_DOOR, door.x(), door.y(), door.z(), ""));
+            }
+        }
+        for (var bed : plan.anchors(Anchor.Kind.BED)) {
+            int headX = bed.x() + bed.facing().dx();
+            int headZ = bed.z() + bed.facing().dz();
+            boolean whole = grid.role(bed.x(), bed.y(), bed.z()) == Role.BED_FOOT
+                    && grid.role(headX, bed.y(), headZ) == Role.BED_HEAD
+                    && grid.facing(bed.x(), bed.y(), bed.z()) == bed.facing()
+                    && grid.facing(headX, bed.y(), headZ) == bed.facing();
+            if (!whole) {
+                flaws.add(new Flaw(Flaw.Kind.BROKEN_BED, bed.x(), bed.y(), bed.z(), ""));
+            }
+        }
+    }
+
+    /**
+     * From the cell inside each door the air must not reach the edge of the structure: it would
+     * have found a hole in a wall, the roof or the floor.
+     */
+    private static void sealing(StructurePlan plan, List<Flaw> flaws) {
+        var grid = plan.grid();
+        var seen = new boolean[grid.size()];
+        var queue = new ArrayDeque<int[]>();
+        for (var door : plan.anchors(Anchor.Kind.ENTRANCE)) {
+            int x = door.x() - door.facing().dx();
+            int z = door.z() - door.facing().dz();
+            if (grid.holds(x, door.y(), z) && airy(grid, x, door.y(), z) && !seen[grid.index(x, door.y(), z)]) {
+                seen[grid.index(x, door.y(), z)] = true;
+                queue.add(new int[] {x, door.y(), z});
+            }
+        }
+        while (!queue.isEmpty()) {
+            var cell = queue.poll();
+            if (cell[0] == 0 || cell[0] == grid.width() - 1 || cell[2] == 0 || cell[2] == grid.depth() - 1
+                    || cell[1] == 0 || cell[1] == grid.height() - 1) {
+                flaws.add(new Flaw(Flaw.Kind.LEAK, cell[0], cell[1], cell[2], ""));
+                return;
+            }
+            for (var step : SIX) {
+                int x = cell[0] + step[0];
+                int y = cell[1] + step[1];
+                int z = cell[2] + step[2];
+                if (grid.holds(x, y, z) && airy(grid, x, y, z) && !seen[grid.index(x, y, z)]) {
+                    seen[grid.index(x, y, z)] = true;
+                    queue.add(new int[] {x, y, z});
+                }
+            }
+        }
+    }
+
+    /** Whether air passes through the cell: it is neither solid nor a door, nor the land left as it was. */
+    private static boolean airy(Grid grid, int x, int y, int z) {
+        var matter = grid.role(x, y, z).matter();
+        return matter != Role.Matter.SOLID && matter != Role.Matter.DOOR && !isLand(grid, x, y, z);
+    }
+
+    /** Wherever a floor is free, on the ground or upstairs, the agent stands upright on it. */
+    private static void headroom(Grid grid, AgentProfile agent, List<Flaw> flaws) {
+        forEachCell(grid, (x, y, z) -> {
+            if (grid.role(x, y, z) == Role.FLOOR && open(grid, x, y + 1, z, agent) && !stands(grid, x, y + 1, z, agent)) {
+                flaws.add(new Flaw(Flaw.Kind.LOW_CEILING, x, y + 1, z, agent.name()));
+            }
+        });
+    }
+
+    /**
+     * From the land around the structure the agent walks, a step up or a drop down at a time, to a
+     * cell beside every bed. The search goes one cell beyond the structure all round, where the
+     * land is.
+     */
+    private static void paths(StructurePlan plan, AgentProfile agent, List<Flaw> flaws) {
+        var grid = plan.grid();
+        int width = grid.width() + 2;
+        int depth = grid.depth() + 2;
+        int height = grid.height() + 1;
+        var reached = new boolean[width * depth * height];
+        var queue = new ArrayDeque<int[]>();
+        for (int z = -1; z <= grid.depth(); z++) {
+            for (int x = -1; x <= grid.width(); x++) {
+                boolean around = x == -1 || x == grid.width() || z == -1 || z == grid.depth();
+                if (around && stands(grid, x, 1, z, agent)) {
+                    reached[(depth + z + 1) * width + x + 1] = true;
+                    queue.add(new int[] {x, 1, z});
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            var cell = queue.poll();
+            for (var facing : Facing.values()) {
+                int x = cell[0] + facing.dx();
+                int z = cell[2] + facing.dz();
+                if (x < -1 || x > grid.width() || z < -1 || z > grid.depth()) {
+                    continue;
+                }
+                for (int y = cell[1] - agent.maxDrop(); y <= cell[1] + agent.stepUp(); y++) {
+                    int index = ((y * depth) + z + 1) * width + x + 1;
+                    if (y < 1 || y >= height || reached[index] || !stands(grid, x, y, z, agent)
+                            || !clearBetween(grid, cell, x, y, z, agent)) {
+                        continue;
+                    }
+                    reached[index] = true;
+                    queue.add(new int[] {x, y, z});
+                }
+            }
+        }
+        for (var bed : plan.anchors(Anchor.Kind.BED)) {
+            boolean beside = false;
+            for (var cell : new int[][] {{bed.x(), bed.z()}, {bed.x() + bed.facing().dx(), bed.z() + bed.facing().dz()}}) {
+                for (var side : Facing.values()) {
+                    int x = cell[0] + side.dx();
+                    int z = cell[1] + side.dz();
+                    beside |= x >= -1 && x <= grid.width() && z >= -1 && z <= grid.depth() && bed.y() < height
+                            && reached[((bed.y() * depth) + z + 1) * width + x + 1];
+                }
+            }
+            if (!beside) {
+                flaws.add(new Flaw(Flaw.Kind.NO_PATH, bed.x(), bed.y(), bed.z(), agent.name()));
+            }
+        }
+    }
+
+    /** Stepping up, the head clears the cells over where it stood; dropping, those over where it lands. */
+    private static boolean clearBetween(Grid grid, int[] from, int x, int y, int z, AgentProfile agent) {
+        for (int over = from[1] + agent.height(); over < y + agent.height(); over++) {
+            if (!open(grid, from[0], over, from[2], agent)) {
+                return false;
+            }
+        }
+        for (int over = y + agent.height(); over < from[1] + agent.height(); over++) {
+            if (!open(grid, x, over, z, agent)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the agent stands at the cell: ground under it and its whole height free. */
+    private static boolean stands(Grid grid, int x, int y, int z, AgentProfile agent) {
+        if (!isGround(grid, x, y - 1, z)) {
+            return false;
+        }
+        for (int over = y; over < y + agent.height(); over++) {
+            if (!open(grid, x, over, z, agent)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the agent can be in the cell. Around the structure the air is free down to the land. */
+    private static boolean open(Grid grid, int x, int y, int z, AgentProfile agent) {
+        if (!grid.holds(x, y, z)) {
+            return y >= 1;
+        }
+        if (isLand(grid, x, y, z)) {
+            return false;
+        }
+        return switch (grid.role(x, y, z).matter()) {
+            case OPEN -> true;
+            case DOOR -> agent.opensDoors();
+            case SOLID, FURNITURE -> false;
+        };
+    }
+
+    /** Whether the cell carries: a solid one, or the land the structure stands in. */
+    private static boolean isGround(Grid grid, int x, int y, int z) {
+        return y < 0 || (grid.holds(x, y, z) ? grid.role(x, y, z).solid() || isLand(grid, x, y, z) : y == 0);
+    }
+
+    /** Whether the cell is land the structure leaves as it is: its bottom layer, where it builds nothing. */
+    private static boolean isLand(Grid grid, int x, int y, int z) {
+        return y == 0 && grid.role(x, y, z) == Role.OUTSIDE;
+    }
+
+    @FunctionalInterface
+    private interface CellVisitor {
+        void visit(int x, int y, int z);
+    }
+
+    private static void forEachCell(Grid grid, CellVisitor visitor) {
+        for (int y = 0; y < grid.height(); y++) {
+            for (int z = 0; z < grid.depth(); z++) {
+                for (int x = 0; x < grid.width(); x++) {
+                    visitor.visit(x, y, z);
+                }
+            }
+        }
+    }
+}

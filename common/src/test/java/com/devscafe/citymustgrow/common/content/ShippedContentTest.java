@@ -19,6 +19,10 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.structure.HouseGenerator;
+import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -515,11 +519,40 @@ class ShippedContentTest {
             assertThat(improved.templatesFor(landscape)).as("improved house in " + landscape).isNotEmpty()
                     .allSatisfy(template -> assertThat(template.path()).contains("_medium_house_"));
         }
-        // Only the plains have a vanilla house of two storeys; the others wait for the generator.
+        // Only the plains have a vanilla house of two storeys; everywhere else it is the generator's alone.
         assertThat(twoStoreys.templatesFor(Landscape.PLAINS)).isNotEmpty();
         assertThat(twoStoreys.templatesFor(Landscape.CHERRY)).isNotEmpty();
         assertThat(twoStoreys.templatesFor(Landscape.DESERT)).isEmpty();
         assertThat(twoStoreys.templatesFor(Landscape.TAIGA)).isEmpty();
+    }
+
+    @Test
+    void houses_are_drawn_by_the_generator_at_a_fair_price_in_every_landscape_and_level() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var house = building(content, HOUSE).generated().orElseThrow();
+        var improved = building(content, IMPROVED_HOUSE).generated().orElseThrow();
+        var twoStoreys = building(content, TWO_STOREY_HOUSE).generated().orElseThrow();
+
+        assertThat(List.of(house.beds(), improved.beds(), twoStoreys.beds())).containsExactly(1, 2, 4);
+        assertThat(List.of(house.floors(), improved.floors(), twoStoreys.floors())).containsExactly(1, 1, 2);
+        // An improved house may stay on the lot of the smallest house; a second floor needs room for its stairs.
+        assertThat(improved.minSize()).isEqualTo(house.minSize());
+        assertThat(twoStoreys.minSize()).isGreaterThan(house.minSize());
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                for (int side = house.minSize(); side <= house.maxSize(); side++) {
+                    var recipe = new StructureRecipe(house.type(), HouseGenerator.VERSION, side, side, palette, 31L * side + level);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                    long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                    // As a vanilla house costs (50 to 180 of logs and cobblestone), with room for stone and brick;
+                    // the desert's are all stone, floor and roof too, and cost the most.
+                    assertThat(raw).as("price of " + recipe.id())
+                            .isBetween(40L, palette.startsWith(Palettes.SANDSTONE) ? 300L : 200L);
+                }
+            }
+        }
     }
 
     @Test

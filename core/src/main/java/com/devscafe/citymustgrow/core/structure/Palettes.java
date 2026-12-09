@@ -1,0 +1,166 @@
+package com.devscafe.citymustgrow.core.structure;
+
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.ToLongFunction;
+
+/**
+ * The palettes generated structures come in: a base (one of the woods, or sandstone where no tree
+ * grows) and a {@link Tier}, the richer the higher a village has risen. A palette's key is its
+ * base, then its tier's mark ({@code spruce}, {@code spruce_stone}, {@code sandstone_brick}). They
+ * live here, in Java, until the shapes they must cover are settled; then they move to data packs.
+ */
+public final class Palettes {
+
+    /** How rich a palette is: what the walls are made of. */
+    public enum Tier {
+        /** Planks between log posts, as a hamlet builds. */
+        WOOD(""),
+        /** Stone walls under a wooden roof. */
+        STONE("_stone"),
+        /** Brick walls on dressed stone. */
+        BRICK("_brick");
+
+        private final String mark;
+
+        Tier(String mark) {
+            this.mark = mark;
+        }
+
+        /** What a village of this level builds in: wood up to a village, stone up to a walled town, then brick. */
+        public static Tier of(int level) {
+            return level <= 2 ? WOOD : level <= 4 ? STONE : BRICK;
+        }
+    }
+
+    /** The woods with planks, logs, stairs and a door of their own; the first is the default. */
+    public static final List<String> WOODS = List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak",
+            "mangrove", "cherry");
+    /** What the desert builds in. */
+    public static final String SANDSTONE = "sandstone";
+    public static final String DEFAULT = WOODS.getFirst();
+
+    private static final int PLANKS_PER_LOG = 4;
+
+    private Palettes() {
+    }
+
+    public static Optional<Palette> find(String key) {
+        for (var tier : List.of(Tier.BRICK, Tier.STONE, Tier.WOOD)) {
+            if (!key.endsWith(tier.mark)) {
+                continue;
+            }
+            var base = key.substring(0, key.length() - tier.mark.length());
+            if (WOODS.contains(base)) {
+                return Optional.of(wood(key, base, tier));
+            }
+            if (base.equals(SANDSTONE)) {
+                return Optional.of(sandstone(key, tier));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The key of the palette of a base and a tier. */
+    public static String key(String base, Tier tier) {
+        return base + tier.mark;
+    }
+
+    /**
+     * The palette a village builds in: the base of its landscape (its kin's, where it has no
+     * buildings of its own; the village's style then swaps the wood for its own) in the tier of
+     * its level.
+     */
+    public static String forVillage(Landscape landscape, int level) {
+        var base = switch (landscape.kin()) {
+            case DESERT -> SANDSTONE;
+            case TAIGA, SNOWY -> "spruce";
+            case SAVANNA -> "acacia";
+            default -> DEFAULT;
+        };
+        return key(base, Tier.of(level));
+    }
+
+    /**
+     * The palette a village's stock affords best: the wood it holds most of, logs counted as the
+     * planks they give ({@link #DEFAULT} on ties and for an empty stock).
+     */
+    public static String forStock(ToLongFunction<ResourceId> held) {
+        String best = DEFAULT;
+        long most = 0;
+        for (var wood : WOODS) {
+            long planks = held.applyAsLong(vanilla(wood + "_planks"))
+                    + PLANKS_PER_LOG * held.applyAsLong(vanilla(wood + "_log"));
+            if (planks > most) {
+                best = wood;
+                most = planks;
+            }
+        }
+        return best;
+    }
+
+    private static Palette wood(String key, String wood, Tier tier) {
+        var blocks = new EnumMap<Role, ResourceId>(Role.class);
+        var planks = vanilla(wood + "_planks");
+        var log = vanilla(wood + "_log");
+        var walls = switch (tier) {
+            case WOOD -> planks;
+            case STONE -> vanilla("cobblestone");
+            case BRICK -> vanilla("bricks");
+        };
+        var frame = tier == Tier.BRICK ? vanilla("stone_bricks") : log;
+        blocks.put(Role.PLINTH, tier == Tier.BRICK ? vanilla("stone_bricks") : vanilla("cobblestone"));
+        blocks.put(Role.FLOOR, planks);
+        blocks.put(Role.WALL, walls);
+        blocks.put(Role.POST, frame);
+        blocks.put(Role.BEAM, frame);
+        // A stone house keeps its gable in wood, as the plains build; a brick one is brick to the ridge.
+        blocks.put(Role.GABLE, tier == Tier.BRICK ? walls : planks);
+        blocks.put(Role.ROOF, vanilla(wood + "_stairs"));
+        blocks.put(Role.RIDGE, planks);
+        blocks.put(Role.STEP, vanilla(wood + "_stairs"));
+        blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
+        blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
+        furnish(blocks);
+        return new Palette(key, blocks);
+    }
+
+    private static Palette sandstone(String key, Tier tier) {
+        var blocks = new EnumMap<Role, ResourceId>(Role.class);
+        var walls = switch (tier) {
+            case WOOD -> vanilla("sandstone");
+            case STONE -> vanilla("smooth_sandstone");
+            case BRICK -> vanilla("white_terracotta");
+        };
+        blocks.put(Role.PLINTH, vanilla("sandstone"));
+        blocks.put(Role.FLOOR, vanilla("smooth_sandstone"));
+        blocks.put(Role.WALL, walls);
+        blocks.put(Role.POST, vanilla("cut_sandstone"));
+        blocks.put(Role.BEAM, tier == Tier.BRICK ? vanilla("orange_terracotta") : vanilla("cut_sandstone"));
+        blocks.put(Role.GABLE, walls);
+        blocks.put(Role.ROOF, vanilla("sandstone_stairs"));
+        blocks.put(Role.RIDGE, vanilla("smooth_sandstone"));
+        blocks.put(Role.STEP, vanilla("sandstone_stairs"));
+        blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
+        blocks.put(Role.DOOR_UPPER, vanilla("jungle_door"));
+        furnish(blocks);
+        // The desert builds flat.
+        return new Palette(key, blocks, true);
+    }
+
+    /** What every palette has alike. */
+    private static void furnish(EnumMap<Role, ResourceId> blocks) {
+        blocks.put(Role.WINDOW, vanilla("glass_pane"));
+        // White: the village's look gives beds its own colour.
+        blocks.put(Role.BED_HEAD, vanilla("white_bed"));
+        blocks.put(Role.BED_FOOT, vanilla("white_bed"));
+        blocks.put(Role.LIGHT, vanilla("torch"));
+    }
+
+    private static ResourceId vanilla(String path) {
+        return ResourceId.of(ResourceId.DEFAULT_NAMESPACE, path);
+    }
+}

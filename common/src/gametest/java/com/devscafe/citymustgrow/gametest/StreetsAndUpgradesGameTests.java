@@ -15,13 +15,18 @@ import com.devscafe.citymustgrow.common.work.LevelCartography;
 import com.devscafe.citymustgrow.common.work.StreetsSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
+import com.devscafe.citymustgrow.core.app.VillageDesigns;
 import com.devscafe.citymustgrow.core.building.BuildOrder;
 import com.devscafe.citymustgrow.core.building.BuilderTask;
+import com.devscafe.citymustgrow.core.building.Look;
 import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
+import com.devscafe.citymustgrow.core.structure.HouseGenerator;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -32,6 +37,7 @@ import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.work.WorkerBody;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -49,6 +55,7 @@ final class StreetsAndUpgradesGameTests {
     private static final ResourceId COBBLESTONE = ResourceId.parse("cobblestone");
     private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
     private static final ResourceId IMPROVED_HOUSE = ResourceId.parse("citymustgrow:improved_house");
+    private static final ResourceId TWO_STOREY_HOUSE = ResourceId.parse("citymustgrow:two_storey_house");
     private static final ResourceId SMALL = ResourceId.parse("village/plains/houses/plains_small_house_1");
     private static final ResourceId MEDIUM = ResourceId.parse("village/plains/houses/plains_medium_house_2");
     /** The big arena: the ring, a dozen blocks round the hall, stays inside it. */
@@ -240,6 +247,133 @@ final class StreetsAndUpgradesGameTests {
         helper.assertTrue(homesDuring == 9 && homesAfter < 9, "its people count as housed during the work only: "
                 + homesDuring + ", then " + homesAfter);
         helper.succeed();
+    }
+
+    /**
+     * A house the structure generator drew grows where it stands, twice: a town gives it a second
+     * bed and stone walls, a city a second floor in brick with four beds. It is the same recipe
+     * each time, so it keeps its lot, its door and the way it faces; nothing of what it was is
+     * left where it no longer belongs.
+     */
+    static void aGeneratedHouseGrowsABedAndThenAFloorOnItsOwnLot(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var content = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { });
+        var center = helper.absolutePos(new BlockPos(12, 1, 12));
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(SettlementScanner.position(center), Landscape.PLAINS),
+                "Cresce em casa", level.getSeed(), level.getGameTime());
+        village.raiseLevel(VillageLevel.VILLAGE);
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        for (var item : List.of("oak_log", "cobblestone", "coal", "white_wool", "glass", "sand", "wheat", "iron_ingot")) {
+            village.stockpile().deposit(ResourceId.parse(item), 2_000);
+        }
+        var service = new ConstructionService(villages(helper), new LotPlanner(new LotPlanner.Settings(8, 3, 1, 2, 1)),
+                content.materials(), new LevelItemGroups());
+        var world = new LevelConstruction(level, blueprints);
+        var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
+        var terrain = new LevelTerrain(level);
+        var improvedType = content.buildings().stream().filter(type -> type.id().equals(IMPROVED_HOUSE)).findFirst().orElseThrow();
+        var tallType = content.buildings().stream().filter(type -> type.id().equals(TWO_STOREY_HOUSE)).findFirst().orElseThrow();
+        // A house whose seed leaves room for the stairs it will get: not every one of this size does.
+        var recipe = java.util.stream.LongStream.range(0, 200)
+                .mapToObj(seed -> new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, 7, 9, "oak", seed))
+                .filter(candidate -> Structures.emit(candidate.formed(2, 4).in("oak_brick")).isPresent())
+                .findFirst().orElseThrow();
+
+        var small = blueprints.find(blueprints.styles().dress(recipe.id(), village)).orElseThrow();
+        var started = service.start(village, HOUSE, small.blueprint(), terrain);
+        var first = village.construction().orElseThrow();
+        var lot = first.lot();
+        build(village, small.blueprint(), BuildOrder.steps(small.blueprint()), world);
+        service.finish(village);
+        works.finished(village.id(), lot, small.blueprint().id(), first.rotation());
+        int bedsAsBuilt = beds(level, lot, small.blueprint().height());
+        var wrongAsBuilt = wrong(level, lot, small, first.rotation());
+
+        village.raiseLevel(VillageLevel.TOWN);
+        var better = VillageDesigns.grown(village, improvedType, lot, small.blueprint().id());
+        var medium = blueprints.find(blueprints.styles().dress(better.getFirst(), village)).orElseThrow();
+        var improved = service.upgrade(village, lot, small.blueprint(), first.rotation(), IMPROVED_HOUSE, medium.blueprint(), terrain);
+        if (started != ConstructionService.Outcome.STARTED || improved != ConstructionService.Outcome.STARTED) {
+            villages(helper).remove(village.id());
+            helper.fail("the house should start (" + started + ") and then be improved (" + improved + ")");
+        }
+        works.forget(village.id(), lot);
+        var second = village.construction().orElseThrow();
+        var secondLot = second.lot();
+        var replaced = second.replaces().orElseThrow();
+        build(village, medium.blueprint(), BuildOrder.upgrade(medium.blueprint(), secondLot, second.rotation(), small.blueprint(),
+                replaced.lot(), replaced.rotation()), world.replacing(replaced));
+        service.finish(village);
+        works.finished(village.id(), secondLot, medium.blueprint().id(), second.rotation());
+        int bedsImproved = beds(level, secondLot, medium.blueprint().height());
+        var wrongImproved = wrong(level, secondLot, medium, second.rotation());
+
+        village.raiseLevel(VillageLevel.CITY);
+        var tallest = VillageDesigns.grown(village, tallType, secondLot, medium.blueprint().id());
+        var tall = blueprints.find(blueprints.styles().dress(tallest.getFirst(), village)).orElseThrow();
+        var raised = service.upgrade(village, secondLot, medium.blueprint(), second.rotation(), TWO_STOREY_HOUSE, tall.blueprint(),
+                terrain);
+        if (raised != ConstructionService.Outcome.STARTED) {
+            villages(helper).remove(village.id());
+            helper.fail("the improved house should get its second floor: " + raised);
+        }
+        works.forget(village.id(), secondLot);
+        var third = village.construction().orElseThrow();
+        var thirdLot = third.lot();
+        var replacedAgain = third.replaces().orElseThrow();
+        build(village, tall.blueprint(), BuildOrder.upgrade(tall.blueprint(), thirdLot, third.rotation(), medium.blueprint(),
+                replacedAgain.lot(), replacedAgain.rotation()), world.replacing(replacedAgain));
+        service.finish(village);
+        int bedsTall = beds(level, thirdLot, tall.blueprint().height());
+        var wrongTall = wrong(level, thirdLot, tall, third.rotation());
+        var lots = village.plan().lots();
+        villages(helper).remove(village.id());
+
+        helper.assertTrue(StructureRecipe.read(Look.template(better.getFirst())).equals(Optional.of(recipe.formed(1, 2).in("oak_stone")))
+                        && StructureRecipe.read(Look.template(tallest.getFirst())).equals(Optional.of(recipe.formed(2, 4).in("oak_brick"))),
+                "the same recipe, grown: " + recipe.id() + " into " + better.getFirst() + " into " + tallest.getFirst());
+        helper.assertTrue(same(lot, secondLot) && same(lot, thirdLot) && lots.equals(List.of(thirdLot))
+                        && thirdLot.building().equals(TWO_STOREY_HOUSE),
+                "it never leaves its lot: " + lot + ", " + secondLot + ", " + thirdLot);
+        helper.assertTrue(second.rotation() == first.rotation() && third.rotation() == first.rotation(),
+                "it keeps facing the way it did: " + first.rotation() + ", " + second.rotation() + ", " + third.rotation());
+        helper.assertTrue(bedsAsBuilt == 1 && bedsImproved == 2 && bedsTall == 4,
+                "one bed, then two, then four: " + bedsAsBuilt + ", " + bedsImproved + ", " + bedsTall);
+        helper.assertTrue(wrongAsBuilt.isEmpty(), "the house is not as drawn: " + wrongAsBuilt.stream().limit(6).toList());
+        helper.assertTrue(wrongImproved.isEmpty(), wrongImproved.size() + " blocks of the improved house are not as drawn: "
+                + wrongImproved.stream().limit(6).toList());
+        helper.assertTrue(wrongTall.isEmpty(), wrongTall.size() + " blocks of the two-storey house are not as drawn: "
+                + wrongTall.stream().limit(6).toList());
+        helper.succeed();
+    }
+
+    private static boolean same(Lot one, Lot other) {
+        return one.origin().equals(other.origin()) && one.width() == other.width() && one.depth() == other.depth();
+    }
+
+    /** The blocks on the lot that are not what the blueprint puts there (what it keeps free must be free). */
+    private static List<String> wrong(net.minecraft.server.level.ServerLevel level, Lot lot, TemplateBlueprints.Loaded loaded,
+                                      int rotation) {
+        var wrong = new ArrayList<String>();
+        for (var placement : loaded.blueprint().placements()) {
+            if (placement.state() == Placement.NO_STATE) {
+                continue;
+            }
+            var at = pos(Orientation.place(lot, loaded.blueprint(), rotation, placement));
+            var wanted = loaded.palette().get(placement.state());
+            var found = level.getBlockState(at);
+            boolean there = placement.kind() == Placement.Kind.AIR ? found.isAir() || found.canBeReplaced() : found.equals(wanted);
+            if (!there) {
+                wrong.add(at.toShortString() + " wants " + wanted + " has " + found);
+            }
+        }
+        return wrong;
     }
 
     /** Runs the village's work to its end with a builder standing on the lot. */
