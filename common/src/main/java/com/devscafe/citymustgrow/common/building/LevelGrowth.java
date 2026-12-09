@@ -28,6 +28,7 @@ import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Land;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -113,6 +114,8 @@ public final class LevelGrowth {
     private final Map<Lot, Facing> fronts = new HashMap<>();
     /** The works that are no building each village does, as last asked of its needs. */
     private final Map<VillageId, Orders> orders = new HashMap<>();
+    /** Time the decision under way has spent looking for room and starting works, for its report. */
+    private long startingNanos;
     private final LevelFootpaths footpaths;
     /** What each village built and how: an improvement needs to know the building it replaces. */
     private final WorksSavedData works;
@@ -540,14 +543,19 @@ public final class LevelGrowth {
         var profiler = Profiler.get();
         profiler.push("citymustgrow_growth");
         long start = System.nanoTime();
+        long drawn = Structures.generated();
+        startingNanos = 0;
         try {
             return decideNow(village);
         } finally {
             long took = System.nanoTime() - start;
             profiler.pop();
             if (took > BUDGET_NANOS) {
-                CityMustGrow.LOG.warn("{} took {} ms to decide what to build (budget {} ms)", village.name(),
-                        took / 1_000_000.0, BUDGET_NANOS / 1_000_000);
+                // Where the time went is said too: looking for room and starting the work, the rest
+                // (weighing the needs, telling the news), and what the generator had to draw.
+                CityMustGrow.LOG.warn("{} took {} ms to decide what to build (budget {} ms): {} ms looking for room,"
+                                + " {} structures drawn", village.name(), took / 1_000_000.0, BUDGET_NANOS / 1_000_000,
+                        startingNanos / 1_000_000.0, Structures.generated() - drawn);
             }
         }
     }
@@ -559,7 +567,7 @@ public final class LevelGrowth {
         var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups(), room);
         // One decision looks for room for several buildings over the same ground: each column is read once.
         var ground = new RememberedTerrain(terrain);
-        VillageGrowth.Starter starter = (target, type, template) -> {
+        VillageGrowth.Starter starting = (target, type, template) -> {
             if (!calm.test(target) || (target.construction().isEmpty() && worksUnderway.getAsInt() >= mostWorks.getAsInt())) {
                 return Outcome.NOT_NOW;
             }
@@ -598,6 +606,14 @@ public final class LevelGrowth {
                         new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
             }
             return outcome;
+        };
+        VillageGrowth.Starter starter = (target, type, template) -> {
+            long began = System.nanoTime();
+            try {
+                return starting.start(target, type, template);
+            } finally {
+                startingNanos += System.nanoTime() - began;
+            }
         };
         var attempts = VillageGrowth.grow(village, loaded.progression(), loaded.economy().diet(), cartographer,
                 weighing(village, loaded), starter);

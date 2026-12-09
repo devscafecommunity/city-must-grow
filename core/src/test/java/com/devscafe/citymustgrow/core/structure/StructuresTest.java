@@ -24,6 +24,42 @@ class StructuresTest {
     }
 
     @Test
+    void a_brief_and_a_recipe_asked_for_again_are_not_drawn_again() {
+        var brief = house(5, 11, HALF_THE_STORE, 987_654_321L);
+        long before = Structures.generated();
+        var recipe = Structures.design(brief).orElseThrow();
+        var emitted = Structures.emit(recipe);
+        long drawn = Structures.generated();
+
+        assertThat(drawn).isGreaterThan(before);
+        assertThat(Structures.design(brief)).contains(recipe);
+        assertThat(Structures.emit(recipe)).isEqualTo(emitted);
+        assertThat(Structures.emit(recipe.id())).isEqualTo(emitted);
+        assertThat(Structures.generated()).isEqualTo(drawn);
+        // Asked for outright, a structure is drawn now: tests and debug look at the plan itself.
+        Structures.generate(recipe);
+        assertThat(Structures.generated()).isEqualTo(drawn + 1);
+    }
+
+    @Test
+    void only_the_last_answers_are_remembered() {
+        var remembered = new Remembered<Integer, String>(3);
+        var made = new java.util.ArrayList<Integer>();
+        java.util.function.Function<Integer, String> make = key -> {
+            made.add(key);
+            return "made " + key;
+        };
+
+        for (int key : new int[] {1, 2, 3, 1, 4, 1, 2}) {
+            assertThat(remembered.get(key, make)).isEqualTo("made " + key);
+        }
+
+        // 1 was asked for again before 4 came, so 2 was the one forgotten, and made anew.
+        assertThat(made).containsExactly(1, 2, 3, 4, 2);
+        assertThat(remembered.size()).isEqualTo(3);
+    }
+
+    @Test
     void the_recipe_keeps_to_the_sizes_the_brief_allows() {
         for (long seed = 0; seed < 200; seed++) {
             var recipe = Structures.design(new Brief(HouseGenerator.TYPE, 1, 6, 8, 9, 12, "spruce", HALF_THE_STORE, seed))

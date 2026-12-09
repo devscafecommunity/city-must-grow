@@ -110,6 +110,36 @@ mostra o resultado. Por fazer: impedir que a gente da vila pise as suas própria
 de um mixin no Fabric; o NeoForge tem evento); a quinta só é olhada pela reparação depois de um
 ataque ou ao acabar, por isso um talhão pisado em tempo de paz fica à espera do próximo.
 
+### Tempo da decisão de construir no sexto playtest
+
+No log, seis decisões passaram o orçamento de 8 ms: 14, 19 e 41 ms nas três primeiras da sessão,
+depois 9,7 a 10 ms. O orçamento é só um aviso (a decisão não é cortada): o custo é um soluço num
+tick, uma vez por obra começada.
+
+Medido com cronómetros temporários em cada fase, num GameTest que decide 14 vezes seguidas:
+
+| Fase | Sem memória | Com memória |
+|------|-------------|-------------|
+| Primeira decisão (a frio: modelos lidos pela primeira vez, classes por carregar) | 16,8 ms | 13,8 ms |
+| Decisão seguinte, começa uma casa | 4,9 a 5,9 ms | 3,9 a 4,0 ms |
+| Decisão sem terreno livre (procura a terra toda uma vez) | 11,6 ms | 8,9 ms |
+| Decisões seguintes sem nada de novo | 4,9 a 7,3 ms | 1,2 a 1,9 ms |
+
+| Item | Causa | Correção |
+|------|-------|----------|
+| RD.1 | O gerador de estruturas desenhava as mesmas casas de raiz várias vezes por decisão: para saber o custo de cada resposta (9 perguntas por decisão), para escolher o que erguer, para a casa mais pequena e para o que cada casa passaria a ser ao ser melhorada. Cada desenho custa cerca de 2 ms (9 ms o de dois andares) e dá sempre o mesmo resultado | `Structures` lembra-se das últimas 128 receitas e dos últimos 128 projetos (`Remembered`): uma receita dá sempre o mesmo projeto e um pedido a mesma receita. `Structures.generate`, pedido às claras, desenha sempre (os testes e o debug olham para o plano) |
+
+O que **não** era a causa: procurar terreno pesa 0,05 a 0,8 ms numa decisão normal (3,7 a 4,6 ms
+quando não há terreno e a terra toda é percorrida; fica lembrado durante algum tempo). A cache do
+gerador não mexe na primeira decisão da sessão, que continua acima do orçamento: é ler os modelos
+pela primeira vez.
+
+O aviso passou a dizer para onde foi o tempo: `took X ms to decide what to build (budget 8 ms): Y ms
+looking for room, N structures drawn`.
+
+Não medido: o tempo no mundo do playtest (vila maior, terreno verdadeiro). Os números acima são do
+terreno plano dos testes.
+
 ## Regras de trabalho
 
 - Cada lote termina com build completo (`./gradlew build`, ambos os loaders) e PR com o que ficou por fazer.

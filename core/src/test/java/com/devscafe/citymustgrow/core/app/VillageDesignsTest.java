@@ -71,6 +71,29 @@ class VillageDesignsTest {
         assertThat(VillageDesigns.fresh(village, HOUSE)).isPresent().isNotEqualTo(first);
     }
 
+    /**
+     * Sixth playtest: deciding what to build took 10 to 40 ms against a budget of 8. A village asks
+     * for the same few buildings every time it weighs its needs (what each costs, what it would
+     * raise, what its houses would become): once drawn, asking again draws nothing.
+     */
+    @Test
+    void asking_again_for_the_same_buildings_draws_nothing_new() {
+        var town = village(4_711, Landscape.PLAINS, VillageLevel.TOWN);
+        var lot = new Lot(HOUSE_ID, new Position(20, 64, 20), 7, 7);
+        var stood = VillageDesigns.fresh(town, HOUSE).orElseThrow();
+        long before = Structures.generated();
+        var first = List.of(VillageDesigns.fresh(town, HOUSE), VillageDesigns.smallest(town, HOUSE),
+                VillageGrowth.templateFor(town, IMPROVED), Optional.of(VillageDesigns.grown(town, IMPROVED, lot, stood)));
+        long drawn = Structures.generated();
+
+        var again = List.of(VillageDesigns.fresh(town, HOUSE), VillageDesigns.smallest(town, HOUSE),
+                VillageGrowth.templateFor(town, IMPROVED), Optional.of(VillageDesigns.grown(town, IMPROVED, lot, stood)));
+
+        assertThat(drawn).isGreaterThan(before);
+        assertThat(Structures.generated()).isEqualTo(drawn);
+        assertThat(again).isEqualTo(first);
+    }
+
     @Test
     void two_villages_of_one_landscape_are_not_built_alike() {
         var houses = new TreeSet<ResourceId>();

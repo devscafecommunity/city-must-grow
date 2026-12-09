@@ -86,6 +86,31 @@ final class GrowthGameTests {
     private GrowthGameTests() {
     }
 
+    /**
+     * Sixth playtest: deciding what to build took 10 to 40 ms against a budget of 8, much of it the
+     * structure generator drawing the same houses over again (what each answer costs, what the
+     * village would raise). A village that decides again, nothing having changed, draws nothing.
+     */
+    static void aVillageDecidingAgainDrawsNothingNew(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = foundVillage(helper, Landscape.PLAINS, "Decide Outra Vez Teste");
+        village.growPopulation(CROWD);
+        var growth = growth(helper);
+        growth.countHomes(village);
+
+        var first = growth.decide(village);
+        long drawn = Structures.generated();
+        var again = growth.decide(village);
+        long drawnAgain = Structures.generated() - drawn;
+
+        villages(helper).remove(village.id());
+        helper.assertTrue(village.construction().isEmpty() && !first.isEmpty(), "with an empty stock the village weighs"
+                + " its needs and starts nothing, got " + first);
+        helper.assertTrue(!again.isEmpty(), "the village weighs its needs again, got " + again);
+        helper.assertTrue(drawnAgain == 0, "deciding again should draw no structure, drew " + drawnAgain);
+        helper.succeed();
+    }
+
     static void aCrowdedVillageBuildsAHouseOfItsStyle(GameTestHelper helper) {
         prepareGround(helper);
         var village = foundVillage(helper, Landscape.DESERT, "Cresce Teste");
