@@ -42,7 +42,13 @@ public final class WallCommands {
                 .then(literal("wall")
                         .then(literal("expand").executes(ctx -> withNearestVillage(ctx, runtime, WallCommands::expand)))
                         .then(literal("marks").executes(ctx -> withNearestVillage(ctx, runtime, WallCommands::marks)))
-                        .then(literal("clear").executes(ctx -> withNearestVillage(ctx, runtime, WallCommands::clear)))));
+                        .then(literal("clear").executes(ctx -> withNearestVillage(ctx, runtime, WallCommands::clear)))
+                        .then(literal("plan").executes(ctx -> withNearestVillage(ctx, runtime, WallCommands::plan)))));
+    }
+
+    /** What the wall is to be: its style, how much of the ring is walled, what is left open as water, its stairs. */
+    private static int plan(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
+        return reply(context, village.name() + ": " + dimension.physicalWork().wallReport(village));
     }
 
     private interface VillageAction {

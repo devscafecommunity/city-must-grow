@@ -217,7 +217,7 @@ As obras que não são edifícios (o aspeto de cada uma segue o nível da vila):
 | `citymustgrow:paths` | 2 | Caminho de terra batida da porta de cada edifício até à praça |
 | `citymustgrow:bridges` | 2 | O cartógrafo pousa o tabuleiro onde um caminho atravessa água |
 | `citymustgrow:streets` | 3 | O cartógrafo pavimenta a rua principal, da praça a cada portão, bloco a bloco: gravilha (1 de gravilha ou de pedregulho por bloco) e, a partir do nível 5, calçada (1 de pedregulho ou pedra) |
-| `citymustgrow:wall` | 3 | O cartógrafo levanta a muralha: paliçada, pedra a partir do nível 4, tijolo a partir do 5 |
+| `citymustgrow:wall` | 3 | O cartógrafo levanta a muralha: paliçada de cercas no nível 3; a partir do 4, blocos inteiros com 4 de altura e escadas para o adarve (pedregulho no 4, tijolo de pedra a partir do 5). Nunca dentro de água |
 | `citymustgrow:guards` | 3 | A vila contrata mais um guarda (um por dia, até `max_guards`) além dos 3 da guarnição |
 
 Os postes já marcados são sempre acesos, e a guarnição de 3 guardas é sempre mantida (um guarda
@@ -238,7 +238,7 @@ Factos do mundo: só existem com a vila carregada; longe do mundo valem 0.
 | Métrica | Vale |
 |---------|------|
 | `guards` | guardas contratados |
-| `wall_closed` | 1 quando a muralha do estilo do nível atual não tem colunas por construir |
+| `wall_closed` | 1 quando a muralha do estilo do nível atual não tem colunas por construir. Água não conta: uma vila numa ilha, sem nada para murar, tem-na fechada |
 | `dark_spots` | postes à espera de luz, mais os pontos escuros que o vigia viu nas últimas rondas e não marcou (esquece-os ao fim de um dia, ou quando volta a olhar para lá) |
 | `lamps` | candeias da vila, acesas ou com o poste à espera |
 | `unconnected` | edifícios de pé ainda sem caminho até à praça |
@@ -302,7 +302,7 @@ a que leva e lista o que a vila tem de mostrar para lá chegar:
 - Dois data packs com o mesmo nível: ganha o de id maior.
 - O que o nível muda além dos edifícios: as obras que não são edifícios que abre e o aspeto delas
   (candeias: nenhuma no 1, tocha no 2, lanterna no 3, poste alto a partir do 4; muralha: nenhuma
-  antes do 3, paliçada no 3, pedra no 4, tijolo a partir do 5) e quantos lenhadores e mineiros a
+  antes do 3, paliçada no 3, blocos de pedregulho com 4 de altura no 4, de tijolo de pedra a partir do 5) e quantos lenhadores e mineiros a
   vila tem (até um por nível). Quando a vila as faz é com as necessidades.
 - O mod traz os níveis 2 a 6 (Aldeia, Vila, Vila murada, Cidade, Capital). Um data pack pode
   acrescentar níveis acima do 6; sem tradução (`citymustgrow.level.<n>`) aparecem como "level n".

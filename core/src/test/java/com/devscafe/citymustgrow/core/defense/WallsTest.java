@@ -21,13 +21,20 @@ class WallsTest {
     private static final ResourceId STONE = ResourceId.parse("stone");
 
     @Test
-    void walls_come_when_the_village_is_a_town_and_grow_sturdier() {
+    void a_town_has_a_palisade_and_from_a_walled_town_on_the_wall_is_of_whole_blocks() {
         assertThat(Walls.styleFor(VillageLevel.HAMLET)).isEmpty();
         assertThat(Walls.styleFor(VillageLevel.VILLAGE)).isEmpty();
         assertThat(Walls.styleFor(VillageLevel.TOWN)).contains(Style.PALISADE);
         assertThat(Walls.styleFor(VillageLevel.WALLED_TOWN)).contains(Style.STONE);
         assertThat(Walls.styleFor(VillageLevel.CITY)).contains(Style.BRICK);
         assertThat(Walls.styleFor(VillageLevel.CAPITAL)).contains(Style.BRICK);
+
+        assertThat(Style.PALISADE.walkable()).isFalse();
+        assertThat(Style.PALISADE.height()).isEqualTo(1);
+        for (var blocks : List.of(Style.STONE, Style.BRICK)) {
+            assertThat(blocks.walkable()).isTrue();
+            assertThat(blocks.height()).isGreaterThanOrEqualTo(4);
+        }
     }
 
     @Test
@@ -73,16 +80,21 @@ class WallsTest {
         assertThat(Walls.cost(Style.PALISADE, stock)).contains(Map.of(OAK, 1L));
         assertThat(Walls.cost(Style.STONE, stock)).isEmpty();
 
+        // A block, an item: a column of whole blocks costs its height.
+        stock.deposit(COBBLE, 3);
+        assertThat(Walls.cost(Style.STONE, stock)).isEmpty();
         stock.deposit(COBBLE, 1);
-        assertThat(Walls.cost(Style.STONE, stock)).contains(Map.of(COBBLE, 1L));
-        assertThat(Walls.cost(Style.BRICK, stock)).isEmpty();
+        assertThat(Walls.cost(Style.STONE, stock)).contains(Map.of(COBBLE, 4L));
+        assertThat(Walls.cost(Style.STONE, stock, 6)).isEmpty();
 
-        stock.deposit(STONE, 2);
-        assertThat(Walls.pay(Style.BRICK, stock)).isTrue();
+        // Bricks are paid in stone bricks, then stone, then cobblestone, one kind used up before the next.
+        stock.deposit(STONE, 3);
+        assertThat(Walls.cost(Style.BRICK, stock)).contains(Map.of(STONE, 3L, COBBLE, 1L));
+        assertThat(Walls.pay(Style.BRICK, stock, 4)).isTrue();
         assertThat(stock.amount(STONE)).isZero();
-        assertThat(stock.amount(COBBLE)).isEqualTo(1);
-        assertThat(Walls.pay(Style.BRICK, stock)).isFalse();
-        assertThat(stock.amount(COBBLE)).isEqualTo(1);
+        assertThat(stock.amount(COBBLE)).isEqualTo(3);
+        assertThat(Walls.pay(Style.BRICK, stock, 4)).isFalse();
+        assertThat(stock.amount(COBBLE)).isEqualTo(3);
     }
 
     @Test
@@ -104,7 +116,7 @@ class WallsTest {
 
         assertThat(wall).isNotEmpty();
         for (var point : points) {
-            assertThat(wall).allMatch(at -> distance(at, point) >= Walls.MARGIN - 1.5);
+            assertThat(wall).allMatch(at -> distance(at, point) >= Walls.MARGIN - 1.5 - WallTrace.TOLERANCE);
         }
         assertThat(wall).allMatch(at -> points.stream().anyMatch(point -> distance(at, point) <= Walls.MARGIN + Walls.CLOSING));
         // It does not box in the empty corner of the L.
@@ -137,13 +149,80 @@ class WallsTest {
     void a_village_too_large_or_empty_is_not_walled() {
         assertThat(Walls.outline(List.of(), new Position(0, 64, 0))).isEmpty();
         var huge = new java.util.ArrayList<Position>();
-        for (int x = 0; x <= 300; x += 10) {
+        for (int x = 0; x <= 380; x += 10) {
             huge.add(new Position(x, 64, 0));
-            huge.add(new Position(x, 64, 300));
+            huge.add(new Position(x, 64, 380));
             huge.add(new Position(0, 64, x));
-            huge.add(new Position(300, 64, x));
+            huge.add(new Position(380, 64, x));
         }
-        assertThat(Walls.outline(huge, new Position(150, 64, 150))).isEmpty();
+        assertThat(Walls.outline(huge, new Position(190, 64, 190))).isEmpty();
+    }
+
+    @Test
+    void the_wall_runs_in_order_each_column_beside_the_next_in_few_straight_stretches() {
+        var center = new Position(0, 64, 0);
+        // A village of houses scattered unevenly: the raw edge of its shape wobbles with each.
+        var points = List.of(center, new Position(14, 64, 3), new Position(23, 64, -6), new Position(31, 64, 9),
+                new Position(9, 64, 17), new Position(-11, 64, 8), new Position(-4, 64, -13), new Position(18, 64, 22));
+
+        var ring = Walls.outline(points, center, false);
+        draw(ring, points);
+
+        assertThat(ring).doesNotHaveDuplicates();
+        int turns = 0;
+        for (int i = 0; i < ring.size(); i++) {
+            var a = ring.get(i);
+            var b = ring.get((i + 1) % ring.size());
+            var c = ring.get((i + 2) % ring.size());
+            assertThat(Math.abs(a.x() - b.x()) + Math.abs(a.z() - b.z())).as("columns %s and %s", a, b).isEqualTo(1);
+            if (b.x() - a.x() != c.x() - b.x() || b.z() - a.z() != c.z() - b.z()) {
+                turns++;
+            }
+        }
+        // No wobble: the wall doubles back (a step one way, then the other, within a few columns)
+        // only at its few sharp corners.
+        int wobbles = 0;
+        for (int i = 0; i < ring.size(); i++) {
+            var steps = new java.util.HashSet<String>();
+            for (int k = 0; k < 5; k++) {
+                var a = ring.get((i + k) % ring.size());
+                var b = ring.get((i + k + 1) % ring.size());
+                steps.add((b.x() - a.x()) + "," + (b.z() - a.z()));
+            }
+            if (steps.contains("1,0") && steps.contains("-1,0") || steps.contains("0,1") && steps.contains("0,-1")) {
+                wobbles++;
+            }
+        }
+        assertThat(wobbles).isLessThanOrEqualTo(ring.size() / 10);
+        assertThat(turns).isLessThan(ring.size());
+        // Every house is inside.
+        var inside = Walls.interior(ring);
+        assertThat(points).allMatch(point -> inside.test(point.x(), point.z()));
+    }
+
+    /** The ring, drawn in text for whoever wants to look at it: {@code core/build/reports/walls/ring.txt}. */
+    private static void draw(List<Position> ring, List<Position> points) {
+        int minX = ring.stream().mapToInt(Position::x).min().orElseThrow();
+        int maxX = ring.stream().mapToInt(Position::x).max().orElseThrow();
+        int minZ = ring.stream().mapToInt(Position::z).min().orElseThrow();
+        int maxZ = ring.stream().mapToInt(Position::z).max().orElseThrow();
+        var wall = new HashSet<>(ring);
+        var houses = new HashSet<String>();
+        points.forEach(point -> houses.add(point.x() + "," + point.z()));
+        var text = new StringBuilder();
+        for (int z = minZ; z <= maxZ; z++) {
+            for (int x = minX; x <= maxX; x++) {
+                text.append(wall.contains(new Position(x, 0, z)) ? '#' : houses.contains(x + "," + z) ? 'o' : '.');
+            }
+            text.append('\n');
+        }
+        try {
+            var file = java.nio.file.Path.of("build", "reports", "walls", "ring.txt");
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Files.writeString(file, text);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private static double distance(Position a, Position b) {

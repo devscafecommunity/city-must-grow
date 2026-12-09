@@ -8,7 +8,6 @@ import com.devscafe.citymustgrow.core.village.Stockpile;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,10 +18,13 @@ import java.util.Optional;
  * lot (what the guards' rounds go round), gaps between houses narrower than twice
  * {@link #CLOSING} closed, so it hugs the village rather than boxing in the town hall (fifth
  * playtest). It is open {@link #GATE_WIDTH} wide where it crosses the four cardinal lines through
- * the center (villagers cannot open gates) and wherever a way crosses it. It grows sturdier with
- * the village: a palisade of fences, then a cobblestone wall, then a stone brick wall two blocks
- * high. A village waits for the material of its level rather than mixing them. A village too spread
- * out ({@link #MAX_LENGTH}) is not walled.
+ * the center (villagers cannot open gates) and wherever a way crosses it. It runs in straight
+ * stretches from turn to turn ({@link WallTrace}), each column touching the next by a side. It
+ * grows sturdier with the village: a palisade of fences while it is a town, then a
+ * wall of cobblestone and then of stone bricks, whole blocks {@link #RAMPART} high whose top can
+ * be walked ({@link WallPlan}: where it is built, how high, and the stairs up to it). A village
+ * waits for the material of its level rather than mixing them. A village too spread out
+ * ({@link #MAX_LENGTH}) is not walled.
  */
 public final class Walls {
 
@@ -46,22 +48,32 @@ public final class Walls {
     public static final long WORK_STARTS = 1_000;
     public static final long WORK_ENDS = 11_000;
 
+    /** A wall of whole blocks stands this high: no mob jumps it, and an archer on it sees over the field. */
+    public static final int RAMPART = 4;
+
     public enum Style {
         /** An oak fence, one high: a log a column. */
-        PALISADE(1),
-        /** A cobblestone wall, one high: a cobblestone a column. */
-        STONE(1),
-        /** A stone brick wall, two high: two stones a column. */
-        BRICK(2);
+        PALISADE(1, false),
+        /** Cobblestone, whole blocks, {@link #RAMPART} high: a cobblestone a block. */
+        STONE(RAMPART, true),
+        /** Stone bricks, whole blocks, {@link #RAMPART} high: a stone a block. */
+        BRICK(RAMPART, true);
 
         private final int height;
+        private final boolean walkable;
 
-        Style(int height) {
+        Style(int height, boolean walkable) {
             this.height = height;
+            this.walkable = walkable;
         }
 
         public int height() {
             return height;
+        }
+
+        /** Whether the wall is of whole blocks, its top a walk for the village's archers, with stairs up to it. */
+        public boolean walkable() {
+            return walkable;
         }
     }
 
@@ -74,7 +86,10 @@ public final class Walls {
     private Walls() {
     }
 
-    /** The wall a village of this level builds: none before it is a town, then a palisade, stone, and brick for a city. */
+    /**
+     * The wall a village of this level builds: none before it is a town, a palisade as a town,
+     * then whole blocks: cobblestone for a walled town, stone bricks from a city on.
+     */
     public static Optional<Style> styleFor(int level) {
         if (level < VillageLevel.TOWN) {
             return Optional.empty();
@@ -92,9 +107,9 @@ public final class Walls {
 
     /**
      * The columns of the wall round the village outlined by {@code points} (its beds, workplaces
-     * and lot corners), y 0 (the ground decides the height), going round the center, gateways left
-     * out. The wall is closed: every column touches the next one side by side, so nothing slips
-     * through at a corner. Empty if there is nothing to wall or it would be longer than
+     * and lot corners), y 0 (the ground decides the height), in the order the wall runs, gateways
+     * left out. The wall is closed: every column touches the next one side by side, so nothing
+     * slips through at a corner. Empty if there is nothing to wall or it would be longer than
      * {@link #MAX_LENGTH}.
      */
     public static List<Position> outline(List<Position> points, Position center) {
@@ -134,14 +149,16 @@ public final class Walls {
             village[i] = grown[i] && fromOutside[i] > CLOSING * STRAIGHT;
         }
         var open = reachableFromBorder(village, width, depth);
-        var columns = new ArrayList<Position>();
-        for (int z = 0; z < depth; z++) {
-            for (int x = 0; x < width; x++) {
-                if (!village[x + z * width] || !touches(open, x, z, width, depth)) {
-                    continue;
-                }
-                int wx = x + minX;
-                int wz = z + minZ;
+        // Holes inside the village are village: the wall goes round its outer edge only.
+        var inside = new boolean[open.length];
+        for (int i = 0; i < open.length; i++) {
+            inside[i] = !open[i];
+        }
+        var columns = new java.util.LinkedHashSet<Position>();
+        for (var loop : WallTrace.loops(inside, width, depth)) {
+            for (var cell : loop) {
+                int wx = cell[0] + minX;
+                int wz = cell[1] + minZ;
                 boolean gate = axisGates
                         && (Math.abs(wx - center.x()) <= GATE_WIDTH / 2 || Math.abs(wz - center.z()) <= GATE_WIDTH / 2);
                 if (!gate) {
@@ -152,9 +169,28 @@ public final class Walls {
         if (columns.size() > MAX_LENGTH) {
             return List.of();
         }
-        columns.sort(Comparator.comparingDouble((Position at) -> Math.atan2(at.z() - center.z(), at.x() - center.x()))
-                .thenComparing(Comparator.naturalOrder()));
         return List.copyOf(columns);
+    }
+
+    /**
+     * What the closed ring {@code ring} (every column of it, gateways included) holds inside: true
+     * for a column {@code (x, z)} the ring goes round, false for the ring itself and all outside it.
+     */
+    public static java.util.function.BiPredicate<Integer, Integer> interior(java.util.Collection<Position> ring) {
+        if (ring.isEmpty()) {
+            return (x, z) -> false;
+        }
+        int minX = ring.stream().mapToInt(Position::x).min().orElseThrow() - 1;
+        int maxX = ring.stream().mapToInt(Position::x).max().orElseThrow() + 1;
+        int minZ = ring.stream().mapToInt(Position::z).min().orElseThrow() - 1;
+        int maxZ = ring.stream().mapToInt(Position::z).max().orElseThrow() + 1;
+        int width = maxX - minX + 1;
+        int depth = maxZ - minZ + 1;
+        var wall = new boolean[width * depth];
+        ring.forEach(column -> wall[(column.x() - minX) + (column.z() - minZ) * width] = true);
+        var open = reachableFromBorder(wall, width, depth);
+        return (x, z) -> x >= minX && x <= maxX && z >= minZ && z <= maxZ
+                && !open[(x - minX) + (z - minZ) * width] && !wall[(x - minX) + (z - minZ) * width];
     }
 
     private static boolean[] within(int[] distance, int limit) {
@@ -199,20 +235,6 @@ public final class Walls {
         return open;
     }
 
-    /** Whether the cell has an open (outside) cell among its eight neighbours. */
-    private static boolean touches(boolean[] open, int x, int z, int width, int depth) {
-        for (int dz = -1; dz <= 1; dz++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                int nx = x + dx;
-                int nz = z + dz;
-                if ((dx != 0 || dz != 0) && nx >= 0 && nz >= 0 && nx < width && nz < depth && open[nx + nz * width]) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     /**
      * The first wall's ring, round the lots and the plaza only (it boxed in the town hall of a
      * generated village, whose houses are no lots): its columns are taken down where the wall
@@ -254,21 +276,36 @@ public final class Walls {
         return List.copyOf(columns);
     }
 
-    /** The bill for one column of wall, if the stock can pay it. */
+    /** The bill for a column of wall of the style's own height, if the stock can pay it. */
     public static Optional<Map<ResourceId, Long>> cost(Style style, Stockpile stock) {
+        return cost(style, stock, style.height());
+    }
+
+    /**
+     * The bill for {@code blocks} blocks of wall, if the stock can pay it: one item a block, of the
+     * style's materials in their order, a kind used up before the next is touched.
+     */
+    public static Optional<Map<ResourceId, Long>> cost(Style style, Stockpile stock, int blocks) {
         var kinds = switch (style) {
             case PALISADE -> LOGS;
             case STONE -> STONES;
             case BRICK -> BRICKS;
         };
-        long amount = style.height();
-        return kinds.stream().filter(item -> stock.amount(item) >= amount).findFirst()
-                .map(item -> Map.of(item, amount));
+        var bill = new java.util.LinkedHashMap<ResourceId, Long>();
+        long owed = blocks;
+        for (var kind : kinds) {
+            long taken = Math.min(owed, stock.amount(kind));
+            if (taken > 0) {
+                bill.put(kind, taken);
+                owed -= taken;
+            }
+        }
+        return owed > 0 ? Optional.empty() : Optional.of(Map.copyOf(bill));
     }
 
-    /** Takes one column's bill from the stock; false (nothing taken) if it cannot pay. */
-    public static boolean pay(Style style, Stockpile stock) {
-        var bill = cost(style, stock);
+    /** Takes the bill of {@code blocks} blocks from the stock; false (nothing taken) if it cannot pay. */
+    public static boolean pay(Style style, Stockpile stock, int blocks) {
+        var bill = cost(style, stock, blocks);
         bill.ifPresent(items -> items.forEach(stock::withdrawUpTo));
         return bill.isPresent();
     }

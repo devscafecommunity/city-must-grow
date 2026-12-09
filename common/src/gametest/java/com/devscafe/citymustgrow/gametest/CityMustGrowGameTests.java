@@ -84,6 +84,8 @@ public final class CityMustGrowGameTests {
             new Entry("the_wall_is_reinforced_in_stone_and_raised_on_steps",
                     CartographyGameTests::theWallIsReinforcedInStoneAndRaisedOnSteps),
             new Entry("the_player_moves_the_wall_out_with_a_mark", CartographyGameTests::thePlayerMovesTheWallOutWithAMark),
+            new Entry("the_wall_leaves_the_sea_open_and_has_stairs_up_to_its_walk",
+                    CartographyGameTests::theWallLeavesTheSeaOpenAndHasStairsUpToItsWalk),
             new Entry("the_cartographer_bridges_water_a_footpath_cannot_walk_round",
                     CartographyGameTests::theCartographerBridgesWaterAFootpathCannotWalkRound),
             new Entry("a_village_deciding_again_draws_nothing_new", GrowthGameTests::aVillageDecidingAgainDrawsNothingNew),

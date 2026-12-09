@@ -282,6 +282,34 @@ O planeador:
   (`Weathering`). A pedra gasta continua a contar como construída.
 - O construtor é o primeiro ofício na tabela do `PhysicalWork` (1 trabalhador enquanto houver obra).
 - Debug: `/citymustgrow debug build <template>` e `/citymustgrow debug give <item> <n>`.
+- **Muralha** (`core.defense.Walls`, `WallTrace`, `WallPlan`; `LevelCartography` no mundo):
+  - *Traçado.* O anel segue a forma da vila a 10 blocos dos edifícios, mas não cada reentrância: o
+    `WallTrace` percorre a borda da forma, fica só com as viragens que se afastam mais de 2,5
+    blocos da reta (Douglas-Peucker) e desenha retas entre elas, cada coluna encostada à seguinte
+    por um lado (nunca só por um canto). Um troço inclinado é uma escadaria regular.
+  - *Onde se constrói* (`WallPlan`). Cada coluna do anel é terra, água, caminho, ocupada (árvore,
+    telhado) ou desconhecida (chunk por carregar). Água não se mura: uma vila na costa fica com a
+    muralha só do lado de terra, de água a água. Um pedaço de terra entre duas águas com menos de
+    12 colunas (um banco de areia) fica por murar. Uma vila com água a toda a volta tem a muralha
+    dada como fechada.
+  - *Estilo.* Nível 3: paliçada de cercas, 1 de altura (sobe até 2 para igualar a vizinha de cima
+    num degrau). Nível 4: pedregulho; nível 5 e 6: tijolo de pedra. Estes são de blocos inteiros
+    com 4 de altura (`Walls.RAMPART`) e o topo é um adarve: entre duas colunas vizinhas nunca
+    desce mais de um bloco, por isso a coluna de baixo sobe (até 3 blocos; numa falésia o adarve
+    interrompe-se). Paga-se um item por bloco. Ao subir de nível, cada coluna é refeita no estilo
+    novo e o material antigo volta ao stock.
+  - *Escadas.* Cada troço com 8 colunas ou mais tem um lanço de escadas para o adarve junto a uma
+    ponta (junto às duas, a partir de 32 colunas): degraus de escada do material da muralha, a
+    entrar a direito para dentro da vila, um por bloco de altura, sobre blocos inteiros. Dois lanços
+    nunca partilham um degrau.
+  - *O cartógrafo não fica preso.* Uma coluna a que ninguém conseguiu chegar (o recado esgotou a
+    paciência) fica de parte um quarto de dia; uma que o stock não paga, ou onde está alguém (blocos
+    inteiros sufocavam-no), fica de parte uns segundos, e ele segue para a seguinte.
+  - *Limites.* Os guardas ainda não sobem ao adarve por iniciativa própria. O topo não é iluminado.
+    Uma coluna com uma árvore em cima fica por fazer até a árvore sair. Um rio estreito abre a
+    muralha como o mar.
+  - `/citymustgrow wall plan` diz o estilo, quantas colunas se muram, em quantos troços, quanta
+    água fica aberta e quantas escadas.
 - Muralha do jogador (RP.3): `/citymustgrow wall expand` marca o sítio onde o jogador está
   (`WallExpansions`: um lote `citymustgrow:plot/expansion` de 1×1 no plano da vila, até 16 marcas e
   96 blocos do centro). O contorno da muralha inclui todos os lotes, por isso o cartógrafo
