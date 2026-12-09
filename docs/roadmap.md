@@ -183,7 +183,9 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
       blueprint, por isso obras, reparações e saves funcionam sem formato novo. Atrás de
       `/citymustgrow debug structure house|place`; as vilas ainda crescem com templates
 - [ ] Fachadas e janelas com ritmo periódico/simétrico, luz por cobertura (propagação + fontes
-      gananciosas até ao limiar)
+      gananciosas até ao limiar); critério mínimo de interesse visual (aberturas, diversidade e
+      contraste de material, quebra de silhueta) em
+      [`docs/decisions/procedural-structure-generator-visual-quality.md`](decisions/procedural-structure-generator-visual-quality.md)
 - [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo,
       núcleo de escada
 - [ ] Variantes de telhado (duas águas, quatro águas) e andares com balanço; pontuação de K
