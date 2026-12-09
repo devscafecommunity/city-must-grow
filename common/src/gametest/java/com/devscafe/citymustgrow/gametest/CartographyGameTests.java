@@ -415,6 +415,73 @@ final class CartographyGameTests {
         });
     }
 
+    /**
+     * {@code debug village wall}: the whole wall and its stairs at once and for nothing, in the
+     * style of the village's level or of the level asked for; {@code wall remove} takes it down.
+     */
+    static void aDebugCommandRaisesTheWallAtOnceInTheStyleOfAnyLevel(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
+        villages(helper).save(village);
+        var at = helper.absolutePos(center);
+        var min = helper.absolutePos(BlockPos.ZERO);
+        var max = helper.absolutePos(new BlockPos(BIG, 0, BIG));
+        var runtime = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                .dimension(level.dimension()).orElseThrow();
+        // The foot of every column of the ring that is in the arena.
+        var feet = Walls.outline(VillageOutline.points(level, village), village.site().center()).stream()
+                .filter(column -> column.x() >= Math.min(min.getX(), max.getX()) && column.x() <= Math.max(min.getX(), max.getX())
+                        && column.z() >= Math.min(min.getZ(), max.getZ()) && column.z() <= Math.max(min.getZ(), max.getZ()))
+                .map(column -> new BlockPos(column.x(), min.getY() + 1, column.z()))
+                .toList();
+        helper.assertTrue(feet.size() >= 30, "the ring should run through the arena: " + feet.size());
+        java.util.function.BiPredicate<net.minecraft.world.level.block.Block, Integer> stands = (block, height) ->
+                feet.stream().allMatch(foot -> level.getBlockState(foot.above(height - 1)).is(block)
+                        && level.getBlockState(foot).is(block) && level.getBlockState(foot.above(height)).isAir());
+        var cobblestone = ResourceId.parse("cobblestone");
+
+        // In the style of its own level, with nothing in stock.
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall") == 1, "debug village wall should raise the wall");
+        helper.assertTrue(stands.test(Blocks.COBBLESTONE, Walls.RAMPART), "a walled town's wall is cobblestone, four high");
+        helper.assertTrue(!runtime.physicalWork().wallWalk(village).posts().isEmpty(), "its stairs are built too: archers have posts");
+        helper.assertTrue(village.stockpile().amount(cobblestone) == 0, "it costs nothing");
+
+        // As a city: stone bricks, and the cobblestone is not given back.
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 5") == 1, "debug village wall 5 should rebuild it");
+        helper.assertTrue(stands.test(Blocks.STONE_BRICKS, Walls.RAMPART), "a city's wall is stone bricks, four high");
+        helper.assertTrue(village.level() == VillageLevel.WALLED_TOWN && village.stockpile().amount(cobblestone) == 0,
+                "the village keeps its level and gets nothing back");
+        helper.assertTrue(runtime.physicalWork().wallReport(village).contains("brick (set by debug"),
+                "the wall keeps the style asked for: " + runtime.physicalWork().wallReport(village));
+
+        // As a town: a palisade, one high, and no stairs.
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 3") == 1, "debug village wall 3 should rebuild it");
+        helper.assertTrue(stands.test(Blocks.OAK_FENCE, 1), "a town's wall is a palisade");
+        helper.assertTrue(runtime.physicalWork().wallWalk(village).posts().isEmpty(), "a palisade has no walk");
+        long blocks = BlockPos.betweenClosedStream(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG)).map(helper::absolutePos)
+                .filter(pos -> level.getBlockState(pos).is(Blocks.STONE_BRICKS) || level.getBlockState(pos).is(Blocks.STONE_BRICK_STAIRS))
+                .count();
+        helper.assertTrue(blocks == 0, "nothing of the wall before is left: " + blocks + " blocks");
+
+        // A village has no wall: nothing changes.
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 2") == 0, "a village of level 2 has no wall");
+        helper.assertTrue(stands.test(Blocks.OAK_FENCE, 1), "and the wall that stood still stands");
+
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall remove") == 1, "wall remove should take it down");
+        helper.assertTrue(feet.stream().allMatch(foot -> level.getBlockState(foot).isAir()), "the wall is gone");
+        helper.assertTrue(!runtime.physicalWork().wallReport(village).contains("set by debug"), "and of its own level again");
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall remove") == 0, "there is nothing more to take down");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
     private static net.minecraft.world.entity.Entity hire(GameTestHelper helper, Village village, BlockPos relative, String persona) {
         helper.assertTrue(executeAt(helper, helper.absolutePos(relative), "citymustgrow debug actor " + persona) == 1,
                 "debug actor should spawn a guard");

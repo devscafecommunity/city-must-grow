@@ -171,6 +171,9 @@ sobre a **vila mais próxima** de quem dá o comando (até 128 blocos), salvo in
 | `debug village abandon` | Desiste da obra em curso: o lote fica livre e o que não foi posto é devolvido |
 | `debug village demolish [force]` | Deita abaixo o edifício onde se está. Com `force`, mesmo sem cama para quem lá dorme |
 | `debug village crown` | Sobe-a a capital e coroa-a, se a linhagem ainda não tiver capital |
+| `debug village wall` | Ergue de uma vez a muralha toda e as escadas, sem gastar stock, no estilo do nível da vila |
+| `debug village wall <nível>` | O mesmo, no estilo de uma vila desse nível: 3 paliçada, 4 pedregulho, 5 ou mais tijolo de pedra. A muralha fica com esse estilo seja qual for o nível da vila, até outro `wall`, um `wall remove` ou o servidor parar |
+| `debug village wall remove` | Deita a muralha abaixo de uma vez, sem devolver material; volta ao estilo do nível da vila e o construtor refá-la se a vila precisar |
 | `debug village stock clear` | Esvazia o stock (`debug give <item> <n>` enche-o) |
 | `debug village remove` | Esquece a vila e tudo o que a rede sabe dela. Os blocos ficam |
 
