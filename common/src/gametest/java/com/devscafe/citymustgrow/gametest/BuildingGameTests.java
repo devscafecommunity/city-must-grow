@@ -335,6 +335,12 @@ final class BuildingGameTests {
             }
         }
         villages(helper).remove(village.id());
+        // Nothing of the houses is left for the tests beside this one: three beds by a bell left on
+        // another plot are a settlement, which the world then founds as a village of its own.
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(23, ROOF - 1, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
         helper.assertTrue(findings.isEmpty(), "every house should be sound, and on a way once its footpath is laid: "
                 + findings);
         helper.succeed();

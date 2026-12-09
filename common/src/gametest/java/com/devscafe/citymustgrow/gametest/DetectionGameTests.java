@@ -40,6 +40,14 @@ final class DetectionGameTests {
                         .setValue(BedBlock.PART, BedPart.HEAD)));
         var bell = helper.absolutePos(BELL);
         var expectedCenter = SettlementScanner.position(bell);
+        // What other tests left standing on their plots (a bell here, beds there) may have been founded
+        // as a village by the world's own scan meanwhile: within the spacing, it would keep this one out.
+        villages(helper).all().stream()
+                .filter(village -> village.site().center().horizontalDistanceSquared(expectedCenter)
+                        < (long) SettlementDetector.MIN_SPACING * SettlementDetector.MIN_SPACING)
+                .map(Village::id)
+                .toList()
+                .forEach(villages(helper)::remove);
 
         // POIs are registered on the next server task, so scan until they show up.
         helper.succeedWhen(() -> {
@@ -47,7 +55,13 @@ final class DetectionGameTests {
             var matches = villages(helper).all().stream()
                     .filter(village -> village.site().center().equals(expectedCenter))
                     .toList();
-            helper.assertTrue(matches.size() == 1, "expected exactly one village at the bell, got " + matches.size());
+            // A village another test left within the spacing keeps this one from being founded: it is named.
+            helper.assertTrue(matches.size() == 1, "expected exactly one village at the bell, got " + matches.size()
+                    + "; villages within " + SettlementDetector.MIN_SPACING + " blocks: " + villages(helper).all().stream()
+                            .filter(village -> village.site().center().horizontalDistanceSquared(expectedCenter)
+                                    < (long) SettlementDetector.MIN_SPACING * SettlementDetector.MIN_SPACING)
+                            .map(village -> village.name() + " at " + village.site().center())
+                            .toList());
             var village = matches.getFirst();
             helper.assertTrue(!village.name().isBlank(), "detected village should be named");
             // A village found in the world brings its founding stock, so its first day is not idle: the
