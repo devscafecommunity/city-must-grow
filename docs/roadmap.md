@@ -172,8 +172,8 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 ## Fase 6 — Gerador procedural de estruturas
 > **Ferramentas de desenvolvimento**: o editor de mundo ganha import/export de construções em
 > Sponge Schematic v3 (`.schem`, compatível com WorldEdit/FAWE), e um repositório irmão
-> (`minetest/`) dá uma ferramenta leve e headless para pré-visualizar essas construções via MCP.
-> Não é uma fase (não é jogável sozinha); ver
+> (`minetest/`) dá uma ferramenta leve, sem motor de jogo nenhum, para pré-visualizar essas
+> construções (vista isométrica texturada) via MCP. Não é uma fase (não é jogável sozinha); ver
 > [`docs/decisions/building-schema-and-preview-tool.md`](decisions/building-schema-and-preview-tool.md).
 
 Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md)

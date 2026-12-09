@@ -2,7 +2,9 @@
 
 Projeto: City Must Grow (mod de Minecraft) + repositório irmão `minetest` (ferramenta de
 desenvolvimento, github.com/LyeZinho/minetest).
-Estado: decisão tomada para o formato e a arquitetura; implementação em curso (ver secção 6).
+Estado: decisão tomada para o formato; arquitetura da ferramenta corrigida depois de uma
+primeira proposta (Luanti pilotado via Xvfb) ser descartada por complexidade desnecessária —
+ver secção 3. Implementação em curso (secção 6).
 
 ## 1. Contexto
 
@@ -38,11 +40,12 @@ determinístico do gerador.
 
 Repositório separado (`git@github.com:LyeZinho/minetest.git`), **não é um submódulo git** do
 `city-must-grow` — está clonado solto dentro da árvore de trabalho (`minetest/`, aparece como
-`?? minetest/` no `git status` do repo principal) e tem o seu próprio histórico e remoto.
-
-Usa o motor Luanti (antigo Minetest, pacote `luanti` no repositório `cachyos-extra`) como
-visualizador leve: não precisa de Minecraft, da JVM nem do mod completo a correr — só do
-ficheiro `.schem` e de uma tabela de mapeamento de blocos.
+`?? minetest/` no `git status` do repo principal) e tem o seu próprio histórico e remoto. O
+nome é histórico; a implementação final **não usa o motor Luanti/Minetest nem nenhuma engine
+de jogo** — é um programa Python à parte, sem qualquer dependência de Minecraft ou de Minetest
+para correr (primeira versão desta decisão propunha pilotar um cliente Luanti real via Xvfb +
+simulação de teclas; descartado por ser desnecessariamente pesado e frágil para o que é pedido:
+uma vista simplificada, não um render de jogo).
 
 Requisitos do pedido original, todos cobertos pelo desenho abaixo:
 
@@ -50,57 +53,61 @@ Requisitos do pedido original, todos cobertos pelo desenho abaixo:
    sessão; qualquer agente ou script liga-se a ele.
 2. **100% compatível com o schema do WorldEdit** — lê diretamente ficheiros Sponge Schematic v3
    (a mesma decisão da secção 2), sem formato intermédio.
-3. **Agentes/scripts manipulam ângulo de câmara e tiram screenshots** — tools MCP dedicadas.
-4. **Rápido, leve e eficiente** — headless/offscreen only (sem janela visível), decisão fechada
-   com o utilizador; nada de abrir um cliente gráfico para um humano acompanhar.
+3. **Agentes/scripts manipulam ângulo de visualização e tiram "screenshots"** — a câmara não é
+   livre (não há motor 3D real): há 4 ângulos fixos (rotações de 90° em torno do eixo vertical),
+   escolhidos por uma tool `render(angle)`, que devolve um PNG.
+4. **Rápido, leve e eficiente** — processo Python puro, sem framebuffer virtual, sem engine de
+   jogo a arrancar; um render demora milissegundos.
 
 ### 3.1 Estrutura do repositório `minetest/`
 
 ```
 minetest/
-  README.md                  # visão geral e quick start
-  docs/ARCHITECTURE.md        # pipeline completo (este documento resume; lá está o detalhe)
-  schema/                    # pacote Python: ler/escrever/validar Sponge Schematic v3
+  README.md
+  docs/ARCHITECTURE.md          # pipeline completo (este documento resume; lá está o detalhe)
+  texturepacks/                 # resource pack(s) Minecraft (.zip) usados como fonte de texturas
+  schema/                       # pacote Python: ler/escrever/validar Sponge Schematic v3
     sponge_schematic/
     tests/
-  mapping/
-    block_to_node.json        # bloco Minecraft -> nó Luanti (só visual, curado à mão)
-  mod/citymustgrow_preview/   # mod Luanti: fila de comandos, posicionamento, VoxelManip
-    mod.conf
-    init.lua
-  server/                    # servidor MCP (Python): tools load/camera/screenshot
-    mcp_server.py
+  renderer/                     # pacote Python: grelha de voxels -> PNG isométrico texturado
+    citymustgrow_preview_renderer/
+      texture_atlas.py            # lê PNGs de dentro do .zip do resource pack
+      block_mapping.py            # bloco Minecraft -> nome(s) de textura
+      block_textures.json         # tabela curada à mão
+      iso_render.py               # projeção isométrica 2:1, shear por afim, pintura back-to-front
+      schematic_grid.py           # SpongeSchematic -> grelha numpy (height,length,width)
+    tests/
+  server/                       # servidor MCP (Python): tools validate/load/render
+    citymustgrow_preview_server/
+      core.py                     # lógica pura, testável sem transporte MCP
+      server.py                   # wiring MCP (mcp.server.mcpserver.MCPServer)
     tests/
 ```
 
-### 3.2 Pipeline de renderização (headless)
+### 3.2 Pipeline de renderização
 
-Luanti não tem uma API de screenshot "server-side" nem um modo totalmente headless com pixels
-reais (o `minetestserver` dedicado não renderiza nada; um cliente com driver nulo também não
-produz pixels). A combinação que dá pixels reais sem janela visível é:
+Sem motor de jogo nenhum: o `renderer/` lê o resource pack Minecraft diretamente do `.zip``
+(`assets/minecraft/textures/block/*.png`, o mesmo layout que qualquer resource pack vanilla),
+projeta a grelha de voxels do schematic numa vista isométrica dimétrica 2:1 (só 3 faces de
+cubo são alguma vez visíveis: topo, e dois lados fixos) e desenha com `Pillow`, usando uma
+transformação afim (3 pontos de correspondência chegam, a 4ª esquina do paralelogramo é
+implícita) para distorcer cada textura quadrada no losango/paralelogramo da face. A ordem de
+pintura (back-to-front) é a clássica de jogos isométricos: `sort key = (y, x+z, x)`.
 
-1. `minetestserver` dedicado, com o mod `citymustgrow_preview`, a correr em loopback.
-2. Um **cliente real** do Luanti (não o dedicado), lançado sob `Xvfb` (framebuffer virtual X11),
-   ligado ao servidor local — isto renderiza de verdade (OpenGL contra o framebuffer virtual),
-   só não há monitor a mostrar a janela.
-3. O mod `citymustgrow_preview` (server-side) lê uma fila de comandos (ficheiros JSON em
-   `server/commands/`, um por pedido) a cada `globalstep`: `load_schematic`, `set_camera`,
-   `clear`. Carregar um schematic usa `VoxelManip` para colocar os nós em lote (rápido mesmo
-   para construções grandes). Definir câmara é `player:set_pos` + `player:set_look_horizontal` /
-   `set_look_vertical` no jogador-fantoche que o cliente controla.
-4. O screenshot em si é um atalho do **cliente** (`/screenshot` ou a tecla F12), não uma função
-   de mod Lua — é simulado a enviar essa tecla ao processo do cliente dentro do Xvfb (`xdotool
-   key F12`), e o ficheiro PNG resultante é lido da pasta de screenshots do mundo do cliente.
-5. O servidor MCP (`server/mcp_server.py`) orquestra tudo isto: escreve o comando, espera o
-   `ack` do mod, dispara o `xdotool`, espera o PNG aparecer, devolve o caminho ao chamador MCP.
+Não há câmara livre nem motor 3D: "mudar de ângulo" roda a grelha 90° em torno do eixo Y antes
+de projetar (`rotate_y`), dando 4 vistas (`n`/`e`/`s`/`w`). Testado visualmente com uma casa
+sintética (chão de cobblestone, paredes de tronco/tábua, janela de vidro translúcida, telhado
+de tijolo) nas 4 rotações — a janela e o vão de porta ficam visíveis e corretos.
 
-### 3.3 Mapeamento de blocos
+### 3.3 Mapeamento de blocos (`renderer/citymustgrow_preview_renderer/block_textures.json`)
 
-`mapping/block_to_node.json` é uma tabela curada à mão, não gerada automaticamente: começa só
-com os blocos já auditados em `references/vanilla-template-research.md` (os que os templates
-vanilla do mod realmente usam) e cresce sob demanda quando um `.schem` tem um bloco sem entrada
-(o loader falha alto e cedo, nomeando o bloco em falta, em vez de desenhar um nó genérico
-errado). É puramente visual — não há gameplay do lado do Luanti.
+Curado à mão, começa só com os blocos mais comuns e os já auditados em
+`references/vanilla-template-research.md`. Para um bloco sem entrada curada, `block_mapping.py`
+tenta um nome plausível (`<nome>`, `<nome>_top`, `<nome>_bottom`) antes de desistir; se mesmo
+assim a textura não existir no `.zip`, `texture_atlas.py` desenha o clássico "missing texture"
+(xadrez magenta/preto) em vez de falhar o render inteiro — `render()` devolve
+`missing_textures: [...]` com os nomes em falta, para a tabela crescer sob demanda sem bloquear
+quem só quer ver a construção.
 
 ## 4. Não é uma nova Fase do roadmap
 
@@ -111,24 +118,26 @@ que são as duas consumidoras.
 
 ## 5. Riscos e limitações conhecidas
 
-- O Luanti não está instalado nesta máquina de desenvolvimento (só disponível via `pacman -S
-  luanti`, que pediu senha interativa de sudo e não foi possível instalar nesta sessão) —
-  bloqueia validar o pipeline de 3.2 de ponta a ponta até alguém com sudo interativo o instalar.
-- O mapeamento de blocos é só visual: um bloco com a mesma aparência pode ter comportamento de
-  jogo diferente no Luanti (irrelevante aqui, mas documentar para não confundir com paridade de
-  jogo).
-- A automação do screenshot via `xdotool` depende de o atalho de teclado do cliente Luanti
-  continuar mapeado a F12 (configurável pelo utilizador; o mod devia também conseguir ler
-  `minetest.conf` do cliente para confirmar o bind antes de simular a tecla).
+- A vista é só isométrica em 4 ângulos fixos, cores sólidas de textura sem iluminação real
+  (sombreado fixo por face: topo/este/sul) — serve para validar forma e encaixe, não para
+  avaliar estética fina.
+- O mapeamento de blocos é curado à mão; blocos exóticos sem entrada caem no fallback
+  automático ou no "missing texture" — `missing_textures` na resposta de `render()` é o sinal
+  para ampliar `block_textures.json`.
+- Depende de ter um resource pack Minecraft (`.zip`) disponível localmente
+  (`texturepacks/VanillaXBR - 1.21.3.zip` neste repo); sem ele não há fonte de texturas.
+- Não há paridade de física/gameplay nenhuma — é puramente visual.
 
 ## 6. Estado da implementação
 
-- [x] Decisão de formato (Sponge Schematic v3) e arquitetura do pipeline (este documento).
-- [x] Esqueleto do repositório `minetest/` com o pacote `schema/` (leitura/escrita/validação de
-      `.schem`, com testes).
-- [ ] Comandos `export`/`import` no editor de mundo do mod (lado Minecraft).
-- [ ] Mod `citymustgrow_preview` (fila de comandos, `VoxelManip`, câmara) — esqueleto escrito,
-      não testado contra um Luanti real (ver riscos).
-- [ ] Orquestração Xvfb + cliente + `xdotool` + servidor MCP — desenhada, não validada
-      ponta-a-ponta (depende de instalar o Luanti).
-- [ ] Mapeamento de blocos além do conjunto já auditado da Fase 2.
+- [x] Decisão de formato (Sponge Schematic v3) e arquitetura do pipeline (este documento,
+      corrigido depois de descartar a abordagem via Luanti/Xvfb).
+- [x] Pacote `schema/` (leitura/escrita/validação de `.schem`), testado (6 testes).
+- [x] Pacote `renderer/` (projeção isométrica texturada, 4 ângulos, fallback de textura em
+      falta), testado (11 testes) e verificado visualmente com uma casa sintética.
+- [x] Servidor MCP standalone (`server/`) com as tools `validate_schematic`, `load_schematic`,
+      `render`, `forget_schematic`; lógica (`core.py`) testada (6 testes) sem precisar de
+      transporte MCP; arranque do servidor confirmado (`list_tools()` devolve as 4 tools).
+- [ ] Comandos `export`/`import` no editor de mundo do mod (lado Minecraft) — por fazer.
+- [ ] Ampliar `block_textures.json` para além do conjunto inicial curado, à medida que
+      `missing_textures` for apontando lacunas em construções reais do gerador.
