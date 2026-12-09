@@ -80,7 +80,8 @@ common.planning     LevelTerrain (Terrain: heightmap + tags de chão natural)
 common.building     TemplateBlueprints (templates NBT → Blueprint), LevelConstruction, LevelItemGroups
 common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields), LevelRock (Rock),
                     VillagerBody (WorkerBody), WorldScan
-common.command      /citymustgrow debug
+common.command      /citymustgrow debug, /citymustgrow edit (docs/dev-tools.md)
+common.edit         editor de mundo próprio: seleção, área de transferência, desfazer
 CityMustGrow        composition root; os loaders só encaminham eventos
 ```
 

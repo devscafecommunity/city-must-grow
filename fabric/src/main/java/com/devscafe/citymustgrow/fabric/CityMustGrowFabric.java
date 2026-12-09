@@ -33,6 +33,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -71,7 +72,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) ->
-                mod.registerCommands(dispatcher));
+                mod.registerCommands(dispatcher, registries));
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(ContentReloadListener.ID, mod.reloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(PriceReloadListener.ID, mod.priceReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(RequestReloadListener.ID, mod.requestReloadListener());
@@ -80,6 +81,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> mod.onBlockUse(player, hand, hit.getBlockPos()));
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, side) -> mod.onBlockAttack(player, hand, pos));
         registerConnection();
         registerVillageInfo(mod);
         registerMarket(mod);

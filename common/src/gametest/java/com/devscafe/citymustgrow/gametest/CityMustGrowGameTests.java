@@ -220,7 +220,8 @@ public final class CityMustGrowGameTests {
                     RequestGameTests::requestQualityNeverExceedsTheVanillaMaxForTheLevel),
             new Entry("mending_is_guaranteed_on_the_last_level_only", RequestGameTests::mendingIsGuaranteedOnTheLastLevelOnly),
             new Entry("queue_and_weekly_caps_refuse", RequestGameTests::queueAndWeeklyCapsRefuse),
-            new Entry("a_forged_request_payload_is_rejected", RequestGameTests::aForgedRequestPayloadIsRejected));
+            new Entry("a_forged_request_payload_is_rejected", RequestGameTests::aForgedRequestPayloadIsRejected),
+            new Entry("the_editor_sets_copies_pastes_and_undoes", EditorGameTests::theEditorSetsCopiesPastesAndUndoes));
 
     private CityMustGrowGameTests() {
     }
