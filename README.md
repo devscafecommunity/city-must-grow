@@ -29,6 +29,7 @@ expansão urbana procedural, vilas com nome e ligadas entre si.
 - [Visão e design](docs/vision.md)
 - [Arquitetura](docs/architecture.md)
 - [Estratégia de testes](docs/testing.md)
+- [Ferramentas de desenvolvimento](docs/dev-tools.md)
 - [Data packs (empregos, comida, regras)](docs/datapacks.md)
 - [Roadmap](docs/roadmap.md)
 

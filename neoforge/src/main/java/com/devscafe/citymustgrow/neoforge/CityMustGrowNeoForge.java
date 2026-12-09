@@ -59,7 +59,8 @@ public final class CityMustGrowNeoForge {
         bus.addListener(ServerStartedEvent.class, event -> mod.onServerStarted(event.getServer()));
         bus.addListener(ServerStoppedEvent.class, event -> mod.onServerStopped());
         bus.addListener(ServerTickEvent.Post.class, event -> mod.onServerTick(event.getServer()));
-        bus.addListener(RegisterCommandsEvent.class, event -> mod.registerCommands(event.getDispatcher()));
+        bus.addListener(RegisterCommandsEvent.class, event -> mod.registerCommands(event.getDispatcher(),
+                event.getBuildContext()));
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(ContentReloadListener.ID, mod.reloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
@@ -73,6 +74,12 @@ public final class CityMustGrowNeoForge {
             if (result != InteractionResult.PASS) {
                 event.setCanceled(true);
                 event.setCancellationResult(result);
+            }
+        });
+        bus.addListener(PlayerInteractEvent.LeftClickBlock.class, event -> {
+            if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START
+                    && mod.onBlockAttack(event.getEntity(), event.getHand(), event.getPos()) != InteractionResult.PASS) {
+                event.setCanceled(true);
             }
         });
         bus.addListener(PlayerInteractEvent.RightClickBlock.class, event -> {
