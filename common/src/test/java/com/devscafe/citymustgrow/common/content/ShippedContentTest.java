@@ -19,6 +19,8 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.structure.ChurchGenerator;
+import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Palettes;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
@@ -550,6 +552,39 @@ class ShippedContentTest {
                     // the desert's are all stone, floor and roof too, and cost the most.
                     assertThat(raw).as("price of " + recipe.id())
                             .isBetween(40L, palette.startsWith(Palettes.SANDSTONE) ? 300L : 200L);
+                }
+            }
+        }
+    }
+
+    @Test
+    void every_block_a_generated_church_is_built_of_has_a_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        int[][] grades = {{1, 9, 15}, {2, 17, 25}, {3, 23, 35}};
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                for (var grade : grades) {
+                    var recipe = new StructureRecipe(ChurchGenerator.TYPE, ChurchGenerator.VERSION, grade[1], grade[2], grade[0], 0,
+                            palette, 17L * level + grade[0]);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                }
+            }
+        }
+    }
+
+    @Test
+    void every_block_of_a_generated_garrison_is_priced_in_every_landscape_and_level() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                for (int floors = 1; floors <= GarrisonGenerator.MAX_FLOORS; floors++) {
+                    var recipe = new StructureRecipe(GarrisonGenerator.TYPE, GarrisonGenerator.VERSION, 17, 21, floors, 6,
+                            palette, 31L * level + floors);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
                 }
             }
         }

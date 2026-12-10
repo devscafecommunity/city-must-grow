@@ -153,6 +153,7 @@ public final class Palettes {
         blocks.put(Role.PARAPET, vanilla(rough ? "cobblestone_wall" : "stone_brick_wall"));
         blocks.put(Role.STAINED, vanilla(tier == Tier.BRICK ? "yellow_stained_glass_pane" : "white_stained_glass_pane"));
         blocks.put(Role.GATE, vanilla(wood + "_fence_gate"));
+        blocks.put(Role.HATCH, vanilla(wood + "_trapdoor"));
         blocks.put(Role.PAVING, vanilla(switch (tier) {
             case WOOD -> "dirt_path";
             case STONE -> "cobblestone";
@@ -201,6 +202,7 @@ public final class Palettes {
         blocks.put(Role.PARAPET, vanilla("sandstone_wall"));
         blocks.put(Role.STAINED, vanilla("yellow_stained_glass_pane"));
         blocks.put(Role.GATE, vanilla("jungle_fence_gate"));
+        blocks.put(Role.HATCH, vanilla("jungle_trapdoor"));
         blocks.put(Role.PAVING, vanilla("smooth_sandstone"));
         common(blocks);
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
