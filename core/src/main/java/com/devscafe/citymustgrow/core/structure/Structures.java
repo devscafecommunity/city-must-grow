@@ -18,7 +18,8 @@ public final class Structures {
     private static final List<StructureGenerator> GENERATORS = List.of(
             new HouseGenerator(),
             new WatchtowerGenerator(),
-            new StorehouseGenerator());
+            new StorehouseGenerator(),
+            new GarrisonGenerator());
     /**
      * The blueprints and recipes last asked for. A recipe always gives the same blueprint and a brief
      * the same recipe, and a village asks for the same few every time it weighs what to build (what
