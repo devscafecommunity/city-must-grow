@@ -122,13 +122,14 @@ public final class Palettes {
         var frame = tier == Tier.BRICK ? vanilla("stone_bricks") : log;
         blocks.put(Role.PLINTH, tier == Tier.BRICK ? vanilla("stone_bricks") : vanilla("cobblestone"));
         blocks.put(Role.FLOOR, planks);
+        blocks.put(Role.DECK, planks);
         blocks.put(Role.WALL, walls);
         // The foot of the walls is never what the walls are: a course of stone under wood, of dressed stone under stone.
         blocks.put(Role.BASE, tier == Tier.WOOD ? vanilla("cobblestone") : vanilla("stone_bricks"));
         blocks.put(Role.POST, frame);
         blocks.put(Role.BEAM, frame);
-        // A stone house keeps its gable in wood, as the plains build; a brick one is brick to the ridge.
-        blocks.put(Role.GABLE, tier == Tier.BRICK ? walls : planks);
+        // Over walls of stone or brick the gable is of wood, as the plains and the old towns build.
+        blocks.put(Role.GABLE, planks);
         // Nor is the roof what the walls are: over a house of planks it is of another, darker wood (which costs
         // a hamlet no more than its own); over stone and brick, the landscape's wood sets it off already.
         blocks.put(Role.ROOF, vanilla((tier == Tier.WOOD ? roofWood(wood) : wood) + "_stairs"));
@@ -137,6 +138,10 @@ public final class Palettes {
         blocks.put(Role.CHIMNEY, tier == Tier.BRICK ? vanilla("bricks") : vanilla("stone_bricks"));
         blocks.put(Role.BUSH, vanilla(wood + "_leaves"));
         blocks.put(Role.STEP, vanilla(wood + "_stairs"));
+        blocks.put(Role.SHUTTER, vanilla(roofWood(wood) + "_trapdoor"));
+        blocks.put(Role.AWNING, blocks.get(Role.ROOF));
+        blocks.put(Role.LEDGE, vanilla((tier == Tier.WOOD ? wood : roofWood(wood)) + "_slab"));
+        blocks.put(Role.RAIL, vanilla(wood + "_fence"));
         blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
         blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
         furnish(blocks);
@@ -152,6 +157,8 @@ public final class Palettes {
         };
         blocks.put(Role.PLINTH, vanilla("sandstone"));
         blocks.put(Role.FLOOR, vanilla("smooth_sandstone"));
+        // A flat roof has no gable to carry a porch: never asked for either.
+        blocks.put(Role.DECK, vanilla("smooth_sandstone"));
         blocks.put(Role.WALL, walls);
         blocks.put(Role.BASE, vanilla("cut_sandstone"));
         // A flat roof has neither a chimney through it nor an overhang to shelter a bush: these are never asked for.
@@ -163,6 +170,10 @@ public final class Palettes {
         blocks.put(Role.ROOF, vanilla("sandstone_stairs"));
         blocks.put(Role.RIDGE, vanilla("smooth_sandstone"));
         blocks.put(Role.STEP, vanilla("sandstone_stairs"));
+        blocks.put(Role.SHUTTER, vanilla("jungle_trapdoor"));
+        blocks.put(Role.AWNING, vanilla("sandstone_stairs"));
+        blocks.put(Role.LEDGE, vanilla("smooth_sandstone_slab"));
+        blocks.put(Role.RAIL, vanilla("jungle_fence"));
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
         blocks.put(Role.DOOR_UPPER, vanilla("jungle_door"));
         furnish(blocks);

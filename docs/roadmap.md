@@ -197,8 +197,14 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
       preço), cumeeira em viga, telhado saído sobre as empenas (a partir de 10 de comprido), chaminé
       numa parede lateral até acima da cumeeira, arbustos ao pé das paredes; afinação
       `more_than_a_box` (≥ 8 papéis sólidos). Casas da versão 2 já de pé ficam como estão
-- [ ] Luz por cobertura (propagação + fontes gananciosas até ao limiar); alpendre; a casa do
-      deserto continua uma caixa (parapeito, toldo)
+- [x] Casa versão 5, com relevo: beiral sempre que o lote o permite (lados a partir de 7 de
+      largura, empenas a partir de 10 de comprido); alpendre na empena da porta (a partir de 10,
+      também em dois pisos) com telhado próprio encostado à parede sob o beiral, postes e guarda;
+      portadas junto às janelas do rés-do-chão; friso de lajes ao nível do andar de cima; janela
+      alta na empena; paredes de 4 sob telhados largos (11+) e alpendres; empena de tábua sobre
+      paredes de tijolo
+- [ ] Luz por cobertura (propagação + fontes gananciosas até ao limiar); beiral nas casas de
+      menos de 7 (pede telhado além do lote); a casa do deserto continua uma caixa (parapeito, toldo)
 - [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo
 - [ ] Variantes de telhado (quatro águas) e andares com balanço; pontuação de K
       candidatas (encaixe, custo, estética, diversidade, função) + refinamento local

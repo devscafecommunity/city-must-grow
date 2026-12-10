@@ -101,13 +101,13 @@ class HouseGeneratorTest {
     }
 
     @Test
-    void only_a_house_wide_enough_has_eaves() {
-        var narrow = LongStream.range(0, 100).mapToObj(seed -> Houses.plan(6, 9, seed).grid());
-        var wide = LongStream.range(0, 100).mapToObj(seed -> Houses.plan(9, 11, seed).grid()).toList();
+    void every_house_wide_enough_has_eaves() {
+        var narrow = LongStream.range(0, 50).mapToObj(seed -> Houses.plan(HouseGenerator.EAVES_FROM - 1, 9, seed).grid());
+        var wide = LongStream.range(0, 50).mapToObj(seed -> Houses.plan(HouseGenerator.EAVES_FROM, 11, seed).grid());
 
         assertThat(narrow).noneMatch(HouseGeneratorTest::hasEaves);
-        assertThat(wide).anyMatch(HouseGeneratorTest::hasEaves);
-        assertThat(wide).anyMatch(grid -> !hasEaves(grid));
+        // No roof of a house that can spare the room ends flush with its walls.
+        assertThat(wide).allMatch(HouseGeneratorTest::hasEaves);
     }
 
     /** Eaves are roof with nothing of the house under it down to the land, the wall's foot one step up the slope. */
@@ -130,8 +130,46 @@ class HouseGeneratorTest {
     }
 
     @Test
+    void a_long_house_of_one_floor_often_opens_its_gable_end_onto_a_porch() {
+        int porches = 0;
+        for (long seed = 0; seed < 60; seed++) {
+            var plan = Houses.plan(9, HouseGenerator.PORCH_FROM + 2, seed);
+            var grid = plan.grid();
+            var deck = Houses.cells(grid, Role.DECK);
+            if (deck.isEmpty()) {
+                continue;
+            }
+            porches++;
+            var what = "seed " + seed + "\n" + grid.render();
+            // The door is in the gable end, and the porch's boards lie right outside it.
+            var door = plan.anchors(Anchor.Kind.ENTRANCE).getFirst();
+            var out = door.facing();
+            assertThat(out.dx()).as(what).isZero();
+            assertThat(grid.role(door.x() + out.dx(), 0, door.z() + out.dz())).as(what).isEqualTo(Role.DECK);
+            assertThat(deck).as(what).hasSize(HouseGenerator.PORCH * (int) deck.stream().map(Houses.Cell::x).distinct().count())
+                    .allMatch(cell -> cell.y() == 0);
+            // Two posts carry it, and nothing grows on it.
+            assertThat(deck.stream().filter(cell -> grid.role(cell.x(), 1, cell.z()) == Role.POST)).as(what).hasSize(2);
+            assertThat(Houses.cells(grid, Role.BUSH)).as(what)
+                    .noneMatch(bush -> grid.role(bush.x(), 0, bush.z()) == Role.DECK);
+            // Its own roof covers every board, a step lower at the posts than at the wall, leaning on it.
+            var awning = Houses.cells(grid, Role.AWNING);
+            assertThat(awning).as(what).hasSameSizeAs(deck);
+            assertThat(awning.stream().map(Houses.Cell::y).distinct()).as(what).hasSize(HouseGenerator.PORCH);
+            assertThat(awning).as(what).allMatch(step -> grid.facing(step.x(), step.y(), step.z()) == out.rotated(2));
+            // And one walks onto it and in, under the roof's low edge.
+            assertThat(grid.role(door.x(), 2,
+                    door.z() + out.dz() * HouseGenerator.PORCH).matter()).as(what).isEqualTo(Role.Matter.OPEN);
+        }
+        assertThat(porches).isBetween(20, 59);
+        // Not in a house too short or too crowded to give up the room.
+        assertThat(LongStream.range(0, 30).mapToObj(seed -> Houses.plan(9, HouseGenerator.PORCH_FROM - 1, seed).grid()))
+                .allMatch(grid -> Houses.cells(grid, Role.DECK).isEmpty());
+    }
+
+    @Test
     void only_a_house_long_enough_has_its_roof_out_over_the_gable_ends() {
-        assertThat(LongStream.range(0, 50).mapToObj(seed -> Houses.plan(6, HouseGenerator.VERGE_FROM - 1, seed).grid()))
+        assertThat(LongStream.range(0, 50).mapToObj(seed -> Houses.plan(5, HouseGenerator.VERGE_FROM - 1, seed).grid()))
                 .noneMatch(HouseGeneratorTest::hasVerge);
         assertThat(LongStream.range(0, 50).mapToObj(seed -> Houses.plan(6, HouseGenerator.VERGE_FROM, seed).grid()))
                 .allMatch(HouseGeneratorTest::hasVerge);
@@ -172,12 +210,12 @@ class HouseGeneratorTest {
 
         assertThat(inviable(new StructureRecipe("house", 1, 7, 7, "oak", 1L))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(new StructureRecipe("tower", 2, 7, 7, "oak", 1L))).isEqualTo(Phase.PROGRAM);
-        assertThat(inviable(new StructureRecipe("house", 3, 7, 7, "marble", 1L))).isEqualTo(Phase.PROGRAM);
+        assertThat(inviable(new StructureRecipe("house", 5, 7, 7, "marble", 1L))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(3, 1))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(1, 0))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(1, 7))).isEqualTo(Phase.PROGRAM);
-        assertThat(inviable(new StructureRecipe("house", 3, 4, 7, "oak", 1L))).isEqualTo(Phase.MASSING);
-        assertThat(inviable(new StructureRecipe("house", 3, 7, 16, "oak", 1L))).isEqualTo(Phase.MASSING);
+        assertThat(inviable(new StructureRecipe("house", 5, 4, 7, "oak", 1L))).isEqualTo(Phase.MASSING);
+        assertThat(inviable(new StructureRecipe("house", 5, 7, 16, "oak", 1L))).isEqualTo(Phase.MASSING);
         assertThat(Structures.generate(house)).isInstanceOf(Outcome.Built.class);
         assertThat(Structures.emit(new StructureRecipe("house", 1, 7, 7, "oak", 1L))).isEmpty();
     }
@@ -293,7 +331,12 @@ class HouseGeneratorTest {
                 var grid = Houses.plan(size, size + 2, seed).grid();
                 var windows = Houses.cells(grid, Role.WINDOW);
                 var what = size + "x" + (size + 2) + " seed " + seed + "\n" + grid.render();
-                assertThat(windows).as(what).hasSizeGreaterThanOrEqualTo(3).allMatch(window -> window.y() == 2);
+                // High in a gable, a window has the gable round it; the rest look out of the room.
+                assertThat(windows.stream().filter(window -> window.y() != 2)).as(what)
+                        .allMatch(window -> grid.role(window.x(), window.y() - 1, window.z()) == Role.GABLE
+                                && grid.role(window.x(), window.y() + 1, window.z()) == Role.GABLE);
+                windows = windows.stream().filter(window -> window.y() == 2).toList();
+                assertThat(windows).as(what).hasSizeGreaterThanOrEqualTo(3);
                 for (var window : windows) {
                     // A wall under it and over it, and the open air on the side it looks out of.
                     var out = grid.facing(window.x(), window.y(), window.z());

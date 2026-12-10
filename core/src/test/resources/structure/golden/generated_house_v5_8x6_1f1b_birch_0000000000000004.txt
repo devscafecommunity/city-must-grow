@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v3/8x6/1f1b/birch/0000000000000004
+citymustgrow:generated/house/v5/8x6/1f1b/birch/0000000000000004
 front NORTH
 y=0
 pppppppp
