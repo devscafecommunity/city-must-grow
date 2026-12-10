@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.gametest;
 
+import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.garrisoned;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
@@ -57,16 +58,21 @@ final class DemolitionAndKingdomGameTests {
     private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
     private static final ResourceId IMPROVED_HOUSE = ResourceId.parse("citymustgrow:improved_house");
     private static final ResourceId FARM = ResourceId.parse("citymustgrow:farm");
-    /** Generated houses the playtests built: 6 by 5 and 7 by 7, a floor and a bed each. */
-    private static final ResourceId SMALL = ResourceId.parse("citymustgrow:generated/house/v2/6x5/1f1b/oak/a6a3f334e01d8d7f");
-    private static final ResourceId SQUARE = ResourceId.parse("citymustgrow:generated/house/v2/7x7/1f1b/oak/21aed04d8a0481bf");
+    /** Generated houses the playtests built (their sizes and seeds, today's version): 6 by 5 and 7 by 7, a floor and a bed each. */
+    private static final ResourceId SMALL = house("6x5/1f1b/oak/a6a3f334e01d8d7f");
+    private static final ResourceId SQUARE = house("7x7/1f1b/oak/21aed04d8a0481bf");
     /** The same house as {@link #SMALL}, grown to 13 long with two beds. */
-    private static final ResourceId LONG = ResourceId.parse("citymustgrow:generated/house/v2/13x5/1f2b/oak/a6a3f334e01d8d7f");
+    private static final ResourceId LONG = house("13x5/1f2b/oak/a6a3f334e01d8d7f");
     private static final int ROOF = 12;
     private static final int BIG = 47;
     private static final int BIG_ROOF = 8;
 
     private DemolitionAndKingdomGameTests() {
+    }
+
+    /** A generated house of the generator's own version: the recipes of an older one draw nothing any more. */
+    private static ResourceId house(String recipe) {
+        return ResourceId.parse("citymustgrow:generated/house/v" + HouseGenerator.VERSION + "/" + recipe);
     }
 
     /**
