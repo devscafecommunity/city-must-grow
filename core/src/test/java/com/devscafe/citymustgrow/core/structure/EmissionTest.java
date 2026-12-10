@@ -81,8 +81,10 @@ class EmissionTest {
         assertThat(bill.get(ResourceId.parse("oak_door"))).isEqualTo(2);
         assertThat(bill.get(ResourceId.parse("white_bed"))).isEqualTo(2);
         assertThat(bill.get(ResourceId.parse("torch"))).isEqualTo(1);
-        assertThat(bill.get(ResourceId.parse("oak_log"))).isEqualTo(Houses.cells(grid, Role.POST).size());
+        assertThat(bill.get(ResourceId.parse("oak_log")))
+                .isEqualTo(Houses.cells(grid, Role.POST).size() + Houses.cells(grid, Role.GABLE).size());
         assertThat(bill.get(ResourceId.parse("oak_stairs"))).isEqualTo(Houses.cells(grid, Role.ROOF).size());
+        assertThat(bill.get(ResourceId.parse("stone_bricks"))).isEqualTo(Houses.cells(grid, Role.RIDGE).size());
         assertThat(bill.get(ResourceId.parse("cobblestone"))).isEqualTo(Houses.cells(grid, Role.PLINTH).size());
         assertThat(bill).doesNotContainKey(ResourceId.parse("air"));
         assertThat(bill.values()).allMatch(amount -> amount > 0);

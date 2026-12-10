@@ -51,9 +51,13 @@ public final class Palettes {
         blocks.put(Role.FLOOR, planks);
         blocks.put(Role.WALL, planks);
         blocks.put(Role.POST, vanilla(wood + "_log"));
-        blocks.put(Role.GABLE, planks);
+        // Bark, not the wall's flat plank grain: the eaves/ridge zone reads as its
+        // own storey instead of a straight continuation of the wall below it.
+        blocks.put(Role.GABLE, vanilla(wood + "_log"));
         blocks.put(Role.ROOF, vanilla(wood + "_stairs"));
-        blocks.put(Role.RIDGE, planks);
+        // A capstone distinct from both the wood above and the cobblestone footing
+        // below: the roof's ridge line reads as a built element, not a wall extension.
+        blocks.put(Role.RIDGE, vanilla("stone_bricks"));
         blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
         blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
         // White: the village's look gives beds its own colour.
