@@ -156,6 +156,7 @@ public final class Palettes {
             case STONE -> "cobblestone";
             case BRICK -> "stone_bricks";
         }));
+        blocks.put(Role.TRACK, vanilla("dirt_path"));
         common(blocks);
         blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
         blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
@@ -198,6 +199,8 @@ public final class Palettes {
         blocks.put(Role.STAINED, vanilla("yellow_stained_glass_pane"));
         blocks.put(Role.GATE, vanilla("jungle_fence_gate"));
         blocks.put(Role.PAVING, vanilla("smooth_sandstone"));
+        // Where no grass grows a track is trodden all the same: the path is what a shovel leaves on any soil.
+        blocks.put(Role.TRACK, vanilla("dirt_path"));
         common(blocks);
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
         blocks.put(Role.DOOR_UPPER, vanilla("jungle_door"));

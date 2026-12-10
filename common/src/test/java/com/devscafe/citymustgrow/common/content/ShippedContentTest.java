@@ -21,6 +21,9 @@ import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.RoadColumn;
+import com.devscafe.citymustgrow.core.structure.RoadDresser;
+import com.devscafe.citymustgrow.core.structure.RoadGrade;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
 import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Landscape;
@@ -551,6 +554,25 @@ class ShippedContentTest {
                     assertThat(raw).as("price of " + recipe.id())
                             .isBetween(40L, palette.startsWith(Palettes.SANDSTONE) ? 300L : 200L);
                 }
+            }
+        }
+    }
+
+    @Test
+    void roads_are_dressed_in_priced_blocks_in_every_landscape_and_level() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var centreline = new ArrayList<RoadColumn>();
+        for (int x = 0; x < 40; x++) {
+            centreline.add(RoadColumn.land(x, x / 3, 64 + Math.min(x, 20) / 4));
+        }
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.find(Palettes.forVillage(landscape, level)).orElseThrow();
+                var grade = RoadGrade.of(Palettes.Tier.of(level));
+                var road = RoadDresser.dress(centreline,
+                        RoadDresser.Settings.of(5, grade, 1L));
+                assertThat(road.bill(palette).keySet()).as("priced: " + palette.key() + " " + grade)
+                        .allMatch(content.materials().perItem()::containsKey);
             }
         }
     }

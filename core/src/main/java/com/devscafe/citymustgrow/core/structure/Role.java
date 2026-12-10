@@ -70,6 +70,8 @@ public enum Role {
     BELL('Q', Matter.FURNITURE),
     /** The paving of a yard, a road or a bridge's deck, in place of the land's top block. */
     PAVING('n', Matter.SOLID),
+    /** Beaten earth: the top of a track or a footpath, the land itself trodden bare, in place of the land's top block. */
+    TRACK('e', Matter.SOLID),
     /** A step of the stairs inside; its facing is the way up. */
     STEP('/', Matter.SOLID),
     /** The door's halves; their facing is the way in. */
