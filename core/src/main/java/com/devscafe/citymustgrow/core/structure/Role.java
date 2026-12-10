@@ -22,6 +22,8 @@ public enum Role {
     /** A step of the roof; its facing is the way up, towards the ridge. */
     ROOF('^', Matter.SOLID),
     RIDGE('=', Matter.SOLID),
+    /** A step of a porch's own roof, leaning on the wall; its facing is the way up, towards the wall. */
+    AWNING('a', Matter.SOLID),
     /** A window in a wall; its facing is the way it looks out. */
     WINDOW('#', Matter.SOLID),
     /** The band of a wall at the level of an upper floor. */
@@ -32,6 +34,14 @@ public enum Role {
     CHIMNEY('C', Matter.SOLID),
     /** A bush against the foot of a wall, in the shelter of the roof's overhang. */
     BUSH('&', Matter.SOLID),
+    /** The boards of a porch, laid level with the land in front of the door. */
+    DECK('k', Matter.SOLID),
+    /** A shutter folded back against the wall beside a window; its facing is the window's, out. */
+    SHUTTER('h', Matter.SOLID),
+    /** A slab run round the walls at the upper floor, under the overhang: the floor shows outside. */
+    LEDGE('l', Matter.SOLID),
+    /** The rail round a porch's open sides. */
+    RAIL('r', Matter.FURNITURE),
     /** A step of the stairs inside; its facing is the way up. */
     STEP('/', Matter.SOLID),
     /** The door's halves; their facing is the way in. */

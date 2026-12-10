@@ -34,7 +34,7 @@ import java.util.function.ToIntFunction;
 public final class HouseGenerator implements StructureGenerator {
 
     public static final String TYPE = "house";
-    public static final int VERSION = 3;
+    public static final int VERSION = 5;
     /** Walls included: a room of three by three. */
     public static final int MIN_SIZE = 5;
     public static final int MAX_SIZE = 15;
@@ -56,6 +56,14 @@ public final class HouseGenerator implements StructureGenerator {
     private static final int SILL = 2;
     /** From this length on the roof overhangs the gable ends by one, as its eaves overhang the sides. */
     static final int VERGE_FROM = 10;
+    /** From this span on a house of one floor stands on walls of {@link #MAX_WALL}: its roof would crush lower ones. */
+    static final int TALL_FROM = 11;
+    /** How deep a porch is, from the gable wall with the door to its posts. */
+    static final int PORCH = 2;
+    /** From this length on a house may give the end with its door to a porch under the roof. */
+    static final int PORCH_FROM = 10;
+    /** The room left behind a porch keeps at least this much floor for each bed. */
+    static final int PORCH_ROOM_PER_BED = 12;
     /** One outside cell in this many, along the foot of the walls, grows a bush. */
     private static final int BUSH_IN = 3;
 
@@ -63,16 +71,44 @@ public final class HouseGenerator implements StructureGenerator {
      * The box under the roof, the ridge along z: {@code eaves} columns of roof alone on each side
      * and {@code verge} rows of it beyond each gable end, walls of {@code wall} on the ground and, if
      * there is a second floor, of {@code upper} above it. A {@code flat} box has no slopes: its roof
-     * lies level on its walls.
+     * lies level on its walls. A {@code porch} of that many rows stands before one gable end ({@code
+     * porchNorth} or the south one), under a roof of its own leaning on the wall, below the verge.
      */
-    private record Massing(int width, int depth, int eaves, int verge, int wall, int upper, boolean flat) {
+    private record Massing(int width, int depth, int eaves, int verge, int wall, int upper, boolean flat, int porch,
+                           boolean porchNorth) {
 
         int boxNorth() {
-            return verge;
+            return porch > 0 && porchNorth ? porch : verge;
         }
 
         int boxSouth() {
-            return depth - 1 - verge;
+            return depth - 1 - (porch > 0 && !porchNorth ? porch : verge);
+        }
+
+        Massing with(int eaves, int verge, int porch) {
+            return new Massing(width, depth, eaves, verge, wall, upper, flat, porch, porchNorth);
+        }
+
+        /** Whether the row lies under the house's own roof: the box and its verges. */
+        boolean underRoof(int z) {
+            return z >= boxNorth() - verge && z <= boxSouth() + verge;
+        }
+
+        /** The row of the porch's posts, the farthest from the wall with the door. */
+        int porchFront() {
+            return porchNorth ? 0 : depth - 1;
+        }
+
+        /** The level of the porch roof's high edge, on the wall: under the verge, or at the upper floor. */
+        int porchRoof() {
+            return storeyed() ? deck() : top();
+        }
+
+        boolean inPorch(int x, int z) {
+            if (porch == 0 || x < boxWest() || x > boxEast()) {
+                return false;
+            }
+            return porchNorth ? z < boxNorth() : z > boxSouth();
         }
 
         /** Whether the walls end in a plate of the frame's wood: not where the top row is the windows'. */
@@ -336,7 +372,8 @@ public final class HouseGenerator implements StructureGenerator {
             for (int z = massing.boxNorth() + 1; z < massing.boxSouth(); z++) {
                 for (int x = massing.boxWest() + 1; x < massing.boxEast(); x++) {
                     var cell = new Cell(x, z);
-                    if ((freeOnly ? free(cell) : !shut.contains(cell))
+                    // Darkness counts every cell of the room: under the high end of the stairs one stands too.
+                    if ((freeOnly ? free(cell) : massing.isRoom(cell))
                             && (best == null || distance.applyAsInt(cell) > distance.applyAsInt(best))) {
                         best = cell;
                     }
@@ -389,14 +426,34 @@ public final class HouseGenerator implements StructureGenerator {
         int span = flipped ? recipe.depth() : recipe.width();
         int length = flipped ? recipe.width() : recipe.depth();
         // A flat roof has no eaves; the draw is made all the same, so the walls' height stays the seed's.
-        int eaves = span >= EAVES_FROM && mass.nextInt(3) != 0 && !flat ? 1 : 0;
+        // Every sloped roof overhangs its walls, at the sides and at the gable ends, once the footprint can
+        // spare it. Its size alone decides, so a house grown by a floor or a bed keeps its box and its door.
+        int eaves = span >= EAVES_FROM && !flat ? 1 : 0;
         int verge = length >= VERGE_FROM && !flat ? 1 : 0;
         int wall = MIN_WALL + mass.nextInt(MAX_WALL - MIN_WALL + 1);
         int upper = recipe.floors() < 2 ? 0 : span >= LOW_UPPER_FROM && !flat ? LOW_UPPER_WALL : UPPER_WALL;
-        var massing = new Massing(span, length, eaves, verge, wall, upper, flat);
+        // A porch only where the room it is taken from stays roomy for its beds.
+        int roomLeft = (span - 2 * eaves - 2) * (length - verge - PORCH - 2);
+        boolean roomy = roomLeft >= PORCH_ROOM_PER_BED * recipe.beds();
+        // Drawn whether or not a porch can be had, so what follows draws the same.
+        boolean wantsPorch = mass.nextInt(3) != 0;
+        boolean porchNorth = mass.nextInt(2) == 0;
+        boolean porch = wantsPorch && length >= PORCH_FROM && !flat && roomy;
+        if (upper == 0 && (porch || span >= TALL_FROM)) {
+            // A wide roof over low walls squats; a porch's roof needs the height to walk under its edge.
+            wall = MAX_WALL;
+        }
+        var full = new Massing(span, length, eaves, verge, wall, upper, flat, porch ? PORCH : 0, porchNorth);
+        var built = build(recipe, full, flipped);
+        // A porch the room cannot spare: the same house without it.
+        return built instanceof Outcome.Inviable && porch ? build(recipe, full.with(eaves, verge, 0), flipped) : built;
+    }
 
+    private static Outcome build(StructureRecipe recipe, Massing massing, boolean flipped) {
         var facade = Phase.FACADE.random(recipe.seed());
-        var front = Facing.values()[facade.nextInt(4)];
+        var drawn = Facing.values()[facade.nextInt(4)];
+        // The door opens under the porch, where there is one.
+        var front = massing.porch() == 0 ? drawn : massing.porchNorth() ? Facing.NORTH : Facing.SOUTH;
         var door = door(massing, front, facade);
         var inside = door.towards(front.rotated(2));
 
@@ -530,7 +587,11 @@ public final class HouseGenerator implements StructureGenerator {
                 boolean wall = massing.isWall(x, z);
                 boolean deck = massing.storeyed() && massing.inBox(x, z);
                 // Under the eaves the land stays; in the box its top block gives way to the footing and the floor.
-                grid.set(x, 0, z, !massing.inBox(x, z) ? Role.GROUND : wall ? Role.PLINTH : Role.FLOOR);
+                grid.set(x, 0, z, massing.inPorch(x, z) ? Role.DECK
+                        : !massing.inBox(x, z) ? Role.GROUND : wall ? Role.PLINTH : Role.FLOOR);
+                if (!massing.underRoof(z)) {
+                    continue;
+                }
                 for (int y = 1; y < roof; y++) {
                     Role role;
                     if (wall && y <= massing.top()) {
@@ -579,6 +640,13 @@ public final class HouseGenerator implements StructureGenerator {
         var wayIn = front.rotated(2);
         grid.set(door.x(), 1, door.z(), Role.DOOR_LOWER, wayIn);
         grid.set(door.x(), 2, door.z(), Role.DOOR_UPPER, wayIn);
+        porch(grid, massing, door);
+        // Shutters on the ground floor only: up the wall they would crowd the gable and the ledge.
+        shutters(grid, SILL);
+        attic(grid, massing);
+        if (massing.storeyed()) {
+            ledge(grid, massing);
+        }
         for (var storey : storeys) {
             for (var bed : storey.beds) {
                 grid.set(bed.foot().x(), storey.y, bed.foot().z(), Role.BED_FOOT, bed.facing());
@@ -589,6 +657,103 @@ public final class HouseGenerator implements StructureGenerator {
             }
         }
         return grid;
+    }
+
+    /**
+     * The porch: boards on the land, a post at each front corner, a rail along its open sides but
+     * for the way to the door, and a roof of its own stepping down from the wall to the posts.
+     */
+    private static void porch(Grid grid, Massing massing, Cell door) {
+        if (massing.porch() == 0) {
+            return;
+        }
+        var toHouse = massing.porchNorth() ? Facing.SOUTH : Facing.NORTH;
+        int low = massing.porchRoof() - (massing.porch() - 1);
+        for (int x = massing.boxWest(); x <= massing.boxEast(); x++) {
+            for (int z = 0; z < massing.depth(); z++) {
+                if (!massing.inPorch(x, z)) {
+                    continue;
+                }
+                boolean front = z == massing.porchFront();
+                boolean side = x == massing.boxWest() || x == massing.boxEast();
+                int level = low + Math.abs(z - massing.porchFront());
+                for (int y = 1; y < level; y++) {
+                    Role role = front && side ? Role.POST
+                            : y == 1 && side ? Role.RAIL
+                            : y == 1 && front && Math.abs(x - door.x()) > 1 ? Role.RAIL
+                            : Role.CLEAR;
+                    grid.set(x, y, z, role);
+                }
+                grid.set(x, level, z, Role.AWNING, toHouse);
+            }
+        }
+    }
+
+    /** A window high in each gable that stands tall enough, over the middle of the wall. */
+    private static void attic(Grid grid, Massing massing) {
+        if (massing.flat()) {
+            return;
+        }
+        int y = massing.top() + 2;
+        for (int x : new int[] {(massing.width() - 1) / 2, massing.width() / 2}) {
+            if (massing.roofY(x) - massing.top() < 4) {
+                continue;
+            }
+            grid.set(x, y, massing.boxNorth(), Role.WINDOW, Facing.NORTH);
+            grid.set(x, y, massing.boxSouth(), Role.WINDOW, Facing.SOUTH);
+        }
+    }
+
+    /**
+     * Shutters folded back beside each window of level {@code y} in the long walls, under the eaves:
+     * the gable ends keep their windows bare, the porch and the verge are dressing enough there.
+     */
+    private static void shutters(Grid grid, int y) {
+        var found = new ArrayList<int[]>();
+        {
+            for (int z = 0; z < grid.depth(); z++) {
+                for (int x = 0; x < grid.width(); x++) {
+                    if (grid.role(x, y, z) == Role.WINDOW) {
+                        found.add(new int[] {x, y, z});
+                    }
+                }
+            }
+        }
+        for (var window : found) {
+            var out = grid.facing(window[0], window[1], window[2]);
+            if (out.dx() == 0) {
+                continue;
+            }
+            for (var aside : new Facing[] {out.rotated(1), out.rotated(3)}) {
+                int x = window[0] + out.dx() + aside.dx();
+                int z = window[2] + out.dz() + aside.dz();
+                var beside = grid.role(window[0] + aside.dx(), window[1], window[2] + aside.dz());
+                boolean plain = beside == Role.WALL || beside == Role.POST || beside == Role.GABLE;
+                if (plain && grid.holds(x, window[1], z) && grid.role(x, window[1], z) == Role.CLEAR) {
+                    grid.set(x, window[1], z, Role.SHUTTER, out);
+                }
+            }
+        }
+    }
+
+    /** A ledge round the walls at the upper floor's level, in the air the overhang keeps. */
+    private static void ledge(Grid grid, Massing massing) {
+        int y = massing.deck();
+        for (int z = 0; z < massing.depth(); z++) {
+            for (int x = 0; x < massing.width(); x++) {
+                boolean ring = !massing.inBox(x, z) && x >= massing.boxWest() - 1 && x <= massing.boxEast() + 1
+                        && z >= massing.boxNorth() - 1 && z <= massing.boxSouth() + 1;
+                boolean byChimney = false;
+                for (var side : Facing.values()) {
+                    int nx = x + side.dx();
+                    int nz = z + side.dz();
+                    byChimney |= grid.holds(nx, y, nz) && grid.role(nx, y, nz) == Role.CHIMNEY;
+                }
+                if (ring && !byChimney && grid.role(x, y, z) == Role.CLEAR) {
+                    grid.set(x, y, z, Role.LEDGE);
+                }
+            }
+        }
     }
 
     /**
@@ -641,7 +806,7 @@ public final class HouseGenerator implements StructureGenerator {
     private static void bushes(Grid grid, Massing massing, Cell door, SimRandom random) {
         for (int z = 0; z < massing.depth(); z++) {
             for (int x = 0; x < massing.width(); x++) {
-                if (massing.inBox(x, z)) {
+                if (massing.inBox(x, z) || massing.inPorch(x, z)) {
                     continue;
                 }
                 var cell = new Cell(x, z);

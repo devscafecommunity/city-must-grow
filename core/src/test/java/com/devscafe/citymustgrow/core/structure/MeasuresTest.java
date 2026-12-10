@@ -23,8 +23,8 @@ class MeasuresTest {
         assertThat(measures.get(Measures.WINDOW_SHARE)).isCloseTo((double) windows / (windows + walls), within(1e-9));
         assertThat(measures.get(Measures.BEDS)).isEqualTo(1);
         assertThat(measures.get(Measures.LIGHTS)).isEqualTo(plan.anchors(Anchor.Kind.LIGHT).size());
-        // The room is the box less its walls (eaves, where there are any, are not floor).
-        assertThat(measures.get(Measures.FLOOR)).isBetween(35.0, 63.0);
+        // The room is the box less its walls (eaves, and a porch where there is one, are not floor).
+        assertThat(measures.get(Measures.FLOOR)).isBetween(30.0, 63.0);
         assertThat(measures.get(Measures.FLOOR_PER_BED)).isEqualTo(measures.get(Measures.FLOOR));
         assertThat(measures.get(Measures.BLOCKS_PER_BED)).isEqualTo(measures.get(Measures.BLOCKS));
         assertThat(measures.get(Measures.ROOF_SHARE)).isBetween(0.1, 0.5);
