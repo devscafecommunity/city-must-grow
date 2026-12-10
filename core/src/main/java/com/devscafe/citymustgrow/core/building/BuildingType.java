@@ -39,17 +39,34 @@ public record BuildingType(ResourceId id, Map<Landscape, List<ResourceId>> byLan
                            int level, Optional<ResourceId> upgradesTo, Optional<Generated> generated) {
 
     /**
-     * What a building asks of the structure generator: which generator, how many floors and beds,
-     * and the smallest and the largest side it may have (walls and eaves included).
+     * What a building asks of the structure generator: which generator, how many floors and beds
+     * (for a seat, a church or a tower the floors are its grade), and the widths and depths it may
+     * have (walls and eaves included). A long building (a storehouse) asks for a depth other than
+     * its width.
      */
-    public record Generated(String type, int floors, int beds, int minSize, int maxSize) {
+    public record Generated(String type, int floors, int beds, int minWidth, int maxWidth, int minDepth, int maxDepth) {
 
         public Generated {
             Objects.requireNonNull(type, "type");
-            if (floors < 1 || beds < 0 || minSize < 1 || maxSize < minSize) {
+            if (floors < 1 || beds < 0 || minWidth < 1 || maxWidth < minWidth || minDepth < 1 || maxDepth < minDepth) {
                 throw new IllegalArgumentException("not a generated building: " + floors + " floors, " + beds + " beds, "
-                        + minSize + ".." + maxSize + " a side");
+                        + minWidth + ".." + maxWidth + " wide, " + minDepth + ".." + maxDepth + " deep");
             }
+        }
+
+        /** A building whose width and depth may be anything from {@code minSize} to {@code maxSize}. */
+        public Generated(String type, int floors, int beds, int minSize, int maxSize) {
+            this(type, floors, beds, minSize, maxSize, minSize, maxSize);
+        }
+
+        /** Its shortest side at the smallest. */
+        public int minSize() {
+            return Math.min(minWidth, minDepth);
+        }
+
+        /** Its longest side at the largest. */
+        public int maxSize() {
+            return Math.max(maxWidth, maxDepth);
         }
     }
 

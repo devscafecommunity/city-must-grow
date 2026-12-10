@@ -166,7 +166,41 @@ public final class ContentCodecs {
     }, placement -> placement.name().toLowerCase(Locale.ROOT));
 
 
-    private record GeneratedFields(String type, int floors, int beds, int minSize, int maxSize) {
+    /**
+     * A generated building's fields as written: {@code min_size}/{@code max_size} hold for both
+     * sides, {@code min_width}/{@code max_width}/{@code min_depth}/{@code max_depth} for one side and
+     * win over them; every side must end up with both bounds.
+     */
+    private record GeneratedFields(String type, int floors, int beds, Optional<Integer> minSize, Optional<Integer> maxSize,
+                                   Optional<Integer> minWidth, Optional<Integer> maxWidth, Optional<Integer> minDepth,
+                                   Optional<Integer> maxDepth) {
+
+        DataResult<BuildingType.Generated> generated() {
+            var widths = side("width", minWidth.or(() -> minSize), maxWidth.or(() -> maxSize));
+            var depths = side("depth", minDepth.or(() -> minSize), maxDepth.or(() -> maxSize));
+            return widths.apply2((wide, deep) -> new BuildingType.Generated(type, floors, beds, wide[0], wide[1], deep[0],
+                    deep[1]), depths);
+        }
+
+        private static DataResult<int[]> side(String name, Optional<Integer> min, Optional<Integer> max) {
+            if (min.isEmpty() || max.isEmpty()) {
+                return DataResult.error(() -> "no " + (min.isEmpty() ? "min" : "max") + "_" + name + " (nor "
+                        + (min.isEmpty() ? "min" : "max") + "_size)");
+            }
+            return max.get() < min.get()
+                    ? DataResult.error(() -> "the largest " + name + " " + max.get() + " is below the smallest " + min.get())
+                    : DataResult.success(new int[] {min.get(), max.get()});
+        }
+
+        static GeneratedFields of(BuildingType.Generated asked) {
+            boolean square = asked.minWidth() == asked.minDepth() && asked.maxWidth() == asked.maxDepth();
+            return square
+                    ? new GeneratedFields(asked.type(), asked.floors(), asked.beds(), Optional.of(asked.minWidth()),
+                            Optional.of(asked.maxWidth()), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty())
+                    : new GeneratedFields(asked.type(), asked.floors(), asked.beds(), Optional.empty(), Optional.empty(),
+                            Optional.of(asked.minWidth()), Optional.of(asked.maxWidth()), Optional.of(asked.minDepth()),
+                            Optional.of(asked.maxDepth()));
+        }
     }
 
     private static final Codec<BuildingType.Generated> GENERATED = RecordCodecBuilder.<GeneratedFields>create(
@@ -174,14 +208,13 @@ public final class ContentCodecs {
                     Codec.STRING.fieldOf("type").forGetter(GeneratedFields::type),
                     Codec.intRange(1, 9).optionalFieldOf("floors", 1).forGetter(GeneratedFields::floors),
                     Codec.intRange(0, 99).optionalFieldOf("beds", 0).forGetter(GeneratedFields::beds),
-                    ExtraCodecs.POSITIVE_INT.fieldOf("min_size").forGetter(GeneratedFields::minSize),
-                    ExtraCodecs.POSITIVE_INT.fieldOf("max_size").forGetter(GeneratedFields::maxSize)
-            ).apply(instance, GeneratedFields::new)).comapFlatMap(
-            fields -> fields.maxSize() < fields.minSize()
-                    ? DataResult.error(() -> "max_size " + fields.maxSize() + " is below min_size " + fields.minSize())
-                    : DataResult.success(new BuildingType.Generated(fields.type(), fields.floors(), fields.beds(),
-                            fields.minSize(), fields.maxSize())),
-            asked -> new GeneratedFields(asked.type(), asked.floors(), asked.beds(), asked.minSize(), asked.maxSize()));
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("min_size").forGetter(GeneratedFields::minSize),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_size").forGetter(GeneratedFields::maxSize),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("min_width").forGetter(GeneratedFields::minWidth),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_width").forGetter(GeneratedFields::maxWidth),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("min_depth").forGetter(GeneratedFields::minDepth),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_depth").forGetter(GeneratedFields::maxDepth)
+            ).apply(instance, GeneratedFields::new)).comapFlatMap(GeneratedFields::generated, GeneratedFields::of);
 
     public static final Codec<BuildingSpec> BUILDING = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(LANDSCAPE, VillageCodecs.RESOURCE_ID.listOf())

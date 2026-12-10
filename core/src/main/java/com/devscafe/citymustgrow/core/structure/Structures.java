@@ -34,6 +34,7 @@ public final class Structures {
     private static final int REMEMBERED = 128;
     private static final Remembered<StructureRecipe, Optional<Emission>> EMITTED = new Remembered<>(REMEMBERED);
     private static final Remembered<Brief, Optional<StructureRecipe>> DESIGNED = new Remembered<>(REMEMBERED);
+    private static final Remembered<StructureRecipe, List<Anchor>> ANCHORED = new Remembered<>(REMEMBERED);
     private static final AtomicLong GENERATED = new AtomicLong();
 
     private Structures() {
@@ -61,6 +62,15 @@ public final class Structures {
         return EMITTED.get(recipe, asked -> generate(asked) instanceof Outcome.Built built
                 ? Palettes.find(asked.palette()).map(palette -> Emission.of(built.plan(), palette))
                 : Optional.empty());
+    }
+
+    /**
+     * The places a recipe's structure marks (its door, its beds, its stores, its lookout), in the
+     * cells of its blueprint; none if the recipe gives no structure. Remembered like the blueprints:
+     * the game asks for them every time it looks for the village's chest or its posts.
+     */
+    public static List<Anchor> anchors(StructureRecipe recipe) {
+        return ANCHORED.get(recipe, asked -> generate(asked) instanceof Outcome.Built built ? built.plan().anchors() : List.of());
     }
 
     /** The blueprint a generated id stands for; empty for any other id. */

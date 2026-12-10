@@ -5,11 +5,20 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.building.ChestHome;
+import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
+import com.devscafe.citymustgrow.common.building.WorksSavedData;
 import com.devscafe.citymustgrow.common.building.VillageSquare;
 import com.devscafe.citymustgrow.common.info.VillageInfo;
 import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.app.GeneratedPlaces;
+import com.devscafe.citymustgrow.core.building.Orientation;
+import com.devscafe.citymustgrow.core.building.Placement;
+import com.devscafe.citymustgrow.core.structure.Anchor;
+import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -19,6 +28,7 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -26,6 +36,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LecternBlock;
 
@@ -106,6 +117,86 @@ final class LecternGameTests {
         helper.assertTrue(again.isEmpty(), "a chest at home does not move again");
         helper.assertTrue(followed.isEmpty(), "the hall does not take the chest from the storehouse");
         helper.succeed();
+    }
+
+    /**
+     * A storehouse the generator drew is stacked with goods to its walls, so it has no free corner:
+     * the chest takes the place of one of its barrels, the one nearest its door with no lantern on
+     * it, found from the plan (docs/decisions/integracao-dos-geradores.md, step 1). Where its only
+     * barrel carries a lantern, the chest stands on the floor by the door, never on the hay.
+     */
+    static void theVillageChestTakesABarrelInAGeneratedStorehouse(GameTestHelper helper) {
+        ground(helper);
+        var level = helper.getLevel();
+        // Seed 7 keeps barrels along a wall; seed 5 only the one under its lantern.
+        var barrelled = storehouseWithChest(helper, "Celeiro Teste", 7L, new BlockPos(1, 0, 8), new BlockPos(18, 1, 2));
+        var lanterned = storehouseWithChest(helper, "Palheiro Teste", 5L, new BlockPos(12, 0, 8), new BlockPos(20, 1, 2));
+
+        var moved = ChestHome.settle(level, barrelled.village());
+        var again = ChestHome.settle(level, barrelled.village());
+        var fallback = ChestHome.settle(level, lanterned.village());
+        var now = barrelled.chest();
+        var floored = lanterned.chest();
+
+        villages(helper).remove(barrelled.village().id());
+        villages(helper).remove(lanterned.village().id());
+        helper.assertTrue(barrelled.barrels().size() > 1, "the plan marks the storehouse's barrels: " + barrelled.barrels());
+        helper.assertTrue(moved.isPresent() && moved.get().equals(now), "the chest should move, got " + moved);
+        helper.assertTrue(barrelled.barrels().contains(now),
+                "into one of the barrels' places, not " + now + " (barrels " + barrelled.barrels() + ")");
+        helper.assertTrue(level.getBlockState(now).is(VillageChestBlocks.block()), "the chest stands there");
+        helper.assertTrue(!level.getBlockState(now.above()).is(Blocks.LANTERN), "with no lantern on it");
+        helper.assertTrue(level.getBlockState(barrelled.from()).isAir(), "the old chest is gone");
+        helper.assertTrue(again.isEmpty(), "a chest at home does not move again");
+        helper.assertTrue(fallback.isPresent() && fallback.get().equals(floored), "the other chest moves too, got " + fallback);
+        helper.assertTrue(floored.getY() == lanterned.door().getY(),
+                "on the floor its door opens on, at " + floored + ", door at " + lanterned.door());
+        helper.assertTrue(!level.getBlockState(floored.below()).is(Blocks.HAY_BLOCK), "not on the hay: " + floored);
+        helper.succeed();
+    }
+
+    private record Stocked(Village village, BlockPos from, List<BlockPos> barrels, BlockPos door) {
+
+        BlockPos chest() {
+            var at = village.storehouse().orElseThrow().chest();
+            return new BlockPos(at.x(), at.y(), at.z());
+        }
+    }
+
+    /** A village with its chest at {@code chest} and a generated storehouse of 9 by 13 at {@code corner}, finished. */
+    private static Stocked storehouseWithChest(GameTestHelper helper, String name, long seed, BlockPos corner, BlockPos chest) {
+        var level = helper.getLevel();
+        var village = found(helper, name);
+        helper.setBlock(chest, VillageChestBlocks.block());
+        village.establishStorehouse(SettlementScanner.position(helper.absolutePos(chest)));
+        var recipe = new StructureRecipe(StorehouseGenerator.TYPE, StorehouseGenerator.VERSION, 9, 13, 1, 0,
+                Palettes.DEFAULT, seed);
+        var loaded = new TemplateBlueprints(level.getServer()).find(recipe.id()).orElseThrow(() -> helper.assertionException(
+                net.minecraft.network.chat.Component.literal("no " + recipe.id())));
+        var blueprint = loaded.blueprint();
+        var at = helper.absolutePos(corner);
+        var storehouse = new Lot(Storage.STOREHOUSE, new Position(at.getX(), at.getY(), at.getZ()),
+                blueprint.width(), blueprint.depth());
+        // Raised at once, as the builder leaves it, and remembered as the village's work.
+        for (var placement : blueprint.placements()) {
+            var cell = Orientation.place(storehouse, blueprint, 0, placement);
+            var pos = new BlockPos(cell.x(), cell.y(), cell.z());
+            if (placement.kind() == Placement.Kind.AIR) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            } else if (placement.kind().builds()) {
+                level.setBlock(pos, loaded.palette().get(placement.state()), Block.UPDATE_CLIENTS);
+            }
+        }
+        village.plan().add(storehouse);
+        level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE).finished(village.id(), storehouse, recipe.id(), 0);
+        var places = GeneratedPlaces.of(storehouse, recipe.id(), 0);
+        var barrels = places.stream().filter(place -> place.kind() == Anchor.Kind.STORAGE)
+                .map(place -> new BlockPos(place.at().x(), place.at().y(), place.at().z()))
+                .toList();
+        var door = places.stream().filter(place -> place.kind() == Anchor.Kind.ENTRANCE)
+                .map(place -> new BlockPos(place.at().x(), place.at().y(), place.at().z()))
+                .findFirst().orElseThrow();
+        return new Stocked(village, helper.absolutePos(chest), barrels, door);
     }
 
     static void usingAnEmptyLecternOpensTheVillageBook(GameTestHelper helper) {

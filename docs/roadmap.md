@@ -177,6 +177,12 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       vilas aliadas (afinidade ≥ 3) conta no mercado (boa fama e fama de ladrão viajam entre amigos)
 
 ## Fase 6 — Gerador procedural de estruturas
+> **Ferramentas de desenvolvimento**: o editor de mundo ganha import/export de construções em
+> Sponge Schematic v3 (`.schem`, compatível com WorldEdit/FAWE), e um repositório irmão
+> (`minetest/`) dá uma ferramenta leve, sem motor de jogo nenhum, para pré-visualizar essas
+> construções (vista isométrica texturada) via MCP. Não é uma fase (não é jogável sozinha); ver
+> [`docs/decisions/building-schema-and-preview-tool.md`](decisions/building-schema-and-preview-tool.md).
+
 Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md)
 para o pipeline completo, o modelo de dados e as decisões já fechadas. A Fase 2 (templates NBT)
 não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador próprio testado.
@@ -204,7 +210,9 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
       alta na empena; paredes de 4 sob telhados largos (11+) e alpendres; empena de tábua sobre
       paredes de tijolo
 - [ ] Luz por cobertura (propagação + fontes gananciosas até ao limiar); beiral nas casas de
-      menos de 7 (pede telhado além do lote); a casa do deserto continua uma caixa (parapeito, toldo)
+      menos de 7 (pede telhado além do lote); a casa do deserto continua uma caixa (parapeito, toldo);
+      critério mínimo de interesse visual em
+      [`docs/decisions/procedural-structure-generator-visual-quality.md`](decisions/procedural-structure-generator-visual-quality.md)
 - [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo
 - [ ] Variantes de telhado (quatro águas) e andares com balanço; pontuação de K
       candidatas (encaixe, custo, estética, diversidade, função) + refinamento local

@@ -116,8 +116,12 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   `upgrades_to` para o próprio edifício ou para um que não existe é ignorado, com aviso.
 - `generated` (opcional): o edifício é **desenhado pelo gerador de estruturas** para cada vila, e
   os `templates` passam a ser só o recurso para quando o gerador não dá nada. `type` é o gerador
-  (hoje só `house`), `floors` (1 ou 2, defeito 1) e `beds` (1 a 6) o que a casa tem, `min_size` e
-  `max_size` o lado mais pequeno e o maior, com paredes e beirais (5 a 15 nas casas). A vila tira
+  (`house`, `watchtower`, `storehouse`, `hall`, `church`, `garrison`), `floors` (defeito 1) e
+  `beds` (defeito 0) o que o edifício tem; no salão, na igreja e na torre os andares são o grau.
+  `min_size` e `max_size` são o lado mais pequeno e o maior, com paredes e beirais (5 a 15 nas
+  casas); um edifício comprido pede a largura e o fundo à parte, com `min_width`/`max_width` e
+  `min_depth`/`max_depth`, que valem mais do que `min_size`/`max_size` (o armazém: 9 a 11 de
+  largura, 11 a 13 de fundo). A vila tira
   o tamanho, a porta e o interior de uma semente só dela, por isso duas vilas da mesma paisagem
   não ficam iguais; se o tamanho tirado não couber no terreno, tenta o mais pequeno. A paleta vem
   da paisagem (carvalho, abeto na taiga e na neve, acácia na savana, arenito com telhado plano no

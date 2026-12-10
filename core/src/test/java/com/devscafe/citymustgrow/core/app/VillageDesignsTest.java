@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.building.Look;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Outcome;
+import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
 import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Landscape;
@@ -178,5 +179,24 @@ class VillageDesignsTest {
         assertThat(again).isEqualTo(designs);
         assertThat(elsewhere.getFirst().seed()).isNotEqualTo(designs.getFirst().seed());
         assertThat(Optional.of(designs.getFirst().palette())).contains("oak_stone");
+    }
+
+    @Test
+    void a_long_building_is_drawn_within_the_width_and_the_depth_it_asks_for() {
+        var storehouse = new BuildingType(ResourceId.parse("citymustgrow:storehouse"), Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(StorehouseGenerator.TYPE, 1, 0, 9, 11, 11, 13));
+
+        for (long id = 1; id <= 12; id++) {
+            for (var landscape : List.of(Landscape.PLAINS, Landscape.DESERT, Landscape.TAIGA)) {
+                var village = village(id, landscape, VillageLevel.VILLAGE);
+                var drawn = recipe(VillageDesigns.fresh(village, storehouse).orElseThrow());
+                var small = VillageDesigns.smallest(village, storehouse).map(VillageDesignsTest::recipe);
+
+                assertThat(drawn.type()).isEqualTo(StorehouseGenerator.TYPE);
+                assertThat(drawn.width()).as(drawn.id().toString()).isBetween(9, 11);
+                assertThat(drawn.depth()).as(drawn.id().toString()).isBetween(11, 13);
+                small.ifPresent(smallest -> assertThat(List.of(smallest.width(), smallest.depth())).containsExactly(9, 11));
+            }
+        }
     }
 }

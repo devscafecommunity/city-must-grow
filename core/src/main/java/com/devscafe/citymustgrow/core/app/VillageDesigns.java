@@ -39,7 +39,7 @@ public final class VillageDesigns {
      */
     public static Optional<ResourceId> fresh(Village village, BuildingType type) {
         return type.generated().flatMap(asked -> Structures.design(new Brief(asked.type(), asked.floors(), asked.beds(),
-                asked.minSize(), asked.maxSize(), asked.minSize(), asked.maxSize(), palette(village), Long.MAX_VALUE,
+                asked.minWidth(), asked.maxWidth(), asked.minDepth(), asked.maxDepth(), palette(village), Long.MAX_VALUE,
                 seed(village, village.plan().lots().size()))).map(StructureRecipe::id));
     }
 
@@ -49,7 +49,7 @@ public final class VillageDesigns {
      */
     public static Optional<ResourceId> smallest(Village village, BuildingType type) {
         return type.generated().flatMap(asked -> Structures.design(new Brief(asked.type(), asked.floors(), asked.beds(),
-                asked.minSize(), asked.minSize(), asked.minSize(), asked.minSize(), palette(village), Long.MAX_VALUE,
+                asked.minWidth(), asked.minWidth(), asked.minDepth(), asked.minDepth(), palette(village), Long.MAX_VALUE,
                 seed(village, village.plan().lots().size()))).map(StructureRecipe::id))
                 .filter(small -> !fresh(village, type).equals(Optional.of(small)));
     }
@@ -74,8 +74,8 @@ public final class VillageDesigns {
         int depth = stood.map(StructureRecipe::depth).orElse(old.depth());
         var designs = new ArrayList<ResourceId>();
         for (var more : GROWTH) {
-            int wide = Math.clamp(width + more[0], asked.get().minSize(), asked.get().maxSize());
-            int deep = Math.clamp(depth + more[1], asked.get().minSize(), asked.get().maxSize());
+            int wide = Math.clamp(width + more[0], asked.get().minWidth(), asked.get().maxWidth());
+            int deep = Math.clamp(depth + more[1], asked.get().minDepth(), asked.get().maxDepth());
             var recipe = new StructureRecipe(asked.get().type(), generator.get().version(), wide, deep, asked.get().floors(),
                     asked.get().beds(), palette(village), seed);
             if (!designs.contains(recipe.id()) && Structures.emit(recipe).isPresent()) {
