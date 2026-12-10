@@ -140,10 +140,13 @@ public final class Palettes {
         blocks.put(Role.STEP, vanilla(wood + "_stairs"));
         blocks.put(Role.SHUTTER, vanilla(roofWood(wood) + "_trapdoor"));
         blocks.put(Role.AWNING, blocks.get(Role.ROOF));
+        // The planks of the roof's own wood, where a spire rises steeper than its stairs.
+        blocks.put(Role.SHINGLE, vanilla((tier == Tier.WOOD ? roofWood(wood) : wood) + "_planks"));
         blocks.put(Role.LEDGE, vanilla((tier == Tier.WOOD ? wood : roofWood(wood)) + "_slab"));
         blocks.put(Role.RAIL, vanilla(wood + "_fence"));
         boolean rough = tier == Tier.WOOD;
         blocks.put(Role.MASONRY, vanilla(rough ? "cobblestone" : "stone_bricks"));
+        blocks.put(Role.WEATHERED, vanilla(rough ? "mossy_cobblestone" : "mossy_stone_bricks"));
         blocks.put(Role.DRESSED, vanilla(rough ? "stone_bricks" : "smooth_stone"));
         blocks.put(Role.MASONRY_STAIR, vanilla(rough ? "cobblestone_stairs" : "stone_brick_stairs"));
         blocks.put(Role.CORBEL, vanilla(rough ? "cobblestone_stairs" : "stone_brick_stairs"));
@@ -151,6 +154,7 @@ public final class Palettes {
         blocks.put(Role.PARAPET, vanilla(rough ? "cobblestone_wall" : "stone_brick_wall"));
         blocks.put(Role.STAINED, vanilla(tier == Tier.BRICK ? "yellow_stained_glass_pane" : "white_stained_glass_pane"));
         blocks.put(Role.GATE, vanilla(wood + "_fence_gate"));
+        blocks.put(Role.HATCH, vanilla(wood + "_trapdoor"));
         blocks.put(Role.PAVING, vanilla(switch (tier) {
             case WOOD -> "dirt_path";
             case STONE -> "cobblestone";
@@ -188,9 +192,13 @@ public final class Palettes {
         blocks.put(Role.STEP, vanilla("sandstone_stairs"));
         blocks.put(Role.SHUTTER, vanilla("jungle_trapdoor"));
         blocks.put(Role.AWNING, vanilla("sandstone_stairs"));
+        // The desert builds flat: never asked for, there for a roof that would rise all the same.
+        blocks.put(Role.SHINGLE, vanilla("sandstone"));
         blocks.put(Role.LEDGE, vanilla("smooth_sandstone_slab"));
         blocks.put(Role.RAIL, vanilla("jungle_fence"));
         blocks.put(Role.MASONRY, vanilla(tier == Tier.WOOD ? "sandstone" : "cut_sandstone"));
+        // No moss in the desert: the water wears sandstone smooth.
+        blocks.put(Role.WEATHERED, vanilla("smooth_sandstone"));
         blocks.put(Role.DRESSED, vanilla(tier == Tier.WOOD ? "cut_sandstone" : "chiseled_sandstone"));
         blocks.put(Role.MASONRY_STAIR, vanilla("sandstone_stairs"));
         blocks.put(Role.CORBEL, vanilla("smooth_sandstone_stairs"));
@@ -198,6 +206,7 @@ public final class Palettes {
         blocks.put(Role.PARAPET, vanilla("sandstone_wall"));
         blocks.put(Role.STAINED, vanilla("yellow_stained_glass_pane"));
         blocks.put(Role.GATE, vanilla("jungle_fence_gate"));
+        blocks.put(Role.HATCH, vanilla("jungle_trapdoor"));
         blocks.put(Role.PAVING, vanilla("smooth_sandstone"));
         // Where no grass grows a track is trodden all the same: the path is what a shovel leaves on any soil.
         blocks.put(Role.TRACK, vanilla("dirt_path"));

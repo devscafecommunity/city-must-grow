@@ -70,6 +70,12 @@ public enum Role {
     BELL('Q', Matter.FURNITURE),
     /** The paving of a yard, a road or a bridge's deck, in place of the land's top block. */
     PAVING('n', Matter.SOLID),
+    /** A whole block of the roof's own material, where a roof rises steeper than its steps: a spire's courses. */
+    SHINGLE('R', Matter.SOLID),
+    /** A trapdoor lying shut in a floor over the head of a stair; its facing is the way up the stair. */
+    HATCH('H', Matter.DOOR),
+    /** Stone weathered by the water: mossy at a bridge's waterline, here and there above it. */
+    WEATHERED('x', Matter.SOLID),
     /** Beaten earth: the top of a track or a footpath, the land itself trodden bare, in place of the land's top block. */
     TRACK('e', Matter.SOLID),
     /** A step of the stairs inside; its facing is the way up. */
