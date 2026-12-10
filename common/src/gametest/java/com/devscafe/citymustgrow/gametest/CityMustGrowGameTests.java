@@ -103,6 +103,8 @@ public final class CityMustGrowGameTests {
                     LecternGameTests::aHamletHasALecternAndACartographyTableInItsSquare),
             new Entry("the_village_chest_moves_into_the_first_storehouse",
                     LecternGameTests::theVillageChestMovesIntoTheFirstStorehouse),
+            new Entry("the_village_chest_takes_a_barrel_in_a_generated_storehouse",
+                    LecternGameTests::theVillageChestTakesABarrelInAGeneratedStorehouse),
             new Entry("using_an_empty_lectern_opens_the_village_book",
                     LecternGameTests::usingAnEmptyLecternOpensTheVillageBook),
             new Entry("a_village_lays_its_footpaths_from_its_town_hall_on",

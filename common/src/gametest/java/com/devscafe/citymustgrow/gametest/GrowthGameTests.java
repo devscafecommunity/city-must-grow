@@ -17,7 +17,6 @@ import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.village.Construction;
-import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Palettes;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
 import com.devscafe.citymustgrow.core.structure.Structures;
@@ -337,15 +336,18 @@ final class GrowthGameTests {
             }
             for (var landscape : Landscape.values()) {
                 for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
-                    for (int side : new int[] {asked.get().minSize(), asked.get().maxSize()}) {
+                    // The smallest and the largest it may be, each side within its own bounds (a storehouse is long).
+                    for (var size : new int[][] {{asked.get().minWidth(), asked.get().minDepth()},
+                            {asked.get().maxWidth(), asked.get().maxDepth()}}) {
                         var palette = Palettes.forVillage(landscape, level);
+                        int version = Structures.generator(asked.get().type()).orElseThrow().version();
                         var recipe = java.util.stream.LongStream.range(0, 20)
-                                .mapToObj(seed -> new StructureRecipe(asked.get().type(), HouseGenerator.VERSION, side, side,
+                                .mapToObj(seed -> new StructureRecipe(asked.get().type(), version, size[0], size[1],
                                         asked.get().floors(), asked.get().beds(), palette, seed))
                                 .filter(candidate -> Structures.emit(candidate).isPresent())
                                 .findFirst();
                         if (recipe.isEmpty()) {
-                            problems.add("no generated " + type.id() + " of " + side + " in " + palette);
+                            problems.add("no generated " + type.id() + " of " + size[0] + "x" + size[1] + " in " + palette);
                             continue;
                         }
                         blueprints.find(recipe.get().id()).ifPresentOrElse(loaded -> loaded.blueprint().bill().keySet().stream()

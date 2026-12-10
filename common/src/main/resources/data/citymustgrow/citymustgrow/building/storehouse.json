@@ -1,6 +1,14 @@
 {
   "level": 2,
   "shelter": true,
+  "generated": {
+    "type": "storehouse",
+    "floors": 1,
+    "min_width": 9,
+    "max_width": 11,
+    "min_depth": 11,
+    "max_depth": 13
+  },
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_masons_house_1"

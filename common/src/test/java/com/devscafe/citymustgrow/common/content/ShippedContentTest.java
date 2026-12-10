@@ -27,7 +27,9 @@ import com.devscafe.citymustgrow.core.structure.ChurchGenerator;
 import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.structure.WatchtowerGenerator;
 import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -556,6 +558,44 @@ class ShippedContentTest {
                     // the desert's are all stone, floor and roof too, and cost the most.
                     assertThat(raw).as("price of " + recipe.id())
                             .isBetween(40L, palette.startsWith(Palettes.SANDSTONE) ? 300L : 200L);
+                }
+            }
+        }
+    }
+
+    /**
+     * The watchtower and the storehouse are the generator's too (docs/decisions/integracao-dos-geradores.md,
+     * step 1): every village draws one in its own palette, every block of it is priced, and a stone
+     * tower or a stone hall costs what two to four houses do, not more.
+     */
+    @Test
+    void the_watchtower_and_the_storehouse_are_drawn_by_the_generator_at_a_fair_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var tower = building(content, WATCHTOWER).generated().orElseThrow();
+        var store = building(content, STOREHOUSE).generated().orElseThrow();
+
+        assertThat(tower.type()).isEqualTo(WatchtowerGenerator.TYPE);
+        assertThat(store.type()).isEqualTo(StorehouseGenerator.TYPE);
+        // A storehouse is long: deeper than it is wide.
+        assertThat(store.minDepth()).isGreaterThan(store.minWidth());
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                boolean desert = palette.startsWith(Palettes.SANDSTONE);
+                for (var asked : List.of(tower, store)) {
+                    for (int wide = asked.minWidth(); wide <= asked.maxWidth(); wide++) {
+                        for (int deep = asked.minDepth(); deep <= asked.maxDepth(); deep++) {
+                            var recipe = new StructureRecipe(asked.type(), Structures.generator(asked.type()).orElseThrow().version(),
+                                    wide, deep, asked.floors(), asked.beds(), palette, 37L * wide + deep + level);
+                            var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id()))
+                                    .blueprint().bill();
+                            assertThat(bill.keySet()).as("priced: " + recipe.id())
+                                    .allMatch(content.materials().perItem()::containsKey);
+                            long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                            // The desert builds all of stone, floor and roof too, and costs the most.
+                            assertThat(raw).as("price of " + recipe.id()).isBetween(200L, desert ? 700L : 500L);
+                        }
+                    }
                 }
             }
         }

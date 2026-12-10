@@ -1,6 +1,12 @@
 {
   "level": 3,
   "placement": "edge",
+  "generated": {
+    "type": "watchtower",
+    "floors": 1,
+    "min_size": 7,
+    "max_size": 8
+  },
   "templates": {
     "plains": [
       "minecraft:village/plains/town_centers/plains_fountain_01"

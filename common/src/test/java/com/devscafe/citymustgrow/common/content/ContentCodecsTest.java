@@ -417,6 +417,30 @@ class ContentCodecsTest {
     }
 
     @Test
+    void a_generated_building_may_ask_for_a_depth_other_than_its_width() {
+        var store = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "storehouse", "min_width": 9, "max_width": 13, "min_depth": 13, "max_depth": 17}}
+                """)).getOrThrow();
+        // One side given on its own, the other from the size that holds for both.
+        var deeper = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "storehouse", "min_size": 9, "max_size": 13, "max_depth": 19}}
+                """)).getOrThrow();
+
+        assertThat(store.generated()).contains(
+                new com.devscafe.citymustgrow.core.building.BuildingType.Generated("storehouse", 1, 0, 9, 13, 13, 17));
+        assertThat(deeper.generated()).contains(
+                new com.devscafe.citymustgrow.core.building.BuildingType.Generated("storehouse", 1, 0, 9, 13, 9, 19));
+        // It is written back the way it reads.
+        var written = ContentCodecs.BUILDING.encodeStart(JsonOps.INSTANCE, store).getOrThrow();
+        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, written).getOrThrow().generated()).isEqualTo(store.generated());
+        for (var wrong : java.util.List.of(
+                "{\"generated\": {\"type\": \"storehouse\", \"min_width\": 9, \"max_width\": 13}}",
+                "{\"generated\": {\"type\": \"storehouse\", \"min_size\": 9, \"max_size\": 13, \"min_depth\": 15}}")) {
+            assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json(wrong)).error()).as(wrong).isPresent();
+        }
+    }
+
+    @Test
     void a_building_may_be_improved_into_another_and_only_into_one_that_exists() {
         var house = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:manor\"}")).getOrThrow();
         var manor = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"level\": 3}")).getOrThrow();
