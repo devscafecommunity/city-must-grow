@@ -1,6 +1,5 @@
 package com.devscafe.citymustgrow.common.content;
 
-import com.devscafe.citymustgrow.core.structure.BridgeGenerator;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
@@ -20,6 +19,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.structure.BridgeGenerator;
 import com.devscafe.citymustgrow.core.structure.ChurchGenerator;
 import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
