@@ -93,7 +93,8 @@ class HouseGeneratorTest {
                 var next = grid.role(step.x() + up.dx(), step.y() + 1, step.z() + up.dz());
                 var level = grid.role(step.x() + up.dx(), step.y(), step.z() + up.dz());
                 // The next step is one up, unless this is the last before the ridge or its twin.
-                assertThat(next == Role.ROOF || level == Role.RIDGE || level == Role.ROOF)
+                // (or the chimney stands in its way)
+                assertThat(next == Role.ROOF || next == Role.CHIMNEY || level == Role.RIDGE || level == Role.ROOF)
                         .as("step at " + step + "\n" + grid.render()).isTrue();
             }
         }
@@ -109,9 +110,52 @@ class HouseGeneratorTest {
         assertThat(wide).anyMatch(grid -> !hasEaves(grid));
     }
 
-    /** Eaves are roof with nothing of the house under it down to the land. */
+    /** Eaves are roof with nothing of the house under it down to the land, the wall's foot one step up the slope. */
     private static boolean hasEaves(Grid grid) {
-        return Houses.cells(grid, Role.ROOF).stream().anyMatch(step -> grid.role(step.x(), 0, step.z()) == Role.GROUND);
+        return Houses.cells(grid, Role.ROOF).stream().anyMatch(step -> {
+            var up = grid.facing(step.x(), step.y(), step.z());
+            return grid.role(step.x(), 0, step.z()) == Role.GROUND
+                    && grid.role(step.x() + up.dx(), 0, step.z() + up.dz()) == Role.PLINTH;
+        });
+    }
+
+    /** A verge is roof beyond a gable end: land under it, and land still one step up the slope. */
+    private static boolean hasVerge(Grid grid) {
+        return Houses.cells(grid, Role.ROOF).stream().anyMatch(step -> {
+            var up = grid.facing(step.x(), step.y(), step.z());
+            return grid.role(step.x(), 0, step.z()) == Role.GROUND
+                    && grid.role(step.x() + up.dx(), 0, step.z() + up.dz()) == Role.GROUND
+                    && grid.role(step.x() + up.dx(), step.y() + 1, step.z() + up.dz()) == Role.ROOF;
+        });
+    }
+
+    @Test
+    void only_a_house_long_enough_has_its_roof_out_over_the_gable_ends() {
+        assertThat(LongStream.range(0, 50).mapToObj(seed -> Houses.plan(6, HouseGenerator.VERGE_FROM - 1, seed).grid()))
+                .noneMatch(HouseGeneratorTest::hasVerge);
+        assertThat(LongStream.range(0, 50).mapToObj(seed -> Houses.plan(6, HouseGenerator.VERGE_FROM, seed).grid()))
+                .allMatch(HouseGeneratorTest::hasVerge);
+    }
+
+    @Test
+    void a_house_is_dressed_a_base_under_its_walls_a_plate_over_them_a_chimney_over_the_ridge() {
+        for (long seed = 0; seed < 50; seed++) {
+            var grid = Houses.plan(9, 12, seed).grid();
+            var what = "seed " + seed + "\n" + grid.render();
+            // The base course runs right round at the level of the door's foot, and nowhere else.
+            assertThat(Houses.cells(grid, Role.BASE)).as(what).isNotEmpty().allMatch(cell -> cell.y() == 1);
+            assertThat(Houses.cells(grid, Role.WALL)).as(what).noneMatch(cell -> cell.y() == 1);
+            // One chimney, a single stack from the ground to one over everything else.
+            var stack = Houses.cells(grid, Role.CHIMNEY);
+            assertThat(stack).as(what).hasSize(grid.height() - 1);
+            assertThat(stack.stream().map(cell -> cell.x() + "," + cell.z()).distinct()).as(what).hasSize(1);
+            assertThat(Houses.cells(grid, Role.RIDGE)).as(what).allMatch(cell -> cell.y() < grid.height() - 1);
+            // Bushes stand on land, outside, never in the door's way.
+            var door = Houses.cells(grid, Role.DOOR_LOWER).getFirst();
+            assertThat(Houses.cells(grid, Role.BUSH)).as(what).allMatch(bush -> bush.y() == 1
+                    && grid.role(bush.x(), 0, bush.z()) == Role.GROUND
+                    && Math.abs(bush.x() - door.x()) + Math.abs(bush.z() - door.z()) > 1);
+        }
     }
 
     @Test
@@ -128,12 +172,12 @@ class HouseGeneratorTest {
 
         assertThat(inviable(new StructureRecipe("house", 1, 7, 7, "oak", 1L))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(new StructureRecipe("tower", 2, 7, 7, "oak", 1L))).isEqualTo(Phase.PROGRAM);
-        assertThat(inviable(new StructureRecipe("house", 2, 7, 7, "marble", 1L))).isEqualTo(Phase.PROGRAM);
+        assertThat(inviable(new StructureRecipe("house", 3, 7, 7, "marble", 1L))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(3, 1))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(1, 0))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(1, 7))).isEqualTo(Phase.PROGRAM);
-        assertThat(inviable(new StructureRecipe("house", 2, 4, 7, "oak", 1L))).isEqualTo(Phase.MASSING);
-        assertThat(inviable(new StructureRecipe("house", 2, 7, 16, "oak", 1L))).isEqualTo(Phase.MASSING);
+        assertThat(inviable(new StructureRecipe("house", 3, 4, 7, "oak", 1L))).isEqualTo(Phase.MASSING);
+        assertThat(inviable(new StructureRecipe("house", 3, 7, 16, "oak", 1L))).isEqualTo(Phase.MASSING);
         assertThat(Structures.generate(house)).isInstanceOf(Outcome.Built.class);
         assertThat(Structures.emit(new StructureRecipe("house", 1, 7, 7, "oak", 1L))).isEmpty();
     }
@@ -253,8 +297,8 @@ class HouseGeneratorTest {
                 for (var window : windows) {
                     // A wall under it and over it, and the open air on the side it looks out of.
                     var out = grid.facing(window.x(), window.y(), window.z());
-                    assertThat(grid.role(window.x(), 1, window.z())).as(what).isEqualTo(Role.WALL);
-                    assertThat(grid.role(window.x(), 3, window.z())).as(what).isIn(Role.WALL, Role.GABLE);
+                    assertThat(grid.role(window.x(), 1, window.z())).as(what).isEqualTo(Role.BASE);
+                    assertThat(grid.role(window.x(), 3, window.z())).as(what).isIn(Role.WALL, Role.BEAM, Role.GABLE);
                     assertThat(grid.role(window.x() + out.dx(), 2, window.z() + out.dz()).matter()).as(what)
                             .isEqualTo(Role.Matter.OPEN);
                     assertThat(grid.role(window.x() - out.dx(), 2, window.z() - out.dz())).as(what).isEqualTo(Role.CLEAR);

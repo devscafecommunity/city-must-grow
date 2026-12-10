@@ -192,8 +192,13 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
 - [x] Casa versão 2, a que as vilas constroem (progressão, passo 6): janelas a compasso, 1 a 6
       camas, segundo andar com escada interior, telhado plano no deserto, paletas por paisagem e
       por nível (madeira, pedra, tijolo); a mesma receita crescida numa melhoria
-- [ ] Luz por cobertura (propagação + fontes gananciosas até ao limiar); fachadas com mais do que
-      janelas (alpendre, chaminé)
+- [x] Casa versão 3, com ofício: fiada de base em pedra sob as paredes e frechal do madeiramento
+      sobre elas, telhado de outro material que as paredes (madeira escura sobre tábua, ao mesmo
+      preço), cumeeira em viga, telhado saído sobre as empenas (a partir de 10 de comprido), chaminé
+      numa parede lateral até acima da cumeeira, arbustos ao pé das paredes; afinação
+      `more_than_a_box` (≥ 8 papéis sólidos). Casas da versão 2 já de pé ficam como estão
+- [ ] Luz por cobertura (propagação + fontes gananciosas até ao limiar); alpendre; a casa do
+      deserto continua uma caixa (parapeito, toldo)
 - [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo
 - [ ] Variantes de telhado (quatro águas) e andares com balanço; pontuação de K
       candidatas (encaixe, custo, estética, diversidade, função) + refinamento local

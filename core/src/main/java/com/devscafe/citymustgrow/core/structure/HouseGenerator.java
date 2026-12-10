@@ -10,10 +10,12 @@ import java.util.TreeSet;
 import java.util.function.ToIntFunction;
 
 /**
- * A house: a box of walls on a stone footing with a post at each corner, windows at an even beat
- * along its walls, a gable roof with its ridge along the longer side (and eaves, where the box is
- * wide enough; a flat roof in a palette that builds flat), a door, as many beds as it is asked for
- * and the lights its rooms need. It may have a second floor, reached by a flight of stairs along a
+ * A house: a box of walls on a stone footing with a post at each corner, a base course of stone
+ * under them and a plate of the frame's wood over them, windows at an even beat along its walls, a
+ * gable roof with its ridge along the longer side that overhangs the walls where the box is big
+ * enough (eaves at the sides, a verge at the gable ends; a flat roof in a palette that builds
+ * flat), a chimney in a side wall that stands over the ridge, bushes at the foot of the walls in
+ * the overhang's shelter, a door, as many beds as it is asked for and the lights its rooms need. It may have a second floor, reached by a flight of stairs along a
  * wall; its beds then go upstairs first.
  *
  * <p>Its bottom layer takes the place of the land's top block, as a lot has it: the floor is level
@@ -32,7 +34,7 @@ import java.util.function.ToIntFunction;
 public final class HouseGenerator implements StructureGenerator {
 
     public static final String TYPE = "house";
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     /** Walls included: a room of three by three. */
     public static final int MIN_SIZE = 5;
     public static final int MAX_SIZE = 15;
@@ -52,13 +54,31 @@ public final class HouseGenerator implements StructureGenerator {
     private static final int MAX_LIGHTS = 6;
     /** The level of the windows above a floor. */
     private static final int SILL = 2;
+    /** From this length on the roof overhangs the gable ends by one, as its eaves overhang the sides. */
+    static final int VERGE_FROM = 10;
+    /** One outside cell in this many, along the foot of the walls, grows a bush. */
+    private static final int BUSH_IN = 3;
 
     /**
-     * The box under the roof, the ridge along z: {@code eaves} columns of roof alone on each side,
-     * walls of {@code wall} on the ground and, if there is a second floor, of {@code upper} above it.
-     * A {@code flat} box has no slopes: its roof lies level on its walls.
+     * The box under the roof, the ridge along z: {@code eaves} columns of roof alone on each side
+     * and {@code verge} rows of it beyond each gable end, walls of {@code wall} on the ground and, if
+     * there is a second floor, of {@code upper} above it. A {@code flat} box has no slopes: its roof
+     * lies level on its walls.
      */
-    private record Massing(int width, int depth, int eaves, int wall, int upper, boolean flat) {
+    private record Massing(int width, int depth, int eaves, int verge, int wall, int upper, boolean flat) {
+
+        int boxNorth() {
+            return verge;
+        }
+
+        int boxSouth() {
+            return depth - 1 - verge;
+        }
+
+        /** Whether the walls end in a plate of the frame's wood: not where the top row is the windows'. */
+        boolean plated() {
+            return (storeyed() ? deck() + SILL : SILL) != top();
+        }
 
         int boxWest() {
             return eaves;
@@ -69,15 +89,15 @@ public final class HouseGenerator implements StructureGenerator {
         }
 
         boolean inBox(int x, int z) {
-            return x >= boxWest() && x <= boxEast() && z >= 0 && z < depth;
+            return x >= boxWest() && x <= boxEast() && z >= boxNorth() && z <= boxSouth();
         }
 
         boolean isWall(int x, int z) {
-            return inBox(x, z) && (x == boxWest() || x == boxEast() || z == 0 || z == depth - 1);
+            return inBox(x, z) && (x == boxWest() || x == boxEast() || z == boxNorth() || z == boxSouth());
         }
 
         boolean isCorner(int x, int z) {
-            return (x == boxWest() || x == boxEast()) && (z == 0 || z == depth - 1);
+            return (x == boxWest() || x == boxEast()) && (z == boxNorth() || z == boxSouth());
         }
 
         boolean isRoom(int x, int z) {
@@ -241,7 +261,7 @@ public final class HouseGenerator implements StructureGenerator {
         boolean addBed(SimRandom random) {
             var best = new ArrayList<Bed>();
             int bestScore = Integer.MIN_VALUE;
-            for (int z = 1; z < massing.depth() - 1; z++) {
+            for (int z = massing.boxNorth() + 1; z < massing.boxSouth(); z++) {
                 for (int x = massing.boxWest() + 1; x < massing.boxEast(); x++) {
                     for (var facing : Facing.values()) {
                         var bed = new Bed(new Cell(x, z), facing);
@@ -284,7 +304,7 @@ public final class HouseGenerator implements StructureGenerator {
         boolean addLights() {
             var away = beds.isEmpty() ? from : beds.getFirst().head();
             Cell best = null;
-            for (int z : new int[] {1, massing.depth() - 2}) {
+            for (int z : new int[] {massing.boxNorth() + 1, massing.boxSouth() - 1}) {
                 for (int x : new int[] {massing.boxWest() + 1, massing.boxEast() - 1}) {
                     var corner = new Cell(x, z);
                     if (free(corner) && (best == null || corner.distanceTo(away) > best.distanceTo(away))) {
@@ -313,7 +333,7 @@ public final class HouseGenerator implements StructureGenerator {
         /** The cell of the room, of all of it or only of what is free, for which {@code distance} is greatest. */
         private Cell farthest(ToIntFunction<Cell> distance, boolean freeOnly) {
             Cell best = null;
-            for (int z = 1; z < massing.depth() - 1; z++) {
+            for (int z = massing.boxNorth() + 1; z < massing.boxSouth(); z++) {
                 for (int x = massing.boxWest() + 1; x < massing.boxEast(); x++) {
                     var cell = new Cell(x, z);
                     if ((freeOnly ? free(cell) : !shut.contains(cell))
@@ -370,9 +390,10 @@ public final class HouseGenerator implements StructureGenerator {
         int length = flipped ? recipe.width() : recipe.depth();
         // A flat roof has no eaves; the draw is made all the same, so the walls' height stays the seed's.
         int eaves = span >= EAVES_FROM && mass.nextInt(3) != 0 && !flat ? 1 : 0;
+        int verge = length >= VERGE_FROM && !flat ? 1 : 0;
         int wall = MIN_WALL + mass.nextInt(MAX_WALL - MIN_WALL + 1);
         int upper = recipe.floors() < 2 ? 0 : span >= LOW_UPPER_FROM && !flat ? LOW_UPPER_WALL : UPPER_WALL;
-        var massing = new Massing(span, length, eaves, wall, upper, flat);
+        var massing = new Massing(span, length, eaves, verge, wall, upper, flat);
 
         var facade = Phase.FACADE.random(recipe.seed());
         var front = Facing.values()[facade.nextInt(4)];
@@ -407,7 +428,7 @@ public final class HouseGenerator implements StructureGenerator {
         }
         storeys.stream().skip(1).forEach(Storey::addLights);
 
-        var grid = voxelise(massing, front, door, flight, storeys);
+        var grid = voxelise(massing, front, door, flight, storeys, Phase.TRIM.random(recipe.seed()));
         var anchors = new ArrayList<Anchor>();
         anchors.add(new Anchor(Anchor.Kind.ENTRANCE, door.x(), 1, door.z(), front));
         for (var storey : storeys) {
@@ -431,8 +452,8 @@ public final class HouseGenerator implements StructureGenerator {
     /** The door's place in the front wall: in its middle, or one aside where the wall is long enough. */
     private static Cell door(Massing massing, Facing front, SimRandom random) {
         boolean gableEnd = front == Facing.NORTH || front == Facing.SOUTH;
-        int first = gableEnd ? massing.boxWest() + 1 : 1;
-        int cells = gableEnd ? massing.boxEast() - massing.boxWest() - 1 : massing.depth() - 2;
+        int first = gableEnd ? massing.boxWest() + 1 : massing.boxNorth() + 1;
+        int cells = gableEnd ? massing.boxEast() - massing.boxWest() - 1 : massing.boxSouth() - massing.boxNorth() - 1;
         var choices = new TreeSet<Integer>(List.of((cells - 1) / 2, cells / 2));
         if (cells >= 5) {
             choices.add((cells - 1) / 2 - 1);
@@ -440,8 +461,8 @@ public final class HouseGenerator implements StructureGenerator {
         }
         int along = first + List.copyOf(choices).get(random.nextInt(choices.size()));
         return switch (front) {
-            case NORTH -> new Cell(along, 0);
-            case SOUTH -> new Cell(along, massing.depth() - 1);
+            case NORTH -> new Cell(along, massing.boxNorth());
+            case SOUTH -> new Cell(along, massing.boxSouth());
             case WEST -> new Cell(massing.boxWest(), along);
             case EAST -> new Cell(massing.boxEast(), along);
         };
@@ -456,9 +477,10 @@ public final class HouseGenerator implements StructureGenerator {
         var fitting = new ArrayList<Flight>();
         for (var up : Facing.values()) {
             boolean alongZ = up.dx() == 0;
-            int[] lines = alongZ ? new int[] {massing.boxWest() + 1, massing.boxEast() - 1} : new int[] {1, massing.depth() - 2};
-            int first = alongZ ? 1 : massing.boxWest() + 1;
-            int last = alongZ ? massing.depth() - 2 : massing.boxEast() - 1;
+            int[] lines = alongZ ? new int[] {massing.boxWest() + 1, massing.boxEast() - 1}
+                    : new int[] {massing.boxNorth() + 1, massing.boxSouth() - 1};
+            int first = alongZ ? massing.boxNorth() + 1 : massing.boxWest() + 1;
+            int last = alongZ ? massing.boxSouth() - 1 : massing.boxEast() - 1;
             for (int line : lines) {
                 for (int start = first; start <= last; start++) {
                     var approach = alongZ ? new Cell(line, start) : new Cell(start, line);
@@ -497,8 +519,11 @@ public final class HouseGenerator implements StructureGenerator {
         return new Storey(massing, massing.deck() + 1, top, well, landing);
     }
 
-    private static Grid voxelise(Massing massing, Facing front, Cell door, Optional<Flight> flight, List<Storey> storeys) {
-        var grid = new Grid(massing.width(), massing.height(), massing.depth());
+    private static Grid voxelise(Massing massing, Facing front, Cell door, Optional<Flight> flight, List<Storey> storeys,
+                                 SimRandom trim) {
+        var chimney = chimney(massing, door, trim);
+        // The chimney stands one over the ridge.
+        var grid = new Grid(massing.width(), massing.height() + (chimney.isPresent() ? 1 : 0), massing.depth());
         for (int z = 0; z < massing.depth(); z++) {
             for (int x = 0; x < massing.width(); x++) {
                 int roof = massing.roofY(x);
@@ -509,7 +534,11 @@ public final class HouseGenerator implements StructureGenerator {
                 for (int y = 1; y < roof; y++) {
                     Role role;
                     if (wall && y <= massing.top()) {
-                        role = massing.isCorner(x, z) ? Role.POST : deck && y == massing.deck() ? Role.BEAM : Role.WALL;
+                        role = massing.isCorner(x, z) ? Role.POST
+                                : deck && y == massing.deck() ? Role.BEAM
+                                : y == 1 ? Role.BASE
+                                : y == massing.top() && massing.plated() ? Role.BEAM
+                                : Role.WALL;
                     } else if (wall) {
                         // Above the walls only the ends of the ridge are shut, up to the roof.
                         role = Role.GABLE;
@@ -529,6 +558,12 @@ public final class HouseGenerator implements StructureGenerator {
         if (massing.storeyed()) {
             windows(grid, massing, massing.deck() + SILL);
         }
+        chimney.ifPresent(stack -> {
+            for (int y = 1; y < grid.height(); y++) {
+                grid.set(stack.x(), y, stack.z(), Role.CHIMNEY);
+            }
+        });
+        bushes(grid, massing, door, trim);
         flight.ifPresent(found -> {
             for (int step = 0; step < found.steps().size(); step++) {
                 var cell = found.steps().get(step);
@@ -565,15 +600,60 @@ public final class HouseGenerator implements StructureGenerator {
         int across = massing.boxEast() - massing.boxWest() - 1;
         for (int cell = 1; cell <= across; cell++) {
             if (onTheBeat(cell, across)) {
-                grid.set(massing.boxWest() + cell, y, 0, Role.WINDOW, Facing.NORTH);
-                grid.set(massing.boxWest() + cell, y, massing.depth() - 1, Role.WINDOW, Facing.SOUTH);
+                grid.set(massing.boxWest() + cell, y, massing.boxNorth(), Role.WINDOW, Facing.NORTH);
+                grid.set(massing.boxWest() + cell, y, massing.boxSouth(), Role.WINDOW, Facing.SOUTH);
             }
         }
-        int along = massing.depth() - 2;
+        int along = massing.boxSouth() - massing.boxNorth() - 1;
         for (int cell = 1; cell <= along; cell++) {
             if (onTheBeat(cell, along)) {
-                grid.set(massing.boxWest(), y, cell, Role.WINDOW, Facing.WEST);
-                grid.set(massing.boxEast(), y, cell, Role.WINDOW, Facing.EAST);
+                grid.set(massing.boxWest(), y, massing.boxNorth() + cell, Role.WINDOW, Facing.WEST);
+                grid.set(massing.boxEast(), y, massing.boxNorth() + cell, Role.WINDOW, Facing.EAST);
+            }
+        }
+    }
+
+    /**
+     * Where the chimney stands: in one of the side walls (never the one with the door), between
+     * two windows, away from the corners where the wall is long enough. None under a flat roof.
+     */
+    private static Optional<Cell> chimney(Massing massing, Cell door, SimRandom random) {
+        if (massing.flat()) {
+            return Optional.empty();
+        }
+        int along = massing.boxSouth() - massing.boxNorth() - 1;
+        var places = new ArrayList<Cell>();
+        for (int x : new int[] {massing.boxWest(), massing.boxEast()}) {
+            for (int cell = 1; cell <= along && door.x() != x; cell++) {
+                boolean byCorner = Math.min(cell, along + 1 - cell) == 1;
+                if (!onTheBeat(cell, along) && (!byCorner || along < 5)) {
+                    places.add(new Cell(x, massing.boxNorth() + cell));
+                }
+            }
+        }
+        return places.isEmpty() ? Optional.empty() : Optional.of(places.get(random.nextInt(places.size())));
+    }
+
+    /**
+     * Bushes at the foot of the walls, where the roof's overhang leaves land beside them: one cell
+     * in {@link #BUSH_IN}, never by a corner post (the way round the house stays open) nor by the door.
+     */
+    private static void bushes(Grid grid, Massing massing, Cell door, SimRandom random) {
+        for (int z = 0; z < massing.depth(); z++) {
+            for (int x = 0; x < massing.width(); x++) {
+                if (massing.inBox(x, z)) {
+                    continue;
+                }
+                var cell = new Cell(x, z);
+                boolean byWall = false;
+                for (var side : Facing.values()) {
+                    var next = cell.towards(side);
+                    byWall |= massing.isWall(next.x(), next.z()) && !massing.isCorner(next.x(), next.z());
+                }
+                boolean byDoor = Math.abs(x - door.x()) <= 1 && Math.abs(z - door.z()) <= 1;
+                if (byWall && !byDoor && random.nextInt(BUSH_IN) == 0) {
+                    grid.set(x, 1, z, Role.BUSH);
+                }
             }
         }
     }

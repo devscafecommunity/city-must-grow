@@ -102,6 +102,14 @@ public final class Palettes {
         return best;
     }
 
+    /** The wood a house of planks is roofed in: dark where its walls are light, and the other dark one where they are dark. */
+    static String roofWood(String wood) {
+        return switch (wood) {
+            case "spruce", "acacia", "mangrove", "cherry" -> "dark_oak";
+            default -> "spruce";
+        };
+    }
+
     private static Palette wood(String key, String wood, Tier tier) {
         var blocks = new EnumMap<Role, ResourceId>(Role.class);
         var planks = vanilla(wood + "_planks");
@@ -115,12 +123,19 @@ public final class Palettes {
         blocks.put(Role.PLINTH, tier == Tier.BRICK ? vanilla("stone_bricks") : vanilla("cobblestone"));
         blocks.put(Role.FLOOR, planks);
         blocks.put(Role.WALL, walls);
+        // The foot of the walls is never what the walls are: a course of stone under wood, of dressed stone under stone.
+        blocks.put(Role.BASE, tier == Tier.WOOD ? vanilla("cobblestone") : vanilla("stone_bricks"));
         blocks.put(Role.POST, frame);
         blocks.put(Role.BEAM, frame);
         // A stone house keeps its gable in wood, as the plains build; a brick one is brick to the ridge.
         blocks.put(Role.GABLE, tier == Tier.BRICK ? walls : planks);
-        blocks.put(Role.ROOF, vanilla(wood + "_stairs"));
-        blocks.put(Role.RIDGE, planks);
+        // Nor is the roof what the walls are: over a house of planks it is of another, darker wood (which costs
+        // a hamlet no more than its own); over stone and brick, the landscape's wood sets it off already.
+        blocks.put(Role.ROOF, vanilla((tier == Tier.WOOD ? roofWood(wood) : wood) + "_stairs"));
+        // The ridge is a beam of the frame, laid along the top of the slopes.
+        blocks.put(Role.RIDGE, frame);
+        blocks.put(Role.CHIMNEY, tier == Tier.BRICK ? vanilla("bricks") : vanilla("stone_bricks"));
+        blocks.put(Role.BUSH, vanilla(wood + "_leaves"));
         blocks.put(Role.STEP, vanilla(wood + "_stairs"));
         blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
         blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
@@ -138,6 +153,10 @@ public final class Palettes {
         blocks.put(Role.PLINTH, vanilla("sandstone"));
         blocks.put(Role.FLOOR, vanilla("smooth_sandstone"));
         blocks.put(Role.WALL, walls);
+        blocks.put(Role.BASE, vanilla("cut_sandstone"));
+        // A flat roof has neither a chimney through it nor an overhang to shelter a bush: these are never asked for.
+        blocks.put(Role.CHIMNEY, vanilla("sandstone"));
+        blocks.put(Role.BUSH, vanilla("dead_bush"));
         blocks.put(Role.POST, vanilla("cut_sandstone"));
         blocks.put(Role.BEAM, tier == Tier.BRICK ? vanilla("orange_terracotta") : vanilla("cut_sandstone"));
         blocks.put(Role.GABLE, walls);

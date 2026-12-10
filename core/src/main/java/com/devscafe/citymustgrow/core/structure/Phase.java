@@ -21,7 +21,9 @@ public enum Phase {
     /** The checks on the cells. */
     VOXEL(0x564F5845L),
     /** What it costs. */
-    BUDGET(0x42554447L);
+    BUDGET(0x42554447L),
+    /** What dresses the house once its shape is settled: the chimney, the bushes at its foot. */
+    TRIM(0x5452494DL);
 
     private final long salt;
 

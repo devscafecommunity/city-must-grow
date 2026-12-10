@@ -15,7 +15,8 @@ class MeasuresTest {
         var measures = Measures.of(plan);
 
         int windows = Houses.cells(grid, Role.WINDOW).size();
-        int walls = Houses.cells(grid, Role.WALL).size();
+        int walls = Houses.cells(grid, Role.WALL).size() + Houses.cells(grid, Role.BASE).size()
+                + Houses.cells(grid, Role.BEAM).size();
         assertThat(measures.get(Measures.FOOTPRINT)).isEqualTo(99);
         assertThat(measures.get(Measures.HEIGHT)).isEqualTo(grid.height());
         assertThat(measures.get(Measures.WINDOWS)).isEqualTo(windows);

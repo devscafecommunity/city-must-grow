@@ -26,6 +26,12 @@ public enum Role {
     WINDOW('#', Matter.SOLID),
     /** The band of a wall at the level of an upper floor. */
     BEAM('-', Matter.SOLID),
+    /** The first course of a wall, in stone: it keeps the wall's wood off the wet ground. */
+    BASE('S', Matter.SOLID),
+    /** The stack of a hearth, in a side wall and up through the roof to stand over the ridge. */
+    CHIMNEY('C', Matter.SOLID),
+    /** A bush against the foot of a wall, in the shelter of the roof's overhang. */
+    BUSH('&', Matter.SOLID),
     /** A step of the stairs inside; its facing is the way up. */
     STEP('/', Matter.SOLID),
     /** The door's halves; their facing is the way in. */
