@@ -617,8 +617,8 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 ### Estradas
 - [ ] **R5.6 (P2)** Rede em árvore (MST) com reaproveitamento de troços existentes, em vez de malha completa.
 - [ ] **R5.7 (P1)** Estradas respeitam terreno de jogadores e claims (evento) e estruturas. Reparação de danos e pausa durante raids.
-- [ ] **R5.8 (P2)** Lanternas ou postes espaçados e placas de cruzamento (nome e distância). Pode usar blocos próprios com aspeto vanilla (poste de luz) além dos sinais vanilla.
-- [ ] **R5.9 (P2)** Pavimento por bioma por data pack. Pontes sobre água (pendente) com custo em madeira.
+- [ ] **R5.8 (P2)** Lanternas ou postes espaçados e placas de cruzamento (nome e distância). Pode usar blocos próprios com aspeto vanilla (poste de luz) além dos sinais vanilla. *Em curso:* o mecanismo existe em `core` (`RoadDresser`, ver [decisão](decisions/road-dressing.md)): candeeiros a ritmo, alternando o lado, nos graus calçada e avenida. *Falta:* placas nos cruzamentos e ligar ao mundo.
+- [ ] **R5.9 (P2)** Pavimento por bioma por data pack. Pontes sobre água (pendente) com custo em madeira. *Em curso:* o `RoadDresser` veste a estrada em três graus (trilho, calçada, avenida) com os blocos da paleta, rampas a meio bloco e folga por cima, e devolve os troços de água como pedidos de ponte (índices e cotas das margens). *Falta:* paletas por data pack, o gerador de pontes e o adaptador no mundo.
 
 ### Caravana física
 - [ ] **R5.10 (P1)** Ciclo de vida explícito (abstrata → física → abstrata) com estado único para nunca duplicar bens. Despawn seguro em chunks descarregados. Morte leva a perda parcial e efeito na afinidade.
