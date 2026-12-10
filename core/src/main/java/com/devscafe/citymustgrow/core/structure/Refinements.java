@@ -16,7 +16,9 @@ public final class Refinements {
             new Refinement("room_per_sleeper", Measures.FLOOR_PER_BED, 5, Double.MAX_VALUE, "no bed without floor of its own"),
             new Refinement("door_by_the_middle", Measures.DOOR_OFFSET, 0, 0.5, "the door is nearer the middle of its wall than a corner"),
             new Refinement("a_light", Measures.LIGHTS, 1, Double.MAX_VALUE, "no house is dark inside"),
-            new Refinement("roof_in_measure", Measures.ROOF_SHARE, 0.1, 0.4, "the roof does not outweigh the house"));
+            new Refinement("roof_in_measure", Measures.ROOF_SHARE, 0.1, 0.4, "the roof does not outweigh the house"),
+            new Refinement("more_than_a_box", Measures.SHELL_ROLES, 8, Double.MAX_VALUE,
+                    "a house is built of more than walls and a roof: a base, a frame, something over the ridge"));
 
     private Refinements() {
     }

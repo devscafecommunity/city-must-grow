@@ -48,6 +48,8 @@ public record Palette(String key, Map<Role, ResourceId> blocks, boolean flatRoof
         var turned = facing.name().toLowerCase(Locale.ROOT);
         return switch (role) {
             case ROOF, STEP -> block + "[facing=" + turned + "]";
+            // Leaves no tree holds would wither: these are planted to stay.
+            case BUSH -> block(role).path().endsWith("_leaves") ? block + "[persistent=true]" : block;
             // A pane joins the wall it is in: it runs across the way it looks out.
             case WINDOW -> block + (facing.dx() == 0 ? "[east=true,west=true]" : "[north=true,south=true]");
             case DOOR_LOWER -> block + "[facing=" + turned + ",half=lower]";

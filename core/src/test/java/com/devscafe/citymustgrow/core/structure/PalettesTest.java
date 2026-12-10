@@ -27,8 +27,11 @@ class PalettesTest {
         assertThat(wood.block(Role.WALL)).isEqualTo(block("oak_planks"));
         assertThat(stone.block(Role.WALL)).isEqualTo(block("cobblestone"));
         assertThat(brick.block(Role.WALL)).isEqualTo(block("bricks"));
-        // The roof stays the landscape's wood, whatever the walls.
-        assertThat(List.of(wood, stone, brick)).allMatch(palette -> palette.block(Role.ROOF).equals(block("oak_stairs")));
+        // The roof is never what the walls are: a darker wood over planks, the landscape's wood over stone and brick.
+        assertThat(wood.block(Role.ROOF)).isEqualTo(block("spruce_stairs"));
+        assertThat(Palettes.WOODS).allMatch(kind -> !Palettes.roofWood(kind).equals(kind));
+        assertThat(List.of(stone, brick)).allMatch(palette -> palette.block(Role.ROOF).equals(block("oak_stairs")));
+        assertThat(List.of(wood, stone, brick)).noneMatch(palette -> palette.block(Role.BASE).equals(palette.block(Role.WALL)));
     }
 
     @Test

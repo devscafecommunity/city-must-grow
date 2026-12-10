@@ -63,7 +63,7 @@ class EmissionTest {
         assertThat(stateAt(bed.x() + bed.facing().dx(), 1, bed.z() + bed.facing().dz()))
                 .isEqualTo("minecraft:white_bed[facing=" + toHead + ",part=head]");
         assertThat(stateAt(roof.x(), roof.y(), roof.z()))
-                .isEqualTo("minecraft:oak_stairs[facing=" + name(grid.facing(roof.x(), roof.y(), roof.z())) + "]");
+                .isEqualTo("minecraft:spruce_stairs[facing=" + name(grid.facing(roof.x(), roof.y(), roof.z())) + "]");
         assertThat(stateAt(door.x(), 0, door.z())).isEqualTo("minecraft:cobblestone");
         assertThat(stateAt(post.x(), post.y(), post.z())).isEqualTo("minecraft:oak_log");
         assertThat(stateAt(free.x(), free.y(), free.z())).isEqualTo(Palette.AIR);
@@ -81,9 +81,13 @@ class EmissionTest {
         assertThat(bill.get(ResourceId.parse("oak_door"))).isEqualTo(2);
         assertThat(bill.get(ResourceId.parse("white_bed"))).isEqualTo(2);
         assertThat(bill.get(ResourceId.parse("torch"))).isEqualTo(1);
-        assertThat(bill.get(ResourceId.parse("oak_log"))).isEqualTo(Houses.cells(grid, Role.POST).size());
-        assertThat(bill.get(ResourceId.parse("oak_stairs"))).isEqualTo(Houses.cells(grid, Role.ROOF).size());
-        assertThat(bill.get(ResourceId.parse("cobblestone"))).isEqualTo(Houses.cells(grid, Role.PLINTH).size());
+        // The frame is all of one wood: the posts, the plate over the walls, the ridge.
+        assertThat(bill.get(ResourceId.parse("oak_log"))).isEqualTo(Houses.cells(grid, Role.POST).size()
+                + Houses.cells(grid, Role.BEAM).size() + Houses.cells(grid, Role.RIDGE).size());
+        assertThat(bill.get(ResourceId.parse("spruce_stairs"))).isEqualTo(Houses.cells(grid, Role.ROOF).size());
+        assertThat(bill.get(ResourceId.parse("cobblestone")))
+                .isEqualTo(Houses.cells(grid, Role.PLINTH).size() + Houses.cells(grid, Role.BASE).size());
+        assertThat(bill.get(ResourceId.parse("stone_bricks"))).isEqualTo(Houses.cells(grid, Role.CHIMNEY).size());
         assertThat(bill).doesNotContainKey(ResourceId.parse("air"));
         assertThat(bill.values()).allMatch(amount -> amount > 0);
     }

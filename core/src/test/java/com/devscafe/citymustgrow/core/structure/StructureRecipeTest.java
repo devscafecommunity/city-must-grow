@@ -71,12 +71,12 @@ class StructureRecipeTest {
 
     @Test
     void a_recipe_grown_keeps_its_seed_and_its_size() {
-        var house = new StructureRecipe("house", 2, 7, 9, "oak", 5L);
+        var house = new StructureRecipe("house", 3, 7, 9, "oak", 5L);
         var grown = house.formed(2, 4).in("oak_brick");
 
-        assertThat(grown).isEqualTo(new StructureRecipe("house", 2, 7, 9, 2, 4, "oak_brick", 5L));
-        assertThat(grown.id()).isEqualTo(ResourceId.parse("citymustgrow:generated/house/v2/7x9/2f4b/oak_brick/0000000000000005"));
-        assertThat(house.sized(9, 9)).isEqualTo(new StructureRecipe("house", 2, 9, 9, "oak", 5L));
+        assertThat(grown).isEqualTo(new StructureRecipe("house", 3, 7, 9, 2, 4, "oak_brick", 5L));
+        assertThat(grown.id()).isEqualTo(ResourceId.parse("citymustgrow:generated/house/v3/7x9/2f4b/oak_brick/0000000000000005"));
+        assertThat(house.sized(9, 9)).isEqualTo(new StructureRecipe("house", 3, 9, 9, "oak", 5L));
         assertThatThrownBy(() -> house.formed(0, 1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> house.formed(1, -1)).isInstanceOf(IllegalArgumentException.class);
     }

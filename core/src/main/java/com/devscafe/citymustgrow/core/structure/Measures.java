@@ -23,7 +23,7 @@ public final class Measures {
     /** The share of the floor inside left free to stand on (no bed, no stair). */
     public static final String FREE_FLOOR = "free_floor_share";
     public static final String WINDOWS = "windows";
-    /** The share of the wall cells that are windows. */
+    /** The share of the walls' face (wall, base course and beams) that is window. */
     public static final String WINDOW_SHARE = "window_share";
     public static final String BEDS = "beds";
     public static final String LIGHTS = "lights";
@@ -31,6 +31,8 @@ public final class Measures {
     public static final String BLOCKS_PER_BED = "blocks_per_bed";
     /** The share of the blocks that are roof. */
     public static final String ROOF_SHARE = "roof_share";
+    /** How many kinds of solid part the structure is built of: footing, base, wall, post, beam, roof, ridge, chimney... */
+    public static final String SHELL_ROLES = "shell_roles";
     /** How far the door is from the middle of its wall: 0 in the middle, 1 at a corner. */
     public static final String DOOR_OFFSET = "door_offset";
 
@@ -45,16 +47,20 @@ public final class Measures {
         int windows = 0;
         int walls = 0;
         int roof = 0;
+        var shell = java.util.EnumSet.noneOf(Role.class);
         for (int y = 0; y < grid.height(); y++) {
             for (int z = 0; z < grid.depth(); z++) {
                 for (int x = 0; x < grid.width(); x++) {
                     var role = grid.role(x, y, z);
                     if (role.built()) {
                         blocks++;
+                        if (role.solid()) {
+                            shell.add(role);
+                        }
                     }
                     switch (role) {
                         case WINDOW -> windows++;
-                        case WALL -> walls++;
+                        case WALL, BASE, BEAM -> walls++;
                         case ROOF, RIDGE -> roof++;
                         case FLOOR -> {
                             if (inside(grid, x, y + 1, z)) {
@@ -84,6 +90,7 @@ public final class Measures {
         measures.put(FLOOR_PER_BED, share(floor, beds));
         measures.put(BLOCKS_PER_BED, share(blocks, beds));
         measures.put(ROOF_SHARE, share(roof, blocks));
+        measures.put(SHELL_ROLES, (double) shell.size());
         measures.put(DOOR_OFFSET, doorOffset(plan));
         return Collections.unmodifiableNavigableMap(measures);
     }
