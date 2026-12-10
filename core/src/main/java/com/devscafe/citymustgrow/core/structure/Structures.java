@@ -15,7 +15,14 @@ public final class Structures {
     /** How many seeds a brief is tried with before it is given up. */
     public static final int ATTEMPTS = 3;
 
-    private static final List<StructureGenerator> GENERATORS = List.of(new HouseGenerator(), new WallTowerGenerator(),
+    private static final List<StructureGenerator> GENERATORS = List.of(
+            new HouseGenerator(),
+            new WatchtowerGenerator(),
+            new StorehouseGenerator(),
+            new GarrisonGenerator(),
+            new ChurchGenerator(),
+            new HallGenerator(),
+            new WallTowerGenerator(),
             new GatehouseGenerator());
     /**
      * The blueprints and recipes last asked for. A recipe always gives the same blueprint and a brief

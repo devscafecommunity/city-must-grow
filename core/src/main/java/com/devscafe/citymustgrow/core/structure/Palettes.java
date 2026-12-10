@@ -140,6 +140,7 @@ public final class Palettes {
         blocks.put(Role.STEP, vanilla(wood + "_stairs"));
         blocks.put(Role.SHUTTER, vanilla(roofWood(wood) + "_trapdoor"));
         blocks.put(Role.AWNING, blocks.get(Role.ROOF));
+        // The planks of the roof's own wood, where a spire rises steeper than its stairs.
         blocks.put(Role.SHINGLE, vanilla((tier == Tier.WOOD ? roofWood(wood) : wood) + "_planks"));
         blocks.put(Role.LEDGE, vanilla((tier == Tier.WOOD ? wood : roofWood(wood)) + "_slab"));
         blocks.put(Role.RAIL, vanilla(wood + "_fence"));
@@ -152,6 +153,7 @@ public final class Palettes {
         blocks.put(Role.PARAPET, vanilla(rough ? "cobblestone_wall" : "stone_brick_wall"));
         blocks.put(Role.STAINED, vanilla(tier == Tier.BRICK ? "yellow_stained_glass_pane" : "white_stained_glass_pane"));
         blocks.put(Role.GATE, vanilla(wood + "_fence_gate"));
+        blocks.put(Role.HATCH, vanilla(wood + "_trapdoor"));
         blocks.put(Role.PAVING, vanilla(switch (tier) {
             case WOOD -> "dirt_path";
             case STONE -> "cobblestone";
@@ -188,7 +190,7 @@ public final class Palettes {
         blocks.put(Role.STEP, vanilla("sandstone_stairs"));
         blocks.put(Role.SHUTTER, vanilla("jungle_trapdoor"));
         blocks.put(Role.AWNING, vanilla("sandstone_stairs"));
-        // A flat roof has no spire either: never asked for.
+        // The desert builds flat: never asked for, there for a roof that would rise all the same.
         blocks.put(Role.SHINGLE, vanilla("sandstone"));
         blocks.put(Role.LEDGE, vanilla("smooth_sandstone_slab"));
         blocks.put(Role.RAIL, vanilla("jungle_fence"));
@@ -200,6 +202,7 @@ public final class Palettes {
         blocks.put(Role.PARAPET, vanilla("sandstone_wall"));
         blocks.put(Role.STAINED, vanilla("yellow_stained_glass_pane"));
         blocks.put(Role.GATE, vanilla("jungle_fence_gate"));
+        blocks.put(Role.HATCH, vanilla("jungle_trapdoor"));
         blocks.put(Role.PAVING, vanilla("smooth_sandstone"));
         common(blocks);
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
