@@ -2,7 +2,10 @@
 
 Projeto: City Must Grow — segue `docs/decisions/procedural-structure-generator-v2.md` (Fase 6).
 Estado: proposta, baseada em evidência visual real (renders do `HouseGenerator` v1 via a
-ferramenta `minetest/`), a aprovar antes de mexer em `HouseGenerator.java`.
+ferramenta `minetest/`), a aprovar antes de mexer em `HouseGenerator.java`. Ver também
+[`docs/decisions/house-vs-reference-comparison.md`](house-vs-reference-comparison.md) —
+comparação lado a lado com números concretos (materiais, footprint por andar) contra uma
+referência externa, que reordena a secção 3 abaixo.
 
 ## 1. Diagnóstico (5 casas reais, 8 madeiras, visto via `minetest/`)
 
