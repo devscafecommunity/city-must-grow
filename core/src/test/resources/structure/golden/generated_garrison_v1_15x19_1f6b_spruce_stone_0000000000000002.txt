@@ -1,6 +1,6 @@
 citymustgrow:generated/garrison/v1/15x19/1f6b/spruce_stone/0000000000000002
 front NORTH
-[Anchor[kind=ENTRANCE, x=7, y=1, z=13, facing=NORTH], Anchor[kind=BED, x=12, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=11, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=2, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=3, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=10, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=4, y=1, z=15, facing=SOUTH], Anchor[kind=LIGHT, x=2, y=1, z=14, facing=SOUTH], Anchor[kind=MUSTER, x=7, y=1, z=6, facing=SOUTH], Anchor[kind=WATCH, x=2, y=6, z=2, facing=NORTH]]
+[Anchor[kind=ENTRANCE, x=7, y=1, z=13, facing=NORTH], Anchor[kind=BED, x=12, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=11, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=2, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=3, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=10, y=1, z=15, facing=SOUTH], Anchor[kind=BED, x=4, y=1, z=15, facing=SOUTH], Anchor[kind=LIGHT, x=2, y=1, z=14, facing=SOUTH], Anchor[kind=MUSTER, x=7, y=1, z=6, facing=SOUTH], Anchor[kind=LOOKOUT, x=2, y=6, z=2, facing=NORTH]]
 y=0
 ,,,,,,,,,,,,,,,
 ,ppppppnnppppp,
