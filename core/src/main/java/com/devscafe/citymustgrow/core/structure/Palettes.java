@@ -140,6 +140,7 @@ public final class Palettes {
         blocks.put(Role.STEP, vanilla(wood + "_stairs"));
         blocks.put(Role.SHUTTER, vanilla(roofWood(wood) + "_trapdoor"));
         blocks.put(Role.AWNING, blocks.get(Role.ROOF));
+        blocks.put(Role.SHINGLE, vanilla((tier == Tier.WOOD ? roofWood(wood) : wood) + "_planks"));
         blocks.put(Role.LEDGE, vanilla((tier == Tier.WOOD ? wood : roofWood(wood)) + "_slab"));
         blocks.put(Role.RAIL, vanilla(wood + "_fence"));
         boolean rough = tier == Tier.WOOD;
@@ -187,6 +188,8 @@ public final class Palettes {
         blocks.put(Role.STEP, vanilla("sandstone_stairs"));
         blocks.put(Role.SHUTTER, vanilla("jungle_trapdoor"));
         blocks.put(Role.AWNING, vanilla("sandstone_stairs"));
+        // A flat roof has no spire either: never asked for.
+        blocks.put(Role.SHINGLE, vanilla("sandstone"));
         blocks.put(Role.LEDGE, vanilla("smooth_sandstone_slab"));
         blocks.put(Role.RAIL, vanilla("jungle_fence"));
         blocks.put(Role.MASONRY, vanilla(tier == Tier.WOOD ? "sandstone" : "cut_sandstone"));

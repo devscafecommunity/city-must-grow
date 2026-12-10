@@ -70,6 +70,8 @@ public enum Role {
     BELL('Q', Matter.FURNITURE),
     /** The paving of a yard, a road or a bridge's deck, in place of the land's top block. */
     PAVING('n', Matter.SOLID),
+    /** A whole block of the roof's own wood under a step of a steep roof (a tower's spire): the roof's thickness. */
+    SHINGLE('x', Matter.SOLID),
     /** A step of the stairs inside; its facing is the way up. */
     STEP('/', Matter.SOLID),
     /** The door's halves; their facing is the way in. */
