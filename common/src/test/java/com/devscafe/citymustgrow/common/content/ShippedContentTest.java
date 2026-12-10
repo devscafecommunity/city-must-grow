@@ -19,6 +19,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.structure.BridgeGenerator;
 import com.devscafe.citymustgrow.core.structure.ChurchGenerator;
 import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
@@ -583,6 +584,23 @@ class ShippedContentTest {
                 for (int floors = 1; floors <= GarrisonGenerator.MAX_FLOORS; floors++) {
                     var recipe = new StructureRecipe(GarrisonGenerator.TYPE, GarrisonGenerator.VERSION, 17, 21, floors, 6,
                             palette, 31L * level + floors);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                }
+            }
+        }
+    }
+
+    @Test
+    void bridges_of_every_grade_are_priced_in_every_palette() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var bases = new ArrayList<>(Palettes.WOODS);
+        bases.add(Palettes.SANDSTONE);
+        for (var base : bases) {
+            for (var tier : Palettes.Tier.values()) {
+                for (int grade = BridgeGenerator.TIMBER; grade <= BridgeGenerator.GRAND; grade++) {
+                    var recipe = new StructureRecipe(BridgeGenerator.TYPE, BridgeGenerator.VERSION, 41, 7, grade, 0,
+                            Palettes.key(base, tier), 13L * grade);
                     var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
                     assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
                 }

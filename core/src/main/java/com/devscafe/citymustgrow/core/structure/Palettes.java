@@ -146,6 +146,7 @@ public final class Palettes {
         blocks.put(Role.RAIL, vanilla(wood + "_fence"));
         boolean rough = tier == Tier.WOOD;
         blocks.put(Role.MASONRY, vanilla(rough ? "cobblestone" : "stone_bricks"));
+        blocks.put(Role.WEATHERED, vanilla(rough ? "mossy_cobblestone" : "mossy_stone_bricks"));
         blocks.put(Role.DRESSED, vanilla(rough ? "stone_bricks" : "smooth_stone"));
         blocks.put(Role.MASONRY_STAIR, vanilla(rough ? "cobblestone_stairs" : "stone_brick_stairs"));
         blocks.put(Role.CORBEL, vanilla(rough ? "cobblestone_stairs" : "stone_brick_stairs"));
@@ -195,6 +196,8 @@ public final class Palettes {
         blocks.put(Role.LEDGE, vanilla("smooth_sandstone_slab"));
         blocks.put(Role.RAIL, vanilla("jungle_fence"));
         blocks.put(Role.MASONRY, vanilla(tier == Tier.WOOD ? "sandstone" : "cut_sandstone"));
+        // No moss in the desert: the water wears sandstone smooth.
+        blocks.put(Role.WEATHERED, vanilla("smooth_sandstone"));
         blocks.put(Role.DRESSED, vanilla(tier == Tier.WOOD ? "cut_sandstone" : "chiseled_sandstone"));
         blocks.put(Role.MASONRY_STAIR, vanilla("sandstone_stairs"));
         blocks.put(Role.CORBEL, vanilla("smooth_sandstone_stairs"));
