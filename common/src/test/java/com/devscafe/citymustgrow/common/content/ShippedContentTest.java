@@ -19,6 +19,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.structure.BridgeGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Palettes;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
@@ -550,6 +551,23 @@ class ShippedContentTest {
                     // the desert's are all stone, floor and roof too, and cost the most.
                     assertThat(raw).as("price of " + recipe.id())
                             .isBetween(40L, palette.startsWith(Palettes.SANDSTONE) ? 300L : 200L);
+                }
+            }
+        }
+    }
+
+    @Test
+    void bridges_of_every_grade_are_priced_in_every_palette() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var bases = new ArrayList<>(Palettes.WOODS);
+        bases.add(Palettes.SANDSTONE);
+        for (var base : bases) {
+            for (var tier : Palettes.Tier.values()) {
+                for (int grade = BridgeGenerator.TIMBER; grade <= BridgeGenerator.GRAND; grade++) {
+                    var recipe = new StructureRecipe(BridgeGenerator.TYPE, BridgeGenerator.VERSION, 41, 7, grade, 0,
+                            Palettes.key(base, tier), 13L * grade);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
                 }
             }
         }
