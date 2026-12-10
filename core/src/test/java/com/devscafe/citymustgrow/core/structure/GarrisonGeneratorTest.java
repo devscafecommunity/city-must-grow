@@ -201,7 +201,7 @@ class GarrisonGeneratorTest {
             int top = highest.stream().mapToInt(Houses.Cell::y).max().orElseThrow();
             assertThat(highest.stream().filter(cell -> cell.y() == top)).as(what(plan))
                     .allMatch(cell -> cell.x() >= west && cell.x() <= east && cell.z() >= north && cell.z() <= south);
-            for (var watch : plan.anchors(Anchor.Kind.WATCH)) {
+            for (var watch : plan.anchors(Anchor.Kind.LOOKOUT)) {
                 watched++;
                 // One stands on the platform, under the lookout's roof or between its merlons.
                 assertThat(grid.role(watch.x(), watch.y() - 1, watch.z()).solid()).as(what(plan)).isTrue();

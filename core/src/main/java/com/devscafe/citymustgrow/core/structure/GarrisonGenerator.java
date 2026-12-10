@@ -23,7 +23,7 @@ import java.util.function.ToIntFunction;
  *
  * <p>Where the guards are meant to be is given as anchors: the barracks door ({@link
  * Anchor.Kind#ENTRANCE}, the one the checks seal), the bunks, the lights, the muster point in the yard
- * ({@link Anchor.Kind#MUSTER}) and the lookout's platform ({@link Anchor.Kind#WATCH}) when it can be
+ * ({@link Anchor.Kind#MUSTER}) and the lookout's platform ({@link Anchor.Kind#LOOKOUT}) when it can be
  * climbed.
  *
  * <p>It is drawn with the barracks along the north and the gate in the south wall, the tower in the
@@ -702,7 +702,7 @@ public final class GarrisonGenerator implements StructureGenerator {
         }
         anchors.add(new Anchor(Anchor.Kind.MUSTER, muster.get().x(), 1, muster.get().z(), Facing.NORTH));
         if (compound.climb() != Climb.NONE) {
-            anchors.add(new Anchor(Anchor.Kind.WATCH, compound.towerMidX(), compound.platform() + 1, compound.towerMidZ(),
+            anchors.add(new Anchor(Anchor.Kind.LOOKOUT, compound.towerMidX(), compound.platform() + 1, compound.towerMidZ(),
                     Facing.SOUTH));
         }
 
