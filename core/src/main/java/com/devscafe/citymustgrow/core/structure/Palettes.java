@@ -142,6 +142,21 @@ public final class Palettes {
         blocks.put(Role.AWNING, blocks.get(Role.ROOF));
         blocks.put(Role.LEDGE, vanilla((tier == Tier.WOOD ? wood : roofWood(wood)) + "_slab"));
         blocks.put(Role.RAIL, vanilla(wood + "_fence"));
+        boolean rough = tier == Tier.WOOD;
+        blocks.put(Role.MASONRY, vanilla(rough ? "cobblestone" : "stone_bricks"));
+        blocks.put(Role.DRESSED, vanilla(rough ? "stone_bricks" : "smooth_stone"));
+        blocks.put(Role.MASONRY_STAIR, vanilla(rough ? "cobblestone_stairs" : "stone_brick_stairs"));
+        blocks.put(Role.CORBEL, vanilla(rough ? "cobblestone_stairs" : "stone_brick_stairs"));
+        blocks.put(Role.MASONRY_SLAB, vanilla(rough ? "cobblestone_slab" : "stone_brick_slab"));
+        blocks.put(Role.PARAPET, vanilla(rough ? "cobblestone_wall" : "stone_brick_wall"));
+        blocks.put(Role.STAINED, vanilla(tier == Tier.BRICK ? "yellow_stained_glass_pane" : "white_stained_glass_pane"));
+        blocks.put(Role.GATE, vanilla(wood + "_fence_gate"));
+        blocks.put(Role.PAVING, vanilla(switch (tier) {
+            case WOOD -> "dirt_path";
+            case STONE -> "cobblestone";
+            case BRICK -> "stone_bricks";
+        }));
+        common(blocks);
         blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
         blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
         furnish(blocks);
@@ -174,6 +189,16 @@ public final class Palettes {
         blocks.put(Role.AWNING, vanilla("sandstone_stairs"));
         blocks.put(Role.LEDGE, vanilla("smooth_sandstone_slab"));
         blocks.put(Role.RAIL, vanilla("jungle_fence"));
+        blocks.put(Role.MASONRY, vanilla(tier == Tier.WOOD ? "sandstone" : "cut_sandstone"));
+        blocks.put(Role.DRESSED, vanilla(tier == Tier.WOOD ? "cut_sandstone" : "chiseled_sandstone"));
+        blocks.put(Role.MASONRY_STAIR, vanilla("sandstone_stairs"));
+        blocks.put(Role.CORBEL, vanilla("smooth_sandstone_stairs"));
+        blocks.put(Role.MASONRY_SLAB, vanilla("sandstone_slab"));
+        blocks.put(Role.PARAPET, vanilla("sandstone_wall"));
+        blocks.put(Role.STAINED, vanilla("yellow_stained_glass_pane"));
+        blocks.put(Role.GATE, vanilla("jungle_fence_gate"));
+        blocks.put(Role.PAVING, vanilla("smooth_sandstone"));
+        common(blocks);
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
         blocks.put(Role.DOOR_UPPER, vanilla("jungle_door"));
         furnish(blocks);
@@ -182,6 +207,14 @@ public final class Palettes {
     }
 
     /** What every palette has alike. */
+    /** What every palette shares: the stores, the lights and the bells are the same in any landscape. */
+    private static void common(EnumMap<Role, ResourceId> blocks) {
+        blocks.put(Role.LANTERN, vanilla("lantern"));
+        blocks.put(Role.BARREL, vanilla("barrel"));
+        blocks.put(Role.HAY, vanilla("hay_block"));
+        blocks.put(Role.BELL, vanilla("bell"));
+    }
+
     private static void furnish(EnumMap<Role, ResourceId> blocks) {
         blocks.put(Role.WINDOW, vanilla("glass_pane"));
         // White: the village's look gives beds its own colour.

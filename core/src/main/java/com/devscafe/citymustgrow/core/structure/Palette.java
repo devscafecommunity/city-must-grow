@@ -47,7 +47,9 @@ public record Palette(String key, Map<Role, ResourceId> blocks, boolean flatRoof
         var block = block(role).toString();
         var turned = facing.name().toLowerCase(Locale.ROOT);
         return switch (role) {
-            case ROOF, AWNING, STEP -> block + "[facing=" + turned + "]";
+            case ROOF, AWNING, STEP, MASONRY_STAIR, GATE -> block + "[facing=" + turned + "]";
+            case CORBEL -> block + "[facing=" + turned + ",half=top]";
+            case STAINED -> block + (facing.dx() == 0 ? "[east=true,west=true]" : "[north=true,south=true]");
             // Open, so it stands against the wall it is beside rather than lying over the cell.
             case SHUTTER -> block + "[facing=" + turned + ",half=bottom,open=true]";
             case LEDGE -> block + "[type=top]";

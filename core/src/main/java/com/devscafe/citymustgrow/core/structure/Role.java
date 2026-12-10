@@ -42,6 +42,34 @@ public enum Role {
     LEDGE('l', Matter.SOLID),
     /** The rail round a porch's open sides. */
     RAIL('r', Matter.FURNITURE),
+    // What the larger structures are built of (towers, halls, churches, walls, bridges): one role per
+    // part, the palette's tier choosing the stone, so a village's level shows in all it raises.
+    /** The body of masonry: walls of stone, piers, the shaft of a tower. */
+    MASONRY('m', Matter.SOLID),
+    /** Dressed stone against the masonry: quoins at the corners, string courses, the frames of openings. */
+    DRESSED('M', Matter.SOLID),
+    /** A stone step; its facing is the way up (a buttress's slope, a stone roof, an outside stair). */
+    MASONRY_STAIR('s', Matter.SOLID),
+    /** A stone step upside down, jutting out of a wall: a corbel; its facing is the way back into the wall. */
+    CORBEL('c', Matter.SOLID),
+    /** A stone slab, on the lower half of its cell: a coping, a step of a walk. */
+    MASONRY_SLAB('t', Matter.SOLID),
+    /** A stone wall-post: the parapet between merlons, a balustrade, a pinnacle. */
+    PARAPET('w', Matter.SOLID),
+    /** Coloured glass, for a church's windows; its facing is the way it looks out. */
+    STAINED('g', Matter.SOLID),
+    /** A gate one opens, in a fence or a gateway; its facing is the way through. */
+    GATE('q', Matter.DOOR),
+    /** A lantern standing on what is under it. */
+    LANTERN('L', Matter.OPEN),
+    /** A barrel: stores, standing in the way. */
+    BARREL('z', Matter.FURNITURE),
+    /** A bale of hay: fodder stacked in a store or a stable. */
+    HAY('y', Matter.SOLID),
+    /** A bell, hung in a tower or standing on its frame. */
+    BELL('Q', Matter.FURNITURE),
+    /** The paving of a yard, a road or a bridge's deck, in place of the land's top block. */
+    PAVING('n', Matter.SOLID),
     /** A step of the stairs inside; its facing is the way up. */
     STEP('/', Matter.SOLID),
     /** The door's halves; their facing is the way in. */
