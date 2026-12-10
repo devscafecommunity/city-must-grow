@@ -62,6 +62,9 @@ public final class HallGenerator implements StructureGenerator {
     static final int CURTAIN = 6;
     /** How far a wing brings the door forward of a manor's or a keep's front wall. */
     static final int WING = 3;
+    /** The ranges against a castle's side curtains: as wide, and at the least as long. */
+    static final int RANGE_WIDTH = 7;
+    static final int RANGE_LENGTH = 7;
     /** How far a keep's wing brings its door forward, short of the gatehouse. */
     static final int KEEP_WING = 2;
     /** A torch's light reaches this far before it is too dim to keep the night's creatures from appearing. */
@@ -262,6 +265,7 @@ public final class HallGenerator implements StructureGenerator {
             composition.crenellate(porch, false);
         } else {
             chimney(composition, draws.chimneyEast() ? main.x1() + 1 : main.x0() - 1, ridge, body.peak() + 2);
+            belfry(composition, door.x(), ridge, body.peak());
         }
         if (draws.balcony()) {
             balcony(composition, door, plate);
@@ -377,6 +381,16 @@ public final class HallGenerator implements StructureGenerator {
         var wingRect = Rect.centred(across, wingWidth, keepRect.z1() - 1, front - keepRect.z1() + 2);
         var porch = composition.add(new Volume(wingRect, wingRect.grown(0, 0, 0, 1), MANOR_PLATE, MANOR_TOP,
                 flat ? Roof.FLAT : Roof.GABLE_Z, 1, 1, Skin.MANOR, false));
+        // Ranges of timber against the side curtains where the courtyard leaves room beside the wing: stores, stables.
+        var ranges = new ArrayList<Volume>();
+        int rangeFrom = keepRect.z1() + 3;
+        int rangeTo = deep - 3 - tower;
+        if (rangeTo - rangeFrom + 1 >= RANGE_LENGTH && wingRect.x0() - 2 > RANGE_WIDTH + 3) {
+            for (int x0 : new int[] {3, across - 3 - RANGE_WIDTH}) {
+                ranges.add(composition.add(Volume.plain(new Rect(x0, rangeFrom, x0 + RANGE_WIDTH - 1, rangeTo), 4,
+                        flat ? Roof.FLAT : Roof.GABLE_Z, 1, 1, Skin.TIMBER, true)));
+            }
+        }
         var curtains = List.of(new Rect(2, 2, across - 3, 3), new Rect(2, deep - 4, across - 3, deep - 3),
                 new Rect(2, 2, 3, deep - 3), new Rect(across - 4, 2, across - 3, deep - 3));
         var walls = new ArrayList<Volume>();
@@ -415,6 +429,12 @@ public final class HallGenerator implements StructureGenerator {
         composition.windows(porch, 2, 2, 2);
         composition.windows(porch, MANOR_PLATE + 1, 2, 2);
         composition.jettyCorbels(porch);
+        for (var range : ranges) {
+            composition.windows(range, 2, 1, 2);
+            if (flat) {
+                composition.crenellate(range, false);
+            }
+        }
         composition.windows(gatehouse, CURTAIN + 1, 1, 2);
         for (var shaft : towers) {
             composition.windows(shaft, 3, 1, 2);
@@ -541,6 +561,27 @@ public final class HallGenerator implements StructureGenerator {
             grid.set(x, y, z, Role.CHIMNEY);
         }
         grid.set(x, 0, z, Role.PLINTH);
+    }
+
+    /**
+     * The bell of the village's hall, in an open belfry astride the ridge over the door's axis: a post
+     * at each corner, a little spire on them and a finial on that.
+     */
+    private static void belfry(Composition composition, int x, int z, int ridge) {
+        var grid = composition.grid();
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                boolean corner = dx != 0 && dz != 0;
+                if (corner) {
+                    grid.set(x + dx, ridge + 1, z + dz, Role.POST);
+                    grid.set(x + dx, ridge + 2, z + dz, Role.POST);
+                }
+                var up = dz != 0 ? (dz < 0 ? Facing.SOUTH : Facing.NORTH) : dx < 0 ? Facing.EAST : Facing.WEST;
+                grid.set(x + dx, ridge + 3, z + dz, dx == 0 && dz == 0 ? Role.RIDGE : Role.ROOF, up);
+            }
+        }
+        grid.set(x, ridge + 1, z, Role.BELL);
+        grid.set(x, ridge + 4, z, Role.PARAPET);
     }
 
     /** The door, framed in dressed stone or in the frame's timber. */

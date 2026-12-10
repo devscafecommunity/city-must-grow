@@ -295,6 +295,27 @@ class HallGeneratorTest {
     }
 
     @Test
+    void a_hall_rings_its_bell_from_a_belfry_on_its_ridge() {
+        for (long seed = 0; seed < 8; seed++) {
+            var grid = plan(recipe(19, 15, 1, 0, "spruce", seed)).grid();
+            var bells = Houses.cells(grid, Role.BELL);
+
+            assertThat(bells).hasSize(1);
+            var bell = bells.getFirst();
+            assertThat(grid.role(bell.x(), bell.y() - 1, bell.z())).isEqualTo(Role.RIDGE);
+            assertThat(grid.role(bell.x(), bell.y() + 3, bell.z())).isEqualTo(Role.PARAPET);
+        }
+        assertThat(has(plan(recipe(19, 15, 1, 0, "sandstone", 1L)).grid(), Role.BELL)).isFalse();
+    }
+
+    @Test
+    void a_large_castle_raises_timber_ranges_against_its_side_curtains() {
+        // Of a castle, only the ranges are walled in timber as a hall is.
+        assertThat(has(plan(recipe(41, 41, 3, 0, "oak", 1L)).grid(), Role.WALL)).isTrue();
+        assertThat(has(plan(recipe(23, 23, 3, 0, "oak", 1L)).grid(), Role.WALL)).isFalse();
+    }
+
+    @Test
     void a_castle_in_the_desert_is_flat_roofed_behind_parapets() {
         var grid = plan(recipe(27, 27, 3, 1, "sandstone", 3L)).grid();
 
