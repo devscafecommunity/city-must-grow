@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.contract.ContractBlocks;
+import com.devscafe.citymustgrow.common.defense.StrategistTableBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
 import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
@@ -66,6 +67,10 @@ public final class CityMustGrowFabric implements ModInitializer {
         VillageChestBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, VillageChestBlocks.BLOCK_KEY,
                 VillageChestBlocks.createBlock()));
         Registry.register(BuiltInRegistries.ITEM, VillageChestBlocks.ITEM_KEY, VillageChestBlocks.createItem(VillageChestBlocks.block()));
+        StrategistTableBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, StrategistTableBlocks.BLOCK_KEY,
+                StrategistTableBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, StrategistTableBlocks.ITEM_KEY,
+                StrategistTableBlocks.createItem(StrategistTableBlocks.block()));
         VillageChestMenu.bind(Registry.register(BuiltInRegistries.MENU, VillageChestMenu.KEY,
                 new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET)));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);

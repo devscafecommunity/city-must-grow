@@ -38,6 +38,19 @@ class GuardRecruitmentTest {
     }
 
     @Test
+    void past_the_garrison_guards_need_a_strategists_table_and_the_level_bounds_them() {
+        assertThat(recruitment.cap(20, 1, false)).isEqualTo(GuardTactics.ROUND_GUARDS);
+        assertThat(recruitment.cap(20, 1, true)).isEqualTo(4);
+        assertThat(recruitment.cap(20, 3, true)).isEqualTo(6);
+        assertThat(recruitment.cap(20, 6, true)).isEqualTo(GuardRecruitment.MAX_GUARDS);
+        assertThat(recruitment.cap(6, 6, true)).isEqualTo(3);
+        var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
+
+        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, () -> true, Long.MAX_VALUE, true, false)).isEmpty();
+        assertThat(recruitment.tryHire(village, GuardTactics.ROUND_GUARDS, () -> true, Long.MAX_VALUE, true, true)).isPresent();
+    }
+
+    @Test
     void a_guard_beyond_the_garrison_is_hired_only_while_the_needs_ask_for_more() {
         var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
 

@@ -53,6 +53,11 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
     public static final int SETTLED_POPULATION = 2;
     /** At most one in this many of a village's people serve as guards: the rest live as villagers. */
     public static final int SHARE = 2;
+    /**
+     * The most guards a village with a strategist's table may field, by its level (hamlet first):
+     * without the table it keeps only its founding garrison.
+     */
+    public static final List<Integer> BY_LEVEL = List.of(4, 5, 6, 7, 8, 8);
     /** One Minecraft day. */
     public static final long HIRE_COOLDOWN_TICKS = 24_000;
 
@@ -95,6 +100,16 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
         return population >= SETTLED_POPULATION ? Math.min(maxGuards, population / SHARE) : 0;
     }
 
+    /**
+     * The most guards the village may field now: as many as its people allow ({@link #serving}), and
+     * with a strategist's table ({@code table}) as many as its level allows ({@link #BY_LEVEL}), without
+     * one only its garrison. Guards come from the table: the founding garrison is raised without it.
+     */
+    public int cap(int population, int level, boolean table) {
+        int byLevel = BY_LEVEL.get(Math.max(0, Math.min(BY_LEVEL.size() - 1, level - 1)));
+        return Math.min(serving(population), table ? Math.min(maxGuards, byLevel) : garrison(population));
+    }
+
     /** The guards a village keeps whatever its needs say: one on each round, as far as its people allow. */
     public int garrison(int population) {
         return Math.min(serving(population), GuardTactics.ROUND_GUARDS);
@@ -116,7 +131,14 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
      */
     public Optional<Price> tryHire(Village village, int guards, BooleanSupplier more, long ticksSinceLastHire,
                                    boolean everHired) {
-        if (ticksSinceLastHire < cooldownTicks || guards >= serving(village.population())) {
+        return tryHire(village, guards, more, ticksSinceLastHire, everHired, true);
+    }
+
+    /** As above, for a village with or without a strategist's table ({@link #cap}). */
+    public Optional<Price> tryHire(Village village, int guards, BooleanSupplier more, long ticksSinceLastHire,
+                                   boolean everHired, boolean table) {
+        if (ticksSinceLastHire < cooldownTicks
+                || guards >= cap(village.population(), com.devscafe.citymustgrow.core.village.VillageLevel.of(village), table)) {
             return Optional.empty();
         }
         if (guards >= garrison(village.population()) && !more.getAsBoolean()) {

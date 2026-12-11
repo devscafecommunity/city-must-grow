@@ -24,6 +24,7 @@ import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -138,6 +139,7 @@ public final class LevelDefense {
     private final DefenseScan scan;
     private final Supplier<WorldContent> content;
     private final Personas personas;
+    private final StrategistTables tables;
     private final Allies allies;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
@@ -184,6 +186,7 @@ public final class LevelDefense {
                         Personas personas, Allies allies) {
         this.allies = allies;
         this.level = level;
+        this.tables = new StrategistTables(level);
         this.villages = villages;
         this.content = content;
         this.personas = personas;
@@ -699,7 +702,7 @@ public final class LevelDefense {
         }
         // Beyond its garrison a village hires only while its need for security asks for more guards.
         var paid = recruitment.tryHire(village, watch.guards().size(), () -> ordered.test(village, VillageWork.GUARDS),
-                sinceLastHire, lastHire.isPresent());
+                sinceLastHire, lastHire.isPresent(), tables.has(village));
         if (paid.isEmpty()) {
             return;
         }
@@ -833,6 +836,31 @@ public final class LevelDefense {
             sendCleric(watch);
             clericMissed.remove(village);
         }
+    }
+
+    /**
+     * The most guards the village may field now ({@link GuardRecruitment#cap}): past its founding
+     * garrison only with a strategist's table in its land, up to what its level and people allow.
+     */
+    public int guardCap(Village village) {
+        return content.get().recruitment().cap(village.population(), VillageLevel.of(village), tables.has(village));
+    }
+
+    /**
+     * What a strategist's table at {@code pos} tells: the village it stands in, its guards and how
+     * many it may field. Empty if it stands in no village's land.
+     */
+    public Optional<Component> tableReport(BlockPos pos) {
+        var here = com.devscafe.citymustgrow.common.world.SettlementScanner.position(pos);
+        return villages.all().stream()
+                .filter(village -> village.site().center().horizontalDistanceSquared(here)
+                        <= (long) StrategistTables.RADIUS * StrategistTables.RADIUS)
+                .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)))
+                .map(village -> {
+                    tables.forget(village.id());
+                    return Component.translatable("citymustgrow.strategist_table.report", village.name(),
+                            rosters.hired(village.id()).size(), guardCap(village), village.population(), VillageLevel.of(village));
+                });
     }
 
     /** How many of the village's people serve as its spotter or its cleric. */

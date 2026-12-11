@@ -263,23 +263,18 @@ dados de nomes ainda não estão em data pack.
 - Os vigias e clérigos de mundos existentes entram no censo como os guardas.
 - Nota: pela §3 o clérigo devia ser um villager vanilla com um módulo de cura. Fica ator (R3.21)
   até haver módulos de ofício; o que muda agora é que sai da população. O ofício devolvido não traz a experiência: um villager sem
-  posto de trabalho por perto pode perdê-lo, como no vanilla.
 
-## 12. Nomes, censo e árvore genealógica
+**Feito (passo 4, `feat/mesa-do-estratega`): a Mesa do Estratega e o limite por nível.**
 
-- **Todos os habitantes têm nome**, nasçam na vila, cheguem como colonos ou já existissem (villagers
-  vanilla adotados e atores incluídos). O nome é dado ao entrar no censo, a partir de listas por
-  estilo da vila em data pack (com chaves de tradução para os apelidos de família), e mostra-se
-  sobre a cabeça como o nome de um mob com etiqueta.
-- **O censo** é a lista de habitantes da vila: id (UUID da entidade e um id próprio estável, que
-  sobrevive à conversão villager ↔ ator), nome, apelido, pais, cônjuge, nascimento (dia da vila),
-  ofício, casa, estado (vivo, alistado, emigrado, morto). Conta para a população: a população da
-  vila é o número de vivos no censo, villagers e atores.
-- **Árvore genealógica**: pais e cônjuge dão a árvore. Os filhos herdam o apelido; os casais
-  formam-se entre adultos da vila (ou de vilas vizinhas pelas caravanas). Os mortos ficam no censo
-  como antepassados, com uma poda (por exemplo, guardar só até aos bisavós dos vivos) para o save
-  não crescer sem fim.
-- **Usos**: o painel do Censo mostra a árvore de uma família; a crónica regista nascimentos,
-  casamentos e mortes; o líder NPC e a eleição podem usar famílias (fatias 4 e 5 da secção 7).
-- **Estado**: `SavedData` versionado por vila; migração dos mundos atuais criando habitantes com
-  nome para os villagers e atores encontrados no terreno, sem pais.
+- Bloco `citymustgrow:strategist_table` (receita: mesa de cartografia + espada de ferro; parte-se com
+  machado e cai inteiro). Uma vila com uma mesa na sua terra (48 blocos do centro, 24 acima e abaixo)
+  pode ter guardas além da guarnição de fundação; sem mesa fica só com a guarnição (3, ou menos se
+  tiver pouca gente). A mesa é procurada nas secções carregadas cuja paleta a pode ter, uma vez por
+  minuto, por isso conta tanto a posta por um jogador como por um comando ou estrutura.
+- Limite por nível com mesa (`GuardRecruitment.BY_LEVEL`): aldeia 4, vila 5, cidade 6, vila
+  amuralhada 7, depois 8; nunca mais de metade das pessoas (com vigia e clérigo incluídos).
+- Usar a mesa diz quantos guardas a vila tem e quantos pode ter.
+- Sem mesa a vila não perde os guardas que já tem; só não alista mais. A dispensa continua a ser
+  só por falta de gente.
+- O quartel já existia: os guardas de folga dormem nos beliches da guarnição gerada.
+- Por fazer: a vila não constrói a mesa sozinha, e não há painel (só a mensagem).

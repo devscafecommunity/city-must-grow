@@ -139,6 +139,8 @@ public final class CityMustGrowGameTests {
             new Entry("an_archer_shoots_arrows_that_cannot_be_picked_up", DefenseGameTests::anArcherShootsArrowsThatCannotBePickedUp),
             new Entry("a_guard_raises_its_shield_at_a_nearing_target", DefenseGameTests::aGuardRaisesItsShieldAtANearingTarget),
             new Entry("a_found_village_gets_its_garrison", DefenseGameTests::aFoundVillageGetsItsGarrison),
+            new Entry("a_strategists_table_lets_the_village_field_guards_past_its_garrison",
+                    DefenseGameTests::aStrategistsTableLetsTheVillageFieldGuardsPastItsGarrison),
             new Entry("civilians_flee_a_creeper_without_guards_engaging_it",
                     DefenseGameTests::civiliansFleeACreeperWithoutGuardsEngagingIt),
             new Entry("a_watchtower_warns_of_a_distant_hostile", DefenseGameTests::aWatchtowerWarnsOfADistantHostile),

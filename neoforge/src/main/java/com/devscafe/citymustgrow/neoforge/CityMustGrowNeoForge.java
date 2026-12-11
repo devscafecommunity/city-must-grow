@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.contract.ContractBlocks;
+import com.devscafe.citymustgrow.common.defense.StrategistTableBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
 import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import net.minecraft.world.level.block.Block;
@@ -93,6 +94,7 @@ public final class CityMustGrowNeoForge {
         registerActor(modBus);
         registerContract(modBus);
         registerVillageChest(modBus);
+        registerStrategistTable(modBus);
     }
 
     /** The contract block, its item and its block entity type, in the order the registries open. */
@@ -118,6 +120,18 @@ public final class CityMustGrowNeoForge {
     }
 
     /** The village chest block, its item and its menu, in the order the registries open. */
+    private static void registerStrategistTable(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                var table = StrategistTableBlocks.createBlock();
+                helper.register(StrategistTableBlocks.BLOCK_KEY, table);
+                StrategistTableBlocks.bind(table);
+            });
+            event.register(Registries.ITEM, helper -> helper.register(StrategistTableBlocks.ITEM_KEY,
+                    StrategistTableBlocks.createItem(StrategistTableBlocks.block())));
+        });
+    }
+
     private static void registerVillageChest(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.BLOCK, helper -> {
