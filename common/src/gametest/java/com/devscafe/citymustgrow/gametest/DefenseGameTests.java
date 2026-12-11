@@ -33,6 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.block.BellBlock;
@@ -122,6 +123,7 @@ final class DefenseGameTests {
         buildFloor(helper);
         var village = foundVillage(helper, "Ferro Teste", CENTER, false);
         village.growPopulation(6);
+        var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
         village.stockpile().deposit(ResourceId.parse("bow"), 1);
         villages(helper).save(village);
@@ -146,14 +148,21 @@ final class DefenseGameTests {
                     "the archer's bow comes from the village's stock");
             helper.assertTrue(guards.getFirst().getCustomName() != null
                             && guards.getFirst().getCustomName().getContents() instanceof TranslatableContents name
-                            && name.getKey().equals("citymustgrow.actor.of_village"),
-                    "a guard is named after the village it serves");
+                            && name.getKey().equals(com.devscafe.citymustgrow.common.census.Offices.PERSON_OF_VILLAGE),
+                    "a guard is named after the person it is and the village it serves");
+            // Guards come from the people: three of the six took up the office, three are villagers still.
+            helper.assertTrue(village.population() == 6 && village.census().serving().size() == 3,
+                    "the guards are three of the six people, serving " + village.census().serving());
+            helper.assertTrue(guards.stream().allMatch(guard -> village.census().byBody(guard.getUUID()).isPresent()),
+                    "every guard is an inhabitant");
+            helper.assertTrue(people.stream().filter(Entity::isAlive).count() == 3, "three villagers are left");
             var spotter = rosters.spotter(village.id()).map(helper.getLevel()::getEntity);
             helper.assertTrue(spotter.filter(Actor.class::isInstance).map(Actor.class::cast)
                             .flatMap(Actor::persona).equals(Optional.of(LevelDefense.SPOTTER)),
                     "the village should have a spotter");
             var all = new ArrayList<Entity>(guards);
             all.add(spotter.orElseThrow());
+            all.addAll(people);
             cleanUp(helper, village, all);
         });
     }
@@ -590,6 +599,22 @@ final class DefenseGameTests {
         return cleric;
     }
 
+    /**
+     * A grown villager in the world for each of the village's people still without one, bound to
+     * them as the census would (guards are enlisted from these). They stand still near {@code relative}.
+     */
+    private static List<Villager> inTheWorld(GameTestHelper helper, Village village, BlockPos relative) {
+        var villagers = new ArrayList<Villager>();
+        var census = village.census();
+        for (var person : census.unbound()) {
+            var villager = helper.spawn(EntityType.VILLAGER, relative.offset(villagers.size() % 3, 0, villagers.size() / 3));
+            villager.setNoAi(true);
+            census.bind(person.id(), villager.getUUID());
+            villagers.add(villager);
+        }
+        return villagers;
+    }
+
     private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
         return hireActorGuard(helper, village, relative, GuardRecruitment.GUARD_PERSONA.toString());
     }
@@ -692,6 +717,8 @@ final class DefenseGameTests {
         var level = helper.getLevel();
         var village = foundVillage(helper, "Baixas Teste");
         village.growPopulation(6);
+        // The replacement is enlisted from the village's people.
+        var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, 40);
         villages(helper).save(village);
         var rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
@@ -707,7 +734,9 @@ final class DefenseGameTests {
             helper.assertTrue(rosters.lost(village.id()) == 1, "the village should count one guard lost");
             helper.assertTrue(rosters.unreplaced(village.id()) == 0 && hired.size() == 2,
                     "the fallen guard should be replaced at once, roster " + hired);
-            cleanUp(helper, village, hired.stream().map(level::getEntity).filter(Objects::nonNull).toList());
+            var all = new ArrayList<Entity>(hired.stream().map(level::getEntity).filter(Objects::nonNull).toList());
+            all.addAll(people);
+            cleanUp(helper, village, all);
         });
     }
 

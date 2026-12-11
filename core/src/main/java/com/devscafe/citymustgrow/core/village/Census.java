@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.core.village;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,6 +22,10 @@ import java.util.function.Predicate;
  * ({@link #living()}). Newcomers, births, departures and deaths all go through here, so the count
  * and the names never disagree; the world adapter binds each inhabitant to a body (a villager)
  * and reports the bodies it finds or loses.
+ *
+ * <p>An inhabitant who takes up an office with tools ({@link #enlist}) is an actor in the world
+ * and still one of the people: they count, keep their name and family, and go back to being a
+ * villager when discharged. While serving they have no children.
  *
  * <p>Parents and spouse make a family tree. The dead and the gone are kept only while they are
  * an ancestor of someone living, up to {@link #REMEMBERED_GENERATIONS} generations, so the save
@@ -103,9 +108,50 @@ public final class Census {
         return people.values().stream().filter(person -> person.body().filter(body::equals).isPresent()).findFirst();
     }
 
-    /** The living with no body in the world yet, in the order they came. */
+    /** The living who serve as actors (hold an office), in the order they came. */
+    public List<Inhabitant> serving() {
+        return people.values().stream().filter(person -> person.living() && person.serving()).toList();
+    }
+
+    /**
+     * Grown villagers who could take up an office: living, adult, already in the world and serving
+     * in none, in the order they came.
+     */
+    public List<Inhabitant> enlistable(long day) {
+        return people.values().stream()
+                .filter(person -> person.living() && person.adult(day) && !person.serving() && person.body().isPresent())
+                .toList();
+    }
+
+    /**
+     * {@code id} takes up {@code office} (becomes an actor of that persona); {@code trade} is the
+     * villager profession they leave, to go back to. The world adapter binds the new body.
+     */
+    public Inhabitant enlist(InhabitantId id, ResourceId office, Optional<ResourceId> trade) {
+        var person = people.get(id);
+        if (person == null || !person.living() || person.serving()) {
+            throw new IllegalArgumentException("cannot enlist " + id);
+        }
+        var enlisted = person.withOffice(Optional.of(office), trade);
+        set(enlisted);
+        return enlisted;
+    }
+
+    /** {@code id} leaves their office and is a villager again (with the trade they had); returns them as they are now. */
+    public Inhabitant discharge(InhabitantId id) {
+        var person = people.get(id);
+        if (person == null || !person.serving()) {
+            throw new IllegalArgumentException("not serving: " + id);
+        }
+        var discharged = person.withOffice(Optional.empty(), person.trade());
+        set(discharged);
+        return discharged;
+    }
+
+    /** The living villagers with no body in the world yet, in the order they came (one serving always has one). */
     public List<Inhabitant> unbound() {
-        return people.values().stream().filter(person -> person.living() && person.body().isEmpty()).toList();
+        return people.values().stream().filter(person -> person.living() && !person.serving() && person.body().isEmpty())
+                .toList();
     }
 
     /** A grown newcomer with a family name of their own. */
@@ -154,16 +200,20 @@ public final class Census {
 
     /**
      * {@code count} people leave the village today: first those not yet in the world, then the
-     * last to come. Returns them as they were before leaving (for a village that takes them in).
+     * last to come, those serving last of all. Returns them as they were before leaving (for a village that takes them in).
      */
     public List<Inhabitant> depart(int count, long day) {
         var leaving = new ArrayList<Inhabitant>();
         var candidates = new ArrayList<>(unbound());
-        var bound = new ArrayList<>(livingPeople());
+        var bound = new ArrayList<>(livingPeople().stream().filter(person -> !person.serving()).toList());
         bound.removeAll(candidates);
+        var serving = new ArrayList<>(serving());
+        serving.removeAll(candidates);
         Collections.reverse(candidates);
         Collections.reverse(bound);
+        Collections.reverse(serving);
         candidates.addAll(bound);
+        candidates.addAll(serving);
         for (var person : candidates) {
             if (leaving.size() == count) {
                 break;
@@ -236,13 +286,14 @@ public final class Census {
         return a.parents().stream().anyMatch(b.parents()::contains);
     }
 
-    /** The married couples of living adults, each once, in the order the first of them came. */
+    /** The married couples of living adults, neither serving, each once, in the order the first of them came. */
     public List<List<InhabitantId>> couples(long day) {
         var couples = new ArrayList<List<InhabitantId>>();
         var seen = new TreeSet<InhabitantId>();
         for (var person : livingPeople()) {
             var spouse = person.spouse().map(people::get).filter(Inhabitant::living);
-            if (spouse.isPresent() && person.adult(day) && spouse.get().adult(day) && seen.add(person.id())
+            if (spouse.isPresent() && person.adult(day) && spouse.get().adult(day) && !person.serving()
+                    && !spouse.get().serving() && seen.add(person.id())
                     && seen.add(spouse.get().id())) {
                 couples.add(List.of(person.id(), spouse.get().id()));
             }
@@ -301,7 +352,7 @@ public final class Census {
             given = namer.given(random);
         }
         return new Inhabitant(person.id(), given, person.family(), person.parents(), person.spouse(), person.born(),
-                person.state(), person.since(), person.body());
+                person.state(), person.since(), person.body(), person.office(), person.trade());
     }
 
     private Inhabitant add(Inhabitant person) {

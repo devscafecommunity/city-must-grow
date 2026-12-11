@@ -9,6 +9,7 @@
   "citymustgrow.persona.heavy_guard": "Guarda Pesado",
   "citymustgrow.persona.settler": "Colono",
   "citymustgrow.actor.of_village": "%s de %s",
+  "citymustgrow.actor.person_of_village": "%1$s, %2$s de %3$s",
   "citymustgrow.persona.merchant": "Mercador",
   "citymustgrow.persona.caravaneer": "Caravaneiro",
   "key.citymustgrow.village_book": "Livro da vila",

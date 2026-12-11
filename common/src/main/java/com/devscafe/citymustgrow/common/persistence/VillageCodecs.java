@@ -141,7 +141,9 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("born").forGetter(Inhabitant::born),
             INHABITANT_STATE.lenientOptionalFieldOf("state", Inhabitant.State.LIVING).forGetter(Inhabitant::state),
             Codec.LONG.lenientOptionalFieldOf("since", 0L).forGetter(Inhabitant::since),
-            UUIDUtil.CODEC.lenientOptionalFieldOf("body").forGetter(Inhabitant::body)
+            UUIDUtil.CODEC.lenientOptionalFieldOf("body").forGetter(Inhabitant::body),
+            RESOURCE_ID.lenientOptionalFieldOf("office").forGetter(Inhabitant::office),
+            RESOURCE_ID.lenientOptionalFieldOf("trade").forGetter(Inhabitant::trade)
     ).apply(instance, Inhabitant::new));
 
     public static final Codec<Census.State> CENSUS = RecordCodecBuilder.create(instance -> instance.group(

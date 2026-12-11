@@ -115,16 +115,18 @@ public final class VillageDebug {
         var growth = new PopulationGrowth(content.get().economy().diet(), StandardSystems.RESERVE_DAYS,
                 StandardSystems.BIRTH_CHANCE);
         var outlook = growth.outlook(village);
-        reply(context, ("%s: %d people (%d with no villager yet), %d remembered; now: %s. Births today: up to %d"
+        reply(context, ("%s: %d people (%d with no villager yet, %d serving), %d remembered; now: %s. Births today: up to %d"
                 + " (free beds %d, couples at most %d, food for %d people over %d days%s)").formatted(
-                village.name(), village.population(), village.census().unbound().size(),
+                village.name(), village.population(), village.census().unbound().size(), village.census().serving().size(),
                 village.census().people().size(), report, outlook.most(), outlook.freeBeds(), outlook.couples(),
                 outlook.fedPeople(), StandardSystems.RESERVE_DAYS, outlook.rationing() ? ", rationing: none" : ""));
         long day = village.day();
         var census = village.census();
-        census.livingPeople().stream().limit(CENSUS_LINES).forEach(person -> reply(context, "  %s%s%s%s".formatted(
+        census.livingPeople().stream().limit(CENSUS_LINES).forEach(person -> reply(context, "  %s%s%s%s%s".formatted(
                 person.fullName(),
                 person.adult(day) ? "" : " (child)",
+                person.office().map(office -> ", serving as " + office.path()
+                        + person.trade().map(trade -> " (was " + trade.path() + ")").orElse("")).orElse(""),
                 person.parents().isEmpty() ? "" : ", child of " + person.parents().stream()
                         .map(parent -> census.find(parent).map(Inhabitant::fullName).orElse("?"))
                         .collect(java.util.stream.Collectors.joining(" and ")),

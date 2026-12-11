@@ -2,18 +2,25 @@ package com.devscafe.citymustgrow.gametest;
 
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.actor.Persona;
 import com.devscafe.citymustgrow.common.census.LevelCensus;
+import com.devscafe.citymustgrow.common.census.Offices;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.EnumMap;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -93,6 +100,64 @@ final class CensusGameTests {
         for (int z = 3; z <= 7; z += 2) {
             helper.setBlock(new BlockPos(12, 1, z), Blocks.AIR);
         }
+    }
+
+    /**
+     * Decision §3–4: a villager who takes up an office with tools is an actor of it and still one of
+     * the people (counted, same name, no longer a villager); discharged, it is a villager again with
+     * its name and former trade, and its death as a guard would be a death in the census.
+     */
+    static void aVillagerEnlistedAsGuardStillCountsAndComesBackAVillager(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(8, 1, 5))), Landscape.PLAINS),
+                "Alistamento", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        var farmer = villager(helper, new BlockPos(5, 1, 4));
+        farmer.setVillagerData(farmer.getVillagerData().withProfession(
+                level.registryAccess(), VillagerProfession.FARMER));
+        var other = villager(helper, new BlockPos(6, 1, 4));
+        var census = new LevelCensus(level, villages(helper), PLOT_RADIUS);
+        census.reconcile(village);
+        helper.assertTrue(village.population() == 2, "two people, got " + village.population());
+
+        var recruits = Offices.recruits(level, village);
+        helper.assertTrue(recruits.size() == 2 && recruits.getFirst().villager() == other,
+                "both may enlist, the one with no trade first: " + recruits);
+        var farmerPerson = village.census().byBody(farmer.getUUID()).orElseThrow();
+        var persona = new Persona(ResourceId.parse("citymustgrow:guard"), "x", 0,
+                new EnumMap<EquipmentSlot, net.minecraft.world.item.Item>(EquipmentSlot.class), 1f, 30, 2, true,
+                Optional.empty());
+        var guard = Offices.enlist(level, village, recruits.get(1), persona);
+        census.reconcile(village);
+
+        helper.assertFalse(farmer.isAlive(), "the villager is gone: it is the guard now");
+        helper.assertTrue(village.population() == 2, "the guard still counts, got " + village.population());
+        var serving = village.census().byBody(guard.getUUID()).orElseThrow();
+        helper.assertTrue(serving.id().equals(farmerPerson.id()) && serving.serving()
+                        && serving.trade().map(ResourceId::path).equals(Optional.of("farmer")),
+                "the guard is the same inhabitant, serving, and remembers its trade: " + serving);
+        helper.assertTrue(guard.getCustomName() != null && guard.getCustomName().getString().contains(farmerPerson.fullName()),
+                "the guard wears its name, got " + guard.getCustomName());
+        helper.assertTrue(Offices.recruits(level, village).size() == 1, "one serving is no recruit");
+
+        var back = Offices.discharge(level, village, guard).orElseThrow();
+        census.reconcile(village);
+        helper.assertFalse(guard.isAlive(), "the actor is gone");
+        var person = village.census().byBody(back.getUUID()).orElseThrow();
+        helper.assertTrue(person.id().equals(farmerPerson.id()) && !person.serving(), "a villager again: " + person);
+        helper.assertTrue(back.getVillagerData().profession().is(VillagerProfession.FARMER),
+                "it goes back to its trade");
+        helper.assertTrue(back.getCustomName() != null && back.getCustomName().getString().equals(farmerPerson.fullName()),
+                "with its name");
+        helper.assertTrue(village.population() == 2, "two people still, got " + village.population());
+
+        back.discard();
+        other.discard();
+        villages(helper).remove(village.id());
+        helper.succeed();
     }
 
     private static Villager villager(GameTestHelper helper, BlockPos at) {

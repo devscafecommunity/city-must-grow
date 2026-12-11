@@ -224,8 +224,34 @@ segundos, só nas vilas com um jogador a menos de 128 blocos) faz a reconciliaç
 comida para quantos, racionamento) e a lista de pessoas com pais e cônjuge. A crónica regista
 `born` e `died`. Os saves antigos dão nome às pessoas que contavam.
 
-Por fazer: os atores (guardas) ainda não são população; colonos que partem e chegam ganham pessoas
-novas (a expedição só guarda um número); os dados de nomes ainda não estão em data pack.
+Por fazer: colonos que partem e chegam ganham pessoas novas (a expedição só guarda um número); os
+dados de nomes ainda não estão em data pack.
+
+**Feito (passo 2, `feat/alistamento-da-populacao`): os guardas vêm da população (§4).**
+
+- `Inhabitant` ganhou `office` (a persona do ator enquanto serve) e `trade` (o ofício vanilla que
+  tinha, para voltar a ele). `Census.enlist` / `discharge` mudam o ofício sem mudar a pessoa (id,
+  nome, família, casa); quem serve conta na população, não tem filhos (fica fora dos casais) e é o
+  último a partir quando a vila perde gente.
+- `common.census.Offices` faz a conversão no mundo: o villager dá lugar a um ator da persona no
+  mesmo sítio (cama, posto de trabalho e ponto de encontro libertados) e o ator, dispensado, dá
+  lugar a um villager com o nome e o ofício que tinha. Nome sobre a cabeça do guarda:
+  "<nome>, <persona> de <vila>".
+- `GuardRecruitment`: no máximo um em cada `SHARE` = 2 habitantes serve (`serving`); a guarnição de
+  fundação é `min(3, serving)` e continua gratuita, mas é alistada entre os villagers adultos da vila
+  (primeiro os sem ofício, depois os nitwits, depois os outros). Sem ninguém para alistar não há
+  guarda (o pagamento é devolvido); a guarnição espera até 2 minutos pelos villagers e depois fica
+  com os que tem. A reposição de baixas também alista. Só há golem se não houver persona de guarda.
+- Uma vila que encolhe abaixo do que os guardas pedem dispensa um guarda por passo, fora de perigo
+  (o último alistado volta a villager).
+- `LevelCensus`: o corpo de um habitante pode ser um ator; a morte de um guarda é uma morte no censo.
+  Mundos existentes: os guardas atores que servem a vila e ainda não são habitantes entram no censo
+  como recém-chegados a servir (sem ofício anterior), quando há um jogador perto.
+- `debug village census` mostra quem serve e o que era.
+- Ainda de fora: o vigia e o clérigo continuam atores criados do nada (não são população); a Mesa do
+  Estratega e os beliches do quartel não existem; lenhadores, agricultores e mineiros continuam
+  villagers (§3, migração por fazer). O ofício devolvido não traz a experiência: um villager sem
+  posto de trabalho por perto pode perdê-lo, como no vanilla.
 
 ## 12. Nomes, censo e árvore genealógica
 

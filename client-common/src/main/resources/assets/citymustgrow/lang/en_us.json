@@ -9,6 +9,7 @@
   "citymustgrow.persona.heavy_guard": "Heavy Guard",
   "citymustgrow.persona.settler": "Settler",
   "citymustgrow.actor.of_village": "%s of %s",
+  "citymustgrow.actor.person_of_village": "%1$s, %2$s of %3$s",
   "citymustgrow.persona.merchant": "Merchant",
   "citymustgrow.persona.caravaneer": "Caravaneer",
   "key.citymustgrow.village_book": "Village book",

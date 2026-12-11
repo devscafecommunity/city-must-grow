@@ -8,9 +8,12 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 /**
- * When a village hires a guard and what it pays. A village keeps a guard on each round
- * ({@link GuardTactics#ROUND_GUARDS}) as soon as it has {@link #SETTLED_POPULATION} villagers: its
- * founding garrison, given free; a lost one is replaced and paid for. Beyond that it hires one more
+ * When a village enlists a guard and what it pays. Guards come from the village's own people: a
+ * grown villager takes up the office and becomes a guard actor, still counted in the census, so a
+ * village never has more guards than {@link #serving} of its people allow (at most one in
+ * {@link #SHARE}). A village keeps a guard on each round ({@link GuardTactics#ROUND_GUARDS}), as far
+ * as its people allow, as soon as it has {@link #SETTLED_POPULATION} people: its founding garrison,
+ * given free; a lost one is replaced and paid for. Beyond that it hires one more
  * only while its needs ask for more guards ({@code citymustgrow:guards}, the answer of its need for
  * security), never past {@code maxGuards}, and at most one hire per {@code cooldownTicks} so a
  * guard lost far away is not paid for twice.
@@ -46,8 +49,10 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
     public static final ResourceId GUARD_PERSONA = ResourceId.parse("citymustgrow:guard");
     /** No village has more guards than this, whatever its needs say (what its watch commands at once). */
     public static final int MAX_GUARDS = 8;
-    /** From this many villagers on, a village wants at least one guard. */
+    /** From this many people on, a village wants at least one guard. */
     public static final int SETTLED_POPULATION = 2;
+    /** At most one in this many of a village's people serve as guards: the rest live as villagers. */
+    public static final int SHARE = 2;
     /** One Minecraft day. */
     public static final long HIRE_COOLDOWN_TICKS = 24_000;
 
@@ -85,9 +90,14 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
                 MAX_GUARDS, HIRE_COOLDOWN_TICKS, GUARD_PERSONA);
     }
 
-    /** The guards a village keeps whatever its needs say: one on each round, once it is settled. */
+    /** The most guards {@code population} people can field: one in {@link #SHARE}, never past {@code maxGuards}. */
+    public int serving(int population) {
+        return population >= SETTLED_POPULATION ? Math.min(maxGuards, population / SHARE) : 0;
+    }
+
+    /** The guards a village keeps whatever its needs say: one on each round, as far as its people allow. */
     public int garrison(int population) {
-        return population >= SETTLED_POPULATION ? Math.min(maxGuards, GuardTactics.ROUND_GUARDS) : 0;
+        return Math.min(serving(population), GuardTactics.ROUND_GUARDS);
     }
 
     /**
@@ -95,7 +105,7 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
      * while its needs ask for {@code more}.
      */
     public int wanted(int population, int guards, boolean more) {
-        return Math.min(maxGuards, Math.max(garrison(population), more ? guards + 1 : 0));
+        return Math.min(serving(population), Math.max(garrison(population), more ? guards + 1 : 0));
     }
 
     /**
@@ -106,7 +116,7 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
      */
     public Optional<Price> tryHire(Village village, int guards, BooleanSupplier more, long ticksSinceLastHire,
                                    boolean everHired) {
-        if (ticksSinceLastHire < cooldownTicks || guards >= maxGuards) {
+        if (ticksSinceLastHire < cooldownTicks || guards >= serving(village.population())) {
             return Optional.empty();
         }
         if (guards >= garrison(village.population()) && !more.getAsBoolean()) {

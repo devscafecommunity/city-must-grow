@@ -2,8 +2,10 @@ package com.devscafe.citymustgrow.core.village;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -180,5 +182,63 @@ class CensusTest {
         counted.bear(3);
 
         assertThat(counted.random().nextLong()).isEqualTo(plain.random().nextLong());
+    }
+
+    private static final ResourceId GUARD = ResourceId.parse("citymustgrow:guard");
+    private static final ResourceId FARMER = ResourceId.parse("minecraft:farmer");
+
+    @Test
+    void an_enlisted_villager_still_counts_keeps_their_name_and_goes_back_to_their_trade() {
+        var village = village();
+        village.growPopulation(3);
+        var census = village.census();
+        census.livingPeople().forEach(person -> census.bind(person.id(), UUID.randomUUID()));
+        var recruit = census.enlistable(DAY).getFirst();
+
+        var guard = census.enlist(recruit.id(), GUARD, Optional.of(FARMER));
+        census.bind(guard.id(), UUID.randomUUID());
+
+        assertThat(village.population()).isEqualTo(3);
+        assertThat(census.serving()).extracting(Inhabitant::fullName).containsExactly(recruit.fullName());
+        assertThat(census.enlistable(DAY)).hasSize(2).noneMatch(person -> person.id().equals(recruit.id()));
+
+        var back = census.discharge(recruit.id());
+
+        assertThat(back.serving()).isFalse();
+        assertThat(back.trade()).contains(FARMER);
+        assertThat(back.fullName()).isEqualTo(recruit.fullName());
+        assertThat(census.serving()).isEmpty();
+        assertThat(village.population()).isEqualTo(3);
+    }
+
+    @Test
+    void those_serving_have_no_children_and_leave_last() {
+        var village = village();
+        village.growPopulation(2);
+        var census = village.census();
+        census.livingPeople().forEach(person -> census.bind(person.id(), UUID.randomUUID()));
+        var people = census.livingPeople();
+        census.marry(people.get(0).id(), people.get(1).id());
+        assertThat(census.couples(DAY + 2)).hasSize(1);
+
+        census.enlist(people.get(1).id(), GUARD, Optional.empty());
+
+        assertThat(census.couples(DAY + 2)).isEmpty();
+        assertThat(census.depart(1, DAY + 2)).extracting(Inhabitant::id).containsExactly(people.get(0).id());
+        assertThat(census.serving()).hasSize(1);
+    }
+
+    @Test
+    void one_serving_is_never_waiting_for_a_villager() {
+        var village = village();
+        village.growPopulation(1);
+        var census = village.census();
+        var person = census.livingPeople().getFirst();
+        census.bind(person.id(), UUID.randomUUID());
+        census.enlist(person.id(), GUARD, Optional.empty());
+        census.unbind(person.id());
+
+        assertThat(census.unbound()).isEmpty();
+        assertThat(census.enlistable(DAY)).isEmpty();
     }
 }

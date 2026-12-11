@@ -38,6 +38,8 @@ public final class CityMustGrowGameTests {
                     CareGameTests::theSmithMendsTheGolemAndTheClericHealsTheWounded),
             new Entry("the_census_names_its_villagers_gives_the_born_a_body_and_counts_the_dead",
                     CensusGameTests::theCensusNamesItsVillagersGivesTheBornABodyAndCountsTheDead),
+            new Entry("a_villager_enlisted_as_guard_still_counts_and_comes_back_a_villager",
+                    CensusGameTests::aVillagerEnlistedAsGuardStillCountsAndComesBackAVillager),
             new Entry("the_village_chest_opens_onto_the_whole_stock_by_pages",
                     StorehouseGameTests::theVillageChestOpensOntoTheWholeStockByPages),
             new Entry("a_full_stock_turns_goods_away_until_a_storehouse_makes_room",
