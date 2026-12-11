@@ -129,6 +129,27 @@ public final class LevelConstruction implements ConstructionWorld {
         return byKind.get(placement.kind()).apply(pos, target);
     }
 
+    /**
+     * Whether {@link #place} would change something at {@code at} now (what it would answer
+     * {@link Result#PLACED}): a step still to do. An unloaded spot counts as to do, for later.
+     */
+    public boolean pending(Position at, Blueprint blueprint, Placement placement, int rotation) {
+        var pos = new BlockPos(at.x(), at.y(), at.z());
+        if (!level.isLoaded(pos)) {
+            return true;
+        }
+        var current = level.getBlockState(pos);
+        return switch (placement.kind()) {
+            case FILL, FOUNDATION -> current.isAir() || current.canBeReplaced();
+            case AIR -> !current.isAir() && isClearable(pos, current);
+            case SOLID, DETAIL -> blueprints.find(blueprint.id())
+                    .map(loaded -> wetted(turned(loaded.palette().get(placement.state()), rotation), current))
+                    .filter(target -> !current.equals(target))
+                    .map(target -> current.isAir() || isClearable(pos, current))
+                    .orElse(false);
+        };
+    }
+
     private Result fill(BlockPos pos, BlockState with) {
         var current = level.getBlockState(pos);
         return current.isAir() || current.canBeReplaced() ? set(pos, with) : Result.UNCHANGED;

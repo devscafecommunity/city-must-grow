@@ -13,9 +13,13 @@ import com.devscafe.citymustgrow.core.structure.RoadGrade;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
+import com.devscafe.citymustgrow.core.app.WallPiece;
+import com.devscafe.citymustgrow.core.app.WallPieces;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.defense.WallPlan;
+import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
@@ -47,6 +51,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -638,6 +643,54 @@ class ShippedContentTest {
                 }
             }
         }
+    }
+
+    /**
+     * The wall's towers and gatehouses (docs/decisions/integracao-dos-geradores.md, step 4): as the
+     * cartographer draws them round a village, in every landscape and stone of wall, every block is
+     * priced, and a tower costs about what a watchtower does, a gatehouse two of them.
+     */
+    @Test
+    void the_towers_and_gatehouses_of_the_wall_are_priced_in_every_landscape_and_stone() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        int side = 100;
+        var order = new ArrayList<Position>();
+        for (int x = 0; x < side; x++) {
+            order.add(new Position(x, 0, 0));
+        }
+        for (int z = 0; z < side; z++) {
+            order.add(new Position(side, 0, z));
+        }
+        for (int x = side; x > 0; x--) {
+            order.add(new Position(x, 0, side));
+        }
+        for (int z = side; z > 0; z--) {
+            order.add(new Position(0, 0, z));
+        }
+        var found = new TreeMap<Position, WallPlan.Column>();
+        for (int i = 0; i < order.size(); i++) {
+            boolean gate = Math.abs(i % side - side / 2) <= 1;
+            found.put(order.get(i), new WallPlan.Column(64, gate ? WallPlan.Ground.WAY : WallPlan.Ground.LAND));
+        }
+        var ring = new WallPieces.Ring(order, found, Walls.interior(order), (x, z) -> 64, (x, z) -> false);
+        var prices = new TreeMap<String, long[]>();
+        for (var landscape : Landscape.values()) {
+            for (var style : List.of(Walls.Style.STONE, Walls.Style.BRICK)) {
+                var pieces = WallPieces.plan(ring, style, landscape, landscape.ordinal(), List.of());
+                assertThat(pieces).extracting(WallPiece::kind).contains(WallPiece.Kind.TOWER, WallPiece.Kind.GATEHOUSE);
+                for (var piece : pieces) {
+                    var bill = Structures.emit(piece.recipe()).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + piece.recipe().id()).allMatch(content.materials().perItem()::containsKey);
+                    long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                    boolean desert = piece.recipe().palette().startsWith(Palettes.SANDSTONE);
+                    var key = piece.kind() + " " + style + (desert ? " desert" : "");
+                    prices.merge(key, new long[] {raw, raw}, (a, b) -> new long[] {Math.min(a[0], b[0]), Math.max(a[1], b[1])});
+                }
+            }
+        }
+        // A tower costs about a watchtower (a city's, of two storeys, twice that); a gatehouse, two towers and the room between.
+        prices.forEach((key, range) -> assertThat(range[0]).as(key).isGreaterThanOrEqualTo(key.startsWith("TOWER") ? 150L : 400L));
+        prices.forEach((key, range) -> assertThat(range[1]).as(key).isLessThanOrEqualTo(key.startsWith("TOWER") ? 600L : 1_200L));
     }
 
     @Test

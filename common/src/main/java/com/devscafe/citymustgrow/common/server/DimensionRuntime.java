@@ -281,7 +281,8 @@ public final class DimensionRuntime {
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding())
                         .withRules(() -> config.get().detection())
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
-                remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas)),
+                remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
+                        java.util.Optional.of(() -> content.content().materials()))),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),

@@ -1,7 +1,8 @@
 # Integração dos geradores na vila
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta**; passo 1 (torre de vigia e armazém) e o salão de grau 1 do passo 2 feitos, ver secção 6.
+Estado: **proposta**; passo 1 (torre de vigia e armazém), o salão de grau 1 do passo 2 e o passo 4 (torres e portões no
+muro) feitos, ver secção 6.
 
 ## 1. Contexto
 
@@ -155,3 +156,75 @@ Por resolver (passo 2b, paço e castelo):
 - **Chão para crescer.** Um salão de 15 não chega a castelo (23 ou mais). Ver secção 3, ponto 5.
 - **Nada foi visto em jogo.** Os GameTests põem o sino e as bancadas num salão gerado, mas uma vila
   a construir a sua câmara gerada ainda não foi vista.
+
+### Passo 4: torres e portões no muro (feito)
+
+O que existe:
+
+- **O muro de pedra tem torres e portões.** `WallPieces` (`core.app`) escolhe, sobre o anel do muro
+  (`Walls.outline`, pela ordem em que corre) e o que se encontrou em cada coluna, onde ficam as
+  peças (`WallPiece`): um `gatehouse` sobre cada abertura de até `GATE_WIDTH` (linhas cardeais e
+  caminhos), a passagem centrada na abertura; uma `wall_tower` em cada canto, no fim do troço reto
+  com a ponta encostada à volta; e mais torres ao longo do muro, a cada `SPACING` = 24 colunas no
+  mínimo (3 × `WallPosts.SPACING`), nunca a menos de `GATE_CLEARANCE` = 8 colunas de muro de um
+  portão nem a menos de `APART` = 12 de outra torre. A mesma vila tem sempre as mesmas peças
+  (semente da vila, ordem do anel).
+- **Onde cabe.** Só onde o anel corre a direito por toda a peça, nada mais do anel nem nenhum lote
+  fica debaixo dela, o chão está a ±2 (`LEVEL`) do `floor` da coluna do eixo (o construtor nivela
+  o resto, como numa casa), e o muro de cada lado tem o topo a ±1 do adarve da peça
+  (`floor + RAMPART`). Senão a posição salta-se.
+- **Rodadas para o anel.** As plantas são desenhadas com o muro a correr norte–sul; a peça roda em
+  quartos de volta (`Orientation`) para pôr a vila do lado da porta ao pé. Os dois lados são
+  ímpares, por isso o meio fica no meio; um teste verifica que a coluna do muro de cada receita cai
+  nas colunas do anel nas quatro rotações e que a passagem do portão fica `CLEAR`.
+- **Pela pedra do muro, não pelo nível.** Só o muro de blocos inteiros as tem: a paliçada fica com
+  as estacas. A paleta é a da paisagem no *tier* do estilo do muro (`Palettes.forVillage(paisagem,
+  tier)`): pedregulho → pedra, tijolo de pedra → tijolo. Numa vila (`STONE`), torre 7×7 de 1 andar
+  e portão 7×15; numa cidade (`BRICK`), torre 9×9 de 2 andares e portão 9×19, ou os de vila onde
+  esses não cabem.
+- **O cartógrafo constrói-as.** Depois do muro, não antes: com as colunas e as escadas todas
+  postas, o cartógrafo vai ao pé da peça mais próxima que a vila pode pagar, paga a conta inteira
+  (`material_cost`, como uma casa), desfaz as colunas e degraus do muro que estavam no chão dela
+  (o material volta ao stock) e levanta-a pela ordem do construtor (`BuildOrder`), uns blocos de
+  cada vez (`PIECE_BLOCKS` = 4) ao pé dela. Uma peça começada acaba-se antes de outra começar, e
+  mesmo sem pedregulho para o muro. As colunas do anel debaixo de uma peça começada são dela
+  (`WallPlan.Ground.TOWER`): o plano não as constrói e os troços acabam contra ela.
+- **Lembradas e desfeitas.** As peças começadas ficam em `WallsSavedData` (receita, meio,
+  rotação, `floor`). Uma peça que o anel já não atravessa da mesma maneira (a vila cresceu), ou de
+  outra pedra (o muro subiu de estilo), é desfeita: o que ainda está como foi posto sai, de cima
+  para baixo, e o material volta ao stock; as colunas voltam a ser do muro. Quando o anel é
+  redesenhado, as peças são revistas e o que lhes faltar é reposto.
+- **O muro só está fechado** quando nenhuma peça começada está por acabar (as colunas dela já
+  saíram). A passagem de um portão construído conta como caminho que cruza o anel.
+- **Debug.** `debug village wall` levanta também as torres e os portões, e `wall remove` desfá-los;
+  `wall plan` diz quantas torres e portões tem e quantos estão de pé.
+
+Preço (sem estilo de vila, em unidades de `material_cost`, as peças que o cartógrafo desenha num
+anel de 400 colunas):
+
+| Peça | Vila (pedregulho) | Vila, deserto | Cidade (tijolo) | Cidade, deserto |
+|---|---|---|---|---|
+| Torre (para comparar: torre de vigia 350 a 380) | 181 a 239 | 265 | 181 a 464 | 265 a 541 |
+| Portão | 490 a 647 | 729 | 759 a 980 | 1157 |
+
+Onde difere do desenho, e porquê:
+
+| Desenho ([muralha-torres-portoes.md §3](muralha-torres-portoes.md)) | Implementado | Porquê |
+|---|---|---|
+| Torres também num canto, rodadas para o troço mais longo | No fim do troço reto, encostadas à volta | O gerador só desenha o muro reto; assim nenhum troço entra pela face da torre e não há porta a mais |
+| A paliçada tem a torre de madeira | A paliçada não tem peças | Uma torre de 4 de altura com tocos de troncos ao lado de uma cerca de 1 não fecha nada; e a torre teria de ser desfeita logo que o muro passa a pedra |
+| Nivelar o lote ao `floor` do eixo | Aceita chão a ±2 e deixa o resto ao construtor | O construtor já enche buracos até 2 (`BuildOrder.FILL_DEPTH`) e limpa o chão natural; mais do que isso é saltar o lugar |
+| Sem escadas do muro perto de uma torre; portas do adarve como cabeças de escada em `WallPosts` | As escadas ficam; só se afastam das peças começadas | Os arqueiros sobem pelas escadas (testado em jogo); subir pela escada em caracol de uma torre não foi visto. Uma torre por começar pode ver desfeitos os degraus que lhe ficam no chão |
+| Postos no passadiço do portão e no último andar das torres | Não feito | Pela mesma razão: só as escadas do muro levam a postos |
+
+Por resolver:
+
+- **Nada foi visto em jogo.** Os testes do `core` põem as peças num anel quadrado e o GameTest do
+  `debug village wall` foi ajustado para elas, mas uma vila a levantar uma torre ou um portão
+  numa encosta ainda não foi vista. Um anel pequeno (uma vila de uma câmara) tem troços curtos e
+  muitas vezes nenhuma peça cabe.
+- **Postos e escadas pelas torres** (secção 3.6 e 3.7 da nota da muralha).
+- **Preço.** Um portão de cidade no deserto custa 1157, umas seis casas; pago de uma vez, pode
+  fazer a vila esperar muito. Pagar por partes, como uma casa, fica para quando for visto em jogo.
+- O anel pode virar de modo (portões nos eixos ↔ portões nos caminhos) se a contagem de caminhos
+  mudar; a passagem de um portão construído fora dos eixos conta como caminho para o evitar.

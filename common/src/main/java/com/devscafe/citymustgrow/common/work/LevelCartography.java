@@ -2,15 +2,26 @@ package com.devscafe.citymustgrow.common.work;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
+import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
+import com.devscafe.citymustgrow.common.building.LevelItemGroups;
+import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.defense.VillageOutline;
 import com.devscafe.citymustgrow.common.defense.WallWalk;
+import com.devscafe.citymustgrow.core.app.WallPiece;
+import com.devscafe.citymustgrow.core.app.WallPieces;
+import com.devscafe.citymustgrow.core.building.BuildOrder;
+import com.devscafe.citymustgrow.core.building.Orientation;
+import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.defense.WallPlan;
 import com.devscafe.citymustgrow.core.defense.WallPosts;
 import com.devscafe.citymustgrow.core.defense.Walls;
+import com.devscafe.citymustgrow.core.economy.MaterialCosts;
+import com.devscafe.citymustgrow.core.economy.Payment;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Bridges;
 import com.devscafe.citymustgrow.core.planning.Streets;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
@@ -26,6 +37,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -46,7 +58,11 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * ({@link WallPlan}: never in water, nor on a scrap of land between two waters); a wall of whole
  * blocks has stairs up to its walk. Each block is paid from the village's stock when laid; a
  * village short of material waits, and a spot nobody could get to is left for later
- * ({@link #giveUp}).
+ * ({@link #giveUp}). Once the wall of whole blocks is laid, its towers and gatehouses
+ * ({@link WallPieces}) are raised across it, one at a time, each paid for whole when started and
+ * then built block by block from its foot, as a builder raises a house; the wall's columns where
+ * one stands come down when it is started, and it is taken down again when the wall no longer runs
+ * through it (the village grew past it, or its wall rose to another stone).
  */
 public final class LevelCartography {
 
@@ -64,6 +80,8 @@ public final class LevelCartography {
     static final long STAND_CLEAR_TICKS = 100;
     /** The walk on the wall is looked at again this often: what of it stands, its stairs, its posts. */
     static final long WALK_TICKS = 100;
+    /** Blocks of a tower or a gatehouse laid each time the cartographer is at its foot. */
+    static final int PIECE_BLOCKS = 4;
 
     private record Walk(long at, WallWalk walk) {
     }
@@ -104,6 +122,16 @@ public final class LevelCartography {
     private final Consumer<Village> villages;
     /** Whether a need of the village asks for a work now (its wall, bridges); everything, till someone says. */
     private BiPredicate<Village, VillageWork> ordered = (village, work) -> true;
+    /** The blueprints of the wall's towers and gatehouses; none, and so none raised, till {@link #withPieces}. */
+    private TemplateBlueprints blueprints;
+    private LevelConstruction construction;
+    private Supplier<MaterialCosts> costs = () -> MaterialCosts.NONE;
+    /** The towers and gatehouses of each village's wall, drawn with its plan. */
+    private final Map<VillageId, List<WallPiece>> pieces = new HashMap<>();
+    /** How far along its steps each piece being raised is known to be done. */
+    private final Map<VillageId, Map<WallPiece, Integer>> cursors = new HashMap<>();
+    /** The steps of each piece's blueprint, in the order they are laid. */
+    private final Map<com.devscafe.citymustgrow.api.ResourceId, List<Placement>> steps = new HashMap<>();
 
     public LevelCartography(ServerLevel level) {
         this(level, village -> { });
@@ -159,6 +187,18 @@ public final class LevelCartography {
         return this;
     }
 
+    /**
+     * The wall of whole blocks has its towers and gatehouses ({@link WallPieces}), drawn from
+     * {@code blueprints} and paid for at the prices of {@code costs}. Without them the wall is
+     * columns and stairs only.
+     */
+    public LevelCartography withPieces(TemplateBlueprints blueprints, Supplier<MaterialCosts> costs) {
+        this.blueprints = blueprints;
+        this.construction = new LevelConstruction(level, blueprints);
+        this.costs = costs;
+        return this;
+    }
+
     /** Columns of bridge deck the village's footpaths still need over water. */
     public int bridgesMissing(Village village) {
         return (int) bridgesOf(village).stream().map(LevelCartography::pos).filter(footpaths::isOpenWater).count();
@@ -178,12 +218,16 @@ public final class LevelCartography {
             // RP.6: the gates are where the village's ways cross the ring; only a village with
             // fewer than two such crossings gets gateways cut on the axes through its center.
             var whole = Walls.outline(points, village.site().center(), false);
-            var crossed = whole.stream().filter(this::isCrossed).toList();
+            // A gatehouse's passage is a way through, paved or not.
+            var passages = started(village).stream().flatMap(piece -> piece.passage().stream())
+                    .filter(column -> !onAxis(column, village.site().center())).collect(java.util.stream.Collectors.toSet());
+            var crossed = whole.stream().filter(column -> isCrossed(column) || passages.contains(column)).toList();
             var wall = crossed.size() >= MIN_WAY_GATES ? whole : Walls.outline(points, village.site().center());
             walls.put(village.id(), wall);
             rings.put(village.id(), whole);
             plans.remove(village.id());
             stairs.remove(village.id());
+            cursors.remove(village.id()); // its pieces are looked over again: a block knocked out is put back
             // Its gates: the gaps of the ring (the gateways cut on the axes) and where its ways cross it.
             var standing = Set.copyOf(wall);
             var open = Set.copyOf(crossed);
@@ -219,16 +263,230 @@ public final class LevelCartography {
         var whole = rings.getOrDefault(village.id(), List.of());
         var standing = Set.copyOf(walls.getOrDefault(village.id(), List.of()));
         var mine = ours(village);
+        var interior = Walls.interior(whole);
+        // The ring's columns a piece started stands on are its own.
+        var started = blueprints != null ? started(village) : List.<WallPiece>of();
         var ring = new HashMap<Position, WallPlan.Column>();
-        whole.forEach(column -> ring.put(column, look(column, mine, !standing.contains(column))));
+        whole.forEach(column -> ring.put(column, started.stream().filter(piece -> piece.line().contains(column)).findFirst()
+                .map(piece -> new WallPlan.Column(piece.floor(), WallPlan.Ground.TOWER))
+                .orElseGet(() -> look(column, mine, !standing.contains(column)))));
+        var designed = List.<WallPiece>of();
+        if (blueprints != null) {
+            var lots = village.plan().lots();
+            designed = WallPieces.plan(new WallPieces.Ring(whole, ring, interior, (x, z) -> groundAt(new Position(x, 0, z)),
+                            (x, z) -> lots.stream().anyMatch(lot -> x >= lot.origin().x() && x <= lot.maxX()
+                                    && z >= lot.origin().z() && z <= lot.maxZ())),
+                    style.get(), village.site().landscape(), WallPieces.seed(village.id()), started);
+            // A piece the wall no longer runs through, or of another stone, comes down; its columns are the wall's again.
+            for (var piece : started) {
+                if (!designed.contains(piece)) {
+                    takeDown(village, piece);
+                    piece.line().stream().filter(ring::containsKey)
+                            .forEach(column -> ring.put(column, look(column, mine, !standing.contains(column))));
+                }
+            }
+        }
         var plan = WallPlan.of(ring, style.get());
         plans.put(village.id(), plan);
-        stairs.put(village.id(), plan.stairs(Walls.interior(whole), (x, z) -> floorAt(new Position(x, 0, z), mine)));
+        pieces.put(village.id(), designed);
+        // The stairs keep off the pieces started; one not started yet takes down the steps in its way when it is.
+        var onPieces = designed.stream().filter(piece -> isStarted(village, piece)).toList();
+        stairs.put(village.id(), plan.stairs((x, z) -> interior.test(x, z) && onPieces.stream().noneMatch(piece -> piece.covers(x, z)),
+                (x, z) -> floorAt(new Position(x, 0, z), mine)));
         if (plan.waterColumns() > 0) {
             CityMustGrow.LOG.debug("{}: {} of the ring's {} columns are water, left open; {} to wall in {} stretches",
                     village.name(), plan.waterColumns(), whole.size(), plan.columns().size(), plan.stretches().size());
         }
         return Optional.of(plan);
+    }
+
+    /** The towers and gatehouses of the village's wall, standing or to raise, drawn with its plan ({@link WallPieces}). */
+    public List<WallPiece> piecesOf(Village village) {
+        return planOf(village).map(plan -> pieces.getOrDefault(village.id(), List.<WallPiece>of())).orElse(List.of());
+    }
+
+    /** The pieces the village started (paid for, and raised or being raised). */
+    private List<WallPiece> started(Village village) {
+        return built.pieces(village.id()).stream()
+                .flatMap(saved -> StructureRecipe.read(saved.recipe()).flatMap(recipe -> WallPiece.of(recipe, saved.center(),
+                        saved.rotation(), saved.floor())).stream())
+                .toList();
+    }
+
+    private boolean isStarted(Village village, WallPiece piece) {
+        return built.pieces(village.id()).contains(saved(piece));
+    }
+
+    private static WallsSavedData.Piece saved(WallPiece piece) {
+        return new WallsSavedData.Piece(piece.recipe().id(), piece.center(), piece.rotation(), piece.floor());
+    }
+
+    /** Whether the column is in a gateway cut on the cardinal lines through the village's center. */
+    private static boolean onAxis(Position column, Position center) {
+        return Math.abs(column.x() - center.x()) <= Walls.GATE_WIDTH / 2 || Math.abs(column.z() - center.z()) <= Walls.GATE_WIDTH / 2;
+    }
+
+    /**
+     * The floor of a column a piece could stand over: the first free block over natural ground, a
+     * path or a paving (a gatehouse stands over the way through it); {@link Integer#MIN_VALUE} over
+     * water, a tree, a roof, or where the world is not loaded.
+     */
+    private int groundAt(Position cell) {
+        var base = new BlockPos(cell.x(), level.getMinY(), cell.z());
+        if (!level.isLoaded(base)) {
+            return Integer.MIN_VALUE;
+        }
+        var spot = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, base);
+        var ground = spot.below();
+        var state = level.getBlockState(ground);
+        if (!level.getFluidState(ground).isEmpty()) {
+            return Integer.MIN_VALUE;
+        }
+        boolean way = state.is(Blocks.DIRT_PATH) || StreetsSavedData.isPaving(state);
+        return way || isFirmGround(ground) ? spot.getY() : Integer.MIN_VALUE;
+    }
+
+    /** The steps of a piece's blueprint in the order they are laid; empty if it cannot be read. */
+    private Optional<Map.Entry<TemplateBlueprints.Loaded, List<Placement>>> stepsOf(WallPiece piece) {
+        if (blueprints == null) {
+            return Optional.empty();
+        }
+        return blueprints.find(piece.recipe().id()).map(loaded -> Map.entry(loaded,
+                steps.computeIfAbsent(piece.recipe().id(), id -> BuildOrder.steps(loaded.blueprint()))));
+    }
+
+    private static Position placed(WallPiece piece, TemplateBlueprints.Loaded loaded, Placement step) {
+        return Orientation.place(piece.lot(), loaded.blueprint(), piece.rotation(), step);
+    }
+
+    /**
+     * The index of the first step of the piece still to lay, from where it was known to be done
+     * (looked over again when the ring is drawn again); empty once the piece stands whole.
+     */
+    private java.util.OptionalInt pendingStep(Village village, WallPiece piece) {
+        var found = stepsOf(piece);
+        if (found.isEmpty()) {
+            return java.util.OptionalInt.empty();
+        }
+        var loaded = found.get().getKey();
+        var all = found.get().getValue();
+        var known = cursors.computeIfAbsent(village.id(), id -> new HashMap<>());
+        int at = known.getOrDefault(piece, 0);
+        while (at < all.size() && !construction.pending(placed(piece, loaded, all.get(at)), loaded.blueprint(), all.get(at),
+                piece.rotation())) {
+            at++;
+        }
+        known.put(piece, at);
+        return at < all.size() ? java.util.OptionalInt.of(at) : java.util.OptionalInt.empty();
+    }
+
+    /** Whether a piece the village started is not yet whole. */
+    private boolean raising(Village village) {
+        return piecesOf(village).stream().anyMatch(piece -> isStarted(village, piece) && pendingStep(village, piece).isPresent());
+    }
+
+    /**
+     * Where the cartographer goes to raise a piece of the wall: the foot of the nearest one it
+     * started and has not finished; else, once nothing of the wall itself is left to lay
+     * ({@code wallLeft} false), of the nearest it can pay for whole.
+     */
+    private Optional<BlockPos> pieceSpot(Village village, boolean wallLeft, Comparator<BlockPos> nearest) {
+        var all = piecesOf(village);
+        var going = all.stream().filter(piece -> isStarted(village, piece) && pendingStep(village, piece).isPresent())
+                .map(piece -> pos(piece.foot())).filter(at -> !waiting(village, at)).min(nearest);
+        if (going.isPresent() || wallLeft) {
+            return going;
+        }
+        var groups = new LevelItemGroups();
+        return all.stream().filter(piece -> !isStarted(village, piece))
+                .filter(piece -> stepsOf(piece).map(found -> Payment.canPay(village.stockpile(),
+                        costs.get().costOf(found.getKey().blueprint().bill()), groups)).orElse(false))
+                .map(piece -> pos(piece.foot())).filter(at -> !waiting(village, at)).min(nearest);
+    }
+
+    /**
+     * Raises the piece whose foot is {@code at} a little: started (paid for whole, the wall's own
+     * columns and steps on its ground taken down, their material back) if it was not, then the next
+     * {@link #PIECE_BLOCKS} blocks of it. False if nothing was done (it cannot be paid for yet).
+     */
+    private boolean raisePiece(Village village, WallPiece piece, int blocks) {
+        var found = stepsOf(piece);
+        if (found.isEmpty()) {
+            return false;
+        }
+        var loaded = found.get().getKey();
+        boolean began = false;
+        if (!isStarted(village, piece)) {
+            var cost = costs.get().costOf(loaded.blueprint().bill());
+            if (!free && !Payment.tryPay(village.stockpile(), cost, new LevelItemGroups())) {
+                notBefore.computeIfAbsent(village.id(), id -> new HashMap<>()).put(piece.foot(), level.getGameTime() + STAND_CLEAR_TICKS);
+                return false;
+            }
+            for (var column : built.columns(village.id())) {
+                if (piece.covers(column.x(), column.z()) && level.isLoaded(pos(column))) {
+                    takeDown(village, pos(column));
+                    built.remove(village.id(), column);
+                }
+            }
+            built.addPiece(village.id(), saved(piece));
+            // Drawn again: the ring's columns under it are its own now, and the stairs keep off it.
+            plans.remove(village.id());
+            stairs.remove(village.id());
+            walks.remove(village.id());
+            began = true;
+            CityMustGrow.LOG.info("{}: started a {} across its wall at {}", village.name(), piece.recipe().type(), piece.center());
+        }
+        var all = found.get().getValue();
+        int laid = 0;
+        while (laid < blocks) {
+            var step = pendingStep(village, piece);
+            if (step.isEmpty()) {
+                break;
+            }
+            var placement = all.get(step.getAsInt());
+            var result = construction.place(placed(piece, loaded, placement), loaded.blueprint(), placement, piece.rotation());
+            if (result == com.devscafe.citymustgrow.core.building.ConstructionWorld.Result.UNLOADED) {
+                break;
+            }
+            cursors.get(village.id()).put(piece, step.getAsInt() + 1);
+            if (result == com.devscafe.citymustgrow.core.building.ConstructionWorld.Result.PLACED) {
+                laid++;
+            }
+        }
+        return began || laid > 0;
+    }
+
+    /**
+     * Takes down what of the piece still stands as it was laid, top first, the material back in
+     * stock (a block someone changed since is left), and forgets it.
+     */
+    private void takeDown(Village village, WallPiece piece) {
+        stepsOf(piece).ifPresent(found -> {
+            var loaded = found.getKey();
+            var blueprint = loaded.blueprint();
+            blueprint.placements().stream().filter(placement -> placement.kind().builds())
+                    .sorted(Comparator.comparingInt(Placement::y).reversed())
+                    .forEach(placement -> {
+                        var at = pos(placed(piece, loaded, placement));
+                        var laid = LevelConstruction.turned(loaded.palette().get(placement.state()), piece.rotation());
+                        if (level.isLoaded(at) && level.getBlockState(at).is(laid.getBlock())) {
+                            level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                            var item = blueprint.items().get(placement.state());
+                            if (!free && item != null) {
+                                village.stockpile().deposit(item, 1);
+                            }
+                        }
+                    });
+        });
+        built.removePiece(village.id(), saved(piece));
+        if (!free) {
+            villages.accept(village);
+        }
+        var known = cursors.get(village.id());
+        if (known != null) {
+            known.remove(piece);
+        }
+        CityMustGrow.LOG.info("{}: took down the {} across its wall at {}", village.name(), piece.recipe().type(), piece.center());
     }
 
     /** The style of the village's wall: that of its level, unless a debug command set another. */
@@ -237,8 +495,8 @@ public final class LevelCartography {
         return set != null ? Optional.of(set) : Walls.styleFor(VillageLevel.of(village));
     }
 
-    /** What {@link #raiseNow} did. */
-    public record Raised(Optional<Walls.Style> style, int columns, int steps, int left, int water) {
+    /** What {@link #raiseNow} did: {@code pieces}, the towers and gatehouses raised across it. */
+    public record Raised(Optional<Walls.Style> style, int columns, int steps, int left, int water, int pieces) {
     }
 
     /**
@@ -252,7 +510,7 @@ public final class LevelCartography {
     public Raised raiseNow(Village village, java.util.OptionalInt asLevel) {
         var style = asLevel.isPresent() ? Walls.styleFor(asLevel.getAsInt()) : Walls.styleFor(VillageLevel.of(village));
         if (style.isEmpty()) {
-            return new Raised(Optional.empty(), 0, 0, 0, 0);
+            return new Raised(Optional.empty(), 0, 0, 0, 0, 0);
         }
         free = true;
         try {
@@ -287,10 +545,18 @@ public final class LevelCartography {
                     break;
                 }
             }
+            // Then its towers and gatehouses, whole.
+            int raised = 0;
+            for (var piece : List.copyOf(piecesOf(village))) {
+                if (raisePiece(village, piece, Integer.MAX_VALUE)) {
+                    raised++;
+                }
+            }
+            var after = planOf(village).orElseThrow();
             var mine = ours(village);
-            int left = (int) plan.columns().stream().filter(column -> wallSpot(column, plan, mine).isPresent()).count();
+            int left = (int) after.columns().stream().filter(column -> wallSpot(column, after, mine).isPresent()).count();
             notBefore.remove(village.id());
-            return new Raised(style, columns, steps, left, plan.waterColumns());
+            return new Raised(style, columns, steps, left, plan.waterColumns(), raised);
         } finally {
             free = false;
         }
@@ -320,6 +586,13 @@ public final class LevelCartography {
                 down++;
             }
         }
+        if (blueprints != null) {
+            for (var piece : started(village)) {
+                takeDown(village, piece);
+            }
+        }
+        pieces.remove(village.id());
+        cursors.remove(village.id());
         forced.remove(village.id());
         outlinedAt.remove(village.id());
         plans.remove(village.id());
@@ -342,12 +615,15 @@ public final class LevelCartography {
         var mine = ours(village);
         long toBuild = plan.get().columns().stream().filter(column -> wallSpot(column, plan.get(), mine).isPresent()).count();
         var steps = stairsOf(village);
+        var drawn = piecesOf(village);
+        long towers = drawn.stream().filter(piece -> piece.kind() == WallPiece.Kind.TOWER).count();
+        long raised = drawn.stream().filter(piece -> isStarted(village, piece) && pendingStep(village, piece).isEmpty()).count();
         return ("%s wall, ring of %d columns: %d to wall in %d stretches (%d still to build), %d water left open, %d stairs,"
-                + " %d posts for archers on the walk%s")
+                + " %d posts for archers on the walk, %d towers and %d gatehouses (%d raised)%s")
                 .formatted(plan.get().style().name().toLowerCase(java.util.Locale.ROOT) + setByDebug,
                         rings.getOrDefault(village.id(), List.of()).size(), plan.get().columns().size(),
                         plan.get().stretches().size(), toBuild, plan.get().waterColumns(), steps.size(),
-                        surveyWalk(village).posts().size(),
+                        surveyWalk(village).posts().size(), towers, drawn.size() - towers, raised,
                         plan.get().shutByNature() ? "; water all round, nothing to wall" : "");
     }
 
@@ -606,7 +882,9 @@ public final class LevelCartography {
             return false;
         }
         var mine = ours(village);
-        return plan.get().columns().stream().noneMatch(column -> wallSpot(column, plan.get(), mine).isPresent());
+        // A tower started and not yet whole leaves a gap where the wall's columns came down for it.
+        return plan.get().columns().stream().noneMatch(column -> wallSpot(column, plan.get(), mine).isPresent())
+                && !raising(village);
     }
 
     /** The next block to lay, nearest {@code near}: a bridge's deck first, then the main street, else the wall. */
@@ -631,19 +909,25 @@ public final class LevelCartography {
                 return block;
             }
         }
-        var plan = planOf(village).filter(drawn -> Walls.cost(drawn.style(), village.stockpile()).isPresent());
+        var plan = planOf(village);
         if (plan.isEmpty() || !ordered.test(village, VillageWork.WALL)) {
             return Optional.empty();
         }
         var mine = ours(village);
         // The wall first, each stretch's stairs once the column they lead up to stands.
-        return Stream.concat(
+        var left = Stream.concat(
                         plan.get().columns().stream().flatMap(column -> wallSpot(column, plan.get(), mine).stream()),
                         stairsOf(village).stream().flatMap(stair -> java.util.stream.IntStream.rangeClosed(1, stair.steps()).boxed()
                                 .flatMap(step -> stairSpot(stair, step, plan.get(), mine).stream())))
-                .filter(at -> !waiting(village, at))
-                .min(nearest)
-                .map(LevelCartography::position);
+                .toList();
+        if (Walls.cost(plan.get().style(), village.stockpile()).isPresent()) {
+            var spot = left.stream().filter(at -> !waiting(village, at)).min(nearest);
+            if (spot.isPresent()) {
+                return spot.map(LevelCartography::position);
+            }
+        }
+        // Then its towers and gatehouses: one started is finished first, a new one only once the wall is laid.
+        return pieceSpot(village, !left.isEmpty(), nearest).map(LevelCartography::position);
     }
 
     /**
@@ -671,6 +955,10 @@ public final class LevelCartography {
             return false;
         }
         wallOf(village);
+        var piece = piecesOf(village).stream().filter(found -> found.foot().equals(at)).findFirst();
+        if (piece.isPresent()) {
+            return raisePiece(village, piece.get(), PIECE_BLOCKS);
+        }
         var style = plan.get().style();
         var mine = ours(village);
         var column = new Position(at.x(), 0, at.z());
