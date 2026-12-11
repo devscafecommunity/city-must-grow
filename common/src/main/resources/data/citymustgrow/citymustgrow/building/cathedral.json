@@ -1,0 +1,23 @@
+{
+  "level": 6,
+  "shelter": true,
+  "generated": {
+    "type": "church",
+    "floors": 3,
+    "min_width": 21,
+    "max_width": 21,
+    "min_depth": 29,
+    "max_depth": 29
+  },
+  "templates": {
+    "plains": [
+      "minecraft:village/plains/houses/plains_temple_3"
+    ],
+    "desert": [
+      "minecraft:village/desert/houses/desert_temple_1"
+    ]
+  },
+  "default": [
+    "minecraft:village/plains/houses/plains_temple_3"
+  ]
+}

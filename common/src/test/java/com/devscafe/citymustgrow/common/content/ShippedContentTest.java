@@ -458,8 +458,8 @@ class ShippedContentTest {
         var content = loadShipped(new ArrayList<>());
 
         assertThat(content.needs()).extracting(need -> need.id().path())
-                .containsExactly("commerce", "connection", "food", "light", "prosperity", "security", "shelter", "storage",
-                        "town_hall");
+                .containsExactly("commerce", "connection", "faith", "food", "light", "prosperity", "security", "shelter",
+                        "storage", "town_hall");
         assertThat(content.needs()).allSatisfy(need -> assertThat(need.pressure()).isBetween(1.0, 100.0));
         assertThat(content.needs().stream().flatMap(need -> need.answers().stream())
                 .filter(answer -> !answer.work()).map(Need.Answer::id).distinct())
@@ -602,6 +602,124 @@ class ShippedContentTest {
                             assertThat(raw).as("price of " + recipe.id()).isBetween(200L, desert ? 700L : 500L);
                         }
                     }
+                }
+            }
+        }
+    }
+
+    private static final ResourceId CHAPEL = ResourceId.parse("citymustgrow:chapel");
+    private static final ResourceId CHURCH = ResourceId.parse("citymustgrow:church");
+    private static final ResourceId CATHEDRAL = ResourceId.parse("citymustgrow:cathedral");
+
+    /**
+     * The church is one building in three grades (docs/decisions/integracao-dos-geradores.md, step
+     * 3): a chapel in a town, improved into a parish church in a city and into a cathedral in a
+     * capital, each the church generator's grade on the same footprint. The chapel takes the lot
+     * the cathedral will need, so the church never has to leave it.
+     */
+    @Test
+    void the_church_grows_from_a_chapel_in_a_town_to_a_cathedral_in_a_capital_on_one_lot() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var chapel = building(content, CHAPEL);
+        var church = building(content, CHURCH);
+        var cathedral = building(content, CATHEDRAL);
+
+        assertThat(chapel.upgradesTo()).contains(CHURCH);
+        assertThat(church.upgradesTo()).contains(CATHEDRAL);
+        assertThat(cathedral.upgradesTo()).isEmpty();
+        assertThat(List.of(chapel.level(), church.level(), cathedral.level()))
+                .containsExactly(VillageLevel.TOWN, VillageLevel.CITY, VillageLevel.CAPITAL);
+        int grade = 1;
+        for (var type : List.of(chapel, church, cathedral)) {
+            var asked = type.generated().orElseThrow();
+            assertThat(type.shelter()).as(type.id().toString()).isTrue();
+            assertThat(asked.type()).isEqualTo(ChurchGenerator.TYPE);
+            assertThat(asked.floors()).as("grade of " + type.id()).isEqualTo(grade++);
+            assertThat(List.of(asked.minWidth(), asked.maxWidth(), asked.minDepth(), asked.maxDepth()))
+                    .as("the lot of " + type.id()).containsExactly(21, 21, 29, 29);
+        }
+    }
+
+    @Test
+    void a_fed_town_of_ten_raises_a_chapel_and_improves_it_as_it_grows() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var town = withTownHall(village(10, 14, 10_000));
+        town.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(answersTo(content, town, "faith")).containsExactly(CHAPEL);
+        assertThat(answersTo(content, withTownHall(village(10, 14, 10_000)), "faith")).as("a village is too small").isEmpty();
+        var few = withTownHall(village(9, 14, 10_000));
+        few.raiseLevel(VillageLevel.TOWN);
+        assertThat(answersTo(content, few, "faith")).as("nine people").isEmpty();
+        var hungry = withTownHall(village(10, 14, 0));
+        hungry.raiseLevel(VillageLevel.TOWN);
+        assertThat(answersTo(content, hungry, "faith")).as("short of food").isEmpty();
+        town.plan().add(new Lot(CHAPEL, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, town, "faith")).as("one church is enough").isEmpty();
+
+        var city = withTownHall(village(30, 40, 10_000));
+        city.raiseLevel(VillageLevel.CITY);
+        city.plan().add(new Lot(CHAPEL, new Position(-700, 64, -700), 21, 29));
+        var smallCity = withTownHall(village(29, 40, 10_000));
+        smallCity.raiseLevel(VillageLevel.CITY);
+        smallCity.plan().add(new Lot(CHAPEL, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, city, "faith")).containsExactly(CHURCH);
+        assertThat(answersTo(content, smallCity, "faith")).isEmpty();
+
+        var capital = withTownHall(village(50, 60, 10_000));
+        capital.raiseLevel(VillageLevel.CAPITAL);
+        capital.plan().add(new Lot(CHURCH, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, capital, "faith")).containsExactly(CATHEDRAL);
+        var crowned = withTownHall(village(50, 60, 10_000));
+        crowned.raiseLevel(VillageLevel.CAPITAL);
+        crowned.plan().add(new Lot(CATHEDRAL, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, crowned, "faith")).isEmpty();
+    }
+
+    /**
+     * What each grade of the church costs where it can be built, and what each improvement asks
+     * for: the village pays only what the new grade has more of (the old church's stone goes into
+     * the new one). None of these asks more of one material than a town with its hall and one
+     * storehouse can hold, so the cathedral is never out of reach for want of room in the stock.
+     */
+    @Test
+    void the_church_is_priced_grade_by_grade_and_every_step_fits_in_a_towns_stock() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var types = List.of(building(content, CHAPEL), building(content, CHURCH), building(content, CATHEDRAL));
+        var town = withTownHall(village(10, 14, 0));
+        town.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
+        long room = com.devscafe.citymustgrow.core.village.Storage.capacity(town);
+        // {lowest, highest} of each grade, then of each improvement; outside and in the desert.
+        long[][] whole = {{600, 900}, {2_000, 2_500}, {2_800, 3_300}};
+        long[][] desertWhole = {{1_200, 1_600}, {3_300, 3_900}, {3_800, 4_300}};
+        long[][] step = {{600, 900}, {1_300, 1_700}, {800, 1_000}};
+        long[][] desertStep = {{1_200, 1_600}, {2_000, 2_500}, {350, 500}};
+        for (var landscape : Landscape.values()) {
+            for (long seed = 0; seed < 8; seed++) {
+                java.util.Map<MaterialKey, Long> before = Map.of();
+                for (int grade = 0; grade < types.size(); grade++) {
+                    var asked = types.get(grade).generated().orElseThrow();
+                    var palette = Palettes.forVillage(landscape, types.get(grade).level());
+                    boolean desert = palette.startsWith(Palettes.SANDSTONE);
+                    var recipe = new StructureRecipe(asked.type(), ChurchGenerator.VERSION, asked.minWidth(), asked.minDepth(),
+                            asked.floors(), 0, palette, seed);
+                    var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id())).blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                    var cost = content.materials().costOf(bill);
+                    var had = before;
+                    var owed = new java.util.TreeMap<String, Long>();
+                    cost.forEach((material, amount) -> owed.put(material.toString(),
+                            Math.max(0, amount - had.getOrDefault(material, 0L))));
+                    long total = cost.values().stream().mapToLong(Long::longValue).sum();
+                    long paid = owed.values().stream().mapToLong(Long::longValue).sum();
+
+                    assertThat(total).as("price of " + recipe.id()).isBetween((desert ? desertWhole : whole)[grade][0],
+                            (desert ? desertWhole : whole)[grade][1]);
+                    assertThat(paid).as("what improving into " + recipe.id() + " asks for")
+                            .isBetween((desert ? desertStep : step)[grade][0], (desert ? desertStep : step)[grade][1]);
+                    assertThat(owed.values()).as("each material of " + recipe.id() + " fits in the stock")
+                            .allMatch(amount -> amount <= room);
+                    before = cost;
                 }
             }
         }

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.building.Look;
+import com.devscafe.citymustgrow.core.structure.Anchor;
+import com.devscafe.citymustgrow.core.structure.ChurchGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Outcome;
 import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
@@ -196,6 +198,49 @@ class VillageDesignsTest {
                 assertThat(drawn.width()).as(drawn.id().toString()).isBetween(9, 11);
                 assertThat(drawn.depth()).as(drawn.id().toString()).isBetween(11, 13);
                 small.ifPresent(smallest -> assertThat(List.of(smallest.width(), smallest.depth())).containsExactly(9, 11));
+            }
+        }
+    }
+
+    /**
+     * A chapel takes the lot its cathedral will need (docs/decisions/integracao-dos-geradores.md,
+     * section 3, point 5): every grade of the church asks for the same footprint, so the chapel grows
+     * into a parish church and that into a cathedral on its own lot, from the same seed, its door on
+     * the same gable end.
+     */
+    @Test
+    void a_chapel_grows_into_a_church_and_a_cathedral_on_the_lot_it_reserved() {
+        var chapelId = ResourceId.parse("citymustgrow:chapel");
+        var chapel = new BuildingType(chapelId, Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(ChurchGenerator.TYPE, 1, 0, 21, 21, 29, 29));
+        var church = new BuildingType(ResourceId.parse("citymustgrow:church"), Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(ChurchGenerator.TYPE, 2, 0, 21, 21, 29, 29));
+        var cathedral = new BuildingType(ResourceId.parse("citymustgrow:cathedral"), Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(ChurchGenerator.TYPE, 3, 0, 21, 21, 29, 29));
+
+        for (long id = 1; id <= 6; id++) {
+            for (var landscape : List.of(Landscape.PLAINS, Landscape.DESERT, Landscape.SNOWY)) {
+                var village = village(id, landscape, VillageLevel.TOWN);
+                var first = recipe(VillageDesigns.fresh(village, chapel).orElseThrow());
+                var lot = new Lot(chapelId, new Position(30, 64, 30), first.width(), first.depth());
+                village.raiseLevel(VillageLevel.CITY);
+                var second = VillageDesigns.grown(village, church, lot, first.id()).stream().map(VillageDesignsTest::recipe).toList();
+                village.raiseLevel(VillageLevel.CAPITAL);
+                var third = VillageDesigns.grown(village, cathedral, lot, second.getFirst().id()).stream()
+                        .map(VillageDesignsTest::recipe).toList();
+
+                assertThat(VillageDesigns.smallest(village, chapel)).as("there is no smaller chapel").isEmpty();
+                assertThat(second).singleElement().satisfies(grown -> assertThat(grown.floors()).isEqualTo(2));
+                assertThat(third).singleElement().satisfies(grown -> assertThat(grown.floors()).isEqualTo(3));
+                var doors = new TreeSet<String>();
+                for (var grade : List.of(first, second.getFirst(), third.getFirst())) {
+                    assertThat(List.of(grade.width(), grade.depth())).as(grade.id().toString()).containsExactly(21, 29);
+                    assertThat(grade.seed()).isEqualTo(first.seed());
+                    var door = Structures.anchors(grade).stream().filter(anchor -> anchor.kind() == Anchor.Kind.ENTRANCE)
+                            .findFirst().orElseThrow();
+                    doors.add(door.facing() + (door.z() < grade.depth() / 2 ? " front" : " back"));
+                }
+                assertThat(doors).as("one gable end for the door at every grade").hasSize(1);
             }
         }
     }
