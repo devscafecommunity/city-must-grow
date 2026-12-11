@@ -84,4 +84,49 @@ class VillageLevelTest {
         assertThat(village.standing(FARM)).isEqualTo(1);
         assertThat(village.standing(VillageLevel.TOWN_HALL)).isZero();
     }
+
+    @Test
+    void a_manor_and_a_castle_are_the_town_hall_too() {
+        var village = village();
+        village.plan().add(new Lot(VillageLevel.MANOR, Position.ORIGIN, 19, 15));
+
+        assertThat(VillageLevel.isTownHall(VillageLevel.MANOR)).isTrue();
+        assertThat(VillageLevel.isTownHall(VillageLevel.CASTLE)).isTrue();
+        assertThat(VillageLevel.isTownHall(FARM)).isFalse();
+        assertThat(VillageLevel.hasTownHall(village)).isTrue();
+        assertThat(VillageLevel.townHalls(village)).isEqualTo(1);
+        assertThat(VillageLevel.townHallLots(village)).isEqualTo(1);
+    }
+
+    @Test
+    void a_town_hall_being_improved_into_a_manor_is_still_the_town_hall() {
+        var village = village();
+        var hall = new Lot(VillageLevel.TOWN_HALL, Position.ORIGIN, 15, 13);
+        village.plan().add(hall);
+        var manor = new Lot(VillageLevel.MANOR, new Position(-2, 0, -1), 19, 15);
+        village.plan().replace(hall, manor);
+        village.startConstruction(Construction.upgrade(manor, ResourceId.parse("manor"), 0,
+                new Construction.Replaced(hall, ResourceId.parse("hall"), 0)));
+
+        assertThat(village.standing(VillageLevel.MANOR)).isZero();
+        assertThat(VillageLevel.hasTownHall(village)).isTrue();
+        assertThat(Storage.capacity(village)).isEqualTo(Storage.BASE + Storage.TOWN_HALL);
+
+        village.finishConstruction();
+
+        assertThat(VillageLevel.townHalls(village)).isEqualTo(1);
+    }
+
+    @Test
+    void a_house_being_improved_is_no_town_hall() {
+        var village = village();
+        var house = new Lot(FARM, Position.ORIGIN, 5, 5);
+        village.plan().add(house);
+        var bigger = new Lot(FARM, Position.ORIGIN, 7, 7);
+        village.plan().replace(house, bigger);
+        village.startConstruction(Construction.upgrade(bigger, ResourceId.parse("barn"), 0,
+                new Construction.Replaced(house, ResourceId.parse("shed"), 0)));
+
+        assertThat(VillageLevel.hasTownHall(village)).isFalse();
+    }
 }

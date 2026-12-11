@@ -69,6 +69,17 @@ class VillageMetricsTest {
     }
 
     @Test
+    void a_manor_counts_as_the_town_hall_but_not_the_other_way_round() {
+        var manor = new Lot(com.devscafe.citymustgrow.core.village.VillageLevel.MANOR, new Position(10, 0, 0), 19, 15);
+        village.plan().add(manor);
+
+        assertThat(metrics.value("buildings.citymustgrow:town_hall")).isEqualTo(1);
+        assertThat(metrics.value("built.citymustgrow:town_hall")).isEqualTo(1);
+        assertThat(metrics.value("built.citymustgrow:manor")).isEqualTo(1);
+        assertThat(metrics.value("buildings.citymustgrow:castle")).isZero();
+    }
+
+    @Test
     void exposes_the_level_the_village_has_reached() {
         assertThat(metrics.value("level")).isEqualTo(1);
 

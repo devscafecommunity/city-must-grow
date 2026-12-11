@@ -4,7 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 
 /**
  * How much of each good a village's stock has room for (playtest: storehouses give capacity): its
- * chest gives a base, its town hall adds to it and so does every storehouse it has built. The
+ * chest gives a base, its town hall (of any grade) adds to it and so does every storehouse it has built. The
  * limit is per good, so one good piling up never leaves another without room; emeralds, its
  * treasury, are not goods on a shelf and have no limit.
  *
@@ -30,7 +30,7 @@ public final class Storage {
 
     /** Units of each good the village has room for. */
     public static long capacity(Village village) {
-        return BASE + TOWN_HALL * village.standing(VillageLevel.TOWN_HALL) + PER_STOREHOUSE * village.standing(STOREHOUSE);
+        return BASE + TOWN_HALL * VillageLevel.townHalls(village) + PER_STOREHOUSE * village.standing(STOREHOUSE);
     }
 
     /** Units of {@code good} the village has room for. */

@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.core.rules.Need;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -52,7 +53,7 @@ public final class GrowthNeeds {
         /** The village has not reached its level. */
         LOCKED,
         NEEDS_CARTOGRAPHER,
-        /** No template for the village's landscape. */
+        /** No template for the village's landscape, and the generator does not draw it. */
         NO_TEMPLATE,
         /** The data pack has no such building. */
         UNKNOWN
@@ -192,6 +193,9 @@ public final class GrowthNeeds {
 
     /** Lots of this kind, the one going up too: what the village has already decided to have. */
     private static long planned(Village village, ResourceId building) {
+        if (building.equals(VillageLevel.TOWN_HALL)) {
+            return VillageLevel.townHallLots(village);
+        }
         return village.plan().lots().stream().filter(lot -> lot.building().equals(building)).count();
     }
 
@@ -218,6 +222,8 @@ public final class GrowthNeeds {
         if (type.requiresCartographerLevel() > 0 && planner < type.requiresCartographerLevel()) {
             return Standing.NEEDS_CARTOGRAPHER;
         }
-        return type.templatesFor(village.site().landscape()).isEmpty() ? Standing.NO_TEMPLATE : Standing.OPEN;
+        // A building only the generator draws (a manor, a castle) needs no template.
+        boolean drawn = type.generated().isPresent();
+        return !drawn && type.templatesFor(village.site().landscape()).isEmpty() ? Standing.NO_TEMPLATE : Standing.OPEN;
     }
 }

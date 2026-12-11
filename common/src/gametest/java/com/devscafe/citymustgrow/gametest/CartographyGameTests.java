@@ -449,13 +449,30 @@ final class CartographyGameTests {
 
         // In the style of its own level, with nothing in stock.
         helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall") == 1, "debug village wall should raise the wall");
-        helper.assertTrue(stands.test(Blocks.COBBLESTONE, Walls.RAMPART), "a walled town's wall is cobblestone, four high");
+        // Where a tower or a gatehouse stands across the ring, the piece is the wall there; its passage is open.
+        var pieces = runtime.physicalWork().wallPieces(village);
+        java.util.function.BiPredicate<net.minecraft.world.level.block.Block, Integer> wallStands = (block, height) ->
+                feet.stream().filter(foot -> pieces.stream().noneMatch(piece -> piece.covers(foot.getX(), foot.getZ())))
+                        .allMatch(foot -> level.getBlockState(foot.above(height - 1)).is(block) && level.getBlockState(foot).is(block)
+                                && level.getBlockState(foot.above(height)).isAir());
+        helper.assertTrue(wallStands.test(Blocks.COBBLESTONE, Walls.RAMPART), "a walled town's wall is cobblestone, four high");
+        for (var gate : pieces.stream().filter(piece -> piece.kind() == com.devscafe.citymustgrow.core.app.WallPiece.Kind.GATEHOUSE)
+                .toList()) {
+            helper.assertTrue(gate.passage().stream().allMatch(cell -> level.getBlockState(new BlockPos(cell.x(), gate.floor(), cell.z())).isAir()
+                            && level.getBlockState(new BlockPos(cell.x(), gate.floor() + 1, cell.z())).isAir()),
+                    "the passage of the gatehouse at " + gate.center() + " is open");
+        }
         helper.assertTrue(!runtime.physicalWork().wallWalk(village).posts().isEmpty(), "its stairs are built too: archers have posts");
         helper.assertTrue(village.stockpile().amount(cobblestone) == 0, "it costs nothing");
 
         // As a city: stone bricks, and the cobblestone is not given back.
         helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 5") == 1, "debug village wall 5 should rebuild it");
-        helper.assertTrue(stands.test(Blocks.STONE_BRICKS, Walls.RAMPART), "a city's wall is stone bricks, four high");
+        var cityPieces = runtime.physicalWork().wallPieces(village);
+        helper.assertTrue(feet.stream().filter(foot -> cityPieces.stream().noneMatch(piece -> piece.covers(foot.getX(), foot.getZ())))
+                        .allMatch(foot -> level.getBlockState(foot).is(Blocks.STONE_BRICKS)
+                                && level.getBlockState(foot.above(Walls.RAMPART - 1)).is(Blocks.STONE_BRICKS)
+                                && level.getBlockState(foot.above(Walls.RAMPART)).isAir()),
+                "a city's wall is stone bricks, four high");
         helper.assertTrue(village.level() == VillageLevel.WALLED_TOWN && village.stockpile().amount(cobblestone) == 0,
                 "the village keeps its level and gets nothing back");
         helper.assertTrue(runtime.physicalWork().wallReport(village).contains("brick (set by debug"),

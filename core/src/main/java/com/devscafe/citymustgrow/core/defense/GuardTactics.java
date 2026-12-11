@@ -48,7 +48,7 @@ import java.util.stream.Stream;
  * and the third walks the inner round around the village's heart, keeping its ways out clear
  * (second playtest: one guard on a plain ring was not a watch). Any guard beyond those goes about
  * its vanilla life by day; at night half of them, taking turns night after night, walk the
- * perimeter too while the others rest at the village's heart.
+ * perimeter too while the others rest at the village's heart, or in the bunks of its garrison.
  */
 public final class GuardTactics {
 
@@ -224,7 +224,8 @@ public final class GuardTactics {
     /**
      * Calm: every archer holds a post (the top of an archer tower, the walk of the wall) while
      * there is one free (RP.1, {@link #manPosts}); of the rest, the perimeter guards walk it one each way, the third the inner round; the others live
-     * their vanilla life by day and, at night, take turns between the perimeter and resting.
+     * their vanilla life by day and, at night, take turns between the perimeter and resting: in the
+     * bunks of a garrison if the village has one, else in the shelter nearest the rally point.
      */
     private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards, Rounds rounds) {
         var perimeter = roundRoute(situation);
@@ -238,15 +239,21 @@ public final class GuardTactics {
         var posted = manPosts(situation, guards, List.of());
         var orders = new ArrayList<GuardOrder>(posted.values());
         var others = guards.stream().filter(guard -> !posted.containsKey(guard.id())).toList();
+        var bunks = situation.bunks().stream().sorted().toList();
+        int resting = 0;
         for (int i = 0; i < others.size(); i++) {
             var guard = others.get(i);
+            if (i >= ROUND_GUARDS && situation.night() && (i + night) % 2 != 0) {
+                // A garrison gives each resting guard a bunk of its own, in turn; with none, all rest in one shelter.
+                orders.add(new GuardOrder.Rest(guard.id(), bunks.isEmpty() ? rest : bunks.get(resting++ % bunks.size())));
+                continue;
+            }
             orders.add(switch (i) {
                 case 0 -> round(rounds, guard, perimeter, 1, situation.now());
                 case 1 -> round(rounds, guard, perimeter, -1, situation.now());
                 case 2 -> round(rounds, guard, inner, 1, situation.now());
                 default -> !situation.night() ? new GuardOrder.Patrol(guard.id())
-                        : (i + night) % 2 == 0 ? round(rounds, guard, perimeter, 1, situation.now())
-                        : new GuardOrder.Rest(guard.id(), rest);
+                        : round(rounds, guard, perimeter, 1, situation.now());
             });
         }
         return orders;
