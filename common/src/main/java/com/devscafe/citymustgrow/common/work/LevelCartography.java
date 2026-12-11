@@ -126,7 +126,7 @@ public final class LevelCartography {
         }, () -> {
             wallOf(village);
             return closed.getOrDefault(village.id(), List.of());
-        });
+        }, () -> stairsOf(village).stream().flatMap(stair -> stair.cells().stream()).toList());
     }
 
     /** The building of {@code removable} in the way of the village's main street, if one alone is ({@link LevelStreets#inTheWay}). */
@@ -663,8 +663,9 @@ public final class LevelCartography {
             return true;
         }
         var street = streetOf(village);
-        if (streets.isStreet(street, at)) {
-            return ordered.test(village, VillageWork.STREETS) && streets.pave(village, street, at);
+        // A column of the street's works: laid as the street if it is asked for; else it may still be the wall's.
+        if (streets.isStreet(village, at) && ordered.test(village, VillageWork.STREETS) && streets.pave(village, street, at)) {
+            return true;
         }
         var plan = planOf(village);
         if (plan.isEmpty() || !(free || ordered.test(village, VillageWork.WALL))) {

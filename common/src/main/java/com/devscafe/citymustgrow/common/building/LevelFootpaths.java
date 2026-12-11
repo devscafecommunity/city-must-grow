@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.building;
 
+import com.devscafe.citymustgrow.common.network.LevelRoadWorks;
 import com.devscafe.citymustgrow.common.work.StreetsSavedData;
 import com.devscafe.citymustgrow.core.building.Facing;
 import com.devscafe.citymustgrow.core.planning.Footpaths;
@@ -201,6 +202,11 @@ public final class LevelFootpaths {
 
         @Override
         public OptionalInt height(int x, int z) {
+            var street = surface(x, z).filter(top -> streets.isStreet(top) && LevelRoadWorks.isHalfStep(level.getBlockState(top)));
+            if (street.isPresent()) {
+                // The street's half step is walked as the block under it: a street planned again keeps its height.
+                return OptionalInt.of(street.get().getY() - 1);
+            }
             return surface(x, z)
                     .filter(top -> level.getFluidState(top).isEmpty())
                     .filter(top -> level.getBlockState(top).isFaceSturdy(level, top, Direction.UP))

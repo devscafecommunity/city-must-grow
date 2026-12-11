@@ -53,6 +53,10 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 final class StreetsAndUpgradesGameTests {
 
     private static final ResourceId COBBLESTONE = ResourceId.parse("cobblestone");
+    private static final ResourceId STONE_BRICKS = ResourceId.parse("stone_bricks");
+    private static final ResourceId SMOOTH_STONE = ResourceId.parse("smooth_stone");
+    private static final ResourceId OAK_PLANKS = ResourceId.parse("oak_planks");
+    private static final ResourceId LANTERN = ResourceId.parse("lantern");
     private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
     private static final ResourceId IMPROVED_HOUSE = ResourceId.parse("citymustgrow:improved_house");
     private static final ResourceId TWO_STOREY_HOUSE = ResourceId.parse("citymustgrow:two_storey_house");
@@ -67,9 +71,9 @@ final class StreetsAndUpgradesGameTests {
     }
 
     /**
-     * A village walks on beaten earth; a town paves its main street in gravel, block by block
-     * from its stock, from the plaza out to its gates; a city lays cobbles over it. The street is
-     * a way from then on: no lot is planned on it.
+     * A village walks on beaten earth; a town cobbles its main street between curbs, column by
+     * column from its stock, from the plaza out to its gates, with a lamp now and then; a city
+     * makes it an avenue of stone bricks. The street is a way from then on: no lot is planned on it.
      */
     static void aTownPavesItsMainStreetAndACityCobblesIt(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, BIG_ROOF, 0), new BlockPos(BIG, BIG_ROOF, BIG))
@@ -86,6 +90,10 @@ final class StreetsAndUpgradesGameTests {
         village.plan().add(new Lot(VillageLevel.TOWN_HALL, new Position(hall.getX(), hall.getY(), hall.getZ()), 3, 3));
         village.raiseLevel(VillageLevel.VILLAGE);
         village.stockpile().deposit(COBBLESTONE, 2_000);
+        village.stockpile().deposit(STONE_BRICKS, 2_000);
+        village.stockpile().deposit(SMOOTH_STONE, 500);
+        village.stockpile().deposit(OAK_PLANKS, 100);
+        village.stockpile().deposit(LANTERN, 50);
         var cartography = new LevelCartography(level);
         var streets = StreetsSavedData.of(level);
 
@@ -98,36 +106,38 @@ final class StreetsAndUpgradesGameTests {
         cartography.orderedBy((asked, work) -> work != VillageWork.STREETS && work != VillageWork.WALL);
         boolean unasked = cartography.next(village, center).isEmpty();
         cartography.orderedBy((asked, work) -> work != VillageWork.WALL);
-        int gravel = pave(cartography, village, center);
+        int columns = pave(cartography, village, center);
         var laid = streets.blocks(village.id());
-        boolean allGravel = laid.stream().allMatch(at -> level.getBlockState(pos(at)).is(Blocks.GRAVEL));
-        boolean ways = laid.stream().allMatch(at -> new LevelTerrain(level).column(at.x(), at.z()).surface() == Terrain.Surface.WAY);
+        boolean allPaving = !laid.isEmpty() && laid.stream().allMatch(at -> StreetsSavedData.isPaving(level.getBlockState(pos(at))));
+        boolean ways = laid.stream().filter(at -> level.getBlockState(pos(at).above()).isAir())
+                .allMatch(at -> new LevelTerrain(level).column(at.x(), at.z()).surface() == Terrain.Surface.WAY);
         // Out of the plaza, on one of the four lines through the center, the street runs.
         boolean onAnAxis = List.of(center.offset(0, -1, 6), center.offset(0, -1, -6), center.offset(6, -1, 0), center.offset(-6, -1, 0))
-                .stream().anyMatch(at -> level.getBlockState(at).is(Blocks.GRAVEL));
-        boolean plazaLeft = !level.getBlockState(center.offset(0, -1, 3)).is(Blocks.GRAVEL);
+                .stream().anyMatch(at -> level.getBlockState(at).is(Blocks.COBBLESTONE));
+        boolean curbs = laid.stream().anyMatch(at -> level.getBlockState(pos(at)).is(Blocks.STONE_BRICK_SLAB));
+        boolean plazaLeft = !level.getBlockState(center.offset(0, -1, 3)).is(Blocks.COBBLESTONE);
         long stone = village.stockpile().amount(COBBLESTONE);
         int leftForATown = cartography.streetsMissing(village);
 
         village.raiseLevel(VillageLevel.CITY);
-        int toCobble = cartography.streetsMissing(village);
-        int cobbles = pave(cartography, village, center);
-        boolean allCobbled = laid.stream().allMatch(at -> level.getBlockState(pos(at)).is(Blocks.COBBLESTONE)
-                || level.getBlockState(pos(at)).is(Blocks.ANDESITE));
+        int toAvenue = cartography.streetsMissing(village);
+        int avenue = pave(cartography, village, center);
+        boolean bricks = List.of(center.offset(0, -1, 6), center.offset(0, -1, -6), center.offset(6, -1, 0), center.offset(-6, -1, 0))
+                .stream().anyMatch(at -> level.getBlockState(at).is(Blocks.STONE_BRICKS));
         int leftForACity = cartography.streetsMissing(village);
         villages(helper).remove(village.id());
 
-        helper.assertTrue(planned >= 12, "a town has a main street to pave, planned " + planned);
+        helper.assertTrue(planned >= 12, "a town has a main street to pave, planned " + planned + " columns");
         helper.assertTrue(unasked, "the cartographer paves only while a need asks for the street");
-        helper.assertTrue(gravel == planned && laid.size() == gravel, "every block planned is paved and remembered: planned "
-                + planned + ", paved " + gravel + ", remembered " + laid.size());
-        helper.assertTrue(allGravel, "a town's street is gravel");
+        helper.assertTrue(columns == planned, "every column planned is laid: planned " + planned + ", laid " + columns);
+        helper.assertTrue(allPaving, "what is remembered of the street is its paving and its curbs");
         helper.assertTrue(ways, "the street is a way: no lot is planned on it");
         helper.assertTrue(onAnAxis && plazaLeft, "the street runs from the plaza's edge towards a gate, the plaza left as it is");
-        helper.assertTrue(stone == 2_000 - gravel, "each block is paid from the stock, left " + stone);
+        helper.assertTrue(curbs, "a town's cobbles run between curbs topped with a slab");
+        helper.assertTrue(stone < 2_000, "the cobbles are paid from the stock, left " + stone);
         helper.assertTrue(leftForATown == 0, "nothing left to pave for a town, " + leftForATown);
-        helper.assertTrue(toCobble == gravel && cobbles == gravel && allCobbled && leftForACity == 0,
-                "a city cobbles the whole street: " + toCobble + " to cobble, " + cobbles + " cobbled, " + leftForACity + " left");
+        helper.assertTrue(toAvenue > 0 && avenue > 0 && bricks && leftForACity == 0,
+                "a city makes the street an avenue: " + toAvenue + " columns to redo, " + avenue + " redone, " + leftForACity + " left");
         helper.succeed();
     }
 

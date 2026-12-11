@@ -1,7 +1,7 @@
 # Integração dos geradores na vila
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta**; passo 1 (torre de vigia e armazém) e o salão de grau 1 do passo 2 feitos, ver secção 6.
+Estado: **proposta**; passo 1 (torre de vigia e armazém), o salão de grau 1 do passo 2 e as estradas do passo 5 feitos, ver secção 6.
 
 ## 1. Contexto
 
@@ -155,3 +155,72 @@ Por resolver (passo 2b, paço e castelo):
 - **Chão para crescer.** Um salão de 15 não chega a castelo (23 ou mais). Ver secção 3, ponto 5.
 - **Nada foi visto em jogo.** Os GameTests põem o sino e as bancadas num salão gerado, mas uma vila
   a construir a sua câmara gerada ainda não foi vista.
+
+### Passo 5a: estradas e ruas (feito)
+
+O que existe:
+
+- **O adaptador.** `RoadDressings` (`core.app`) junta a rede e o gerador sem que um veja o outro: as
+  colunas da `Road` e o `RoadGround` viram `RoadColumn` (`OPEN`/`ROUGH` → terra, `WATER` → água,
+  `UNKNOWN` e `LAVA` → por levantar), o grau é `RoadGrade.of(Tier.of(nível))`, a paleta é a das casas
+  (`Palettes.forVillage`) e a largura da faixa é 3, a de antes. O que o `RoadDresser` desenha volta
+  como `Work`: bloco a bloco, em coordenadas do mundo, com o item que custa (nenhum para o caminho de
+  terra batida, o ar e a terra de aterro).
+- **As estradas entre vilas são vestidas.** O `NetworkRuntime` veste cada estrada pela vila mais
+  pobre das duas (nível e paisagem dela): trilho entre aldeias, calçada entre vilas, avenida entre
+  cidades. Volta a vestir quando a estrada é replaneada, quando essa vila sobe de nível, e de minuto
+  a minuto enquanto houver colunas por levantar. Põe-na dois chunks de cada vez onde há um jogador
+  perto (como antes), cada bloco pago da vila mais pobre e depois da outra. Os lotes de todas as
+  vilas ficam de fora.
+- **O chão de uma estrada.** `LevelRoads.survey` lê o topo de cada coluna por baixo dos troncos,
+  folhas, plantas e neve. Terra natural é terra; o que alguém construiu fica por levantar (a estrada
+  tem ali um buraco, como sempre teve). A cota de cada coluna fica lembrada enquanto o servidor
+  corre, e uma laje da estrada conta como o bloco de baixo: uma estrada vestida outra vez fica onde
+  estava, em vez de subir meio bloco de cada vez.
+- **A rua principal é vestida.** `Streets.planned` dá, além das colunas, as linhas centrais de cada
+  ramo (do portão até à praça, cada uma parando onde encontra outra). O `LevelStreets` veste-as no
+  grau do nível da vila: uma vila (nível 3 e 4) tem calçada entre lancis com candeeiros de madeira,
+  uma cidade (5 e 6) avenida com valetas e candeeiros de pedra. Fora dos lotes (os talhões também),
+  do muro e da praça. O cartógrafo põe-na coluna a coluna: a terra, os blocos pagos do stock (parando
+  no primeiro que não pode pagar), o ar por cima. Uma rua de antes (gravilha, pedregulho) pode ceder
+  à de agora; o resto, só o que ninguém construiu (`LevelRoadWorks`, as regras do construtor).
+- **A rua continua a ser um caminho.** O `StreetsSavedData` lembra a faixa e os lancis; o que conta
+  como pavimento passa a ser o que a faixa e os lancis são em qualquer paleta, mais a gravilha e o
+  pedregulho de antes. A laje de uma rua lembrada conta como o bloco de baixo para os caminhos, para
+  a rua replaneada ficar à mesma cota.
+- **A água fica como estava.** Os troços de água (`Dressed.water`) são reportados e continuam a ter o
+  estrado de tábuas pago em troncos, até às pontes (passo 5b).
+
+Preço (por 16 blocos de estrada, com lancis e candeeiros, na unidade de `material_cost`):
+
+| Grau | Fora do deserto | Deserto |
+|---|---|---|
+| Trilho (aldeia) | 0 | 0 |
+| Calçada (vila) | 99 | 99 |
+| Avenida (cidade) | 136 | 136 |
+
+Uma calçada custa uma casa a cada 16 blocos; uma rua principal de 100 colunas, umas seis casas.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| A rua troca o caminho por gravilha e depois por pedra | Calçada na vila, avenida na cidade | A gravilha não tem preço nem grau no gerador; o grau segue o escalão da paleta, como as casas |
+| Pagar pela `bill` | Bloco a bloco, com substitutos | Uma laje, um degrau, um muro ou uma vedação pagam-se também com o bloco inteiro de que se cortam (`RoadDressings.standIns`): uma vila raramente guarda lajes |
+| Pôr por troços (por chunk carregado) | Dois chunks por segundo, onde há jogador | Como o estrado de antes; o vestir de uma estrada de 300 blocos faz-se uma vez e fica em memória |
+
+Por resolver:
+
+- **Nada disto foi visto em jogo.** O GameTest da rua (`a_town_paves_its_main_street_and_a_city_cobbles_it`)
+  põe a calçada e a avenida numa arena plana; uma estrada vestida entre duas vilas, numa encosta,
+  ainda não foi vista.
+- **A estrada entre vilas não se lembra do que pôs.** Uma calçada que passa a avenida só troca o que
+  é natural (e o caminho de terra); o pedregulho e os lancis de pedra ficam, porque podiam ser de um
+  jogador. A rua principal lembra-se (`StreetsSavedData`) e troca.
+- **As cotas lembradas perdem-se ao reiniciar.** A laje conta como o bloco de baixo, o que segura a
+  estrada perto da sua cota, mas uma rampa já feita pode ser revista em meio bloco.
+- **Os candeeiros e os lancis antigos não saem.** Quando o grau muda, um candeeiro de madeira que não
+  calha no sítio do novo fica onde estava.
+- **Cruzamentos e placas** (R5.8): cada estrada é vestida sozinha; nos ramos da rua, a faixa de um
+  ramo ganha ao lancil de outro onde se juntam.
+

@@ -145,6 +145,29 @@ class StreetsTest {
     }
 
     @Test
+    void every_branch_has_a_centreline_and_none_is_given_twice() {
+        var gates = List.of(new Position(0, 0, 20), new Position(2, 0, 20), new Position(-20, 0, 0));
+        var planned = Streets.planned(CENTER, PLAZA, gates, List.of(), List.of(), new Flat());
+
+        assertThat(planned.columns()).isEqualTo(Streets.plan(CENTER, PLAZA, gates, List.of(), List.of(), new Flat()));
+        assertThat(planned.branches()).isNotEmpty().hasSizeLessThanOrEqualTo(gates.size());
+        var seen = new TreeSet<Position>();
+        for (var branch : planned.branches()) {
+            assertThat(planned.columns()).containsAll(branch);
+            for (int i = 1; i < branch.size(); i++) {
+                assertThat(Math.abs(branch.get(i).x() - branch.get(i - 1).x()) + Math.abs(branch.get(i).z() - branch.get(i - 1).z()))
+                        .isEqualTo(1);
+            }
+            // Only the column where a branch joins one before it is shared.
+            assertThat(branch.subList(0, branch.size() - 1)).noneMatch(seen::contains);
+            seen.addAll(branch);
+        }
+        assertThat(planned.branches().getFirst().getFirst()).isIn(new Position(0, 64, 20), new Position(2, 64, 20),
+                new Position(-20, 64, 0));
+        assertThat(Streets.planned(CENTER, PLAZA, List.of(), List.of(), List.of(), new Flat())).isEqualTo(Streets.Planned.NONE);
+    }
+
+    @Test
     void gravel_is_paid_in_gravel_or_stone_and_cobbles_in_stone() {
         var stock = new Stockpile();
         assertThat(Streets.pay(Streets.Paving.GRAVEL, stock)).isFalse();

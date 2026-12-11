@@ -1,11 +1,16 @@
 package com.devscafe.citymustgrow.common.network;
 
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.app.RoadDressings;
+import com.devscafe.citymustgrow.core.network.RoadGround;
 import com.devscafe.citymustgrow.core.network.RoadPoint;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -13,7 +18,12 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Lays roads in the world as vanilla {@code dirt_path}, three blocks wide, the way a shovel would:
+ * Roads in the world. A road between villages is dressed ({@link RoadDressings}): its works are
+ * laid here ({@link #lay}) over the ground as {@link #survey} reads it, with the builder's rules
+ * ({@link LevelRoadWorks}). Over water it is still a plank deck, until bridges are built
+ * ({@link #pave(RoadPoint, BooleanSupplier)} on a water column).
+ *
+ * <p>The plain path of before stays as {@link #pave(RoadPoint)}: vanilla {@code dirt_path}, three blocks wide, the way a shovel would:
  * only on natural soil (grass, dirt...) whose top is open to the sky or covered by short grass or
  * ferns, which are trampled. Anything else on the way (a house, a field, stone, water) is left as
  * it is and the road simply has a gap there. Over water (a river the planner chose to bridge) it
@@ -31,9 +41,73 @@ public final class LevelRoads {
             new int[] {0, 1}, new int[] {0, -1});
 
     private final ServerLevel level;
+    private final LevelRoadWorks works;
 
     public LevelRoads(ServerLevel level) {
         this.level = level;
+        this.works = new LevelRoadWorks(level);
+    }
+
+    /**
+     * The ground a road is dressed over: the top of each column under the trunks, leaves, plants
+     * and snow on it. Natural ground, and a road laid before, is land (a road's half step counted
+     * as the block under it, so a road dressed again keeps its height); water is water; anything
+     * built is unknown, and the road leaves a gap there as it always did. Unloaded columns are
+     * unknown too: never loaded to dress a road.
+     */
+    public RoadGround survey() {
+        return (x, z) -> {
+            var column = new BlockPos(x, 0, z);
+            if (!level.isLoaded(column)) {
+                return new RoadGround.Cell(level.getMinY(), RoadGround.Ground.UNKNOWN);
+            }
+            var top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column).below();
+            while (top.getY() > level.getMinY() && isOver(level.getBlockState(top))) {
+                top = top.below();
+            }
+            var state = level.getBlockState(top);
+            if (!state.getFluidState().isEmpty()) {
+                return new RoadGround.Cell(top.getY(), state.getFluidState().is(FluidTags.WATER)
+                        ? RoadGround.Ground.WATER : RoadGround.Ground.LAVA);
+            }
+            if (LevelRoadWorks.isRoadBlock(state)) {
+                return new RoadGround.Cell(LevelRoadWorks.isHalfStep(state) ? top.getY() - 1 : top.getY(), RoadGround.Ground.OPEN);
+            }
+            return works.isClearable(top, state) ? new RoadGround.Cell(top.getY(), RoadGround.Ground.OPEN)
+                    : new RoadGround.Cell(top.getY(), RoadGround.Ground.UNKNOWN);
+        };
+    }
+
+    /** What stands on the ground rather than being it: a trunk, leaves, a plant, snow, air. */
+    private static boolean isOver(net.minecraft.world.level.block.state.BlockState state) {
+        return state.isAir() || state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)
+                || state.canBeReplaced() && state.getFluidState().isEmpty();
+    }
+
+    /**
+     * Lays a road's works where a player is near (entity-ticking chunks) and while
+     * {@code mob_griefing} is on, bottom up: each block laid is paid first ({@code pay}, asked with
+     * its item; a block nobody can pay is left for later), the air and the soil cost nothing.
+     * Returns the blocks changed.
+     */
+    public int lay(List<RoadDressings.Work> road, Predicate<ResourceId> pay) {
+        if (!level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+            return 0;
+        }
+        int laid = 0;
+        for (var work : road) {
+            var pos = LevelRoadWorks.pos(work);
+            if (!level.isPositionEntityTicking(pos) || !works.isToDo(work, at -> false)) {
+                continue;
+            }
+            if (!LevelRoadWorks.isFree(work) && !pay.test(work.item().orElseThrow())) {
+                continue;
+            }
+            if (works.apply(work, at -> false)) {
+                laid++;
+            }
+        }
+        return laid;
     }
 
     /** Paves the road around one column; returns the number of blocks turned into path. */
