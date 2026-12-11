@@ -10,6 +10,8 @@ import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.structure.RoadColumn;
 import com.devscafe.citymustgrow.core.structure.RoadDresser;
 import com.devscafe.citymustgrow.core.structure.RoadGrade;
+import com.devscafe.citymustgrow.common.building.LevelGrowth;
+import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
@@ -313,7 +315,8 @@ class ShippedContentTest {
         village.plan().add(new Lot(WELL, new Position(-200, 64, -200), 1, 1));
         village.plan().add(new Lot(WATCHTOWER, new Position(-300, 64, -300), 1, 1));
         village.plan().add(new Lot(MARKET, new Position(-400, 64, -400), 1, 1));
-        village.plan().add(new Lot(TOWN_HALL, new Position(-500, 64, -500), 1, 1));
+        // Its town hall long since grown into a manor (the town hall too: VillageLevel.SEATS).
+        village.plan().add(new Lot(VillageLevel.MANOR, new Position(-500, 64, -500), 1, 1));
         village.plan().add(new Lot(ARCHER_TOWER, new Position(-600, 64, -600), 1, 1));
         village.raiseLevel(VillageLevel.WALLED_TOWN);
         return village;
@@ -458,8 +461,8 @@ class ShippedContentTest {
         var content = loadShipped(new ArrayList<>());
 
         assertThat(content.needs()).extracting(need -> need.id().path())
-                .containsExactly("commerce", "connection", "food", "light", "prosperity", "security", "shelter", "storage",
-                        "town_hall");
+                .containsExactly("commerce", "connection", "food", "light", "prosperity", "seat", "security", "shelter",
+                        "storage", "town_hall");
         assertThat(content.needs()).allSatisfy(need -> assertThat(need.pressure()).isBetween(1.0, 100.0));
         assertThat(content.needs().stream().flatMap(need -> need.answers().stream())
                 .filter(answer -> !answer.work()).map(Need.Answer::id).distinct())
@@ -601,6 +604,67 @@ class ShippedContentTest {
                             // The desert builds all of stone, floor and roof too, and costs the most.
                             assertThat(raw).as("price of " + recipe.id()).isBetween(200L, desert ? 700L : 500L);
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The town hall grows where it stands (docs/decisions/integracao-dos-geradores.md, step 2b): a
+     * hall, then from level 4 a manor, the generator's hall of grade 2, never raised on new land but
+     * improved from the hall. Each grade is wider than it is deep, as the hall, so it keeps the side
+     * its door is on; it is priced in every palette, and never needs more of one material than a
+     * village with its town hall and one storehouse has room for, or it could never save for it.
+     */
+    @Test
+    void the_town_hall_grows_into_a_manor_at_a_fair_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var hall = building(content, TOWN_HALL);
+        var manor = building(content, VillageLevel.MANOR);
+
+        assertThat(hall.upgradesTo()).contains(VillageLevel.MANOR);
+        assertThat(content.progression().improvedFrom(VillageLevel.MANOR)).containsExactly(TOWN_HALL);
+        assertThat(manor.level()).isEqualTo(VillageLevel.WALLED_TOWN);
+        assertThat(content.needs()).anyMatch(need -> need.answers().stream()
+                .anyMatch(answer -> answer.id().equals(VillageLevel.MANOR)));
+        var asked = manor.generated().orElseThrow();
+        assertThat(asked.type()).isEqualTo(HallGenerator.TYPE);
+        assertThat(asked.floors()).isEqualTo(2);
+        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(HallGenerator.minSide(2));
+        assertThat(asked.minWidth()).isGreaterThan(asked.maxDepth());
+        long room = Storage.BASE + Storage.TOWN_HALL + Storage.PER_STOREHOUSE;
+        assertSeatPrices(content, asked, VillageLevel.WALLED_TOWN, 700L, 900L, 1_150L, room);
+        // The hall is raised in the middle of a plot as large as the last grade it grows into.
+        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isEqualTo(asked.maxSize());
+        // A walled town fed for three days, with nothing else pressing, makes its hall a manor; a town does not.
+        var town = withTownHall(withFarms(village(8, 12, 1_000), 2));
+        town.raiseLevel(VillageLevel.TOWN);
+        assertThat(answersTo(content, town, "seat")).isEmpty();
+        town.raiseLevel(VillageLevel.WALLED_TOWN);
+        assertThat(answersTo(content, town, "seat")).containsExactly(VillageLevel.MANOR);
+    }
+
+    /** Every size and palette of a grade of the seat costs within its band, and no material more than {@code room}. */
+    private static void assertSeatPrices(WorldContent content, BuildingType.Generated asked, int fromLevel, long least,
+                                         long most, long mostInTheDesert, long room) {
+        for (var landscape : Landscape.values()) {
+            for (int level = fromLevel; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                boolean desert = palette.startsWith(Palettes.SANDSTONE);
+                for (int wide = asked.minWidth(); wide <= asked.maxWidth(); wide++) {
+                    for (int deep = asked.minDepth(); deep <= asked.maxDepth(); deep++) {
+                        var recipe = new StructureRecipe(asked.type(), HallGenerator.VERSION, wide, deep, asked.floors(),
+                                asked.beds(), palette, 37L * wide + deep + level);
+                        var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id()))
+                                .blueprint().bill();
+                        assertThat(bill.keySet()).as("priced: " + recipe.id())
+                                .allMatch(content.materials().perItem()::containsKey);
+                        var cost = content.materials().costOf(bill);
+                        long raw = cost.values().stream().mapToLong(Long::longValue).sum();
+                        assertThat(raw).as("price of " + recipe.id()).isBetween(least, desert ? mostInTheDesert : most);
+                        assertThat(cost.values()).as("most of one material in " + recipe.id())
+                                .allMatch(units -> units <= room);
                     }
                 }
             }

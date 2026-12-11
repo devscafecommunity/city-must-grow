@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.ToDoubleFunction;
@@ -14,7 +15,8 @@ import java.util.function.ToDoubleFunction;
  * The metrics a rule can read about a village. Plain names come from a table; families such as
  * {@code stock.<resource>} and {@code workers.<job>} are resolved by prefix. Of a kind of building,
  * {@code buildings.<id>} counts the lots (the one going up too: what the village already decided)
- * and {@code built.<id>} only those that stand. {@code hostiles_seen}, {@code hostiles_killed},
+ * and {@code built.<id>} only those that stand; the town hall's are of any grade
+ * ({@link VillageLevel#townHalls}), a manor and a castle being the town hall too. {@code hostiles_seen}, {@code hostiles_killed},
  * {@code villagers_killed} and {@code buildings_damaged} count the last few days ({@link Incidents}).
  */
 public final class VillageMetrics implements Metrics {
@@ -44,8 +46,10 @@ public final class VillageMetrics implements Metrics {
     private static final Map<String, BiFunction<Context, ResourceId, Double>> FAMILIES = Map.of(
             "stock.", (c, id) -> (double) c.village().stockpile().amount(id),
             "workers.", (c, id) -> (double) c.village().workforce().workers(id),
-            "buildings.", (c, id) -> (double) c.village().plan().lots().stream().filter(lot -> lot.building().equals(id)).count(),
-            "built.", (c, id) -> (double) c.village().standing(id));
+            "buildings.", (c, id) -> (double) (id.equals(VillageLevel.TOWN_HALL) ? VillageLevel.townHallLots(c.village())
+                    : c.village().plan().lots().stream().filter(lot -> lot.building().equals(id)).count()),
+            "built.", (c, id) -> (double) (id.equals(VillageLevel.TOWN_HALL) ? VillageLevel.townHalls(c.village())
+                    : c.village().standing(id)));
 
     private final Context context;
 

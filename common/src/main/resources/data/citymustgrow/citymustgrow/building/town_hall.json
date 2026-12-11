@@ -2,6 +2,7 @@
   "level": 1,
   "shelter": true,
   "blocking": true,
+  "upgrades_to": "citymustgrow:manor",
   "generated": {
     "type": "hall",
     "floors": 1,

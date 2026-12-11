@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.building.Look;
+import com.devscafe.citymustgrow.core.structure.HallGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Outcome;
 import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
@@ -148,6 +149,23 @@ class VillageDesignsTest {
         assertThat(designs).hasSizeGreaterThan(1).doesNotHaveDuplicates()
                 .allMatch(design -> design.seed() == 77L && design.beds() == 2 && design.palette().equals("oak_stone"))
                 .allMatch(design -> design.width() >= 7 && design.depth() >= 9 && design.width() <= 11 && design.depth() <= 11);
+    }
+
+    @Test
+    void a_hall_grows_into_a_manor_of_the_same_seed_at_the_manors_smallest_first() {
+        var walled = village(5, Landscape.PLAINS, VillageLevel.WALLED_TOWN);
+        var manor = new BuildingType(VillageLevel.MANOR, Map.of(), List.of()).fromLevel(4)
+                .generatedAs(new BuildingType.Generated(HallGenerator.TYPE, 2, 0, 19, 21, 15, 17));
+        var stood = new StructureRecipe(HallGenerator.TYPE, HallGenerator.VERSION, 15, 13, 1, 0, "oak", 41L);
+
+        var designs = VillageDesigns.grown(walled, manor, new Lot(VillageLevel.TOWN_HALL, new Position(20, 64, 20), 15, 13),
+                stood.id()).stream().map(VillageDesignsTest::recipe).toList();
+
+        // A hall of 15 is never a manor by itself: it grows to the manor's sizes, its seed (its front, its door) kept.
+        assertThat(designs.getFirst().width()).isEqualTo(19);
+        assertThat(designs.getFirst().depth()).isEqualTo(15);
+        assertThat(designs).allMatch(design -> design.seed() == 41L && design.floors() == 2)
+                .allMatch(design -> Structures.generate(design) instanceof Outcome.Built);
     }
 
     @Test

@@ -100,7 +100,7 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
 - `level` (defeito 1): o nível mínimo da vila para o edifício ficar disponível (ver "Níveis da
   vila"). Abaixo desse nível a vila não o constrói, mesmo que uma necessidade o peça. O mod traz a
   câmara no nível 1; casa, quinta e armazém no 2; mercado, poço, torre de vigia e casa melhorada no
-  3; torre de arqueiro no 4; casa de dois andares no 5.
+  3; torre de arqueiro e paço no 4; casa de dois andares no 5.
 - `upgrades_to` (opcional): o tipo em que este edifício se transforma quando é **melhorado no
   próprio lote**. O tipo de destino deixa de ser construído em terreno novo: quando uma necessidade
   o pede, a vila melhora o edifício mais antigo que se transforma nele (só os que ela própria
@@ -112,10 +112,22 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   antigo à medida que o novo sobe e, no fim, o que sobrar dele fora da planta nova. As camas não
   descem na contagem enquanto a obra dura. O mod traz `house` → `improved_house` (casas médias
   vanilla, 2 camas, nível 3) → `two_storey_house` (nível 5; só há planta vanilla para planícies e
-  paisagens que constroem como elas, nas outras só o gerador a dá). Um
-  `upgrades_to` para o próprio edifício ou para um que não existe é ignorado, com aviso.
+  paisagens que constroem como elas, nas outras só o gerador a dá), e `town_hall` → `manor` (o
+  paço, nível 4). Um `upgrades_to` para o próprio edifício ou para um que não existe é ignorado,
+  com aviso.
+- **A câmara cresce no lugar.** `town_hall`, `manor` (e `castle`) são todos a câmara: o mod
+  reconhece-os pelo id (`VillageLevel.SEATS`), e `built.citymustgrow:town_hall` e
+  `buildings.citymustgrow:town_hall` contam qualquer um deles. Durante a obra do paço a vila
+  continua a ter câmara (e o armazenamento que ela dá). O lote da câmara é reservado logo à
+  fundação com o lado do último grau a que a cadeia de `upgrades_to` chega (ou só o da câmara, se o
+  terreno não dá); a câmara fica no meio e o resto fica de **terreno da câmara** (plots
+  `plot/grounds/...` à volta do lote), onde nada mais se constrói. Ao subir de grau, o edifício
+  novo fica virado para o mesmo lado e com a porta na mesma linha, por cima desse terreno, mesmo
+  com a praça (o sino) lá dentro; um caminho que a vila tenha feito por cima do terreno fica
+  debaixo do edifício.
 - `generated` (opcional): o edifício é **desenhado pelo gerador de estruturas** para cada vila, e
-  os `templates` passam a ser só o recurso para quando o gerador não dá nada. `type` é o gerador
+  os `templates` passam a ser só o recurso para quando o gerador não dá nada. Um edifício gerado
+  pode não ter `templates` nenhuns (o paço). `type` é o gerador
   (`house`, `watchtower`, `storehouse`, `hall`, `church`, `garrison`), `floors` (defeito 1) e
   `beds` (defeito 0) o que o edifício tem; no salão, na igreja e na torre os andares são o grau.
   `min_size` e `max_size` são o lado mais pequeno e o maior, com paredes e beirais (5 a 15 nas
@@ -131,8 +143,9 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   cama, o andar e as paredes do tipo novo; só quando não cabe (um segundo andar precisa de 7 de
   lado para a escada) é que o lote cresce 2 ou 4 para cada lado. Um `type` que nenhum gerador faz
   é ignorado, com aviso. O mod traz gerados `house` (1 cama), `improved_house` (2 camas),
-  `two_storey_house` (2 andares, 4 camas), `watchtower`, `storehouse` e `town_hall` (um salão de
-  grau 1, 13 a 15 de largura e 11 a 13 de fundo). Num edifício gerado, o que vai lá para dentro
+  `two_storey_house` (2 andares, 4 camas), `watchtower`, `storehouse`, `town_hall` (um salão de
+  grau 1, 13 a 15 de largura e 11 a 13 de fundo) e `manor` (o salão de grau 2, 19 a 21 de largura
+  e 15 a 17 de fundo, só gerado). Num edifício gerado, o que vai lá para dentro
   (o baú do armazém; o sino, as bancadas e o baú da câmara) fica dentro dele, onde a planta diz,
   e nunca no resto do lote.
 - `blocking` (defeito `false`): enquanto a vila poupa para este edifício não começa mais nenhum.
@@ -272,6 +285,7 @@ As necessidades do mod:
 | `storage` | 12 | 4 habitantes e nenhum armazém, ou 2 bens no limite e ainda menos de um armazém a mais por cada 8 habitantes | armazém |
 | `commerce` | 10 | 6 habitantes | mercado (um) |
 | `prosperity` | 8 | 2 habitantes e 3 dias de comida | o que o nível seguinte pede; depois melhorar a casa mais antiga (nível 3) ou a casa melhorada mais antiga (nível 5); depois o poço (um, a partir de 6 habitantes) |
+| `seat` | 6 | nível 4 e 3 dias de comida | fazer da câmara um paço |
 
 **Prosperidade** é também uma métrica (`prosperity`, 0 a 100), a soma de cinco parcelas com teto:
 comida (25, cheia com 6 dias), camas livres (15, cheia com uma por cada 4 habitantes), tesouro (15,
