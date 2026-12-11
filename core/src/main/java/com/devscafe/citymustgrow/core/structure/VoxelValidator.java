@@ -128,7 +128,7 @@ public final class VoxelValidator {
     }
 
     /** Whether air passes through the cell: it is neither solid nor a door, nor the land left as it was. */
-    private static boolean airy(Grid grid, int x, int y, int z) {
+    static boolean airy(Grid grid, int x, int y, int z) {
         var matter = grid.role(x, y, z).matter();
         return matter != Role.Matter.SOLID && matter != Role.Matter.DOOR && !isLand(grid, x, y, z);
     }

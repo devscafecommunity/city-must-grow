@@ -25,6 +25,7 @@ import com.devscafe.citymustgrow.core.rules.DefaultRules;
 import com.devscafe.citymustgrow.core.structure.BridgeGenerator;
 import com.devscafe.citymustgrow.core.structure.ChurchGenerator;
 import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
+import com.devscafe.citymustgrow.core.structure.HallGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Palettes;
 import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
@@ -569,20 +570,25 @@ class ShippedContentTest {
      * tower or a stone hall costs what two to four houses do, not more.
      */
     @Test
-    void the_watchtower_and_the_storehouse_are_drawn_by_the_generator_at_a_fair_price() throws URISyntaxException {
+    void the_watchtower_the_storehouse_and_the_town_hall_are_drawn_by_the_generator_at_a_fair_price() throws URISyntaxException {
         var content = loadShipped(new ArrayList<>());
         var tower = building(content, WATCHTOWER).generated().orElseThrow();
         var store = building(content, STOREHOUSE).generated().orElseThrow();
+        var hall = building(content, TOWN_HALL).generated().orElseThrow();
 
         assertThat(tower.type()).isEqualTo(WatchtowerGenerator.TYPE);
         assertThat(store.type()).isEqualTo(StorehouseGenerator.TYPE);
+        // The seat of a hamlet is a hall (grade 1), its door on a long side: wider than it is deep, or as wide.
+        assertThat(hall.type()).isEqualTo(HallGenerator.TYPE);
+        assertThat(hall.floors()).isEqualTo(1);
+        assertThat(hall.minWidth()).isGreaterThanOrEqualTo(hall.minDepth());
         // A storehouse is long: deeper than it is wide.
         assertThat(store.minDepth()).isGreaterThan(store.minWidth());
         for (var landscape : Landscape.values()) {
             for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
                 var palette = Palettes.forVillage(landscape, level);
                 boolean desert = palette.startsWith(Palettes.SANDSTONE);
-                for (var asked : List.of(tower, store)) {
+                for (var asked : List.of(tower, store, hall)) {
                     for (int wide = asked.minWidth(); wide <= asked.maxWidth(); wide++) {
                         for (int deep = asked.minDepth(); deep <= asked.maxDepth(); deep++) {
                             var recipe = new StructureRecipe(asked.type(), Structures.generator(asked.type()).orElseThrow().version(),
