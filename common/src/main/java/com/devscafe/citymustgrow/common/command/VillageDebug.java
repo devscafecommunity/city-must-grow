@@ -184,10 +184,11 @@ public final class VillageDebug {
             return fail(context, "%s has nowhere to raise a %s wall (%d columns of its ring are water)".formatted(
                     village.name(), style, raised.water()));
         }
-        return reply(context, "%s raised its %s wall%s: %d columns, %d steps of stairs%s%s".formatted(village.name(), style,
+        return reply(context, "%s raised its %s wall%s: %d columns, %d steps of stairs, %d towers and gatehouses%s%s".formatted(
+                village.name(), style,
                 asLevel.isPresent() ? " (as a village of level %d; it keeps this style whatever its level)".formatted(
                         asLevel.getAsInt()) : "",
-                raised.columns(), raised.steps(),
+                raised.columns(), raised.steps(), raised.pieces(),
                 raised.water() > 0 ? ", %d columns of water left open".formatted(raised.water()) : "",
                 raised.left() > 0 ? "; %d columns left (someone stands there, or something is in the way)".formatted(
                         raised.left()) : ""));
