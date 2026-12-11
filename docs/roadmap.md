@@ -13,6 +13,10 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > rua principal, casas do gerador por nível, demolir e o reino; o que o reino faz fica para um
 > desenho próprio).
 
+> **Ofícios, painéis e o jogador na vila (Fase 8)**: estender os villagers com ofícios e módulos,
+> militares alistados da população, painéis presos a sítios da vila e um papel conquistado para o
+> jogador (cidadania, casas, liderança). Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md).
+
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
 > gradualmente. Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md).
@@ -262,6 +266,30 @@ pré-requisito.
       pede duas colónias ou vilas ligadas por estrada, e a primeira vila de uma linhagem a chegar
       lá é coroada capital)
 - [ ] O que o reino faz: tributo, defesa comum, fronteiras (desenho próprio)
+
+## Fase 8 — Ofícios, painéis e o jogador na vila
+Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md)
+(proposta original em `villagers-oficios-e-governacao-proposal.md`). Os villagers estendem-se com
+ofícios e módulos de comportamento, os painéis passam a estar presos a sítios da vila e o jogador
+ganha um papel conquistado; a vila continua autónoma. Nada substitui o que as fases anteriores
+fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interruptor.
+- [ ] Spike: ofício e ponto de interesse novos reclamados por villagers; villager convertido em ator
+      e de volta; painel próprio no lugar da troca; módulo de ofício dentro do `Brain`, com custo de tick
+- [ ] Módulos de ofício por composição (ferreiro repara golems e forja, clérigo cura, cartógrafo
+      planeia, construtor constrói), escolhidos pela Utility AI, desbloqueados pelo nível do villager
+- [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
+      população), o alistado passa a ator, conta no censo, dorme no quartel e pode ser dispensado
+- [ ] Ofícios de mercador (Mesa de Negócios) e construtor (Mesa do Construtor)
+- [ ] Quadro da Vila na praça (resumo, e mercado enquanto não há mercador); painéis de mercado,
+      guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a tecla deixa de
+      abrir painéis e o atril sai depois de uma versão
+- [ ] Interruptor `vanilla_trading` (ligado, desligado, só nas mesas), ligado por omissão
+- [ ] Decretos com líder NPC (estilo pelo ofício e percurso), custo de influência e cooldown
+- [ ] Cidadania e casas: comprar cidadania (até 3), comprar ou encomendar casa (até ~30%), imposto
+      de propriedade com reversão, proteção suave; simulação da tesouraria antes de ligar
+- [ ] Jogador líder por ranking de estatuto com histerese, inatividade e regência
+- [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica
+- [ ] Eleição com fações, campanha e voto de desconfiança
 
 ---
 

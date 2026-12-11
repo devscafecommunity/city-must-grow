@@ -1,0 +1,156 @@
+# Villagers, ofícios, painéis e governação
+
+Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
+Estado: **proposta revista**, aceite pelo operador em 2026-12-11 na parte geral (secções 3 a 8).
+A secção 9 lista o que falta confirmar, com o que se adota por omissão. Nada implementado.
+Proposta original, sem edição: [`villagers-oficios-e-governacao-proposal.md`](villagers-oficios-e-governacao-proposal.md).
+
+## 1. Contexto
+
+A proposta parte de uma queixa: descrever cada passo dos villagers é frágil e quebra tudo. Daí
+quatro ideias: comportamentos simples que crescem por ofício, blocos novos que criam ofícios
+(estratega, negócios, construtor), painéis presos a sítios da vila em vez de abertos em qualquer
+lado, e um papel para o jogador na vila (cidadania, casa, liderança, eleição).
+
+O que já existe e esta decisão tem de respeitar:
+
+- **Atores** (`citymustgrow:actor`, [server-client-transition.md §12](server-client-transition.md)):
+  os guardas são uma entidade própria que não é `Villager` nem `Enemy`, com modelo, armadura,
+  animações e custo de tick medido (R3.24). Sem os hooks de hostilidade, pânico, postos e procriação
+  que um villager traz (R3.25). Hoje são contratados do nada, a ferro ou esmeraldas
+  (`GuardRecruitment`), e não contam como população.
+- **Livro da vila**: abre-se usando um atril vazio no terreno da vila (`onVillageBookRequest`), e
+  há uma tecla no cliente (`client-common/.../VillageKeys`).
+- **Mercado e tesouraria** da Fase 4 (`MarketOffer`, R4.4 a R4.8, `Treasury`).
+- **Utility AI** dos guardas (R3.6 a R3.9) e as cadeias de ofício por data pack (R1.32).
+- **Quartel gerado** com beliches para os guardas que descansam (integração dos geradores, passo 3a).
+
+## 2. Revisão da proposta (resumo)
+
+| Ideia | Decisão | Porquê |
+|---|---|---|
+| Substituir o villager por uma entidade nossa | **Não**: estender com ofícios novos | O vanilla já tem ofício, posto de trabalho e nível; substituir parte conversão de zombie, cura, `/summon`, ovos, advancements, mundos existentes e outros mods |
+| Guardas como villagers com ofício (sugerido na conversa) | **Não**: o villager alista-se e passa a ator, contando como população (secção 4) | Voltar a ser `Villager` traz de volta os hooks que o ator resolveu (R3.24, R3.25) |
+| Comportamento por herança | **Composição** de módulos por ofício, com árbitro | Cada módulo testável sozinho; o villager base fica com o essencial |
+| Trocar o `Brain` dos villagers por módulos | **Não**: acrescentar ao `Brain` | É a parte mais frágil do vanilla (postos, horário, fofoca, pânico, compatibilidade) |
+| Desligar módulos que falham (try/catch) | Só como rede de segurança | Com registo e visível no debug; a qualidade vem dos testes |
+| Painel em qualquer lado | **Não**: painéis presos a sítios | Presença física da vila, comércio onde há quem venda, menos exploits em multiplayer |
+| Troca só nas mesas, por omissão | **Não por omissão**: interruptor `vanilla_trading`, ligado | O mercado da vila já existe ao lado; decide-se depois de testar em jogo |
+| Governação completa de uma vez | **Por fatias**, pela ordem das dependências (secção 7) | As fações da eleição dependem de um sistema social que ainda não existe |
+
+## 3. Ofícios: estender o villager
+
+- Os trabalhadores continuam villagers. Ofícios novos registados com o seu ponto de interesse e
+  bloco de trabalho: **mercador** (Mesa de Negócios) e **construtor** (Mesa do Construtor). Os
+  ofícios vanilla (ferreiro, clérigo, cartógrafo, bibliotecário) ganham comportamento sem bloco novo.
+- **Módulos de ofício** (composição): cada ofício é dados mais uma lista de módulos
+  (`RoleModule`: aplicável a este villager? que ordem propõe, com que prioridade?). Exemplos:
+  ferreiro repara golems e forja (cadeias da R1.32); clérigo cura; cartógrafo planeia e explora;
+  construtor constrói. O nível vanilla do villager (pedra a diamante) desbloqueia módulos.
+- **Árbitro**: a Utility AI escolhe entre as ordens propostas. Os módulos acrescentam
+  comportamentos ao `Brain` do villager; não o substituem.
+- **Falhas**: um módulo que lança exceção repetidamente é desligado para aquele villager, com
+  registo e contagem no debug. Não substitui testes por módulo em `core`.
+
+## 4. Militares vindos da população
+
+O operador quer que um villager normal possa virar militar: hoje os guardas aparecem do nada e não
+são população.
+
+- **Alistamento**: a Mesa do Estratega é onde a vila alista. O alistado sai da população da vila
+  (de preferência um desempregado, depois o de ofício menos necessário) e passa a guarda. O número
+  de alistados é limitado pelo nível da vila e por uma fração da população adulta, por um controlador
+  da vila e não pelas vagas do bloco.
+- **Continua a ser da vila**: guarda o nome, a vila de origem, a casa e as relações. Conta no
+  **censo** como população (alistado), mas não trabalha, não procria e não ocupa posto. Dorme nos
+  beliches do quartel, se houver.
+- **Pode voltar**: dispensado (paz longa, vila a encolher, ou decreto), volta a villager com o
+  mesmo nome e, se possível, o ofício que tinha.
+- **Entidade**: o alistado passa a ator (`citymustgrow:actor`), convertido e não criado do nada.
+  É o que mantém o modelo, a armadura, as animações e a ausência de hooks. O que o operador quer
+  (vir da população e contar como população) fica pelo registo do censo, não pelo tipo de entidade.
+  Ver secção 9, ponto 1.
+- **Custo**: o equipamento sai do stock (R3.27), como hoje. A guarnição de fundação gratuita
+  passa a ser alistada entre os primeiros villagers.
+- **Impacto**: `GuardRecruitment` deixa de criar guardas do nada; o censo da vila passa a ser
+  villagers mais alistados; a reposição de baixas tira da população.
+
+## 5. Painéis presos a sítios
+
+| Âncora no mundo | Painel | Conteúdo |
+|---|---|---|
+| **Quadro da Vila** (bloco novo, na praça, ao lado do sino) | Resumo | População, comida em dias, tesouraria, prosperidade, alertas, crónica recente |
+| Mesa de Negócios / mercador | Mercado | O painel atual de compra e venda, contratos, procura da vila |
+| Mesa do Estratega | Guarnição | Guardas e golems, equipamento, postos, prontidão, ameaças conhecidas |
+| Mesa do Cartógrafo | Obras e rede | Planos de obra, expansão, colónias, vilas vizinhas, caravanas |
+| Mesa do Construtor | Obras e casas | Fila de obras, encomendas de casas (secção 7) |
+| O villager (interagir) | Social | Conversa, presentear, perguntar pela vila (secção 7, fatia 4) |
+
+- Sem mercador, o mercado vive no Quadro (troca no centro, como em Mount & Blade).
+- O gerador de estruturas põe o Quadro na praça.
+- O atril vazio continua a abrir o livro durante uma versão, por compatibilidade, e depois sai.
+  A tecla `VillageKeys` deixa de abrir painéis (no máximo mostra um resumo de leitura).
+- **Censo**: lista filtrável por ofício, nível, atividade, casa, necessidades e ferimentos; empregos
+  contra ocupados, camas livres, dias de comida. Só informação; pode destacar um villager no mundo
+  (brilho no cliente), sem o controlar.
+- **Catálogo de obras plano**: cada tipo mostra estado (construído, planeado, bloqueado), o motivo
+  (falta cartógrafo de nível 2, faltam 40 de pedra), custo e benefício, e uma fila de obras visível.
+  Sem árvore de dependências.
+- **Explicação dos números** à Civ6 (de onde vem cada valor), ligada aos comandos `why`.
+- **Arquitetura**: o servidor monta as vistas em `core` (`CensusView`, `GarrisonView`…, testáveis),
+  envia-as por mensagens versionadas e atualiza-as a baixa frequência com o painel aberto. Cada
+  jogador vê a sua vista, pela reputação.
+
+## 6. Troca
+
+- Interruptor `vanilla_trading` em data pack: `ligado` (por omissão), `desligado`, `so_mesas`.
+- Com a troca vanilla ligada, o mercado da vila existe ao lado dela, como hoje.
+- Decide-se o padrão depois de testar em jogo o modo `so_mesas`.
+
+## 7. O jogador na vila, por fatias
+
+O princípio: o jogador influencia, não manda. Um papel conquistado define a direção; a vila decide
+a execução.
+
+| Fatia | Conteúdo | Depende de |
+|---|---|---|
+| 1 | **Decretos com líder NPC**: políticas como modificadores de pesos da Utility AI e do motor de regras, em data pack, com custo de influência e cooldown. Líder NPC com estilo (militarista, mercantil, expansionista, cuidador, construtor) vindo do ofício e do percurso | Utility AI, regras |
+| 2 | **Mesa do Construtor, cidadania e casas**: comprar cidadania (taxa e reputação; até 3, custo crescente), comprar ou encomendar casa (até ~30% das casas vendáveis), imposto de propriedade que, por pagar, devolve a casa à vila; proteção suave (reputação e guardas) | Ofício de construtor, tesouraria (R4.7) |
+| 3 | **Jogador líder**: ranking de estatuto com histerese (margem de 20% e período de espera); inatividade deixa o cargo vago e a vila em regência; uma vila governada por jogador | Fatias 1 e 2 |
+| 4 | **Social mínimo**: rotina por ofício e fase do dia, poucas necessidades, grafo de relações pequeno, diálogos por modelos em data pack, crónica da vila | Painel social |
+| 5 | **Eleição** com fações (agricultores, guardas, mercadores, artesãos, desempregados), programa dos candidatos, voto dos jogadores cidadãos; campanha e voto de desconfiança | Fatia 4 |
+
+- Escada de estatuto: visitante, amigo, cidadão, notável, líder.
+- Salvaguardas em todas as fatias: sem poderes destrutivos (tetos de imposto, embargos com duração
+  máxima), registo de auditoria de decretos e compras (como a R4.4), override de administrador.
+- Mandato em dias de jogo; a janela mínima em tempo real (48 h) só como opção para servidores.
+- Peso do voto de um jogador: teto de ~10% do eleitorado por jogador.
+
+## 8. Riscos
+
+- **Economia**: taxas e impostos são novas entradas e saídas de esmeraldas; simular como na R4.7
+  antes de as ligar.
+- **Arte**: quatro blocos novos (Quadro, Estratega, Negócios, Construtor), roupas de ofício, ecrãs.
+- **Estado novo**: alistados, cidadanias, propriedade e governação em `SavedData` versionado, com
+  migração desde o início.
+- **Desempenho**: decretos e eleições são eventos raros por vila, nunca cálculo por tick.
+- **Compatibilidade**: o interruptor de troca e a conversão villager ↔ ator têm de sobreviver a
+  outros mods que mexem em villagers; testar com pelo menos um.
+
+## 9. Por confirmar (com o que se adota por omissão)
+
+1. **Entidade do alistado.** Por omissão: converte-se em ator e conta como população pelo censo
+   (secção 4). Alternativa: um ofício de guarda no próprio villager, sem conversão, que volta a trazer
+   os hooks de hostilidade, pânico e armadura invisível do R3.25.
+2. **Construtores.** Por omissão: são villagers com o ofício de construtor, e são eles que constroem
+   (trabalhadores continuam villagers). A persona de ator `builder` do spike fica só para colonos e
+   obras longe da vila.
+3. **Troca.** Por omissão: `vanilla_trading` ligado até ao teste em jogo.
+
+## 10. Spike antes da implementação
+
+- Registar um bloco, um ofício e um ponto de interesse novos; ver os villagers reclamarem-no, com
+  vários por bloco quando o ponto o permitir.
+- Converter um villager em ator e de volta, guardando nome, vila, casa e ofício; ver o censo.
+- Cancelar a interação de troca e abrir um painel próprio, atrás do interruptor.
+- Um módulo de ofício a correr dentro do `Brain` vanilla, e medir o tick com 100 villagers.
