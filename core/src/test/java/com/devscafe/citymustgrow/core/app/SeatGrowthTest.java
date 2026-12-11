@@ -140,6 +140,41 @@ class SeatGrowthTest {
     }
 
     @Test
+    void the_manor_grows_into_a_castle_on_what_is_left_of_its_grounds() {
+        for (long seed = 1; seed <= 8; seed++) {
+            var village = Village.found(new VillageId(new UUID(2, seed)), VillageSite.at(new Position(0, 64, 0),
+                    Landscape.PLAINS), "Castelo", 1L, 0L);
+            var hall = seat(1, 15, 13, seed);
+            var manor = seat(2, 19, 15, seed);
+            var castle = seat(3, 25, 23, seed);
+            var plot = new Lot(Plots.of(HALL), new Position(10, 63, 10), 27, 27);
+            village.plan().add(plot);
+            service.start(village, HALL, hall, FLAT, com.devscafe.citymustgrow.core.village.Placement.CENTER, true);
+            var first = village.construction().orElseThrow();
+            service.finish(village);
+            village.relocate(new Position(first.lot().origin().x() + 7, 64, first.lot().origin().z() + 6));
+            service.upgrade(village, first.lot(), hall, first.rotation(), MANOR, manor, FLAT);
+            var second = village.construction().orElseThrow();
+            service.finish(village);
+
+            assertThat(service.upgrade(village, second.lot(), manor, second.rotation(), VillageLevel.CASTLE, castle, FLAT))
+                    .as("seed " + seed).isEqualTo(Outcome.STARTED);
+
+            var third = village.construction().orElseThrow();
+            assertThat(third.lot().building()).isEqualTo(VillageLevel.CASTLE);
+            assertThat(Grounds.holds(third.lot(), second.lot())).isTrue();
+            assertThat(Grounds.holds(plot, third.lot())).as("seed " + seed).isTrue();
+            var front = hall.front().rotated(first.rotation());
+            assertThat(castle.front().rotated(third.rotation())).as("seed " + seed).isEqualTo(front);
+            var hallDoor = GeneratedPlaces.of(first.lot(), hall.id(), first.rotation(), Anchor.Kind.ENTRANCE).getFirst().at();
+            var keepDoor = GeneratedPlaces.of(third.lot(), castle.id(), third.rotation(), Anchor.Kind.ENTRANCE).getFirst().at();
+            assertThat(front.dx() == 0 ? keepDoor.x() : keepDoor.z()).as("seed " + seed)
+                    .isEqualTo(front.dx() == 0 ? hallDoor.x() : hallDoor.z());
+            assertThat(VillageLevel.hasTownHall(village)).isTrue();
+        }
+    }
+
+    @Test
     void a_way_laid_across_its_grounds_is_built_over() {
         var hall = seat(1, 15, 13, 5L);
         var old = builtHall(hall);

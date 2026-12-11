@@ -216,6 +216,7 @@ public final class DimensionRuntime {
                     .ifPresent(hall -> {
                         TownHall.moveBellInto(level, village, hall);
                         TownHall.furnish(level, village, hall);
+                        TownHall.openGates(level, hall);
                     });
             village.construction().map(Construction::lot)
                     .filter(lot -> lot.building().equals(Storage.STOREHOUSE))

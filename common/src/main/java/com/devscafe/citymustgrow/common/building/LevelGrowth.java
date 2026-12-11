@@ -370,6 +370,8 @@ public final class LevelGrowth {
                 if (TownHall.furnish(level, village, hall) > 0) {
                     CityMustGrow.LOG.info("{} furnishes its town hall with the workstations of its trades", village.name());
                 }
+                // A castle's gates shut again (by a player, or hung anew by a repair) are opened once a run.
+                TownHall.openGates(level, hall);
             });
             var moved = NaturalTownHall.reconsider(level, village);
             moved.ifPresent(better -> {

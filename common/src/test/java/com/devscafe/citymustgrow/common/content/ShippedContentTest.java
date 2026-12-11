@@ -636,13 +636,51 @@ class ShippedContentTest {
         long room = Storage.BASE + Storage.TOWN_HALL + Storage.PER_STOREHOUSE;
         assertSeatPrices(content, asked, VillageLevel.WALLED_TOWN, 700L, 900L, 1_150L, room);
         // The hall is raised in the middle of a plot as large as the last grade it grows into.
-        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isEqualTo(asked.maxSize());
+        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isGreaterThanOrEqualTo(asked.maxSize());
         // A walled town fed for three days, with nothing else pressing, makes its hall a manor; a town does not.
         var town = withTownHall(withFarms(village(8, 12, 1_000), 2));
         town.raiseLevel(VillageLevel.TOWN);
         assertThat(answersTo(content, town, "seat")).isEmpty();
         town.raiseLevel(VillageLevel.WALLED_TOWN);
         assertThat(answersTo(content, town, "seat")).containsExactly(VillageLevel.MANOR);
+    }
+
+    /**
+     * The capital makes its manor a castle (step 2b): the hall's grade 3, a curtain round a
+     * courtyard and a keep. It costs as much as eight to ten houses, nearly all of it stone, and
+     * still no more of one material than a village with its town hall and one storehouse has room
+     * for: the manor's stone goes back in, so the castle asks less than that.
+     */
+    @Test
+    void the_capital_makes_its_manor_a_castle_at_a_fair_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var castle = building(content, VillageLevel.CASTLE);
+
+        assertThat(building(content, VillageLevel.MANOR).upgradesTo()).contains(VillageLevel.CASTLE);
+        assertThat(castle.upgradesTo()).isEmpty();
+        assertThat(content.progression().grownFrom(VillageLevel.CASTLE)).containsExactly(VillageLevel.MANOR, TOWN_HALL);
+        assertThat(VillageLevel.SEATS).containsExactly(TOWN_HALL, VillageLevel.MANOR, VillageLevel.CASTLE);
+        assertThat(castle.level()).isEqualTo(VillageLevel.CAPITAL);
+        var asked = castle.generated().orElseThrow();
+        assertThat(asked.type()).isEqualTo(HallGenerator.TYPE);
+        assertThat(asked.floors()).isEqualTo(3);
+        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(HallGenerator.minSide(3));
+        assertThat(asked.minWidth()).isGreaterThan(asked.maxDepth());
+        long room = Storage.BASE + Storage.TOWN_HALL + Storage.PER_STOREHOUSE;
+        assertSeatPrices(content, asked, VillageLevel.CAPITAL, 3_100L, 3_600L, 3_800L, room);
+        // The town hall's plot is set aside for the castle from the start.
+        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isEqualTo(asked.maxSize());
+        // A capital with a manor wants its castle; a city does not yet, and one with a castle wants nothing more.
+        var city = withFarms(village(8, 12, 1_000), 2);
+        city.plan().add(new Lot(VillageLevel.MANOR, new Position(-600, 64, -600), 1, 1));
+        city.raiseLevel(VillageLevel.CITY);
+        assertThat(answersTo(content, city, "seat")).isEmpty();
+        city.raiseLevel(VillageLevel.CAPITAL);
+        assertThat(answersTo(content, city, "seat")).containsExactly(VillageLevel.CASTLE);
+        var crowned = withFarms(village(8, 12, 1_000), 2);
+        crowned.plan().add(new Lot(VillageLevel.CASTLE, new Position(-600, 64, -600), 1, 1));
+        crowned.raiseLevel(VillageLevel.CAPITAL);
+        assertThat(answersTo(content, crowned, "seat")).isEmpty();
     }
 
     /** Every size and palette of a grade of the seat costs within its band, and no material more than {@code room}. */
