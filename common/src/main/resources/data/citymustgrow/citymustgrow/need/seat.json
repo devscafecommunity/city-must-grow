@@ -1,0 +1,12 @@
+{
+  "pressure": 6,
+  "when": "level >= 4 and food_days >= 3",
+  "answers": [
+    {
+      "building": "citymustgrow:manor"
+    },
+    {
+      "building": "citymustgrow:castle"
+    }
+  ]
+}

@@ -62,6 +62,7 @@ import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import java.util.Collection;
@@ -211,10 +212,11 @@ public final class DimensionRuntime {
                     .ifPresent(front -> java.util.Optional.ofNullable(growthLater.get())
                             .ifPresent(growth -> growth.faces(construction.lot(), front))));
             village.construction().map(Construction::lot)
-                    .filter(lot -> lot.building().equals(TownHall.ID))
+                    .filter(lot -> VillageLevel.isTownHall(lot.building()))
                     .ifPresent(hall -> {
                         TownHall.moveBellInto(level, village, hall);
                         TownHall.furnish(level, village, hall);
+                        TownHall.openGates(level, hall);
                     });
             village.construction().map(Construction::lot)
                     .filter(lot -> lot.building().equals(Storage.STOREHOUSE))
@@ -235,7 +237,7 @@ public final class DimensionRuntime {
             });
             // R2.13: the town hall flies the village's banner by its door.
             village.construction().map(Construction::lot)
-                    .filter(lot -> lot.building().equals(TownHall.ID))
+                    .filter(lot -> VillageLevel.isTownHall(lot.building()))
                     .ifPresent(hall -> report.flatMap(BuildingInspection.Report::door).ifPresent(door ->
                             BuildingInspection.hangBanner(level, door, hall, Look.colourOf(village))));
             constructions(villages, content).finish(village);
@@ -281,7 +283,8 @@ public final class DimensionRuntime {
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding())
                         .withRules(() -> config.get().detection())
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
-                remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas)),
+                remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
+                        java.util.Optional.of(() -> content.content().materials()))),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),

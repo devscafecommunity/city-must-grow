@@ -183,6 +183,26 @@ class GrowthNeedsTest {
     }
 
     @Test
+    void a_seat_only_the_generator_draws_needs_no_template_and_grows_from_the_town_hall_standing() {
+        var hall = new BuildingType(VillageLevel.TOWN_HALL, Map.of(), List.of(ResourceId.parse("minecraft:temple")))
+                .upgradingTo(VillageLevel.MANOR);
+        var manor = new BuildingType(VillageLevel.MANOR, Map.of(), List.of()).fromLevel(4)
+                .generatedAs(new BuildingType.Generated("hall", 2, 0, 19, 21, 15, 17));
+        var need = SECURITY.answeredBy(List.of(new Need.Answer(manor.id())));
+        var progression = new Progression(List.of(need), List.of(hall, manor));
+        var village = village(8, 8, 100);
+        village.raiseLevel(4);
+
+        assertThat(GrowthNeeds.rank(village, progression, DIET, any -> 1, type -> 0, Optional.empty()).getFirst().considered())
+                .extracting(Considered::standing).containsExactly(Standing.NOT_NEEDED);
+
+        village.plan().add(new Lot(VillageLevel.TOWN_HALL, Position.ORIGIN, 15, 13));
+
+        assertThat(GrowthNeeds.rank(village, progression, DIET, any -> 1, type -> 0, Optional.empty()).getFirst().answers())
+                .containsExactly(manor);
+    }
+
+    @Test
     void a_need_looking_to_the_next_level_answers_first_with_what_that_level_asks_for_cheapest_first() {
         var village = village(4, 8, 100);
         village.raiseLevel(2);

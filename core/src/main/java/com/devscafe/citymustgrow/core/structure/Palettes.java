@@ -75,13 +75,21 @@ public final class Palettes {
      * its level.
      */
     public static String forVillage(Landscape landscape, int level) {
+        return forVillage(landscape, Tier.of(level));
+    }
+
+    /**
+     * The palette of the landscape's base in a tier chosen by something other than the village's
+     * level: the pieces of a wall take the tier of the wall's style, so they match its stone.
+     */
+    public static String forVillage(Landscape landscape, Tier tier) {
         var base = switch (landscape.kin()) {
             case DESERT -> SANDSTONE;
             case TAIGA, SNOWY -> "spruce";
             case SAVANNA -> "acacia";
             default -> DEFAULT;
         };
-        return key(base, Tier.of(level));
+        return key(base, tier);
     }
 
     /**

@@ -18,9 +18,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
 
-/** The village's heart ({@code citymustgrow:town_hall}): where everyone gathers once it is built. */
+/**
+ * The village's heart ({@code citymustgrow:town_hall}, grown later into a manor and a castle:
+ * {@link VillageLevel#SEATS}): where everyone gathers once it is built.
+ */
 public final class TownHall {
 
     public static final ResourceId ID = VillageLevel.TOWN_HALL;
@@ -28,11 +33,11 @@ public final class TownHall {
     private TownHall() {
     }
 
-    /** The town hall's lot, once built (not while under construction). */
+    /** The town hall's lot, of any grade (a manor, a castle), once built (not while under construction). */
     public static Optional<Lot> built(Village village) {
         var underway = village.underway();
         return village.plan().lots().stream()
-                .filter(lot -> lot.building().equals(ID))
+                .filter(lot -> VillageLevel.isTownHall(lot.building()))
                 .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
                 .findFirst();
     }
@@ -222,6 +227,29 @@ public final class TownHall {
             }
         }
         return placed;
+    }
+
+    /**
+     * Opens the shut gates of the town hall's ground floor: villagers open doors, never a gate, and
+     * a castle's keep (where the bell is) stands behind the gates of its gatehouse. Returns how many
+     * were opened (none if the hall is not loaded). The builder hangs them shut, as its blueprint
+     * says; the blocks are what is checked and repaired, so an open gate is no missing block.
+     */
+    public static int openGates(ServerLevel level, Lot hall) {
+        var from = new BlockPos(hall.origin().x(), hall.origin().y() + 1, hall.origin().z());
+        var to = new BlockPos(hall.maxX(), hall.origin().y() + 3, hall.maxZ());
+        if (!level.isLoaded(from) || !level.isLoaded(to)) {
+            return 0;
+        }
+        int opened = 0;
+        for (var pos : BlockPos.betweenClosed(from, to)) {
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof FenceGateBlock && !state.getValue(FenceGateBlock.OPEN)) {
+                level.setBlock(pos.immutable(), state.setValue(FenceGateBlock.OPEN, true), Block.UPDATE_ALL);
+                opened++;
+            }
+        }
+        return opened;
     }
 
     /**

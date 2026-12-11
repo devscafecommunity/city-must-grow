@@ -1,7 +1,8 @@
 # Integração dos geradores na vila
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta**; passo 1 (torre de vigia e armazém), o salão de grau 1 do passo 2 e as estradas do passo 5 feitos, ver secção 6.
+Estado: **proposta**; passo 1 (torre de vigia e armazém), o salão de grau 1 do passo 2 e o quartel do
+passo 3 feitos, ver secção 6.
 
 ## 1. Contexto
 
@@ -70,9 +71,11 @@ do eixo em vez de a escolher pela praça.
 
 ## 5. Questões em aberto
 
-- **Igreja.** Não está na árvore nem responde a nenhuma necessidade. Precisa de nível e de
-  necessidade (prosperidade? fé?) antes do passo 3.
-- **Graus do salão.** Proposta: salão no nível 1, paço no 4, castelo no 6 (capital).
+- ~~**Igreja.** Não está na árvore nem responde a nenhuma necessidade. Precisa de nível e de
+  necessidade (prosperidade? fé?) antes do passo 3.~~ Fechada no passo 3b: necessidade nova `faith`
+  (pressão 9), capela no nível 3, igreja no 5, catedral no 6, os três no mesmo lote de 21 por 29.
+  Ver secção 6, passo 3b.
+- ~~**Graus do salão.**~~ Fechada: salão no nível 1, paço no 4 (passo 2b), castelo no 6, a capital (passo 2c).
 - **Torre de arqueiro.** Pode passar a ser uma `watchtower` com mais andares e o posto no
   `LOOKOUT`, em vez do template próprio.
 
@@ -145,7 +148,7 @@ Onde difere do desenho, e porquê:
 |---|---|---|
 | Os âncoras substituem a busca do sino | A busca fica, limitada ao interior | O sino e as bancadas não têm lugar marcado no salão; o canto mais arrumado continua a ser a regra, só não pode ser lá fora. Num salão de grau 1 a busca antiga já acertava em todas as receitas vistas (360 simuladas e duas em GameTest): o limite é para o castelo, cujo pátio é chão aberto dentro do lote |
 
-Por resolver (passo 2b, paço e castelo):
+Por resolver (passo 2b, paço e castelo; os dois primeiros resolvidos no passo 2b):
 
 - **A câmara é um id.** O jogo reconhece a câmara pelo `building` do lote (`TownHall.ID`), e a
   progressão pede `built.citymustgrow:town_hall`. Um `upgrades_to` para `manor` e `castle` troca o
@@ -155,6 +158,307 @@ Por resolver (passo 2b, paço e castelo):
 - **Chão para crescer.** Um salão de 15 não chega a castelo (23 ou mais). Ver secção 3, ponto 5.
 - **Nada foi visto em jogo.** Os GameTests põem o sino e as bancadas num salão gerado, mas uma vila
   a construir a sua câmara gerada ainda não foi vista.
+
+### Passo 3a: quartel (feito)
+
+O que existe:
+
+- **O quartel é do gerador.** `garrison` (nível 5, a cidade): `garrison` de 1 andar e 4 beliches,
+  12 a 13 de largura e 13 a 15 de fundo, no centro (o defeito). Responde à `security`, um por vila
+  (`buildings.citymustgrow:garrison < 1`), depois da torre de arqueiro. Não é abrigo: os aldeões
+  escondem-se nas casas, não no pátio dos guardas. Como recurso, o template da torre de arqueiro
+  (`citymustgrow:archer_tower`), que já passa o GameTest dos templates: um quartel que o gerador
+  não desenha fica uma torre de guarda.
+- **Os guardas dormem no quartel.** `Situation.bunks` são os beliches (`BED`) dos quartéis
+  acabados, postos no mundo por `GeneratedPlaces` a partir de `WorksSavedData`
+  (`DefenseScan.garrisons`). De noite, os guardas que folgam (os que passam das três rondas, um sim
+  um não, à vez) vão cada um para um beliche, por ordem; sem quartel gerado, descansam no abrigo
+  mais perto do ponto de reunião, como antes.
+- **O miradouro é um posto.** O `LOOKOUT` da torre do quartel junta-se aos postos de arqueiro (o
+  topo das torres de arqueiro, o adarve da muralha). Num quartel de 11 de largura a torre não tem
+  escada nem `LOOKOUT` (0 em 288 receitas); de 12 tem em 9 de cada 10, de 13 em todas: por isso o
+  mínimo é 12.
+
+Preço (sem estilo de vila, na mesma unidade da tabela do passo 1):
+
+| Edifício | Planícies, taiga, savana, neve | Deserto |
+|---|---|---|
+| Quartel | 390 a 495 | 428 a 575 |
+
+É o preço de um salão grande ou de um armazém, com o muro do pátio e a torre por cima. Os 4
+beliches não mudam o preço: de 2 a 4 o quartel sai igual.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| Nível 4, como a torre de arqueiro | Nível 5 | No nível 4 a vila poupa para a torre de arqueiro e fecha a muralha, que o nível 5 pede; um quartel de 400 a 575 ao mesmo tempo atrasava-a. No 5 a vila já tem os 4 guardas que o nível 4 pede e quer chegar a 8 |
+| `MUSTER` como ponto de reunião dos guardas | Fica marcado, não é usado | O ponto de reunião (`Situation.rally`) é onde a reserva fica com os aldeões, o centro da trela e das rondas: tem de estar à porta da câmara, no coração da vila. A reunião do esquadrão (`Squad`) faz-se sobre a ameaça mais perto da vila, não num sítio fixo. Pôr qualquer das duas no pátio do quartel afastava os guardas de quem defendem |
+| Beliches para os guardas | Para os que folgam de noite | Os guardas são atores, não aldeões: não dormem, vão até ao sítio. O beliche é o sítio |
+
+Por resolver:
+
+- **As camas são da vila.** Os beliches são camas: os aldeões podem reclamá-las como casa, e a vila
+  conta-as nos lares. Um guarda que vai para um beliche ocupado fica ao pé dele.
+- **`MUSTER` sem uso.** Pode servir para os guardas de folga de dia (hoje vivem a vida vanilla) ou
+  como ponto de partida do esquadrão quando o quartel está perto da ameaça.
+- **Um quartel só.** A resposta pede um por vila; uma capital com mais guardas do que beliches
+  pode pedir outro (`garrison * 4 < guards`), quando se vir quantos folgam de noite.
+- **Nada foi visto em jogo.** Não há GameTest: nem a vila a construir o quartel, nem um guarda a
+  ir para o beliche, nem um arqueiro a subir à torre.
+
+### Passo 4: torres e portões no muro (feito)
+
+O que existe:
+
+- **O muro de pedra tem torres e portões.** `WallPieces` (`core.app`) escolhe, sobre o anel do muro
+  (`Walls.outline`, pela ordem em que corre) e o que se encontrou em cada coluna, onde ficam as
+  peças (`WallPiece`): um `gatehouse` sobre cada abertura de até `GATE_WIDTH` (linhas cardeais e
+  caminhos), a passagem centrada na abertura; uma `wall_tower` em cada canto, no fim do troço reto
+  com a ponta encostada à volta; e mais torres ao longo do muro, a cada `SPACING` = 24 colunas no
+  mínimo (3 × `WallPosts.SPACING`), nunca a menos de `GATE_CLEARANCE` = 8 colunas de muro de um
+  portão nem a menos de `APART` = 12 de outra torre. A mesma vila tem sempre as mesmas peças
+  (semente da vila, ordem do anel).
+- **Onde cabe.** Só onde o anel corre a direito por toda a peça, nada mais do anel nem nenhum lote
+  fica debaixo dela, o chão está a ±2 (`LEVEL`) do `floor` da coluna do eixo (o construtor nivela
+  o resto, como numa casa), e o muro de cada lado tem o topo a ±1 do adarve da peça
+  (`floor + RAMPART`). Senão a posição salta-se.
+- **Rodadas para o anel.** As plantas são desenhadas com o muro a correr norte–sul; a peça roda em
+  quartos de volta (`Orientation`) para pôr a vila do lado da porta ao pé. Os dois lados são
+  ímpares, por isso o meio fica no meio; um teste verifica que a coluna do muro de cada receita cai
+  nas colunas do anel nas quatro rotações e que a passagem do portão fica `CLEAR`.
+- **Pela pedra do muro, não pelo nível.** Só o muro de blocos inteiros as tem: a paliçada fica com
+  as estacas. A paleta é a da paisagem no *tier* do estilo do muro (`Palettes.forVillage(paisagem,
+  tier)`): pedregulho → pedra, tijolo de pedra → tijolo. Numa vila (`STONE`), torre 7×7 de 1 andar
+  e portão 7×15; numa cidade (`BRICK`), torre 9×9 de 2 andares e portão 9×19, ou os de vila onde
+  esses não cabem.
+- **O cartógrafo constrói-as.** Depois do muro, não antes: com as colunas e as escadas todas
+  postas, o cartógrafo vai ao pé da peça mais próxima que a vila pode pagar, paga a conta inteira
+  (`material_cost`, como uma casa), desfaz as colunas e degraus do muro que estavam no chão dela
+  (o material volta ao stock) e levanta-a pela ordem do construtor (`BuildOrder`), uns blocos de
+  cada vez (`PIECE_BLOCKS` = 4) ao pé dela. Uma peça começada acaba-se antes de outra começar, e
+  mesmo sem pedregulho para o muro. As colunas do anel debaixo de uma peça começada são dela
+  (`WallPlan.Ground.TOWER`): o plano não as constrói e os troços acabam contra ela.
+- **Lembradas e desfeitas.** As peças começadas ficam em `WallsSavedData` (receita, meio,
+  rotação, `floor`). Uma peça que o anel já não atravessa da mesma maneira (a vila cresceu), ou de
+  outra pedra (o muro subiu de estilo), é desfeita: o que ainda está como foi posto sai, de cima
+  para baixo, e o material volta ao stock; as colunas voltam a ser do muro. Quando o anel é
+  redesenhado, as peças são revistas e o que lhes faltar é reposto.
+- **O muro só está fechado** quando nenhuma peça começada está por acabar (as colunas dela já
+  saíram). A passagem de um portão construído conta como caminho que cruza o anel.
+- **Debug.** `debug village wall` levanta também as torres e os portões, e `wall remove` desfá-los;
+  `wall plan` diz quantas torres e portões tem e quantos estão de pé.
+
+Preço (sem estilo de vila, em unidades de `material_cost`, as peças que o cartógrafo desenha num
+anel de 400 colunas):
+
+| Peça | Vila (pedregulho) | Vila, deserto | Cidade (tijolo) | Cidade, deserto |
+|---|---|---|---|---|
+| Torre (para comparar: torre de vigia 350 a 380) | 181 a 239 | 265 | 181 a 464 | 265 a 541 |
+| Portão | 490 a 647 | 729 | 759 a 980 | 1157 |
+
+Onde difere do desenho, e porquê:
+
+| Desenho ([muralha-torres-portoes.md §3](muralha-torres-portoes.md)) | Implementado | Porquê |
+|---|---|---|
+| Torres também num canto, rodadas para o troço mais longo | No fim do troço reto, encostadas à volta | O gerador só desenha o muro reto; assim nenhum troço entra pela face da torre e não há porta a mais |
+| A paliçada tem a torre de madeira | A paliçada não tem peças | Uma torre de 4 de altura com tocos de troncos ao lado de uma cerca de 1 não fecha nada; e a torre teria de ser desfeita logo que o muro passa a pedra |
+| Nivelar o lote ao `floor` do eixo | Aceita chão a ±2 e deixa o resto ao construtor | O construtor já enche buracos até 2 (`BuildOrder.FILL_DEPTH`) e limpa o chão natural; mais do que isso é saltar o lugar |
+| Sem escadas do muro perto de uma torre; portas do adarve como cabeças de escada em `WallPosts` | As escadas ficam; só se afastam das peças começadas | Os arqueiros sobem pelas escadas (testado em jogo); subir pela escada em caracol de uma torre não foi visto. Uma torre por começar pode ver desfeitos os degraus que lhe ficam no chão |
+| Postos no passadiço do portão e no último andar das torres | Não feito | Pela mesma razão: só as escadas do muro levam a postos |
+
+Por resolver:
+
+- **Nada foi visto em jogo.** Os testes do `core` põem as peças num anel quadrado e o GameTest do
+  `debug village wall` foi ajustado para elas, mas uma vila a levantar uma torre ou um portão
+  numa encosta ainda não foi vista. Um anel pequeno (uma vila de uma câmara) tem troços curtos e
+  muitas vezes nenhuma peça cabe.
+- **Postos e escadas pelas torres** (secção 3.6 e 3.7 da nota da muralha).
+- **Preço.** Um portão de cidade no deserto custa 1157, umas seis casas; pago de uma vez, pode
+  fazer a vila esperar muito. Pagar por partes, como uma casa, fica para quando for visto em jogo.
+- O anel pode virar de modo (portões nos eixos ↔ portões nos caminhos) se a contagem de caminhos
+  mudar; a passagem de um portão construído fora dos eixos conta como caminho para o evitar.
+
+### Passo 3b: igreja, capela → igreja → catedral (feito)
+
+O que existe:
+
+- **A igreja responde à fé.** Necessidade nova `faith` (pressão 9, entre a prosperidade e o
+  comércio): existe com 10 habitantes e 3 dias de comida. A prosperidade não servia: é a necessidade
+  que leva a vila ao nível seguinte, e as suas respostas (casas melhoradas, poço) vêm à frente de
+  quem lá estiver depois delas, por isso uma capela no fim da escada nunca saía, e no princípio
+  passava à frente de todas as melhorias de casas. Com necessidade própria, a capela fica com o que
+  sobra: custa mais do que tudo o que uma vila do nível 3 faz, e o custo tira-lhe os 9 pontos
+  (`GrowthNeeds.MOST_COST_PENALTY`), por isso só começa quando nada mais pressiona ou nada mais
+  cabe. Nenhum nível a pede: é um edifício que a vila ganha, não uma porta para subir.
+- **Três edifícios numa cadeia.** `chapel` (nível 3) → `church` (nível 5) → `cathedral` (nível 6),
+  por `upgrades_to`, como `house` → `improved_house` → `two_storey_house`: o gerador `church` com
+  `floors` 1, 2 e 3. A escada da `faith` é capela (enquanto a vila não tem nenhuma das três), igreja
+  (com 30 habitantes) e catedral (com 50); a igreja e a catedral só abrem com uma capela ou uma
+  igreja de pé, que é melhorada. São ids separados porque nada mais no jogo depende do id da igreja
+  (ao contrário da câmara, ver passo 2b). Os três são abrigo.
+- **O lote é o da catedral desde a capela.** Os três pedem 21 por 29, o menor lote de uma catedral
+  (o gerador deixa-a com 21 de vão e 29 de comprido). A capela fica ao meio do lote, um caminho
+  até à porta, o resto é chão (a secção 3, ponto 5). A melhoria é a mesma receita crescida no mesmo
+  lote, da mesma semente: a porta fica no mesmo topo nos três graus. O chão a mais não custa nada:
+  uma capela de 23 por 33 custa o mesmo que uma de 21 por 29, mais 2 unidades.
+- **Templates de recurso.** A capela usa o templo da savana 2 (7 por 9, o único templo vanilla que
+  cabe no limite de 9 dos edifícios novos); a igreja e a catedral os templos das planícies 3 e do
+  deserto 1 (cabem no limite de 13 das melhorias). Só servem se o gerador não der nada, o que não
+  acontece em nenhuma paleta nem semente vista.
+
+Preço (sem estilo de vila; cada grau na paleta do seu nível, 8 sementes por paisagem):
+
+| Edifício | Planícies, taiga, savana, neve | Deserto |
+|---|---|---|
+| Capela (nova) | 720 a 830 | 1320 a 1470 |
+| Igreja (melhorar a capela) | paga 1420 a 1590 (inteira: 2150 a 2360) | paga 2140 a 2350 (inteira: 3500 a 3710) |
+| Catedral (melhorar a igreja) | paga 870 a 910 (inteira: 2890 a 3150) | paga 390 a 450 (inteira: 3890 a 4160) |
+
+Na melhoria a vila só paga o que o grau novo tem a mais (`ConstructionService.upgradeCost`): a
+pedra da capela entra na igreja. O teto por material da secção 3, ponto 4, fica testado no
+`ShippedContentTest` sem código novo: nenhum passo pede mais de um material (no máximo 2343 de
+pedregulho, a igreja no deserto) do que cabe no stock de uma vila com a câmara e um armazém (4096),
+que todas as vilas do nível 3 já têm.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| Teto por material (`maxPerMaterial`) no `Brief` | Lote fixo e limite testado | O `Brief` conta blocos e não unidades de material, e o `VillageDesigns` é partilhado com a câmara (passo 2b, em paralelo). Com um só tamanho o preço já não varia com o lote; basta testar que cada passo cabe no stock |
+| Sino útil | Os sinos da capela e das torres ficam decorativos | Um sino é um ponto de encontro vanilla, mas a vila já tem o seu na câmara. O da igreja não funda outra vila (só funda um sino a mais de 96 blocos de um centro, `SettlementDetector.MIN_SPACING`, e a igreja está na terra da vila), mas também não serve para nada sem código novo |
+
+Por resolver:
+
+- **Uma vila sem um terreno de 21 por 29 nunca tem capela.** Não há tamanho mais pequeno de
+  propósito (com um, o `smallest` dava uma capela que depois não tinha chão para crescer, e a
+  igreja ficava presa). O planeador pede chão com 2 blocos de desnível no máximo: numa encosta pode
+  não haver. Se for um problema em jogo, a capela pode pedir o lote da igreja paroquial (15 por 25)
+  e a catedral crescer para o lado, com o `join`.
+- **A capela gerada é cara para o nível 3**: duas câmaras, e no deserto quase quatro, quase tudo
+  pedra. Fica para depois de a ver em jogo; a pressão baixa já a deixa para o fim.
+- **Nada foi visto em jogo.** Não há GameTest novo: o `shippedTemplatesAreBuildableAtAFairPrice`
+  já verifica os templates de recurso e os tamanhos gerados dos três, e a melhoria no mesmo lote
+  está testada em `core` (`VillageDesignsTest`), mas uma vila a construir a capela e a melhorá-la
+  ainda não foi vista.
+
+### Passo 2b: paço (feito)
+
+O que existe:
+
+- **O paço é um edifício seu, e é a câmara.** `manor` (nível 4): `hall` de grau 2, 19 a 21 de
+  largura e 15 a 17 de fundo, só gerado (sem templates). A câmara (`town_hall`) tem
+  `upgrades_to: manor`, e o paço nunca é construído em terreno novo. Das duas saídas da secção
+  anterior escolheu-se a segunda: o lote muda de id, e o jogo passa a saber que `town_hall`,
+  `manor` e `castle` são todos a câmara (`VillageLevel.SEATS`, `isTownHall`). `TownHall.built`, o
+  sino e as bancadas no fim da obra, a bandeira à porta, a adoção de casas, o armazenamento
+  (`Storage`) e as métricas `built.citymustgrow:town_hall`/`buildings.citymustgrow:town_hall`
+  contam qualquer grau; durante a obra do paço a vila continua a ter câmara, como continua a ter as
+  camas de uma casa em obras. A câmara nunca é deitada abaixo para abrir a rua principal.
+- **Porquê a segunda.** Subir de grau sem mudar de id pedia um campo de grau no lote (guardado),
+  uma resposta "melhorar a câmara" nas necessidades e um caminho de melhoria só para ela. Com tipos
+  próprios, o paço usa o caminho que as casas já usam (custa só a diferença, a necessidade só abre
+  com uma câmara de pé, `debug grow why` mostra-o), e só o reconhecimento da câmara muda.
+- **Quando.** Necessidade nova `seat` (pressão 6, a mais baixa): nível 4 e 3 dias de comida. A
+  vila só faz o paço quando nada mais aperta.
+- **Terreno para crescer (`Grounds`, `core.village`).** O lote da câmara é reservado à fundação
+  com o lado do último grau a que a cadeia de `upgrades_to` chega (21 com o paço), ou só com o da
+  câmara se o terreno não dá. A câmara fica ao meio e o resto fica reservado como terreno dela: até
+  quatro plots (`plot/grounds/<id>`) à volta do lote, porque os lotes não se sobrepõem. Como todos
+  os plots, afastam as outras obras e não contam como edifício. Se a obra da câmara for abandonada,
+  o terreno volta a ser o plot inteiro.
+- **Crescer no lugar.** Uma melhoria com terreno, ou de um edifício que tem a praça dentro (a
+  câmara, onde está o sino), não procura lote à volta (`LotPlanner.enlarge` recusa a praça):
+  `ConstructionService.inPlace` vira o edifício novo para o lado para onde o antigo estava virado,
+  põe a porta (`ENTRANCE`) na linha da porta antiga e o lote antigo dentro do novo, e
+  `LotPlanner.fitsGrown` só pede que o chão novo esteja a um caminho de distância dos outros lotes,
+  seja natural e esteja à altura. No terreno da câmara um caminho que a vila lá fez fica debaixo do
+  edifício; fora dele, não. O terreno que sobra volta a ficar à volta do lote novo. O
+  `VillageDesigns.grown` já dava o salão crescido com a mesma semente, e o `HallGenerator` guarda
+  a frente e o eixo da porta para a mesma semente: o paço sobe à volta do salão.
+
+Preço (na mesma unidade das tabelas acima; o paço de 19 a 21 por 15 a 17, níveis 4 a 6):
+
+| Edifício | Planícies, taiga, savana, neve | Deserto |
+|---|---|---|
+| Salão (para comparar) | 284 a 426 | 371 a 531 |
+| Paço inteiro | 790 a 850 | 990 a 1075 |
+| Paço, a melhoria (o salão volta ao stock) | 420 a 564 | 467 a 625 |
+
+O paço é quase todo pedregulho (o rés-do-chão de pedra), por isso quase não muda com a paleta.
+O máximo de um material (cerca de 1060 de pedregulho no deserto) cabe no armazenamento de uma vila
+com câmara e um armazém (4096): o `ShippedContentTest` verifica-o.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| O lote reserva desde o início o tamanho do último grau, e o edifício fica ao meio | Reserva o plot do último grau à fundação; o lote da câmara é o do salão, e o resto fica como terreno à volta | O lote é a planta (a obra, a orientação e as reparações leem o tamanho do lote); um salão desenhado num lote de castelo crescia o corpo com o lote e custava o dobro |
+| Melhoria para o mesmo tipo | Tipos próprios, reconhecidos como câmara | Ver acima |
+
+Por resolver:
+
+- **Nada foi visto em jogo.** Os testes de `core` fazem crescer salões gerados em paços (doze
+  sementes: frente e linha da porta mantidas, dentro do terreno, com a praça lá dentro); a vila a
+  fazê-lo em jogo ainda não foi vista, nem o sino e as bancadas a voltarem para dentro do paço.
+- **Câmaras sem obra conhecida não crescem.** Uma casa adotada como câmara (vilas geradas) ou uma
+  câmara de antes desta versão não tem planta guardada nem terreno: a vila não a melhora (como já
+  acontecia às casas que não construiu), e a resposta `seat` dá "sem espaço".
+- **Câmaras sem terreno.** Uma câmara construída antes desta versão, ou num lugar onde só coube o
+  plot do salão, só cresce se o chão à volta estiver livre.
+- O plot antigo da câmara (do tamanho do template, 9) é mais pequeno do que o salão gerado (13 a
+  15): numa vila que o reservou antes desta versão a câmara é planeada à parte e o plot fica. Não
+  mexido aqui.
+
+### Passo 2c: castelo (feito)
+
+O que existe:
+
+- **O castelo é a câmara da capital.** `castle` (nível 6): `hall` de grau 3, 25 a 27 de largura e
+  23 a 24 de fundo (mais largo do que fundo, como o salão e o paço), só gerado. O paço tem
+  `upgrades_to: castle`, e a necessidade `seat` responde com o castelo depois do paço. É o mesmo
+  caminho do passo 2b: o castelo cresce no lugar, sobre o terreno que a câmara guardou desde a
+  fundação, que passa a ter 27 de lado (o maior castelo). A porta da torre de menagem fica na linha
+  da porta do salão e do paço, virada para o mesmo lado.
+- **O pátio fica de fora.** O pátio é chão aberto dentro do lote; o sino e as bancadas só vão para
+  o `Indoors`, que num castelo é a torre de menagem e a ala da porta, debaixo de telhado. Os testes
+  verificam, para todos os tamanhos enviados, que esse interior tem pelo menos 12 lugares no
+  rés-do-chão e telhado por cima de todos.
+- **A torre de menagem alcança-se a pé, com os portões abertos.** A casa da guarda fecha a
+  passagem com portões de cerca, e os aldeões não abrem portões: com eles fechados, nada de fora
+  chega à torre de menagem (os testes verificam-no). `TownHall.openGates` abre os portões do
+  rés-do-chão da câmara quando a obra acaba, e outra vez uma vez por arranque, como as bancadas.
+  A inspeção e as reparações comparam só o bloco, por isso um portão aberto não conta como falta.
+- **Preço e armazenamento.** O castelo é quase todo pedregulho. O teto por material
+  (`maxPerMaterial`, secção 3, ponto 4) é o armazenamento de uma vila com câmara e um armazém
+  (1024 + 1024 + 2048 = 4096 por bem): nenhum castelo enviado pede mais de um material do que
+  isso, nem inteiro (até cerca de 3720 de pedregulho no deserto) nem, muito menos, como melhoria.
+
+Preço (na mesma unidade das tabelas acima; o castelo de 25 a 27 por 23 a 24, nível 6):
+
+| Edifício | Planícies, taiga, savana, neve | Deserto |
+|---|---|---|
+| Paço (para comparar) | 790 a 850 | 990 a 1075 |
+| Castelo inteiro | 3250 a 3530 | 3480 a 3740 |
+| Castelo, a melhoria do paço de 19 por 15 | 2480 a 2650 | cerca de 2500 |
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| Os âncoras substituem a busca do sino | A busca fica, limitada ao interior | Como no passo 2a; no castelo é o limite que tira o sino do pátio |
+| Portões na passagem da casa da guarda | Ficam no desenho e a vila abre-os no mundo | Mudar o desenho pedia nova versão do gerador e dos goldens; abrir no mundo chega e deixa o jogador fechá-los |
+
+Por resolver:
+
+- **Nada foi visto em jogo.** Um castelo a subir à volta de um paço, o sino a mudar-se para a
+  torre de menagem e os aldeões a passar pelos portões abertos ainda não foram vistos.
+- **O castelo custa oito a dez casas.** Uma capital deve tê-lo; se em jogo demorar demasiado a
+  juntar o pedregulho, a necessidade `seat` (pressão 6) fica a poupar para ele sem travar o resto.
+- **Um plot de 27 à fundação.** O terreno do castelo é reservado quando a vila ainda está
+  no nível 1. Onde não cabe, a vila reserva só o do salão, e o castelo só cresce se o chão à volta
+  estiver livre quando chegar a hora.
+- Os portões que o jogador feche ficam fechados até ao próximo arranque do servidor.
 
 ### Passo 5a: estradas e ruas (feito)
 
