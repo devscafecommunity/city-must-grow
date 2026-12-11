@@ -296,7 +296,7 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       *Feito:* alistamento entre os villagers adultos (no máximo metade da população), conversão
       villager ↔ ator com o mesmo habitante (`Offices`), dispensa quando a vila encolhe, guardas
       antigos adotados pelo censo (decisão §11, passo 2). Falta a Mesa do Estratega, o quartel e
-      o limite por nível; vigia e clérigo ainda não vêm da população
+      o limite por nível. Vigia e clérigo também vêm da população (passo 3)
 - [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
 - [ ] Quadro da Vila na praça (resumo, e mercado enquanto não há mercador); painéis de mercado,
       guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a tecla deixa de

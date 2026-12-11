@@ -39,8 +39,8 @@ import net.minecraft.world.phys.AABB;
  *   <li>an inhabitant with no villager (born or come in the abstract simulation) gets one, a baby
  *       or grown, by a bed of the village;</li>
  *   <li>a departed inhabitant's villager goes away;</li>
- *   <li>a guard actor serving the village that is no inhabitant yet (hired before guards came from
- *       the people) is taken in as one serving in its office.</li>
+ *   <li>a guard, spotter or cleric actor serving the village that is no inhabitant yet (sent for
+ *       before offices came from the people) is taken in as one serving in its office.</li>
  * </ul>
  * An inhabitant serving in an office is an actor in the world ({@link Offices}); one who dies as
  * a guard dies in the census. Every villager and actor of the village wears its inhabitant's name. Runs only for villages near a player,
@@ -232,10 +232,10 @@ public final class LevelCensus {
         takeInGuards(village, census, owners, day, report);
     }
 
-    /** Guard actors serving the village that are no inhabitant of any village become ones serving in their office. */
+    /** Guard, spotter and cleric actors serving the village that are no inhabitant of any village become ones serving in their office. */
     private void takeInGuards(Village village, Census census, Map<UUID, Village> owners, long day, Report report) {
         var guards = level.getEntitiesOfClass(Actor.class, new AABB(center(village)).inflate(radius),
-                        actor -> actor.isAlive() && actor.combatant() && actor.persona().isPresent()
+                        actor -> actor.isAlive() && Offices.ofThePeople(actor) && actor.persona().isPresent()
                                 && actor.village().filter(village.id()::equals).isPresent()
                                 && !owners.containsKey(actor.getUUID()))
                 .stream().sorted(Comparator.comparing(Entity::getUUID)).toList();

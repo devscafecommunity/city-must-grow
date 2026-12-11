@@ -31,7 +31,15 @@ public final class Offices {
     public static final String PERSON_OF_VILLAGE = "citymustgrow.actor.person_of_village";
     private static final String OF_VILLAGE = "citymustgrow.actor.of_village";
 
+    /** Offices besides the guards' that the village fills from its people: its spotter and its cleric. */
+    public static final java.util.Set<ResourceId> PEOPLES_OFFICES = Inhabitant.CIVIL_OFFICES;
+
     private Offices() {
+    }
+
+    /** Whether the actor holds an office the village fills from its people: a fighter, or one of {@link #PEOPLES_OFFICES}. */
+    public static boolean ofThePeople(Actor actor) {
+        return actor.combatant() || actor.persona().filter(PEOPLES_OFFICES::contains).isPresent();
     }
 
     /** A grown villager of the village who could take up an office, and the villager standing for them. */

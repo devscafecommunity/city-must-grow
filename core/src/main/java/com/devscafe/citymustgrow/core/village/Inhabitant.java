@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -29,6 +30,17 @@ public record Inhabitant(InhabitantId id, String given, String family, List<Inha
 
     public enum State { LIVING, LEFT, DEAD }
 
+    /** The village's spotter (it watches; it does not fight). */
+    public static final ResourceId SPOTTER = ResourceId.parse("citymustgrow:spotter");
+    /** The village's cleric (it heals; it does not fight). */
+    public static final ResourceId CLERIC = ResourceId.parse("citymustgrow:cleric");
+    /** Offices of work with tools: gatherers, not soldiers. */
+    public static final Set<ResourceId> WORK_OFFICES = Set.of(ResourceId.parse("citymustgrow:woodcutter"),
+            ResourceId.parse("citymustgrow:farmer"), ResourceId.parse("citymustgrow:miner"));
+    /** Offices that are no soldier's: a soldier is any other (the guard archetypes, which data packs may add to). */
+    public static final Set<ResourceId> CIVIL_OFFICES = Set.of(SPOTTER, CLERIC, ResourceId.parse("citymustgrow:woodcutter"),
+            ResourceId.parse("citymustgrow:farmer"), ResourceId.parse("citymustgrow:miner"));
+
     public Inhabitant {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(given, "given");
@@ -53,6 +65,16 @@ public record Inhabitant(InhabitantId id, String given, String family, List<Inha
     /** Holds an actor office (serves as a guard...): an actor in the world, not a villager. */
     public boolean serving() {
         return office.isPresent();
+    }
+
+    /** Serves as a soldier (a guard of any archetype): soldiers have no children while they serve. */
+    public boolean soldier() {
+        return office.filter(held -> !CIVIL_OFFICES.contains(held)).isPresent();
+    }
+
+    /** Serves the village's defense: a soldier, its spotter or its cleric (not a gatherer). */
+    public boolean inDefense() {
+        return office.filter(held -> !WORK_OFFICES.contains(held)).isPresent();
     }
 
     public String fullName() {

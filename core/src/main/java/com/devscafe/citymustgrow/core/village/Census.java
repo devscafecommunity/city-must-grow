@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  *
  * <p>An inhabitant who takes up an office with tools ({@link #enlist}) is an actor in the world
  * and still one of the people: they count, keep their name and family, and go back to being a
- * villager when discharged. While serving they have no children.
+ * villager when discharged. Soldiers have no children while they serve.
  *
  * <p>Parents and spouse make a family tree. The dead and the gone are kept only while they are
  * an ancestor of someone living, up to {@link #REMEMBERED_GENERATIONS} generations, so the save
@@ -106,6 +106,11 @@ public final class Census {
     /** The inhabitant whose body is the entity {@code body}, living or not. */
     public Optional<Inhabitant> byBody(UUID body) {
         return people.values().stream().filter(person -> person.body().filter(body::equals).isPresent()).findFirst();
+    }
+
+    /** How many of the living serve the village's defense (soldiers, spotter, cleric). */
+    public int inDefense() {
+        return (int) people.values().stream().filter(person -> person.living() && person.inDefense()).count();
     }
 
     /** The living who serve as actors (hold an office), in the order they came. */
@@ -286,14 +291,14 @@ public final class Census {
         return a.parents().stream().anyMatch(b.parents()::contains);
     }
 
-    /** The married couples of living adults, neither serving, each once, in the order the first of them came. */
+    /** The married couples of living adults, neither a soldier, each once, in the order the first of them came. */
     public List<List<InhabitantId>> couples(long day) {
         var couples = new ArrayList<List<InhabitantId>>();
         var seen = new TreeSet<InhabitantId>();
         for (var person : livingPeople()) {
             var spouse = person.spouse().map(people::get).filter(Inhabitant::living);
-            if (spouse.isPresent() && person.adult(day) && spouse.get().adult(day) && !person.serving()
-                    && !spouse.get().serving() && seen.add(person.id())
+            if (spouse.isPresent() && person.adult(day) && spouse.get().adult(day) && !person.soldier()
+                    && !spouse.get().soldier() && seen.add(person.id())
                     && seen.add(spouse.get().id())) {
                 couples.add(List.of(person.id(), spouse.get().id()));
             }

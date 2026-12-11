@@ -248,9 +248,21 @@ dados de nomes ainda não estão em data pack.
   Mundos existentes: os guardas atores que servem a vila e ainda não são habitantes entram no censo
   como recém-chegados a servir (sem ofício anterior), quando há um jogador perto.
 - `debug village census` mostra quem serve e o que era.
-- Ainda de fora: o vigia e o clérigo continuam atores criados do nada (não são população); a Mesa do
-  Estratega e os beliches do quartel não existem; lenhadores, agricultores e mineiros continuam
-  villagers (§3, migração por fazer). O ofício devolvido não traz a experiência: um villager sem
+- Ainda de fora: a Mesa do Estratega não existe; lenhadores, agricultores e mineiros continuam
+  villagers (§3, migração por fazer). O quartel já existe: é a guarnição gerada (`garrison`), e os
+  guardas de folga dormem nos seus beliches (`Situation.bunks`).
+
+**Feito (passo 3, `feat/vigia-e-clerigo-da-populacao`): vigia e clérigo vêm da população.**
+
+- O vigia e o clérigo são alistados como os guardas (`Offices`), depois deles, e só se a vila os
+  puder dispensar: a defesa toda (guardas, vigia, clérigo) leva no máximo metade da população e fica
+  sempre pelo menos um villager. Uma vila de 6 tem 3 guardas e nem vigia nem clérigo; uma de 10 tem
+  os cinco.
+- Só os soldados (os arquétipos de guarda) ficam sem filhos enquanto servem; vigia, clérigo e os
+  ofícios de trabalho (`Inhabitant.CIVIL_OFFICES`) continuam nos casais.
+- Os vigias e clérigos de mundos existentes entram no censo como os guardas.
+- Nota: pela §3 o clérigo devia ser um villager vanilla com um módulo de cura. Fica ator (R3.21)
+  até haver módulos de ofício; o que muda agora é que sai da população. O ofício devolvido não traz a experiência: um villager sem
   posto de trabalho por perto pode perdê-lo, como no vanilla.
 
 ## 12. Nomes, censo e árvore genealógica

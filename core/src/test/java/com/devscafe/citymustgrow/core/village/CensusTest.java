@@ -241,4 +241,23 @@ class CensusTest {
         assertThat(census.unbound()).isEmpty();
         assertThat(census.enlistable(DAY)).isEmpty();
     }
+
+    @Test
+    void gatherers_and_the_cleric_still_have_children_and_only_the_defense_counts_as_defense() {
+        var village = village();
+        village.growPopulation(4);
+        var census = village.census();
+        census.livingPeople().forEach(person -> census.bind(person.id(), UUID.randomUUID()));
+        var people = census.livingPeople();
+        census.marry(people.get(0).id(), people.get(1).id());
+
+        census.enlist(people.get(0).id(), ResourceId.parse("citymustgrow:woodcutter"), Optional.empty());
+        census.enlist(people.get(1).id(), Inhabitant.CLERIC, Optional.empty());
+        census.enlist(people.get(2).id(), GUARD, Optional.empty());
+
+        assertThat(census.couples(DAY + 2)).hasSize(1);
+        assertThat(census.inDefense()).isEqualTo(2);
+        assertThat(census.find(people.get(2).id()).orElseThrow().soldier()).isTrue();
+        assertThat(census.find(people.get(1).id()).orElseThrow().soldier()).isFalse();
+    }
 }

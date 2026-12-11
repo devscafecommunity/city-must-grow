@@ -2,7 +2,6 @@ package com.devscafe.citymustgrow.common.defense;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
-import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.actor.Persona;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.census.Offices;
@@ -693,6 +692,11 @@ public final class LevelDefense {
         if (!canRaise(watch, recruitment)) {
             return;
         }
+        // Past its garrison, the defense as a whole (guards, spotter, cleric) takes at most half the people.
+        if (watch.guards().size() >= recruitment.garrison(village.population())
+                && watch.guards().size() + support(village) >= recruitment.serving(village.population())) {
+            return;
+        }
         // Beyond its garrison a village hires only while its need for security asks for more guards.
         var paid = recruitment.tryHire(village, watch.guards().size(), () -> ordered.test(village, VillageWork.GUARDS),
                 sinceLastHire, lastHire.isPresent());
@@ -831,8 +835,28 @@ public final class LevelDefense {
         }
     }
 
+    /** How many of the village's people serve as its spotter or its cleric. */
+    private static int support(Village village) {
+        return (int) village.census().serving().stream()
+                .filter(person -> person.office().filter(office -> office.equals(com.devscafe.citymustgrow.core.village.Inhabitant.SPOTTER)
+                        || office.equals(com.devscafe.citymustgrow.core.village.Inhabitant.CLERIC)).isPresent())
+                .count();
+    }
+
+    /** The village's cleric: one of its grown villagers takes up the office, if one can be spared. */
     private void sendCleric(VillageWatch watch) {
-        personas.get(ClericWard.CLERIC).flatMap(persona -> hireActor(watch, persona));
+        personas.get(ClericWard.CLERIC).filter(persona -> canSpare(watch)).flatMap(persona -> enlist(watch, persona));
+    }
+
+    /**
+     * Whether the village can spare one of its grown villagers for an office besides its guards (its
+     * spotter, its cleric): the defense as a whole takes at most one in {@link GuardRecruitment#SHARE}
+     * of its people, guards first, and another always stays a villager.
+     */
+    private boolean canSpare(VillageWatch watch) {
+        var village = watch.village();
+        return village.census().inDefense() < content.get().recruitment().serving(village.population())
+                && Offices.recruits(level, village).size() >= 2;
     }
 
     /** What the cleric did last in the village, and the coverage of its care. */
@@ -841,8 +865,9 @@ public final class LevelDefense {
                 care.clericPresent() ? "present" : "missing", care.doing(), care.wounded(), care.population()));
     }
 
+    /** The village's spotter: one of its grown villagers takes up the office, if one can be spared. */
     private void sendSpotter(VillageWatch watch) {
-        personas.get(SPOTTER).flatMap(persona -> hireActor(watch, persona))
+        personas.get(SPOTTER).filter(persona -> canSpare(watch)).flatMap(persona -> enlist(watch, persona))
                 .ifPresent(spotter -> rosters.setSpotter(watch.village().id(), Optional.of(spotter.getUUID())));
     }
 
@@ -874,18 +899,6 @@ public final class LevelDefense {
     /** Pieces of kit each village's guards took from its stock since the server started (debug, tests). */
     public int kitTaken(VillageId village) {
         return kitTaken.getOrDefault(village, 0);
-    }
-
-    /** A new actor of the persona near the center, named after the village it serves. */
-    private Optional<PathfinderMob> hireActor(VillageWatch watch, Persona persona) {
-        return spawnNear(ActorType.get(), watch).map(actor -> {
-            actor.applyPersona(persona);
-            kitFromStock(persona, watch.village());
-            actor.serve(watch.village().id(), watch.village().name(), persona);
-            // Off duty it strolls about the village, not off into the world.
-            actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);
-            return actor;
-        });
     }
 
     private <T extends PathfinderMob> Optional<T> spawnNear(EntityType<T> type, VillageWatch watch) {

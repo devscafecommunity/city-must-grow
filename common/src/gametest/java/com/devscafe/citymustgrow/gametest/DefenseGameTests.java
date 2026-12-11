@@ -122,7 +122,8 @@ final class DefenseGameTests {
     static void aFoundVillageGetsItsGarrison(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Ferro Teste", CENTER, false);
-        village.growPopulation(6);
+        // Ten people: the defense takes at most five of them (three guards, the spotter, the cleric).
+        village.growPopulation(10);
         var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
         village.stockpile().deposit(ResourceId.parse("bow"), 1);
@@ -140,7 +141,9 @@ final class DefenseGameTests {
             var guards = hired.stream().map(helper.getLevel()::getEntity).toList();
             guards.forEach(guard -> helper.assertTrue(guard instanceof Actor actor && actor.isAlive()
                             && isNear(helper, actor, 12) && actor.combatant(),
-                    "every guard should be a fighting actor near the center"));
+                    "every guard should be a fighting actor near the center, got " + (guard instanceof Actor actor
+                            ? actor.persona() + " alive " + actor.isAlive() + " combatant " + actor.combatant() + " at "
+                            + helper.relativePos(actor.blockPosition()) : String.valueOf(guard))));
             var archetypes = guards.stream().map(guard -> ((Actor) guard).persona().orElseThrow()).sorted().toList();
             helper.assertTrue(archetypes.equals(List.of(GuardRecruitment.ARCHER_PERSONA, GuardRecruitment.GUARD_PERSONA,
                     GuardRecruitment.GUARD_PERSONA)), "the garrison is two soldiers and an archer: " + archetypes);
@@ -151,18 +154,25 @@ final class DefenseGameTests {
                             && name.getKey().equals(com.devscafe.citymustgrow.common.census.Offices.PERSON_OF_VILLAGE),
                     "a guard is named after the person it is and the village it serves");
             // Guards come from the people: three of the six took up the office, three are villagers still.
-            helper.assertTrue(village.population() == 6 && village.census().serving().size() == 3,
-                    "the guards are three of the six people, serving " + village.census().serving());
+            helper.assertTrue(village.population() == 10 && village.census().serving().size() == 5,
+                    "the guards, the spotter and the cleric are five of the ten people, serving " + village.census().serving());
             helper.assertTrue(guards.stream().allMatch(guard -> village.census().byBody(guard.getUUID()).isPresent()),
                     "every guard is an inhabitant");
-            helper.assertTrue(people.stream().filter(Entity::isAlive).count() == 3, "three villagers are left");
+            helper.assertTrue(people.stream().filter(Entity::isAlive).count() == 5, "five villagers are left");
             var spotter = rosters.spotter(village.id()).map(helper.getLevel()::getEntity);
             helper.assertTrue(spotter.filter(Actor.class::isInstance).map(Actor.class::cast)
                             .flatMap(Actor::persona).equals(Optional.of(LevelDefense.SPOTTER)),
                     "the village should have a spotter");
+            helper.assertTrue(village.census().byBody(spotter.orElseThrow().getUUID()).filter(person -> person.serving()).isPresent(),
+                    "the spotter is one of the people");
+            var cleric = village.census().serving().stream()
+                    .filter(person -> person.office().map(Object::toString).equals(Optional.of("citymustgrow:cleric")))
+                    .toList();
+            helper.assertTrue(cleric.size() == 1, "the cleric is one of the people: " + village.census().serving());
             var all = new ArrayList<Entity>(guards);
             all.add(spotter.orElseThrow());
             all.addAll(people);
+            cleric.forEach(person -> person.body().map(helper.getLevel()::getEntity).ifPresent(all::add));
             cleanUp(helper, village, all);
         });
     }
