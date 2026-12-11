@@ -1,0 +1,15 @@
+{
+  "level": 5,
+  "generated": {
+    "type": "garrison",
+    "floors": 1,
+    "beds": 4,
+    "min_width": 12,
+    "max_width": 13,
+    "min_depth": 13,
+    "max_depth": 15
+  },
+  "default": [
+    "citymustgrow:archer_tower"
+  ]
+}

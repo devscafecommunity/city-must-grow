@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.building.Look;
+import com.devscafe.citymustgrow.core.structure.Anchor;
+import com.devscafe.citymustgrow.core.structure.ChurchGenerator;
+import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
 import com.devscafe.citymustgrow.core.structure.HallGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Outcome;
@@ -152,23 +155,6 @@ class VillageDesignsTest {
     }
 
     @Test
-    void a_hall_grows_into_a_manor_of_the_same_seed_at_the_manors_smallest_first() {
-        var walled = village(5, Landscape.PLAINS, VillageLevel.WALLED_TOWN);
-        var manor = new BuildingType(VillageLevel.MANOR, Map.of(), List.of()).fromLevel(4)
-                .generatedAs(new BuildingType.Generated(HallGenerator.TYPE, 2, 0, 19, 21, 15, 17));
-        var stood = new StructureRecipe(HallGenerator.TYPE, HallGenerator.VERSION, 15, 13, 1, 0, "oak", 41L);
-
-        var designs = VillageDesigns.grown(walled, manor, new Lot(VillageLevel.TOWN_HALL, new Position(20, 64, 20), 15, 13),
-                stood.id()).stream().map(VillageDesignsTest::recipe).toList();
-
-        // A hall of 15 is never a manor by itself: it grows to the manor's sizes, its seed (its front, its door) kept.
-        assertThat(designs.getFirst().width()).isEqualTo(19);
-        assertThat(designs.getFirst().depth()).isEqualTo(15);
-        assertThat(designs).allMatch(design -> design.seed() == 41L && design.floors() == 2)
-                .allMatch(design -> Structures.generate(design) instanceof Outcome.Built);
-    }
-
-    @Test
     void a_house_too_small_for_stairs_grows_into_its_second_floor() {
         var city = village(5, Landscape.PLAINS, VillageLevel.CITY);
         var stood = new StructureRecipe("house", HouseGenerator.VERSION, 5, 5, 1, 2, "oak_stone", 9L);
@@ -216,5 +202,83 @@ class VillageDesignsTest {
                 small.ifPresent(smallest -> assertThat(List.of(smallest.width(), smallest.depth())).containsExactly(9, 11));
             }
         }
+    }
+
+    @Test
+    void a_city_draws_its_garrison_within_the_lot_it_asks_for_with_its_bunks() {
+        var garrison = new BuildingType(ResourceId.parse("citymustgrow:garrison"), Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(GarrisonGenerator.TYPE, 1, 4, 12, 13, 13, 15));
+
+        for (long id = 1; id <= 12; id++) {
+            for (var landscape : List.of(Landscape.PLAINS, Landscape.DESERT, Landscape.SNOWY)) {
+                var village = village(id, landscape, VillageLevel.CITY);
+                var drawn = recipe(VillageDesigns.fresh(village, garrison).orElseThrow());
+
+                assertThat(drawn.type()).isEqualTo(GarrisonGenerator.TYPE);
+                assertThat(drawn.width()).as(drawn.id().toString()).isBetween(12, 13);
+                assertThat(drawn.depth()).as(drawn.id().toString()).isBetween(13, 15);
+                assertThat(drawn.beds()).isEqualTo(4);
+            }
+        }
+    }
+
+    /**
+     * A chapel takes the lot its cathedral will need (docs/decisions/integracao-dos-geradores.md,
+     * section 3, point 5): every grade of the church asks for the same footprint, so the chapel grows
+     * into a parish church and that into a cathedral on its own lot, from the same seed, its door on
+     * the same gable end.
+     */
+    @Test
+    void a_chapel_grows_into_a_church_and_a_cathedral_on_the_lot_it_reserved() {
+        var chapelId = ResourceId.parse("citymustgrow:chapel");
+        var chapel = new BuildingType(chapelId, Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(ChurchGenerator.TYPE, 1, 0, 21, 21, 29, 29));
+        var church = new BuildingType(ResourceId.parse("citymustgrow:church"), Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(ChurchGenerator.TYPE, 2, 0, 21, 21, 29, 29));
+        var cathedral = new BuildingType(ResourceId.parse("citymustgrow:cathedral"), Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(ChurchGenerator.TYPE, 3, 0, 21, 21, 29, 29));
+
+        for (long id = 1; id <= 6; id++) {
+            for (var landscape : List.of(Landscape.PLAINS, Landscape.DESERT, Landscape.SNOWY)) {
+                var village = village(id, landscape, VillageLevel.TOWN);
+                var first = recipe(VillageDesigns.fresh(village, chapel).orElseThrow());
+                var lot = new Lot(chapelId, new Position(30, 64, 30), first.width(), first.depth());
+                village.raiseLevel(VillageLevel.CITY);
+                var second = VillageDesigns.grown(village, church, lot, first.id()).stream().map(VillageDesignsTest::recipe).toList();
+                village.raiseLevel(VillageLevel.CAPITAL);
+                var third = VillageDesigns.grown(village, cathedral, lot, second.getFirst().id()).stream()
+                        .map(VillageDesignsTest::recipe).toList();
+
+                assertThat(VillageDesigns.smallest(village, chapel)).as("there is no smaller chapel").isEmpty();
+                assertThat(second).singleElement().satisfies(grown -> assertThat(grown.floors()).isEqualTo(2));
+                assertThat(third).singleElement().satisfies(grown -> assertThat(grown.floors()).isEqualTo(3));
+                var doors = new TreeSet<String>();
+                for (var grade : List.of(first, second.getFirst(), third.getFirst())) {
+                    assertThat(List.of(grade.width(), grade.depth())).as(grade.id().toString()).containsExactly(21, 29);
+                    assertThat(grade.seed()).isEqualTo(first.seed());
+                    var door = Structures.anchors(grade).stream().filter(anchor -> anchor.kind() == Anchor.Kind.ENTRANCE)
+                            .findFirst().orElseThrow();
+                    doors.add(door.facing() + (door.z() < grade.depth() / 2 ? " front" : " back"));
+                }
+                assertThat(doors).as("one gable end for the door at every grade").hasSize(1);
+            }
+        }
+    }
+
+    @Test
+    void a_hall_grows_into_a_manor_of_the_same_seed_at_the_manors_smallest_first() {
+        var walled = village(5, Landscape.PLAINS, VillageLevel.WALLED_TOWN);
+        var manor = new BuildingType(VillageLevel.MANOR, Map.of(), List.of()).fromLevel(4)
+                .generatedAs(new BuildingType.Generated(HallGenerator.TYPE, 2, 0, 19, 21, 15, 17));
+        var stood = new StructureRecipe(HallGenerator.TYPE, HallGenerator.VERSION, 15, 13, 1, 0, "oak", 41L);
+
+        var designs = VillageDesigns.grown(walled, manor, new Lot(VillageLevel.TOWN_HALL, new Position(20, 64, 20), 15, 13),
+                stood.id()).stream().map(VillageDesignsTest::recipe).toList();
+
+        // A hall of 15 is never a manor by itself: it grows to the manor's sizes, its seed (its front, its door) kept.
+        assertThat(designs.getFirst().width()).isEqualTo(19);
+        assertThat(designs.getFirst().depth()).isEqualTo(15);
+        assertThat(designs).allMatch(design -> design.seed() == 41L && design.floors() == 2)
+                .allMatch(design -> Structures.generate(design) instanceof Outcome.Built);
     }
 }

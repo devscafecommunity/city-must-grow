@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.content;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Need;
@@ -10,14 +11,17 @@ import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.structure.RoadColumn;
 import com.devscafe.citymustgrow.core.structure.RoadDresser;
 import com.devscafe.citymustgrow.core.structure.RoadGrade;
-import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
+import com.devscafe.citymustgrow.core.app.WallPiece;
+import com.devscafe.citymustgrow.core.app.WallPieces;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.defense.WallPlan;
+import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
@@ -49,6 +53,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -105,6 +110,8 @@ class ShippedContentTest {
     private static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
     private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
+    private static final ResourceId GARRISON = ResourceId.parse("citymustgrow:garrison");
+
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
     private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
             Landscape.SNOWY, Landscape.DESERT);
@@ -461,8 +468,8 @@ class ShippedContentTest {
         var content = loadShipped(new ArrayList<>());
 
         assertThat(content.needs()).extracting(need -> need.id().path())
-                .containsExactly("commerce", "connection", "food", "light", "prosperity", "seat", "security", "shelter",
-                        "storage", "town_hall");
+                .containsExactly("commerce", "connection", "faith", "food", "light", "prosperity", "seat", "security",
+                        "shelter", "storage", "town_hall");
         assertThat(content.needs()).allSatisfy(need -> assertThat(need.pressure()).isBetween(1.0, 100.0));
         assertThat(content.needs().stream().flatMap(need -> need.answers().stream())
                 .filter(answer -> !answer.work()).map(Need.Answer::id).distinct())
@@ -512,6 +519,9 @@ class ShippedContentTest {
 
     private static final ResourceId IMPROVED_HOUSE = ResourceId.parse("citymustgrow:improved_house");
     private static final ResourceId TWO_STOREY_HOUSE = ResourceId.parse("citymustgrow:two_storey_house");
+    private static final ResourceId CHAPEL = ResourceId.parse("citymustgrow:chapel");
+    private static final ResourceId CHURCH = ResourceId.parse("citymustgrow:church");
+    private static final ResourceId CATHEDRAL = ResourceId.parse("citymustgrow:cathedral");
 
     @Test
     void houses_are_improved_from_a_town_on_and_get_a_second_storey_in_a_city() throws URISyntaxException {
@@ -611,102 +621,57 @@ class ShippedContentTest {
     }
 
     /**
-     * The town hall grows where it stands (docs/decisions/integracao-dos-geradores.md, step 2b): a
-     * hall, then from level 4 a manor, the generator's hall of grade 2, never raised on new land but
-     * improved from the hall. Each grade is wider than it is deep, as the hall, so it keeps the side
-     * its door is on; it is priced in every palette, and never needs more of one material than a
-     * village with its town hall and one storehouse has room for, or it could never save for it.
+     * The garrison is the generator's (docs/decisions/integracao-dos-geradores.md, step 3): a city
+     * raises one, in its own palette, every block of it priced, and it costs what the town hall and
+     * a storehouse cost, a little more for its walled yard and its tower.
      */
     @Test
-    void the_town_hall_grows_into_a_manor_at_a_fair_price() throws URISyntaxException {
+    void the_garrison_is_drawn_by_the_generator_at_a_fair_price() throws URISyntaxException {
         var content = loadShipped(new ArrayList<>());
-        var hall = building(content, TOWN_HALL);
-        var manor = building(content, VillageLevel.MANOR);
+        var garrison = building(content, GARRISON);
+        var asked = garrison.generated().orElseThrow();
 
-        assertThat(hall.upgradesTo()).contains(VillageLevel.MANOR);
-        assertThat(content.progression().improvedFrom(VillageLevel.MANOR)).containsExactly(TOWN_HALL);
-        assertThat(manor.level()).isEqualTo(VillageLevel.WALLED_TOWN);
-        assertThat(content.needs()).anyMatch(need -> need.answers().stream()
-                .anyMatch(answer -> answer.id().equals(VillageLevel.MANOR)));
-        var asked = manor.generated().orElseThrow();
-        assertThat(asked.type()).isEqualTo(HallGenerator.TYPE);
-        assertThat(asked.floors()).isEqualTo(2);
-        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(HallGenerator.minSide(2));
-        assertThat(asked.minWidth()).isGreaterThan(asked.maxDepth());
-        long room = Storage.BASE + Storage.TOWN_HALL + Storage.PER_STOREHOUSE;
-        assertSeatPrices(content, asked, VillageLevel.WALLED_TOWN, 700L, 900L, 1_150L, room);
-        // The hall is raised in the middle of a plot as large as the last grade it grows into.
-        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isGreaterThanOrEqualTo(asked.maxSize());
-        // A walled town fed for three days, with nothing else pressing, makes its hall a manor; a town does not.
-        var town = withTownHall(withFarms(village(8, 12, 1_000), 2));
-        town.raiseLevel(VillageLevel.TOWN);
-        assertThat(answersTo(content, town, "seat")).isEmpty();
-        town.raiseLevel(VillageLevel.WALLED_TOWN);
-        assertThat(answersTo(content, town, "seat")).containsExactly(VillageLevel.MANOR);
-    }
-
-    /**
-     * The capital makes its manor a castle (step 2b): the hall's grade 3, a curtain round a
-     * courtyard and a keep. It costs as much as eight to ten houses, nearly all of it stone, and
-     * still no more of one material than a village with its town hall and one storehouse has room
-     * for: the manor's stone goes back in, so the castle asks less than that.
-     */
-    @Test
-    void the_capital_makes_its_manor_a_castle_at_a_fair_price() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        var castle = building(content, VillageLevel.CASTLE);
-
-        assertThat(building(content, VillageLevel.MANOR).upgradesTo()).contains(VillageLevel.CASTLE);
-        assertThat(castle.upgradesTo()).isEmpty();
-        assertThat(content.progression().grownFrom(VillageLevel.CASTLE)).containsExactly(VillageLevel.MANOR, TOWN_HALL);
-        assertThat(VillageLevel.SEATS).containsExactly(TOWN_HALL, VillageLevel.MANOR, VillageLevel.CASTLE);
-        assertThat(castle.level()).isEqualTo(VillageLevel.CAPITAL);
-        var asked = castle.generated().orElseThrow();
-        assertThat(asked.type()).isEqualTo(HallGenerator.TYPE);
-        assertThat(asked.floors()).isEqualTo(3);
-        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(HallGenerator.minSide(3));
-        assertThat(asked.minWidth()).isGreaterThan(asked.maxDepth());
-        long room = Storage.BASE + Storage.TOWN_HALL + Storage.PER_STOREHOUSE;
-        assertSeatPrices(content, asked, VillageLevel.CAPITAL, 3_100L, 3_600L, 3_800L, room);
-        // The town hall's plot is set aside for the castle from the start.
-        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isEqualTo(asked.maxSize());
-        // A capital with a manor wants its castle; a city does not yet, and one with a castle wants nothing more.
-        var city = withFarms(village(8, 12, 1_000), 2);
-        city.plan().add(new Lot(VillageLevel.MANOR, new Position(-600, 64, -600), 1, 1));
-        city.raiseLevel(VillageLevel.CITY);
-        assertThat(answersTo(content, city, "seat")).isEmpty();
-        city.raiseLevel(VillageLevel.CAPITAL);
-        assertThat(answersTo(content, city, "seat")).containsExactly(VillageLevel.CASTLE);
-        var crowned = withFarms(village(8, 12, 1_000), 2);
-        crowned.plan().add(new Lot(VillageLevel.CASTLE, new Position(-600, 64, -600), 1, 1));
-        crowned.raiseLevel(VillageLevel.CAPITAL);
-        assertThat(answersTo(content, crowned, "seat")).isEmpty();
-    }
-
-    /** Every size and palette of a grade of the seat costs within its band, and no material more than {@code room}. */
-    private static void assertSeatPrices(WorldContent content, BuildingType.Generated asked, int fromLevel, long least,
-                                         long most, long mostInTheDesert, long room) {
+        assertThat(asked.type()).isEqualTo(GarrisonGenerator.TYPE);
+        assertThat(garrison.level()).isEqualTo(VillageLevel.CITY);
+        assertThat(garrison.shelter()).as("the guards' quarters, not a refuge").isFalse();
+        // The barracks runs along the shorter side; the longer one must leave a yard before it. Twelve
+        // across leaves room for the steps up the lookout tower (on eleven it cannot be climbed).
+        assertThat(asked.minWidth()).isGreaterThanOrEqualTo(GarrisonGenerator.MIN_SIZE + 1);
+        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(GarrisonGenerator.MIN_DEPTH);
+        assertThat(asked.beds()).isBetween(GarrisonGenerator.MIN_BEDS, GarrisonGenerator.MAX_BEDS);
         for (var landscape : Landscape.values()) {
-            for (int level = fromLevel; level <= VillageLevel.CAPITAL; level++) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
                 var palette = Palettes.forVillage(landscape, level);
                 boolean desert = palette.startsWith(Palettes.SANDSTONE);
                 for (int wide = asked.minWidth(); wide <= asked.maxWidth(); wide++) {
                     for (int deep = asked.minDepth(); deep <= asked.maxDepth(); deep++) {
-                        var recipe = new StructureRecipe(asked.type(), HallGenerator.VERSION, wide, deep, asked.floors(),
+                        var recipe = new StructureRecipe(asked.type(), GarrisonGenerator.VERSION, wide, deep, asked.floors(),
                                 asked.beds(), palette, 37L * wide + deep + level);
                         var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id()))
                                 .blueprint().bill();
                         assertThat(bill.keySet()).as("priced: " + recipe.id())
                                 .allMatch(content.materials().perItem()::containsKey);
-                        var cost = content.materials().costOf(bill);
-                        long raw = cost.values().stream().mapToLong(Long::longValue).sum();
-                        assertThat(raw).as("price of " + recipe.id()).isBetween(least, desert ? mostInTheDesert : most);
-                        assertThat(cost.values()).as("most of one material in " + recipe.id())
-                                .allMatch(units -> units <= room);
+                        long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                        assertThat(raw).as("price of " + recipe.id()).isBetween(350L, desert ? 650L : 550L);
                     }
                 }
             }
         }
+    }
+
+    @Test
+    void a_city_raises_one_garrison_and_a_walled_town_none() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var walled = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        var city = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        city.raiseLevel(VillageLevel.CITY);
+        var garrisoned = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        garrisoned.raiseLevel(VillageLevel.CITY);
+        garrisoned.plan().add(new Lot(GARRISON, new Position(-800, 64, -800), 1, 1));
+
+        assertThat(answersTo(content, walled, "security")).doesNotContain(GARRISON);
+        assertThat(answersTo(content, city, "security")).contains(GARRISON);
+        assertThat(answersTo(content, garrisoned, "security")).doesNotContain(GARRISON);
     }
 
     @Test
@@ -740,6 +705,54 @@ class ShippedContentTest {
                 }
             }
         }
+    }
+
+    /**
+     * The wall's towers and gatehouses (docs/decisions/integracao-dos-geradores.md, step 4): as the
+     * cartographer draws them round a village, in every landscape and stone of wall, every block is
+     * priced, and a tower costs about what a watchtower does, a gatehouse two of them.
+     */
+    @Test
+    void the_towers_and_gatehouses_of_the_wall_are_priced_in_every_landscape_and_stone() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        int side = 100;
+        var order = new ArrayList<Position>();
+        for (int x = 0; x < side; x++) {
+            order.add(new Position(x, 0, 0));
+        }
+        for (int z = 0; z < side; z++) {
+            order.add(new Position(side, 0, z));
+        }
+        for (int x = side; x > 0; x--) {
+            order.add(new Position(x, 0, side));
+        }
+        for (int z = side; z > 0; z--) {
+            order.add(new Position(0, 0, z));
+        }
+        var found = new TreeMap<Position, WallPlan.Column>();
+        for (int i = 0; i < order.size(); i++) {
+            boolean gate = Math.abs(i % side - side / 2) <= 1;
+            found.put(order.get(i), new WallPlan.Column(64, gate ? WallPlan.Ground.WAY : WallPlan.Ground.LAND));
+        }
+        var ring = new WallPieces.Ring(order, found, Walls.interior(order), (x, z) -> 64, (x, z) -> false);
+        var prices = new TreeMap<String, long[]>();
+        for (var landscape : Landscape.values()) {
+            for (var style : List.of(Walls.Style.STONE, Walls.Style.BRICK)) {
+                var pieces = WallPieces.plan(ring, style, landscape, landscape.ordinal(), List.of());
+                assertThat(pieces).extracting(WallPiece::kind).contains(WallPiece.Kind.TOWER, WallPiece.Kind.GATEHOUSE);
+                for (var piece : pieces) {
+                    var bill = Structures.emit(piece.recipe()).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + piece.recipe().id()).allMatch(content.materials().perItem()::containsKey);
+                    long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                    boolean desert = piece.recipe().palette().startsWith(Palettes.SANDSTONE);
+                    var key = piece.kind() + " " + style + (desert ? " desert" : "");
+                    prices.merge(key, new long[] {raw, raw}, (a, b) -> new long[] {Math.min(a[0], b[0]), Math.max(a[1], b[1])});
+                }
+            }
+        }
+        // A tower costs about a watchtower (a city's, of two storeys, twice that); a gatehouse, two towers and the room between.
+        prices.forEach((key, range) -> assertThat(range[0]).as(key).isGreaterThanOrEqualTo(key.startsWith("TOWER") ? 150L : 400L));
+        prices.forEach((key, range) -> assertThat(range[1]).as(key).isLessThanOrEqualTo(key.startsWith("TOWER") ? 600L : 1_200L));
     }
 
     @Test
@@ -815,5 +828,218 @@ class ShippedContentTest {
         assertThat(works(content, village, Map.of("streets_missing", 40.0))).as("a village walks on beaten earth").isEmpty();
         assertThat(works(content, town, Map.of("streets_missing", 40.0))).containsExactly(VillageWork.STREETS);
         assertThat(works(content, town, Map.of("streets_missing", 0.0))).isEmpty();
+    }
+
+    /**
+     * The church is one building in three grades (docs/decisions/integracao-dos-geradores.md, step
+     * 3): a chapel in a town, improved into a parish church in a city and into a cathedral in a
+     * capital, each the church generator's grade on the same footprint. The chapel takes the lot
+     * the cathedral will need, so the church never has to leave it.
+     */
+    @Test
+    void the_church_grows_from_a_chapel_in_a_town_to_a_cathedral_in_a_capital_on_one_lot() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var chapel = building(content, CHAPEL);
+        var church = building(content, CHURCH);
+        var cathedral = building(content, CATHEDRAL);
+
+        assertThat(chapel.upgradesTo()).contains(CHURCH);
+        assertThat(church.upgradesTo()).contains(CATHEDRAL);
+        assertThat(cathedral.upgradesTo()).isEmpty();
+        assertThat(List.of(chapel.level(), church.level(), cathedral.level()))
+                .containsExactly(VillageLevel.TOWN, VillageLevel.CITY, VillageLevel.CAPITAL);
+        int grade = 1;
+        for (var type : List.of(chapel, church, cathedral)) {
+            var asked = type.generated().orElseThrow();
+            assertThat(type.shelter()).as(type.id().toString()).isTrue();
+            assertThat(asked.type()).isEqualTo(ChurchGenerator.TYPE);
+            assertThat(asked.floors()).as("grade of " + type.id()).isEqualTo(grade++);
+            assertThat(List.of(asked.minWidth(), asked.maxWidth(), asked.minDepth(), asked.maxDepth()))
+                    .as("the lot of " + type.id()).containsExactly(21, 21, 29, 29);
+        }
+    }
+
+    @Test
+    void a_fed_town_of_ten_raises_a_chapel_and_improves_it_as_it_grows() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var town = withTownHall(village(10, 14, 10_000));
+        town.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(answersTo(content, town, "faith")).containsExactly(CHAPEL);
+        assertThat(answersTo(content, withTownHall(village(10, 14, 10_000)), "faith")).as("a village is too small").isEmpty();
+        var few = withTownHall(village(9, 14, 10_000));
+        few.raiseLevel(VillageLevel.TOWN);
+        assertThat(answersTo(content, few, "faith")).as("nine people").isEmpty();
+        var hungry = withTownHall(village(10, 14, 0));
+        hungry.raiseLevel(VillageLevel.TOWN);
+        assertThat(answersTo(content, hungry, "faith")).as("short of food").isEmpty();
+        town.plan().add(new Lot(CHAPEL, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, town, "faith")).as("one church is enough").isEmpty();
+
+        var city = withTownHall(village(30, 40, 10_000));
+        city.raiseLevel(VillageLevel.CITY);
+        city.plan().add(new Lot(CHAPEL, new Position(-700, 64, -700), 21, 29));
+        var smallCity = withTownHall(village(29, 40, 10_000));
+        smallCity.raiseLevel(VillageLevel.CITY);
+        smallCity.plan().add(new Lot(CHAPEL, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, city, "faith")).containsExactly(CHURCH);
+        assertThat(answersTo(content, smallCity, "faith")).isEmpty();
+
+        var capital = withTownHall(village(50, 60, 10_000));
+        capital.raiseLevel(VillageLevel.CAPITAL);
+        capital.plan().add(new Lot(CHURCH, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, capital, "faith")).containsExactly(CATHEDRAL);
+        var crowned = withTownHall(village(50, 60, 10_000));
+        crowned.raiseLevel(VillageLevel.CAPITAL);
+        crowned.plan().add(new Lot(CATHEDRAL, new Position(-700, 64, -700), 21, 29));
+        assertThat(answersTo(content, crowned, "faith")).isEmpty();
+    }
+
+    /**
+     * What each grade of the church costs where it can be built, and what each improvement asks
+     * for: the village pays only what the new grade has more of (the old church's stone goes into
+     * the new one). None of these asks more of one material than a town with its hall and one
+     * storehouse can hold, so the cathedral is never out of reach for want of room in the stock.
+     */
+    @Test
+    void the_church_is_priced_grade_by_grade_and_every_step_fits_in_a_towns_stock() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var types = List.of(building(content, CHAPEL), building(content, CHURCH), building(content, CATHEDRAL));
+        var town = withTownHall(village(10, 14, 0));
+        town.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
+        long room = com.devscafe.citymustgrow.core.village.Storage.capacity(town);
+        // {lowest, highest} of each grade, then of each improvement; outside and in the desert.
+        long[][] whole = {{600, 900}, {2_000, 2_500}, {2_800, 3_300}};
+        long[][] desertWhole = {{1_200, 1_600}, {3_300, 3_900}, {3_800, 4_300}};
+        long[][] step = {{600, 900}, {1_300, 1_700}, {800, 1_000}};
+        long[][] desertStep = {{1_200, 1_600}, {2_000, 2_500}, {350, 500}};
+        for (var landscape : Landscape.values()) {
+            for (long seed = 0; seed < 8; seed++) {
+                java.util.Map<MaterialKey, Long> before = Map.of();
+                for (int grade = 0; grade < types.size(); grade++) {
+                    var asked = types.get(grade).generated().orElseThrow();
+                    var palette = Palettes.forVillage(landscape, types.get(grade).level());
+                    boolean desert = palette.startsWith(Palettes.SANDSTONE);
+                    var recipe = new StructureRecipe(asked.type(), ChurchGenerator.VERSION, asked.minWidth(), asked.minDepth(),
+                            asked.floors(), 0, palette, seed);
+                    var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id())).blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                    var cost = content.materials().costOf(bill);
+                    var had = before;
+                    var owed = new java.util.TreeMap<String, Long>();
+                    cost.forEach((material, amount) -> owed.put(material.toString(),
+                            Math.max(0, amount - had.getOrDefault(material, 0L))));
+                    long total = cost.values().stream().mapToLong(Long::longValue).sum();
+                    long paid = owed.values().stream().mapToLong(Long::longValue).sum();
+
+                    assertThat(total).as("price of " + recipe.id()).isBetween((desert ? desertWhole : whole)[grade][0],
+                            (desert ? desertWhole : whole)[grade][1]);
+                    assertThat(paid).as("what improving into " + recipe.id() + " asks for")
+                            .isBetween((desert ? desertStep : step)[grade][0], (desert ? desertStep : step)[grade][1]);
+                    assertThat(owed.values()).as("each material of " + recipe.id() + " fits in the stock")
+                            .allMatch(amount -> amount <= room);
+                    before = cost;
+                }
+            }
+        }
+    }
+
+    /**
+     * The town hall grows where it stands (docs/decisions/integracao-dos-geradores.md, step 2b): a
+     * hall, then from level 4 a manor, the generator's hall of grade 2, never raised on new land but
+     * improved from the hall. Each grade is wider than it is deep, as the hall, so it keeps the side
+     * its door is on; it is priced in every palette, and never needs more of one material than a
+     * village with its town hall and one storehouse has room for, or it could never save for it.
+     */
+    @Test
+    void the_town_hall_grows_into_a_manor_at_a_fair_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var hall = building(content, TOWN_HALL);
+        var manor = building(content, VillageLevel.MANOR);
+
+        assertThat(hall.upgradesTo()).contains(VillageLevel.MANOR);
+        assertThat(content.progression().improvedFrom(VillageLevel.MANOR)).containsExactly(TOWN_HALL);
+        assertThat(manor.level()).isEqualTo(VillageLevel.WALLED_TOWN);
+        assertThat(content.needs()).anyMatch(need -> need.answers().stream()
+                .anyMatch(answer -> answer.id().equals(VillageLevel.MANOR)));
+        var asked = manor.generated().orElseThrow();
+        assertThat(asked.type()).isEqualTo(HallGenerator.TYPE);
+        assertThat(asked.floors()).isEqualTo(2);
+        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(HallGenerator.minSide(2));
+        assertThat(asked.minWidth()).isGreaterThan(asked.maxDepth());
+        long room = Storage.BASE + Storage.TOWN_HALL + Storage.PER_STOREHOUSE;
+        assertSeatPrices(content, asked, VillageLevel.WALLED_TOWN, 700L, 900L, 1_150L, room);
+        // The hall is raised in the middle of a plot as large as the last grade it grows into.
+        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isGreaterThanOrEqualTo(asked.maxSize());
+        // A walled town fed for three days, with nothing else pressing, makes its hall a manor; a town does not.
+        var town = withTownHall(withFarms(village(8, 12, 1_000), 2));
+        town.raiseLevel(VillageLevel.TOWN);
+        assertThat(answersTo(content, town, "seat")).isEmpty();
+        town.raiseLevel(VillageLevel.WALLED_TOWN);
+        assertThat(answersTo(content, town, "seat")).containsExactly(VillageLevel.MANOR);
+    }
+
+    /** Every size and palette of a grade of the seat costs within its band, and no material more than {@code room}. */
+    private static void assertSeatPrices(WorldContent content, BuildingType.Generated asked, int fromLevel, long least,
+                                         long most, long mostInTheDesert, long room) {
+        for (var landscape : Landscape.values()) {
+            for (int level = fromLevel; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                boolean desert = palette.startsWith(Palettes.SANDSTONE);
+                for (int wide = asked.minWidth(); wide <= asked.maxWidth(); wide++) {
+                    for (int deep = asked.minDepth(); deep <= asked.maxDepth(); deep++) {
+                        var recipe = new StructureRecipe(asked.type(), HallGenerator.VERSION, wide, deep, asked.floors(),
+                                asked.beds(), palette, 37L * wide + deep + level);
+                        var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id()))
+                                .blueprint().bill();
+                        assertThat(bill.keySet()).as("priced: " + recipe.id())
+                                .allMatch(content.materials().perItem()::containsKey);
+                        var cost = content.materials().costOf(bill);
+                        long raw = cost.values().stream().mapToLong(Long::longValue).sum();
+                        assertThat(raw).as("price of " + recipe.id()).isBetween(least, desert ? mostInTheDesert : most);
+                        assertThat(cost.values()).as("most of one material in " + recipe.id())
+                                .allMatch(units -> units <= room);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The capital makes its manor a castle (step 2b): the hall's grade 3, a curtain round a
+     * courtyard and a keep. It costs as much as eight to ten houses, nearly all of it stone, and
+     * still no more of one material than a village with its town hall and one storehouse has room
+     * for: the manor's stone goes back in, so the castle asks less than that.
+     */
+    @Test
+    void the_capital_makes_its_manor_a_castle_at_a_fair_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var castle = building(content, VillageLevel.CASTLE);
+
+        assertThat(building(content, VillageLevel.MANOR).upgradesTo()).contains(VillageLevel.CASTLE);
+        assertThat(castle.upgradesTo()).isEmpty();
+        assertThat(content.progression().grownFrom(VillageLevel.CASTLE)).containsExactly(VillageLevel.MANOR, TOWN_HALL);
+        assertThat(VillageLevel.SEATS).containsExactly(TOWN_HALL, VillageLevel.MANOR, VillageLevel.CASTLE);
+        assertThat(castle.level()).isEqualTo(VillageLevel.CAPITAL);
+        var asked = castle.generated().orElseThrow();
+        assertThat(asked.type()).isEqualTo(HallGenerator.TYPE);
+        assertThat(asked.floors()).isEqualTo(3);
+        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(HallGenerator.minSide(3));
+        assertThat(asked.minWidth()).isGreaterThan(asked.maxDepth());
+        long room = Storage.BASE + Storage.TOWN_HALL + Storage.PER_STOREHOUSE;
+        assertSeatPrices(content, asked, VillageLevel.CAPITAL, 3_100L, 3_600L, 3_800L, room);
+        // The town hall's plot is set aside for the castle from the start.
+        assertThat(LevelGrowth.grownSide(content.buildings(), TOWN_HALL)).isEqualTo(asked.maxSize());
+        // A capital with a manor wants its castle; a city does not yet, and one with a castle wants nothing more.
+        var city = withFarms(village(8, 12, 1_000), 2);
+        city.plan().add(new Lot(VillageLevel.MANOR, new Position(-600, 64, -600), 1, 1));
+        city.raiseLevel(VillageLevel.CITY);
+        assertThat(answersTo(content, city, "seat")).isEmpty();
+        city.raiseLevel(VillageLevel.CAPITAL);
+        assertThat(answersTo(content, city, "seat")).containsExactly(VillageLevel.CASTLE);
+        var crowned = withFarms(village(8, 12, 1_000), 2);
+        crowned.plan().add(new Lot(VillageLevel.CASTLE, new Position(-600, 64, -600), 1, 1));
+        crowned.raiseLevel(VillageLevel.CAPITAL);
+        assertThat(answersTo(content, crowned, "seat")).isEmpty();
     }
 }
