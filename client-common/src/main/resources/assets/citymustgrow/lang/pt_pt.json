@@ -116,6 +116,8 @@
   "citymustgrow.chronicle.rationing_begins": "Começou o racionamento, com %s aldeões",
   "citymustgrow.chronicle.rationing_ends": "Acabou o racionamento, com %s aldeões",
   "citymustgrow.chronicle.left_hungry": "%s partiram com fome",
+  "citymustgrow.chronicle.born": "Nasceram %s",
+  "citymustgrow.chronicle.died": "Morreram %s",
   "citymustgrow.chronicle.emptied": "O último aldeão partiu",
   "citymustgrow.chronicle.chain_crafted": "As oficinas fizeram %s bens",
   "citymustgrow.chronicle.merged": "Juntaram-se %s aldeões de uma vila vizinha",

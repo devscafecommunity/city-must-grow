@@ -12,6 +12,9 @@ import com.devscafe.citymustgrow.core.village.Village;
  *
  * <p>So the pace is set by what the village builds, not by the calendar: a village with one spare
  * bed grows slowly, one that keeps a quarter of its beds free (the shelter need) grows with its size.
+ *
+ * <p>Births are children of the village's couples in its {@link com.devscafe.citymustgrow.core.village.Census};
+ * the world adapter gives each one a body when the village is near a player.
  */
 public record PopulationGrowth(Diet diet, int reserveDays, double birthChance) implements SimulationSystem {
 
@@ -25,17 +28,37 @@ public record PopulationGrowth(Diet diet, int reserveDays, double birthChance) i
                 births++;
             }
         }
-        village.growPopulation(births);
+        village.bear(births);
     }
 
     /** How many villagers the village could gain today: its free homes, its couples, and the mouths its food can take. */
     int mostBirths(Village village) {
-        if (village.population() < MIN_PARENTS || village.life().rationing()) {
-            return 0;
-        }
+        return outlook(village).most();
+    }
+
+    /**
+     * Why the village grows or not today: free beds, couples (half the people), how many its food
+     * keeps for {@code reserveDays}, and whether it is rationing.
+     */
+    public Outlook outlook(Village village) {
+        int people = village.population();
         long fed = diet.dailyNeed(1) <= 0 || reserveDays <= 0 ? Integer.MAX_VALUE
                 : diet.nutritionIn(village.stockpile()) / (diet.dailyNeed(1) * reserveDays);
-        long room = Math.min(village.homes() - village.population(), village.population() / 2);
-        return (int) Math.max(0, Math.min(room, fed - village.population()));
+        int freeBeds = Math.max(0, village.homes() - people);
+        boolean rationing = village.life().rationing();
+        long room = Math.min(freeBeds, people / 2);
+        int most = people < MIN_PARENTS || rationing ? 0 : (int) Math.max(0, Math.min(room, fed - people));
+        return new Outlook(people, freeBeds, people / 2, fed, rationing, most);
+    }
+
+    /**
+     * @param people    how many live in the village
+     * @param freeBeds  beds no one sleeps in
+     * @param couples   at most half the people
+     * @param fedPeople how many the stock feeds for the reserve days
+     * @param rationing no births while rationing
+     * @param most      at most this many births today (each with {@code birthChance})
+     */
+    public record Outlook(int people, int freeBeds, int couples, long fedPeople, boolean rationing, int most) {
     }
 }

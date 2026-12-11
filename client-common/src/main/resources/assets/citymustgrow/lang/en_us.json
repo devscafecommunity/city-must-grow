@@ -116,6 +116,8 @@
   "citymustgrow.chronicle.rationing_begins": "Rationing began, with %s villagers",
   "citymustgrow.chronicle.rationing_ends": "Rationing ended, with %s villagers",
   "citymustgrow.chronicle.left_hungry": "%s left, hungry",
+  "citymustgrow.chronicle.born": "%s were born",
+  "citymustgrow.chronicle.died": "%s died",
   "citymustgrow.chronicle.emptied": "The last villager left",
   "citymustgrow.chronicle.chain_crafted": "Its workshops made %s goods",
   "citymustgrow.chronicle.merged": "%s villagers joined from a neighbouring village",

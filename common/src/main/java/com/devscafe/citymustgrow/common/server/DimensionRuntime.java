@@ -12,6 +12,7 @@ import com.devscafe.citymustgrow.common.building.ChestHome;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.building.VillageSquare;
 import com.devscafe.citymustgrow.common.care.LevelCare;
+import com.devscafe.citymustgrow.common.census.LevelCensus;
 import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelRepairs;
 import com.devscafe.citymustgrow.common.building.WorksSavedData;
@@ -100,6 +101,7 @@ public final class DimensionRuntime {
     private final NetworkRuntime network;
     private final LevelMerchants merchants;
     private final LevelCare care;
+    private final LevelCensus census;
     /** Colonization decisions: only the overworld looks for colony sites (R2.26). */
     private final ColonyService colony;
     private final ColonyMaterializer colonies;
@@ -139,6 +141,7 @@ public final class DimensionRuntime {
         this.network = network;
         this.merchants = merchants;
         this.care = new LevelCare(level, villages, defense::calm);
+        this.census = new LevelCensus(level, villages);
         this.colony = colony;
         this.colonies = colonies;
         this.crafting = crafting;
@@ -337,6 +340,11 @@ public final class DimensionRuntime {
 
     public LevelCare care() {
         return care;
+    }
+
+    /** The villages' people and their villagers in the world, kept in step. */
+    public LevelCensus census() {
+        return census;
     }
 
     public PhysicalWork physicalWork() {

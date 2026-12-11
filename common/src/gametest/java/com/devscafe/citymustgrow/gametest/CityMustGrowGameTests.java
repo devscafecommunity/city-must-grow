@@ -36,6 +36,8 @@ public final class CityMustGrowGameTests {
                     MineGameTests::theMineDigsStoneStopsAtDangerAndLightsTheDark),
             new Entry("the_smith_mends_the_golem_and_the_cleric_heals_the_wounded",
                     CareGameTests::theSmithMendsTheGolemAndTheClericHealsTheWounded),
+            new Entry("the_census_names_its_villagers_gives_the_born_a_body_and_counts_the_dead",
+                    CensusGameTests::theCensusNamesItsVillagersGivesTheBornABodyAndCountsTheDead),
             new Entry("the_village_chest_opens_onto_the_whole_stock_by_pages",
                     StorehouseGameTests::theVillageChestOpensOntoTheWholeStockByPages),
             new Entry("a_full_stock_turns_goods_away_until_a_storehouse_makes_room",

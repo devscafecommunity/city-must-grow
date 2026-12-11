@@ -204,6 +204,28 @@ Direção da correção:
 - Debug: `why population` explica o dia (camas livres, casais, dias de comida, racionamento).
 - GameTest: uma vila com camas e comida a mais ganha villagers vivos em N dias.
 
+**Feito (passo 1, `feat/censo-da-vila`).** `Village.population()` é agora o número de vivos do
+`Census` (`core.village`). O `PopulationGrowth` faz nascer filhos de casais do censo
+(`Village.bear`); a fome, os colonos que partem e as fusões tiram ou passam pessoas com nome (a
+fusão de vilas leva as pessoas tal como são). No mundo, o `LevelCensus` (`common.census`, de 5 em 5
+segundos, só nas vilas com um jogador a menos de 128 blocos) faz a reconciliação:
+
+- villagers da terra da vila (48 blocos do centro) que não são de nenhuma vila entram no censo: os
+  residentes contados na fundação, os bebés vanilla (pais: os dois adultos da vila mais perto), os
+  recém-chegados; um villager com o nome de um morto ou partido da vila (o curado de zombie) volta a
+  ser essa pessoa;
+- um habitante sem villager há 3 passos ganha um (bebé ou adulto) junto a uma cama da vila, até 2
+  por passo;
+- um villager desaparecido 3 passos com a sua terra carregada é um morto; o de um partido vai-se;
+- cada villager usa o nome do seu habitante (o nome que um jogador lhe pôs fica).
+
+`debug village census` faz a reconciliação e mostra o porquê do crescimento (camas livres, casais,
+comida para quantos, racionamento) e a lista de pessoas com pais e cônjuge. A crónica regista
+`born` e `died`. Os saves antigos dão nome às pessoas que contavam.
+
+Por fazer: os atores (guardas) ainda não são população; colonos que partem e chegam ganham pessoas
+novas (a expedição só guarda um número); os dados de nomes ainda não estão em data pack.
+
 ## 12. Nomes, censo e árvore genealógica
 
 - **Todos os habitantes têm nome**, nasçam na vila, cheguem como colonos ou já existissem (villagers

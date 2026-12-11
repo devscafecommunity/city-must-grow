@@ -63,8 +63,7 @@ public final class VillageMerger {
             survivor.stockpile().deposit(item, moved);
         });
         int joining = absorbed.population();
-        survivor.growPopulation(joining);
-        absorbed.shrinkPopulation(joining);
+        survivor.receive(absorbed.shrinkPopulation(joining));
         survivor.life().chronicle().record(day, MERGED, joining);
         repository.save(survivor);
         repository.remove(absorbed.id());

@@ -283,11 +283,14 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
 - [ ] Todo o ofício com ferramentas é ator: censo de villagers e atores como população; conversão
       villager ↔ ator ao tomar e largar o ofício; lenhadores, agricultores e mineiros migram (revê
       R3.25 e R3.32)
-- [ ] Problema: a população parece nunca crescer (o `PopulationGrowth` sobe um contador sem
+- [x] Problema: a população parece nunca crescer (o `PopulationGrowth` sobe um contador sem
       criar villagers, e o contador não se reconcilia com mortes nem com a procriação vanilla);
-      reproduzir, `why population`, nascimentos que criam villagers no mundo, GameTest
+      reproduzir, `why population`, nascimentos que criam villagers no mundo, GameTest.
+      *Feito:* `Census` + `LevelCensus`, `debug village census` (decisão §11); a causa foi lida no
+      código, não reproduzida num mundo
 - [ ] Censo de habitantes com nome (todos, nascidos ou não, villagers e atores) como fonte da
-      população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda)
+      população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda).
+      *Feito para os villagers;* falta os atores, os colonos com nome e o painel do Censo
 - [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
       população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado
 - [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
