@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.gametest;
 
+import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.execute;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 
@@ -15,7 +16,8 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 public final class StructureToolsGameTests {
 
     private static final String STRUCTURE = "citymustgrow debug structure ";
-    private static final String HOUSE = "citymustgrow:generated/house/v2/7x7/1f1b/oak/0000000000000000";
+    private static final String HOUSE = "citymustgrow:generated/house/v" + HouseGenerator.VERSION
+            + "/7x7/1f1b/oak/0000000000000000";
 
     private StructureToolsGameTests() {
     }
@@ -45,7 +47,7 @@ public final class StructureToolsGameTests {
             check(wrong, "inspect by id", execute(helper, STRUCTURE + "inspect " + HOUSE) == 1);
             check(wrong, "what is no recipe", execute(helper, STRUCTURE + "inspect minecraft:stone") == 0);
             check(wrong, "a recipe that gives nothing", execute(helper,
-                    STRUCTURE + "inspect citymustgrow:generated/house/v2/5x5/1f6b/oak/0000000000000000") == 0);
+                    STRUCTURE + "inspect citymustgrow:generated/house/v" + HouseGenerator.VERSION + "/5x5/1f6b/oak/0000000000000000") == 0);
             check(wrong, "survey one size", execute(helper, STRUCTURE + "survey 3 7 7") == 3);
             check(wrong, "survey every size", execute(helper, STRUCTURE + "survey 1") == 121);
             check(wrong, "a survey too large", execute(helper, STRUCTURE + "survey 6000") == 0);
