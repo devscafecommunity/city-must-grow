@@ -13,9 +13,13 @@ import com.devscafe.citymustgrow.core.structure.RoadGrade;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.app.GrowthNeeds;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
+import com.devscafe.citymustgrow.core.app.WallPiece;
+import com.devscafe.citymustgrow.core.app.WallPieces;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
+import com.devscafe.citymustgrow.core.defense.WallPlan;
+import com.devscafe.citymustgrow.core.defense.Walls;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
@@ -47,6 +51,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -103,6 +108,8 @@ class ShippedContentTest {
     private static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
     private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
+    private static final ResourceId GARRISON = ResourceId.parse("citymustgrow:garrison");
+
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
     private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
             Landscape.SNOWY, Landscape.DESERT);
@@ -509,6 +516,9 @@ class ShippedContentTest {
 
     private static final ResourceId IMPROVED_HOUSE = ResourceId.parse("citymustgrow:improved_house");
     private static final ResourceId TWO_STOREY_HOUSE = ResourceId.parse("citymustgrow:two_storey_house");
+    private static final ResourceId CHAPEL = ResourceId.parse("citymustgrow:chapel");
+    private static final ResourceId CHURCH = ResourceId.parse("citymustgrow:church");
+    private static final ResourceId CATHEDRAL = ResourceId.parse("citymustgrow:cathedral");
 
     @Test
     void houses_are_improved_from_a_town_on_and_get_a_second_storey_in_a_city() throws URISyntaxException {
@@ -607,9 +617,215 @@ class ShippedContentTest {
         }
     }
 
-    private static final ResourceId CHAPEL = ResourceId.parse("citymustgrow:chapel");
-    private static final ResourceId CHURCH = ResourceId.parse("citymustgrow:church");
-    private static final ResourceId CATHEDRAL = ResourceId.parse("citymustgrow:cathedral");
+    /**
+     * The garrison is the generator's (docs/decisions/integracao-dos-geradores.md, step 3): a city
+     * raises one, in its own palette, every block of it priced, and it costs what the town hall and
+     * a storehouse cost, a little more for its walled yard and its tower.
+     */
+    @Test
+    void the_garrison_is_drawn_by_the_generator_at_a_fair_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var garrison = building(content, GARRISON);
+        var asked = garrison.generated().orElseThrow();
+
+        assertThat(asked.type()).isEqualTo(GarrisonGenerator.TYPE);
+        assertThat(garrison.level()).isEqualTo(VillageLevel.CITY);
+        assertThat(garrison.shelter()).as("the guards' quarters, not a refuge").isFalse();
+        // The barracks runs along the shorter side; the longer one must leave a yard before it. Twelve
+        // across leaves room for the steps up the lookout tower (on eleven it cannot be climbed).
+        assertThat(asked.minWidth()).isGreaterThanOrEqualTo(GarrisonGenerator.MIN_SIZE + 1);
+        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(GarrisonGenerator.MIN_DEPTH);
+        assertThat(asked.beds()).isBetween(GarrisonGenerator.MIN_BEDS, GarrisonGenerator.MAX_BEDS);
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                boolean desert = palette.startsWith(Palettes.SANDSTONE);
+                for (int wide = asked.minWidth(); wide <= asked.maxWidth(); wide++) {
+                    for (int deep = asked.minDepth(); deep <= asked.maxDepth(); deep++) {
+                        var recipe = new StructureRecipe(asked.type(), GarrisonGenerator.VERSION, wide, deep, asked.floors(),
+                                asked.beds(), palette, 37L * wide + deep + level);
+                        var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id()))
+                                .blueprint().bill();
+                        assertThat(bill.keySet()).as("priced: " + recipe.id())
+                                .allMatch(content.materials().perItem()::containsKey);
+                        long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                        assertThat(raw).as("price of " + recipe.id()).isBetween(350L, desert ? 650L : 550L);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void a_city_raises_one_garrison_and_a_walled_town_none() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var walled = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        var city = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        city.raiseLevel(VillageLevel.CITY);
+        var garrisoned = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        garrisoned.raiseLevel(VillageLevel.CITY);
+        garrisoned.plan().add(new Lot(GARRISON, new Position(-800, 64, -800), 1, 1));
+
+        assertThat(answersTo(content, walled, "security")).doesNotContain(GARRISON);
+        assertThat(answersTo(content, city, "security")).contains(GARRISON);
+        assertThat(answersTo(content, garrisoned, "security")).doesNotContain(GARRISON);
+    }
+
+    @Test
+    void every_block_a_generated_church_is_built_of_has_a_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        int[][] grades = {{1, 9, 15}, {2, 17, 25}, {3, 23, 35}};
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                for (var grade : grades) {
+                    var recipe = new StructureRecipe(ChurchGenerator.TYPE, ChurchGenerator.VERSION, grade[1], grade[2], grade[0], 0,
+                            palette, 17L * level + grade[0]);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                }
+            }
+        }
+    }
+
+    @Test
+    void every_block_of_a_generated_garrison_is_priced_in_every_landscape_and_level() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                for (int floors = 1; floors <= GarrisonGenerator.MAX_FLOORS; floors++) {
+                    var recipe = new StructureRecipe(GarrisonGenerator.TYPE, GarrisonGenerator.VERSION, 17, 21, floors, 6,
+                            palette, 31L * level + floors);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                }
+            }
+        }
+    }
+
+    /**
+     * The wall's towers and gatehouses (docs/decisions/integracao-dos-geradores.md, step 4): as the
+     * cartographer draws them round a village, in every landscape and stone of wall, every block is
+     * priced, and a tower costs about what a watchtower does, a gatehouse two of them.
+     */
+    @Test
+    void the_towers_and_gatehouses_of_the_wall_are_priced_in_every_landscape_and_stone() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        int side = 100;
+        var order = new ArrayList<Position>();
+        for (int x = 0; x < side; x++) {
+            order.add(new Position(x, 0, 0));
+        }
+        for (int z = 0; z < side; z++) {
+            order.add(new Position(side, 0, z));
+        }
+        for (int x = side; x > 0; x--) {
+            order.add(new Position(x, 0, side));
+        }
+        for (int z = side; z > 0; z--) {
+            order.add(new Position(0, 0, z));
+        }
+        var found = new TreeMap<Position, WallPlan.Column>();
+        for (int i = 0; i < order.size(); i++) {
+            boolean gate = Math.abs(i % side - side / 2) <= 1;
+            found.put(order.get(i), new WallPlan.Column(64, gate ? WallPlan.Ground.WAY : WallPlan.Ground.LAND));
+        }
+        var ring = new WallPieces.Ring(order, found, Walls.interior(order), (x, z) -> 64, (x, z) -> false);
+        var prices = new TreeMap<String, long[]>();
+        for (var landscape : Landscape.values()) {
+            for (var style : List.of(Walls.Style.STONE, Walls.Style.BRICK)) {
+                var pieces = WallPieces.plan(ring, style, landscape, landscape.ordinal(), List.of());
+                assertThat(pieces).extracting(WallPiece::kind).contains(WallPiece.Kind.TOWER, WallPiece.Kind.GATEHOUSE);
+                for (var piece : pieces) {
+                    var bill = Structures.emit(piece.recipe()).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + piece.recipe().id()).allMatch(content.materials().perItem()::containsKey);
+                    long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                    boolean desert = piece.recipe().palette().startsWith(Palettes.SANDSTONE);
+                    var key = piece.kind() + " " + style + (desert ? " desert" : "");
+                    prices.merge(key, new long[] {raw, raw}, (a, b) -> new long[] {Math.min(a[0], b[0]), Math.max(a[1], b[1])});
+                }
+            }
+        }
+        // A tower costs about a watchtower (a city's, of two storeys, twice that); a gatehouse, two towers and the room between.
+        prices.forEach((key, range) -> assertThat(range[0]).as(key).isGreaterThanOrEqualTo(key.startsWith("TOWER") ? 150L : 400L));
+        prices.forEach((key, range) -> assertThat(range[1]).as(key).isLessThanOrEqualTo(key.startsWith("TOWER") ? 600L : 1_200L));
+    }
+
+    @Test
+    void bridges_of_every_grade_are_priced_in_every_palette() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var bases = new ArrayList<>(Palettes.WOODS);
+        bases.add(Palettes.SANDSTONE);
+        for (var base : bases) {
+            for (var tier : Palettes.Tier.values()) {
+                for (int grade = BridgeGenerator.TIMBER; grade <= BridgeGenerator.GRAND; grade++) {
+                    var recipe = new StructureRecipe(BridgeGenerator.TYPE, BridgeGenerator.VERSION, 41, 7, grade, 0,
+                            Palettes.key(base, tier), 13L * grade);
+                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
+                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
+                }
+            }
+        }
+    }
+
+    @Test
+    void roads_are_dressed_in_priced_blocks_in_every_landscape_and_level() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var centreline = new ArrayList<RoadColumn>();
+        for (int x = 0; x < 40; x++) {
+            centreline.add(RoadColumn.land(x, x / 3, 64 + Math.min(x, 20) / 4));
+        }
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.find(Palettes.forVillage(landscape, level)).orElseThrow();
+                var grade = RoadGrade.of(Palettes.Tier.of(level));
+                var road = RoadDresser.dress(centreline,
+                        RoadDresser.Settings.of(5, grade, 1L));
+                assertThat(road.bill(palette).keySet()).as("priced: " + palette.key() + " " + grade)
+                        .allMatch(content.materials().perItem()::containsKey);
+            }
+        }
+    }
+
+    @Test
+    void a_crowded_town_may_improve_a_house_where_a_village_only_builds_another() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var village = withTownHall(withFarms(village(12, 8, 1_000), 3));
+        village.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
+        var town = withTownHall(withFarms(village(12, 8, 1_000), 3));
+        town.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
+        town.raiseLevel(VillageLevel.TOWN);
+        var houseless = withTownHall(withFarms(village(12, 8, 1_000), 3));
+        houseless.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(answersTo(content, village, "shelter")).containsExactly(HOUSE);
+        assertThat(answersTo(content, town, "shelter")).containsExactly(HOUSE, IMPROVED_HOUSE);
+        assertThat(answersTo(content, houseless, "shelter")).as("nothing to improve").containsExactly(HOUSE);
+    }
+
+    @Test
+    void a_town_with_nothing_pressing_improves_its_houses() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var town = withTownHall(withFarms(village(8, 16, 1_000), 3));
+        town.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
+        town.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(answersTo(content, town, "shelter")).isEmpty();
+        assertThat(answersTo(content, town, "prosperity")).contains(IMPROVED_HOUSE).doesNotContain(TWO_STOREY_HOUSE);
+    }
+
+    @Test
+    void a_town_paves_its_main_street_while_some_of_it_is_missing() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var village = withTownHall(withFarms(village(4, 8, 1_000), 1));
+        var town = withTownHall(withFarms(village(4, 8, 1_000), 1));
+        town.raiseLevel(VillageLevel.TOWN);
+
+        assertThat(works(content, village, Map.of("streets_missing", 40.0))).as("a village walks on beaten earth").isEmpty();
+        assertThat(works(content, town, Map.of("streets_missing", 40.0))).containsExactly(VillageWork.STREETS);
+        assertThat(works(content, town, Map.of("streets_missing", 0.0))).isEmpty();
+    }
 
     /**
      * The church is one building in three grades (docs/decisions/integracao-dos-geradores.md, step
@@ -723,113 +939,5 @@ class ShippedContentTest {
                 }
             }
         }
-    }
-
-    @Test
-    void every_block_a_generated_church_is_built_of_has_a_price() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        int[][] grades = {{1, 9, 15}, {2, 17, 25}, {3, 23, 35}};
-        for (var landscape : Landscape.values()) {
-            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
-                var palette = Palettes.forVillage(landscape, level);
-                for (var grade : grades) {
-                    var recipe = new StructureRecipe(ChurchGenerator.TYPE, ChurchGenerator.VERSION, grade[1], grade[2], grade[0], 0,
-                            palette, 17L * level + grade[0]);
-                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
-                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
-                }
-            }
-        }
-    }
-
-    @Test
-    void every_block_of_a_generated_garrison_is_priced_in_every_landscape_and_level() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        for (var landscape : Landscape.values()) {
-            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
-                var palette = Palettes.forVillage(landscape, level);
-                for (int floors = 1; floors <= GarrisonGenerator.MAX_FLOORS; floors++) {
-                    var recipe = new StructureRecipe(GarrisonGenerator.TYPE, GarrisonGenerator.VERSION, 17, 21, floors, 6,
-                            palette, 31L * level + floors);
-                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
-                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
-                }
-            }
-        }
-    }
-
-    @Test
-    void bridges_of_every_grade_are_priced_in_every_palette() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        var bases = new ArrayList<>(Palettes.WOODS);
-        bases.add(Palettes.SANDSTONE);
-        for (var base : bases) {
-            for (var tier : Palettes.Tier.values()) {
-                for (int grade = BridgeGenerator.TIMBER; grade <= BridgeGenerator.GRAND; grade++) {
-                    var recipe = new StructureRecipe(BridgeGenerator.TYPE, BridgeGenerator.VERSION, 41, 7, grade, 0,
-                            Palettes.key(base, tier), 13L * grade);
-                    var bill = Structures.emit(recipe).orElseThrow().blueprint().bill();
-                    assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
-                }
-            }
-        }
-    }
-
-    @Test
-    void roads_are_dressed_in_priced_blocks_in_every_landscape_and_level() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        var centreline = new ArrayList<RoadColumn>();
-        for (int x = 0; x < 40; x++) {
-            centreline.add(RoadColumn.land(x, x / 3, 64 + Math.min(x, 20) / 4));
-        }
-        for (var landscape : Landscape.values()) {
-            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
-                var palette = Palettes.find(Palettes.forVillage(landscape, level)).orElseThrow();
-                var grade = RoadGrade.of(Palettes.Tier.of(level));
-                var road = RoadDresser.dress(centreline,
-                        RoadDresser.Settings.of(5, grade, 1L));
-                assertThat(road.bill(palette).keySet()).as("priced: " + palette.key() + " " + grade)
-                        .allMatch(content.materials().perItem()::containsKey);
-            }
-        }
-    }
-
-    @Test
-    void a_crowded_town_may_improve_a_house_where_a_village_only_builds_another() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        var village = withTownHall(withFarms(village(12, 8, 1_000), 3));
-        village.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
-        var town = withTownHall(withFarms(village(12, 8, 1_000), 3));
-        town.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
-        town.raiseLevel(VillageLevel.TOWN);
-        var houseless = withTownHall(withFarms(village(12, 8, 1_000), 3));
-        houseless.raiseLevel(VillageLevel.TOWN);
-
-        assertThat(answersTo(content, village, "shelter")).containsExactly(HOUSE);
-        assertThat(answersTo(content, town, "shelter")).containsExactly(HOUSE, IMPROVED_HOUSE);
-        assertThat(answersTo(content, houseless, "shelter")).as("nothing to improve").containsExactly(HOUSE);
-    }
-
-    @Test
-    void a_town_with_nothing_pressing_improves_its_houses() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        var town = withTownHall(withFarms(village(8, 16, 1_000), 3));
-        town.plan().add(new Lot(HOUSE, new Position(-700, 64, -700), 7, 7));
-        town.raiseLevel(VillageLevel.TOWN);
-
-        assertThat(answersTo(content, town, "shelter")).isEmpty();
-        assertThat(answersTo(content, town, "prosperity")).contains(IMPROVED_HOUSE).doesNotContain(TWO_STOREY_HOUSE);
-    }
-
-    @Test
-    void a_town_paves_its_main_street_while_some_of_it_is_missing() throws URISyntaxException {
-        var content = loadShipped(new ArrayList<>());
-        var village = withTownHall(withFarms(village(4, 8, 1_000), 1));
-        var town = withTownHall(withFarms(village(4, 8, 1_000), 1));
-        town.raiseLevel(VillageLevel.TOWN);
-
-        assertThat(works(content, village, Map.of("streets_missing", 40.0))).as("a village walks on beaten earth").isEmpty();
-        assertThat(works(content, town, Map.of("streets_missing", 40.0))).containsExactly(VillageWork.STREETS);
-        assertThat(works(content, town, Map.of("streets_missing", 0.0))).isEmpty();
     }
 }

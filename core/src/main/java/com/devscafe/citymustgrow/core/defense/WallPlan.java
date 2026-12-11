@@ -29,6 +29,8 @@ import java.util.function.ToIntBiFunction;
  * as high as its neighbour up a step.
  * <li>Each stretch of a wall of whole blocks long enough to be worth a walk has stairs up to it:
  * by one end, or by both if it is long ({@link #stairs}).
+ * <li>Where a tower or a gatehouse stands across the ring ({@link Ground#TOWER}), the ring's
+ * columns are its own: the plan leaves them to it, and the stretches either side end against it.
  * </ul>
  */
 public final class WallPlan {
@@ -44,7 +46,12 @@ public final class WallPlan {
         /** Something stands here for now (a tree, a roof): no column until it is gone. */
         BLOCKED,
         /** The world is not loaded here. */
-        UNKNOWN
+        UNKNOWN,
+        /**
+         * A tower or a gatehouse of the wall stands across the ring here, or is being raised: it
+         * builds this column itself (its stub of wall, its shaft, its passage), so the plan does not.
+         */
+        TOWER
     }
 
     /** A column of the ring: {@code floor} is the y of the first free block on its ground. */
@@ -137,7 +144,7 @@ public final class WallPlan {
                 }
             }
             long firm = run.stream().filter(at -> columns.get(at).ground() == Ground.LAND
-                    || columns.get(at).ground() == Ground.BLOCKED).count();
+                    || columns.get(at).ground() == Ground.BLOCKED || columns.get(at).ground() == Ground.TOWER).count();
             boolean unsure = run.stream().anyMatch(at -> columns.get(at).ground() == Ground.UNKNOWN);
             if (!wet || firm >= MIN_RUN || unsure) {
                 run.stream().filter(at -> columns.get(at).ground() == Ground.LAND).forEach(build::add);

@@ -1,9 +1,10 @@
 # Muralha com portões e torres: os geradores `gatehouse` e `wall_tower`
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **mecanismo de geração implementado** (geradores, testes, registo em `Structures`). O muro
-(`Walls`/`WallPlan`) **ainda não** os coloca: esta nota diz como deve passar a fazê-lo. Nada do
-comportamento atual do muro mudou.
+Estado: **mecanismo de geração implementado** (geradores, testes, registo em `Structures`) e **ligado
+ao muro**: o cartógrafo levanta torres e portões no muro de pedra (`WallPieces`), ver
+[integracao-dos-geradores.md, passo 4](integracao-dos-geradores.md#passo-4-torres-e-portões-no-muro-feito),
+que diz também onde a implementação difere da secção 3.
 
 ## 1. Contexto
 
@@ -81,7 +82,7 @@ atravessa-se de ponta a ponta; do pé de cada torre chega-se às portas do adarv
 passadiço e ao último andar; o adarve entra por uma torre e sai pela outra. Há *goldens* em
 `core/src/test/resources/structure/golden/generated_{wall_tower,gatehouse}_v1_*.txt`.
 
-## 3. Como o `Walls` deve colocá-los (próximo passo, não feito)
+## 3. Como o `Walls` deve colocá-los (feito, com as diferenças do passo 4 da integração)
 
 1. **Portões onde o muro já abre.** Cada abertura de `GATE_WIDTH` (linhas cardeais e caminhos) é
    o eixo de um `gatehouse`: a passagem centra-se na abertura e a profundidade da receita corre ao
