@@ -1,7 +1,7 @@
 # Integração dos geradores na vila
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta**; passo 1 (torre de vigia e armazém), o salão de grau 1 do passo 2 e as estradas do passo 5 feitos, ver secção 6.
+Estado: **proposta**; passo 1 (torre de vigia e armazém), o salão de grau 1 do passo 2 e o passo 5 (estradas e pontes) feitos, ver secção 6.
 
 ## 1. Contexto
 
@@ -217,10 +217,77 @@ Por resolver:
 - **A estrada entre vilas não se lembra do que pôs.** Uma calçada que passa a avenida só troca o que
   é natural (e o caminho de terra); o pedregulho e os lancis de pedra ficam, porque podiam ser de um
   jogador. A rua principal lembra-se (`StreetsSavedData`) e troca.
-- **As cotas lembradas perdem-se ao reiniciar.** A laje conta como o bloco de baixo, o que segura a
-  estrada perto da sua cota, mas uma rampa já feita pode ser revista em meio bloco.
+- ~~**As cotas lembradas perdem-se ao reiniciar.**~~ Resolvido no passo 5b: o chão de cada estrada
+  fica guardado (`RoadSurveySavedData`).
 - **Os candeeiros e os lancis antigos não saem.** Quando o grau muda, um candeeiro de madeira que não
   calha no sítio do novo fica onde estava.
 - **Cruzamentos e placas** (R5.8): cada estrada é vestida sozinha; nos ramos da rua, a faixa de um
   ramo ganha ao lancil de outro onde se juntam.
+
+### Passo 5b: pontes (feito)
+
+O que existe:
+
+- **Onde a estrada encontra água, uma ponte.** `RoadBridges` (`core.app`) pega em cada troço de água
+  que o `RoadDresser` reportou e mede o rio a direito, a partir da coluna do meio do troço, ao longo
+  do eixo de que a estrada está mais perto (onde a estrada vai em diagonal certa, o lado mais estreito
+  do rio). Só há ponte se o rio não for mais largo do que o planeador atravessa
+  (`RoadPlanner.Settings.maxBridge`, 8) e as duas margens forem terra levantada.
+- **O grau é o da vila.** Madeira → cavaletes (grau 1), pedra → arcos (grau 2), tijolo → monumental
+  (grau 3), na paleta da vila mais pobre. Um grau que não vence o rio desce ao de baixo: com rios de 8
+  no máximo, a ponte monumental (vão mínimo 27) nunca cabe, e uma cidade faz arcos de pedra de tijolo.
+  Largura 5 (faixa de 3 entre guardas), 7 na monumental.
+- **O vão é o rio mais os encontros.** Tenta-se a receita mais curta cujo rio, entre os dois encontros
+  lidos da planta (as colunas de `GROUND` da margem oeste e a parede do encontro), é o rio a direito.
+  Onde nenhuma planta do grau acerta (os arcos de pedra vêm em poucos tamanhos), aceita-se um rio da
+  planta até duas colunas mais largo, com o excesso sobre as margens.
+- **Virada para a estrada, assente na água.** A planta corre ao longo de x; numa estrada norte-sul é
+  transposta (`Grid.transposed`, com as orientações). O `y = 0` da planta fica dois blocos abaixo da
+  superfície da água, como diz a convenção, e a fila do meio fica na coluna da estrada.
+- **Fundações até ao leito.** Os pés dos pilares e postes (`y = 0`, construídos) continuam para baixo,
+  do mesmo bloco, até ao leito real (`LevelRoads.bed`: o heightmap `OCEAN_FLOOR`), 24 blocos no
+  máximo. Num leito mais alto do que o da planta, os pés substituem o leito (que é natural).
+- **Terra por baixo das rampas.** O `GROUND` da planta é aterro (terra onde há ar, água ou plantas),
+  a qualquer altura, como o das estradas; o construtor das estradas (`LevelRoadWorks`) já o fazia, não
+  foi preciso mudar o das casas.
+- **A estrada dá lugar à ponte.** O que a estrada vestida punha debaixo da planta da ponte sai; a ponte
+  entra nas obras da estrada, posta e paga como ela (bloco a bloco, vila mais pobre primeiro). O troço
+  de água com ponte deixa de levar estrado de tábuas; os que não têm ponte (rio largo, margem por
+  levantar, um lote no caminho) continuam com ele.
+- **O chão de uma estrada fica guardado.** `RoadSurveySavedData` guarda, por estrada, o chão de cada
+  coluna como foi levantado a primeira vez. Depois de a ponte estar de pé, o tabuleiro e os pilares não
+  são água para ninguém; a estrada é vestida outra vez sobre o rio que lá estava, e a ponte volta a ser a
+  mesma.
+
+Preço (unidades de `material_cost`, rios de 1 a 8, fundações de um bloco incluídas):
+
+| Ponte | Fora do deserto | Deserto |
+|---|---|---|
+| Cavaletes (aldeia) | 113 a 270 | 153 a 270 |
+| Arcos de pedra (vila, cidade) | 189 a 368 | 189 a 368 |
+
+Uma ponte custa uma a duas casas; a de pedra mais comprida, tanto como uma torre de vigia.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| Ponte monumental na cidade | Arcos de pedra | O vão mínimo da monumental é 27 e o planeador não atravessa mais de 8 colunas de água; só caberia com um `maxBridge` muito maior |
+| O vão é o rio mais os encontros | Até duas colunas mais | Os arcos de pedra não vencem todos os rios exatamente (um rio de 7, com a semente que calha); antes uma ponte um pouco mais comprida do que ponte nenhuma |
+| O construtor prolonga as fundações | O adaptador prolonga-as | As obras da estrada são blocos soltos no mundo, não um `Blueprint`; as fundações entram como obras do mesmo bloco por baixo de cada pé |
+
+Por resolver:
+
+- **Nada disto foi visto em jogo.** Não há GameTest de ponte (a arena de testes não tem leito abaixo do
+  seu chão, e um GameTest novo baralha a grelha, R0.18); está tudo em testes de `core` e no
+  `ShippedContentTest`.
+- **A margem não se mede.** A rampa da estrada e o patamar da ponte encontram-se se a margem estiver um
+  bloco acima da água, como é costume; numa margem mais alta a estrada desce ao patamar com a sua rampa
+  de meio bloco, numa mais baixa o aterro da ponte (até `y = 3`) faz o resto.
+- **Uma fundação por pagar pode perder-se.** Se a ponte for vestida outra vez depois de o tabuleiro
+  estar posto e antes de a fundação estar paga, o leito lê-se no tabuleiro e a fundação já não é pedida.
+- **Estradas em diagonal.** A ponte corre a direito pelo eixo mais perto; a estrada encontra-a de viés
+  nas pontas.
+- **Pontes nos caminhos da vila.** Os estrados de tábuas dos caminhos (`LevelCartography`) e a rua
+  principal (que nunca atravessa água) ficam como estavam.
 

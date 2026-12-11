@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.common.defense.Allies;
 import com.devscafe.citymustgrow.common.persistence.NetworkSavedData;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.core.app.NetworkService;
+import com.devscafe.citymustgrow.core.app.RoadBridges;
 import com.devscafe.citymustgrow.core.app.RoadDressings;
 import com.devscafe.citymustgrow.core.app.RoadPlanning;
 import com.devscafe.citymustgrow.core.kernel.Every;
@@ -45,9 +46,11 @@ import net.minecraft.server.level.ServerLevel;
  *
  * <p>A road is dressed as the poorer of its two villages can afford ({@link RoadDressings}): a
  * track between hamlets, cobbles between towns, an avenue between cities, in the palette of that
- * village's landscape and level. It is laid a chunk or two at a time where a player is near, each
- * block paid from the poorer village's stock, then the other's; the lots of every village are left
- * alone. Over water it is still a plank deck paid in logs, until bridges are built.
+ * village's landscape and level. Where it meets a river no wider than the planner bridges, a
+ * bridge of that village's grade spans it ({@link RoadBridges}). It is laid a chunk or two at a time
+ * where a player is near, each block paid from the poorer village's stock, then the other's; the
+ * lots of every village are left alone. Over water no bridge could span, it is still a plank deck
+ * paid in logs.
  *
  * <p>Also the defense's view of the relations ({@link Allies}): friends lend each other guards,
  * and helping makes friends.
@@ -65,6 +68,8 @@ public final class NetworkRuntime implements Allies {
     /** Caravans on the road are walked (or spawned) once a second. */
     private static final int WALK_PERIOD_TICKS = 20;
     private static final ResourceId LOGS = ResourceId.parse("minecraft:logs");
+    /** How roads are planned, and so how much water one may cross: a bridge spans no more. */
+    private static final RoadPlanner.Settings PLANNER = RoadPlanner.Settings.defaults();
 
     private final NetworkSavedData data;
     private final NetworkService service;
@@ -80,14 +85,15 @@ public final class NetworkRuntime implements Allies {
     private final Runnable walkJob;
     private final Map<Link, Integer> paveCursor = new HashMap<>();
     private final Map<Link, Dressing> dressings = new HashMap<>();
-    /** The ground each road was first seen on, column by column: a road laid is dressed again at the height it was laid. */
-    private final Map<Link, Map<RoadPoint, RoadGround.Cell>> surveyed = new HashMap<>();
+    /** The ground each road was first seen on, column by column: a road laid is dressed again on it, not on itself. */
+    private final RoadSurveySavedData surveyed;
     private final ServerLevel level;
     private int nextRoad;
 
     /**
      * A road as last dressed: for that road, at the poorer village's level and landscape, when.
-     * Its works come a chunk at a time; {@code water} are the columns still left to a plank deck,
+     * Its works (bridges included) come a chunk at a time; {@code water} are the columns of the
+     * water no bridge spans, still left to a plank deck,
      * and {@code blind} says whether some column of it was not surveyed.
      */
     private record Dressing(Road road, int level, Landscape landscape, long at, RoadDressings.Dressed dressed,
@@ -97,6 +103,7 @@ public final class NetworkRuntime implements Allies {
     private NetworkRuntime(ServerLevel level, NetworkSavedData data, NetworkService service, RoadPlanning planning,
                            Supplier<NetworkSettings> settings, VillagesSavedData villages, Personas personas) {
         this.level = level;
+        this.surveyed = RoadSurveySavedData.of(level);
         this.data = data;
         this.service = service;
         this.planning = planning;
@@ -127,7 +134,7 @@ public final class NetworkRuntime implements Allies {
                 () -> content.content().economy(), settings, syncFromWorld, works)
                 .withWindfalls(() -> content.content().windfalls())
                 .withMarket(() -> content.market().get());
-        var planning = new RoadPlanning(villages, data, new RoadPlanner(RoadPlanner.Settings.defaults()), settings);
+        var planning = new RoadPlanning(villages, data, new RoadPlanner(PLANNER), settings);
         return new NetworkRuntime(level, data, service, planning, settings, villages, personas);
     }
 
@@ -258,21 +265,17 @@ public final class NetworkRuntime implements Allies {
         if (!stale) {
             return Optional.of(last);
         }
-        if (last != null && !last.road().equals(road)) {
-            surveyed.remove(link);
-        }
-        var memo = surveyed.computeIfAbsent(link, unused -> new HashMap<>());
         var ground = roads.survey();
         var blind = new boolean[1];
         RoadGround remembered = (x, z) -> {
             var point = new RoadPoint(x, z);
-            var known = memo.get(point);
-            if (known != null) {
-                return known;
+            var known = surveyed.cell(link, point);
+            if (known.isPresent()) {
+                return known.get();
             }
             var cell = ground.cell(x, z);
             if (cell.ground().known()) {
-                memo.put(point, cell);
+                surveyed.remember(link, point, cell);
             } else {
                 blind[0] = true;
             }
@@ -281,7 +284,10 @@ public final class NetworkRuntime implements Allies {
         List<Lot> lots = villages.all().stream().flatMap(village -> village.plan().lots().stream()).toList();
         RoadDressings.Allowed allowed = (x, z) -> lots.stream()
                 .noneMatch(lot -> x >= lot.origin().x() && x <= lot.maxX() && z >= lot.origin().z() && z <= lot.maxZ());
-        var dressed = RoadDressings.road(road, settings.get().plazaClearance(), villageLevel, landscape, remembered, allowed);
+        var unbridged = RoadDressings.road(road, settings.get().plazaClearance(), villageLevel, landscape, remembered, allowed);
+        var bridged = RoadBridges.bridged(unbridged, villageLevel, landscape, RoadDressings.seed(road), PLANNER.maxBridge(), remembered,
+                roads.bed(), allowed);
+        var dressed = bridged.dressed();
         var byChunk = new TreeMap<Long, List<RoadDressings.Work>>();
         dressed.works().forEach(work -> byChunk.computeIfAbsent(((long) (work.x() >> 4) << 32) | ((work.z() >> 4) & 0xFFFFFFFFL),
                 chunk -> new ArrayList<>()).add(work));

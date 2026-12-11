@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.network;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.app.RoadBridges;
 import com.devscafe.citymustgrow.core.app.RoadDressings;
 import com.devscafe.citymustgrow.core.network.RoadGround;
 import com.devscafe.citymustgrow.core.network.RoadPoint;
@@ -20,7 +21,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 /**
  * Roads in the world. A road between villages is dressed ({@link RoadDressings}): its works are
  * laid here ({@link #lay}) over the ground as {@link #survey} reads it, with the builder's rules
- * ({@link LevelRoadWorks}). Over water it is still a plank deck, until bridges are built
+ * ({@link LevelRoadWorks}). Where it meets a river it bridges it ({@code RoadBridges}), its piers
+ * carried down to the bed ({@link #bed}); over water no bridge spans, it is still a plank deck
  * ({@link #pave(RoadPoint, BooleanSupplier)} on a water column).
  *
  * <p>The plain path of before stays as {@link #pave(RoadPoint)}: vanilla {@code dirt_path}, three blocks wide, the way a shovel would:
@@ -75,6 +77,21 @@ public final class LevelRoads {
             }
             return works.isClearable(top, state) ? new RoadGround.Cell(top.getY(), RoadGround.Ground.OPEN)
                     : new RoadGround.Cell(top.getY(), RoadGround.Ground.UNKNOWN);
+        };
+    }
+
+    /**
+     * The river bed under a column: the top of the first block under the water that stops a body
+     * (sand, gravel, rock; not the weed). For a column not loaded, the bed is taken to be where the
+     * bridge's plan has it, and nothing is carried down.
+     */
+    public RoadBridges.Bed bed() {
+        return (x, z) -> {
+            var column = new BlockPos(x, 0, z);
+            if (!level.isLoaded(column)) {
+                return Integer.MAX_VALUE;
+            }
+            return level.getHeightmapPos(Heightmap.Types.OCEAN_FLOOR, column).below().getY();
         };
     }
 
