@@ -1,7 +1,8 @@
 # Villagers, ofícios, painéis e governação
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta revista**, aceite pelo operador em 2026-12-11 na parte geral (secções 3 a 8).
+Estado: **proposta revista**, aceite pelo operador em 2026-12-11 na parte geral (secções 3 a 8), com a regra
+dos ofícios com ferramentas (secção 3).
 A secção 9 lista o que falta confirmar, com o que se adota por omissão. Nada implementado.
 Proposta original, sem edição: [`villagers-oficios-e-governacao-proposal.md`](villagers-oficios-e-governacao-proposal.md).
 
@@ -29,8 +30,8 @@ O que já existe e esta decisão tem de respeitar:
 
 | Ideia | Decisão | Porquê |
 |---|---|---|
-| Substituir o villager por uma entidade nossa | **Não**: estender com ofícios novos | O vanilla já tem ofício, posto de trabalho e nível; substituir parte conversão de zombie, cura, `/summon`, ovos, advancements, mundos existentes e outros mods |
-| Guardas como villagers com ofício (sugerido na conversa) | **Não**: o villager alista-se e passa a ator, contando como população (secção 4) | Voltar a ser `Villager` traz de volta os hooks que o ator resolveu (R3.24, R3.25) |
+| Substituir o villager por uma entidade nossa | **Só nos ofícios com ferramentas** (ator); os outros estendem o villager | O vanilla já tem ofício, posto de trabalho e nível; substituir parte conversão de zombie, cura, `/summon`, ovos, advancements, mundos existentes e outros mods |
+| Guardas como villagers com ofício (sugerido na conversa) | **Não**: o villager alista-se e passa a ator, contando como população (secções 3 e 4) | Voltar a ser `Villager` traz de volta os hooks que o ator resolveu (R3.24, R3.25) |
 | Comportamento por herança | **Composição** de módulos por ofício, com árbitro | Cada módulo testável sozinho; o villager base fica com o essencial |
 | Trocar o `Brain` dos villagers por módulos | **Não**: acrescentar ao `Brain` | É a parte mais frágil do vanilla (postos, horário, fofoca, pânico, compatibilidade) |
 | Desligar módulos que falham (try/catch) | Só como rede de segurança | Com registo e visível no debug; a qualidade vem dos testes |
@@ -38,42 +39,55 @@ O que já existe e esta decisão tem de respeitar:
 | Troca só nas mesas, por omissão | **Não por omissão**: interruptor `vanilla_trading`, ligado | O mercado da vila já existe ao lado; decide-se depois de testar em jogo |
 | Governação completa de uma vez | **Por fatias**, pela ordem das dependências (secção 7) | As fações da eleição dependem de um sistema social que ainda não existe |
 
-## 3. Ofícios: estender o villager
+## 3. Ofícios: quem é villager e quem é ator
 
-- Os trabalhadores continuam villagers. Ofícios novos registados com o seu ponto de interesse e
-  bloco de trabalho: **mercador** (Mesa de Negócios) e **construtor** (Mesa do Construtor). Os
-  ofícios vanilla (ferreiro, clérigo, cartógrafo, bibliotecário) ganham comportamento sem bloco novo.
+Regra (decisão do operador): **todo o ofício que precisa de usar ferramentas é exercido pelo nosso
+ator** (`citymustgrow:actor`, com a persona do ofício). Os outros continuam villagers vanilla.
+
+| Entidade | Ofícios |
+|---|---|
+| Ator | Guarda (e os seus arquétipos), construtor, lenhador, agricultor, mineiro, ferreiro, e qualquer ofício novo que trabalhe com ferramentas |
+| Villager vanilla | Bibliotecário, cartógrafo, clérigo, mercador, os ofícios vanilla de troca, desempregados e crianças |
+
+- **Todos são população.** Um ator de ofício é um habitante da vila: nome, vila, casa e relações.
+  O **censo** conta villagers e atores da vila; a população deixa de ser "villagers vivos".
+- **Tomar e largar um ofício com ferramentas** é uma conversão: o villager passa a ator com a
+  persona do ofício e volta a villager se o largar (ofício extinto, vila a encolher, dispensa),
+  guardando nome, casa, relações e o ofício anterior.
+- **Porquê**: o ator já tem o que estes ofícios pedem (ferramenta e armadura visíveis, animações de
+  golpe, construção e arco, goals próprios mais leves do que o `Brain`) e nenhum dos hooks do
+  villager (R3.24, R3.25). O villager fica para o que o vanilla já faz bem: trocas, postos de
+  trabalho e a vida da vila.
+- **Ofícios novos**: **mercador** (Mesa de Negócios) é villager; **construtor** (Mesa do Construtor)
+  e **guarda** (Mesa do Estratega) são atores.
 - **Módulos de ofício** (composição): cada ofício é dados mais uma lista de módulos
-  (`RoleModule`: aplicável a este villager? que ordem propõe, com que prioridade?). Exemplos:
-  ferreiro repara golems e forja (cadeias da R1.32); clérigo cura; cartógrafo planeia e explora;
-  construtor constrói. O nível vanilla do villager (pedra a diamante) desbloqueia módulos.
-- **Árbitro**: a Utility AI escolhe entre as ordens propostas. Os módulos acrescentam
-  comportamentos ao `Brain` do villager; não o substituem.
-- **Falhas**: um módulo que lança exceção repetidamente é desligado para aquele villager, com
+  (`RoleModule`: aplicável? que ordem propõe, com que prioridade?). Exemplos: ferreiro repara golems
+  e forja (cadeias da R1.32); clérigo cura; cartógrafo planeia e explora; construtor constrói;
+  guarda patrulha e defende. O nível do ofício desbloqueia módulos. A Utility AI escolhe entre as
+  ordens propostas: nos atores, sobre os seus goals; nos villagers, como comportamentos acrescentados
+  ao `Brain`, sem o substituir.
+- **Falhas**: um módulo que lança exceção repetidamente é desligado para aquele habitante, com
   registo e contagem no debug. Não substitui testes por módulo em `core`.
+- **Muda o que está feito**: a R3.25 e a R3.32 dizem que "os trabalhadores continuam villagers"
+  (lenhadores, agricultores e mineiros são hoje villagers com a ferramenta na mão). Com esta regra
+  passam a atores: é o maior trabalho de migração desta fase, com conversão dos mundos existentes.
 
 ## 4. Militares vindos da população
 
-O operador quer que um villager normal possa virar militar: hoje os guardas aparecem do nada e não
-são população.
+Hoje os guardas são contratados do nada e não contam como população. Passam a vir da vila, pela
+mesma conversão dos outros ofícios com ferramentas:
 
-- **Alistamento**: a Mesa do Estratega é onde a vila alista. O alistado sai da população da vila
-  (de preferência um desempregado, depois o de ofício menos necessário) e passa a guarda. O número
-  de alistados é limitado pelo nível da vila e por uma fração da população adulta, por um controlador
-  da vila e não pelas vagas do bloco.
-- **Continua a ser da vila**: guarda o nome, a vila de origem, a casa e as relações. Conta no
-  **censo** como população (alistado), mas não trabalha, não procria e não ocupa posto. Dorme nos
-  beliches do quartel, se houver.
+- **Alistamento**: a Mesa do Estratega é onde a vila alista. O alistado sai dos villagers da vila
+  (de preferência um desempregado, depois o de ofício menos necessário) e passa a ator guarda. O
+  número de alistados é limitado pelo nível da vila e por uma fração da população adulta, por um
+  controlador da vila e não pelas vagas do bloco.
+- **Continua a ser da vila**: conta no censo, não procria, dorme nos beliches do quartel se houver.
 - **Pode voltar**: dispensado (paz longa, vila a encolher, ou decreto), volta a villager com o
   mesmo nome e, se possível, o ofício que tinha.
-- **Entidade**: o alistado passa a ator (`citymustgrow:actor`), convertido e não criado do nada.
-  É o que mantém o modelo, a armadura, as animações e a ausência de hooks. O que o operador quer
-  (vir da população e contar como população) fica pelo registo do censo, não pelo tipo de entidade.
-  Ver secção 9, ponto 1.
 - **Custo**: o equipamento sai do stock (R3.27), como hoje. A guarnição de fundação gratuita
   passa a ser alistada entre os primeiros villagers.
-- **Impacto**: `GuardRecruitment` deixa de criar guardas do nada; o censo da vila passa a ser
-  villagers mais alistados; a reposição de baixas tira da população.
+- **Impacto**: `GuardRecruitment` deixa de criar guardas do nada; a reposição de baixas tira da
+  população.
 
 ## 5. Painéis presos a sítios
 
@@ -139,18 +153,19 @@ a execução.
 
 ## 9. Por confirmar (com o que se adota por omissão)
 
-1. **Entidade do alistado.** Por omissão: converte-se em ator e conta como população pelo censo
-   (secção 4). Alternativa: um ofício de guarda no próprio villager, sem conversão, que volta a trazer
-   os hooks de hostilidade, pânico e armadura invisível do R3.25.
-2. **Construtores.** Por omissão: são villagers com o ofício de construtor, e são eles que constroem
-   (trabalhadores continuam villagers). A persona de ator `builder` do spike fica só para colonos e
-   obras longe da vila.
-3. **Troca.** Por omissão: `vanilla_trading` ligado até ao teste em jogo.
+1. **Troca.** Por omissão: `vanilla_trading` ligado até ao teste em jogo.
+2. **Migração dos trabalhadores atuais.** Por omissão: ao carregar um mundo, cada lenhador,
+   agricultor e mineiro villager converte-se em ator do seu ofício na primeira vez que a vila tica.
+   Alternativa: só os novos ofícios nascem atores e os antigos ficam villagers até largarem o ofício.
+
+Fechados com o operador em 2026-12-11: o alistado é ator e conta como população; todo o ofício
+com ferramentas é ator (secção 3).
 
 ## 10. Spike antes da implementação
 
 - Registar um bloco, um ofício e um ponto de interesse novos; ver os villagers reclamarem-no, com
   vários por bloco quando o ponto o permitir.
-- Converter um villager em ator e de volta, guardando nome, vila, casa e ofício; ver o censo.
+- Converter um villager em ator de ofício e de volta, guardando nome, vila, casa e ofício; ver o
+  censo contar os dois.
 - Cancelar a interação de troca e abrir um painel próprio, atrás do interruptor.
 - Um módulo de ofício a correr dentro do `Brain` vanilla, e medir o tick com 100 villagers.

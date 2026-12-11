@@ -13,7 +13,7 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > rua principal, casas do gerador por nível, demolir e o reino; o que o reino faz fica para um
 > desenho próprio).
 
-> **Ofícios, painéis e o jogador na vila (Fase 8)**: estender os villagers com ofícios e módulos,
+> **Ofícios, painéis e o jogador na vila (Fase 8)**: todo o ofício com ferramentas passa a ator e conta como população,
 > militares alistados da população, painéis presos a sítios da vila e um papel conquistado para o
 > jogador (cidadania, casas, liderança). Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md).
 
@@ -274,12 +274,15 @@ ofícios e módulos de comportamento, os painéis passam a estar presos a sítio
 ganha um papel conquistado; a vila continua autónoma. Nada substitui o que as fases anteriores
 fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interruptor.
 - [ ] Spike: ofício e ponto de interesse novos reclamados por villagers; villager convertido em ator
-      e de volta; painel próprio no lugar da troca; módulo de ofício dentro do `Brain`, com custo de tick
+      de ofício e de volta; painel próprio no lugar da troca; módulo de ofício dentro do `Brain`, com custo de tick
 - [ ] Módulos de ofício por composição (ferreiro repara golems e forja, clérigo cura, cartógrafo
       planeia, construtor constrói), escolhidos pela Utility AI, desbloqueados pelo nível do villager
+- [ ] Todo o ofício com ferramentas é ator: censo de villagers e atores como população; conversão
+      villager ↔ ator ao tomar e largar o ofício; lenhadores, agricultores e mineiros migram (revê
+      R3.25 e R3.32)
 - [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
-      população), o alistado passa a ator, conta no censo, dorme no quartel e pode ser dispensado
-- [ ] Ofícios de mercador (Mesa de Negócios) e construtor (Mesa do Construtor)
+      população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado
+- [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
 - [ ] Quadro da Vila na praça (resumo, e mercado enquanto não há mercador); painéis de mercado,
       guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a tecla deixa de
       abrir painéis e o atril sai depois de uma versão
