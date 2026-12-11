@@ -158,6 +158,9 @@ a execução.
    agricultor e mineiro villager converte-se em ator do seu ofício na primeira vez que a vila tica.
    Alternativa: só os novos ofícios nascem atores e os antigos ficam villagers até largarem o ofício.
 
+3. **Nascimento com o chunk descarregado.** Por omissão: o habitante entra no censo e o bebé
+   aparece quando a vila volta a carregar (secção 11).
+
 Fechados com o operador em 2026-12-11: o alistado é ator e conta como população; todo o ofício
 com ferramentas é ator (secção 3).
 
@@ -169,3 +172,53 @@ com ferramentas é ator (secção 3).
   censo contar os dois.
 - Cancelar a interação de troca e abrir um painel próprio, atrás do interruptor.
 - Um módulo de ofício a correr dentro do `Brain` vanilla, e medir o tick com 100 villagers.
+
+## 11. Problema a resolver: a população parece nunca crescer
+
+Relato do operador (2026-12-11): em jogo, a população de villagers parece nunca crescer.
+
+O que o código faz hoje (leitura, ainda não reproduzido em jogo):
+
+- A população da vila é um **contador abstrato** (`Village.population`). O `PopulationGrowth`
+  (`core/sim`) soma nascimentos por dia: cada casa livre traz um villager com probabilidade 0,5,
+  limitado por casais (metade da população) e por comida para 3 dias da vila já crescida; não há
+  nascimentos com racionamento nem com menos de 2 villagers.
+- **Nenhum villager é criado no mundo** quando o contador sobe: não há código que faça spawn pelos
+  nascimentos (só colonos e a fundação mexem em entidades). Para o jogador, a vila não cresce.
+- O contador também **não é reconciliado** com os villagers vivos: as mortes (raids, zombies) e a
+  procriação vanilla não o alteram, e o `Feeding` só o reduz pela fome. Contador e mundo divergem.
+- "Casa livre" depende das camas observadas (`updateHomes`): se as camas só são recontadas em
+  certas ocasiões, `homes - population` pode ficar a 0 e travar tudo.
+
+Hipóteses a confirmar com `debug village` num mundo de teste: (1) o contador sobe mas não aparece
+ninguém; (2) o contador está parado por falta de camas livres ou de 3 dias de comida; (3) a
+procriação vanilla não acontece porque os villagers não têm comida/camas no sentido vanilla.
+
+Direção da correção:
+
+- **Uma só fonte de verdade**: a população é o **censo** (secção 12), a lista de habitantes com
+  nome, e não um número solto. Cada nascimento do `PopulationGrowth` cria um habitante no censo e
+  um bebé no mundo junto a uma casa livre (ou, com o chunk descarregado, fica "por chegar" e nasce
+  quando a vila volta a carregar). Mortes e saídas tiram do censo.
+- A procriação vanilla passa pela vila: um bebé vanilla nascido no terreno entra no censo com pais.
+- Debug: `why population` explica o dia (camas livres, casais, dias de comida, racionamento).
+- GameTest: uma vila com camas e comida a mais ganha villagers vivos em N dias.
+
+## 12. Nomes, censo e árvore genealógica
+
+- **Todos os habitantes têm nome**, nasçam na vila, cheguem como colonos ou já existissem (villagers
+  vanilla adotados e atores incluídos). O nome é dado ao entrar no censo, a partir de listas por
+  estilo da vila em data pack (com chaves de tradução para os apelidos de família), e mostra-se
+  sobre a cabeça como o nome de um mob com etiqueta.
+- **O censo** é a lista de habitantes da vila: id (UUID da entidade e um id próprio estável, que
+  sobrevive à conversão villager ↔ ator), nome, apelido, pais, cônjuge, nascimento (dia da vila),
+  ofício, casa, estado (vivo, alistado, emigrado, morto). Conta para a população: a população da
+  vila é o número de vivos no censo, villagers e atores.
+- **Árvore genealógica**: pais e cônjuge dão a árvore. Os filhos herdam o apelido; os casais
+  formam-se entre adultos da vila (ou de vilas vizinhas pelas caravanas). Os mortos ficam no censo
+  como antepassados, com uma poda (por exemplo, guardar só até aos bisavós dos vivos) para o save
+  não crescer sem fim.
+- **Usos**: o painel do Censo mostra a árvore de uma família; a crónica regista nascimentos,
+  casamentos e mortes; o líder NPC e a eleição podem usar famílias (fatias 4 e 5 da secção 7).
+- **Estado**: `SavedData` versionado por vila; migração dos mundos atuais criando habitantes com
+  nome para os villagers e atores encontrados no terreno, sem pais.
