@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.structure;
 import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -35,6 +36,7 @@ public final class Structures {
     private static final Remembered<StructureRecipe, Optional<Emission>> EMITTED = new Remembered<>(REMEMBERED);
     private static final Remembered<Brief, Optional<StructureRecipe>> DESIGNED = new Remembered<>(REMEMBERED);
     private static final Remembered<StructureRecipe, List<Anchor>> ANCHORED = new Remembered<>(REMEMBERED);
+    private static final Remembered<StructureRecipe, Set<Indoors.Cell>> ENCLOSED = new Remembered<>(REMEMBERED);
     private static final AtomicLong GENERATED = new AtomicLong();
 
     private Structures() {
@@ -71,6 +73,11 @@ public final class Structures {
      */
     public static List<Anchor> anchors(StructureRecipe recipe) {
         return ANCHORED.get(recipe, asked -> generate(asked) instanceof Outcome.Built built ? built.plan().anchors() : List.of());
+    }
+
+    /** The air a recipe's structure closes in behind its doors ({@link Indoors}); none if it gives no structure. */
+    public static Set<Indoors.Cell> indoors(StructureRecipe recipe) {
+        return ENCLOSED.get(recipe, asked -> generate(asked) instanceof Outcome.Built built ? Indoors.of(built.plan()) : Set.of());
     }
 
     /** The blueprint a generated id stands for; empty for any other id. */

@@ -9,6 +9,15 @@ import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.content.ContentLoader;
+import com.devscafe.citymustgrow.common.building.WorksSavedData;
+import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
+import com.devscafe.citymustgrow.core.app.GeneratedPlaces;
+import com.devscafe.citymustgrow.core.building.Orientation;
+import com.devscafe.citymustgrow.core.building.Placement;
+import com.devscafe.citymustgrow.core.structure.HallGenerator;
+import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
@@ -19,11 +28,13 @@ import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /** A found village gets going on its own: its town hall's land, its own builder, its bell in the hall. */
@@ -77,8 +88,8 @@ final class FoundingGameTests {
                 "the village should center on its bell in the hall");
         helper.assertTrue(hall.distanceSquaredTo(village.site().center()) == 0, "the new center lies in the hall");
         // RP.7: the hall gets the workstations of the librarian, the cartographer and the cleric, once.
-        int placed = TownHall.furnish(helper.getLevel(), hall);
-        int again = TownHall.furnish(helper.getLevel(), hall);
+        int placed = TownHall.furnish(helper.getLevel(), village, hall);
+        int again = TownHall.furnish(helper.getLevel(), village, hall);
         var inHall = BlockPos.betweenClosedStream(helper.absolutePos(new BlockPos(32, 0, 32)),
                 helper.absolutePos(new BlockPos(38, 4, 38))).map(pos -> helper.getLevel().getBlockState(pos)).toList();
         helper.assertTrue(placed == 3 && again == 0, "three workstations once, got " + placed + " then " + again);
@@ -117,6 +128,82 @@ final class FoundingGameTests {
             builders.forEach(Entity::discard);
             clear(helper, village, 47);
         });
+    }
+
+    /**
+     * A hall the generator drew stands on a lot with ground left out of doors (a path, posts,
+     * bushes; a castle's courtyard, later): the bell, the workstations and the chest go inside it,
+     * where the plan says its inside is (docs/decisions/integracao-dos-geradores.md, step 2).
+     */
+    static void theBellAndTheWorkstationsGoInsideAGeneratedHall(GameTestHelper helper) {
+        floor(helper, 47);
+        var level = helper.getLevel();
+        var problems = new java.util.ArrayList<String>();
+        int height = 0;
+        // Two halls of the generator, facing two ways: each its village, its bell out on the plaza, its chest by it.
+        for (var hall : List.of(new Object[] {"Salão Norte Teste", 14, 12, 0L, new BlockPos(2, 0, 2), new BlockPos(10, 1, 22)},
+                new Object[] {"Salão Sul Teste", 13, 11, 4L, new BlockPos(26, 0, 30), new BlockPos(30, 1, 24)})) {
+            var bellAt = (BlockPos) hall[5];
+            helper.setBlock(bellAt, Blocks.BELL);
+            helper.setBlock(bellAt.east(2), VillageChestBlocks.block());
+            var village = found(helper, (String) hall[0], bellAt);
+            village.establishStorehouse(SettlementScanner.position(helper.absolutePos(bellAt.east(2))));
+            var recipe = new StructureRecipe(HallGenerator.TYPE, HallGenerator.VERSION, (int) hall[1], (int) hall[2], 1, 0,
+                    Palettes.DEFAULT, (long) hall[3]);
+            var lot = raise(helper, village, recipe, (BlockPos) hall[4]);
+            height = Math.max(height, lot.height());
+            var inside = GeneratedPlaces.indoors(lot.lot(), recipe.id(), 0);
+
+            var bell = TownHall.moveBellInto(level, village, lot.lot());
+            int placed = TownHall.furnish(level, village, lot.lot());
+            var chest = village.storehouse().orElseThrow().chest();
+            var stations = BlockPos.betweenClosedStream(new BlockPos(lot.lot().origin().x(), lot.lot().origin().y(), lot.lot().origin().z()),
+                            new BlockPos(lot.lot().maxX(), lot.lot().origin().y() + lot.height(), lot.lot().maxZ()))
+                    .filter(pos -> level.getBlockState(pos).is(Blocks.LECTERN) || level.getBlockState(pos).is(Blocks.CARTOGRAPHY_TABLE)
+                            || level.getBlockState(pos).is(Blocks.BREWING_STAND))
+                    .map(pos -> new Position(pos.getX(), pos.getY(), pos.getZ()))
+                    .toList();
+            villages(helper).remove(village.id());
+            String name = (String) hall[0];
+            if (bell.isEmpty() || !inside.contains(SettlementScanner.position(bell.get()))) {
+                problems.add(name + ": the bell should hang inside, at " + bell);
+            }
+            if (placed != 3 || stations.size() != 3 || !inside.containsAll(stations)) {
+                problems.add(name + ": three workstations inside, got " + placed + " at " + stations);
+            }
+            if (!inside.contains(chest)) {
+                problems.add(name + ": the chest should follow the bell inside, at " + chest);
+            }
+        }
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, height + 1, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        helper.assertTrue(problems.isEmpty(), problems.toString());
+        helper.succeed();
+    }
+
+    private record Raised(Lot lot, int height) {
+    }
+
+    /** The hall of {@code recipe} raised at once at {@code corner}, as its builder leaves it, and remembered as the village's work. */
+    private static Raised raise(GameTestHelper helper, Village village, StructureRecipe recipe, BlockPos corner) {
+        var level = helper.getLevel();
+        var loaded = new TemplateBlueprints(level.getServer()).find(recipe.id()).orElseThrow(() -> helper.assertionException(
+                Component.literal("no " + recipe.id())));
+        var blueprint = loaded.blueprint();
+        var at = helper.absolutePos(corner);
+        var lot = new Lot(TownHall.ID, new Position(at.getX(), at.getY(), at.getZ()), blueprint.width(), blueprint.depth());
+        for (var placement : blueprint.placements()) {
+            var cell = Orientation.place(lot, blueprint, 0, placement);
+            var pos = new BlockPos(cell.x(), cell.y(), cell.z());
+            if (placement.kind() == Placement.Kind.AIR) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            } else if (placement.kind().builds()) {
+                level.setBlock(pos, loaded.palette().get(placement.state()), Block.UPDATE_CLIENTS);
+            }
+        }
+        village.plan().add(lot);
+        level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE).finished(village.id(), lot, recipe.id(), 0);
+        return new Raised(lot, blueprint.height());
     }
 
     private static Village found(GameTestHelper helper, String name, BlockPos relative) {

@@ -1,7 +1,7 @@
 # Integração dos geradores na vila
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta**; passo 1 (torre de vigia e armazém) feito, ver secção 6.
+Estado: **proposta**; passo 1 (torre de vigia e armazém) e o salão de grau 1 do passo 2 feitos, ver secção 6.
 
 ## 1. Contexto
 
@@ -119,3 +119,39 @@ Por resolver:
 - Uma torre de vigia custa duas a quatro casas e um armazém também. Num deserto, o armazém pode
   chegar a 620 de pedregulho.
 - O barril que o baú substitui foi pago e não volta ao stock.
+
+### Passo 2a: salão de grau 1 (feito)
+
+O que existe:
+
+- **A câmara é do gerador.** `town_hall` (nível 1, a que trava o resto): `hall` de grau 1, 13 a 15
+  de largura e 11 a 13 de fundo, sem camas. A porta fica a meio de um lado comprido. Os templates
+  (templo das planícies, bibliotecas) ficam como recurso.
+- **O que vai para dentro fica dentro.** `Indoors` (`core.structure`) é o ar que o edifício fecha a
+  partir da porta, andares de cima incluídos; o caminho, os postes, os arbustos e o chão por baixo
+  dos beirais ficam de fora. `Structures.indoors` lembra-o com a receita e
+  `GeneratedPlaces.indoors` põe-no no mundo. Numa câmara gerada, o sino, as três bancadas
+  (atril, mesa de cartografia, suporte de poções) e o baú que segue o sino só vão para sítios
+  desse interior. O sino que ficou fora (de antes) conta como desarrumado e entra. Numa câmara de
+  template, ou numa casa que a vila adotou como câmara, continua a busca no lote.
+
+Preço do salão, nos níveis 1 a 6, na mesma unidade da tabela do passo 1: 284 a 426 fora do
+deserto, 371 a 531 no deserto. É mais do que uma torre de vigia, como deve ser o primeiro edifício
+da vila, que poupa para ele.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| Os âncoras substituem a busca do sino | A busca fica, limitada ao interior | O sino e as bancadas não têm lugar marcado no salão; o canto mais arrumado continua a ser a regra, só não pode ser lá fora. Num salão de grau 1 a busca antiga já acertava em todas as receitas vistas (360 simuladas e duas em GameTest): o limite é para o castelo, cujo pátio é chão aberto dentro do lote |
+
+Por resolver (passo 2b, paço e castelo):
+
+- **A câmara é um id.** O jogo reconhece a câmara pelo `building` do lote (`TownHall.ID`), e a
+  progressão pede `built.citymustgrow:town_hall`. Um `upgrades_to` para `manor` e `castle` troca o
+  id do lote, e a vila deixava de ter câmara. É preciso escolher: subir de grau sem mudar de id
+  (melhoria para o mesmo tipo, hoje proibida), ou ensinar ao `TownHall` e à progressão que paço e
+  castelo também são a câmara.
+- **Chão para crescer.** Um salão de 15 não chega a castelo (23 ou mais). Ver secção 3, ponto 5.
+- **Nada foi visto em jogo.** Os GameTests põem o sino e as bancadas num salão gerado, mas uma vila
+  a construir a sua câmara gerada ainda não foi vista.

@@ -367,7 +367,7 @@ public final class LevelGrowth {
         if (hasHall) {
             // Halls built before RP.7, or whose workstations were taken, get them back once a run.
             TownHall.built(village).ifPresent(hall -> {
-                if (TownHall.furnish(level, hall) > 0) {
+                if (TownHall.furnish(level, village, hall) > 0) {
                     CityMustGrow.LOG.info("{} furnishes its town hall with the workstations of its trades", village.name());
                 }
             });
@@ -392,7 +392,7 @@ public final class LevelGrowth {
         }
         var hall = NaturalTownHall.adopt(level, village);
         hall.ifPresent(adopted -> {
-            TownHall.furnish(level, adopted);
+            TownHall.furnish(level, village, adopted);
             villages.save(village);
             CityMustGrow.LOG.info("{} makes its house at {} its town hall", village.name(), adopted.origin());
         });

@@ -159,6 +159,8 @@ public final class CityMustGrowGameTests {
                     DefenseGameTests::theSpotterWalksItsRoundAndStopsToLookRound),
             new Entry("a_found_village_sets_its_town_hall_plot_aside", FoundingGameTests::aFoundVillageSetsItsTownHallPlotAside),
             new Entry("the_bell_moves_into_the_finished_town_hall", FoundingGameTests::theBellMovesIntoTheFinishedTownHall),
+            new Entry("the_bell_and_the_workstations_go_inside_a_generated_hall",
+                    FoundingGameTests::theBellAndTheWorkstationsGoInsideAGeneratedHall),
             new Entry("a_village_without_idle_villagers_gets_its_own_builder",
                     FoundingGameTests::aVillageWithoutIdleVillagersGetsItsOwnBuilder),
             new Entry("a_neighbour_lends_a_guard_to_a_village_in_trouble",

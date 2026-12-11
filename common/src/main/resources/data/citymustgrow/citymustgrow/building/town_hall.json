@@ -2,6 +2,14 @@
   "level": 1,
   "shelter": true,
   "blocking": true,
+  "generated": {
+    "type": "hall",
+    "floors": 1,
+    "min_width": 13,
+    "max_width": 15,
+    "min_depth": 11,
+    "max_depth": 13
+  },
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_temple_3"

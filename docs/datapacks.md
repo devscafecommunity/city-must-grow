@@ -130,8 +130,11 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   a casa gerada é **a mesma receita crescida**: fica no mesmo lote, com a mesma porta, e ganha a
   cama, o andar e as paredes do tipo novo; só quando não cabe (um segundo andar precisa de 7 de
   lado para a escada) é que o lote cresce 2 ou 4 para cada lado. Um `type` que nenhum gerador faz
-  é ignorado, com aviso. O mod traz `house` (1 cama), `improved_house` (2 camas) e
-  `two_storey_house` (2 andares, 4 camas) gerados.
+  é ignorado, com aviso. O mod traz gerados `house` (1 cama), `improved_house` (2 camas),
+  `two_storey_house` (2 andares, 4 camas), `watchtower`, `storehouse` e `town_hall` (um salão de
+  grau 1, 13 a 15 de largura e 11 a 13 de fundo). Num edifício gerado, o que vai lá para dentro
+  (o baú do armazém; o sino, as bancadas e o baú da câmara) fica dentro dele, onde a planta diz,
+  e nunca no resto do lote.
 - `blocking` (defeito `false`): enquanto a vila poupa para este edifício não começa mais nenhum.
   Só a câmara do mod o usa.
 - `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,

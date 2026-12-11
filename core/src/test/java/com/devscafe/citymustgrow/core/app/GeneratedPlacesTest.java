@@ -80,4 +80,22 @@ class GeneratedPlacesTest {
         assertThat(GeneratedPlaces.of(lot, ResourceId.parse("minecraft:village/plains/houses/plains_masons_house_1"), 0))
                 .isEmpty();
     }
+
+    @Test
+    void the_inside_of_a_generated_building_is_where_it_is_built_and_a_template_has_none() {
+        var shape = Structures.emit(STORE).orElseThrow().blueprint();
+        var lot = new Lot(STOREHOUSE, new Position(100, 64, -40), shape.width(), shape.depth());
+        var door = GeneratedPlaces.of(lot, STORE.id(), 2, Anchor.Kind.ENTRANCE).getFirst();
+
+        var inside = GeneratedPlaces.indoors(lot, STORE.id(), 2);
+
+        assertThat(inside).hasSameSizeAs(Structures.indoors(STORE));
+        assertThat(inside).allMatch(cell -> cell.x() > lot.origin().x() && cell.x() < lot.maxX()
+                && cell.z() > lot.origin().z() && cell.z() < lot.maxZ());
+        // Turned with the building: the step in from its door is inside, the door and the step out are not.
+        var in = new Position(door.at().x() - door.facing().dx(), door.at().y(), door.at().z() - door.facing().dz());
+        var out = new Position(door.at().x() + door.facing().dx(), door.at().y(), door.at().z() + door.facing().dz());
+        assertThat(inside).contains(in).doesNotContain(door.at(), out);
+        assertThat(GeneratedPlaces.indoors(lot, ResourceId.parse("minecraft:village/plains/houses/plains_temple_3"), 0)).isEmpty();
+    }
 }
