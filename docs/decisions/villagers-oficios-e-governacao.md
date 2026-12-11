@@ -278,3 +278,21 @@ dados de nomes ainda não estão em data pack.
   só por falta de gente.
 - O quartel já existia: os guardas de folga dormem nos beliches da guarnição gerada.
 - Por fazer: a vila não constrói a mesa sozinha, e não há painel (só a mensagem).
+
+**Feito (passo 5, `feat/oficios-de-trabalho-atores`): agricultores, lenhadores e mineiros são atores.**
+
+- `PhysicalWork`: um habitante da vila a quem cabe o trabalho de agricultor, lenhador ou mineiro
+  toma o ofício (`PhysicalWork.WORK_OFFICES`, personas `citymustgrow:farmer`, `woodcutter`, `miner`)
+  e trabalha como ator (`ActorBody`), com a ferramenta da persona. As tarefas são as mesmas
+  (colher e replantar, abater e replantar, extrair), e as entregas também.
+- Os atores de trabalho mantêm o ofício enquanto é preciso. Se deixar de ser, tomam outro com
+  ferramentas que falte (o mesmo habitante, `Census.changeOffice`). Depois de um dia sem trabalho
+  voltam a villager com o ofício que tinham. À noite não trabalham, como os villagers (RP.9).
+- Têm filhos (só os soldados não têm) e não contam para a metade da defesa.
+- Migração dos mundos existentes (§9.2): os trabalhadores eram villagers desempregados com uma
+  tarefa, sem identidade guardada. Por isso a conversão acontece sozinha, na primeira vez que a vila
+  os põe a trabalhar depois de o censo os ter (com um jogador perto).
+- Transição: um villager que o censo ainda não tem continua a trabalhar como villager, como
+  antes. Os ajudantes do construtor também continuam villagers. Os agricultores vanilla (ofício com
+  compostor) continuam vanilla. O construtor da vila continua ator criado do nada (LevelBuilders),
+  por fazer.

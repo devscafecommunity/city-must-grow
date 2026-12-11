@@ -32,6 +32,8 @@ public final class CityMustGrowGameTests {
             new Entry("shipped_content_is_loaded", RuntimeGameTests::shippedContentIsLoaded),
             new Entry("villagers_work_fields_and_forest_but_never_player_builds",
                     WorkGameTests::villagersWorkFieldsAndForestButNeverPlayerBuilds),
+            new Entry("an_inhabitant_given_a_tool_trade_works_as_an_actor",
+                    WorkGameTests::anInhabitantGivenAToolTradeWorksAsAnActor),
             new Entry("the_mine_digs_stone_stops_at_danger_and_lights_the_dark",
                     MineGameTests::theMineDigsStoneStopsAtDangerAndLightsTheDark),
             new Entry("the_smith_mends_the_golem_and_the_cleric_heals_the_wounded",

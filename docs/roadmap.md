@@ -282,7 +282,10 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       planeia, construtor constrói), escolhidos pela Utility AI, desbloqueados pelo nível do villager
 - [ ] Todo o ofício com ferramentas é ator: censo de villagers e atores como população; conversão
       villager ↔ ator ao tomar e largar o ofício; lenhadores, agricultores e mineiros migram (revê
-      R3.25 e R3.32)
+      R3.25 e R3.32).
+      *Feito:* agricultores, lenhadores e mineiros habitantes trabalham como atores do ofício e
+      voltam a villager após um dia sem trabalho (decisão §11, passo 5). Falta o construtor da vila
+      (ainda criado do nada), os ajudantes do construtor e os agricultores vanilla
 - [x] Problema: a população parece nunca crescer (o `PopulationGrowth` sobe um contador sem
       criar villagers, e o contador não se reconcilia com mortes nem com a procriação vanilla);
       reproduzir, `why population`, nascimentos que criam villagers no mundo, GameTest.

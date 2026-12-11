@@ -142,6 +142,17 @@ public final class Census {
         return enlisted;
     }
 
+    /** {@code id}, serving, takes up {@code office} instead (a gatherer given another trade with tools). */
+    public Inhabitant changeOffice(InhabitantId id, ResourceId office) {
+        var person = people.get(id);
+        if (person == null || !person.serving()) {
+            throw new IllegalArgumentException("not serving: " + id);
+        }
+        var changed = person.withOffice(Optional.of(office), person.trade());
+        set(changed);
+        return changed;
+    }
+
     /** {@code id} leaves their office and is a villager again (with the trade they had); returns them as they are now. */
     public Inhabitant discharge(InhabitantId id) {
         var person = people.get(id);

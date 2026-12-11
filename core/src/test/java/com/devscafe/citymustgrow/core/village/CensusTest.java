@@ -260,4 +260,20 @@ class CensusTest {
         assertThat(census.find(people.get(2).id()).orElseThrow().soldier()).isTrue();
         assertThat(census.find(people.get(1).id()).orElseThrow().soldier()).isFalse();
     }
+
+    @Test
+    void a_gatherer_given_another_trade_changes_office_and_keeps_its_former_trade() {
+        var village = village();
+        village.growPopulation(1);
+        var census = village.census();
+        var person = census.livingPeople().getFirst();
+        census.bind(person.id(), UUID.randomUUID());
+        census.enlist(person.id(), ResourceId.parse("citymustgrow:woodcutter"), Optional.of(FARMER));
+
+        var changed = census.changeOffice(person.id(), ResourceId.parse("citymustgrow:miner"));
+
+        assertThat(changed.office()).contains(ResourceId.parse("citymustgrow:miner"));
+        assertThat(changed.trade()).contains(FARMER);
+        assertThat(census.serving()).hasSize(1);
+    }
 }
