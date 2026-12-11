@@ -61,9 +61,11 @@ final class FoundingGameTests {
             helper.assertTrue(plot.isPresent(), "the village should set a plot aside for its town hall");
             var lot = plot.orElseThrow();
             var min = helper.absolutePos(BlockPos.ZERO);
-            helper.assertTrue(lot.origin().x() >= min.getX() && lot.maxX() <= min.getX() + 47
-                            && lot.origin().z() >= min.getZ() && lot.maxZ() <= min.getZ() + 47,
-                    "the plot should lie on the floor: " + lot);
+            // The plot is as wide as the castle the hall will grow into (27): on a floor of 48 kept 5 off
+            // the bell it cannot lie whole on it, so it only has to reach onto it, by the bell.
+            helper.assertTrue(lot.origin().x() <= min.getX() + 47 && lot.maxX() >= min.getX()
+                            && lot.origin().z() <= min.getZ() + 47 && lot.maxZ() >= min.getZ(),
+                    "the plot should reach onto the floor: " + lot);
             helper.assertTrue(lot.distanceSquaredTo(village.site().center()) >= 25, "the plot should keep off the plaza");
             helper.assertTrue(TownHall.built(village).isEmpty(), "a plot is not a town hall");
             clear(helper, village, 47);
