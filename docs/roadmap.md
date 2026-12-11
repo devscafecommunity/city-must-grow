@@ -13,6 +13,9 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > rua principal, casas do gerador por nível, demolir e o reino; o que o reino faz fica para um
 > desenho próprio).
 
+> **As vilas do mundo geradas pelo mod (Fase 9)**: o objetivo final; a vila gerada e a que cresce
+> saem da mesma receita. Ver [`docs/decisions/geracao-de-vilas.md`](decisions/geracao-de-vilas.md).
+
 > **Ofícios, painéis e o jogador na vila (Fase 8)**: todo o ofício com ferramentas passa a ator e conta como população,
 > militares alistados da população, painéis presos a sítios da vila e um papel conquistado para o
 > jogador (cidadania, casas, liderança). Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md).
@@ -298,6 +301,18 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
 - [ ] Jogador líder por ranking de estatuto com histerese, inatividade e regência
 - [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica
 - [ ] Eleição com fações, campanha e voto de desconfiança
+
+## Fase 9 — As vilas do mundo geradas pelo mod
+Ver [`docs/decisions/geracao-de-vilas.md`](decisions/geracao-de-vilas.md) (proposta original em
+`geracao-de-vilas-proposal.md`). A vila gerada no mundo e a vila que cresce em jogo saem da mesma
+receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser adotadas nos antigos.
+- [ ] Spike: `StructureType` nos dois loaders, uma peça com receita + seed, independência da ordem
+      dos chunks, alcance das peças, terreno, raids e gatos com a nossa estrutura
+- [ ] Uma casa da mesma receita no worldgen e no construtor físico
+- [ ] Planta da vila (lotes, ruas, programa) no `findGenerationPoint`, só com o `SiteProbe`
+- [ ] `vanilla_villages` (manter | substituir), estrutura em `#minecraft:village` e nas tags dos
+      mapas, loot, villagers com ofício e cama, paletas por bioma, raiz perto do spawn
+- [ ] Idade por seed e posição; a vila gerada já com o seu nível; adoção com estado coerente e censo
 
 ---
 
