@@ -215,7 +215,8 @@ segundos, só nas vilas com um jogador a menos de 128 blocos) faz a reconciliaç
   recém-chegados; um villager com o nome de um morto ou partido da vila (o curado de zombie) volta a
   ser essa pessoa;
 - um habitante sem villager há 3 passos ganha um (bebé ou adulto) junto a uma cama da vila, até 2
-  por passo;
+  por passo, enquanto houver mais camas do que villagers da vila (quem não tem cama fica por chegar);
+- um villager entre duas vilas é da vila de centro mais perto;
 - um villager desaparecido 3 passos com a sua terra carregada é um morto; o de um partido vai-se;
 - cada villager usa o nome do seu habitante (o nome que um jogador lhe pôs fica).
 

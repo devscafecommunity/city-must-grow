@@ -35,7 +35,15 @@ final class CensusGameTests {
     static void theCensusNamesItsVillagersGivesTheBornABodyAndCountsTheDead(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
-        helper.setBlock(new BlockPos(12, 1, 5), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD));
+        // Three beds: the two villagers and a child to come. A child gets a villager only by a bed no one takes.
+        for (int z = 3; z <= 7; z += 2) {
+            helper.setBlock(new BlockPos(12, 1, z), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD));
+        }
+        // The beds are points of interest from the next server task on.
+        helper.startSequence().thenIdle(2).thenExecute(() -> countAndName(helper)).thenSucceed();
+    }
+
+    private static void countAndName(GameTestHelper helper) {
         var level = helper.getLevel();
         var village = Village.found(new VillageId(UUID.randomUUID()),
                 VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(8, 1, 5))), Landscape.PLAINS),
@@ -79,8 +87,12 @@ final class CensusGameTests {
         helper.assertTrue(dead.size() == 1, "the dead is remembered (the child's parent), got " + dead);
 
         babies.getFirst().discard();
+        first.discard();
         villages(helper).remove(village.id());
-        helper.succeed();
+        // The beds would stay points of interest of the land the tests of later batches stand on.
+        for (int z = 3; z <= 7; z += 2) {
+            helper.setBlock(new BlockPos(12, 1, z), Blocks.AIR);
+        }
     }
 
     private static Villager villager(GameTestHelper helper, BlockPos at) {

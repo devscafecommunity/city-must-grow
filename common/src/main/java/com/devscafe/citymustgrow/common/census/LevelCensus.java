@@ -60,12 +60,14 @@ public final class LevelCensus {
     private static final int BABY_AGE = -24_000;
     /** Chronicle key: inhabitants died. */
     public static final String DIED = "died";
-    /** Chronicle key: children were born (in the world, or given a body). */
+    /** Chronicle key: babies of the village were born in the world (vanilla breeding). */
     public static final String BORN = "born";
 
     private final ServerLevel level;
     private final VillageRepository villages;
     private final int radius;
+    /** Off: no player makes the census act in the world (GameTests' fake players stand among other tests). */
+    private boolean watching = true;
     private final Map<InhabitantId, Integer> missing = new HashMap<>();
     private final Map<InhabitantId, Integer> waiting = new HashMap<>();
     /** Where each bound villager was last seen: one that walked off into unloaded land is not dead. */
@@ -84,12 +86,23 @@ public final class LevelCensus {
 
     /** Scheduler job: every village near a player and ticking is reconciled with its villagers. */
     public void step() {
+        if (!watching) {
+            return;
+        }
         for (var village : villages.all()) {
             var center = center(village);
             if (level.isPositionEntityTicking(center) && watched(center)) {
                 reconcile(village);
             }
         }
+    }
+
+    /**
+     * Players no longer make the census act ({@link #reconcile} still does). For GameTests: a fake
+     * player would have it give villagers to, and take in the villagers of, every test village around.
+     */
+    public void stopWatching() {
+        watching = false;
     }
 
     /** One reconciliation of {@code village}'s census with its villagers; saves the village if it changed. */
@@ -99,7 +112,7 @@ public final class LevelCensus {
         long day = village.day();
         var report = new Report();
         tendTheLiving(village, census, day, report);
-        sendAwayTheDeparted(census, owners);
+        sendAwayTheDeparted(census, owners, report);
         takeIn(village, census, owners, day, report);
         giveBodies(village, census, report);
         if (report.changed()) {
@@ -159,7 +172,7 @@ public final class LevelCensus {
         }
     }
 
-    private void sendAwayTheDeparted(Census census, Map<UUID, Village> owners) {
+    private void sendAwayTheDeparted(Census census, Map<UUID, Village> owners, Report report) {
         for (var person : census.people()) {
             if (person.state() != Inhabitant.State.LEFT || person.body().isEmpty()) {
                 continue;
@@ -172,12 +185,14 @@ public final class LevelCensus {
                 }
             }
             census.unbind(person.id());
+            report.sentAway++;
         }
     }
 
     private void takeIn(Village village, Census census, Map<UUID, Village> owners, long day, Report report) {
         var strangers = level.getEntitiesOfClass(Villager.class, new AABB(center(village)).inflate(radius),
-                        villager -> villager.isAlive() && !owners.containsKey(villager.getUUID()))
+                        villager -> villager.isAlive() && !owners.containsKey(villager.getUUID())
+                                && nearestVillageTo(villager.blockPosition()).filter(village::equals).isPresent())
                 .stream().sorted(Comparator.comparing(Entity::getUUID)).toList();
         for (var villager : strangers) {
             var person = cured(census, villager)
@@ -204,18 +219,21 @@ public final class LevelCensus {
         }
     }
 
+    /** Gives villagers to the inhabitants still with none, while the village has beds no villager of it takes. */
     private void giveBodies(Village village, Census census, Report report) {
         var beds = beds(village);
+        long inTheWorld = census.livingPeople().stream().filter(person -> person.body().isPresent()).count();
+        int room = (int) Math.max(0, beds.size() - inTheWorld);
         int made = 0;
         for (var person : census.unbound()) {
-            if (waiting.merge(person.id(), 1, Integer::sum) <= WAITING_STEPS || made >= BODIES_PER_STEP) {
+            if (waiting.merge(person.id(), 1, Integer::sum) <= WAITING_STEPS || made >= Math.min(BODIES_PER_STEP, room)) {
                 continue;
             }
             var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.BREEDING);
             if (villager == null) {
                 return;
             }
-            var at = beds.isEmpty() ? center(village) : beds.get(made % beds.size()).above();
+            var at = beds.get((int) ((inTheWorld + made) % beds.size())).above();
             villager.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
             villager.finalizeSpawn(level, level.getCurrentDifficultyAt(at), EntitySpawnReason.BREEDING, null);
             kinOf(census, person).ifPresent(kin -> villager.setVillagerData(
@@ -290,6 +308,12 @@ public final class LevelCensus {
             }
         }
         return parents;
+    }
+
+    /** The village whose center is nearest to {@code pos}: a villager between two villages is of the nearer. */
+    private Optional<Village> nearestVillageTo(BlockPos pos) {
+        return villages.all().stream().min(Comparator.comparingDouble((Village village) -> center(village).distSqr(pos))
+                .thenComparing(village -> village.id().value()));
     }
 
     /** Every living villager bound in some village of this dimension, and its village. */
