@@ -1,7 +1,8 @@
 # Integração dos geradores na vila
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta**; passo 1 (torre de vigia e armazém) e o salão de grau 1 do passo 2 feitos, ver secção 6.
+Estado: **proposta**; passo 1 (torre de vigia e armazém), o salão de grau 1 do passo 2 e o quartel do
+passo 3 feitos, ver secção 6.
 
 ## 1. Contexto
 
@@ -155,3 +156,51 @@ Por resolver (passo 2b, paço e castelo):
 - **Chão para crescer.** Um salão de 15 não chega a castelo (23 ou mais). Ver secção 3, ponto 5.
 - **Nada foi visto em jogo.** Os GameTests põem o sino e as bancadas num salão gerado, mas uma vila
   a construir a sua câmara gerada ainda não foi vista.
+
+### Passo 3a: quartel (feito)
+
+O que existe:
+
+- **O quartel é do gerador.** `garrison` (nível 5, a cidade): `garrison` de 1 andar e 4 beliches,
+  12 a 13 de largura e 13 a 15 de fundo, no centro (o defeito). Responde à `security`, um por vila
+  (`buildings.citymustgrow:garrison < 1`), depois da torre de arqueiro. Não é abrigo: os aldeões
+  escondem-se nas casas, não no pátio dos guardas. Como recurso, o template da torre de arqueiro
+  (`citymustgrow:archer_tower`), que já passa o GameTest dos templates: um quartel que o gerador
+  não desenha fica uma torre de guarda.
+- **Os guardas dormem no quartel.** `Situation.bunks` são os beliches (`BED`) dos quartéis
+  acabados, postos no mundo por `GeneratedPlaces` a partir de `WorksSavedData`
+  (`DefenseScan.garrisons`). De noite, os guardas que folgam (os que passam das três rondas, um sim
+  um não, à vez) vão cada um para um beliche, por ordem; sem quartel gerado, descansam no abrigo
+  mais perto do ponto de reunião, como antes.
+- **O miradouro é um posto.** O `LOOKOUT` da torre do quartel junta-se aos postos de arqueiro (o
+  topo das torres de arqueiro, o adarve da muralha). Num quartel de 11 de largura a torre não tem
+  escada nem `LOOKOUT` (0 em 288 receitas); de 12 tem em 9 de cada 10, de 13 em todas: por isso o
+  mínimo é 12.
+
+Preço (sem estilo de vila, na mesma unidade da tabela do passo 1):
+
+| Edifício | Planícies, taiga, savana, neve | Deserto |
+|---|---|---|
+| Quartel | 390 a 495 | 428 a 575 |
+
+É o preço de um salão grande ou de um armazém, com o muro do pátio e a torre por cima. Os 4
+beliches não mudam o preço: de 2 a 4 o quartel sai igual.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| Nível 4, como a torre de arqueiro | Nível 5 | No nível 4 a vila poupa para a torre de arqueiro e fecha a muralha, que o nível 5 pede; um quartel de 400 a 575 ao mesmo tempo atrasava-a. No 5 a vila já tem os 4 guardas que o nível 4 pede e quer chegar a 8 |
+| `MUSTER` como ponto de reunião dos guardas | Fica marcado, não é usado | O ponto de reunião (`Situation.rally`) é onde a reserva fica com os aldeões, o centro da trela e das rondas: tem de estar à porta da câmara, no coração da vila. A reunião do esquadrão (`Squad`) faz-se sobre a ameaça mais perto da vila, não num sítio fixo. Pôr qualquer das duas no pátio do quartel afastava os guardas de quem defendem |
+| Beliches para os guardas | Para os que folgam de noite | Os guardas são atores, não aldeões: não dormem, vão até ao sítio. O beliche é o sítio |
+
+Por resolver:
+
+- **As camas são da vila.** Os beliches são camas: os aldeões podem reclamá-las como casa, e a vila
+  conta-as nos lares. Um guarda que vai para um beliche ocupado fica ao pé dele.
+- **`MUSTER` sem uso.** Pode servir para os guardas de folga de dia (hoje vivem a vida vanilla) ou
+  como ponto de partida do esquadrão quando o quartel está perto da ameaça.
+- **Um quartel só.** A resposta pede um por vila; uma capital com mais guardas do que beliches
+  pode pedir outro (`garrison * 4 < guards`), quando se vir quantos folgam de noite.
+- **Nada foi visto em jogo.** Não há GameTest: nem a vila a construir o quartel, nem um guarda a
+  ir para o beliche, nem um arqueiro a subir à torre.

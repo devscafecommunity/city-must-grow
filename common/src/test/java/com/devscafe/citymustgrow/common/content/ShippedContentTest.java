@@ -103,6 +103,7 @@ class ShippedContentTest {
     private static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
     private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
+    private static final ResourceId GARRISON = ResourceId.parse("citymustgrow:garrison");
     /** Landscapes with a vanilla village style of their own; the rest build like plains. */
     private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
             Landscape.SNOWY, Landscape.DESERT);
@@ -605,6 +606,60 @@ class ShippedContentTest {
                 }
             }
         }
+    }
+
+    /**
+     * The garrison is the generator's (docs/decisions/integracao-dos-geradores.md, step 3): a city
+     * raises one, in its own palette, every block of it priced, and it costs what the town hall and
+     * a storehouse cost, a little more for its walled yard and its tower.
+     */
+    @Test
+    void the_garrison_is_drawn_by_the_generator_at_a_fair_price() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var garrison = building(content, GARRISON);
+        var asked = garrison.generated().orElseThrow();
+
+        assertThat(asked.type()).isEqualTo(GarrisonGenerator.TYPE);
+        assertThat(garrison.level()).isEqualTo(VillageLevel.CITY);
+        assertThat(garrison.shelter()).as("the guards' quarters, not a refuge").isFalse();
+        // The barracks runs along the shorter side; the longer one must leave a yard before it. Twelve
+        // across leaves room for the steps up the lookout tower (on eleven it cannot be climbed).
+        assertThat(asked.minWidth()).isGreaterThanOrEqualTo(GarrisonGenerator.MIN_SIZE + 1);
+        assertThat(asked.minDepth()).isGreaterThanOrEqualTo(GarrisonGenerator.MIN_DEPTH);
+        assertThat(asked.beds()).isBetween(GarrisonGenerator.MIN_BEDS, GarrisonGenerator.MAX_BEDS);
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var palette = Palettes.forVillage(landscape, level);
+                boolean desert = palette.startsWith(Palettes.SANDSTONE);
+                for (int wide = asked.minWidth(); wide <= asked.maxWidth(); wide++) {
+                    for (int deep = asked.minDepth(); deep <= asked.maxDepth(); deep++) {
+                        var recipe = new StructureRecipe(asked.type(), GarrisonGenerator.VERSION, wide, deep, asked.floors(),
+                                asked.beds(), palette, 37L * wide + deep + level);
+                        var bill = Structures.emit(recipe).orElseThrow(() -> new AssertionError("no " + recipe.id()))
+                                .blueprint().bill();
+                        assertThat(bill.keySet()).as("priced: " + recipe.id())
+                                .allMatch(content.materials().perItem()::containsKey);
+                        long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                        assertThat(raw).as("price of " + recipe.id()).isBetween(350L, desert ? 650L : 550L);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void a_city_raises_one_garrison_and_a_walled_town_none() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var walled = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        var city = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        city.raiseLevel(VillageLevel.CITY);
+        var garrisoned = withAlreadySettledBuildings(withFarms(village(30, 40, 1_000), 6));
+        garrisoned.raiseLevel(VillageLevel.CITY);
+        garrisoned.plan().add(new Lot(GARRISON, new Position(-800, 64, -800), 1, 1));
+
+        assertThat(answersTo(content, walled, "security")).doesNotContain(GARRISON);
+        assertThat(answersTo(content, city, "security")).contains(GARRISON);
+        assertThat(answersTo(content, garrisoned, "security")).doesNotContain(GARRISON);
     }
 
     @Test

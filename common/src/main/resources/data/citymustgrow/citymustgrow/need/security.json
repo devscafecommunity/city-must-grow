@@ -22,6 +22,10 @@
     {
       "building": "citymustgrow:archer_tower",
       "when": "buildings.citymustgrow:archer_tower * 16 < population"
+    },
+    {
+      "building": "citymustgrow:garrison",
+      "when": "buildings.citymustgrow:garrison < 1"
     }
   ]
 }

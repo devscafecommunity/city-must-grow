@@ -134,6 +134,25 @@ class SheltersAndNightTest {
     }
 
     @Test
+    void a_village_with_a_garrison_sends_its_resting_guards_to_its_bunks_one_each() {
+        var guards = List.of(at(50, 0, 0), at(51, 1, 0), at(52, 2, 0), at(53, 3, 0), at(54, 4, 0), at(55, 5, 0),
+                at(56, 6, 0));
+        var bunks = List.of(pos(-20, 12), pos(-20, 10));
+        var tactics = new GuardTactics(SETTINGS);
+
+        var tonight = tactics.plan(situation(List.of(), guards, List.of(), List.of(EAST_HOUSE), true, NIGHT).withBunks(bunks),
+                List.of(), false, new Squad());
+        var byDay = tactics.plan(situation(List.of(), guards, List.of(), List.of(EAST_HOUSE), false, NOON).withBunks(bunks),
+                List.of(), false, new Squad());
+
+        // Guards 53 and 55 rest tonight (54 and 56 walk): each in a bunk of its own, the bunks in order.
+        assertThat(tonight).filteredOn(GuardOrder.Rest.class::isInstance)
+                .containsExactly(new GuardOrder.Rest(id(53), pos(-20, 10)), new GuardOrder.Rest(id(55), pos(-20, 12)));
+        assertThat(tonight).filteredOn(GuardOrder.Round.class::isInstance).hasSize(5);
+        assertThat(byDay).noneMatch(GuardOrder.Rest.class::isInstance);
+    }
+
+    @Test
     void a_guard_on_its_round_heads_for_the_point_after_the_one_it_reached() {
         var route = GuardTactics.roundRoute(situation(List.of(), List.of(), List.of(), List.of(), true, NIGHT));
         var tactics = new GuardTactics(SETTINGS);

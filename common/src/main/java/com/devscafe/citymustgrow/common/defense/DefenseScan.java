@@ -3,8 +3,11 @@ package com.devscafe.citymustgrow.common.defense;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.building.TownHall;
+import com.devscafe.citymustgrow.common.building.WorksSavedData;
 import com.devscafe.citymustgrow.common.content.WorldContent;
+import com.devscafe.citymustgrow.core.app.GeneratedPlaces;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.structure.Anchor;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -82,6 +85,7 @@ final class DefenseScan {
     /** Doors are looked for this many blocks above the hall's ground (a step or a raised floor). */
     private static final int DOOR_REACH = 2;
     static final ResourceId ARCHER_TOWER = ResourceId.parse("citymustgrow:archer_tower");
+    static final ResourceId GARRISON = ResourceId.parse("citymustgrow:garrison");
 
     private final ServerLevel level;
     private final DefenseSavedData rosters;
@@ -150,7 +154,28 @@ final class DefenseScan {
                 watchedHostiles, raid != null && raid.isActive(),
                 bellRinging(center), watchtowers, houses.stream().map(House::spot).toList(), level.isDarkOutside(),
                 rally(village), routes.perimeter(), routes.inner(), spotter(village), posts,
-                indoors(watchedCivilians, watchedHostiles, houses), wall);
+                indoors(watchedCivilians, watchedHostiles, houses), wall, garrisons(village, Anchor.Kind.BED));
+    }
+
+    /**
+     * The places of one kind the generator marked in the village's built garrisons (their bunks,
+     * the lookout of their tower), where the finished works say they stand; none in a garrison
+     * raised from its template, which marks nothing, nor in the one still being built.
+     */
+    private List<Position> garrisons(Village village, Anchor.Kind kind) {
+        var underway = village.underway();
+        var garrisons = village.plan().lots().stream()
+                .filter(lot -> lot.building().equals(GARRISON))
+                .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
+                .toList();
+        if (garrisons.isEmpty()) {
+            return List.of();
+        }
+        return level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE).of(village.id()).stream()
+                .filter(work -> garrisons.contains(work.lot()))
+                .flatMap(work -> GeneratedPlaces.of(work.lot(), work.blueprint(), work.rotation(), kind).stream())
+                .map(GeneratedPlaces.Place::at)
+                .toList();
     }
 
     /** The village's spotter, if it is around; one that is gone is struck off. */
@@ -263,15 +288,19 @@ final class DefenseScan {
 
     /**
      * The posts of the village: one on top of every built archer tower (RP.1), its highest floor
-     * that is not a railing or a step, the one nearest the tower's middle.
+     * that is not a railing or a step, the one nearest the tower's middle; and the platform of the
+     * lookout tower of every garrison the generator drew, where it marked it.
      */
     private List<Position> posts(Village village) {
         var underway = village.underway();
-        return village.plan().lots().stream()
+        var posts = new ArrayList<Position>();
+        village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(ARCHER_TOWER))
                 .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
                 .flatMap(lot -> post(lot).stream())
-                .toList();
+                .forEach(posts::add);
+        posts.addAll(garrisons(village, Anchor.Kind.LOOKOUT));
+        return posts;
     }
 
     private Optional<Position> post(Lot tower) {

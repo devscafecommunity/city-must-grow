@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.building.Look;
 import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.structure.Anchor;
+import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
 import com.devscafe.citymustgrow.core.structure.Palettes;
 import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
@@ -97,5 +98,26 @@ class GeneratedPlacesTest {
         var out = new Position(door.at().x() + door.facing().dx(), door.at().y(), door.at().z() + door.facing().dz());
         assertThat(inside).contains(in).doesNotContain(door.at(), out);
         assertThat(GeneratedPlaces.indoors(lot, ResourceId.parse("minecraft:village/plains/houses/plains_temple_3"), 0)).isEmpty();
+    }
+
+    @Test
+    void a_generated_garrison_marks_its_bunks_its_muster_point_and_its_lookout_on_its_lot() {
+        var garrison = new StructureRecipe(GarrisonGenerator.TYPE, GarrisonGenerator.VERSION, 13, 13, 1, 4, Palettes.DEFAULT, 5L);
+        var shape = Structures.emit(garrison).orElseThrow().blueprint();
+        var lot = new Lot(ResourceId.parse("citymustgrow:garrison"), new Position(-30, 64, 50), shape.width(), shape.depth());
+
+        for (int rotation = 0; rotation < 4; rotation += 2) {
+            var places = GeneratedPlaces.of(lot, garrison.id(), rotation);
+
+            assertThat(places).filteredOn(place -> place.kind() == Anchor.Kind.BED).hasSize(4);
+            assertThat(places).extracting(GeneratedPlaces.Place::kind)
+                    .contains(Anchor.Kind.ENTRANCE, Anchor.Kind.MUSTER, Anchor.Kind.LOOKOUT);
+            assertThat(places).allSatisfy(place -> {
+                assertThat(place.at().x()).as(place.toString()).isBetween(lot.origin().x(), lot.maxX());
+                assertThat(place.at().z()).as(place.toString()).isBetween(lot.origin().z(), lot.maxZ());
+            });
+            assertThat(GeneratedPlaces.of(lot, garrison.id(), rotation, Anchor.Kind.LOOKOUT)).singleElement()
+                    .satisfies(lookout -> assertThat(lookout.at().y()).isGreaterThan(lot.origin().y() + 4));
+        }
     }
 }
