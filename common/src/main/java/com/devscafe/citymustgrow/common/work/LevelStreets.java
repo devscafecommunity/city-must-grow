@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.common.work;
 
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
+import com.devscafe.citymustgrow.common.network.LevelRoadWorks;
+import com.devscafe.citymustgrow.core.app.RoadDressings;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.planning.Streets;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -9,6 +11,7 @@ import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -16,21 +19,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * The village's main street in the world ({@link Streets}): from its square to its gates, paved by
- * its cartographer block by block, each paid from the stock. A town lays gravel over the beaten
- * earth, a city cobbles. Only soil, sand and the village's own paths under open sky are paved;
- * a bridge's deck, rock and anything built are walked on as they are. Every block paved is
- * remembered ({@link StreetsSavedData}).
+ * The village's main street in the world ({@link Streets}): from its square to its gates, dressed
+ * by the road dresser along its branches ({@link RoadDressings#street}) in the grade of the
+ * village's level and the palette of its landscape: a town's is cobbled between curbs, with a lamp
+ * now and then, a city's an avenue with gutters and stone lamp posts. The cartographer lays it a
+ * column at a time, each block paid from the stock, the soil made up and the air cleared with it.
+ * The street keeps off the lots, the wall and the square; only what nobody built gives way to it
+ * ({@link LevelRoadWorks}), and the village's own street to a better one. Every block of the way
+ * and its edges is remembered ({@link StreetsSavedData}).
  */
 public final class LevelStreets {
 
@@ -45,7 +50,11 @@ public final class LevelStreets {
             Blocks.MYCELIUM, Blocks.ROOTED_DIRT, Blocks.DIRT_PATH, Blocks.SAND, Blocks.RED_SAND);
     private static final Set<Block> TRAMPLED = Set.of(Blocks.AIR, Blocks.SHORT_GRASS, Blocks.FERN, Blocks.SNOW);
 
-    private record Plan(long time, Optional<Streets.Paving> paving, int lots, List<Position> columns) {
+    /**
+     * The street as last planned: its columns ({@link Streets#plan}) and its works, column by
+     * column (x and z packed in one key), each column's from the bottom up.
+     */
+    private record Plan(long time, int level, int lots, List<Position> columns, TreeMap<Long, List<RoadDressings.Work>> works) {
     }
 
     private record Count(long time, int missing) {
@@ -54,6 +63,7 @@ public final class LevelStreets {
     private final ServerLevel level;
     private final LevelFootpaths footpaths;
     private final StreetsSavedData paved;
+    private final LevelRoadWorks works;
     private final Map<VillageId, Plan> plans = new HashMap<>();
     private final Map<VillageId, Count> counts = new HashMap<>();
 
@@ -61,6 +71,7 @@ public final class LevelStreets {
         this.level = level;
         this.footpaths = footpaths;
         this.paved = StreetsSavedData.of(level);
+        this.works = new LevelRoadWorks(level);
     }
 
     /** What the village paves its main street with now; nothing before it is a town with its hall. */
@@ -70,27 +81,72 @@ public final class LevelStreets {
 
     /**
      * The columns of the village's main street, planned to its {@code gates} round the {@code wall}:
-     * planned again once a day, when the village has more or fewer lots, and when its level changes
-     * the paving. Empty for a village that paves nothing yet.
+     * planned again once a day, when the village has more or fewer lots, and when its level changes.
+     * Empty for a village that paves nothing yet.
      */
     List<Position> streetOf(Village village, Supplier<List<Position>> gates, Supplier<? extends Collection<Position>> wall) {
-        var paving = pavingOf(village);
-        if (paving.isEmpty()) {
-            return List.of();
+        return streetOf(village, gates, wall, List::of);
+    }
+
+    /**
+     * As above; the street's works also keep off the columns of {@code keptOff} (the stairs up to
+     * the wall), which the street itself may still cross.
+     */
+    List<Position> streetOf(Village village, Supplier<List<Position>> gates, Supplier<? extends Collection<Position>> wall,
+                            Supplier<? extends Collection<Position>> keptOff) {
+        return planOf(village, gates, wall, keptOff).map(Plan::columns).orElse(List.of());
+    }
+
+    private Optional<Plan> planOf(Village village, Supplier<List<Position>> gates, Supplier<? extends Collection<Position>> wall,
+                                  Supplier<? extends Collection<Position>> keptOff) {
+        if (pavingOf(village).isEmpty()) {
+            return Optional.empty();
         }
         long now = level.getGameTime();
         int lots = village.plan().lots().size();
         var last = plans.get(village.id());
-        boolean stale = last == null || now < last.time() || !last.paving().equals(paving) || last.lots() != lots
+        boolean stale = last == null || now < last.time() || last.level() != village.level() || last.lots() != lots
                 || now - last.time() >= (last.columns().isEmpty() ? RETRY_EVERY : PLAN_EVERY);
         if (stale) {
             var built = village.plan().lots().stream().filter(lot -> !Plots.isPlot(lot)).toList();
-            last = new Plan(now, paving, lots, Streets.plan(village.site().center(), LevelFootpaths.PLAZA_RADIUS, gates.get(),
-                    built, wall.get(), footpaths.ground()));
+            var closed = wall.get();
+            var planned = Streets.planned(village.site().center(), LevelFootpaths.PLAZA_RADIUS, gates.get(), built, closed,
+                    footpaths.ground());
+            var off = new ArrayList<Position>(closed);
+            off.addAll(keptOff.get());
+            last = new Plan(now, village.level(), lots, planned.columns(), dressed(village, planned, off));
             plans.put(village.id(), last);
             counts.remove(village.id());
         }
-        return last.columns();
+        return Optional.of(last);
+    }
+
+    /**
+     * The street's works: its branches dressed, kept off every lot (plots too), the columns of
+     * {@code closed} (the wall's, its stairs') and the square, grouped by column.
+     */
+    private static TreeMap<Long, List<RoadDressings.Work>> dressed(Village village, Streets.Planned planned,
+                                                                   Collection<Position> closed) {
+        var lots = village.plan().lots();
+        var wall = closed.stream().map(column -> key(column.x(), column.z())).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        var center = village.site().center();
+        long plaza = (long) LevelFootpaths.PLAZA_RADIUS * LevelFootpaths.PLAZA_RADIUS;
+        RoadDressings.Allowed allowed = (x, z) -> {
+            long dx = x - center.x();
+            long dz = z - center.z();
+            return dx * dx + dz * dz > plaza && !wall.contains(key(x, z)) && lots.stream()
+                    .noneMatch(lot -> x >= lot.origin().x() && x <= lot.maxX() && z >= lot.origin().z() && z <= lot.maxZ());
+        };
+        var dressed = RoadDressings.street(planned.branches(), village.level(), village.site().landscape(),
+                RoadDressings.seed(village.id()), allowed);
+        var byColumn = new TreeMap<Long, List<RoadDressings.Work>>();
+        dressed.works().forEach(work -> byColumn.computeIfAbsent(key(work.x(), work.z()), column -> new ArrayList<>()).add(work));
+        byColumn.values().forEach(column -> column.sort(Comparator.comparingInt(RoadDressings.Work::y)));
+        return byColumn;
+    }
+
+    private static long key(int x, int z) {
+        return (long) x << 32 | (z & 0xFFFFFFFFL);
     }
 
     /**
@@ -131,22 +187,24 @@ public final class LevelStreets {
         return trodden;
     }
 
-    /** Blocks of the street still to pave (counted now and then); the ones found paved are remembered. */
+    /**
+     * Columns of the street with work left that may be done (counted now and then); the blocks of
+     * its way found laid are remembered.
+     */
     int missing(Village village, List<Position> street) {
         long now = level.getGameTime();
         var last = counts.get(village.id());
         if (last == null || now - last.time() >= COUNT_EVERY || now < last.time()) {
-            var paving = pavingOf(village);
+            var plan = plans.get(village.id());
             int missing = 0;
-            if (paving.isPresent()) {
-                for (var column : street) {
-                    var at = pos(column);
-                    if (!level.isLoaded(at)) {
-                        continue;
+            if (plan != null && pavingOf(village).isPresent()) {
+                for (var column : plan.works().values()) {
+                    for (var work : column) {
+                        if (work.way() && works.isLoaded(work) && works.isDone(work)) {
+                            paved.add(village.id(), new Position(work.x(), work.y(), work.z()));
+                        }
                     }
-                    if (isDone(at, paving.get())) {
-                        paved.add(village.id(), column);
-                    } else if (isPavable(at, paving.get())) {
+                    if (column.stream().anyMatch(this::isToDo)) {
                         missing++;
                     }
                 }
@@ -157,66 +215,74 @@ public final class LevelStreets {
         return last.missing();
     }
 
-    /** The block of the street to pave next, nearest {@code near}, if the village can pay for one. */
+    /**
+     * The block of the street to lay next, nearest {@code near}: the lowest block left to do in
+     * the nearest column whose next block the village can pay for (or that costs nothing).
+     */
     Optional<Position> next(Village village, List<Position> street, BlockPos near) {
-        var paving = pavingOf(village);
-        if (paving.isEmpty() || Streets.cost(paving.get(), village.stockpile()).isEmpty()) {
+        var plan = plans.get(village.id());
+        if (plan == null || pavingOf(village).isEmpty()) {
             return Optional.empty();
         }
-        return street.stream()
-                .filter(column -> isPavable(pos(column), paving.get()))
-                .min(Comparator.comparingDouble((Position column) -> pos(column).distSqr(near)).thenComparing(Comparator.naturalOrder()));
-    }
-
-    /** Paves the street's block at {@code at} if it is still to pave and the village can pay. True if paved. */
-    boolean pave(Village village, List<Position> street, Position at) {
-        var paving = pavingOf(village);
-        var pos = pos(at);
-        if (paving.isEmpty() || !street.contains(at) || !isPavable(pos, paving.get()) || !Streets.pay(paving.get(), village.stockpile())) {
-            return false;
-        }
-        if (!level.getBlockState(pos.above()).isAir()) {
-            level.removeBlock(pos.above(), false);
-        }
-        level.setBlockAndUpdate(pos, block(pos, paving.get()).defaultBlockState());
-        paved.add(village.id(), at);
-        counts.remove(village.id());
-        return true;
-    }
-
-    /** Whether {@code at} is a block of the planned street. */
-    boolean isStreet(List<Position> street, Position at) {
-        return street.contains(at);
-    }
-
-    /** Gravel; cobbles with a stone of andesite here and there, the same for a place every time. */
-    private static Block block(BlockPos pos, Streets.Paving paving) {
-        if (paving == Streets.Paving.GRAVEL) {
-            return Blocks.GRAVEL;
-        }
-        return Math.floorMod(pos.getX() * 31 + pos.getZ() * 17 + (pos.getX() ^ pos.getZ()) * 7, 5) == 0 ? Blocks.ANDESITE : Blocks.COBBLESTONE;
-    }
-
-    /** Paved as the village's level calls for: a city's cobbles do for a town's gravel, not the other way round. */
-    private boolean isDone(BlockPos at, Streets.Paving paving) {
-        var state = level.getBlockState(at);
-        boolean cobbles = state.is(Blocks.COBBLESTONE) || state.is(Blocks.ANDESITE);
-        return isSurface(at) && (cobbles || paving == Streets.Paving.GRAVEL && state.is(Blocks.GRAVEL));
+        return plan.works().values().stream()
+                .map(column -> column.stream().filter(this::isToDo).toList())
+                .filter(left -> !left.isEmpty() && affordable(village, left))
+                .map(left -> new Position(left.getFirst().x(), left.getFirst().y(), left.getFirst().z()))
+                .min(Comparator.comparingDouble((Position at) -> pos(at).distSqr(near)).thenComparing(Comparator.naturalOrder()));
     }
 
     /**
-     * Whether the block is the village's to pave: still the walking surface of its column, soil,
-     * sand or a path (or gravel, for cobbles) with firm ground under it and nothing but air, grass
-     * or a little snow on top.
+     * Lays the street's column at {@code at}, bottom up: the soil, each block paid from the stock
+     * (stopping at the first the village cannot pay), the air over it. True if anything was laid.
      */
-    private boolean isPavable(BlockPos at, Streets.Paving paving) {
-        if (!level.isLoaded(at) || !isSurface(at) || isDone(at, paving)) {
+    boolean pave(Village village, List<Position> street, Position at) {
+        var plan = plans.get(village.id());
+        if (plan == null || pavingOf(village).isEmpty()) {
             return false;
         }
-        BlockState state = level.getBlockState(at);
-        boolean ground = GROUND.contains(state.getBlock()) || paving == Streets.Paving.COBBLED && state.is(Blocks.GRAVEL);
-        return ground && TRAMPLED.contains(level.getBlockState(at.above()).getBlock())
-                && level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP);
+        var column = plan.works().get(key(at.x(), at.z()));
+        if (column == null || column.stream().noneMatch(this::isToDo)) {
+            return false;
+        }
+        boolean laid = false;
+        for (var work : column) {
+            if (!isToDo(work)) {
+                continue;
+            }
+            if (!LevelRoadWorks.isFree(work) && !RoadDressings.pay(work.item().orElseThrow(), List.of(village.stockpile()))) {
+                break;
+            }
+            laid |= works.apply(work, this::isOwn);
+            if (work.way() && works.isDone(work)) {
+                paved.add(village.id(), new Position(work.x(), work.y(), work.z()));
+            }
+        }
+        if (laid) {
+            counts.remove(village.id());
+        }
+        return laid;
+    }
+
+    /** Whether {@code at} is a block of the street's works (as planned last). */
+    boolean isStreet(Village village, Position at) {
+        var plan = plans.get(village.id());
+        return plan != null && plan.works().containsKey(key(at.x(), at.z()));
+    }
+
+    /** Whether the village can lay the first block left in a column: it costs nothing, or the stock pays it. */
+    private static boolean affordable(Village village, List<RoadDressings.Work> left) {
+        return left.stream().filter(work -> !LevelRoadWorks.isFree(work)).findFirst()
+                .map(work -> RoadDressings.payable(work.item().orElseThrow(), village.stockpile()).isPresent())
+                .orElse(true);
+    }
+
+    private boolean isToDo(RoadDressings.Work work) {
+        return works.isToDo(work, this::isOwn);
+    }
+
+    /** A block of the village's street laid before (gravel or cobbles of old, a curb): it may give way to the street as it is now. */
+    private boolean isOwn(BlockPos pos) {
+        return paved.isStreet(pos) && StreetsSavedData.isPaving(level.getBlockState(pos));
     }
 
     /** Whether {@code at} is still what people walk on in its column (nothing was built over it since). */

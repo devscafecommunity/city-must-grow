@@ -1,8 +1,8 @@
 # Gerador de estradas: o vestir de uma estrada (pavimento, bermas, rampas, candeeiros)
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **mecanismo implementado e testado em `core`**; ainda não ligado ao mundo. A pavimentação
-de hoje (`LevelRoads`, `LevelStreets`) fica igual até haver um adaptador (secção 6).
+Estado: **implementado e ligado ao mundo**: as estradas entre vilas e a rua principal são vestidas
+pelo adaptador da secção 6 ([integracao-dos-geradores.md, passo 5a](integracao-dos-geradores.md)).
 
 ## 1. Contexto
 
@@ -103,7 +103,7 @@ candeeiros, água reportada como ponte com as cotas das margens, terra por levan
 paz, validação da entrada, todas as paletas fazem todas as estradas, e quatro troços golden
 (`core/src/test/resources/structure/golden/road_*.txt`).
 
-## 6. Adaptador (desenho, não feito)
+## 6. Adaptador (feito: `RoadDressings`, ver integracao-dos-geradores.md, passo 5a)
 
 1. `app`: para cada `Road` com troços por pavimentar, `Road.columns()` + `RoadGround.cell(x, z)`
    dão `RoadColumn`s (`OPEN`/`ROUGH` → `LAND`, `WATER` → `WATER`, `UNKNOWN` → `UNKNOWN`; `LAVA`

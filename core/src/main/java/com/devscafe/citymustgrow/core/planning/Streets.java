@@ -100,6 +100,23 @@ public final class Streets {
     }
 
     /**
+     * The main street as planned: {@code columns}, every column of it (see {@link #plan}), and
+     * {@code branches}, its centrelines, one for each gate reached, nearest gate first. A branch
+     * runs from its gate back towards the square, each column next to the one before, at the
+     * height of its walking surface; a branch that meets one planned before it stops at the column
+     * where they join, so no stretch of centreline is given twice.
+     */
+    public record Planned(List<Position> columns, List<List<Position>> branches) {
+
+        public static final Planned NONE = new Planned(List.of(), List.of());
+
+        public Planned {
+            columns = List.copyOf(columns);
+            branches = branches.stream().map(List::copyOf).toList();
+        }
+    }
+
+    /**
      * The columns of the main street, each at the height of its walking surface: from the edge of
      * the plaza round {@code center} out to every gate it can reach, the nearest gate's branch
      * first, then widened. The plaza itself is no street, and the street never runs over a column
@@ -107,9 +124,15 @@ public final class Streets {
      */
     public static List<Position> plan(Position center, int plazaRadius, List<Position> gates, List<Lot> lots,
                                       Collection<Position> closed, Footpaths.Ground ground) {
+        return planned(center, plazaRadius, gates, lots, closed, ground).columns();
+    }
+
+    /** The main street of {@link #plan}, with its centrelines; {@link Planned#NONE} with no gate in reach. */
+    public static Planned planned(Position center, int plazaRadius, List<Position> gates, List<Lot> lots,
+                                  Collection<Position> closed, Footpaths.Ground ground) {
         var found = search(center, plazaRadius, gates, lots, List.of(), closed, ground);
         if (found.isEmpty()) {
-            return List.of();
+            return Planned.NONE;
         }
         int minX = found.get().minX();
         int minZ = found.get().minZ();
@@ -122,6 +145,8 @@ public final class Streets {
         var cameFrom = found.get().cameFrom();
         long plaza = (long) plazaRadius * plazaRadius;
         var street = new LinkedHashSet<Position>();
+        var centrelines = new ArrayList<List<Position>>();
+        var laid = new TreeSet<Integer>();
         gates.stream()
                 .map(gate -> (gate.x() - minX) + (gate.z() - minZ) * width)
                 .filter(cell -> best[cell] != Integer.MAX_VALUE)
@@ -130,6 +155,17 @@ public final class Streets {
                     var branch = new ArrayList<Integer>();
                     for (int cell = gate; cell != -1 && best[cell] > 0; cell = cameFrom[cell]) {
                         branch.add(cell);
+                    }
+                    // Its centreline, up to where it joins one planned before it (a gate on another's way gives none).
+                    if (!branch.isEmpty() && !laid.contains(branch.getFirst())) {
+                        var centreline = new ArrayList<Position>();
+                        for (int cell : branch) {
+                            centreline.add(new Position(cell % width + minX, heights[cell], cell / width + minZ));
+                            if (!laid.add(cell)) {
+                                break;
+                            }
+                        }
+                        centrelines.add(centreline);
                     }
                     for (int i = 0; i < branch.size(); i++) {
                         int cell = branch.get(i);
@@ -151,7 +187,7 @@ public final class Streets {
                         }
                     }
                 });
-        return street.size() > MAX_LENGTH ? List.of() : List.copyOf(street);
+        return street.size() > MAX_LENGTH ? Planned.NONE : new Planned(List.copyOf(street), centrelines);
     }
 
     /**

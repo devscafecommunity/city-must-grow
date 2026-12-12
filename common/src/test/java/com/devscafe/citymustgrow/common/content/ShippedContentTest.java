@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
+import com.devscafe.citymustgrow.core.app.RoadDressings;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
+import com.devscafe.citymustgrow.core.network.Road;
+import com.devscafe.citymustgrow.core.network.RoadGround;
+import com.devscafe.citymustgrow.core.network.RoadPoint;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Need;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
@@ -1041,5 +1045,34 @@ class ShippedContentTest {
         crowned.plan().add(new Lot(VillageLevel.CASTLE, new Position(-600, 64, -600), 1, 1));
         crowned.raiseLevel(VillageLevel.CAPITAL);
         assertThat(answersTo(content, crowned, "seat")).isEmpty();
+    }
+
+    /**
+     * Roads and main streets are dressed as the village can afford (docs/decisions/integracao-dos-geradores.md,
+     * step 5): every block they take is priced, a hamlet's track costs nothing (a shovel's path, no
+     * lamps), and sixteen blocks of cobbles or avenue cost about what a house does, no more.
+     */
+    @Test
+    void a_dressed_road_costs_little_a_block_in_every_landscape_and_level() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var road = new Road(List.of(new RoadPoint(0, 0), new RoadPoint(63, 0)));
+        RoadGround flat = (x, z) -> new RoadGround.Cell(64, RoadGround.Ground.OPEN);
+        for (var landscape : Landscape.values()) {
+            for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                var dressed = RoadDressings.road(road, 0, level, landscape, flat, RoadDressings.Allowed.EVERYWHERE);
+                var bill = new java.util.TreeMap<ResourceId, Long>();
+                dressed.works().forEach(work -> work.item().ifPresent(item -> bill.merge(item, 1L, Long::sum)));
+                assertThat(bill.keySet()).as("priced: " + dressed.palette()).allMatch(content.materials().perItem()::containsKey);
+                long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                // Per sixteen blocks of road, three wide between its edges.
+                long per16 = Math.round(raw * 16.0 / 64);
+                if (level < VillageLevel.TOWN) {
+                    assertThat(per16).as("a track of " + dressed.palette()).isLessThanOrEqualTo(10L);
+                } else {
+                    // Cobbles about 100, an avenue about 140: a house's worth every sixteen blocks.
+                    assertThat(per16).as("a road of " + dressed.palette()).isBetween(60L, 200L);
+                }
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.work;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.network.LevelRoadWorks;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -15,14 +16,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * The blocks of each village's main street ({@code data/citymustgrow_streets.dat} per dimension):
- * gravel and cobbles are ground like any other to look at, so the village remembers which are its
+ * its paving and curbs are blocks like any other to look at, so the village remembers which are its
  * street. That is how a street is known for a way: no lot is planned on it, footpaths join it and
  * the wall leaves it open.
  */
@@ -63,9 +63,12 @@ public final class StreetsSavedData extends SavedData {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    /** What a street is paved with: a block of anything else where a street was is a street no more. */
+    /**
+     * What a street is paved with (the way and its edges in any palette, and the gravel and cobbles
+     * of before): a block of anything else where a street was is a street no more.
+     */
     public static boolean isPaving(BlockState state) {
-        return state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.ANDESITE);
+        return LevelRoadWorks.isRoadBlock(state);
     }
 
     /** Whether the block at {@code pos} was paved as a village's street. */
