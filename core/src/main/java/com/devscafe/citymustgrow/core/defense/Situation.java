@@ -32,13 +32,16 @@ import java.util.UUID;
  * @param archers     the guards (among {@code guards}) that shoot
  * @param indoors     the villagers inside a house right now (under its roof, no hostile in there with
  *                    them) and the shelter, one of {@code shelters}, they are in
+ * @param bunks       the bunks of the village's garrisons, where its guards sleep off a night they do not
+ *                    walk; empty: they rest in the shelter nearest the rally point
  */
 public record Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
                         Set<UUID> meleeUnsafe, List<Position> watchtowers, List<Position> shelters, boolean raid,
                         boolean night, long now, List<Position> perimeter, List<Position> inner,
-                        List<Position> posts, Set<UUID> archers, Map<UUID, Position> indoors) {
+                        List<Position> posts, Set<UUID> archers, Map<UUID, Position> indoors, List<Position> bunks) {
 
     public Situation {
+        bunks = List.copyOf(bunks);
         indoors = Map.copyOf(indoors);
         posts = List.copyOf(posts);
         archers = Set.copyOf(archers);
@@ -55,7 +58,22 @@ public record Situation(Position rally, List<Actor> civilians, List<Actor> guard
     /** The same situation with other posts (those nobody found a way to left out). */
     public Situation withPosts(List<Position> others) {
         return new Situation(rally, civilians, guards, hostiles, meleeUnsafe, watchtowers, shelters, raid, night, now,
-                perimeter, inner, others, archers, indoors);
+                perimeter, inner, others, archers, indoors, bunks);
+    }
+
+    /** The same situation with the bunks of a garrison to rest in. */
+    public Situation withBunks(List<Position> others) {
+        return new Situation(rally, civilians, guards, hostiles, meleeUnsafe, watchtowers, shelters, raid, night, now,
+                perimeter, inner, posts, archers, indoors, others);
+    }
+
+    /** No garrison: the guards rest in a shelter. */
+    public Situation(Position rally, List<Actor> civilians, List<Actor> guards, List<Actor> hostiles,
+                     Set<UUID> meleeUnsafe, List<Position> watchtowers, List<Position> shelters, boolean raid,
+                     boolean night, long now, List<Position> perimeter, List<Position> inner,
+                     List<Position> posts, Set<UUID> archers, Map<UUID, Position> indoors) {
+        this(rally, civilians, guards, hostiles, meleeUnsafe, watchtowers, shelters, raid, night, now, perimeter, inner,
+                posts, archers, indoors, List.of());
     }
 
     /** Nobody indoors. */

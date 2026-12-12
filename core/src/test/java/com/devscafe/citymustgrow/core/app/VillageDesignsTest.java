@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.building.Look;
+import com.devscafe.citymustgrow.core.structure.GarrisonGenerator;
 import com.devscafe.citymustgrow.core.structure.HouseGenerator;
 import com.devscafe.citymustgrow.core.structure.Outcome;
 import com.devscafe.citymustgrow.core.structure.StorehouseGenerator;
@@ -196,6 +197,24 @@ class VillageDesignsTest {
                 assertThat(drawn.width()).as(drawn.id().toString()).isBetween(9, 11);
                 assertThat(drawn.depth()).as(drawn.id().toString()).isBetween(11, 13);
                 small.ifPresent(smallest -> assertThat(List.of(smallest.width(), smallest.depth())).containsExactly(9, 11));
+            }
+        }
+    }
+
+    @Test
+    void a_city_draws_its_garrison_within_the_lot_it_asks_for_with_its_bunks() {
+        var garrison = new BuildingType(ResourceId.parse("citymustgrow:garrison"), Map.of(), List.of(VANILLA))
+                .generatedAs(new BuildingType.Generated(GarrisonGenerator.TYPE, 1, 4, 12, 13, 13, 15));
+
+        for (long id = 1; id <= 12; id++) {
+            for (var landscape : List.of(Landscape.PLAINS, Landscape.DESERT, Landscape.SNOWY)) {
+                var village = village(id, landscape, VillageLevel.CITY);
+                var drawn = recipe(VillageDesigns.fresh(village, garrison).orElseThrow());
+
+                assertThat(drawn.type()).isEqualTo(GarrisonGenerator.TYPE);
+                assertThat(drawn.width()).as(drawn.id().toString()).isBetween(12, 13);
+                assertThat(drawn.depth()).as(drawn.id().toString()).isBetween(13, 15);
+                assertThat(drawn.beds()).isEqualTo(4);
             }
         }
     }

@@ -131,10 +131,13 @@ maior sobrepõem-se ao custo de um item definido antes. O mod traz `citymustgrow
   cama, o andar e as paredes do tipo novo; só quando não cabe (um segundo andar precisa de 7 de
   lado para a escada) é que o lote cresce 2 ou 4 para cada lado. Um `type` que nenhum gerador faz
   é ignorado, com aviso. O mod traz gerados `house` (1 cama), `improved_house` (2 camas),
-  `two_storey_house` (2 andares, 4 camas), `watchtower`, `storehouse` e `town_hall` (um salão de
-  grau 1, 13 a 15 de largura e 11 a 13 de fundo). Num edifício gerado, o que vai lá para dentro
-  (o baú do armazém; o sino, as bancadas e o baú da câmara) fica dentro dele, onde a planta diz,
-  e nunca no resto do lote.
+  `two_storey_house` (2 andares, 4 camas), `watchtower`, `storehouse`, `town_hall` (um salão de
+  grau 1, 13 a 15 de largura e 11 a 13 de fundo) e `garrison` (o quartel, nível 5: 12 a 13 de
+  largura, 13 a 15 de fundo, 4 beliches; o template da torre de arqueiro como recurso). Num
+  edifício gerado, o que vai lá para dentro (o baú do armazém; o sino, as bancadas e o baú da
+  câmara) fica dentro dele, onde a planta diz, e nunca no resto do lote. Os guardas que descansam
+  de noite vão para os beliches do quartel gerado, e o miradouro da torre do quartel é mais um
+  posto de arqueiro.
 - `blocking` (defeito `false`): enquanto a vila poupa para este edifício não começa mais nenhum.
   Só a câmara do mod o usa.
 - `templates`: listas de structure templates por paisagem (`plains`, `forest`, `taiga`, `snowy`,
@@ -184,7 +187,8 @@ que estiver a construir.
     { "building": "citymustgrow:watchtower", "when": "buildings.citymustgrow:watchtower < 1" },
     { "work": "citymustgrow:wall", "when": "wall_closed < 1" },
     { "work": "citymustgrow:guards", "when": "guards < level * 2 - 2 and guards * 4 < population" },
-    { "building": "citymustgrow:archer_tower", "when": "buildings.citymustgrow:archer_tower * 16 < population" }
+    { "building": "citymustgrow:archer_tower", "when": "buildings.citymustgrow:archer_tower * 16 < population" },
+    { "building": "citymustgrow:garrison", "when": "buildings.citymustgrow:garrison < 1" }
   ]
 }
 ```
@@ -266,7 +270,7 @@ As necessidades do mod:
 | `town_hall` | 100 | 2 habitantes e nenhuma câmara | câmara |
 | `food` | 40, mais `25 - food_days * 5` | menos de 3 dias de comida, ou menos de uma quinta por 4 habitantes | quinta |
 | `shelter` | 30, mais 4 por habitante sem cama | camas livres abaixo de um quarto da população | casa; sem espaço para ela, melhorar uma casa (nível 3), depois uma casa melhorada (nível 5) |
-| `security` | 20, mais 1 por hostil visto, 10 por aldeão morto e 5 por edifício danificado (3 dias) | 8 habitantes, ou um morto ou um edifício danificado nos últimos 3 dias | candeias, se há pontos escuros; torre de vigia (uma); muralha, enquanto não está fechada; mais guardas (até `2 × nível − 2`, um por 4 habitantes); torre de arqueiro (uma por 16 habitantes) |
+| `security` | 20, mais 1 por hostil visto, 10 por aldeão morto e 5 por edifício danificado (3 dias) | 8 habitantes, ou um morto ou um edifício danificado nos últimos 3 dias | candeias, se há pontos escuros; torre de vigia (uma); muralha, enquanto não está fechada; mais guardas (até `2 × nível − 2`, um por 4 habitantes); torre de arqueiro (uma por 16 habitantes); quartel (um, a partir do nível 5) |
 | `connection` | 16, mais 2 por edifício sem caminho | há edifícios sem caminho, pontes por pousar ou rua por pavimentar | caminhos; pontes; rua principal |
 | `light` | 14, mais 2 por ponto escuro | há pontos escuros | candeias (até `4 + 4 × nível`) |
 | `storage` | 12 | 4 habitantes e nenhum armazém, ou 2 bens no limite e ainda menos de um armazém a mais por cada 8 habitantes | armazém |
