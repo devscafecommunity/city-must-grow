@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_piece_taken_down_half_raised_gives_back_all_the_village_paid_for_it",
+  "environment": "citymustgrow:wall_raise_solo",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 40
+}

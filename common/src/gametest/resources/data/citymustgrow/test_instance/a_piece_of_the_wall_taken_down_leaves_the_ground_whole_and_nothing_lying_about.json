@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_piece_of_the_wall_taken_down_leaves_the_ground_whole_and_nothing_lying_about",
+  "environment": "citymustgrow:wall_pieces_solo",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 40
+}

@@ -63,7 +63,10 @@ public final class BuildOrder {
      */
     public static List<Placement> upgrade(Blueprint blueprint, Lot lot, int rotation, List<Standing> olds) {
         var covered = new TreeSet<Position>();
-        blueprint.placements().forEach(placement -> covered.add(new Position(placement.x(), placement.y(), placement.z())));
+        // Soil the new building only asks for where there is none (its garden, its yard) puts nothing there:
+        // the old floor under it goes like the rest.
+        blueprint.placements().stream().filter(placement -> !placement.kind().levels())
+                .forEach(placement -> covered.add(new Position(placement.x(), placement.y(), placement.z())));
         var gone = new TreeSet<Position>(TOP_DOWN);
         var floors = new TreeSet<Position>();
         for (var old : olds) {

@@ -219,7 +219,7 @@ public final class LevelStreets {
      * The block of the street to lay next, nearest {@code near}: the lowest block left to do in
      * the nearest column whose next block the village can pay for (or that costs nothing).
      */
-    Optional<Position> next(Village village, List<Position> street, BlockPos near) {
+    Optional<Position> next(Village village, List<Position> street, BlockPos near, java.util.function.Predicate<Position> leftForLater) {
         var plan = plans.get(village.id());
         if (plan == null || pavingOf(village).isEmpty()) {
             return Optional.empty();
@@ -228,6 +228,7 @@ public final class LevelStreets {
                 .map(column -> column.stream().filter(this::isToDo).toList())
                 .filter(left -> !left.isEmpty() && affordable(village, left))
                 .map(left -> new Position(left.getFirst().x(), left.getFirst().y(), left.getFirst().z()))
+                .filter(at -> !leftForLater.test(at))
                 .min(Comparator.comparingDouble((Position at) -> pos(at).distSqr(near)).thenComparing(Comparator.naturalOrder()));
     }
 

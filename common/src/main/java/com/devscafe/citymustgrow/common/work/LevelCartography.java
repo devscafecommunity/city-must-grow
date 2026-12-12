@@ -278,9 +278,9 @@ public final class LevelCartography {
                                     && z >= lot.origin().z() && z <= lot.maxZ())),
                     style.get(), village.site().landscape(), WallPieces.seed(village.id()), started);
             // A piece the wall no longer runs through, or of another stone, comes down; its columns are the wall's again.
+            // One the world is not loaded under keeps them till it can come down (the ring is drawn again now and then).
             for (var piece : started) {
-                if (!designed.contains(piece)) {
-                    takeDown(village, piece);
+                if (!designed.contains(piece) && takeDown(village, piece)) {
                     piece.line().stream().filter(ring::containsKey)
                             .forEach(column -> ring.put(column, look(column, mine, !standing.contains(column))));
                 }
@@ -457,26 +457,47 @@ public final class LevelCartography {
     }
 
     /**
-     * Takes down what of the piece still stands as it was laid, top first, the material back in
-     * stock (a block someone changed since is left), and forgets it.
+     * Takes down what of the piece still stands as it was laid (a block someone changed since is
+     * left) and forgets it; its material is back in stock, and so is that of the blocks paid for
+     * and never laid (a piece taken down half raised). What hangs on its body goes first and
+     * nothing falls to the ground as an item; the ground it stood in is soil again, for the wall
+     * (or another piece) to stand on. False, and nothing done, where the world is not loaded all
+     * under it: it is taken down when it is.
      */
-    private void takeDown(Village village, WallPiece piece) {
+    private boolean takeDown(Village village, WallPiece piece) {
+        if (!isLoadedUnder(piece)) {
+            return false;
+        }
+        var unlaid = pendingStep(village, piece);
         stepsOf(piece).ifPresent(found -> {
             var loaded = found.getKey();
             var blueprint = loaded.blueprint();
-            blueprint.placements().stream().filter(placement -> placement.kind().builds())
-                    .sorted(Comparator.comparingInt(Placement::y).reversed())
-                    .forEach(placement -> {
-                        var at = pos(placed(piece, loaded, placement));
-                        var laid = LevelConstruction.turned(loaded.palette().get(placement.state()), piece.rotation());
-                        if (level.isLoaded(at) && level.getBlockState(at).is(laid.getBlock())) {
-                            level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                            var item = blueprint.items().get(placement.state());
-                            if (!free && item != null) {
-                                village.stockpile().deposit(item, 1);
-                            }
-                        }
-                    });
+            var all = found.getValue();
+            var neverLaid = unlaid.isPresent() ? new HashSet<>(all.subList(unlaid.getAsInt(), all.size())) : Set.<Placement>of();
+            java.util.function.Predicate<Placement> stands = placement -> {
+                var at = pos(placed(piece, loaded, placement));
+                var laid = LevelConstruction.turned(loaded.palette().get(placement.state()), piece.rotation());
+                return level.getBlockState(at).is(laid.getBlock());
+            };
+            // Looked at whole before anything comes out: taking a block out may take its other half with it (a door).
+            var standing = blueprint.placements().stream().filter(placement -> placement.kind().builds()).filter(stands)
+                    .sorted(Comparator.comparing((Placement placement) -> placement.kind() != Placement.Kind.DETAIL)
+                            .thenComparing(Comparator.comparingInt(Placement::y).reversed()))
+                    .toList();
+            var back = new java.util.ArrayList<>(standing);
+            blueprint.placements().stream().filter(placement -> placement.kind().builds() && neverLaid.contains(placement))
+                    .filter(placement -> !stands.test(placement)).forEach(back::add);
+            for (var placement : standing) {
+                var at = pos(placed(piece, loaded, placement));
+                boolean detail = placement.kind() == Placement.Kind.DETAIL;
+                var left = at.getY() < piece.floor() ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                // A detail goes out on its own, its neighbours not told: none of them pops out as an item.
+                level.setBlock(at, left, detail ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL);
+            }
+            if (!free) {
+                back.stream().map(placement -> blueprint.items().get(placement.state())).filter(java.util.Objects::nonNull)
+                        .forEach(item -> village.stockpile().deposit(item, 1));
+            }
         });
         built.removePiece(village.id(), saved(piece));
         if (!free) {
@@ -487,6 +508,25 @@ public final class LevelCartography {
             known.remove(piece);
         }
         CityMustGrow.LOG.info("{}: took down the {} across its wall at {}", village.name(), piece.recipe().type(), piece.center());
+        return true;
+    }
+
+    /** Whether the world is loaded all under the piece. */
+    private boolean isLoadedUnder(WallPiece piece) {
+        var lot = piece.lot();
+        for (int x = lot.origin().x(); ; x = Math.min(x + 16, lot.maxX())) {
+            for (int z = lot.origin().z(); ; z = Math.min(z + 16, lot.maxZ())) {
+                if (!level.isLoaded(new BlockPos(x, lot.origin().y(), z))) {
+                    return false;
+                }
+                if (z == lot.maxZ()) {
+                    break;
+                }
+            }
+            if (x == lot.maxX()) {
+                return true;
+            }
+        }
     }
 
     /** The style of the village's wall: that of its level, unless a debug command set another. */
@@ -904,7 +944,8 @@ public final class LevelCartography {
         // Drawn first: a village grown past its wall takes the old columns down even with no material.
         wallOf(village);
         if (ordered.test(village, VillageWork.STREETS)) {
-            var block = streets.next(village, streetOf(village), near);
+            // A column nobody could get to is left for later, or the wall would never be begun.
+            var block = streets.next(village, streetOf(village), near, at -> waiting(village, pos(at)));
             if (block.isPresent()) {
                 return block;
             }

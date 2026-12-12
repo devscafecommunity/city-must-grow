@@ -104,7 +104,7 @@ public final class LevelRoads {
     /**
      * Lays a road's works where a player is near (entity-ticking chunks) and while
      * {@code mob_griefing} is on, bottom up: each block laid is paid first ({@code pay}, asked with
-     * its item; a block nobody can pay is left for later), the air and the soil cost nothing.
+     * its item; a block nobody can pay is left for later, and so is what stands on it), the air and the soil cost nothing.
      * Returns the blocks changed.
      */
     public int lay(List<RoadDressings.Work> road, Predicate<ResourceId> pay) {
@@ -112,12 +112,16 @@ public final class LevelRoads {
             return 0;
         }
         int laid = 0;
+        // A column with a block nobody could pay: nothing more of it is laid over the gap (a lantern on no post).
+        var unpaid = new java.util.HashSet<Long>();
         for (var work : road) {
             var pos = LevelRoadWorks.pos(work);
-            if (!level.isPositionEntityTicking(pos) || !works.isToDo(work, at -> false)) {
+            long column = net.minecraft.world.level.ChunkPos.asLong(work.x(), work.z());
+            if (unpaid.contains(column) || !level.isPositionEntityTicking(pos) || !works.isToDo(work, at -> false)) {
                 continue;
             }
             if (!LevelRoadWorks.isFree(work) && !pay.test(work.item().orElseThrow())) {
+                unpaid.add(column);
                 continue;
             }
             if (works.apply(work, at -> false)) {

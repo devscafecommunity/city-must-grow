@@ -55,6 +55,30 @@ class BuildOrderTest {
     }
 
     @Test
+    void an_improvement_takes_the_old_floor_from_under_its_garden() {
+        var old = Blueprints.hut(4, 3, 4, Facing.WEST);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 4, 4);
+        // The new building is all garden: soil where there is none, and nothing else.
+        var placements = new java.util.ArrayList<Placement>();
+        for (int z = 0; z < 4; z++) {
+            for (int x = 0; x < 4; x++) {
+                placements.add(new Placement(x, 0, z, Placement.NO_STATE, Placement.Kind.FILL));
+            }
+        }
+        var garden = new Blueprint(Blueprints.ID, 4, 3, 4, java.util.List.copyOf(placements), java.util.Map.of(), Facing.WEST);
+
+        var steps = BuildOrder.upgrade(garden, lot, 0, old, lot, 0);
+
+        // Every block of the old hut goes, its floor too, and soil is put where the floor was.
+        long built = old.placements().stream().filter(placement -> placement.kind().builds()).count();
+        assertThat(steps.stream().filter(step -> step.kind() == Placement.Kind.AIR)).hasSize((int) built);
+        assertThat(steps.stream().filter(step -> step.kind() == Placement.Kind.AIR && step.y() == 0)).hasSize(16);
+        var last = steps.subList(steps.size() - 16, steps.size());
+        assertThat(last).allMatch(step -> step.kind() == Placement.Kind.FILL && step.y() == 0);
+    }
+
+    @Test
     void an_improvement_builds_the_new_and_then_takes_away_what_is_left_of_the_old() {
         var old = Blueprints.hut(4, 5, 4, Facing.WEST);
         var oldLot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
