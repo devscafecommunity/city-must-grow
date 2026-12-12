@@ -262,7 +262,8 @@ dados de nomes ainda não estão em data pack.
   ofícios de trabalho (`Inhabitant.CIVIL_OFFICES`) continuam nos casais.
 - Os vigias e clérigos de mundos existentes entram no censo como os guardas.
 - Nota: pela §3 o clérigo devia ser um villager vanilla com um módulo de cura. Fica ator (R3.21)
-  até haver módulos de ofício; o que muda agora é que sai da população. O ofício devolvido não traz a experiência: um villager sem
+  até haver módulos de ofício; o que muda agora é que sai da população. (O ofício devolvido não
+  trazia a experiência nem as trocas; passou a trazer no passo 6.)
 
 **Feito (passo 4, `feat/mesa-do-estratega`): a Mesa do Estratega e o limite por nível.**
 
@@ -277,7 +278,7 @@ dados de nomes ainda não estão em data pack.
 - Sem mesa a vila não perde os guardas que já tem; só não alista mais. A dispensa continua a ser
   só por falta de gente.
 - O quartel já existia: os guardas de folga dormem nos beliches da guarnição gerada.
-- Por fazer: a vila não constrói a mesa sozinha, e não há painel (só a mensagem).
+- Por fazer: não há painel (só a mensagem). A vila põe a sua mesa no salão desde o passo 6.
 
 **Feito (passo 5, `feat/oficios-de-trabalho-atores`): agricultores, lenhadores e mineiros são atores.**
 
@@ -294,5 +295,38 @@ dados de nomes ainda não estão em data pack.
   os põe a trabalhar depois de o censo os ter (com um jogador perto).
 - Transição: um villager que o censo ainda não tem continua a trabalhar como villager, como
   antes. Os ajudantes do construtor também continuam villagers. Os agricultores vanilla (ofício com
-  compostor) continuam vanilla. O construtor da vila continua ator criado do nada (LevelBuilders),
-  por fazer.
+  compostor) continuam vanilla. O construtor da vila vem da população desde o passo 6.
+
+**Feito (passo 6, `feat/polir-oficios`): acabamentos dos ofícios.**
+
+- **O que o villager era volta com ele.** O ator guarda a vida do villager que foi (`VillagerLife`:
+  tipo do bioma, ofício, nível, experiência e as trocas tal como estavam), gravada com a entidade. Ao
+  largar o ofício, o villager que volta é o que saiu, e não um novato do mesmo ofício. Os atores de
+  antes deste passo não têm essa vida guardada: voltam como novatos do ofício que o censo lhes
+  conhece, como até aqui.
+- **Um villager com quem um jogador já trocou nunca é chamado** a um ofício (experiência acima de
+  zero ou nível acima de novato, `VillagerLife.traded`): as trocas dele são trabalho do jogador, e um
+  ofício pode custar-lhe a vida. Uma vila em que todos os adultos já trocaram com jogadores não
+  alista ninguém.
+- **Os atores abrem portas** e fecham-nas atrás de si (`OpenDoorGoal`, como um villager). Antes, um
+  ator mandado para dentro de uma casa ou do quartel ficava à porta: os beliches da guarnição e as
+  camas das casas estão todos atrás de uma.
+- **Os trabalhadores recolhem.** Agricultores, lenhadores e mineiros (atores) vão para junto de uma
+  cama da vila (as mais perto do centro primeiro, uma por trabalhador enquanto houver) à noite e enquanto a vila está sob ataque
+  (`PhysicalWork.sendHome`), em vez de passearem na praça de ferramenta na mão ou continuarem a
+  trabalhar com o alarme a tocar. Uma vila sem camas deixa-os a passear, como antes.
+- **O construtor é um habitante** (§3). Quando a vila precisa de construtor e não tem, um villager
+  adulto toma o ofício (os sem ofício primeiro), desde que fique pelo menos outro por alistar. Uma
+  vila sem ninguém para dispensar manda vir um de fora, como antes, e o censo recebe-o como
+  habitante. O construtor não conta para a metade da defesa, tem filhos e fica no ofício (não é
+  dispensado entre obras). Os construtores dos mundos existentes entram no censo como os guardas.
+- **A vila põe a sua Mesa do Estratega** no salão, com as outras bancadas (`TownHall.furnish`): ter
+  salão é o que lhe deixa alistar além da guarnição de fundação. Os salões já de pé recebem-na na
+  primeira vez que o servidor arranca, como as outras bancadas em falta.
+- **Censo: ninguém morre por estar longe.** Um habitante cujo corpo ainda não foi visto desde que o
+  servidor arrancou só conta como desaparecido quando toda a terra da vila está carregada. Antes, a
+  vila era reconciliada assim que o centro ticava, e quem estava no lado ainda por carregar era dado
+  como morto meio minuto depois de cada arranque (os villagers voltavam pelo nome; os guardas
+  ganhavam outra pessoa).
+- Por fazer: os ajudantes do construtor continuam villagers; o mercador e o caravaneiro não estão
+  no censo; os trabalhadores não têm casa própria no censo (vão para uma cama da vila, não a sua).

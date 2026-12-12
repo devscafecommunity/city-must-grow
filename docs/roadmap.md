@@ -284,8 +284,11 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       villager ↔ ator ao tomar e largar o ofício; lenhadores, agricultores e mineiros migram (revê
       R3.25 e R3.32).
       *Feito:* agricultores, lenhadores e mineiros habitantes trabalham como atores do ofício e
-      voltam a villager após um dia sem trabalho (decisão §11, passo 5). Falta o construtor da vila
-      (ainda criado do nada), os ajudantes do construtor e os agricultores vanilla
+      voltam a villager após um dia sem trabalho (decisão §11, passo 5); recolhem a uma cama da vila
+      à noite e sob ataque, e o construtor da vila é um habitante que toma o ofício (passo 6). O
+      villager que volta de um ofício traz o nível, a experiência e as trocas que tinha, e quem já
+      trocou com um jogador nunca é chamado (passo 6). Faltam os ajudantes do construtor e os
+      agricultores vanilla
 - [x] Problema: a população parece nunca crescer (o `PopulationGrowth` sobe um contador sem
       criar villagers, e o contador não se reconcilia com mortes nem com a procriação vanilla);
       reproduzir, `why population`, nascimentos que criam villagers no mundo, GameTest.
@@ -293,14 +296,16 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       código, não reproduzida num mundo
 - [ ] Censo de habitantes com nome (todos, nascidos ou não, villagers e atores) como fonte da
       população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda).
-      *Feito para os villagers e os guardas;* falta os outros atores, os colonos com nome e o painel do Censo
+      *Feito para os villagers, os guardas, os trabalhadores e o construtor;* falta o mercador e o
+      caravaneiro, os colonos com nome e o painel do Censo
 - [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
       população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado.
       *Feito:* alistamento entre os villagers adultos (no máximo metade da população), conversão
       villager ↔ ator com o mesmo habitante (`Offices`), dispensa quando a vila encolhe, guardas
       antigos adotados pelo censo (decisão §11, passo 2). Vigia e clérigo também vêm da população
       (passo 3). Mesa do Estratega (bloco) e limite por nível (passo 4); o quartel é a guarnição
-      gerada, cujos beliches os guardas já usam. Falta a vila construir a mesa e o painel
+      gerada, cujos beliches os guardas já usam (os atores abrem portas desde o passo 6). A vila põe
+      a mesa no seu salão (passo 6). Falta o painel
 - [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
 - [ ] Quadro da Vila na praça (resumo, e mercado enquanto não há mercador); painéis de mercado,
       guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a tecla deixa de

@@ -39,8 +39,9 @@ import net.minecraft.world.phys.AABB;
  *   <li>an inhabitant with no villager (born or come in the abstract simulation) gets one, a baby
  *       or grown, by a bed of the village;</li>
  *   <li>a departed inhabitant's villager goes away;</li>
- *   <li>a guard, spotter or cleric actor serving the village that is no inhabitant yet (sent for
- *       before offices came from the people) is taken in as one serving in its office.</li>
+ *   <li>a guard, spotter, cleric or builder actor serving the village that is no inhabitant yet
+ *       (sent for before offices came from the people, or a builder sent for by a village with no
+ *       one to spare) is taken in as one serving in its office.</li>
  * </ul>
  * An inhabitant serving in an office is an actor in the world ({@link Offices}); one who dies as
  * a guard dies in the census. Every villager and actor of the village wears its inhabitant's name. Runs only for villages near a player,
@@ -171,17 +172,39 @@ public final class LevelCensus {
                 }
                 continue;
             }
-            var seen = lastSeen.get(person.id());
-            if (body == null && seen != null && !level.areEntitiesLoaded(ChunkPos.asLong(seen))) {
+            if (body == null && mayBeOutOfSight(village, person)) {
                 continue;
             }
             int steps = missing.merge(person.id(), 1, Integer::sum);
             if ((body != null && !body.isAlive()) || steps >= MISSING_STEPS) {
                 missing.remove(person.id());
+                lastSeen.remove(person.id());
                 census.die(person.id(), day);
                 report.died++;
             }
         }
+    }
+
+    /**
+     * Whether a body that is not in the world may only be out of sight: where it was last seen is
+     * not loaded, or, for one not seen since the server started, some of the village's land is not
+     * (a village is reconciled as soon as its center ticks, well before the far side of it loads:
+     * its people there were counted dead half a minute after every restart).
+     */
+    private boolean mayBeOutOfSight(Village village, Inhabitant person) {
+        var seen = lastSeen.get(person.id());
+        if (seen != null) {
+            return !level.areEntitiesLoaded(ChunkPos.asLong(seen));
+        }
+        var center = center(village);
+        for (int x = (center.getX() - radius) >> 4; x <= (center.getX() + radius) >> 4; x++) {
+            for (int z = (center.getZ() - radius) >> 4; z <= (center.getZ() + radius) >> 4; z++) {
+                if (!level.areEntitiesLoaded(ChunkPos.asLong(x, z))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void sendAwayTheDeparted(Census census, Map<UUID, Village> owners, Report report) {
@@ -232,7 +255,7 @@ public final class LevelCensus {
         takeInGuards(village, census, owners, day, report);
     }
 
-    /** Guard, spotter and cleric actors serving the village that are no inhabitant of any village become ones serving in their office. */
+    /** Guard, spotter, cleric, gatherer and builder actors serving the village that are no inhabitant of any village become ones serving in their office. */
     private void takeInGuards(Village village, Census census, Map<UUID, Village> owners, long day, Report report) {
         var guards = level.getEntitiesOfClass(Actor.class, new AABB(center(village)).inflate(radius),
                         actor -> actor.isAlive() && Offices.ofThePeople(actor) && actor.persona().isPresent()

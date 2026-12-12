@@ -100,6 +100,16 @@ public final class PhysicalWork {
             MINER, ResourceId.parse("citymustgrow:miner"));
     /** Off work, a gatherer strolls this close to the center. */
     private static final int WORKER_HOME_RADIUS = 32;
+    /** The village's beds are looked up again this often (ten seconds). */
+    private static final long BEDS_TICKS = 200;
+    /** Home, a gatherer stays put this long, renewed by every step: it does not stroll off between two. */
+    private static final long HOME_ORDERS_TICKS = 40;
+    /** A gatherer this close to its bed is home. */
+    private static final double HOME_REACH = 2.5;
+
+    /** The beds of a village as of {@code at}. */
+    private record Beds(long at, List<BlockPos> all) {
+    }
 
     /** A job: how many workers a village wants for it and how one of them starts working. */
     private record Trade(ToIntFunction<Village> wanted, BiFunction<Village, WorkerBody, Optional<WorkerTask>> start) {
@@ -133,6 +143,9 @@ public final class PhysicalWork {
     private final Map<UUID, Long> idleSince = new HashMap<>();
     /** Since when each gatherer actor has had no job: after {@link JobQuota#IDLE_TICKS} it leaves its office. */
     private final Map<UUID, Long> joblessSince = new HashMap<>();
+    private final Map<VillageId, Beds> beds = new HashMap<>();
+    /** Whether a village's people are taking shelter (alarm, threats, a raid): its gatherers go home; never, till someone says. */
+    private Predicate<Village> sheltering = village -> false;
     private final Personas personas;
     private int speed = 1;
 
@@ -150,7 +163,7 @@ public final class PhysicalWork {
                         Optional<java.util.function.Supplier<com.devscafe.citymustgrow.core.economy.MaterialCosts>> costs) {
         this.level = level;
         this.personas = personas;
-        this.builders = new LevelBuilders(level, personas);
+        this.builders = new LevelBuilders(level, personas, villages::save);
         this.lighting = new LevelLighting(level);
         this.cartography = new LevelCartography(level, villages::save);
         costs.ifPresent(prices -> cartography.withPieces(blueprints, prices));
@@ -252,6 +265,12 @@ public final class PhysicalWork {
         var mine = mines.computeIfAbsent(village.id(), id -> new Mining(new LevelUnderground(level, () -> village.plan().lots()),
                 village.site().center(), VILLAGE_RADIUS));
         return (around, radius) -> Stream.concat(quarry.worksitesNear(around, radius), mine.worksitesNear(around, radius));
+    }
+
+    /** The village's gatherers stop working and go home while {@code sheltering} says its people take shelter. */
+    public PhysicalWork shelteringWhen(Predicate<Village> sheltering) {
+        this.sheltering = sheltering;
+        return this;
     }
 
     /** Scheduler job: refresh worker assignments and advance every task one step. */
@@ -408,17 +427,17 @@ public final class PhysicalWork {
      */
     private void sendBuilder(Village village, Map<UUID, Assignment> staffed, Map<UUID, ResourceId> jobs) {
         if (village.construction().isPresent()) {
-            builders.builder(village, this::atWork).ifPresent(actor -> keepOrStartBuilding(village, actor)
+            builders.builder(village, this::atWork, staffed::containsKey).ifPresent(actor -> keepOrStartBuilding(village, actor)
                     .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
         if (hasLampsToLight(village)) {
-            builders.builder(village, this::atWork).ifPresent(actor -> keepOrLight(village, actor)
+            builders.builder(village, this::atWork, staffed::containsKey).ifPresent(actor -> keepOrLight(village, actor)
                     .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
         if (canBuildWorks(village)) {
-            builders.builder(village, this::atWork).ifPresent(actor -> keepOrRaise(village, actor)
+            builders.builder(village, this::atWork, staffed::containsKey).ifPresent(actor -> keepOrRaise(village, actor)
                     .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
             return;
         }
@@ -502,7 +521,9 @@ public final class PhysicalWork {
      * woodcutter's or miner's job takes up the office and works as an actor of it
      * ({@link #WORK_OFFICES}); the village's gatherer actors keep their trade while it is wanted, take
      * up another when it is not, and go back to being villagers after a day with none. A villager
-     * the census has not taken in yet works as a villager, as before.
+     * the census has not taken in yet works as a villager, as before. At night, and while the
+     * village takes shelter, the gatherer actors go home to a bed ({@link #sendHome}) instead of
+     * strolling the square with a tool in hand.
      */
     private Map<UUID, ResourceId> staff(Village village, Map<UUID, Assignment> staffed, Set<UUID> seen) {
         var candidates = unemployedAround(village).stream()
@@ -544,11 +565,19 @@ public final class PhysicalWork {
         dischargeJobless(village, workers, jobs, now);
 
         var assigned = new HashMap<UUID, ResourceId>();
-        if (!Walls.isWorkingHours(level.getDayTime())) {
+        boolean working = Walls.isWorkingHours(level.getDayTime());
+        boolean shelter = sheltering.test(village);
+        if (!working || shelter) {
+            sendHome(village, workers.values());
+        }
+        if (!working) {
             return assigned; // RP.9: vanilla villagers never work at night; only our actors do
         }
         jobs.forEach((id, job) -> {
             var actor = workers.get(id);
+            if (actor != null && shelter) {
+                return;
+            }
             if (actor != null) {
                 retrade(village, actor, job);
             } else if (candidates.containsKey(id)) {
@@ -564,6 +593,53 @@ public final class PhysicalWork {
             });
         });
         return assigned;
+    }
+
+    /**
+     * Off work (night, or the village taking shelter) each gatherer walks to a bed of the village
+     * and stays by it: they are people of the village, and sleep where it sleeps. The beds nearest
+     * its center first, one gatherer to a bed while there are beds enough, each the same bed night
+     * after night while the gatherers are the same. A village with no bed leaves them strolling.
+     */
+    private void sendHome(Village village, java.util.Collection<Actor> gatherers) {
+        if (gatherers.isEmpty()) {
+            return;
+        }
+        var homes = bedsOf(village);
+        if (homes.isEmpty()) {
+            return;
+        }
+        long now = level.getGameTime();
+        var inOrder = gatherers.stream().sorted(Comparator.comparing(Actor::getUUID)).toList();
+        for (int i = 0; i < inOrder.size(); i++) {
+            var actor = inOrder.get(i);
+            var bed = homes.get(i % homes.size());
+            var home = new Position(bed.getX(), bed.getY(), bed.getZ());
+            var body = new ActorBody(actor);
+            if (body.isNear(home, HOME_REACH)) {
+                actor.getNavigation().stop();
+                actor.followOrdersUntil(now + HOME_ORDERS_TICKS);
+            } else {
+                body.walkTo(home);
+            }
+        }
+    }
+
+    private List<BlockPos> bedsOf(Village village) {
+        long now = level.getGameTime();
+        var known = beds.get(village.id());
+        if (known != null && now - known.at() < BEDS_TICKS && now >= known.at()) {
+            return known.all();
+        }
+        var center = village.site().center();
+        var centerPos = new BlockPos(center.x(), center.y(), center.z());
+        var all = level.getPoiManager().findAll(type -> type.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME),
+                        pos -> true, centerPos, VILLAGE_RADIUS,
+                        net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
+                .sorted(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(centerPos)).thenComparingLong(BlockPos::asLong))
+                .toList();
+        beds.put(village.id(), new Beds(now, all));
+        return all;
     }
 
     /** The village's gatherer actors around (an inhabitant in a farmer's, woodcutter's or miner's office). */

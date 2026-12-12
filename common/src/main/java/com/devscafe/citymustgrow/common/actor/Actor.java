@@ -27,6 +27,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -53,6 +54,8 @@ import net.minecraft.world.phys.Vec3;
  * <p>Deliberately not a {@code Villager} nor an {@code Enemy}: it never counts as population, claims
  * no bed or workstation, does not breed or trade, iron golems leave it alone and villagers do not
  * panic at it, all without hooks. It runs a handful of vanilla goals instead of a {@code Brain}.
+ * It opens the doors on its way and shuts them behind it, as a villager does: the bunks of the
+ * garrison, a bed at home and a hostile inside a house are all behind one.
  * Combatants fight hostiles with the plain mob melee (held weapon's damage, knockback, swing
  * animation); creepers are never engaged, like iron golems do.
  */
@@ -81,11 +84,14 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     /** Game time until which the actor follows orders instead of strolling (transient). */
     private long ordersUntil = Long.MIN_VALUE;
     private long groundUntil = Long.MIN_VALUE;
+    /** What it was as a villager before it took up its office (its trade), to go back to it. */
+    private Optional<VillagerLife> formerLife = Optional.empty();
 
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
         setPersistenceRequired();
         keepOutOfWater(this);
+        getNavigation().setCanOpenDoors(true);
     }
 
     /**
@@ -201,6 +207,15 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         return village;
     }
 
+    /** The villager this actor was (its trade, what it learned, what it sells), kept to give back when it leaves its office. */
+    public void rememberLife(VillagerLife life) {
+        formerLife = Optional.of(life);
+    }
+
+    public Optional<VillagerLife> formerLife() {
+        return formerLife;
+    }
+
     public Optional<ResourceId> persona() {
         return persona;
     }
@@ -223,6 +238,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new OpenDoorGoal(this, true));
         // Archers shoot (R3.29); everyone else fights hand to hand.
         goalSelector.addGoal(2, new ActorBowGoal(this));
         goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.0, true) {
@@ -327,6 +343,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         output.putInt("clothes_color", clothesColor());
         output.putBoolean("combatant", combatant);
         ambientParticle.ifPresent(particle -> output.store("ambient_particle", ParticleTypes.CODEC, particle));
+        formerLife.ifPresent(life -> output.store("former_life", VillagerLife.CODEC, life));
     }
 
     @Override
@@ -337,6 +354,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         entityData.set(CLOTHES_COLOR, input.getIntOr("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR));
         combatant = input.getBooleanOr("combatant", false);
         ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);
+        formerLife = input.read("former_life", VillagerLife.CODEC);
     }
 
     private void setBase(Holder<Attribute> attribute, double value) {

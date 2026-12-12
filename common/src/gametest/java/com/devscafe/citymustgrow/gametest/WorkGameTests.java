@@ -171,6 +171,75 @@ final class WorkGameTests {
         });
     }
 
+    /**
+     * A gatherer is one of the people: at night it goes home, to a bed of the village, through the
+     * door of the house (an actor opens doors), instead of strolling the square with its axe.
+     */
+    static void atNightAGathererGoesHomeToABedThroughTheDoor(GameTestHelper helper) {
+        aGathererGoesHome(helper, "Descanso Teste", village -> { });
+    }
+
+    /** By day too, while the village takes shelter: the alarm sounds, and the gatherer goes home as the villagers do. */
+    static void underAlarmAGathererGoesHomeToo(GameTestHelper helper) {
+        var defense = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                .dimension(helper.getLevel().dimension()).orElseThrow().defense();
+        aGathererGoesHome(helper, "Alarme Descanso Teste", village -> helper.onEachTick(() -> defense.soundAlarm(village)));
+    }
+
+    private static void aGathererGoesHome(GameTestHelper helper, String name, java.util.function.Consumer<Village> then) {
+        buildGround(helper);
+        // A hut of planks, 5 by 5, its door in the west wall, a bed against the east one.
+        var from = new BlockPos(10, 1, 2);
+        var to = new BlockPos(14, 4, 6);
+        BlockPos.betweenClosed(from, to).forEach(pos -> {
+            boolean shell = pos.getX() == from.getX() || pos.getX() == to.getX() || pos.getZ() == from.getZ()
+                    || pos.getZ() == to.getZ() || pos.getY() == to.getY();
+            if (shell) {
+                helper.setBlock(pos.immutable(), Blocks.OAK_PLANKS);
+            }
+        });
+        var door = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING,
+                net.minecraft.core.Direction.EAST);
+        helper.setBlock(new BlockPos(10, 1, 4), door);
+        helper.setBlock(new BlockPos(10, 2, 4), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        var bed = new BlockPos(13, 1, 4);
+        helper.setBlock(bed, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        var level = helper.getLevel();
+        // Its center by the hut: of the beds around (other tests leave theirs), the hut's is the nearest.
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(8, 1, 4))), Landscape.FOREST),
+                name, level.getSeed(), level.getGameTime());
+        village.growPopulation(1);
+        village.stockpile().deposit(BREAD, 64);
+        villages(helper).save(village);
+        GameTestSupport.garrisoned(helper, village);
+        var persona = new com.devscafe.citymustgrow.common.actor.Persona(ResourceId.parse("citymustgrow:woodcutter"), "x", 0,
+                new java.util.EnumMap<net.minecraft.world.entity.EquipmentSlot, net.minecraft.world.item.Item>(
+                        net.minecraft.world.entity.EquipmentSlot.class), 1f, 20, 1, false, java.util.Optional.empty());
+        var woodcutter = com.devscafe.citymustgrow.common.actor.Actor.spawn(level, persona, helper.absolutePos(new BlockPos(4, 1, 4)));
+        woodcutter.serve(village.id(), village.name(), persona);
+        then.accept(village);
+
+        // In the world's own coordinates: the arena may be turned.
+        var corner = helper.absolutePos(from);
+        var opposite = helper.absolutePos(to);
+        var bedAt = helper.absolutePos(bed);
+        helper.succeedWhen(() -> {
+            var at = woodcutter.blockPosition();
+            helper.assertTrue(at.getX() > Math.min(corner.getX(), opposite.getX()) && at.getX() < Math.max(corner.getX(), opposite.getX())
+                            && at.getZ() > Math.min(corner.getZ(), opposite.getZ()) && at.getZ() < Math.max(corner.getZ(), opposite.getZ()),
+                    "the woodcutter is home, in the hut; it is " + at.subtract(bedAt) + " from its bed, navigating "
+                            + !woodcutter.getNavigation().isDone() + ", under orders " + woodcutter.underOrders());
+            helper.assertTrue(at.distManhattan(bedAt) <= 2, "by the bed, " + at.subtract(bedAt) + " from it");
+            woodcutter.discard();
+            villages(helper).remove(village.id());
+            // The bed would stay a point of interest of the land the tests of later batches stand on, and the hut in their way.
+            BlockPos.betweenClosed(from, to).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        });
+    }
+
     private static void removeAfterTest(GameTestHelper helper, Village village, Villager... villagers) {
         villages(helper).remove(village.id());
         List.of(villagers).forEach(Villager::discard);

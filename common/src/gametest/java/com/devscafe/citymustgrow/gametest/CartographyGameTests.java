@@ -44,7 +44,9 @@ final class CartographyGameTests {
         clearRoofAndGrass(helper);
         var center = new BlockPos(12, 1, 12);
         var village = village(helper, center);
-        var cartography = new LevelCartography(helper.getLevel());
+        // The wall alone: a town also dresses its main street, whose free works (ground to clear on
+        // its way to the gates, past the arena) would come first wherever a neighbouring test stands.
+        var cartography = new LevelCartography(helper.getLevel()).orderedBy((asked, work) -> work == VillageWork.WALL);
         var near = helper.absolutePos(center);
 
         helper.assertTrue(cartography.next(village, near).isEmpty(), "no wall before the town hall");
@@ -468,11 +470,16 @@ final class CartographyGameTests {
         // As a city: stone bricks, and the cobblestone is not given back.
         helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 5") == 1, "debug village wall 5 should rebuild it");
         var cityPieces = runtime.physicalWork().wallPieces(village);
-        helper.assertTrue(feet.stream().filter(foot -> cityPieces.stream().noneMatch(piece -> piece.covers(foot.getX(), foot.getZ())))
-                        .allMatch(foot -> level.getBlockState(foot).is(Blocks.STONE_BRICKS)
-                                && level.getBlockState(foot.above(Walls.RAMPART - 1)).is(Blocks.STONE_BRICKS)
-                                && level.getBlockState(foot.above(Walls.RAMPART)).isAir()),
-                "a city's wall is stone bricks, four high");
+        var notBrick = feet.stream().filter(foot -> cityPieces.stream().noneMatch(piece -> piece.covers(foot.getX(), foot.getZ())))
+                .filter(foot -> !(level.getBlockState(foot).is(Blocks.STONE_BRICKS)
+                        && level.getBlockState(foot.above(Walls.RAMPART - 1)).is(Blocks.STONE_BRICKS)
+                        && level.getBlockState(foot.above(Walls.RAMPART)).isAir()))
+                .map(foot -> helper.relativePos(foot) + " " + java.util.stream.IntStream.rangeClosed(0, Walls.RAMPART)
+                        .mapToObj(dy -> level.getBlockState(foot.above(dy)).getBlock().getName().getString()).toList())
+                .toList();
+        helper.assertTrue(notBrick.isEmpty(), "a city's wall is stone bricks, four high; not so at " + notBrick
+                + ", pieces " + cityPieces.stream().map(piece -> piece.kind() + "@" + piece.center()).toList()
+                + ", before " + pieces.stream().map(piece -> piece.kind() + "@" + piece.center()).toList());
         helper.assertTrue(village.level() == VillageLevel.WALLED_TOWN && village.stockpile().amount(cobblestone) == 0,
                 "the village keeps its level and gets nothing back");
         helper.assertTrue(runtime.physicalWork().wallReport(village).contains("brick (set by debug"),
