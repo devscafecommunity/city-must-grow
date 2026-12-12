@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
+import com.devscafe.citymustgrow.core.app.RoadBridges;
 import com.devscafe.citymustgrow.core.app.RoadDressings;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.network.Road;
 import com.devscafe.citymustgrow.core.network.RoadGround;
+import com.devscafe.citymustgrow.core.network.RoadPlanner;
 import com.devscafe.citymustgrow.core.network.RoadPoint;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Need;
@@ -1071,6 +1073,38 @@ class ShippedContentTest {
                 } else {
                     // Cobbles about 100, an avenue about 140: a house's worth every sixteen blocks.
                     assertThat(per16).as("a road of " + dressed.palette()).isBetween(60L, 200L);
+                }
+            }
+        }
+    }
+
+    /**
+     * Where a road meets a river it bridges it (docs/decisions/integracao-dos-geradores.md, step 5b):
+     * every block of the bridge is priced, in every landscape and level, over every river a road
+     * may cross (a grand bridge spans no river that short: a city builds stone arches), and a bridge
+     * costs what a house or two does.
+     */
+    @Test
+    void a_bridge_on_a_road_is_priced_in_every_landscape_and_level() throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+        var road = new Road(List.of(new RoadPoint(0, 0), new RoadPoint(63, 0)));
+        int most = RoadPlanner.Settings.defaults().maxBridge();
+        for (int river = 1; river <= most; river++) {
+            int wide = river;
+            RoadGround ground = (x, z) -> x >= 30 && x < 30 + wide ? new RoadGround.Cell(63, RoadGround.Ground.WATER)
+                    : new RoadGround.Cell(64, RoadGround.Ground.OPEN);
+            for (var landscape : Landscape.values()) {
+                for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
+                    var dressed = RoadDressings.road(road, 0, level, landscape, ground, RoadDressings.Allowed.EVERYWHERE);
+                    var bridged = RoadBridges.bridged(dressed, level, landscape, 7L, most, ground, (x, z) -> 59);
+                    assertThat(bridged.bridges()).as("a bridge over " + river + " in " + landscape + " " + level).hasSize(1);
+                    var bill = new java.util.TreeMap<ResourceId, Long>();
+                    bridged.bridges().getFirst().works().forEach(work -> work.item().ifPresent(item -> bill.merge(item, 1L, Long::sum)));
+                    assertThat(bill.keySet()).as("priced: " + bridged.bridges().getFirst().recipe().id())
+                            .allMatch(content.materials().perItem()::containsKey);
+                    long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
+                    // A trestle 110 to 270, stone arches 190 to 370: a house or two, foundations included.
+                    assertThat(raw).as("price of " + bridged.bridges().getFirst().recipe().id()).isBetween(100L, 400L);
                 }
             }
         }

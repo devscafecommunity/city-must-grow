@@ -1,8 +1,8 @@
 # Gerador de pontes: convenção vertical, travessia e graus
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **implementado** (gerador `bridge` v1, `core.structure.BridgeGenerator`). Ainda não está
-ligado ao `RoadPlanner` nem às estradas da vila: isso é um passo à parte.
+Estado: **implementado** (gerador `bridge` v1, `core.structure.BridgeGenerator`) e **ligado às estradas
+entre vilas** (`core.app.RoadBridges`, ver [integracao-dos-geradores.md, passo 5b](integracao-dos-geradores.md)).
 
 ## 1. Contexto
 
@@ -92,8 +92,11 @@ da margem e numa em oito acima.
 O vão mínimo de cada grau (a largura da receita) é 9, 11 e 27; o máximo é 48. A largura do rio
 é a receita menos os dois encontros: 4 por lado na madeira, `deck - 2` na pedra (mais 4 com porta).
 
-## 4. Fora deste passo
+## 4. Fora deste passo (feito depois, no passo 5b da integração)
 
-- Ligar ao `RoadPlanner`/`LevelRoads`: medir o rio, escolher grau pela vila, rodar e colocar.
+- Ligar ao `RoadPlanner`/`LevelRoads`: medir o rio, escolher grau pela vila, rodar e colocar. **Feito**
+  por `RoadBridges`.
 - O construtor ainda não prolonga fundações para baixo nem trata `GROUND` acima da camada de baixo.
+  **Feito** pelo adaptador: as fundações são obras do mesmo bloco por baixo de cada pé até ao leito real,
+  e o `GROUND` é aterro a qualquer altura (`LevelRoadWorks`).
 - Profundidade de água fixa: um rio mais fundo pede pilares mais compridos (ver 2.1), não outra grelha.
