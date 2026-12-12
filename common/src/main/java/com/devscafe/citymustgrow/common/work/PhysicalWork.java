@@ -124,10 +124,21 @@ public final class PhysicalWork {
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                         Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas) {
+        this(level, villages, blueprints, onBuilt, offDuty, personas, Optional.empty());
+    }
+
+    /**
+     * As above; with {@code costs} (the prices of the content loaded), the cartographer also raises
+     * the towers and gatehouses of the village's wall ({@link LevelCartography#withPieces}).
+     */
+    public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
+                        Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas,
+                        Optional<java.util.function.Supplier<com.devscafe.citymustgrow.core.economy.MaterialCosts>> costs) {
         this.level = level;
         this.builders = new LevelBuilders(level, personas);
         this.lighting = new LevelLighting(level);
         this.cartography = new LevelCartography(level, villages::save);
+        costs.ifPresent(prices -> cartography.withPieces(blueprints, prices));
         this.villages = villages;
         this.blueprints = blueprints;
         this.construction = new LevelConstruction(level, blueprints);
@@ -194,6 +205,11 @@ public final class PhysicalWork {
     /** Debug: the village's wall taken down at once ({@link LevelCartography#razeNow}). */
     public int razeWallNow(Village village) {
         return cartography.razeNow(village);
+    }
+
+    /** The towers and gatehouses of the village's wall ({@link LevelCartography#piecesOf}). */
+    public List<com.devscafe.citymustgrow.core.app.WallPiece> wallPieces(Village village) {
+        return cartography.piecesOf(village);
     }
 
     /** The walk on the village's wall, for its defense ({@link LevelCartography#walkOf}). */
