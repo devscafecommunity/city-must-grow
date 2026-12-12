@@ -1,6 +1,7 @@
 {
   "level": 4,
   "shelter": true,
+  "upgrades_to": "citymustgrow:castle",
   "generated": {
     "type": "hall",
     "floors": 2,

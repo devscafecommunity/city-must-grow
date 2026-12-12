@@ -75,7 +75,7 @@ do eixo em vez de a escolher pela praça.
   necessidade (prosperidade? fé?) antes do passo 3.~~ Fechada no passo 3b: necessidade nova `faith`
   (pressão 9), capela no nível 3, igreja no 5, catedral no 6, os três no mesmo lote de 21 por 29.
   Ver secção 6, passo 3b.
-- ~~**Graus do salão.**~~ Fechada: salão no nível 1, paço no 4 (passo 2b), castelo no 6 (capital).
+- ~~**Graus do salão.**~~ Fechada: salão no nível 1, paço no 4 (passo 2b), castelo no 6, a capital (passo 2c).
 - **Torre de arqueiro.** Pode passar a ser uma `watchtower` com mais andares e o posto no
   `LOOKOUT`, em vez do template próprio.
 
@@ -409,3 +409,53 @@ Por resolver:
 - O plot antigo da câmara (do tamanho do template, 9) é mais pequeno do que o salão gerado (13 a
   15): numa vila que o reservou antes desta versão a câmara é planeada à parte e o plot fica. Não
   mexido aqui.
+
+### Passo 2c: castelo (feito)
+
+O que existe:
+
+- **O castelo é a câmara da capital.** `castle` (nível 6): `hall` de grau 3, 25 a 27 de largura e
+  23 a 24 de fundo (mais largo do que fundo, como o salão e o paço), só gerado. O paço tem
+  `upgrades_to: castle`, e a necessidade `seat` responde com o castelo depois do paço. É o mesmo
+  caminho do passo 2b: o castelo cresce no lugar, sobre o terreno que a câmara guardou desde a
+  fundação, que passa a ter 27 de lado (o maior castelo). A porta da torre de menagem fica na linha
+  da porta do salão e do paço, virada para o mesmo lado.
+- **O pátio fica de fora.** O pátio é chão aberto dentro do lote; o sino e as bancadas só vão para
+  o `Indoors`, que num castelo é a torre de menagem e a ala da porta, debaixo de telhado. Os testes
+  verificam, para todos os tamanhos enviados, que esse interior tem pelo menos 12 lugares no
+  rés-do-chão e telhado por cima de todos.
+- **A torre de menagem alcança-se a pé, com os portões abertos.** A casa da guarda fecha a
+  passagem com portões de cerca, e os aldeões não abrem portões: com eles fechados, nada de fora
+  chega à torre de menagem (os testes verificam-no). `TownHall.openGates` abre os portões do
+  rés-do-chão da câmara quando a obra acaba, e outra vez uma vez por arranque, como as bancadas.
+  A inspeção e as reparações comparam só o bloco, por isso um portão aberto não conta como falta.
+- **Preço e armazenamento.** O castelo é quase todo pedregulho. O teto por material
+  (`maxPerMaterial`, secção 3, ponto 4) é o armazenamento de uma vila com câmara e um armazém
+  (1024 + 1024 + 2048 = 4096 por bem): nenhum castelo enviado pede mais de um material do que
+  isso, nem inteiro (até cerca de 3720 de pedregulho no deserto) nem, muito menos, como melhoria.
+
+Preço (na mesma unidade das tabelas acima; o castelo de 25 a 27 por 23 a 24, nível 6):
+
+| Edifício | Planícies, taiga, savana, neve | Deserto |
+|---|---|---|
+| Paço (para comparar) | 790 a 850 | 990 a 1075 |
+| Castelo inteiro | 3250 a 3530 | 3480 a 3740 |
+| Castelo, a melhoria do paço de 19 por 15 | 2480 a 2650 | cerca de 2500 |
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| Os âncoras substituem a busca do sino | A busca fica, limitada ao interior | Como no passo 2a; no castelo é o limite que tira o sino do pátio |
+| Portões na passagem da casa da guarda | Ficam no desenho e a vila abre-os no mundo | Mudar o desenho pedia nova versão do gerador e dos goldens; abrir no mundo chega e deixa o jogador fechá-los |
+
+Por resolver:
+
+- **Nada foi visto em jogo.** Um castelo a subir à volta de um paço, o sino a mudar-se para a
+  torre de menagem e os aldeões a passar pelos portões abertos ainda não foram vistos.
+- **O castelo custa oito a dez casas.** Uma capital deve tê-lo; se em jogo demorar demasiado a
+  juntar o pedregulho, a necessidade `seat` (pressão 6) fica a poupar para ele sem travar o resto.
+- **Um plot de 27 à fundação.** O terreno do castelo é reservado quando a vila ainda está
+  no nível 1. Onde não cabe, a vila reserva só o do salão, e o castelo só cresce se o chão à volta
+  estiver livre quando chegar a hora.
+- Os portões que o jogador feche ficam fechados até ao próximo arranque do servidor.

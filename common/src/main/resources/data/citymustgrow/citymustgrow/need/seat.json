@@ -4,6 +4,9 @@
   "answers": [
     {
       "building": "citymustgrow:manor"
+    },
+    {
+      "building": "citymustgrow:castle"
     }
   ]
 }
