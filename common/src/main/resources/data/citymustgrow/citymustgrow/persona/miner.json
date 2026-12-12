@@ -1,0 +1,9 @@
+{
+  "name": "citymustgrow.persona.miner",
+  "clothes_color": "#5A5A5A",
+  "equipment": {
+    "mainhand": "minecraft:stone_pickaxe",
+    "head": "minecraft:leather_helmet"
+  },
+  "combatant": false
+}

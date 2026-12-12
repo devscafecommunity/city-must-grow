@@ -23,6 +23,10 @@ final class GameTestSupport {
      */
     static net.minecraft.server.level.ServerPlayer connectPlayer(GameTestHelper helper, String name) {
         var server = helper.getLevel().getServer();
+        // With a player near, the census would people every test village around with villagers.
+        com.devscafe.citymustgrow.common.CityMustGrow.running().flatMap(mod -> mod.runtime())
+                .flatMap(runtime -> runtime.dimension(helper.getLevel().dimension()))
+                .ifPresent(dimension -> dimension.census().stopWatching());
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
                 new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name), false);
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(), cookie.gameProfile(),

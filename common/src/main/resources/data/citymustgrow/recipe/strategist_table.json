@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:cartography_table",
+    "minecraft:iron_sword"
+  ],
+  "result": {
+    "id": "citymustgrow:strategist_table",
+    "count": 1
+  }
+}

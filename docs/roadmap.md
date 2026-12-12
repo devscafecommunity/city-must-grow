@@ -13,6 +13,13 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > rua principal, casas do gerador por nível, demolir e o reino; o que o reino faz fica para um
 > desenho próprio).
 
+> **As vilas do mundo geradas pelo mod (Fase 9)**: o objetivo final; a vila gerada e a que cresce
+> saem da mesma receita. Ver [`docs/decisions/geracao-de-vilas.md`](decisions/geracao-de-vilas.md).
+
+> **Ofícios, painéis e o jogador na vila (Fase 8)**: todo o ofício com ferramentas passa a ator e conta como população,
+> militares alistados da população, painéis presos a sítios da vila e um papel conquistado para o
+> jogador (cidadania, casas, liderança). Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md).
+
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
 > gradualmente. Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md).
@@ -262,6 +269,61 @@ pré-requisito.
       pede duas colónias ou vilas ligadas por estrada, e a primeira vila de uma linhagem a chegar
       lá é coroada capital)
 - [ ] O que o reino faz: tributo, defesa comum, fronteiras (desenho próprio)
+
+## Fase 8 — Ofícios, painéis e o jogador na vila
+Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md)
+(proposta original em `villagers-oficios-e-governacao-proposal.md`). Os villagers estendem-se com
+ofícios e módulos de comportamento, os painéis passam a estar presos a sítios da vila e o jogador
+ganha um papel conquistado; a vila continua autónoma. Nada substitui o que as fases anteriores
+fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interruptor.
+- [ ] Spike: ofício e ponto de interesse novos reclamados por villagers; villager convertido em ator
+      de ofício e de volta; painel próprio no lugar da troca; módulo de ofício dentro do `Brain`, com custo de tick
+- [ ] Módulos de ofício por composição (ferreiro repara golems e forja, clérigo cura, cartógrafo
+      planeia, construtor constrói), escolhidos pela Utility AI, desbloqueados pelo nível do villager
+- [ ] Todo o ofício com ferramentas é ator: censo de villagers e atores como população; conversão
+      villager ↔ ator ao tomar e largar o ofício; lenhadores, agricultores e mineiros migram (revê
+      R3.25 e R3.32).
+      *Feito:* agricultores, lenhadores e mineiros habitantes trabalham como atores do ofício e
+      voltam a villager após um dia sem trabalho (decisão §11, passo 5). Falta o construtor da vila
+      (ainda criado do nada), os ajudantes do construtor e os agricultores vanilla
+- [x] Problema: a população parece nunca crescer (o `PopulationGrowth` sobe um contador sem
+      criar villagers, e o contador não se reconcilia com mortes nem com a procriação vanilla);
+      reproduzir, `why population`, nascimentos que criam villagers no mundo, GameTest.
+      *Feito:* `Census` + `LevelCensus`, `debug village census` (decisão §11); a causa foi lida no
+      código, não reproduzida num mundo
+- [ ] Censo de habitantes com nome (todos, nascidos ou não, villagers e atores) como fonte da
+      população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda).
+      *Feito para os villagers e os guardas;* falta os outros atores, os colonos com nome e o painel do Censo
+- [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
+      população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado.
+      *Feito:* alistamento entre os villagers adultos (no máximo metade da população), conversão
+      villager ↔ ator com o mesmo habitante (`Offices`), dispensa quando a vila encolhe, guardas
+      antigos adotados pelo censo (decisão §11, passo 2). Vigia e clérigo também vêm da população
+      (passo 3). Mesa do Estratega (bloco) e limite por nível (passo 4); o quartel é a guarnição
+      gerada, cujos beliches os guardas já usam. Falta a vila construir a mesa e o painel
+- [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
+- [ ] Quadro da Vila na praça (resumo, e mercado enquanto não há mercador); painéis de mercado,
+      guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a tecla deixa de
+      abrir painéis e o atril sai depois de uma versão
+- [ ] Interruptor `vanilla_trading` (ligado, desligado, só nas mesas), ligado por omissão
+- [ ] Decretos com líder NPC (estilo pelo ofício e percurso), custo de influência e cooldown
+- [ ] Cidadania e casas: comprar cidadania (até 3), comprar ou encomendar casa (até ~30%), imposto
+      de propriedade com reversão, proteção suave; simulação da tesouraria antes de ligar
+- [ ] Jogador líder por ranking de estatuto com histerese, inatividade e regência
+- [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica
+- [ ] Eleição com fações, campanha e voto de desconfiança
+
+## Fase 9 — As vilas do mundo geradas pelo mod
+Ver [`docs/decisions/geracao-de-vilas.md`](decisions/geracao-de-vilas.md) (proposta original em
+`geracao-de-vilas-proposal.md`). A vila gerada no mundo e a vila que cresce em jogo saem da mesma
+receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser adotadas nos antigos.
+- [ ] Spike: `StructureType` nos dois loaders, uma peça com receita + seed, independência da ordem
+      dos chunks, alcance das peças, terreno, raids e gatos com a nossa estrutura
+- [ ] Uma casa da mesma receita no worldgen e no construtor físico
+- [ ] Planta da vila (lotes, ruas, programa) no `findGenerationPoint`, só com o `SiteProbe`
+- [ ] `vanilla_villages` (manter | substituir), estrutura em `#minecraft:village` e nas tags dos
+      mapas, loot, villagers com ofício e cama, paletas por bioma, raiz perto do spawn
+- [ ] Idade por seed e posição; a vila gerada já com o seu nível; adoção com estado coerente e censo
 
 ---
 

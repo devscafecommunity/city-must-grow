@@ -27,6 +27,8 @@ public final class ActorBody implements WorkerBody {
     /** Orders last this long, renewed by every step: the actor does not stroll off between two. */
     private static final long ORDERS_TICKS = 40;
     private static final int SPOT_RANGE = 3;
+    /** Targets up to this many blocks above the ground beside them (rock faces) are reachable. */
+    private static final int MAX_STEP_DOWN = 2;
 
     private final Actor actor;
     private Position lastTarget;
@@ -60,8 +62,28 @@ public final class ActorBody implements WorkerBody {
             return;
         }
         if (actor.getNavigation().isDone()) {
-            actor.getNavigation().moveTo(target.x() + 0.5, target.y(), target.z() + 0.5, WALK_SPEED);
+            var standAt = standingSpotNear(new BlockPos(target.x(), target.y(), target.z()));
+            actor.getNavigation().moveTo(standAt.getX() + 0.5, standAt.getY(), standAt.getZ() + 0.5, WALK_SPEED);
         }
+    }
+
+    /**
+     * Where to walk for a target: the target itself if one can stand there, else a free block beside
+     * it at its height or up to {@link #MAX_STEP_DOWN} lower (a trunk, a rock face), as a villager
+     * does ({@link VillagerBody}): a path into a solid block is never found, and a gatherer stood
+     * where it was until the site was given up.
+     */
+    private BlockPos standingSpotNear(BlockPos target) {
+        var level = actor.level();
+        if (standable(level, target)) {
+            return target;
+        }
+        return Direction.Plane.HORIZONTAL.stream()
+                .map(target::relative)
+                .flatMap(beside -> IntStream.rangeClosed(0, MAX_STEP_DOWN).mapToObj(beside::below))
+                .filter(spot -> standable(level, spot))
+                .min(java.util.Comparator.comparingDouble(spot -> spot.distSqr(actor.blockPosition())))
+                .orElse(target);
     }
 
     @Override

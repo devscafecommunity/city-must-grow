@@ -33,6 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.block.BellBlock;
@@ -121,7 +122,9 @@ final class DefenseGameTests {
     static void aFoundVillageGetsItsGarrison(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Ferro Teste", CENTER, false);
-        village.growPopulation(6);
+        // Ten people: the defense takes at most five of them (three guards, the spotter, the cleric).
+        village.growPopulation(10);
+        var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
         village.stockpile().deposit(ResourceId.parse("bow"), 1);
         villages(helper).save(village);
@@ -138,7 +141,9 @@ final class DefenseGameTests {
             var guards = hired.stream().map(helper.getLevel()::getEntity).toList();
             guards.forEach(guard -> helper.assertTrue(guard instanceof Actor actor && actor.isAlive()
                             && isNear(helper, actor, 12) && actor.combatant(),
-                    "every guard should be a fighting actor near the center"));
+                    "every guard should be a fighting actor near the center, got " + (guard instanceof Actor actor
+                            ? actor.persona() + " alive " + actor.isAlive() + " combatant " + actor.combatant() + " at "
+                            + helper.relativePos(actor.blockPosition()) : String.valueOf(guard))));
             var archetypes = guards.stream().map(guard -> ((Actor) guard).persona().orElseThrow()).sorted().toList();
             helper.assertTrue(archetypes.equals(List.of(GuardRecruitment.ARCHER_PERSONA, GuardRecruitment.GUARD_PERSONA,
                     GuardRecruitment.GUARD_PERSONA)), "the garrison is two soldiers and an archer: " + archetypes);
@@ -146,14 +151,28 @@ final class DefenseGameTests {
                     "the archer's bow comes from the village's stock");
             helper.assertTrue(guards.getFirst().getCustomName() != null
                             && guards.getFirst().getCustomName().getContents() instanceof TranslatableContents name
-                            && name.getKey().equals("citymustgrow.actor.of_village"),
-                    "a guard is named after the village it serves");
+                            && name.getKey().equals(com.devscafe.citymustgrow.common.census.Offices.PERSON_OF_VILLAGE),
+                    "a guard is named after the person it is and the village it serves");
+            // Guards come from the people: three of the six took up the office, three are villagers still.
+            helper.assertTrue(village.population() == 10 && village.census().serving().size() == 5,
+                    "the guards, the spotter and the cleric are five of the ten people, serving " + village.census().serving());
+            helper.assertTrue(guards.stream().allMatch(guard -> village.census().byBody(guard.getUUID()).isPresent()),
+                    "every guard is an inhabitant");
+            helper.assertTrue(people.stream().filter(Entity::isAlive).count() == 5, "five villagers are left");
             var spotter = rosters.spotter(village.id()).map(helper.getLevel()::getEntity);
             helper.assertTrue(spotter.filter(Actor.class::isInstance).map(Actor.class::cast)
                             .flatMap(Actor::persona).equals(Optional.of(LevelDefense.SPOTTER)),
                     "the village should have a spotter");
+            helper.assertTrue(village.census().byBody(spotter.orElseThrow().getUUID()).filter(person -> person.serving()).isPresent(),
+                    "the spotter is one of the people");
+            var cleric = village.census().serving().stream()
+                    .filter(person -> person.office().map(Object::toString).equals(Optional.of("citymustgrow:cleric")))
+                    .toList();
+            helper.assertTrue(cleric.size() == 1, "the cleric is one of the people: " + village.census().serving());
             var all = new ArrayList<Entity>(guards);
             all.add(spotter.orElseThrow());
+            all.addAll(people);
+            cleric.forEach(person -> person.body().map(helper.getLevel()::getEntity).ifPresent(all::add));
             cleanUp(helper, village, all);
         });
     }
@@ -590,6 +609,22 @@ final class DefenseGameTests {
         return cleric;
     }
 
+    /**
+     * A grown villager in the world for each of the village's people still without one, bound to
+     * them as the census would (guards are enlisted from these). They stand still near {@code relative}.
+     */
+    private static List<Villager> inTheWorld(GameTestHelper helper, Village village, BlockPos relative) {
+        var villagers = new ArrayList<Villager>();
+        var census = village.census();
+        for (var person : census.unbound()) {
+            var villager = helper.spawn(EntityType.VILLAGER, relative.offset(villagers.size() % 3, 0, villagers.size() / 3));
+            villager.setNoAi(true);
+            census.bind(person.id(), villager.getUUID());
+            villagers.add(villager);
+        }
+        return villagers;
+    }
+
     private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
         return hireActorGuard(helper, village, relative, GuardRecruitment.GUARD_PERSONA.toString());
     }
@@ -692,6 +727,8 @@ final class DefenseGameTests {
         var level = helper.getLevel();
         var village = foundVillage(helper, "Baixas Teste");
         village.growPopulation(6);
+        // The replacement is enlisted from the village's people.
+        var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, 40);
         villages(helper).save(village);
         var rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
@@ -707,7 +744,9 @@ final class DefenseGameTests {
             helper.assertTrue(rosters.lost(village.id()) == 1, "the village should count one guard lost");
             helper.assertTrue(rosters.unreplaced(village.id()) == 0 && hired.size() == 2,
                     "the fallen guard should be replaced at once, roster " + hired);
-            cleanUp(helper, village, hired.stream().map(level::getEntity).filter(Objects::nonNull).toList());
+            var all = new ArrayList<Entity>(hired.stream().map(level::getEntity).filter(Objects::nonNull).toList());
+            all.addAll(people);
+            cleanUp(helper, village, all);
         });
     }
 
@@ -746,6 +785,32 @@ final class DefenseGameTests {
                     "the golem should be repaired with iron, health " + golem.getHealth() + ", iron " + iron);
             cleanUp(helper, village, List.of(golem));
         });
+    }
+
+    /**
+     * Decision §4: past its founding garrison a village enlists only at a strategist's table, up to
+     * what its level allows (a hamlet: 4) and its people (at most half). Used, the table tells it.
+     */
+    static void aStrategistsTableLetsTheVillageFieldGuardsPastItsGarrison(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Mesa Teste");
+        village.growPopulation(10);
+        villages(helper).save(village);
+        var defense = defense(helper);
+        helper.assertTrue(defense.guardCap(village) == GuardTactics.ROUND_GUARDS,
+                "without a table only the garrison, got " + defense.guardCap(village));
+        var table = CENTER.offset(3, 0, 3);
+        helper.setBlock(table, com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block());
+        var report = defense.tableReport(helper.absolutePos(table));
+        helper.assertTrue(report.isPresent() && report.get().getContents() instanceof TranslatableContents told
+                        && told.getKey().equals("citymustgrow.strategist_table.report"),
+                "the table tells of the village's guards: " + report);
+        helper.assertTrue(defense.guardCap(village) == 4, "a hamlet with a table may field 4, got " + defense.guardCap(village));
+        helper.setBlock(table, net.minecraft.world.level.block.Blocks.AIR);
+        defense.tableReport(helper.absolutePos(table));
+        helper.assertTrue(defense.guardCap(village) == GuardTactics.ROUND_GUARDS, "the table broken, only the garrison again");
+        cleanUp(helper, village, List.of());
+        helper.succeed();
     }
 
     /** R3.13: a player who kills a hostile the village watches earns standing with it. */

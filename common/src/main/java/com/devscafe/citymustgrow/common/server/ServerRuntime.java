@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelRepairs;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.care.LevelCare;
+import com.devscafe.citymustgrow.common.census.LevelCensus;
 import com.devscafe.citymustgrow.common.content.ContentHolder;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
 import com.devscafe.citymustgrow.core.kernel.Backoff;
@@ -100,6 +101,7 @@ public final class ServerRuntime {
             scheduler.add(gated.apply(Switches.System.DEFENSE, dimension.defense()::holdIndoors));
             scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.care()::step)));
+            scheduler.add(Every.ticks(LevelCensus.STEP_TICKS, level::getGameTime, dimension.census()::step));
             scheduler.add(gated.apply(Switches.System.NETWORK, dimension.network()::step));
             scheduler.add(Every.ticks(CRAFTING_PERIOD_TICKS, level::getGameTime,
                     gated.apply(Switches.System.ECONOMY, dimension::observeCrafting)));

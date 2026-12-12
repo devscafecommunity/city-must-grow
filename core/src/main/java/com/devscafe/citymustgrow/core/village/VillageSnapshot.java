@@ -26,7 +26,8 @@ public record VillageSnapshot(
         Life.State life,
         long randomState,
         long simulatedUntil,
-        int level) {
+        int level,
+        Census.State census) {
 
     /** A hamlet: the level every village starts at. */
     public VillageSnapshot(VillageId id, String name, VillageSite site, int population, int homes,
@@ -36,11 +37,17 @@ public record VillageSnapshot(
                            Optional<Storehouse> storehouse, List<Lot> lots, Optional<Construction.State> construction,
                            Life.State life, long randomState, long simulatedUntil) {
         this(id, name, site, population, homes, stock, workforce, jobModifiers, rulesLastFired, workDelivered, storehouse,
-                lots, construction, life, randomState, simulatedUntil, VillageLevel.HAMLET);
+                lots, construction, life, randomState, simulatedUntil, VillageLevel.HAMLET, Census.State.EMPTY);
     }
 
     public VillageSnapshot withLevel(int reached) {
         return new VillageSnapshot(id, name, site, population, homes, stock, workforce, jobModifiers, rulesLastFired,
-                workDelivered, storehouse, lots, construction, life, randomState, simulatedUntil, reached);
+                workDelivered, storehouse, lots, construction, life, randomState, simulatedUntil, reached, census);
+    }
+
+    /** The same village with these people (a snapshot read before villages had a census has none). */
+    public VillageSnapshot withCensus(Census.State people) {
+        return new VillageSnapshot(id, name, site, population, homes, stock, workforce, jobModifiers, rulesLastFired,
+                workDelivered, storehouse, lots, construction, life, randomState, simulatedUntil, level, people);
     }
 }

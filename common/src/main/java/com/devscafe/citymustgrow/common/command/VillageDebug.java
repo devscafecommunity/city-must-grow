@@ -9,6 +9,9 @@ import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.Kingdoms;
+import com.devscafe.citymustgrow.core.sim.PopulationGrowth;
+import com.devscafe.citymustgrow.core.sim.StandardSystems;
+import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -51,6 +54,8 @@ public final class VillageDebug {
 
     private static final String PREFIX = "[City Must Grow] ";
     private static final int NEAREST_VILLAGE_RANGE = 128;
+    /** People listed by {@code debug village census}. */
+    private static final int CENSUS_LINES = 20;
     private static final int MAX_POPULATION = 10_000;
 
     @FunctionalInterface
@@ -97,7 +102,36 @@ public final class VillageDebug {
                         .then(literal("remove").executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::removeWall))))
                 .then(literal("stock").then(literal("clear")
                         .executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::clearStock))))
+                .then(literal("census").executes(ctx -> debug.withNearestVillage(ctx, debug::census)))
                 .then(literal("remove").executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::remove)));
+    }
+
+    /**
+     * Debug: the village's people and why it grows or not ({@code why population}), after
+     * reconciling its census with the villagers around.
+     */
+    private int census(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
+        var report = dimension.census().reconcile(village);
+        var growth = new PopulationGrowth(content.get().economy().diet(), StandardSystems.RESERVE_DAYS,
+                StandardSystems.BIRTH_CHANCE);
+        var outlook = growth.outlook(village);
+        reply(context, ("%s: %d people (%d with no villager yet, %d serving), %d remembered; now: %s. Births today: up to %d"
+                + " (free beds %d, couples at most %d, food for %d people over %d days%s)").formatted(
+                village.name(), village.population(), village.census().unbound().size(), village.census().serving().size(),
+                village.census().people().size(), report, outlook.most(), outlook.freeBeds(), outlook.couples(),
+                outlook.fedPeople(), StandardSystems.RESERVE_DAYS, outlook.rationing() ? ", rationing: none" : ""));
+        long day = village.day();
+        var census = village.census();
+        census.livingPeople().stream().limit(CENSUS_LINES).forEach(person -> reply(context, "  %s%s%s%s%s".formatted(
+                person.fullName(),
+                person.adult(day) ? "" : " (child)",
+                person.office().map(office -> ", serving as " + office.path()
+                        + person.trade().map(trade -> " (was " + trade.path() + ")").orElse("")).orElse(""),
+                person.parents().isEmpty() ? "" : ", child of " + person.parents().stream()
+                        .map(parent -> census.find(parent).map(Inhabitant::fullName).orElse("?"))
+                        .collect(java.util.stream.Collectors.joining(" and ")),
+                person.spouse().flatMap(census::find).map(spouse -> ", married to " + spouse.given()).orElse(""))));
+        return village.population();
     }
 
     private static int show(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
@@ -143,7 +177,7 @@ public final class VillageDebug {
             village.shrinkPopulation(was - asked);
         }
         dimension.villages().save(village);
-        return reply(context, "%s counts %d people (was %d, %d beds); the villagers in the world are as they were".formatted(
+        return reply(context, "%s counts %d people (was %d, %d beds); the villagers in the world follow with a player near".formatted(
                 village.name(), asked, was, village.homes()));
     }
 

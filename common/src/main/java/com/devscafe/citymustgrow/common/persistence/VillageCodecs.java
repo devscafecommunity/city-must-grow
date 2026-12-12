@@ -1,10 +1,13 @@
 package com.devscafe.citymustgrow.common.persistence;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Census;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.Construction;
-import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Incidents;
+import com.devscafe.citymustgrow.core.village.Inhabitant;
+import com.devscafe.citymustgrow.core.village.InhabitantId;
+import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Life;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Policies;
@@ -122,7 +125,33 @@ public final class VillageCodecs {
             INCIDENT.listOf().lenientOptionalFieldOf("incidents", List.of()).forGetter(Life.State::incidents)
     ).apply(instance, Life.State::new));
 
-    /** Every field but the level: a record codec takes sixteen fields at most. */
+    private static final Codec<InhabitantId> INHABITANT_ID = UUIDUtil.CODEC.xmap(InhabitantId::new, InhabitantId::value);
+
+    private static final Codec<Inhabitant.State> INHABITANT_STATE = Codec.STRING.comapFlatMap(
+            raw -> Arrays.stream(Inhabitant.State.values()).filter(state -> state.name().equalsIgnoreCase(raw)).findFirst()
+                    .map(DataResult::success).orElseGet(() -> DataResult.error(() -> "unknown inhabitant state: " + raw)),
+            state -> state.name().toLowerCase(Locale.ROOT));
+
+    public static final Codec<Inhabitant> INHABITANT = RecordCodecBuilder.create(instance -> instance.group(
+            INHABITANT_ID.fieldOf("id").forGetter(Inhabitant::id),
+            Codec.STRING.fieldOf("given").forGetter(Inhabitant::given),
+            Codec.STRING.fieldOf("family").forGetter(Inhabitant::family),
+            INHABITANT_ID.listOf().lenientOptionalFieldOf("parents", List.of()).forGetter(Inhabitant::parents),
+            INHABITANT_ID.lenientOptionalFieldOf("spouse").forGetter(Inhabitant::spouse),
+            Codec.LONG.fieldOf("born").forGetter(Inhabitant::born),
+            INHABITANT_STATE.lenientOptionalFieldOf("state", Inhabitant.State.LIVING).forGetter(Inhabitant::state),
+            Codec.LONG.lenientOptionalFieldOf("since", 0L).forGetter(Inhabitant::since),
+            UUIDUtil.CODEC.lenientOptionalFieldOf("body").forGetter(Inhabitant::body),
+            RESOURCE_ID.lenientOptionalFieldOf("office").forGetter(Inhabitant::office),
+            RESOURCE_ID.lenientOptionalFieldOf("trade").forGetter(Inhabitant::trade)
+    ).apply(instance, Inhabitant::new));
+
+    public static final Codec<Census.State> CENSUS = RecordCodecBuilder.create(instance -> instance.group(
+            INHABITANT.listOf().lenientOptionalFieldOf("people", List.of()).forGetter(Census.State::people),
+            Codec.LONG.lenientOptionalFieldOf("serial", 0L).forGetter(Census.State::serial)
+    ).apply(instance, Census.State::new));
+
+    /** Every field but the level and the census: a record codec takes sixteen fields at most. */
     private static final MapCodec<VillageSnapshot> SNAPSHOT_FIELDS = RecordCodecBuilder.mapCodec(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
@@ -144,11 +173,15 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));
 
-    /** A village saved before villages had a level is a hamlet, and rises at its next look at itself. */
-    public static final Codec<VillageSnapshot> SNAPSHOT = Codec.mapPair(SNAPSHOT_FIELDS,
-                    ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("level", VillageLevel.HAMLET))
-            .xmap(read -> read.getFirst().withLevel(read.getSecond()),
-                    snapshot -> Pair.of(snapshot, snapshot.level()))
+    /**
+     * A village saved before villages had a level is a hamlet, and rises at its next look at itself;
+     * one saved before the census has its people named when it is restored.
+     */
+    public static final Codec<VillageSnapshot> SNAPSHOT = Codec.mapPair(Codec.mapPair(SNAPSHOT_FIELDS,
+                            ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("level", VillageLevel.HAMLET)),
+                    CENSUS.lenientOptionalFieldOf("census", Census.State.EMPTY))
+            .xmap(read -> read.getFirst().getFirst().withLevel(read.getFirst().getSecond()).withCensus(read.getSecond()),
+                    snapshot -> Pair.of(Pair.of(snapshot, snapshot.level()), snapshot.census()))
             .codec();
 
     private VillageCodecs() {

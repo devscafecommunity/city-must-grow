@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Blocks;
@@ -121,6 +122,52 @@ final class WorkGameTests {
                     "every quarried block should be delivered, ledger has " + village.workLedger().delivered(PhysicalWork.MINER));
             helper.assertTrue(village.stockpile().amount(COBBLESTONE) == CLIFF.size() - 1, "stone becomes cobblestone");
             removeAfterTest(helper, village, farmer, woodcutter, miner);
+        });
+    }
+
+    /**
+     * Decision §3: a trade with tools is an office. An inhabitant of the village given the
+     * woodcutter's job takes up the office and works as a woodcutter actor: the villager is gone,
+     * the same inhabitant still counts, and the wood is delivered as before.
+     */
+    static void anInhabitantGivenAToolTradeWorksAsAnActor(GameTestHelper helper) {
+        buildGround(helper);
+        var tree = plantTree(helper, TREE, false);
+        // The woodcutters keep the last trees around standing: these two are those.
+        STANDING.forEach(base -> plantSlimTree(helper, base));
+        var level = helper.getLevel();
+        // As in the test above: three people, a farmer, a woodcutter and a miner wanted (the daily
+        // simulation keeps that for three). Here all three are inhabitants with a villager.
+        var village = foundWorkingVillage(helper, "Lenha Teste");
+        // Fed: a hungry test village would draw the caravans of the caravan tests nearby.
+        village.stockpile().deposit(BREAD, 64);
+        var villagers = List.of(helper.spawn(EntityType.VILLAGER, CENTER.east()), helper.spawn(EntityType.VILLAGER, CENTER.south()),
+                helper.spawn(EntityType.VILLAGER, CENTER.north()));
+        var people = village.census().livingPeople();
+        for (int i = 0; i < villagers.size(); i++) {
+            village.census().bind(people.get(i).id(), villagers.get(i).getUUID());
+        }
+        villages(helper).save(village);
+
+        helper.succeedWhen(() -> {
+            var woodcutter = village.census().serving().stream()
+                    .filter(person -> person.office().map(Object::toString).equals(java.util.Optional.of("citymustgrow:woodcutter")))
+                    .findFirst();
+            helper.assertTrue(woodcutter.isPresent(), "an inhabitant took up the woodcutter's office: " + village.census().serving());
+            var body = woodcutter.get().body().map(level::getEntity).orElse(null);
+            helper.assertTrue(body instanceof com.devscafe.citymustgrow.common.actor.Actor actor && actor.isAlive(),
+                    "it works as an actor, got " + body);
+            helper.assertTrue(villagers.stream().noneMatch(Villager::isAlive), "every villager took up an office with tools");
+            helper.assertTrue(village.population() == 3, "they still count, got " + village.population());
+            var actor = (com.devscafe.citymustgrow.common.actor.Actor) body;
+            tree.forEach(log -> helper.assertTrue(!helper.getBlockState(log).is(Blocks.OAK_LOG), "the tree is felled; woodcutter at "
+                    + helper.relativePos(actor.blockPosition()) + " navigating " + !actor.getNavigation().isDone()
+                    + " under orders " + actor.underOrders() + ", ledger " + village.workLedger().delivered(PhysicalWork.WOODCUTTER)
+                    + ", stock " + village.stockpile().snapshot()));
+            helper.assertTrue(village.workLedger().delivered(PhysicalWork.WOODCUTTER) == TRUNK_HEIGHT,
+                    "the wood is delivered, ledger has " + village.workLedger().delivered(PhysicalWork.WOODCUTTER));
+            villages(helper).remove(village.id());
+            village.census().serving().forEach(person -> person.body().map(level::getEntity).ifPresent(Entity::discard));
         });
     }
 

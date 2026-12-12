@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
+import com.devscafe.citymustgrow.common.census.Offices;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.defense.LevelLighting;
 import com.devscafe.citymustgrow.core.app.VillageDeliveries;
@@ -89,9 +90,19 @@ public final class PhysicalWork {
     public static final int ULTRA_SPEED = 10;
     /** Villagers this far from the center belong to the village. */
     public static final int VILLAGE_RADIUS = 48;
+    /**
+     * The office (actor persona) of each trade with tools (decision {@code villagers-oficios-e-governacao}
+     * §3): an inhabitant given one of these jobs takes up the office and works as an actor of it.
+     */
+    public static final Map<ResourceId, ResourceId> WORK_OFFICES = Map.of(
+            FARMER, ResourceId.parse("citymustgrow:farmer"),
+            WOODCUTTER, ResourceId.parse("citymustgrow:woodcutter"),
+            MINER, ResourceId.parse("citymustgrow:miner"));
+    /** Off work, a gatherer strolls this close to the center. */
+    private static final int WORKER_HOME_RADIUS = 32;
 
     /** A job: how many workers a village wants for it and how one of them starts working. */
-    private record Trade(ToIntFunction<Village> wanted, BiFunction<Village, Villager, Optional<WorkerTask>> start) {
+    private record Trade(ToIntFunction<Village> wanted, BiFunction<Village, WorkerBody, Optional<WorkerTask>> start) {
     }
 
     private record Assignment(ResourceId job, WorkerTask task) {
@@ -120,6 +131,9 @@ public final class PhysicalWork {
     static final long UNREACHABLE_TICKS = 6_000;
     /** Since when each unemployed villager has had nothing to do. */
     private final Map<UUID, Long> idleSince = new HashMap<>();
+    /** Since when each gatherer actor has had no job: after {@link JobQuota#IDLE_TICKS} it leaves its office. */
+    private final Map<UUID, Long> joblessSince = new HashMap<>();
+    private final Personas personas;
     private int speed = 1;
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
@@ -135,6 +149,7 @@ public final class PhysicalWork {
                         Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas,
                         Optional<java.util.function.Supplier<com.devscafe.citymustgrow.core.economy.MaterialCosts>> costs) {
         this.level = level;
+        this.personas = personas;
         this.builders = new LevelBuilders(level, personas);
         this.lighting = new LevelLighting(level);
         this.cartography = new LevelCartography(level, villages::save);
@@ -250,6 +265,7 @@ public final class PhysicalWork {
                     sendBuilder(village, staffed, jobs);
                 });
         idleSince.keySet().retainAll(seen);
+        joblessSince.keySet().retainAll(seen);
         showTools(staffed);
         assignments.entrySet().stream()
                 .filter(entry -> staffed.get(entry.getKey()) != entry.getValue())
@@ -301,8 +317,8 @@ public final class PhysicalWork {
 
     private Trade gathering(ResourceId job, Function<Village, WorkSource> source, GatheringTask.Settings settings,
                             List<Recipe> recipes) {
-        return new Trade(village -> village.workforce().workers(job), (village, villager) -> Optional.of(
-                new GatheringTask(source.apply(village), new VillagerBody(villager), village.site().center(),
+        return new Trade(village -> village.workforce().workers(job), (village, body) -> Optional.of(
+                new GatheringTask(source.apply(village), body, village.site().center(),
                         VillageDeliveries.forJob(village, job, villages, recipes), settings, unreachable(village, job))));
     }
 
@@ -311,9 +327,9 @@ public final class PhysicalWork {
                 key -> new UnreachablePlaces(level::getGameTime, UNREACHABLE_TICKS));
     }
 
-    private Optional<WorkerTask> startBuilding(Village village, Villager villager) {
+    private Optional<WorkerTask> startBuilding(Village village, WorkerBody body) {
         return village.construction().flatMap(site -> blueprints.find(site.blueprint())
-                .map(loaded -> builderTask(village, site, loaded, new VillagerBody(villager))));
+                .map(loaded -> builderTask(village, site, loaded, body)));
     }
 
     /**
@@ -481,44 +497,156 @@ public final class PhysicalWork {
      * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the level's
      * quota, then a builder's helper. Returns who does what in this village. Only in
      * working hours: at night vanilla villagers rest (RP.9); the bookkeeping of who is idle goes on.
+     *
+     * <p>Trades with tools are offices (decision §3): an inhabitant of the village given a farmer's,
+     * woodcutter's or miner's job takes up the office and works as an actor of it
+     * ({@link #WORK_OFFICES}); the village's gatherer actors keep their trade while it is wanted, take
+     * up another when it is not, and go back to being villagers after a day with none. A villager
+     * the census has not taken in yet works as a villager, as before.
      */
     private Map<UUID, ResourceId> staff(Village village, Map<UUID, Assignment> staffed, Set<UUID> seen) {
         var candidates = unemployedAround(village).stream()
                 .filter(villager -> !staffed.containsKey(villager.getUUID()))
                 .collect(Collectors.toMap(Villager::getUUID, villager -> villager, (a, b) -> a, LinkedHashMap::new));
+        var workers = gatherersOf(village).stream()
+                .filter(actor -> !staffed.containsKey(actor.getUUID()))
+                .collect(Collectors.toMap(Actor::getUUID, actor -> actor, (a, b) -> a, LinkedHashMap::new));
         long now = level.getGameTime();
-        candidates.keySet().forEach(id -> {
+        // The village's gatherers first: they hold their trade.
+        var ids = new java.util.ArrayList<UUID>(workers.keySet());
+        ids.addAll(candidates.keySet());
+        ids.forEach(id -> {
             seen.add(id);
             idleSince.putIfAbsent(id, now);
         });
-        var current = assignments.entrySet().stream()
-                .filter(entry -> candidates.containsKey(entry.getKey()))
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().job()));
+        var current = new HashMap<UUID, ResourceId>();
+        assignments.forEach((id, assignment) -> {
+            if (candidates.containsKey(id) || workers.containsKey(id)) {
+                current.put(id, assignment.job());
+            }
+        });
+        workers.forEach((id, actor) -> jobOf(actor).ifPresent(job -> current.putIfAbsent(id, job)));
 
         var usual = new LinkedHashMap<ResourceId, Integer>();
         List.of(BUILDER, FARMER, WOODCUTTER, MINER).forEach(job -> usual.put(job, trades.get(job).wanted().applyAsInt(village)));
-        var jobs = new LinkedHashMap<>(WorkerAssignment.assign(usual, current, List.copyOf(candidates.keySet())));
+        var jobs = new LinkedHashMap<>(WorkerAssignment.assign(usual, current, ids));
 
         int quota = JobQuota.perTrade(VillageLevel.of(village), village.population());
         var extra = new LinkedHashMap<ResourceId, Integer>();
         extra.put(WOODCUTTER, Math.max(0, quota - count(jobs, WOODCUTTER)));
         extra.put(MINER, Math.max(0, quota - count(jobs, MINER)));
         extra.put(EXTRA_BUILDER, trades.get(EXTRA_BUILDER).wanted().applyAsInt(village));
-        var veterans = candidates.keySet().stream()
+        var veterans = ids.stream()
                 .filter(id -> !jobs.containsKey(id))
                 .filter(id -> now - idleSince.getOrDefault(id, now) >= JobQuota.IDLE_TICKS)
                 .toList();
         jobs.putAll(WorkerAssignment.assign(extra, current, veterans));
+        dischargeJobless(village, workers, jobs, now);
 
         var assigned = new HashMap<UUID, ResourceId>();
         if (!Walls.isWorkingHours(level.getDayTime())) {
             return assigned; // RP.9: vanilla villagers never work at night; only our actors do
         }
-        jobs.forEach((id, job) -> keepOrStart(village, candidates.get(id), job).ifPresent(assignment -> {
-            staffed.put(id, assignment);
-            assigned.put(id, job);
-        }));
+        jobs.forEach((id, job) -> {
+            var actor = workers.get(id);
+            if (actor != null) {
+                retrade(village, actor, job);
+            } else if (candidates.containsKey(id)) {
+                actor = takeUp(village, candidates.get(id), job).orElse(null);
+            } else {
+                return;
+            }
+            UUID worker = actor != null ? actor.getUUID() : id;
+            WorkerBody body = actor != null ? new ActorBody(actor) : new VillagerBody(candidates.get(id));
+            keepOrStart(village, worker, body, job).ifPresent(assignment -> {
+                staffed.put(worker, assignment);
+                assigned.put(worker, job);
+            });
+        });
         return assigned;
+    }
+
+    /** The village's gatherer actors around (an inhabitant in a farmer's, woodcutter's or miner's office). */
+    private List<Actor> gatherersOf(Village village) {
+        var center = village.site().center();
+        var centerPos = new BlockPos(center.x(), center.y(), center.z());
+        return level.getEntitiesOfClass(Actor.class, new AABB(centerPos).inflate(VILLAGE_RADIUS),
+                        actor -> actor.isAlive() && actor.village().filter(village.id()::equals).isPresent()
+                                && jobOf(actor).isPresent() && !offDuty.test(actor.getUUID()))
+                .stream()
+                .sorted(Comparator.comparingDouble((Actor actor) -> actor.blockPosition().distSqr(centerPos))
+                        .thenComparing(Actor::getUUID))
+                .toList();
+    }
+
+    /** The job of a gatherer actor's office. */
+    private static Optional<ResourceId> jobOf(Actor actor) {
+        return actor.persona().flatMap(office -> WORK_OFFICES.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(office))
+                .map(Map.Entry::getKey)
+                .findFirst());
+    }
+
+    /**
+     * An inhabitant villager given a trade with tools takes up its office: an actor of it stands
+     * where the villager stood. Empty (it works as a villager) for any other job, a villager the
+     * census has not taken in, or an office whose persona is not loaded.
+     */
+    private Optional<Actor> takeUp(Village village, Villager villager, ResourceId job) {
+        var office = WORK_OFFICES.get(job);
+        if (office == null) {
+            return Optional.empty();
+        }
+        var person = village.census().byBody(villager.getUUID())
+                .filter(com.devscafe.citymustgrow.core.village.Inhabitant::living)
+                .filter(inhabitant -> !inhabitant.serving());
+        if (person.isEmpty()) {
+            return Optional.empty();
+        }
+        return personas.get(office).map(persona -> {
+            var actor = Offices.enlist(level, village, new Offices.Recruit(person.get(), villager), persona);
+            serve(village, actor, persona);
+            villages.save(village);
+            return actor;
+        });
+    }
+
+    /** A gatherer actor given another trade with tools takes up that office instead (same inhabitant). */
+    private void retrade(Village village, Actor actor, ResourceId job) {
+        var office = WORK_OFFICES.get(job);
+        if (office == null || actor.persona().filter(office::equals).isPresent()) {
+            return;
+        }
+        var person = village.census().byBody(actor.getUUID()).filter(com.devscafe.citymustgrow.core.village.Inhabitant::serving);
+        personas.get(office).filter(persona -> person.isPresent()).ifPresent(persona -> {
+            village.census().changeOffice(person.get().id(), office);
+            actor.applyPersona(persona);
+            serve(village, actor, persona);
+            villages.save(village);
+        });
+    }
+
+    private void serve(Village village, Actor actor, com.devscafe.citymustgrow.common.actor.Persona persona) {
+        actor.serve(village.id(), village.name(), persona);
+        village.census().byBody(actor.getUUID())
+                .ifPresent(person -> actor.setCustomName(Offices.name(person, actor.getCustomName())));
+        var center = village.site().center();
+        actor.setHomeTo(new BlockPos(center.x(), center.y(), center.z()), WORKER_HOME_RADIUS);
+    }
+
+    /** A gatherer actor with no job for a day leaves its office: a villager again, with the trade it had. */
+    private void dischargeJobless(Village village, Map<UUID, Actor> workers, Map<UUID, ResourceId> jobs, long now) {
+        workers.forEach((id, actor) -> {
+            if (jobs.containsKey(id)) {
+                joblessSince.remove(id);
+                return;
+            }
+            long since = joblessSince.computeIfAbsent(id, key -> now);
+            if (now - since >= JobQuota.IDLE_TICKS && Offices.discharge(level, village, actor).isPresent()) {
+                joblessSince.remove(id);
+                villages.save(village);
+            }
+        });
     }
 
     private static int count(Map<UUID, ResourceId> jobs, ResourceId job) {
@@ -526,12 +654,12 @@ public final class PhysicalWork {
     }
 
     /** The worker's current task if it is still doing this job, otherwise a fresh one. */
-    private Optional<Assignment> keepOrStart(Village village, Villager villager, ResourceId job) {
-        var existing = assignments.get(villager.getUUID());
+    private Optional<Assignment> keepOrStart(Village village, UUID worker, WorkerBody body, ResourceId job) {
+        var existing = assignments.get(worker);
         if (existing != null && existing.job().equals(job) && !existing.task().finished()) {
             return Optional.of(existing);
         }
-        return trades.get(job).start().apply(village, villager).map(task -> new Assignment(job, task));
+        return trades.get(job).start().apply(village, body).map(task -> new Assignment(job, task));
     }
 
     private List<Villager> unemployedAround(Village village) {

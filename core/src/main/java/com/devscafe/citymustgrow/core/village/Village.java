@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.village;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -24,13 +25,13 @@ public final class Village {
     private final SimRandom random;
     private Storehouse storehouse;
     private Construction construction;
-    private int population;
+    private final Census census;
     private int homes;
     private int level = VillageLevel.HAMLET;
     private long simulatedUntil;
 
     private Village(VillageId id, String name, VillageSite site, Stockpile stockpile, Workforce workforce,
-                    SimRandom random, int population, int homes, long simulatedUntil) {
+                    SimRandom random, int homes, long simulatedUntil) {
         this.id = Objects.requireNonNull(id, "id");
         this.name = Objects.requireNonNull(name, "name");
         this.site = Objects.requireNonNull(site, "site");
@@ -38,7 +39,7 @@ public final class Village {
         this.stockpile.limitedBy(good -> Storage.capacity(this, good));
         this.workforce = Objects.requireNonNull(workforce, "workforce");
         this.random = Objects.requireNonNull(random, "random");
-        this.population = population;
+        this.census = new Census(id.value().getMostSignificantBits() ^ Long.rotateLeft(id.value().getLeastSignificantBits(), 1));
         this.homes = homes;
         this.simulatedUntil = simulatedUntil;
     }
@@ -50,7 +51,7 @@ public final class Village {
     public static Village found(VillageId id, VillageSite site, String name, long worldSeed, long gameTime) {
         var random = SimRandom.seeded(worldSeed).fork(id.value().getMostSignificantBits())
                 .fork(id.value().getLeastSignificantBits());
-        return new Village(id, name, site, new Stockpile(), new Workforce(), random, 0, 0, gameTime);
+        return new Village(id, name, site, new Stockpile(), new Workforce(), random, 0, gameTime);
     }
 
     /** Rebuilds a village from persisted state; the result shares nothing with the snapshot. */
@@ -60,7 +61,7 @@ public final class Village {
         var workforce = new Workforce();
         workforce.assign(snapshot.workforce());
         var village = new Village(snapshot.id(), snapshot.name(), snapshot.site(), stockpile, workforce,
-                SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.homes(),
+                SimRandom.fromState(snapshot.randomState()), snapshot.homes(),
                 snapshot.simulatedUntil());
         village.policies.restore(snapshot.jobModifiers(), snapshot.rulesLastFired());
         village.workLedger.restore(snapshot.workDelivered());
@@ -69,6 +70,11 @@ public final class Village {
         village.construction = snapshot.construction().map(Construction::restore).orElse(null);
         village.life.restore(snapshot.life());
         village.level = Math.max(VillageLevel.HAMLET, snapshot.level());
+        village.census.restore(snapshot.census());
+        // A village saved before it had a census counted its people only: they come, unnamed till now.
+        while (village.census.living() < snapshot.population()) {
+            village.census.arrive(village.day());
+        }
         return village;
     }
 
@@ -89,8 +95,14 @@ public final class Village {
         site = new VillageSite(center, site.landscape());
     }
 
+    /** How many live in the village: the living of its {@link #census()}. */
     public int population() {
-        return population;
+        return census.living();
+    }
+
+    /** The village's people by name, their families and who is in the world. */
+    public Census census() {
+        return census;
     }
 
     /** Beds observed around the meeting point: the housing capacity of the village. */
@@ -233,15 +245,29 @@ public final class Village {
         return life.incidents().recent(kind, day());
     }
 
+    /** {@code amount} grown newcomers come to live in the village. */
     public void growPopulation(int amount) {
         requireNonNegative(amount);
-        population += amount;
+        for (int i = 0; i < amount; i++) {
+            census.arrive(day());
+        }
     }
 
-    /** Removes up to {@code amount} villagers; population never drops below zero. */
-    public void shrinkPopulation(int amount) {
+    /** {@code amount} children are born today to the village's couples. */
+    public void bear(int amount) {
         requireNonNegative(amount);
-        population = Math.max(0, population - amount);
+        census.bear(amount, day());
+    }
+
+    /** Up to {@code amount} villagers leave; population never drops below zero. Returns who left. */
+    public List<Inhabitant> shrinkPopulation(int amount) {
+        requireNonNegative(amount);
+        return census.depart(amount, day());
+    }
+
+    /** People of another village come to live here as they are. */
+    public void receive(List<Inhabitant> newcomers) {
+        census.receive(newcomers, day());
     }
 
     public void markSimulatedUntil(long gameTime) {
@@ -249,10 +275,10 @@ public final class Village {
     }
 
     public VillageSnapshot snapshot() {
-        return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
+        return new VillageSnapshot(id, name, site, population(), homes, stockpile.snapshot(), workforce.assignments(),
                 policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse(), plan.lots(),
                 construction().map(Construction::state), life.state(),
-                random.state(), simulatedUntil, level);
+                random.state(), simulatedUntil, level, census.state());
     }
 
     private static void requireNonNegative(int amount) {

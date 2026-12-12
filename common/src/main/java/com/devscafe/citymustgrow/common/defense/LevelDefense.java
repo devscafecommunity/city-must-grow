@@ -2,9 +2,9 @@ package com.devscafe.citymustgrow.common.defense;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
-import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.actor.Persona;
 import com.devscafe.citymustgrow.common.actor.Personas;
+import com.devscafe.citymustgrow.common.census.Offices;
 import com.devscafe.citymustgrow.common.content.WorldContent;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.Actor;
@@ -24,6 +24,7 @@ import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -75,6 +76,11 @@ public final class LevelDefense {
     private static final int GOLEM_SPAWN_HEIGHT = 6;
     /** The founding garrison comes half a minute after the village is found. */
     public static final long GARRISON_DELAY_TICKS = 600;
+    /**
+     * After its garrison delay a village waits this long for grown villagers to enlist (its people
+     * may not all be in the world yet); then it settles for the guards it has.
+     */
+    public static final long GARRISON_WAIT_TICKS = 2_400;
     public static final ResourceId SPOTTER = ResourceId.parse("citymustgrow:spotter");
     private static final double SPOTTER_FLEE_RANGE = 10;
     /** The spotter stops this long (three seconds) at every point of its round to look round. */
@@ -133,6 +139,7 @@ public final class LevelDefense {
     private final DefenseScan scan;
     private final Supplier<WorldContent> content;
     private final Personas personas;
+    private final StrategistTables tables;
     private final Allies allies;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
@@ -179,6 +186,7 @@ public final class LevelDefense {
                         Personas personas, Allies allies) {
         this.allies = allies;
         this.level = level;
+        this.tables = new StrategistTables(level);
         this.villages = villages;
         this.content = content;
         this.personas = personas;
@@ -668,27 +676,37 @@ public final class LevelDefense {
         if (!rosters.garrisoned(village.id())) {
             long seen = firstSeen.computeIfAbsent(village.id(), id -> now);
             if (now - seen >= GARRISON_DELAY_TICKS && village.population() >= GuardRecruitment.SETTLED_POPULATION) {
-                garrison(watch, now);
+                garrison(watch, now, now - seen >= GARRISON_DELAY_TICKS + GARRISON_WAIT_TICKS);
             }
             return;
         }
         keepSpotter(watch, now);
         keepCleric(watch, now);
         var recruitment = content.get().recruitment();
+        if (dischargeExtra(watch, recruitment)) {
+            return;
+        }
         var lastHire = rosters.lastHire(village.id());
         // R3.5: a guard that fell is replaced first, without waiting for the hiring pace (out of danger).
         boolean replacing = rosters.unreplaced(village.id()) > 0 && !underAttack(village.id());
         long sinceLastHire = replacing ? Long.MAX_VALUE
                 : lastHire.stream().map(last -> now - last).findFirst().orElse(Long.MAX_VALUE);
+        // Guards come from the village's people: no grown villager free to take up the office, no guard.
+        if (!canRaise(watch, recruitment)) {
+            return;
+        }
+        // Past its garrison, the defense as a whole (guards, spotter, cleric) takes at most half the people.
+        if (watch.guards().size() >= recruitment.garrison(village.population())
+                && watch.guards().size() + support(village) >= recruitment.serving(village.population())) {
+            return;
+        }
         // Beyond its garrison a village hires only while its need for security asks for more guards.
         var paid = recruitment.tryHire(village, watch.guards().size(), () -> ordered.test(village, VillageWork.GUARDS),
-                sinceLastHire, lastHire.isPresent());
+                sinceLastHire, lastHire.isPresent(), tables.has(village));
         if (paid.isEmpty()) {
             return;
         }
-        guardPersona(recruitment, watch.guards().size())
-                .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
-                .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
+        raiseGuard(watch, recruitment, watch.guards().size())
                 .ifPresentOrElse(guard -> {
                     rosters.hire(village.id(), guard.getUUID(), now);
                     if (replacing) {
@@ -700,25 +718,96 @@ public final class LevelDefense {
 
     /**
      * Half a minute after the village is first watched (found, or first seen since this update), it
-     * gets its founding garrison, free: a guard for each round and a spotter. Guards it already
-     * has count towards it.
+     * gets its founding garrison, free: a guard for each round, as far as its people allow, enlisted
+     * from its grown villagers, and a spotter. Guards it already has count towards it. While its
+     * villagers are not all in the world yet it waits for them, up to {@link #GARRISON_WAIT_TICKS}
+     * ({@code giveUp}): then it settles for the guards it has.
      */
-    private void garrison(VillageWatch watch, long now) {
+    private void garrison(VillageWatch watch, long now, boolean giveUp) {
         var village = watch.village();
         var recruitment = content.get().recruitment();
-        int missing = Math.max(0, Math.min(recruitment.maxGuards(), GuardTactics.ROUND_GUARDS) - watch.guards().size());
+        int missing = Math.max(0, recruitment.garrison(village.population()) - watch.guards().size());
+        int raised = 0;
         for (int i = 0; i < missing; i++) {
-            guardPersona(recruitment, watch.guards().size() + i)
-                    .<PathfinderMob>flatMap(persona -> hireActor(watch, persona))
-                    .or(() -> spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast))
-                    .ifPresent(guard -> rosters.hire(village.id(), guard.getUUID(), now));
+            var guard = raiseGuard(watch, recruitment, watch.guards().size() + i);
+            if (guard.isEmpty()) {
+                break;
+            }
+            rosters.hire(village.id(), guard.get().getUUID(), now);
+            raised++;
         }
-        if (watch.spotter().isEmpty()) {
+        if (watch.spotter().isEmpty() && rosters.spotter(village.id()).isEmpty()) {
             sendSpotter(watch);
         }
-        sendCleric(watch);
-        rosters.markGarrisoned(village.id(), now);
-        CityMustGrow.LOG.info("{} gets its garrison: {} guards and a spotter", village.name(), missing);
+        if (ward.clericOf(village).isEmpty()) {
+            sendCleric(watch);
+        }
+        if (raised > 0) {
+            villages.save(village);
+        }
+        if (raised == missing || giveUp) {
+            rosters.markGarrisoned(village.id(), now);
+            CityMustGrow.LOG.info("{} gets its garrison: {} guards enlisted of {} wanted, and a spotter",
+                    village.name(), raised, missing);
+        }
+    }
+
+    /**
+     * The next guard: a grown villager of the village takes up the office of the archetype's
+     * persona. An iron golem only when no guard persona is loaded (a data pack without them).
+     */
+    private Optional<PathfinderMob> raiseGuard(VillageWatch watch, GuardRecruitment recruitment, int guards) {
+        var persona = guardPersona(recruitment, guards);
+        if (persona.isEmpty()) {
+            return spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast);
+        }
+        return enlist(watch, persona.get());
+    }
+
+    /** Whether a guard can be raised now: a grown villager is free to enlist, or guards are golems. */
+    private boolean canRaise(VillageWatch watch, GuardRecruitment recruitment) {
+        return guardPersona(recruitment, watch.guards().size()).isEmpty()
+                || !Offices.recruits(level, watch.village()).isEmpty();
+    }
+
+    /** A grown villager of the village (unemployed first) becomes a guard actor of {@code persona}. */
+    private Optional<PathfinderMob> enlist(VillageWatch watch, Persona persona) {
+        var village = watch.village();
+        return Offices.recruits(level, village).stream().findFirst().map(recruit -> {
+            var actor = Offices.enlist(level, village, recruit, persona);
+            kitFromStock(persona, village);
+            actor.serve(village.id(), village.name(), persona);
+            actor.setCustomName(Offices.name(village.census().find(recruit.person().id()).orElseThrow(),
+                    actor.getCustomName()));
+            actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);
+            CityMustGrow.LOG.info("{} enlists {} as {}", village.name(), recruit.person().fullName(), persona.id());
+            return actor;
+        });
+    }
+
+    /**
+     * A village whose people shrank below what its guards need (one in {@link GuardRecruitment#SHARE})
+     * discharges one guard, out of danger: the last enlisted goes back to being a villager. Guards
+     * that are no inhabitant (golems, actors from before the census took them in) are never
+     * discharged. Returns whether one was.
+     */
+    private boolean dischargeExtra(VillageWatch watch, GuardRecruitment recruitment) {
+        var village = watch.village();
+        if (underAttack(village.id()) || watch.guards().size() <= recruitment.serving(village.population())) {
+            return false;
+        }
+        var guards = new ArrayList<>(watch.guards());
+        java.util.Collections.reverse(guards);
+        for (var guard : guards) {
+            if (guard instanceof com.devscafe.citymustgrow.common.actor.Actor actor
+                    && Offices.discharge(level, village, actor).isPresent()) {
+                rosters.dismiss(village.id(), actor.getUUID());
+                villages.save(village);
+                CityMustGrow.LOG.info("{} discharges a guard: too few people", village.name());
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A lost spotter is replaced, free, a day after it was missed. */
@@ -749,8 +838,53 @@ public final class LevelDefense {
         }
     }
 
+    /**
+     * The most guards the village may field now ({@link GuardRecruitment#cap}): past its founding
+     * garrison only with a strategist's table in its land, up to what its level and people allow.
+     */
+    public int guardCap(Village village) {
+        return content.get().recruitment().cap(village.population(), VillageLevel.of(village), tables.has(village));
+    }
+
+    /**
+     * What a strategist's table at {@code pos} tells: the village it stands in, its guards and how
+     * many it may field. Empty if it stands in no village's land.
+     */
+    public Optional<Component> tableReport(BlockPos pos) {
+        var here = com.devscafe.citymustgrow.common.world.SettlementScanner.position(pos);
+        return villages.all().stream()
+                .filter(village -> village.site().center().horizontalDistanceSquared(here)
+                        <= (long) StrategistTables.RADIUS * StrategistTables.RADIUS)
+                .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)))
+                .map(village -> {
+                    tables.forget(village.id());
+                    return Component.translatable("citymustgrow.strategist_table.report", village.name(),
+                            rosters.hired(village.id()).size(), guardCap(village), village.population(), VillageLevel.of(village));
+                });
+    }
+
+    /** How many of the village's people serve as its spotter or its cleric. */
+    private static int support(Village village) {
+        return (int) village.census().serving().stream()
+                .filter(person -> person.office().filter(office -> office.equals(com.devscafe.citymustgrow.core.village.Inhabitant.SPOTTER)
+                        || office.equals(com.devscafe.citymustgrow.core.village.Inhabitant.CLERIC)).isPresent())
+                .count();
+    }
+
+    /** The village's cleric: one of its grown villagers takes up the office, if one can be spared. */
     private void sendCleric(VillageWatch watch) {
-        personas.get(ClericWard.CLERIC).flatMap(persona -> hireActor(watch, persona));
+        personas.get(ClericWard.CLERIC).filter(persona -> canSpare(watch)).flatMap(persona -> enlist(watch, persona));
+    }
+
+    /**
+     * Whether the village can spare one of its grown villagers for an office besides its guards (its
+     * spotter, its cleric): the defense as a whole takes at most one in {@link GuardRecruitment#SHARE}
+     * of its people, guards first, and another always stays a villager.
+     */
+    private boolean canSpare(VillageWatch watch) {
+        var village = watch.village();
+        return village.census().inDefense() < content.get().recruitment().serving(village.population())
+                && Offices.recruits(level, village).size() >= 2;
     }
 
     /** What the cleric did last in the village, and the coverage of its care. */
@@ -759,8 +893,9 @@ public final class LevelDefense {
                 care.clericPresent() ? "present" : "missing", care.doing(), care.wounded(), care.population()));
     }
 
+    /** The village's spotter: one of its grown villagers takes up the office, if one can be spared. */
     private void sendSpotter(VillageWatch watch) {
-        personas.get(SPOTTER).flatMap(persona -> hireActor(watch, persona))
+        personas.get(SPOTTER).filter(persona -> canSpare(watch)).flatMap(persona -> enlist(watch, persona))
                 .ifPresent(spotter -> rosters.setSpotter(watch.village().id(), Optional.of(spotter.getUUID())));
     }
 
@@ -792,18 +927,6 @@ public final class LevelDefense {
     /** Pieces of kit each village's guards took from its stock since the server started (debug, tests). */
     public int kitTaken(VillageId village) {
         return kitTaken.getOrDefault(village, 0);
-    }
-
-    /** A new actor of the persona near the center, named after the village it serves. */
-    private Optional<PathfinderMob> hireActor(VillageWatch watch, Persona persona) {
-        return spawnNear(ActorType.get(), watch).map(actor -> {
-            actor.applyPersona(persona);
-            kitFromStock(persona, watch.village());
-            actor.serve(watch.village().id(), watch.village().name(), persona);
-            // Off duty it strolls about the village, not off into the world.
-            actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);
-            return actor;
-        });
     }
 
     private <T extends PathfinderMob> Optional<T> spawnNear(EntityType<T> type, VillageWatch watch) {
