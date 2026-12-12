@@ -292,8 +292,9 @@ final class BuildingGameTests {
     /**
      * Sixth playtest: the houses the village of that playtest built (the very recipes in its log)
      * finished "with problems: [PATH]": the builder asked for the way to their door a second before
-     * the village laid it. Each is built here as it was there: looked over, it is sound; its door
-     * opens onto a way once its footpath is laid, which is when that is asked.
+     * the village laid it. Each is built here as it was there (the same sizes and seeds, drawn by
+     * the generator's version of today): looked over, it is sound; its door opens onto a way once
+     * its footpath is laid, which is when that is asked.
      */
     static void theHousesOfThePlaytestOpenOntoAWayOnceTheirFootpathIsLaid(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
@@ -313,7 +314,7 @@ final class BuildingGameTests {
         var findings = new java.util.ArrayList<String>();
         for (var recipe : List.of("7x7/1f1b/oak/21aed04d8a0481bf", "6x5/1f1b/oak/a6a3f334e01d8d7f",
                 "5x7/1f1b/oak/3bedb4a36a2cd6e9")) {
-            var id = ResourceId.parse("citymustgrow:generated/house/v2/" + recipe);
+            var id = ResourceId.parse("citymustgrow:generated/house/v" + HouseGenerator.VERSION + "/" + recipe);
             var house = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
             var outcome = service.start(village, ResourceId.of("citymustgrow", "house"), house.blueprint(),
                     new LevelTerrain(level));

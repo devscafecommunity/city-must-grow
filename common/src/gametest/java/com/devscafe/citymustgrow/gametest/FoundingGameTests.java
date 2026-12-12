@@ -50,7 +50,8 @@ final class FoundingGameTests {
 
     /**
      * Within a few seconds a found village sets land aside for its town hall, as close to its bell
-     * as the ground allows: on the floor, off the plaza, not counted as a town hall yet.
+     * as the ground allows: wide enough for the castle it will grow into, off the plaza, not counted
+     * as a town hall yet.
      */
     static void aFoundVillageSetsItsTownHallPlotAside(GameTestHelper helper) {
         floor(helper, 47);
@@ -60,10 +61,9 @@ final class FoundingGameTests {
             var plot = Plots.plotFor(village.plan(), TownHall.ID);
             helper.assertTrue(plot.isPresent(), "the village should set a plot aside for its town hall");
             var lot = plot.orElseThrow();
-            var min = helper.absolutePos(BlockPos.ZERO);
-            helper.assertTrue(lot.origin().x() >= min.getX() && lot.maxX() <= min.getX() + 47
-                            && lot.origin().z() >= min.getZ() && lot.maxZ() <= min.getZ() + 47,
-                    "the plot should lie on the floor: " + lot);
+            // The plot is as wide as the castle the hall will grow into (27): on a floor of 48 kept 5 off
+            // the bell it cannot lie on it, so it is set on the level land beyond, as near as it lies.
+            helper.assertTrue(lot.width() == 27 && lot.depth() == 27, "the plot should keep the castle's ground: " + lot);
             helper.assertTrue(lot.distanceSquaredTo(village.site().center()) >= 25, "the plot should keep off the plaza");
             helper.assertTrue(TownHall.built(village).isEmpty(), "a plot is not a town hall");
             clear(helper, village, 47);
