@@ -75,7 +75,7 @@ do eixo em vez de a escolher pela praça.
   necessidade (prosperidade? fé?) antes do passo 3.~~ Fechada no passo 3b: necessidade nova `faith`
   (pressão 9), capela no nível 3, igreja no 5, catedral no 6, os três no mesmo lote de 21 por 29.
   Ver secção 6, passo 3b.
-- **Graus do salão.** Proposta: salão no nível 1, paço no 4, castelo no 6 (capital).
+- ~~**Graus do salão.**~~ Fechada: salão no nível 1, paço no 4 (passo 2b), castelo no 6 (capital).
 - **Torre de arqueiro.** Pode passar a ser uma `watchtower` com mais andares e o posto no
   `LOOKOUT`, em vez do template próprio.
 
@@ -148,7 +148,7 @@ Onde difere do desenho, e porquê:
 |---|---|---|
 | Os âncoras substituem a busca do sino | A busca fica, limitada ao interior | O sino e as bancadas não têm lugar marcado no salão; o canto mais arrumado continua a ser a regra, só não pode ser lá fora. Num salão de grau 1 a busca antiga já acertava em todas as receitas vistas (360 simuladas e duas em GameTest): o limite é para o castelo, cujo pátio é chão aberto dentro do lote |
 
-Por resolver (passo 2b, paço e castelo):
+Por resolver (passo 2b, paço e castelo; os dois primeiros resolvidos no passo 2b):
 
 - **A câmara é um id.** O jogo reconhece a câmara pelo `building` do lote (`TownHall.ID`), e a
   progressão pede `built.citymustgrow:town_hall`. Um `upgrades_to` para `manor` e `castle` troca o
@@ -341,3 +341,71 @@ Por resolver:
   já verifica os templates de recurso e os tamanhos gerados dos três, e a melhoria no mesmo lote
   está testada em `core` (`VillageDesignsTest`), mas uma vila a construir a capela e a melhorá-la
   ainda não foi vista.
+
+### Passo 2b: paço (feito)
+
+O que existe:
+
+- **O paço é um edifício seu, e é a câmara.** `manor` (nível 4): `hall` de grau 2, 19 a 21 de
+  largura e 15 a 17 de fundo, só gerado (sem templates). A câmara (`town_hall`) tem
+  `upgrades_to: manor`, e o paço nunca é construído em terreno novo. Das duas saídas da secção
+  anterior escolheu-se a segunda: o lote muda de id, e o jogo passa a saber que `town_hall`,
+  `manor` e `castle` são todos a câmara (`VillageLevel.SEATS`, `isTownHall`). `TownHall.built`, o
+  sino e as bancadas no fim da obra, a bandeira à porta, a adoção de casas, o armazenamento
+  (`Storage`) e as métricas `built.citymustgrow:town_hall`/`buildings.citymustgrow:town_hall`
+  contam qualquer grau; durante a obra do paço a vila continua a ter câmara, como continua a ter as
+  camas de uma casa em obras. A câmara nunca é deitada abaixo para abrir a rua principal.
+- **Porquê a segunda.** Subir de grau sem mudar de id pedia um campo de grau no lote (guardado),
+  uma resposta "melhorar a câmara" nas necessidades e um caminho de melhoria só para ela. Com tipos
+  próprios, o paço usa o caminho que as casas já usam (custa só a diferença, a necessidade só abre
+  com uma câmara de pé, `debug grow why` mostra-o), e só o reconhecimento da câmara muda.
+- **Quando.** Necessidade nova `seat` (pressão 6, a mais baixa): nível 4 e 3 dias de comida. A
+  vila só faz o paço quando nada mais aperta.
+- **Terreno para crescer (`Grounds`, `core.village`).** O lote da câmara é reservado à fundação
+  com o lado do último grau a que a cadeia de `upgrades_to` chega (21 com o paço), ou só com o da
+  câmara se o terreno não dá. A câmara fica ao meio e o resto fica reservado como terreno dela: até
+  quatro plots (`plot/grounds/<id>`) à volta do lote, porque os lotes não se sobrepõem. Como todos
+  os plots, afastam as outras obras e não contam como edifício. Se a obra da câmara for abandonada,
+  o terreno volta a ser o plot inteiro.
+- **Crescer no lugar.** Uma melhoria com terreno, ou de um edifício que tem a praça dentro (a
+  câmara, onde está o sino), não procura lote à volta (`LotPlanner.enlarge` recusa a praça):
+  `ConstructionService.inPlace` vira o edifício novo para o lado para onde o antigo estava virado,
+  põe a porta (`ENTRANCE`) na linha da porta antiga e o lote antigo dentro do novo, e
+  `LotPlanner.fitsGrown` só pede que o chão novo esteja a um caminho de distância dos outros lotes,
+  seja natural e esteja à altura. No terreno da câmara um caminho que a vila lá fez fica debaixo do
+  edifício; fora dele, não. O terreno que sobra volta a ficar à volta do lote novo. O
+  `VillageDesigns.grown` já dava o salão crescido com a mesma semente, e o `HallGenerator` guarda
+  a frente e o eixo da porta para a mesma semente: o paço sobe à volta do salão.
+
+Preço (na mesma unidade das tabelas acima; o paço de 19 a 21 por 15 a 17, níveis 4 a 6):
+
+| Edifício | Planícies, taiga, savana, neve | Deserto |
+|---|---|---|
+| Salão (para comparar) | 284 a 426 | 371 a 531 |
+| Paço inteiro | 790 a 850 | 990 a 1075 |
+| Paço, a melhoria (o salão volta ao stock) | 420 a 564 | 467 a 625 |
+
+O paço é quase todo pedregulho (o rés-do-chão de pedra), por isso quase não muda com a paleta.
+O máximo de um material (cerca de 1060 de pedregulho no deserto) cabe no armazenamento de uma vila
+com câmara e um armazém (4096): o `ShippedContentTest` verifica-o.
+
+Onde difere do desenho, e porquê:
+
+| Desenho | Implementado | Porquê |
+|---|---|---|
+| O lote reserva desde o início o tamanho do último grau, e o edifício fica ao meio | Reserva o plot do último grau à fundação; o lote da câmara é o do salão, e o resto fica como terreno à volta | O lote é a planta (a obra, a orientação e as reparações leem o tamanho do lote); um salão desenhado num lote de castelo crescia o corpo com o lote e custava o dobro |
+| Melhoria para o mesmo tipo | Tipos próprios, reconhecidos como câmara | Ver acima |
+
+Por resolver:
+
+- **Nada foi visto em jogo.** Os testes de `core` fazem crescer salões gerados em paços (doze
+  sementes: frente e linha da porta mantidas, dentro do terreno, com a praça lá dentro); a vila a
+  fazê-lo em jogo ainda não foi vista, nem o sino e as bancadas a voltarem para dentro do paço.
+- **Câmaras sem obra conhecida não crescem.** Uma casa adotada como câmara (vilas geradas) ou uma
+  câmara de antes desta versão não tem planta guardada nem terreno: a vila não a melhora (como já
+  acontecia às casas que não construiu), e a resposta `seat` dá "sem espaço".
+- **Câmaras sem terreno.** Uma câmara construída antes desta versão, ou num lugar onde só coube o
+  plot do salão, só cresce se o chão à volta estiver livre.
+- O plot antigo da câmara (do tamanho do template, 9) é mais pequeno do que o salão gerado (13 a
+  15): numa vila que o reservou antes desta versão a câmara é planeada à parte e o plot fica. Não
+  mexido aqui.

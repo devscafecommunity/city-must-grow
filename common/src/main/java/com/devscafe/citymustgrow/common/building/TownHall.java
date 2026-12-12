@@ -20,7 +20,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Blocks;
 
-/** The village's heart ({@code citymustgrow:town_hall}): where everyone gathers once it is built. */
+/**
+ * The village's heart ({@code citymustgrow:town_hall}, grown later into a manor and a castle:
+ * {@link VillageLevel#SEATS}): where everyone gathers once it is built.
+ */
 public final class TownHall {
 
     public static final ResourceId ID = VillageLevel.TOWN_HALL;
@@ -28,11 +31,11 @@ public final class TownHall {
     private TownHall() {
     }
 
-    /** The town hall's lot, once built (not while under construction). */
+    /** The town hall's lot, of any grade (a manor, a castle), once built (not while under construction). */
     public static Optional<Lot> built(Village village) {
         var underway = village.underway();
         return village.plan().lots().stream()
-                .filter(lot -> lot.building().equals(ID))
+                .filter(lot -> VillageLevel.isTownHall(lot.building()))
                 .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
                 .findFirst();
     }

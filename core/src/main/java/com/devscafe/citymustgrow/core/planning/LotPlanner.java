@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.planning;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.planning.Terrain.Surface;
+import com.devscafe.citymustgrow.core.village.Grounds;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Placement;
@@ -204,6 +205,48 @@ public final class LotPlanner {
         }
         Arrays.sort(heights);
         return reachable(lot, heights[heights.length / 2], Optional.empty(), terrain::column);
+    }
+
+    /**
+     * Whether the building on {@code old} may grow into {@code grown} where it stands, its
+     * {@code grounds} (the box it set aside to grow on, {@link Grounds})
+     * given: {@code grown} keeps a path's width from every lot but the old one and its grounds, and
+     * whatever it takes beyond the old lot is within {@link Settings#maxHeightSpread()} of its height
+     * and natural ground, or, on its grounds, a way the village laid across them meanwhile, which the
+     * building now covers. Unlike {@link #enlarge}, the plaza is not kept clear: this is how the
+     * town hall, which holds the bell, grows.
+     */
+    public boolean fitsGrown(Lot grown, Lot old, Optional<Lot> grounds, VillagePlan plan, Terrain terrain) {
+        int base = old.origin().y();
+        if (plan.lots().stream()
+                .filter(lot -> !lot.equals(old) && !Grounds.isGrounds(lot))
+                .anyMatch(lot -> lot.overlaps(grown, settings.pathMargin()))) {
+            return false;
+        }
+        if (plan.lots().stream()
+                .filter(Grounds::isGrounds)
+                .filter(lot -> grounds.filter(area -> Grounds.holds(area, lot)).isEmpty())
+                .anyMatch(lot -> lot.overlaps(grown, 0))) {
+            // Another building's grounds.
+            return false;
+        }
+        for (int x = grown.origin().x(); x <= grown.maxX(); x++) {
+            for (int z = grown.origin().z(); z <= grown.maxZ(); z++) {
+                if (x >= old.origin().x() && x <= old.maxX() && z >= old.origin().z() && z <= old.maxZ()) {
+                    continue;
+                }
+                int atX = x;
+                int atZ = z;
+                boolean ours = grounds.filter(area -> atX >= area.origin().x() && atX <= area.maxX()
+                        && atZ >= area.origin().z() && atZ <= area.maxZ()).isPresent();
+                var column = terrain.column(x, z);
+                boolean free = column.surface() == Surface.BUILDABLE || ours && column.surface() == Surface.WAY;
+                if (!free || Math.abs(column.groundY() - base) > settings.maxHeightSpread()) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**

@@ -360,7 +360,7 @@ public final class LevelGrowth {
      * the bell its hall, once per server run ({@link NaturalTownHall}).
      */
     private boolean adoptHouse(Village village) {
-        boolean hasHall = village.plan().lots().stream().anyMatch(lot -> lot.building().equals(TownHall.ID));
+        boolean hasHall = village.plan().lots().stream().anyMatch(lot -> VillageLevel.isTownHall(lot.building()));
         if (!houseLooked.add(village.id())) {
             return false;
         }
@@ -402,26 +402,53 @@ public final class LevelGrowth {
     private static boolean needsTownHallPlot(Village village) {
         var plot = Plots.of(TownHall.ID);
         return village.plan().lots().stream()
-                .noneMatch(lot -> lot.building().equals(TownHall.ID) || lot.building().equals(plot));
+                .noneMatch(lot -> VillageLevel.isTownHall(lot.building()) || lot.building().equals(plot));
     }
 
-    /** Sets the town hall's plot aside: square, wide enough for any of the village's hall templates. */
+    /**
+     * Sets the town hall's plot aside: square, wide enough for any of the village's hall templates
+     * and for the largest the generator draws it, and, where the land allows, for the castle it
+     * may grow into (docs/decisions/integracao-dos-geradores.md, step 2b): the hall is raised in its
+     * middle and keeps the rest as its grounds. Where there is no room for that, a plot for the
+     * hall alone.
+     */
     public Optional<Lot> setAsideTownHall(Village village) {
         if (!needsTownHallPlot(village)) {
             return Optional.empty();
         }
-        int side = content.get().buildings().stream()
-                .filter(type -> type.id().equals(TownHall.ID))
+        var buildings = content.get().buildings();
+        var hall = buildings.stream().filter(type -> type.id().equals(TownHall.ID)).findFirst();
+        int templates = hall.stream()
                 .flatMap(type -> type.templatesFor(village.site().landscape()).stream())
                 .flatMap(template -> blueprints.find(template).stream())
                 .mapToInt(found -> Math.max(found.blueprint().width(), found.blueprint().depth()))
                 .max().orElse(0);
-        if (side == 0) {
+        int drawn = hall.flatMap(BuildingType::generated).map(BuildingType.Generated::maxSize).orElse(0);
+        int own = Math.max(templates, drawn);
+        if (own == 0) {
             return Optional.empty();
         }
-        var plot = new LotPlanning(villages, planner).reserve(village, Plots.of(TownHall.ID), side, side, terrain);
-        plot.ifPresent(set -> CityMustGrow.LOG.info("{} sets a plot aside for its town hall at {}", village.name(), set.origin()));
+        int last = Math.max(own, grownSide(buildings, TownHall.ID));
+        var planning = new LotPlanning(villages, planner);
+        var plot = planning.reserve(village, Plots.of(TownHall.ID), last, last, terrain)
+                .or(() -> last > own ? planning.reserve(village, Plots.of(TownHall.ID), own, own, terrain) : Optional.empty());
+        plot.ifPresent(set -> CityMustGrow.LOG.info("{} sets a plot of {} aside for its town hall at {}", village.name(),
+                set.width(), set.origin()));
         return plot;
+    }
+
+    /** The longest side the generator draws any building {@code kind} is improved into, grade after grade. */
+    public static int grownSide(List<BuildingType> buildings, ResourceId kind) {
+        int side = 0;
+        var seen = new java.util.HashSet<ResourceId>();
+        var next = Optional.of(kind);
+        while (next.isPresent() && seen.add(next.get())) {
+            var id = next.get();
+            var type = buildings.stream().filter(known -> known.id().equals(id)).findFirst();
+            side = Math.max(side, type.flatMap(BuildingType::generated).map(BuildingType.Generated::maxSize).orElse(0));
+            next = type.flatMap(BuildingType::upgradesTo);
+        }
+        return side;
     }
 
     /**
@@ -646,14 +673,16 @@ public final class LevelGrowth {
         if (!improved.isEmpty()) {
             return improve(target, type, template, improved, service, ground);
         }
+        // A building that grows where it stands (the town hall) keeps the rest of its plot to grow on.
+        boolean grounds = type.upgradesTo().isPresent();
         var outcome = blueprints.find(blueprints.styles().dress(template, target))
-                .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
+                .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement(), grounds))
                 .orElse(Outcome.NO_TEMPLATE);
         if (outcome == Outcome.NO_ROOM) {
             // A generated building is made to fit: where its first size has no room, its smallest may.
             outcome = VillageDesigns.smallest(target, type)
                     .flatMap(small -> blueprints.find(blueprints.styles().dress(small, target)))
-                    .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement()))
+                    .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement(), grounds))
                     .orElse(outcome);
         }
         return outcome;
@@ -712,6 +741,8 @@ public final class LevelGrowth {
         var built = works.of(village.id());
         var houses = standing(village)
                 .filter(lot -> loaded.progression().improves(lot.building()))
+                // The town hall, whatever its grade, is never taken down for a street.
+                .filter(lot -> !VillageLevel.isTownHall(lot.building()))
                 .filter(lot -> built.stream().anyMatch(work -> work.lot().equals(lot)))
                 .toList();
         var blocking = inTheStreetsWay.apply(village, houses);

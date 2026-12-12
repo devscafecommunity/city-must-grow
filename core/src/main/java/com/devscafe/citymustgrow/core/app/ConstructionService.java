@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Grounds;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
@@ -29,6 +30,10 @@ import java.util.function.Function;
  * without the materials); the building then faces the village center. A building with a plot set
  * aside for it ({@link Plots}) goes there, if it fits. The stone of the foundation the chosen lot
  * needs ({@link Earthworks}, R2.3) is paid with the rest.
+ *
+ * <p>A building that grows a grade where it stands (the town hall into a manor, then a castle)
+ * keeps the rest of its plot as its {@link Grounds}, and grows over them: the larger building is
+ * turned to face where the old one faced, its door on the old door's line.
  */
 public final class ConstructionService {
 
@@ -73,6 +78,17 @@ public final class ConstructionService {
 
     /** As {@link #start(Village, ResourceId, Blueprint, Terrain)}, the lot chosen for its {@link Placement}. */
     public Outcome start(Village village, ResourceId building, Blueprint blueprint, Terrain terrain, Placement placement) {
+        return start(village, building, blueprint, terrain, placement, false);
+    }
+
+    /**
+     * As {@link #start(Village, ResourceId, Blueprint, Terrain, Placement)}; with {@code grounds},
+     * a building raised in the middle of the plot set aside for it keeps the rest of the plot as its
+     * {@link Grounds}, to grow on later. Then only its own lot need still be fit to build on: the
+     * grounds are looked at again when it grows.
+     */
+    public Outcome start(Village village, ResourceId building, Blueprint blueprint, Terrain terrain, Placement placement,
+                         boolean grounds) {
         if (village.construction().isPresent()) {
             return Outcome.BUSY;
         }
@@ -84,13 +100,11 @@ public final class ConstructionService {
         var reserved = Plots.plotFor(village.plan(), building);
         // R2.1: a plot set aside long ago is checked again; one the world has since spoiled is given up.
         var roomy = reserved.filter(set -> set.width() >= blueprint.width() && set.depth() >= blueprint.depth());
-        var plot = roomy.filter(set -> planner.stillFits(set, terrain));
+        var plot = roomy.filter(set -> planner.stillFits(grounds ? centred(set, building, blueprint) : set, terrain));
         if (roomy.isPresent() && plot.isEmpty()) {
             village.plan().remove(roomy.get());
         }
-        var lot = plot.map(set -> new Lot(building, new Position(set.origin().x() + (set.width() - blueprint.width()) / 2,
-                        set.origin().y(), set.origin().z() + (set.depth() - blueprint.depth()) / 2),
-                        blueprint.width(), blueprint.depth()))
+        var lot = plot.map(set -> centred(set, building, blueprint))
                 .or(() -> planner.plan(building, blueprint.width(), blueprint.depth(), lands.apply(village), village.plan(),
                         terrain, placement));
         if (lot.isEmpty()) {
@@ -103,9 +117,18 @@ public final class ConstructionService {
         }
         plot.ifPresent(village.plan()::remove);
         village.plan().add(lot.get());
+        if (grounds) {
+            plot.ifPresent(set -> Grounds.setAside(village.plan(), lot.get(), set));
+        }
         village.startConstruction(new Construction(lot.get(), blueprint.id(), Orientation.facingCenter(blueprint, lot.get(), center)));
         repository.save(village);
         return Outcome.STARTED;
+    }
+
+    /** The lot of {@code blueprint} in the middle of {@code plot}. */
+    private static Lot centred(Lot plot, ResourceId building, Blueprint blueprint) {
+        return new Lot(building, new Position(plot.origin().x() + (plot.width() - blueprint.width()) / 2, plot.origin().y(),
+                plot.origin().z() + (plot.depth() - blueprint.depth()) / 2), blueprint.width(), blueprint.depth());
     }
 
     /**
@@ -137,6 +160,10 @@ public final class ConstructionService {
      * lying either way. The material of the building that comes out goes into the new one, so the
      * village pays only the difference ({@link #upgradeCost}). The new lot takes the old one's turn
      * among the village's lots.
+     *
+     * <p>A building with {@link Grounds}, or one that holds the village's center (its town hall,
+     * where the bell is), grows where it stands instead ({@link #inPlace}): turned to face as it
+     * faced, its door on the old door's line, over its grounds (which then go round the new lot).
      */
     public Outcome upgrade(Village village, Lot old, Blueprint oldBlueprint, int oldRotation, ResourceId building,
                            Blueprint blueprint, Terrain terrain) {
@@ -151,7 +178,13 @@ public final class ConstructionService {
             return Outcome.CANNOT_AFFORD;
         }
         var center = village.site().center();
-        var lot = planner.enlarge(old, building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain)
+        var grounds = Grounds.area(village.plan(), old);
+        var placed = grounds.isPresent() || old.distanceSquaredTo(center) == 0
+                ? Optional.of(inPlace(old, oldBlueprint, oldRotation, building, blueprint))
+                        .filter(grown -> planner.fitsGrown(grown.lot(), old, grounds, village.plan(), terrain))
+                : Optional.<Placed>empty();
+        var lot = placed.map(Placed::lot)
+                .or(() -> planner.enlarge(old, building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain))
                 .or(() -> blueprint.isSquare() ? Optional.empty()
                         : planner.enlarge(old, building, blueprint.depth(), blueprint.width(), center, village.plan(), terrain));
         if (lot.isEmpty()) {
@@ -160,12 +193,63 @@ public final class ConstructionService {
         if (!Payment.tryPay(village.stockpile(), cost, groups)) {
             return Outcome.CANNOT_AFFORD;
         }
+        if (placed.isPresent()) {
+            Grounds.release(village.plan(), old);
+        }
         village.plan().replace(old, lot.get());
-        village.startConstruction(Construction.upgrade(lot.get(), blueprint.id(),
-                Orientation.facingCenter(blueprint, lot.get(), center),
+        // Grounds the building has outgrown are given up; what is left of them goes round it.
+        grounds.filter(area -> placed.isPresent() && Grounds.holds(area, lot.get()))
+                .ifPresent(area -> Grounds.setAside(village.plan(), lot.get(), area));
+        int rotation = placed.map(Placed::rotation).orElseGet(() -> Orientation.facingCenter(blueprint, lot.get(), center));
+        village.startConstruction(Construction.upgrade(lot.get(), blueprint.id(), rotation,
                 new Construction.Replaced(old, oldBlueprint.id(), oldRotation)));
         repository.save(village);
         return Outcome.STARTED;
+    }
+
+    /** A building's lot and the quarter turns it is raised with. */
+    record Placed(Lot lot, int rotation) {
+    }
+
+    /**
+     * Where the building on {@code old} (built from {@code oldBlueprint}, turned {@code oldRotation})
+     * stands once grown into {@code blueprint} where it is: turned so its front faces where the old
+     * front faced, its door (of a building the generator drew: its {@code ENTRANCE}) on the line of
+     * the old door across that front, else in the middle of the old lot, and the old lot within it
+     * as far as it is the larger. Whether the ground allows it is not asked here.
+     */
+    static Placed inPlace(Lot old, Blueprint oldBlueprint, int oldRotation, ResourceId building, Blueprint blueprint) {
+        var facing = oldBlueprint.front().rotated(oldRotation);
+        int rotation = java.util.stream.IntStream.range(0, 4)
+                .filter(turns -> blueprint.front().rotated(turns) == facing)
+                .findFirst().orElse(0);
+        boolean sideways = rotation % 2 == 1;
+        int width = sideways ? blueprint.depth() : blueprint.width();
+        int depth = sideways ? blueprint.width() : blueprint.depth();
+        int x = old.origin().x() + Math.floorDiv(old.width() - width, 2);
+        int z = old.origin().z() + Math.floorDiv(old.depth() - depth, 2);
+        var oldDoor = door(old, oldBlueprint.id(), oldRotation);
+        var newDoor = door(new Lot(building, new Position(0, old.origin().y(), 0), width, depth), blueprint.id(), rotation);
+        if (oldDoor.isPresent() && newDoor.isPresent()) {
+            if (facing.dx() == 0) {
+                x = oldDoor.get().x() - newDoor.get().x();
+            } else {
+                z = oldDoor.get().z() - newDoor.get().z();
+            }
+        }
+        if (width >= old.width()) {
+            x = Math.clamp(x, old.maxX() - width + 1, old.origin().x());
+        }
+        if (depth >= old.depth()) {
+            z = Math.clamp(z, old.maxZ() - depth + 1, old.origin().z());
+        }
+        return new Placed(new Lot(building, new Position(x, old.origin().y(), z), width, depth), rotation);
+    }
+
+    /** Where the door of a building the generator drew stands on its lot; empty for a template's. */
+    private static Optional<Position> door(Lot lot, ResourceId blueprint, int rotation) {
+        return GeneratedPlaces.of(lot, blueprint, rotation, com.devscafe.citymustgrow.core.structure.Anchor.Kind.ENTRANCE)
+                .stream().findFirst().map(GeneratedPlaces.Place::at);
     }
 
     /**
@@ -251,6 +335,7 @@ public final class ConstructionService {
             return java.util.Map.of();
         }
         var back = giveBack(village, costs.costOf(blueprint.bill()), List.of(blueprint));
+        Grounds.release(village.plan(), construction.get().lot());
         village.plan().remove(construction.get().lot());
         village.finishConstruction();
         repository.save(village);
@@ -397,7 +482,12 @@ public final class ConstructionService {
         var unbuilt = new java.util.LinkedHashMap<MaterialKey, Long>();
         costs.costOf(blueprint.bill()).forEach((key, amount) -> unbuilt.put(key, amount * left / total));
         var refund = giveBack(village, unbuilt, List.of(blueprint));
-        village.plan().remove(construction.get().lot());
+        var lot = construction.get().lot();
+        var grounds = Grounds.release(village.plan(), lot);
+        village.plan().remove(lot);
+        // The ground it kept to grow on is set aside for it again, as it was before it started.
+        grounds.ifPresent(area -> village.plan().add(new Lot(Plots.of(lot.building()), area.origin(), area.width(),
+                area.depth())));
         village.finishConstruction();
         repository.save(village);
         return refund;

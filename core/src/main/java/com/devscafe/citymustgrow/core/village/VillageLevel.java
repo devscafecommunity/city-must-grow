@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.village;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import java.util.List;
 
 /**
  * How far along a village is. Its level is kept on the village and only rises: what a level
@@ -15,10 +16,21 @@ import com.devscafe.citymustgrow.api.ResourceId;
  *   <li>a city;</li>
  *   <li>a capital.</li>
  * </ol>
+ *
+ * <p>The town hall grows with the village, a grade at a time where it stands: a hall, then a manor
+ * ({@link #MANOR}), then a castle ({@link #CASTLE}). Each grade is a building of its own, the one
+ * improved into the next ({@code upgrades_to}), and each is the town hall ({@link #SEATS}): what
+ * asks whether the village has its town hall, or counts it, counts any of them.
  */
 public final class VillageLevel {
 
     public static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
+    /** The town hall of grade 2, a fortified manor. */
+    public static final ResourceId MANOR = ResourceId.parse("citymustgrow:manor");
+    /** The town hall of grade 3, a castle. */
+    public static final ResourceId CASTLE = ResourceId.parse("citymustgrow:castle");
+    /** The town hall at each of its grades, the first first. */
+    public static final List<ResourceId> SEATS = List.of(TOWN_HALL, MANOR, CASTLE);
     public static final int HAMLET = 1;
     public static final int VILLAGE = 2;
     public static final int TOWN = 3;
@@ -35,6 +47,30 @@ public final class VillageLevel {
 
     /** Whether the town hall stands (not only planned or under way). */
     public static boolean hasTownHall(Village village) {
-        return village.standing(TOWN_HALL) > 0;
+        return townHalls(village) > 0;
+    }
+
+    /** Whether {@code building} is the town hall, at any of its grades. */
+    public static boolean isTownHall(ResourceId building) {
+        return SEATS.contains(building);
+    }
+
+    /**
+     * Town halls that stand, of any grade. One being improved into its next grade still counts:
+     * the village keeps its town hall while the manor or the castle goes up where it stood, as it
+     * keeps the beds of a house being improved.
+     */
+    public static int townHalls(Village village) {
+        int standing = SEATS.stream().mapToInt(village::standing).sum();
+        boolean improving = village.construction()
+                .flatMap(Construction::replaces)
+                .filter(old -> isTownHall(old.lot().building()))
+                .isPresent();
+        return standing + (improving ? 1 : 0);
+    }
+
+    /** Lots of town halls of any grade, the one going up too: what the village has decided to have. */
+    public static long townHallLots(Village village) {
+        return village.plan().lots().stream().filter(lot -> isTownHall(lot.building())).count();
     }
 }
