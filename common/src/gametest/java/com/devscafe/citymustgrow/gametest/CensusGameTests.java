@@ -160,6 +160,65 @@ final class CensusGameTests {
         helper.succeed();
     }
 
+    /**
+     * What a villager was is kept by the actor it becomes and given back when it leaves the office:
+     * its trade, its level and the very offers it had. And a villager a player has traded with is
+     * never asked to take up an office.
+     */
+    static void aVillagerComesBackFromItsOfficeWithItsTradesAndOneAPlayerTradedWithIsNeverAsked(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(8, 1, 5))), Landscape.PLAINS),
+                "Oficio", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        var librarian = villager(helper, new BlockPos(5, 1, 4));
+        librarian.setVillagerData(librarian.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.LIBRARIAN)
+                .withLevel(2));
+        var offers = librarian.getOffers().copy();
+        helper.assertTrue(!offers.isEmpty(), "a librarian has trades to keep");
+        var traded = villager(helper, new BlockPos(6, 1, 4));
+        traded.setVillagerData(traded.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.FARMER));
+        traded.setVillagerXp(5);
+        var census = new LevelCensus(level, villages(helper), PLOT_RADIUS);
+        census.reconcile(village);
+
+        helper.assertTrue(Offices.recruits(level, village).isEmpty(),
+                "a villager a player traded with (experience, or above a novice) is never asked: " + Offices.recruits(level, village));
+        // Nothing learned yet: a novice no one traded with may be asked.
+        librarian.setVillagerData(librarian.getVillagerData().withLevel(1));
+        var recruits = Offices.recruits(level, village);
+        helper.assertTrue(recruits.size() == 1 && recruits.getFirst().villager() == librarian, "only the novice: " + recruits);
+        var persona = new Persona(ResourceId.parse("citymustgrow:guard"), "x", 0,
+                new EnumMap<EquipmentSlot, net.minecraft.world.item.Item>(EquipmentSlot.class), 1f, 30, 2, true,
+                Optional.empty());
+        var guard = Offices.enlist(level, village, recruits.getFirst(), persona);
+        var life = guard.formerLife().orElseThrow();
+        // Saved with the actor: the life survives being written and read.
+        var ops = level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var read = com.devscafe.citymustgrow.common.actor.VillagerLife.CODEC.encodeStart(ops, life)
+                .flatMap(tag -> com.devscafe.citymustgrow.common.actor.VillagerLife.CODEC.parse(ops, tag)).result();
+        helper.assertTrue(read.isPresent() && read.get().offers().size() == offers.size()
+                        && read.get().data().profession().is(VillagerProfession.LIBRARIAN),
+                "the life is saved and read whole: " + read);
+
+        var back = Offices.discharge(level, village, guard).orElseThrow();
+        helper.assertTrue(back.getVillagerData().profession().is(VillagerProfession.LIBRARIAN),
+                "it goes back to its trade, got " + back.getVillagerData());
+        var kept = back.getOffers();
+        helper.assertTrue(kept.size() == offers.size(), "with the offers it had: " + kept.size() + " of " + offers.size());
+        for (int i = 0; i < offers.size(); i++) {
+            helper.assertTrue(net.minecraft.world.item.ItemStack.isSameItemSameComponents(kept.get(i).getResult(), offers.get(i).getResult()),
+                    "offer " + i + " is the one it had: " + kept.get(i).getResult() + " for " + offers.get(i).getResult());
+        }
+
+        back.discard();
+        traded.discard();
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
     private static Villager villager(GameTestHelper helper, BlockPos at) {
         var villager = helper.spawn(EntityType.VILLAGER, at);
         villager.setNoAi(true);

@@ -193,7 +193,9 @@ public final class TownHall {
     /**
      * The workstations of the trades that run the village (playtest RP.7): a lectern for its
      * librarian, who decides what it needs and whether it can pay; a cartography table for its
-     * cartographer, who decides where it builds; a brewing stand for its cleric. Each goes to the
+     * cartographer, who decides where it builds; a brewing stand for its cleric; and the strategist's
+     * table, where it enlists guards past its founding garrison (the village sets its own: a hall is
+     * what it takes to field more). Each goes to the
      * tidiest free floor spot of the hall ({@link #tidiness}), inside it if the generator drew it
      * ({@link #inside}), unless the hall already has one. Returns how many were placed (none if the
      * hall is full or not loaded).
@@ -206,7 +208,11 @@ public final class TownHall {
         }
         var inside = inside(level, village, hall);
         int placed = 0;
-        for (var station : java.util.List.of(Blocks.LECTERN, Blocks.CARTOGRAPHY_TABLE, Blocks.BREWING_STAND)) {
+        var stations = new java.util.ArrayList<Block>(java.util.List.of(Blocks.LECTERN, Blocks.CARTOGRAPHY_TABLE, Blocks.BREWING_STAND));
+        if (com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.bound()) {
+            stations.add(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block());
+        }
+        for (var station : stations) {
             boolean present = BlockPos.betweenClosedStream(from, to)
                     .anyMatch(pos -> level.getBlockState(pos).is(station));
             if (present) {

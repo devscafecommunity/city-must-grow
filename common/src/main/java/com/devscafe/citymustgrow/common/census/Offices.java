@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.census;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.Persona;
+import com.devscafe.citymustgrow.common.actor.VillagerLife;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Comparator;
@@ -22,8 +23,13 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 /**
  * Taking up an office with tools and leaving it (decision {@code villagers-oficios-e-governacao}
  * §3–4): a villager of the village becomes an actor of the office's persona where it stands, and
- * an actor that leaves the office becomes a villager again, with the trade it had. The person is
- * the same inhabitant of the census throughout (name, family, home); only the body changes.
+ * an actor that leaves the office becomes a villager again, with the trade it had: the actor keeps
+ * what the villager was ({@link VillagerLife}: looks, profession, level, experience and offers), so
+ * nothing a player built up with it is lost. The person is the same inhabitant of the census
+ * throughout (name, family, home); only the body changes.
+ *
+ * <p>A villager a player has traded with is never asked to take up an office: its trades are the
+ * player's work, and an office can be the death of it.
  */
 public final class Offices {
 
@@ -31,7 +37,7 @@ public final class Offices {
     public static final String PERSON_OF_VILLAGE = "citymustgrow.actor.person_of_village";
     private static final String OF_VILLAGE = "citymustgrow.actor.of_village";
 
-    /** Offices besides the guards' that the village fills from its people: its spotter and its cleric. */
+    /** Offices besides the guards' that the village fills from its people: its spotter, its cleric, its gatherers and its builder. */
     public static final java.util.Set<ResourceId> PEOPLES_OFFICES = Inhabitant.CIVIL_OFFICES;
 
     private Offices() {
@@ -49,11 +55,13 @@ public final class Offices {
     /**
      * The grown villagers of {@code village} in the world who could take up an office: those with no
      * trade first (unemployed, then nitwits), then the others, each group in the order they came.
+     * Never one a player has traded with ({@link VillagerLife#traded}).
      */
     public static List<Recruit> recruits(ServerLevel level, Village village) {
         return village.census().enlistable(village.day()).stream()
                 .flatMap(person -> person.body().map(level::getEntity).stream()
-                        .filter(entity -> entity instanceof Villager villager && villager.isAlive() && !villager.isBaby())
+                        .filter(entity -> entity instanceof Villager villager && villager.isAlive() && !villager.isBaby()
+                                && !VillagerLife.traded(villager))
                         .map(entity -> new Recruit(person, (Villager) entity)))
                 .sorted(Comparator.comparingInt(recruit -> tradeRank(recruit.villager())))
                 .toList();
@@ -71,6 +79,7 @@ public final class Offices {
                 .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()));
         var actor = Actor.spawn(level, persona, villager.blockPosition());
         actor.setYRot(villager.getYRot());
+        actor.rememberLife(VillagerLife.of(villager));
         var census = village.census();
         var person = census.enlist(recruit.person().id(), persona.id(), trade);
         census.bind(person.id(), actor.getUUID());
@@ -80,8 +89,10 @@ public final class Offices {
 
     /**
      * The serving inhabitant whose body is {@code actor} leaves the office: a villager with their
-     * name and former trade stands where the actor stood. Empty (and nothing changes) if the actor
-     * is no inhabitant of {@code village} serving in an office.
+     * name and former trade stands where the actor stood, as it was when it took up the office if
+     * the actor remembers ({@link Actor#formerLife}), else a novice of the trade the census has for
+     * it. Empty (and nothing changes) if the actor is no inhabitant of {@code village} serving in an
+     * office.
      */
     public static Optional<Villager> discharge(ServerLevel level, Village village, Actor actor) {
         var census = village.census();
@@ -96,9 +107,9 @@ public final class Offices {
         var at = actor.blockPosition();
         villager.snapTo(actor.getX(), actor.getY(), actor.getZ(), actor.getYRot(), 0);
         villager.finalizeSpawn(level, level.getCurrentDifficultyAt(at), EntitySpawnReason.CONVERSION, null);
-        person.get().trade()
+        actor.formerLife().ifPresentOrElse(life -> life.giveBack(villager), () -> person.get().trade()
                 .flatMap(trade -> BuiltInRegistries.VILLAGER_PROFESSION.get(Identifier.fromNamespaceAndPath(trade.namespace(), trade.path())))
-                .ifPresent(profession -> villager.setVillagerData(villager.getVillagerData().withProfession(profession)));
+                .ifPresent(profession -> villager.setVillagerData(villager.getVillagerData().withProfession(profession))));
         villager.setCustomName(Component.literal(person.get().fullName()));
         level.addFreshEntity(villager);
         var back = census.discharge(person.get().id());

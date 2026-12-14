@@ -87,15 +87,18 @@ final class FoundingGameTests {
         helper.assertTrue(village.site().center().equals(SettlementScanner.position(bell.orElseThrow())),
                 "the village should center on its bell in the hall");
         helper.assertTrue(hall.distanceSquaredTo(village.site().center()) == 0, "the new center lies in the hall");
-        // RP.7: the hall gets the workstations of the librarian, the cartographer and the cleric, once.
+        // RP.7: the hall gets the workstations of the librarian, the cartographer and the cleric, and the
+        // strategist's table, once.
         int placed = TownHall.furnish(helper.getLevel(), village, hall);
         int again = TownHall.furnish(helper.getLevel(), village, hall);
         var inHall = BlockPos.betweenClosedStream(helper.absolutePos(new BlockPos(32, 0, 32)),
                 helper.absolutePos(new BlockPos(38, 4, 38))).map(pos -> helper.getLevel().getBlockState(pos)).toList();
-        helper.assertTrue(placed == 3 && again == 0, "three workstations once, got " + placed + " then " + again);
+        helper.assertTrue(placed == 4 && again == 0, "four workstations once, got " + placed + " then " + again);
         helper.assertTrue(inHall.stream().anyMatch(state -> state.is(Blocks.LECTERN))
                 && inHall.stream().anyMatch(state -> state.is(Blocks.CARTOGRAPHY_TABLE))
-                && inHall.stream().anyMatch(state -> state.is(Blocks.BREWING_STAND)), "lectern, table and stand in the hall");
+                && inHall.stream().anyMatch(state -> state.is(Blocks.BREWING_STAND))
+                && inHall.stream().anyMatch(state -> state.is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block())),
+                "lectern, table, stand and strategist's table in the hall");
         clear(helper, village, 47);
         helper.succeed();
     }
@@ -131,6 +134,54 @@ final class FoundingGameTests {
     }
 
     /**
+     * Decision §3: the builder works with tools, so it is an actor, and one of the people. A village
+     * with villagers to spare sends for no one: one of them takes up the builder's office, still
+     * counted, wearing its name, and another stays a villager.
+     */
+    static void aVillageWithPeopleToSpareMakesOneOfThemItsBuilder(GameTestHelper helper) {
+        floor(helper, 47);
+        var village = found(helper, "Oficio Construtor Teste", CENTER);
+        var server = helper.getLevel().getServer();
+        var level = helper.getLevel();
+        var villagers = List.of(helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.east(2)),
+                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.south(2)));
+        var people = village.census().livingPeople();
+        for (int i = 0; i < villagers.size(); i++) {
+            villagers.get(i).setNoAi(true);
+            village.census().bind(people.get(i).id(), villagers.get(i).getUUID());
+        }
+        var house = new TemplateBlueprints(server).find(HOUSE)
+                .orElseThrow(() -> helper.assertionException(Component.literal("no " + HOUSE)));
+        var materials = ContentLoader.load(server.getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 60);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 60);
+        village.stockpile().deposit(ResourceId.parse("coal"), 4);
+        var outcome = new ConstructionService(villages(helper), new LotPlanner(LotPlanner.Settings.defaults()), materials,
+                new LevelItemGroups()).start(village, house.blueprint(), new LevelTerrain(helper.getLevel()));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "construction should start, got " + outcome);
+
+        helper.succeedWhen(() -> {
+            var builders = helper.getEntities(ActorType.get(), CENTER, 40).stream()
+                    .filter(actor -> actor.persona().filter(ResourceId.parse("citymustgrow:builder")::equals).isPresent())
+                    .toList();
+            helper.assertTrue(builders.size() == 1, "one builder of the village, got " + builders.size());
+            var person = village.census().byBody(builders.getFirst().getUUID());
+            helper.assertTrue(person.isPresent() && person.get().serving() && !person.get().soldier() && !person.get().inDefense(),
+                    "the builder is one of the people, in a civil office: " + person);
+            helper.assertTrue(builders.getFirst().getCustomName() != null
+                            && builders.getFirst().getCustomName().getString().contains(person.get().fullName()),
+                    "it wears its name, got " + builders.getFirst().getCustomName());
+            helper.assertTrue(villagers.stream().filter(Entity::isAlive).count() == 1, "the other stays a villager");
+            helper.assertTrue(village.population() == 2, "two people still, got " + village.population());
+            helper.assertTrue(village.construction().map(site -> site.stepsDone() >= 20).orElse(true),
+                    "the works should get going, at " + village.construction().map(site -> site.stepsDone()).orElse(-1));
+            builders.forEach(Entity::discard);
+            villagers.forEach(Entity::discard);
+            clear(helper, village, 47);
+        });
+    }
+
+    /**
      * A hall the generator drew stands on a lot with ground left out of doors (a path, posts,
      * bushes; a castle's courtyard, later): the bell, the workstations and the chest go inside it,
      * where the plan says its inside is (docs/decisions/integracao-dos-geradores.md, step 2).
@@ -160,7 +211,8 @@ final class FoundingGameTests {
             var stations = BlockPos.betweenClosedStream(new BlockPos(lot.lot().origin().x(), lot.lot().origin().y(), lot.lot().origin().z()),
                             new BlockPos(lot.lot().maxX(), lot.lot().origin().y() + lot.height(), lot.lot().maxZ()))
                     .filter(pos -> level.getBlockState(pos).is(Blocks.LECTERN) || level.getBlockState(pos).is(Blocks.CARTOGRAPHY_TABLE)
-                            || level.getBlockState(pos).is(Blocks.BREWING_STAND))
+                            || level.getBlockState(pos).is(Blocks.BREWING_STAND)
+                            || level.getBlockState(pos).is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block()))
                     .map(pos -> new Position(pos.getX(), pos.getY(), pos.getZ()))
                     .toList();
             villages(helper).remove(village.id());
@@ -168,8 +220,8 @@ final class FoundingGameTests {
             if (bell.isEmpty() || !inside.contains(SettlementScanner.position(bell.get()))) {
                 problems.add(name + ": the bell should hang inside, at " + bell);
             }
-            if (placed != 3 || stations.size() != 3 || !inside.containsAll(stations)) {
-                problems.add(name + ": three workstations inside, got " + placed + " at " + stations);
+            if (placed != 4 || stations.size() != 4 || !inside.containsAll(stations)) {
+                problems.add(name + ": four workstations inside, got " + placed + " at " + stations);
             }
             if (!inside.contains(chest)) {
                 problems.add(name + ": the chest should follow the bell inside, at " + chest);

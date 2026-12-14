@@ -34,12 +34,14 @@ public record Inhabitant(InhabitantId id, String given, String family, List<Inha
     public static final ResourceId SPOTTER = ResourceId.parse("citymustgrow:spotter");
     /** The village's cleric (it heals; it does not fight). */
     public static final ResourceId CLERIC = ResourceId.parse("citymustgrow:cleric");
-    /** Offices of work with tools: gatherers, not soldiers. */
+    /** The village's builder (it raises the village's works). */
+    public static final ResourceId BUILDER = ResourceId.parse("citymustgrow:builder");
+    /** Offices of work with tools: the gatherers and the builder, no part of the defense. */
     public static final Set<ResourceId> WORK_OFFICES = Set.of(ResourceId.parse("citymustgrow:woodcutter"),
-            ResourceId.parse("citymustgrow:farmer"), ResourceId.parse("citymustgrow:miner"));
+            ResourceId.parse("citymustgrow:farmer"), ResourceId.parse("citymustgrow:miner"), BUILDER);
     /** Offices that are no soldier's: a soldier is any other (the guard archetypes, which data packs may add to). */
     public static final Set<ResourceId> CIVIL_OFFICES = Set.of(SPOTTER, CLERIC, ResourceId.parse("citymustgrow:woodcutter"),
-            ResourceId.parse("citymustgrow:farmer"), ResourceId.parse("citymustgrow:miner"));
+            ResourceId.parse("citymustgrow:farmer"), ResourceId.parse("citymustgrow:miner"), BUILDER);
 
     public Inhabitant {
         Objects.requireNonNull(id, "id");
@@ -72,7 +74,7 @@ public record Inhabitant(InhabitantId id, String given, String family, List<Inha
         return office.filter(held -> !CIVIL_OFFICES.contains(held)).isPresent();
     }
 
-    /** Serves the village's defense: a soldier, its spotter or its cleric (not a gatherer). */
+    /** Serves the village's defense: a soldier, its spotter or its cleric (not a gatherer, nor its builder). */
     public boolean inDefense() {
         return office.filter(held -> !WORK_OFFICES.contains(held)).isPresent();
     }
