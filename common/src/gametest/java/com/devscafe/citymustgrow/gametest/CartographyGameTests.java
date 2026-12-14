@@ -18,6 +18,8 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.village.WallExpansions;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -70,7 +72,9 @@ final class CartographyGameTests {
 
         var first = cartography.next(village, near).orElseThrow(
                 () -> helper.assertionException(Component.literal("a young village with logs walls itself")));
-        helper.assertTrue(ring.contains(new Position(first.x(), 0, first.z())), "the wall runs on the ring: " + first);
+        // On the whole ring: where a neighbouring test's ways cross it too, the gates are theirs and the axes are walled.
+        var whole = Walls.outline(VillageOutline.points(helper.getLevel(), village), village.site().center(), false);
+        helper.assertTrue(whole.contains(new Position(first.x(), 0, first.z())), "the wall runs on the ring: " + first);
         helper.assertTrue(cartography.build(village, first), "the cartographer lays the column");
         var placed = new BlockPos(first.x(), first.y(), first.z());
         helper.assertTrue(helper.getLevel().getBlockState(placed).is(Blocks.OAK_FENCE), "a young village's wall is a palisade");
@@ -502,6 +506,193 @@ final class CartographyGameTests {
         helper.assertTrue(feet.stream().allMatch(foot -> level.getBlockState(foot).isAir()), "the wall is gone");
         helper.assertTrue(!runtime.physicalWork().wallReport(village).contains("set by debug"), "and of its own level again");
         helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall remove") == 0, "there is nothing more to take down");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /**
+     * A wall of stone with its towers and gatehouses, made a city's and then taken down: each time the pieces
+     * that stood come down whole, the ground they stood in is ground again (the wall or the next
+     * piece stands on it, at the same height), and nothing of them is left lying about.
+     */
+    static void aPieceOfTheWallTakenDownLeavesTheGroundWholeAndNothingLyingAbout(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        // A square village: its ring has straight stretches long enough for a piece, far enough from the arena's edge.
+        for (var corner : List.of(new BlockPos(16, 0, 16), new BlockPos(30, 0, 16), new BlockPos(16, 0, 30), new BlockPos(30, 0, 30))) {
+            addLot(helper, village, ResourceId.parse("citymustgrow:house"), corner, 3);
+        }
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
+        villages(helper).save(village);
+        var at = helper.absolutePos(center);
+        var min = helper.absolutePos(BlockPos.ZERO);
+        var max = helper.absolutePos(new BlockPos(BIG, 0, BIG));
+        var runtime = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                .dimension(level.dimension()).orElseThrow();
+        // The foot of every column of the wall (its gateways left out) that is in the arena.
+        var feet = Walls.outline(VillageOutline.points(level, village), village.site().center()).stream()
+                .filter(column -> column.x() >= Math.min(min.getX(), max.getX()) && column.x() <= Math.max(min.getX(), max.getX())
+                        && column.z() >= Math.min(min.getZ(), max.getZ()) && column.z() <= Math.max(min.getZ(), max.getZ()))
+                .map(column -> new BlockPos(column.x(), min.getY() + 1, column.z()))
+                .toList();
+        java.util.function.Function<List<com.devscafe.citymustgrow.core.app.WallPiece>, String> told = all -> all.stream()
+                .map(piece -> piece.kind() + " " + piece.recipe().width() + "x" + piece.recipe().depth() + " at "
+                        + (piece.center().x() - at.getX()) + "," + (piece.center().z() - at.getZ()) + " floor " + piece.floor())
+                .toList().toString();
+        var gatehouse = com.devscafe.citymustgrow.core.app.WallPiece.Kind.GATEHOUSE;
+
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall") == 1, "debug village wall should raise the wall");
+        var pieces = runtime.physicalWork().wallPieces(village);
+        helper.assertTrue(!pieces.isEmpty(),
+                "the wall has towers or gatehouses: " + told.apply(pieces) + ", " + runtime.physicalWork().wallReport(village));
+        for (var piece : pieces) {
+            helper.assertTrue(piece.floor() == min.getY() + 1, "a piece stands on the ground: " + told.apply(pieces));
+            var foot = new BlockPos(piece.center().x(), piece.floor() - 1, piece.center().z());
+            helper.assertTrue(!level.getBlockState(foot).isAir() && !level.getBlockState(foot).is(Blocks.GRASS_BLOCK),
+                    "its floor is laid in the ground: " + level.getBlockState(foot));
+        }
+
+        // A city's wall: every piece of the town's comes down, and the city's stand where they stood, no lower.
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 5") == 1, "debug village wall 5 should rebuild it");
+        var cityPieces = runtime.physicalWork().wallPieces(village);
+        helper.assertTrue(!cityPieces.isEmpty() && cityPieces.stream().noneMatch(pieces::contains),
+                "the city's wall has pieces of its own: " + told.apply(cityPieces) + ", before " + told.apply(pieces));
+        helper.assertTrue(cityPieces.stream().allMatch(piece -> piece.floor() == min.getY() + 1),
+                "they stand on the ground the town's stood in, not in a pit: " + told.apply(cityPieces));
+        var notBrick = feet.stream().filter(foot -> cityPieces.stream().noneMatch(piece -> piece.covers(foot.getX(), foot.getZ())))
+                .filter(foot -> !(level.getBlockState(foot).is(Blocks.STONE_BRICKS)
+                        && level.getBlockState(foot.above(Walls.RAMPART - 1)).is(Blocks.STONE_BRICKS)
+                        && level.getBlockState(foot.above(Walls.RAMPART)).isAir()))
+                .map(foot -> foot.subtract(at).toShortString() + " " + level.getBlockState(foot).getBlock().getName().getString())
+                .toList();
+        helper.assertTrue(notBrick.isEmpty(), "the rest of the ring is walled in stone bricks, four high; not so at " + notBrick
+                + ", pieces " + told.apply(cityPieces) + ", before " + told.apply(pieces));
+        for (var gate : cityPieces.stream().filter(piece -> piece.kind() == gatehouse).toList()) {
+            helper.assertTrue(gate.passage().stream().allMatch(cell -> level.getBlockState(new BlockPos(cell.x(), gate.floor(), cell.z())).isAir()
+                            && level.getBlockState(new BlockPos(cell.x(), gate.floor() + 1, cell.z())).isAir()),
+                    "the passage of the gatehouse at " + gate.center() + " is open");
+        }
+
+        // Taken down: nothing stands, the ground is whole, and no door nor lantern lies on it.
+        helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall remove") == 1, "wall remove should take it down");
+        long standing = BlockPos.betweenClosedStream(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG)).map(helper::absolutePos)
+                .filter(pos -> !level.getBlockState(pos).isAir()).count();
+        helper.assertTrue(standing == 0, "nothing of the wall nor of its pieces is left standing: " + standing + " blocks");
+        var holes = BlockPos.betweenClosedStream(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG)).map(helper::absolutePos)
+                .filter(pos -> !level.getBlockState(pos).is(net.minecraft.tags.BlockTags.DIRT)).map(BlockPos::immutable).toList();
+        helper.assertTrue(holes.isEmpty(), "the ground the pieces stood in is soil again: " + holes.size() + " are not, the first "
+                + holes.stream().findFirst().map(pos -> pos.subtract(at).toShortString() + " " + level.getBlockState(pos)).orElse(""));
+        var dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                net.minecraft.world.phys.AABB.encapsulatingFullBlocks(min, max.above(BIG_ROOF + 24)));
+        helper.assertTrue(dropped.isEmpty(), "nothing of them lies about: " + dropped.stream()
+                .map(item -> item.getItem().getHoverName().getString()).toList());
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /**
+     * The cartographer raises a piece of the wall once the wall is laid, paying for it whole; when
+     * the village becomes a city its wall is of another stone, and the piece comes down half
+     * raised: what was laid and what was paid for and never laid are both back in stock.
+     */
+    static void aPieceTakenDownHalfRaisedGivesBackAllTheVillagePaidForIt(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        for (var corner : List.of(new BlockPos(16, 0, 16), new BlockPos(30, 0, 16), new BlockPos(16, 0, 30), new BlockPos(30, 0, 30))) {
+            addLot(helper, village, ResourceId.parse("citymustgrow:house"), corner, 3);
+        }
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
+        var blueprints = new com.devscafe.citymustgrow.common.building.TemplateBlueprints(level.getServer());
+        var materials = com.devscafe.citymustgrow.common.content.ContentLoader.load(level.getServer().getResourceManager(), 2,
+                problem -> { }).materials();
+        var cartography = new LevelCartography(level).withPieces(blueprints, () -> materials)
+                .orderedBy((asked, work) -> work == VillageWork.WALL);
+        var near = helper.absolutePos(center);
+        var min = helper.absolutePos(BlockPos.ZERO);
+        var max = helper.absolutePos(new BlockPos(BIG, 0, BIG));
+        java.util.function.Predicate<Position> inArena = at -> at.x() >= Math.min(min.getX(), max.getX())
+                && at.x() <= Math.max(min.getX(), max.getX()) && at.z() >= Math.min(min.getZ(), max.getZ())
+                && at.z() <= Math.max(min.getZ(), max.getZ());
+        // In stock: stone for the wall, and what its pieces are made of.
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 4_000);
+        var drawn = cartography.piecesOf(village);
+        helper.assertTrue(!drawn.isEmpty(), "the wall has towers or gatehouses: " + cartography.wallReport(village));
+        for (var piece : drawn) {
+            materials.costOf(blueprints.find(piece.recipe().id()).orElseThrow().blueprint().bill()).forEach((material, amount) ->
+                    village.stockpile().deposit(material instanceof com.devscafe.citymustgrow.core.economy.MaterialKey.Tag tag
+                            ? com.devscafe.citymustgrow.common.building.LevelItemGroups.first(tag.id()).orElseThrow()
+                            : material.id(), 2 * amount));
+        }
+        java.util.function.LongSupplier inStock = () -> village.stockpile().snapshot().values().stream().mapToLong(Long::longValue).sum();
+
+        // The wall first; then the cartographer goes to the foot of a piece. What of the ring is beyond
+        // the arena (a neighbouring test's beds may pull it out) is given up, and then no piece is begun.
+        Optional<Position> sent = Optional.empty();
+        int beyond = 0;
+        for (int turn = 0; turn < 6_000 && sent.isEmpty(); turn++) {
+            var spot = cartography.next(village, near);
+            if (spot.isEmpty()) {
+                break;
+            }
+            if (!inArena.test(spot.get())) {
+                cartography.giveUp(village, spot.get());
+                beyond++;
+            } else if (cartography.piecesOf(village).stream().anyMatch(piece -> piece.foot().equals(spot.get()))) {
+                sent = spot;
+            } else {
+                helper.assertTrue(cartography.build(village, spot.get()), "the cartographer builds where it is sent: " + spot.get());
+            }
+        }
+        helper.assertTrue(sent.isPresent() || beyond > 0,
+                "with the wall laid the cartographer goes to a piece: " + cartography.wallReport(village));
+        var foot = sent;
+        var piece = cartography.piecesOf(village).stream()
+                .filter(found -> foot.map(found.foot()::equals).orElse(found.footprint().stream().allMatch(inArena))).findFirst()
+                .orElseThrow(() -> helper.assertionException(Component.literal("a piece of the wall stands in the arena: "
+                        + cartography.wallReport(village))));
+        java.util.function.LongSupplier standing = () -> piece.footprint().stream()
+                .flatMap(cell -> java.util.stream.IntStream.rangeClosed(piece.floor(), piece.floor() + 24)
+                        .mapToObj(y -> new BlockPos(cell.x(), y, cell.z())))
+                .filter(pos -> !level.getBlockState(pos).isAir()).count();
+        long before = inStock.getAsLong();
+        helper.assertTrue(cartography.build(village, piece.foot()), "the piece is started: " + cartography.wallReport(village)
+                + ", stock " + village.stockpile().snapshot());
+        long started = inStock.getAsLong();
+        // Its floor first, in the ground; then its walls, a few blocks each time the cartographer is at its foot.
+        for (int turn = 0; turn < 300 && standing.getAsLong() == 0; turn++) {
+            helper.assertTrue(cartography.build(village, piece.foot()), "the piece is raised a little more");
+        }
+        helper.assertTrue(started < before && inStock.getAsLong() == started && standing.getAsLong() > 0,
+                "it is paid for whole, once, and raised a few blocks at a time: paid " + (before - started)
+                        + ", standing " + standing.getAsLong());
+        helper.assertTrue(cartography.wallReport(village).contains("(0 raised)") && !cartography.wallClosed(village),
+                "a wall with a piece half raised is not closed: " + cartography.wallReport(village));
+
+        // A city: the wall is to be of stone bricks, and the town's piece comes down.
+        village.raiseLevel(VillageLevel.CITY);
+        helper.assertTrue(!cartography.piecesOf(village).contains(piece), "the town's piece is no piece of the city's wall");
+        helper.assertTrue(standing.getAsLong() == 0, "what of it stood is taken down: " + standing.getAsLong() + " blocks left");
+        helper.assertTrue(piece.footprint().stream().noneMatch(cell ->
+                        level.getBlockState(new BlockPos(cell.x(), piece.floor() - 1, cell.z())).isAir()),
+                "and the ground it stood in is whole");
+        long blocks = blueprints.find(piece.recipe().id()).orElseThrow().blueprint().bill().values().stream()
+                .mapToLong(Long::longValue).sum();
+        long back = inStock.getAsLong() - started;
+        helper.assertTrue(back == blocks, "every block of it is back in stock, laid or not: " + back + " of " + blocks);
+
+        cartography.razeNow(village);
         villages(helper).remove(village.id());
         helper.succeed();
     }

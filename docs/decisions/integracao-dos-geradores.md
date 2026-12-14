@@ -460,6 +460,42 @@ Por resolver:
 - O anel pode virar de modo (portões nos eixos ↔ portões nos caminhos) se a contagem de caminhos
   mudar; a passagem de um portão construído fora dos eixos conta como caminho para o evitar.
 
+### Acabamentos dos geradores integrados (feito, `feat/polir-geradores`)
+
+Revisão do que os passos 4 e 5 ligaram, com o que se corrigiu:
+
+- **Desfazer uma peça do muro não deixa cova nem itens no chão.** A planta de uma torre ou de um
+  portão inclui a camada do chão (`floor - 1`); ao desfazê-la essa camada saía e ficava uma cova,
+  e as colunas do anel dentro dela não voltavam a ser muradas (num mundo plano de teste; num mundo
+  real o muro descia um bloco). Agora o chão volta a ser terra. O que está pendurado (portas,
+  candeeiros) sai primeiro e sem avisar os vizinhos, por isso nada salta como item.
+- **Uma peça desfeita a meio devolve tudo o que a vila pagou.** A peça é paga inteira ao começar;
+  se o anel mudar ou o muro subir de estilo antes de ela estar acabada, voltam ao stock os blocos
+  postos *e* os que nunca chegaram a ser postos (antes só os postos). Como antes, o que volta são
+  os blocos da planta, não as matérias-primas com que foi paga.
+- **Uma peça sob chunks por carregar não é esquecida.** Fica como começada (as suas colunas
+  continuam dela) e é desfeita quando o anel voltar a ser desenhado com o mundo carregado.
+- **Uma coluna da rua a que ninguém chega é deixada para depois** (`giveUp`), como as do muro e das
+  pontes; antes o cartógrafo voltava sempre à mesma e nunca chegava ao muro.
+- **Neve e água não são obra.** Uma obra de "limpar o ar" de uma estrada ou rua ignora camadas de
+  neve e água: voltavam sempre, e a obra (grátis) nunca acabava.
+- **Guardas e parapeitos das pontes ligam-se** ao que têm ao lado quando são postos.
+- **Nada se põe por cima de um bloco que ninguém pôde pagar** numa estrada (um candeeiro sem poste).
+- **Uma melhoria tira o chão antigo de debaixo do jardim novo** (`BuildOrder.upgrade`): as células
+  onde a planta nova só pede terra não contavam como livres, e o soalho antigo ficava no pátio.
+
+Achado e por resolver (precisa de desenho ou de ser visto em jogo):
+
+- **A estrada lê pedra construída como terreno.** O levantamento (`LevelRoads.survey`) trata
+  qualquer bloco dos materiais de estrada (pedregulho, tijolo de pedra, lajes) como estrada à
+  altura dele. Um muro de pedra levantado *antes* de a estrada ser levantada pela primeira vez
+  fica como terra ao nível do adarve. Falta decidir como distinguir (as fundações da própria
+  estrada também são pedregulho).
+- **Uma ponte de madeira não é trocada pela de pedra** quando a vila mais pobre chega a nível 3: a
+  estrada não se lembra do que pôs (limite já conhecido do passo 5a, que também apanha as pontes).
+- **Uma melhoria abandonada deixa o edifício sem registo de obra** (`WorksSavedData`): sem
+  reparações nem âncoras até ser melhorado de novo.
+
 ### Passo 5a: estradas e ruas (feito)
 
 O que existe:

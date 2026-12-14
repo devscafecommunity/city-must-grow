@@ -114,7 +114,9 @@ public final class LevelRoadWorks {
         return switch (work.kind()) {
             case SOLID, DETAIL -> state(work).filter(wanted -> !current.equals(wanted)
                     && (current.isAir() || isClearable(pos, current) || own.test(pos))).isPresent();
-            case AIR -> !current.isAir() && (isClearable(pos, current) || own.test(pos));
+            // Snow falls again and water flows back: clearing them would be work with no end.
+            case AIR -> !current.isAir() && !current.is(Blocks.SNOW) && current.getFluidState().isEmpty()
+                    && (isClearable(pos, current) || own.test(pos));
             case FILL, FOUNDATION -> current.isAir() || current.canBeReplaced();
         };
     }
@@ -148,7 +150,10 @@ public final class LevelRoadWorks {
                 level.setBlock(log, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
-        return level.setBlockAndUpdate(pos, with);
+        // A rail or a parapet joins what stands beside it (the game only tells the neighbours of the block laid).
+        boolean joins = with.getBlock() instanceof net.minecraft.world.level.block.CrossCollisionBlock
+                || with.getBlock() instanceof net.minecraft.world.level.block.WallBlock;
+        return level.setBlockAndUpdate(pos, joins ? Block.updateFromNeighbourShapes(with, level, pos) : with);
     }
 
     /** Whether the work's kind takes nothing from a stock: it is not a block laid, or it is one that costs nothing. */

@@ -75,6 +75,65 @@ final class StreetsAndUpgradesGameTests {
      * column from its stock, from the plaza out to its gates, with a lamp now and then; a city
      * makes it an avenue of stone bricks. The street is a way from then on: no lot is planned on it.
      */
+    /**
+     * A column of the street nobody could get to is left for later (the cartographer goes on with
+     * the rest, and then with the wall); and snow fallen on the street is not work to do.
+     */
+    static void aStreetNobodyCanGetToIsLeftForLaterAndSnowOnItIsNoWork(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, BIG_ROOF, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var center = helper.absolutePos(new BlockPos(24, 1, 24));
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(SettlementScanner.position(center), Landscape.PLAINS),
+                "Nevada", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        var hall = helper.absolutePos(new BlockPos(23, 0, 23));
+        village.plan().add(new Lot(VillageLevel.TOWN_HALL, new Position(hall.getX(), hall.getY(), hall.getZ()), 3, 3));
+        village.raiseLevel(VillageLevel.TOWN);
+        village.stockpile().deposit(COBBLESTONE, 2_000);
+        village.stockpile().deposit(STONE_BRICKS, 2_000);
+        village.stockpile().deposit(SMOOTH_STONE, 500);
+        village.stockpile().deposit(OAK_PLANKS, 100);
+        village.stockpile().deposit(LANTERN, 50);
+        var cartography = new LevelCartography(level).orderedBy((asked, work) -> work == VillageWork.STREETS);
+
+        var first = cartography.next(village, center);
+        first.ifPresent(spot -> cartography.giveUp(village, spot));
+        var second = cartography.next(village, center);
+        pave(cartography, village, center);
+        var after = cartography.next(village, center);
+        // Where a road clears the air over it, a weed is in its way; snow fallen on it and water are not.
+        var works = new com.devscafe.citymustgrow.common.network.LevelRoadWorks(level);
+        var over = center.offset(0, 0, 6);
+        var clearing = new com.devscafe.citymustgrow.core.app.RoadDressings.Work(over.getX(), over.getY(), over.getZ(),
+                com.devscafe.citymustgrow.core.structure.Role.CLEAR, "minecraft:air", Placement.Kind.AIR, Optional.empty());
+        level.setBlockAndUpdate(over, Blocks.SHORT_GRASS.defaultBlockState());
+        boolean weeded = works.isToDo(clearing, at -> false);
+        level.setBlockAndUpdate(over, Blocks.SNOW.defaultBlockState());
+        boolean snowIsWork = works.isToDo(clearing, at -> false);
+        level.setBlockAndUpdate(over, Blocks.WATER.defaultBlockState());
+        boolean waterIsWork = works.isToDo(clearing, at -> false);
+        level.setBlockAndUpdate(over, Blocks.AIR.defaultBlockState());
+        villages(helper).remove(village.id());
+        // The street is taken up again: a paved way left here would be a gate in a neighbouring test's ring.
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+
+        helper.assertTrue(first.isPresent(), "a town has a street to pave");
+        helper.assertTrue(second.isPresent() && !second.equals(first),
+                "a column nobody could get to is left, and the cartographer goes to another: " + first + " then " + second);
+        helper.assertTrue(after.isEmpty(), "with the rest paved, the column given up is still left for later: " + after);
+        helper.assertTrue(weeded, "a weed grown on the street is cleared");
+        helper.assertTrue(!snowIsWork && !waterIsWork, "snow fallen on the street is no work, nor water run over it: snow "
+                + snowIsWork + ", water " + waterIsWork);
+        helper.succeed();
+    }
+
     static void aTownPavesItsMainStreetAndACityCobblesIt(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, BIG_ROOF, 0), new BlockPos(BIG, BIG_ROOF, BIG))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
