@@ -109,6 +109,8 @@ public final class CityMustGrowGameTests {
                     CartographyGameTests::aDebugCommandRaisesTheWallAtOnceInTheStyleOfAnyLevel),
             new Entry("the_cartographer_bridges_water_a_footpath_cannot_walk_round",
                     CartographyGameTests::theCartographerBridgesWaterAFootpathCannotWalkRound),
+            new Entry("the_cartographer_joins_paths_that_a_river_parts",
+                    CartographyGameTests::theCartographerJoinsPathsThatARiverParts),
             new Entry("a_village_deciding_again_draws_nothing_new", GrowthGameTests::aVillageDecidingAgainDrawsNothingNew),
             new Entry("a_crowded_village_builds_a_house_of_its_style", GrowthGameTests::aCrowdedVillageBuildsAHouseOfItsStyle),
             new Entry("a_settled_village_builds_a_storehouse_once_fed_and_housed",

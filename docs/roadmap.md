@@ -257,6 +257,12 @@ pré-requisito.
       segurança e ligação (`"work"` em `need/*.json`), com contadores de ameaças dos últimos 3 dias
       guardados na vila (hostis vistos e mortos, aldeões mortos, edifícios danificados); guardas por
       nível (o nível 4 pede 4); o atril mostra as obras de cada necessidade e as ameaças recentes
+      *Playtest (`feat/pontes-entre-caminhos`):* os caminhos de uma vila (vanilla, sobretudo) que
+      paravam num rio, um em cada margem, ficavam por unir: cada casa tinha caminho na sua margem e
+      só se pedia ponte a quem ficava isolado. Agora os pedaços de caminho a 64 blocos do centro que
+      a água separa unem-se por uma ponte onde ficam mais perto (`Crossings`, até 12 colunas de água).
+      E o `dirt_path`, um pouco mais baixo do que um bloco, conta como chão: antes, nem os caminhos
+      novos nem a rua se juntavam aos caminhos de terra
 - [x] Melhorar edifícios no próprio lote (`upgrades_to`: casa → casa melhorada no nível 3 → casa de
       dois andares no 5, pagando só a diferença, com as camas a contar durante a obra) e a rua
       principal da praça aos portões, pavimentada pelo cartógrafo (gravilha no nível 3, calçada

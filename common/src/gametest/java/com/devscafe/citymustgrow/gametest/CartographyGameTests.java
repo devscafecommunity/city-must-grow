@@ -353,6 +353,52 @@ final class CartographyGameTests {
         helper.succeed();
     }
 
+    /**
+     * Playtest: a village's paths came down to a river on both banks and stopped there. The
+     * cartographer joins them with a bridge across where they come closest, though every building
+     * has a way on its own bank.
+     */
+    static void theCartographerJoinsPathsThatARiverParts(GameTestHelper helper) {
+        clearRoofAndGrass(helper);
+        BlockPos.betweenClosed(new BlockPos(0, 0, 9), new BlockPos(23, 0, 11))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.WATER));
+        // A vanilla village's path, one stretch each side of the water.
+        BlockPos.betweenClosed(new BlockPos(12, 0, 0), new BlockPos(12, 0, 8))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.DIRT_PATH));
+        BlockPos.betweenClosed(new BlockPos(14, 0, 12), new BlockPos(14, 0, 21))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.DIRT_PATH));
+        var village = village(helper, new BlockPos(12, 1, 3));
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(1, 0, 1), 3);
+        var west = helper.absolutePos(new BlockPos(-40, 0, -40));
+        village.plan().add(new Lot(ResourceId.parse("field"), new Position(west.getX(), west.getY(), west.getZ()), 40, 110));
+        var east = helper.absolutePos(new BlockPos(24, 0, -40));
+        village.plan().add(new Lot(ResourceId.parse("field"), new Position(east.getX(), east.getY(), east.getZ()), 40, 110));
+        var cartography = new LevelCartography(helper.getLevel());
+        village.stockpile().deposit(ResourceId.parse("oak_planks"), 5);
+
+        var laid = new java.util.ArrayList<BlockPos>();
+        var near = helper.absolutePos(new BlockPos(12, 1, 8));
+        for (int column = 0; column < 3; column++) {
+            var deck = cartography.next(village, near).orElseThrow(
+                    () -> helper.assertionException(Component.literal("the river between the paths should be bridged, laid " + laid)));
+            helper.assertTrue(cartography.build(village, deck), "the cartographer lays the deck at " + deck);
+            laid.add(new BlockPos(deck.x(), deck.y(), deck.z()));
+        }
+        helper.assertTrue(cartography.next(village, near).isEmpty(), "a crossing of three columns, no more: " + laid);
+        // Between the two paths (x 12 to 14), across the river (z 9 to 11): one column each row of water.
+        var between = new java.util.HashMap<BlockPos, Integer>();
+        for (int x = 12; x <= 14; x++) {
+            for (int z = 9; z <= 11; z++) {
+                between.put(helper.absolutePos(new BlockPos(x, 0, z)), z);
+            }
+        }
+        helper.assertTrue(laid.stream().allMatch(between::containsKey)
+                        && laid.stream().map(between::get).distinct().count() == 3,
+                "the bridge spans the river from path to path, where they come closest: " + laid);
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
     private static void clearRoofAndGrass(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
