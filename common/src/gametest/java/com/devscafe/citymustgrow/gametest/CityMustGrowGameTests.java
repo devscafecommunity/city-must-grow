@@ -139,6 +139,8 @@ public final class CityMustGrowGameTests {
                     DemolitionAndKingdomGameTests::twoSmallHousesAreJoinedIntoALargeOne),
             new Entry("a_city_takes_down_the_house_in_its_streets_way",
                     DemolitionAndKingdomGameTests::aCityTakesDownTheHouseInItsStreetsWay),
+            new Entry("an_old_hall_comes_down_once_its_successor_stands_elsewhere",
+                    DemolitionAndKingdomGameTests::anOldHallComesDownOnceItsSuccessorStandsElsewhere),
             new Entry("a_capital_is_crowned_and_its_line_is_of_its_kingdom",
                     DemolitionAndKingdomGameTests::aCapitalIsCrownedAndItsLineIsOfItsKingdom),
             new Entry("a_generated_house_grows_a_bed_and_then_a_floor_on_its_own_lot",

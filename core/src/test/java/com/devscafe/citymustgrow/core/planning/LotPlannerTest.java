@@ -96,6 +96,38 @@ class LotPlannerTest {
     }
 
     @Test
+    void a_wild_tree_is_felled_but_bare_ground_is_preferred() {
+        // A wood everywhere but a clearing far out to the east: the clearing wins while it is within reach.
+        var wood = new FakeTerrain((x, z) -> new Column(63, x >= 20 && x <= 30 && Math.abs(z) <= 5 ? Surface.BUILDABLE : Surface.TREE));
+
+        var lot = place(wood, 5, 5);
+
+        assertThat(lot.origin().y()).as("built on the ground under the trees").isEqualTo(63);
+
+        // Trees all round: the village still builds, felling them.
+        var forest = new FakeTerrain((x, z) -> new Column(63, Surface.TREE));
+        assertThat(planner.plan(HOUSE, 5, 5, CENTER, new VillagePlan(), forest)).isPresent();
+        assertThat(planner.stillFits(lot, forest)).as("a plot set aside in a wood still fits").isTrue();
+    }
+
+    @Test
+    void a_large_building_may_stand_on_rougher_ground_than_a_house() {
+        // Rolling ground: a block up every eight columns, and a ridge three high every seventh row.
+        var rolling = new FakeTerrain((x, z) -> new Column(63 + Math.floorDiv(x, 8) + (Math.floorMod(z, 7) == 0 ? 3 : 0),
+                Surface.BUILDABLE));
+
+        assertThat(planner.plan(HOUSE, 7, 7, CENTER, new VillagePlan(), rolling)).as("a house needs ground within two blocks").isEmpty();
+        var castle = planner.plan(ResourceId.parse("citymustgrow:castle"), 25, 24, CENTER, new VillagePlan(), rolling);
+        assertThat(castle).as("a castle is dug in and filled under").isPresent();
+
+        // But no deeper hollow than the builder fills, and no cliff.
+        var hollow = new FakeTerrain((x, z) -> new Column(Math.floorMod(x, 6) == 0 ? 58 : 63, Surface.BUILDABLE));
+        assertThat(planner.plan(ResourceId.parse("citymustgrow:castle"), 25, 24, CENTER, new VillagePlan(), hollow)).isEmpty();
+        var cliff = new FakeTerrain((x, z) -> new Column(Math.floorMod(x, 9) == 0 ? 73 : 63, Surface.BUILDABLE));
+        assertThat(planner.plan(ResourceId.parse("citymustgrow:castle"), 25, 24, CENTER, new VillagePlan(), cliff)).isEmpty();
+    }
+
+    @Test
     void steep_ground_is_refused_and_gentle_slopes_level_at_the_median() {
         // West: a cliff (3 blocks per column); east: a gentle slope (1 block every 4 columns).
         var terrain = new FakeTerrain((x, z) -> new Column(x < 0 ? 64 + 3 * x : 64 + Math.floorDiv(x, 4), Surface.BUILDABLE));

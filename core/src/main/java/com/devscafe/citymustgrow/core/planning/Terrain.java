@@ -11,8 +11,13 @@ public interface Terrain {
         LAVA,
         /** A village path or road: walked on, never built on; lots beside one are preferred (R2.4). */
         WAY,
-        /** Something built, a tree, unloaded: never built on. */
-        BLOCKED
+        /** Something built, unloaded: never built on. */
+        BLOCKED,
+        /**
+         * A wild tree standing on natural ground ({@code groundY} is the ground under its trunk):
+         * built on, the builder fells it whole as it clears the lot. Worth a little less than bare ground.
+         */
+        TREE
     }
 
     /** {@code groundY} is the y of the top ground block of the column. */

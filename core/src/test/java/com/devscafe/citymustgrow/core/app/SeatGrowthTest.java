@@ -188,14 +188,61 @@ class SeatGrowthTest {
     }
 
     @Test
-    void off_its_grounds_a_way_is_never_built_over() {
+    void the_hall_grows_over_the_ways_round_it_but_no_other_building_does() {
+        // Fourth playtest: a vanilla village's paths ran round the hall on three sides, off its grounds.
         var hall = seat(1, 15, 13, 5L);
         var old = new Lot(HALL, new Position(0, 63, 0), hall.width(), hall.depth());
         village.plan().add(old);
         village.relocate(new Position(7, 64, 6));
-        Terrain pathed = (x, z) -> new Terrain.Column(63, x == -1 ? Terrain.Surface.WAY : Terrain.Surface.BUILDABLE);
+        Terrain pathed = (x, z) -> new Terrain.Column(63, x == -1 || x == 15 || z == -1 || z == 13
+                ? Terrain.Surface.WAY : Terrain.Surface.BUILDABLE);
 
-        assertThat(service.upgrade(village, old, hall, 0, MANOR, seat(2, 19, 15, 5L), pathed)).isEqualTo(Outcome.NO_ROOM);
+        assertThat(service.upgrade(village, old, hall, 0, MANOR, seat(2, 19, 15, 5L), pathed)).isEqualTo(Outcome.STARTED);
+
+        // A house boxed in the same way stays as it is.
+        var planner = new LotPlanner(LotPlanner.Settings.defaults());
+        var house = new Lot(ResourceId.parse("citymustgrow:house"), new Position(40, 63, 40), 5, 5);
+        Terrain boxed = (x, z) -> new Terrain.Column(63, x == 39 || x == 45 || z == 39 || z == 45
+                ? Terrain.Surface.WAY : Terrain.Surface.BUILDABLE);
+        assertThat(planner.enlarge(house, ResourceId.parse("citymustgrow:improved_house"), 7, 7, new Position(0, 64, 0),
+                new com.devscafe.citymustgrow.core.village.VillagePlan(), boxed)).isEmpty();
+    }
+
+    @Test
+    void a_hall_with_no_room_to_grow_as_it_faces_grows_turned_over_its_grounds() {
+        // Fourth playtest: a hall with its grounds, a farm and a house close either side of it, east
+        // and west: the manor is too wide to grow as the hall faced, but fits turned a quarter.
+        var hall = seat(1, 15, 13, 5L);
+        var lot = new Lot(HALL, new Position(0, 63, 0), hall.width(), hall.depth());
+        village.plan().add(lot);
+        Grounds.setAside(village.plan(), lot, new Lot(HALL, new Position(-1, 63, -1), hall.width() + 2, hall.depth() + 2));
+        village.relocate(new Position(7, 64, 6));
+        var old = new Built(lot, 0);
+        village.plan().add(new Lot(ResourceId.parse("citymustgrow:farm"), new Position(-6, 63, 0), 3, 3));
+        village.plan().add(new Lot(ResourceId.parse("citymustgrow:house"), new Position(17, 63, 0), 3, 3));
+        int before = village.plan().lots().size();
+
+        assertThat(service.upgrade(village, old.lot(), hall, old.rotation(), MANOR, seat(2, 19, 15, 5L), FLAT))
+                .isEqualTo(Outcome.STARTED);
+        var manor = village.construction().orElseThrow().lot();
+        assertThat(manor.width()).as("turned: its long side along z").isEqualTo(15);
+        assertThat(village.plan().lots()).noneMatch(other -> Grounds.isGrounds(other) && other.overlaps(manor, 0));
+        assertThat(village.plan().lots().size()).isLessThanOrEqualTo(before);
+    }
+
+    @Test
+    void a_hall_standing_on_the_plaza_grows_where_it_stands() {
+        // Fourth playtest: the hall stood over the village's center, so every lot it could grow into
+        // reached into the plaza and was refused; the castle never came.
+        var hall = seat(1, 15, 13, 5L);
+        var old = new Lot(HALL, new Position(0, 63, 0), hall.width(), hall.depth());
+        village.plan().add(old);
+        village.relocate(new Position(7, 64, 6));
+
+        assertThat(service.upgrade(village, old, hall, 0, MANOR, seat(2, 19, 15, 5L), FLAT)).isEqualTo(Outcome.STARTED);
+        var manor = village.construction().orElseThrow().lot();
+        assertThat(manor.origin().x()).isLessThanOrEqualTo(0);
+        assertThat(manor.maxX()).isGreaterThanOrEqualTo(old.maxX());
     }
 
     @Test

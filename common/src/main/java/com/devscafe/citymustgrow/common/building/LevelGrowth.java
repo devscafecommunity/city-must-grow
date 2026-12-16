@@ -617,6 +617,10 @@ public final class LevelGrowth {
         advance(village);
         var loaded = content.get();
         var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups(), room);
+        // An old hall its successor stands beside comes down before anything new is begun.
+        if (calm.test(village) && retireOldSeat(village, service)) {
+            return List.of();
+        }
         // One decision looks for room for several buildings over the same ground: each column is read once.
         var ground = new RememberedTerrain(terrain);
         VillageGrowth.Starter starting = (target, type, template) -> {
@@ -665,6 +669,36 @@ public final class LevelGrowth {
     }
 
     /**
+     * A village whose town hall of a higher grade was built on a lot of its own (the old one had no
+     * room to grow) takes the old one down, its ground the plaza's again: of two halls standing,
+     * the lower grade comes down ({@link ConstructionService#demolish}: only with free beds for
+     * whoever sleeps in it). True if a demolition started.
+     */
+    boolean retireOldSeat(Village village, ConstructionService service) {
+        if (village.construction().isPresent()) {
+            return false;
+        }
+        var seats = standing(village).filter(lot -> VillageLevel.isTownHall(lot.building()))
+                .sorted(java.util.Comparator.comparingInt((Lot lot) -> VillageLevel.SEATS.indexOf(lot.building())))
+                .toList();
+        if (seats.size() < 2) {
+            return false;
+        }
+        var old = seats.getFirst();
+        var work = works.of(village.id()).stream().filter(known -> known.lot().equals(old)).findFirst();
+        var blueprint = work.flatMap(known -> blueprints.find(known.blueprint()));
+        if (blueprint.isEmpty() || service.demolish(village, old, blueprint.get().blueprint(), work.get().rotation())
+                != Outcome.STARTED) {
+            return false;
+        }
+        works.forget(village.id(), old);
+        CityMustGrow.LOG.info("{} takes down its old {} at {}: its {} stands", village.name(), old.building(), old.origin(),
+                seats.getLast().building());
+        VillageNews.demolishing(level, village, old.building());
+        return true;
+    }
+
+    /**
      * Starts a building of {@code type} from {@code template}: where the type is what another turns
      * into, by improving one that stands ({@link #improve}); else on a lot of its own, a generated
      * building at its smallest where its first size has no room.
@@ -673,7 +707,15 @@ public final class LevelGrowth {
                           ConstructionService service, com.devscafe.citymustgrow.core.planning.Terrain ground) {
         var improved = loaded.progression().improvedFrom(type.id());
         if (!improved.isEmpty()) {
-            return improve(target, type, template, improved, service, ground);
+            var outcome = improve(target, type, template, improved, service, ground);
+            // Fourth playtest: a capital never had a church to grow into a cathedral, and its manor,
+            // between a river and a house, no room to grow into a castle. What none of the village's
+            // buildings can grow into, even taking in a neighbour, is built on a lot of its own: the
+            // old one stays as it is, but for the town hall, taken down once the new one stands
+            // ({@link #retireOldSeat}).
+            if (outcome != Outcome.NO_ROOM) {
+                return outcome;
+            }
         }
         // A building that grows where it stands (the town hall) keeps the rest of its plot to grow on.
         boolean grounds = type.upgradesTo().isPresent();
@@ -808,9 +850,10 @@ public final class LevelGrowth {
     /**
      * No building of the village can grow into a {@code type} on free ground: one may grow over
      * a neighbour, the two lots joined into one ({@link ConstructionService#join}). The neighbour
-     * is a building of a kind that grows into the type too (a house, for a house), one the village
-     * built itself, the one with the fewest beds first; whoever lives in it must have a free bed
-     * elsewhere. {@link Outcome#NO_ROOM} if nothing can be joined.
+     * is a building of a kind that grows into the type too (a house, for a house), or for the town
+     * hall any building but another hall; one the village built itself, the one with the fewest
+     * beds first; whoever lives in it must have a free bed elsewhere. {@link Outcome#NO_ROOM} if
+     * nothing can be joined.
      */
     private Outcome join(Village village, BuildingType type, List<ResourceId> templates, ConstructionService service,
                          com.devscafe.citymustgrow.core.planning.Terrain ground) {
@@ -821,9 +864,14 @@ public final class LevelGrowth {
         var progression = content.get().progression();
         var from = progression.improvedFrom(type.id());
         var kinds = progression.grownFrom(type.id());
+        // The town hall, of any grade, may take in any building of the village's beside it (fourth
+        // playtest: a manor between a farm and a house could never become a castle); others only one
+        // of their own kind (a house, for a house).
+        boolean seat = VillageLevel.isTownHall(type.id());
         var built = works.of(village.id());
         var known = new java.util.ArrayList<com.devscafe.citymustgrow.core.building.BuildOrder.Standing>();
-        for (var lot : standing(village).filter(standing -> kinds.contains(standing.building())).toList()) {
+        for (var lot : standing(village).filter(standing -> kinds.contains(standing.building())
+                || seat && !VillageLevel.isTownHall(standing.building())).toList()) {
             built.stream().filter(work -> work.lot().equals(lot)).findFirst()
                     .flatMap(work -> blueprints.find(work.blueprint())
                             .map(found -> new com.devscafe.citymustgrow.core.building.BuildOrder.Standing(found.blueprint(), lot, work.rotation())))

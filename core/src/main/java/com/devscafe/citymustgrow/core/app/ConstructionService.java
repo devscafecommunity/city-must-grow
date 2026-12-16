@@ -183,14 +183,22 @@ public final class ConstructionService {
                 ? Optional.of(inPlace(old, oldBlueprint, oldRotation, building, blueprint))
                         .filter(grown -> planner.fitsGrown(grown.lot(), old, grounds, village.plan(), terrain))
                 : Optional.<Placed>empty();
+        // Where it cannot grow as it faces, its grounds are given up and it grows as any building
+        // does, turned if need be (fourth playtest: a hall between a farm and a house had room for
+        // its manor only turned); they are set aside again round it if that finds no room either.
+        if (placed.isEmpty()) {
+            grounds.ifPresent(area -> Grounds.release(village.plan(), old));
+        }
         var lot = placed.map(Placed::lot)
                 .or(() -> planner.enlarge(old, building, blueprint.width(), blueprint.depth(), center, village.plan(), terrain))
                 .or(() -> blueprint.isSquare() ? Optional.empty()
                         : planner.enlarge(old, building, blueprint.depth(), blueprint.width(), center, village.plan(), terrain));
         if (lot.isEmpty()) {
+            grounds.filter(area -> placed.isEmpty()).ifPresent(area -> Grounds.setAside(village.plan(), old, area));
             return Outcome.NO_ROOM;
         }
         if (!Payment.tryPay(village.stockpile(), cost, groups)) {
+            grounds.filter(area -> placed.isEmpty()).ifPresent(area -> Grounds.setAside(village.plan(), old, area));
             return Outcome.CANNOT_AFFORD;
         }
         if (placed.isPresent()) {
@@ -276,16 +284,16 @@ public final class ConstructionService {
             return Outcome.CANNOT_AFFORD;
         }
         var center = village.site().center();
+        // Its grounds are given up for it to grow over (and set aside again if it cannot).
+        var grounds = Grounds.release(village.plan(), old.lot());
         var lot = planner.enlargeOver(old.lot(), neighbour.lot(), building, blueprint.width(), blueprint.depth(), center,
                         village.plan(), terrain)
                 .or(() -> blueprint.isSquare() ? Optional.empty()
                         : planner.enlargeOver(old.lot(), neighbour.lot(), building, blueprint.depth(), blueprint.width(),
                                 center, village.plan(), terrain));
-        if (lot.isEmpty()) {
-            return Outcome.NO_ROOM;
-        }
-        if (!Payment.tryPay(village.stockpile(), cost, groups)) {
-            return Outcome.CANNOT_AFFORD;
+        if (lot.isEmpty() || !Payment.tryPay(village.stockpile(), cost, groups)) {
+            grounds.ifPresent(area -> Grounds.setAside(village.plan(), old.lot(), area));
+            return lot.isEmpty() ? Outcome.NO_ROOM : Outcome.CANNOT_AFFORD;
         }
         giveBack(village, spare(blueprint, olds), olds);
         village.plan().remove(neighbour.lot());
