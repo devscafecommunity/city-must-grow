@@ -58,6 +58,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             merchantAtItsDesk(context, server);
             talkOnTheCard(context);
             wallsOfTheVillage(context, server);
+            piecesOfItsOwn(context, server);
         }
     }
 
@@ -166,6 +167,27 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         server.runCommand("execute as @a at @s run tp @s ~-10 ~-1 ~-6 210 5");
         context.waitTicks(40);
         context.takeScreenshot("wall_of_a_city_battlements");
+        context.runOnClient(client -> client.options.hideGui = false);
+    }
+
+    /**
+     * The pieces a village raises of its own instead of the vanilla village's: a field watered by its
+     * channel, the well under its roof and the market with its stalls, side by side, seen from above.
+     */
+    private static void piecesOfItsOwn(ClientGameTestContext context, TestDedicatedServerContext server) {
+        context.runOnClient(client -> client.options.hideGui = true);
+        server.runCommand("forceload add 96 96 144 120");
+        for (var piece : new String[][] {{"102", "farm/v1/11x11/1f0b/oak"}, {"116", "well/v1/7x7/1f0b/oak_stone"},
+                {"126", "market/v1/11x11/1f0b/oak_stone"}}) {
+            server.runCommand("execute positioned " + piece[0] + " -60 100 run citymustgrow debug structure raise citymustgrow:generated/"
+                    + piece[1] + "/0000000000000003");
+        }
+        server.runCommand("tp @a 120 -48 88 0 38");
+        context.waitTicks(60);
+        context.takeScreenshot("pieces_of_its_own");
+        server.runCommand("tp @a 113 -54 97 20 30");
+        context.waitTicks(40);
+        context.takeScreenshot("pieces_of_its_own_close");
         context.runOnClient(client -> client.options.hideGui = false);
     }
 

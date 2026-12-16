@@ -219,6 +219,9 @@ public final class Palettes {
         // Where no grass grows a track is trodden all the same: the path is what a shovel leaves on any soil.
         blocks.put(Role.TRACK, vanilla("dirt_path"));
         common(blocks);
+        // The desert's stalls are shaded in its own colours.
+        blocks.put(Role.CANOPY, vanilla("orange_wool"));
+        blocks.put(Role.STRIPE, vanilla("yellow_wool"));
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
         blocks.put(Role.DOOR_UPPER, vanilla("jungle_door"));
         furnish(blocks);
@@ -226,13 +229,18 @@ public final class Palettes {
         return new Palette(key, blocks, true);
     }
 
-    /** What every palette has alike. */
-    /** What every palette shares: the stores, the lights and the bells are the same in any landscape. */
+    /** What every palette shares: the stores, the lights, the bells and the fields are the same in any landscape. */
     private static void common(EnumMap<Role, ResourceId> blocks) {
         blocks.put(Role.LANTERN, vanilla("lantern"));
         blocks.put(Role.BARREL, vanilla("barrel"));
         blocks.put(Role.HAY, vanilla("hay_block"));
         blocks.put(Role.BELL, vanilla("bell"));
+        blocks.put(Role.FARMLAND, vanilla("farmland"));
+        blocks.put(Role.WATER, vanilla("water"));
+        blocks.put(Role.CROP, vanilla("wheat"));
+        blocks.put(Role.COMPOSTER, vanilla("composter"));
+        blocks.put(Role.CANOPY, vanilla("red_wool"));
+        blocks.put(Role.STRIPE, vanilla("white_wool"));
     }
 
     private static void furnish(EnumMap<Role, ResourceId> blocks) {

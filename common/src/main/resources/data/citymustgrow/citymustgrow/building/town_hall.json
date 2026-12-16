@@ -10,25 +10,5 @@
     "max_width": 15,
     "min_depth": 11,
     "max_depth": 13
-  },
-  "templates": {
-    "plains": [
-      "minecraft:village/plains/houses/plains_temple_3"
-    ],
-    "desert": [
-      "minecraft:village/desert/houses/desert_temple_1"
-    ],
-    "savanna": [
-      "minecraft:village/savanna/houses/savanna_library_1"
-    ],
-    "snowy": [
-      "minecraft:village/snowy/houses/snowy_library_1"
-    ],
-    "taiga": [
-      "minecraft:village/taiga/houses/taiga_library_1"
-    ]
-  },
-  "default": [
-    "minecraft:village/plains/houses/plains_temple_3"
-  ]
+  }
 }

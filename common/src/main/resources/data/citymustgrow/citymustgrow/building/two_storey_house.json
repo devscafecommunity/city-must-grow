@@ -7,10 +7,5 @@
     "beds": 4,
     "min_size": 7,
     "max_size": 11
-  },
-  "templates": {
-    "plains": [
-      "minecraft:village/plains/houses/plains_big_house_1"
-    ]
   }
 }
