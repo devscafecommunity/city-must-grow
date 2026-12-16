@@ -20,9 +20,10 @@ import java.util.Optional;
  * playtest). It is open {@link #GATE_WIDTH} wide where it crosses the four cardinal lines through
  * the center (villagers cannot open gates) and wherever a way crosses it. It runs in straight
  * stretches from turn to turn ({@link WallTrace}), each column touching the next by a side. It
- * grows sturdier with the village: a palisade of fences while it is a town, then a
+ * grows sturdier with the village: a palisade of logs while it is a town, then a
  * wall of cobblestone and then of stone bricks, whole blocks {@link #RAMPART} high whose top can
- * be walked ({@link WallPlan}: where it is built, how high, and the stairs up to it). A village
+ * be walked ({@link WallPlan}: where it is built, how high, the stairs up to it and the battlements
+ * hung on its outer side), weathered here and there ({@link #weathering}). A village
  * waits for the material of its level rather than mixing them. A village too spread out
  * ({@link #MAX_LENGTH}) is not walled.
  */
@@ -52,8 +53,11 @@ public final class Walls {
     public static final int RAMPART = 4;
 
     public enum Style {
-        /** An oak fence, one high: a log a column. */
-        PALISADE(1, false),
+        /**
+         * Oak logs set upright, two high: no mob jumps them. Every other column has a stake (a
+         * fence post cut from its logs) on top ({@link #stake}), so its top is ragged. A log a block.
+         */
+        PALISADE(2, false),
         /** Cobblestone, whole blocks, {@link #RAMPART} high: a cobblestone a block. */
         STONE(RAMPART, true),
         /** Stone bricks, whole blocks, {@link #RAMPART} high: a stone a block. */
@@ -308,6 +312,38 @@ public final class Walls {
         var bill = cost(style, stock, blocks);
         bill.ifPresent(items -> items.forEach(stock::withdrawUpTo));
         return bill.isPresent();
+    }
+
+    /** Whether the palisade's column at {@code (x, z)} has a stake on top: every other one. */
+    public static boolean stake(int x, int z) {
+        return Math.floorMod(x + z, 2) == 0;
+    }
+
+    /** How a block of a wall of whole blocks has weathered: moss, cracks, or neither. */
+    public enum Weathering {
+        NONE, MOSSY, CRACKED
+    }
+
+    /**
+     * How the block of wall at {@code (x, y, z)} has weathered, the same block always the same way.
+     * Only the courses between the wall's foot and its walk weather ({@code course} 0 is its
+     * foot, {@code courses - 1} its walk): a cobblestone wall gets moss on about one block in
+     * five, a brick wall moss and cracks on about one in eight each.
+     */
+    public static Weathering weathering(Style style, int x, int y, int z, int course, int courses) {
+        if (!style.walkable() || course <= 0 || course >= courses - 1) {
+            return Weathering.NONE;
+        }
+        // A plain integer hash of the block: no randomness, the same wall always looks the same.
+        long h = x * 0x9E3779B97F4A7C15L ^ y * 0xC2B2AE3D27D4EB4FL ^ z * 0x165667B19E3779F9L;
+        h ^= h >>> 29;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 32;
+        int roll = (int) Math.floorMod(h, 40L);
+        if (style == Style.STONE) {
+            return roll < 8 ? Weathering.MOSSY : Weathering.NONE;
+        }
+        return roll < 5 ? Weathering.MOSSY : roll < 10 ? Weathering.CRACKED : Weathering.NONE;
     }
 
     private static boolean gate(int along, int middle) {

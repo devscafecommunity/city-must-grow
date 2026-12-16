@@ -240,6 +240,11 @@ public final class PhysicalWork {
         return cartography.piecesOf(village);
     }
 
+    /** The battlements hung on the outer side of the village's wall ({@link LevelCartography#battlementsOf}). */
+    public List<com.devscafe.citymustgrow.core.defense.WallPlan.Battlement> wallBattlements(Village village) {
+        return cartography.battlementsOf(village);
+    }
+
     /** The walk on the village's wall, for its defense ({@link LevelCartography#walkOf}). */
     public com.devscafe.citymustgrow.common.defense.WallWalk wallWalk(Village village) {
         return cartography.walkOf(village);
