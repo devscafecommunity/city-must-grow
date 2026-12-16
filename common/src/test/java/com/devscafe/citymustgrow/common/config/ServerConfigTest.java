@@ -129,6 +129,19 @@ class ServerConfigTest {
     }
 
     @Test
+    void villagers_keep_their_vanilla_trades_only_if_the_config_says_so() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{}"), problems::add).vanillaTrading()).isFalse();
+        assertThat(ServerConfig.DEFAULTS.toJson().getAsJsonObject("trading").get("vanilla").getAsBoolean()).isFalse();
+        var trading = ServerConfig.parse(json("{\"trading\": {\"vanilla\": true}}"), problems::add);
+
+        assertThat(trading.vanillaTrading()).isTrue();
+        assertThat(ServerConfig.parse(trading.toJson(), problems::add).vanillaTrading()).isTrue();
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
     void the_cartographer_rule_is_on_unless_the_config_turns_it_off() {
         var problems = new ArrayList<String>();
 

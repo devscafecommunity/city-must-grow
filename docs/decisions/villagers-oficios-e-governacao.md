@@ -3,7 +3,9 @@
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
 Estado: **proposta revista**, aceite pelo operador em 2026-12-11 na parte geral (secções 3 a 8), com a regra
 dos ofícios com ferramentas (secção 3).
-A secção 9 lista o que falta confirmar, com o que se adota por omissão. Nada implementado.
+A secção 9 lista o que falta confirmar, com o que se adota por omissão. Os passos da secção 11
+estão feitos; a troca fora dos villagers, o Quadro da Vila e o cartão do villager também (secção 6,
+`feat/troca-nas-mesas`). Os outros painéis da secção 5 ainda não.
 Proposta original, sem edição: [`villagers-oficios-e-governacao-proposal.md`](villagers-oficios-e-governacao-proposal.md).
 
 ## 1. Contexto
@@ -36,7 +38,7 @@ O que já existe e esta decisão tem de respeitar:
 | Trocar o `Brain` dos villagers por módulos | **Não**: acrescentar ao `Brain` | É a parte mais frágil do vanilla (postos, horário, fofoca, pânico, compatibilidade) |
 | Desligar módulos que falham (try/catch) | Só como rede de segurança | Com registo e visível no debug; a qualidade vem dos testes |
 | Painel em qualquer lado | **Não**: painéis presos a sítios | Presença física da vila, comércio onde há quem venda, menos exploits em multiplayer |
-| Troca só nas mesas, por omissão | **Não por omissão**: interruptor `vanilla_trading`, ligado | O mercado da vila já existe ao lado; decide-se depois de testar em jogo |
+| Troca só nas mesas, por omissão | **Sim, por omissão** (corrigido em 2026-12-16): interruptor `trading.vanilla`, desligado | O operador pediu o rework completo: os villagers deixam de negociar por si |
 | Governação completa de uma vez | **Por fatias**, pela ordem das dependências (secção 7) | As fações da eleição dependem de um sistema social que ainda não existe |
 
 ## 3. Ofícios: quem é villager e quem é ator
@@ -93,12 +95,12 @@ mesma conversão dos outros ofícios com ferramentas:
 
 | Âncora no mundo | Painel | Conteúdo |
 |---|---|---|
-| **Quadro da Vila** (bloco novo, na praça, ao lado do sino) | Resumo | População, comida em dias, tesouraria, prosperidade, alertas, crónica recente |
+| **Quadro da Vila** (bloco novo, na praça ao lado do atril, e no salão) | Resumo (hoje o livro da vila) e mercado sem mercador | População, comida em dias, tesouraria, prosperidade, alertas, crónica recente |
 | Mesa de Negócios / mercador | Mercado | O painel atual de compra e venda, contratos, procura da vila |
 | Mesa do Estratega | Guarnição | Guardas e golems, equipamento, postos, prontidão, ameaças conhecidas |
 | Mesa do Cartógrafo | Obras e rede | Planos de obra, expansão, colónias, vilas vizinhas, caravanas |
 | Mesa do Construtor | Obras e casas | Fila de obras, encomendas de casas (secção 7) |
-| O villager (interagir) | Social | Conversa, presentear, perguntar pela vila (secção 7, fatia 4) |
+| O villager (interagir) | Cartão | Hoje: nome, vila, profissão e nível (ou ofício e o ofício de antes), atividade, cama, cônjuge, pais, filhos, e o botão dos Pedidos. Depois: conversa, presentear, perguntar pela vila (secção 7, fatia 4) |
 
 - Sem mercador, o mercado vive no Quadro (troca no centro, como em Mount & Blade).
 - O gerador de estruturas põe o Quadro na praça.
@@ -117,9 +119,23 @@ mesma conversão dos outros ofícios com ferramentas:
 
 ## 6. Troca
 
-- Interruptor `vanilla_trading` em data pack: `ligado` (por omissão), `desligado`, `so_mesas`.
-- Com a troca vanilla ligada, o mercado da vila existe ao lado dela, como hoje.
-- Decide-se o padrão depois de testar em jogo o modo `so_mesas`.
+Feito em `feat/troca-nas-mesas` (2026-12-16), a pedido do operador: a revisão anterior deixava a
+troca vanilla ligada por omissão, o que contrariava a proposta.
+
+- Os villagers **não negociam por si**. Usar um villager (ou um ator de ofício da vila) abre o seu
+  cartão (`VillagerCard`); dele o jogador pede os Pedidos (`VillagerAsk`), se o villager os faz.
+  Agachar + livro no villager continua a abrir os Pedidos. Nome, trela e ovo ficam com o vanilla.
+- O mercado da vila abre-se no **mercador** (uso simples, quando a vila construiu o mercado) ou, sem
+  mercador, no **Quadro da Vila**: usar o Quadro abre o livro da vila com o botão Mercado
+  (`BoardMarketRequest`); o servidor só abre o mercado no Quadro que o jogador usou, ainda de pé e a
+  menos de 8 blocos. Saíram as entradas antigas: agachar no villager e agachar no posto de trabalho.
+- O Quadro (`citymustgrow:village_board`) põe-se na praça ao lado do atril (antes do salão) e no
+  salão; também se fabrica (placa + livro).
+- Interruptor `trading.vanilla` no `serverconfig/citymustgrow.json`, **desligado** por omissão.
+  Ligado, o uso simples volta a ser a troca vanilla e o cartão abre-se a agachar. O modo `so_mesas`
+  da proposta revista não existe: é o modo por omissão, com a Mesa de Negócios ainda por fazer.
+- Falta: o mercador villager com a Mesa de Negócios (hoje o mercador é um ator); a tecla e o atril
+  ainda abrem o livro.
 
 ## 7. O jogador na vila, por fatias
 
@@ -153,7 +169,7 @@ a execução.
 
 ## 9. Por confirmar (com o que se adota por omissão)
 
-1. **Troca.** Por omissão: `vanilla_trading` ligado até ao teste em jogo.
+1. **Troca.** Decidido (2026-12-16): `trading.vanilla` desligado; ver secção 6.
 2. **Migração dos trabalhadores atuais.** Por omissão: ao carregar um mundo, cada lenhador,
    agricultor e mineiro villager converte-se em ator do seu ofício na primeira vez que a vila tica.
    Alternativa: só os novos ofícios nascem atores e os antigos ficam villagers até largarem o ofício.

@@ -5,6 +5,8 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.info.VillageBoardBlocks;
+import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.trade.Markets;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
@@ -26,6 +28,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
@@ -34,6 +37,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -41,14 +46,14 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * The village market, driven like a connected (fake) player would: sneak-using a job site block
- * (a stall) or a villager opens it, orders sell and buy in bulk against the village stock and
- * treasury, and no order of any kind, however malformed, creates or loses goods.
+ * The village market, driven like a connected (fake) player would: the village board (or its
+ * merchant) opens it, villagers do not trade on their own, orders sell and buy in bulk against the
+ * village stock and treasury, and no order of any kind, however malformed, creates or loses goods.
  */
 final class MarketGameTests {
 
     private static final BlockPos CENTER = new BlockPos(8, 1, 5);
-    private static final BlockPos STALL = new BlockPos(9, 1, 6);
+    private static final BlockPos BOARD = new BlockPos(9, 1, 6);
     private static final ResourceId IRON = ResourceId.parse("iron_ingot");
     private static final ResourceId BREAD = ResourceId.parse("bread");
     private static final ResourceId EMERALD = ResourceId.parse("emerald");
@@ -64,17 +69,20 @@ final class MarketGameTests {
         var heirloom = new ItemStack(Items.IRON_INGOT);
         heirloom.set(DataComponents.CUSTOM_NAME, Component.literal("Grandpa's ingot"));
         fixture.player.getInventory().add(heirloom);
-        helper.setBlock(STALL, Blocks.COMPOSTER);
+        helper.setBlock(BOARD.west(2), Blocks.COMPOSTER);
 
-        fixture.useStall(false);
-        helper.assertTrue(fixture.offer().isEmpty(), "a plain use of a stall keeps vanilla behaviour, no market");
-        fixture.useStall(true);
-        var offer = fixture.offer().orElseThrow(() -> helper.assertionException(
-                Component.literal("sneak-using a composter (a farmer's stall) should open the market")));
-        helper.assertTrue(offer.stall().equals("minecraft:farmer"), "the composter is the farmer's stall, got " + offer.stall());
-        helper.assertTrue(offer.goods().getFirst().featured() && offer.goods().stream()
-                        .filter(MarketOffer.Good::featured).anyMatch(good -> good.item().equals("minecraft:bread")),
-                "the farmer's goods come first: " + offer.goods().stream().limit(3).toList());
+        // Villagers do not trade on their own, nor do their job sites: a village trades at its board.
+        fixture.farmer();
+        fixture.use(false);
+        fixture.use(true);
+        var mod = CityMustGrow.running().orElseThrow();
+        mod.onBlockUse(fixture.player, InteractionHand.MAIN_HAND, helper.absolutePos(BOARD.west(2)));
+        helper.assertTrue(fixture.offer().isEmpty() && !(fixture.player.containerMenu instanceof MerchantMenu),
+                "a use on a villager or its job site opens no trade, neither the market nor vanilla's");
+        helper.assertTrue(mod.cards().showing(fixture.player).isPresent(), "a use on a villager opens its card");
+        fixture.openMarket();
+        var offer = fixture.offer().orElseThrow();
+        helper.assertTrue(offer.stall().isEmpty(), "the board is the whole village's market, no one stall's, got " + offer.stall());
         var bread = good(offer, "minecraft:bread");
         var iron = good(offer, "minecraft:iron_ingot");
         var diamond = good(offer, "minecraft:diamond");
@@ -103,6 +111,68 @@ final class MarketGameTests {
                 "the screen shows the purse and treasury as they now are");
 
         fixture.close();
+        helper.succeed();
+    }
+
+    /**
+     * Villagers trade on their own only with the server's {@code trading.vanilla} on; then sneaking
+     * opens their card instead. The switch is put back in the same tick.
+     */
+    static void villagersTradeOnTheirOwnOnlyWithTheSwitchOn(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira Antiga");
+        fixture.farmer();
+        var file = CityMustGrow.running().orElseThrow().configFile();
+        var kept = file.config();
+
+        fixture.use(false);
+        boolean tradedOff = fixture.player.containerMenu instanceof MerchantMenu;
+        boolean tradedOn;
+        boolean cardSneaking;
+        try {
+            file.use(new ServerConfig(kept.switches(), kept.detection(), kept.maxConcurrentWorks(), kept.lifecycle(),
+                    kept.mergeWithinBlocks(), kept.colonization(), kept.cartographerRequired(), true));
+            fixture.use(false);
+            tradedOn = fixture.player.containerMenu instanceof MerchantMenu;
+            fixture.player.closeContainer();
+            CityMustGrow.running().orElseThrow().cards().onClose(fixture.player);
+            fixture.use(true);
+            cardSneaking = !(fixture.player.containerMenu instanceof MerchantMenu)
+                    && CityMustGrow.running().orElseThrow().cards().showing(fixture.player).isPresent();
+        } finally {
+            file.use(kept);
+        }
+        fixture.player.closeContainer();
+        fixture.close();
+        helper.assertTrue(!tradedOff, "with the switch off a plain use opens no vanilla trade");
+        helper.assertTrue(tradedOn, "with the switch on a plain use is the vanilla trade");
+        helper.assertTrue(cardSneaking, "with the switch on, sneaking opens the card");
+        helper.succeed();
+    }
+
+    /**
+     * The board opens the market of a village with no merchant, only for the player who used it and
+     * while it stands; a village with a market trades at its merchant, not at its board.
+     */
+    static void theBoardOpensTheMarketOfAVillageWithoutAMerchant(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira do Quadro");
+        var mod = CityMustGrow.running().orElseThrow();
+
+        boolean unasked = mod.onBoardMarket(fixture.player);
+        boolean atBoard = fixture.useBoard();
+        var stall = fixture.offer().map(MarketOffer::stall).orElse("closed");
+        Fixture.markets(helper).onClose(fixture.player);
+        helper.setBlock(BOARD, Blocks.AIR);
+        boolean boardGone = mod.onBoardMarket(fixture.player);
+        fixture.village.plan().add(new Lot(LevelMerchants.MARKET,
+                SettlementScanner.position(helper.absolutePos(new BlockPos(1, 0, 1))), 3, 3));
+        boolean withMerchant = fixture.useBoard();
+        var afterMerchant = fixture.offer();
+
+        fixture.close();
+        helper.assertTrue(!unasked, "no market for a player who used no board");
+        helper.assertTrue(atBoard && stall.isEmpty(), "the board opens the village's market, got " + stall);
+        helper.assertTrue(!boardGone, "a board taken down opens nothing");
+        helper.assertTrue(!withMerchant && afterMerchant.isEmpty(), "a village with a market trades at its merchant");
         helper.succeed();
     }
 
@@ -288,8 +358,11 @@ final class MarketGameTests {
         for (var player : players) {
             player.getInventory().add(new ItemStack(Items.BREAD, 64));
             player.getInventory().add(new ItemStack(Items.EMERALD, 64));
-            player.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(fixture.villager, true,
-                    InteractionHand.MAIN_HAND));
+            if (!helper.getBlockState(BOARD).is(VillageBoardBlocks.block())) {
+                helper.setBlock(BOARD, VillageBoardBlocks.block());
+            }
+            CityMustGrow.running().orElseThrow().onBoardUse(player, helper.absolutePos(BOARD));
+            CityMustGrow.running().orElseThrow().onBoardMarket(player);
             helper.assertTrue(Fixture.markets(helper).showing(player).isPresent(), "every player should have the market open");
         }
         long bread = totalOf(fixture, players, Items.BREAD, ResourceId.parse("bread"));
@@ -449,24 +522,29 @@ final class MarketGameTests {
             player.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(villager, sneaking, InteractionHand.MAIN_HAND));
         }
 
-        void openMarket() {
-            use(true);
-            if (offer().isEmpty()) {
-                throw helper.assertionException(Component.literal("sneak-using a villager should open the market"));
+        /** A farmer of the first level, with its vanilla trades. */
+        void farmer() {
+            var farmer = helper.getLevel().registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION)
+                    .getOrThrow(VillagerProfession.FARMER);
+            villager.setVillagerData(villager.getVillagerData().withProfession(farmer).withLevel(1));
+            if (villager.getOffers().isEmpty()) {
+                throw helper.assertionException(Component.literal("a farmer should have vanilla trades"));
             }
         }
 
-        /**
-         * Use on the stall block with an empty hand, sneaking or not, as both loaders forward it
-         * (a fake player's use-on packet is dropped by vanilla before the loader event).
-         */
-        void useStall(boolean sneaking) {
-            player.setShiftKeyDown(sneaking);
-            var result = CityMustGrow.running().orElseThrow().onBlockUse(player, InteractionHand.MAIN_HAND,
-                    helper.absolutePos(STALL));
-            player.setShiftKeyDown(false);
-            if (!sneaking && result != InteractionResult.PASS) {
-                throw helper.assertionException(Component.literal("a plain use must leave the stall to vanilla"));
+        /** Uses the village board (set by the player if it is not there), then asks for its market from the book. */
+        boolean useBoard() {
+            if (!helper.getBlockState(BOARD).is(VillageBoardBlocks.block())) {
+                helper.setBlock(BOARD, VillageBoardBlocks.block());
+            }
+            var mod = CityMustGrow.running().orElseThrow();
+            mod.onBoardUse(player, helper.absolutePos(BOARD));
+            return mod.onBoardMarket(player);
+        }
+
+        void openMarket() {
+            if (!useBoard() || offer().isEmpty()) {
+                throw helper.assertionException(Component.literal("the village board should open the market"));
             }
         }
 

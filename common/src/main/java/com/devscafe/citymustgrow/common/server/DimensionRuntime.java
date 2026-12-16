@@ -362,6 +362,9 @@ public final class DimensionRuntime {
     }
 
     /** The village whose center is closest to {@code pos}, within {@code maxDistance} blocks. */
+    /** A board this close to a village's center serves it even off its drawn land. */
+    static final int BOARD_REACH = 32;
+
     public Optional<Village> nearestVillage(BlockPos pos, int maxDistance) {
         var here = SettlementScanner.position(pos);
         return villages.all().stream()
@@ -608,10 +611,23 @@ public final class DimensionRuntime {
     public boolean sendBook(ServerPlayer player, BlockPos at) {
         return villageAt(at)
                 .map(village -> {
-                    ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()));
+                    sendBook(player, village, false);
                     return true;
                 })
                 .orElse(false);
+    }
+
+    /** The book of {@code village}; {@code market}: the market can be asked for from where it was opened (a board). */
+    public void sendBook(ServerPlayer player, Village village, boolean market) {
+        ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()).withMarket(market));
+    }
+
+    /**
+     * The village a board at {@code pos} serves: the one whose land it is on or, before the village's
+     * land is drawn (a hamlet's first days), the one whose square it stands in.
+     */
+    public Optional<Village> boardVillage(BlockPos pos) {
+        return villageAt(pos).or(() -> nearestVillage(pos, BOARD_REACH));
     }
 
     /** Scheduler job: every village with a built market has its merchant at the stall. */

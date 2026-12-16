@@ -195,7 +195,8 @@ public final class TownHall {
      * librarian, who decides what it needs and whether it can pay; a cartography table for its
      * cartographer, who decides where it builds; a brewing stand for its cleric; and the strategist's
      * table, where it enlists guards past its founding garrison (the village sets its own: a hall is
-     * what it takes to field more). Each goes to the
+     * what it takes to field more); and the village board, where it is read and, with no merchant,
+     * trades (villagers do not trade on their own). Each goes to the
      * tidiest free floor spot of the hall ({@link #tidiness}), inside it if the generator drew it
      * ({@link #inside}), unless the hall already has one. Returns how many were placed (none if the
      * hall is full or not loaded).
@@ -211,6 +212,9 @@ public final class TownHall {
         var stations = new java.util.ArrayList<Block>(java.util.List.of(Blocks.LECTERN, Blocks.CARTOGRAPHY_TABLE, Blocks.BREWING_STAND));
         if (com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.bound()) {
             stations.add(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block());
+        }
+        if (com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bound()) {
+            stations.add(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block());
         }
         for (var station : stations) {
             boolean present = BlockPos.betweenClosedStream(from, to)

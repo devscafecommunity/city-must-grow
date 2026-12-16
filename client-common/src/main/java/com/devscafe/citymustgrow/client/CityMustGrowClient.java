@@ -57,7 +57,13 @@ public final class CityMustGrowClient {
 
     /** The server answered a book request: show it. */
     public void onVillageBook(VillageBook book) {
-        Minecraft.getInstance().setScreen(new VillageBookScreen(book));
+        Minecraft.getInstance().setScreen(new VillageBookScreen(book,
+                () -> send(com.devscafe.citymustgrow.protocol.BoardMarketRequest.INSTANCE)));
+    }
+
+    /** The server sent the card of a villager the player used. */
+    public void onVillagerCard(com.devscafe.citymustgrow.protocol.VillagerCard card) {
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, CityMustGrowClient::send));
     }
 
     /**

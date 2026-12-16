@@ -275,7 +275,7 @@ Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-ofi
 (proposta original em `villagers-oficios-e-governacao-proposal.md`). Os villagers estendem-se com
 ofícios e módulos de comportamento, os painéis passam a estar presos a sítios da vila e o jogador
 ganha um papel conquistado; a vila continua autónoma. Nada substitui o que as fases anteriores
-fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interruptor.
+fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interruptor, desligado.
 - [ ] Spike: ofício e ponto de interesse novos reclamados por villagers; villager convertido em ator
       de ofício e de volta; painel próprio no lugar da troca; módulo de ofício dentro do `Brain`, com custo de tick
 - [ ] Módulos de ofício por composição (ferreiro repara golems e forja, clérigo cura, cartógrafo
@@ -307,10 +307,13 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       gerada, cujos beliches os guardas já usam (os atores abrem portas desde o passo 6). A vila põe
       a mesa no seu salão (passo 6). Falta o painel
 - [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
-- [ ] Quadro da Vila na praça (resumo, e mercado enquanto não há mercador); painéis de mercado,
-      guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a tecla deixa de
-      abrir painéis e o atril sai depois de uma versão
-- [ ] Interruptor `vanilla_trading` (ligado, desligado, só nas mesas), ligado por omissão
+- [x] Quadro da Vila na praça e no salão (o livro da vila, e o mercado enquanto não há mercador);
+      usar um villager abre o seu cartão (quem é, família, atividade, e os Pedidos), já não a troca
+      (`feat/troca-nas-mesas`)
+- [ ] Painéis de guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a
+      tecla deixa de abrir painéis e o atril sai depois de uma versão
+- [x] Interruptor `trading.vanilla` no config do servidor, **desligado** por omissão: os villagers não
+      negociam por si (decisão §6)
 - [ ] Decretos com líder NPC (estilo pelo ofício e percurso), custo de influência e cooldown
 - [ ] Cidadania e casas: comprar cidadania (até 3), comprar ou encomendar casa (até ~30%), imposto
       de propriedade com reversão, proteção suave; simulação da tesouraria antes de ligar

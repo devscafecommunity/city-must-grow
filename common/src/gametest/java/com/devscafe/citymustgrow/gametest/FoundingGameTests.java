@@ -88,17 +88,18 @@ final class FoundingGameTests {
                 "the village should center on its bell in the hall");
         helper.assertTrue(hall.distanceSquaredTo(village.site().center()) == 0, "the new center lies in the hall");
         // RP.7: the hall gets the workstations of the librarian, the cartographer and the cleric, and the
-        // strategist's table, once.
+        // strategist's table and the village board, once.
         int placed = TownHall.furnish(helper.getLevel(), village, hall);
         int again = TownHall.furnish(helper.getLevel(), village, hall);
         var inHall = BlockPos.betweenClosedStream(helper.absolutePos(new BlockPos(32, 0, 32)),
                 helper.absolutePos(new BlockPos(38, 4, 38))).map(pos -> helper.getLevel().getBlockState(pos)).toList();
-        helper.assertTrue(placed == 4 && again == 0, "four workstations once, got " + placed + " then " + again);
+        helper.assertTrue(placed == 5 && again == 0, "five stations once, got " + placed + " then " + again);
         helper.assertTrue(inHall.stream().anyMatch(state -> state.is(Blocks.LECTERN))
                 && inHall.stream().anyMatch(state -> state.is(Blocks.CARTOGRAPHY_TABLE))
                 && inHall.stream().anyMatch(state -> state.is(Blocks.BREWING_STAND))
-                && inHall.stream().anyMatch(state -> state.is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block())),
-                "lectern, table, stand and strategist's table in the hall");
+                && inHall.stream().anyMatch(state -> state.is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block()))
+                && inHall.stream().anyMatch(state -> state.is(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block())),
+                "lectern, table, stand, strategist's table and board in the hall");
         clear(helper, village, 47);
         helper.succeed();
     }
@@ -212,7 +213,8 @@ final class FoundingGameTests {
                             new BlockPos(lot.lot().maxX(), lot.lot().origin().y() + lot.height(), lot.lot().maxZ()))
                     .filter(pos -> level.getBlockState(pos).is(Blocks.LECTERN) || level.getBlockState(pos).is(Blocks.CARTOGRAPHY_TABLE)
                             || level.getBlockState(pos).is(Blocks.BREWING_STAND)
-                            || level.getBlockState(pos).is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block()))
+                            || level.getBlockState(pos).is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block())
+                            || level.getBlockState(pos).is(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()))
                     .map(pos -> new Position(pos.getX(), pos.getY(), pos.getZ()))
                     .toList();
             villages(helper).remove(village.id());
@@ -220,8 +222,8 @@ final class FoundingGameTests {
             if (bell.isEmpty() || !inside.contains(SettlementScanner.position(bell.get()))) {
                 problems.add(name + ": the bell should hang inside, at " + bell);
             }
-            if (placed != 4 || stations.size() != 4 || !inside.containsAll(stations)) {
-                problems.add(name + ": four workstations inside, got " + placed + " at " + stations);
+            if (placed != 5 || stations.size() != 5 || !inside.containsAll(stations)) {
+                problems.add(name + ": five stations inside, got " + placed + " at " + stations);
             }
             if (!inside.contains(chest)) {
                 problems.add(name + ": the chest should follow the bell inside, at " + chest);

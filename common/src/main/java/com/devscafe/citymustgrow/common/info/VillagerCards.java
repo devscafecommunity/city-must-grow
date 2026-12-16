@@ -1,0 +1,155 @@
+package com.devscafe.citymustgrow.common.info;
+
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.connection.ClientPayloads;
+import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.common.request.Requests;
+import com.devscafe.citymustgrow.core.village.Inhabitant;
+import com.devscafe.citymustgrow.core.village.Position;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.VillagerAsk;
+import com.devscafe.citymustgrow.protocol.VillagerCard;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
+import java.util.function.BooleanSupplier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+
+/**
+ * What a use on one of a village's people opens: their card ({@link VillagerCard}), who they are,
+ * and from it what the player may ask of them. Villagers no longer trade on their own (decision
+ * villagers-oficios-e-governacao §5 and §6): a village trades at its merchant or its board. With
+ * the server's {@code trading.vanilla} on, a plain use is the vanilla trade again and the card
+ * opens sneaking.
+ *
+ * <p>A use with a name tag, a lead or a spawn egg is left to vanilla, as is any use on someone of
+ * no village (a wandering trader is no villager here). Who has which card open is kept here, so an
+ * ask is only answered for that person and while the player stays by them.
+ */
+public final class VillagerCards {
+
+    /** The card closes, and asks are refused, when the player walks this far away. */
+    public static final double REACH = 8;
+    /** A villager belongs to the nearest village whose center is this close, when the census does not know it. */
+    static final int VILLAGE_RANGE = 64;
+
+    private final Map<ServerPlayer, Entity> open = new WeakHashMap<>();
+    private final Requests requests;
+    private final BooleanSupplier vanillaTrading;
+
+    public VillagerCards(Requests requests, BooleanSupplier vanillaTrading) {
+        this.requests = requests;
+        this.vanillaTrading = vanillaTrading;
+    }
+
+    /** Loader hook: {@code PASS} unless this use opened a card (then vanilla, and its trade, must not act). */
+    public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
+        if (!(player instanceof ServerPlayer reader) || reader.isSpectator() || hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
+        }
+        var held = reader.getMainHandItem();
+        if (held.is(Items.NAME_TAG) || held.is(Items.LEAD) || held.getItem() instanceof SpawnEggItem) {
+            return InteractionResult.PASS;
+        }
+        boolean person = target instanceof Villager || target instanceof Actor actor && actor.village().isPresent();
+        if (!person || vanillaTrading.getAsBoolean() && target instanceof Villager && !reader.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        var card = card(reader, target);
+        if (card.isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        open.put(reader, target);
+        ClientPayloads.send(reader, card.get());
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Loader hook: the player asks something of the person on the card they have open. */
+    public boolean onAsk(ServerPlayer player, VillagerAsk ask) {
+        var target = open.get(player);
+        if (target == null || target.getId() != ask.entity() || !reaches(player, target)) {
+            open.remove(player);
+            return false;
+        }
+        return switch (ask.what()) {
+            case REQUESTS -> target instanceof Villager villager && requests.openFor(player, villager);
+        };
+    }
+
+    /** The card the player has open now, if any and still within reach (tests and commands). */
+    public Optional<VillagerCard> showing(ServerPlayer player) {
+        return Optional.ofNullable(open.get(player)).filter(target -> reaches(player, target)).flatMap(target -> card(player, target));
+    }
+
+    /** Forgets the player's card (they closed it, or left). */
+    public void onClose(ServerPlayer player) {
+        open.remove(player);
+    }
+
+    /** The card of the person {@code target}, if they are of a village (or a villager near one). */
+    Optional<VillagerCard> card(ServerPlayer player, Entity target) {
+        if (!(target.level() instanceof ServerLevel level)) {
+            return Optional.empty();
+        }
+        VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
+        var known = villages.all().stream()
+                .flatMap(village -> village.census().byBody(target.getUUID()).map(person -> Map.entry(village, person)).stream())
+                .findFirst();
+        Optional<Village> village = known.map(Map.Entry::getKey)
+                .or(() -> target instanceof Actor actor ? actor.village().flatMap(villages::find) : Optional.empty())
+                .or(() -> target instanceof Villager ? nearest(villages, target) : Optional.empty());
+        if (village.isEmpty() && target instanceof Actor) {
+            return Optional.empty();
+        }
+        var person = known.map(Map.Entry::getValue);
+        var census = village.map(Village::census);
+        String name = person.map(Inhabitant::fullName).orElseGet(() -> target.getName().getString());
+        String spouse = person.flatMap(Inhabitant::spouse).flatMap(id -> census.flatMap(found -> found.find(id)))
+                .map(Inhabitant::fullName).orElse("");
+        var parents = person.map(Inhabitant::parents).orElse(java.util.List.of()).stream()
+                .flatMap(id -> census.flatMap(found -> found.find(id)).stream()).map(Inhabitant::fullName).toList();
+        int children = person.map(found -> (int) census.orElseThrow().livingPeople().stream()
+                .filter(other -> other.parents().contains(found.id())).count()).orElse(0);
+        var anchor = new MarketOffer.Anchor(target.getX(), target.getY(), target.getZ(), REACH);
+        String villageName = village.map(Village::name).orElse("");
+        if (target instanceof Villager villager) {
+            String profession = villager.getVillagerData().profession().unwrapKey()
+                    .filter(key -> !key.identifier().getPath().equals("none"))
+                    .map(key -> key.identifier().toString()).orElse("");
+            String activity = villager.getBrain().getActiveNonCoreActivity().map(Activity::getName).orElse("idle");
+            boolean home = villager.getBrain().getMemory(MemoryModuleType.HOME).isPresent();
+            return Optional.of(new VillagerCard(villager.getId(), name, villageName, profession,
+                    villager.getVillagerData().level(), villager.isBaby(), false, "", spouse, parents, children, activity,
+                    home, requests.makes(villager), anchor));
+        }
+        var actor = (Actor) target;
+        String office = actor.persona().map(Object::toString).orElse("");
+        String trade = person.flatMap(Inhabitant::trade).map(Object::toString).orElse("");
+        return Optional.of(new VillagerCard(actor.getId(), name, villageName, office, 0, false, true, trade, spouse, parents,
+                children, "serve", false, false, anchor));
+    }
+
+    private static Optional<Village> nearest(VillagesSavedData villages, Entity target) {
+        var at = new Position(target.getBlockX(), target.getBlockY(), target.getBlockZ());
+        return villages.all().stream()
+                .filter(village -> village.site().center().distanceSquared(at) <= (long) VILLAGE_RANGE * VILLAGE_RANGE)
+                .min(java.util.Comparator.comparingLong((Village village) -> village.site().center().distanceSquared(at))
+                        .thenComparing(Village::id));
+    }
+
+    private static boolean reaches(ServerPlayer player, Entity target) {
+        return player.isAlive() && target.isAlive() && !target.isRemoved() && target.level() == player.level()
+                && target.distanceToSqr(player) <= REACH * REACH;
+    }
+}

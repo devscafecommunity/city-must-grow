@@ -13,8 +13,9 @@ import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.gamerules.GameRules;
 
 /**
- * The village square before there is a town hall: a lectern and a cartography table side by side,
- * a few steps from the bell. The lectern is where players read the village
+ * The village square before there is a town hall: a lectern, a cartography table and the village
+ * board side by side, a few steps from the bell. The board is where the village is read and,
+ * with no merchant of its own, where it trades: villagers do not trade on their own. The lectern is where players read the village
  * ({@link com.devscafe.citymustgrow.common.info.VillageLectern}) and gives it a librarian; the
  * table gives it a cartographer. The two decide every work but the hall itself, so a hamlet has
  * them from its first day instead of waiting for the hall that brings its own (RP.7).
@@ -67,6 +68,20 @@ public final class VillageSquare {
                     .findFirst();
             if (table.isPresent()) {
                 level.setBlockAndUpdate(table.get(), Blocks.CARTOGRAPHY_TABLE.defaultBlockState());
+                placed++;
+            }
+        }
+        if (com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bound()
+                && find(level, center, com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()).isEmpty()) {
+            var beside = lectern.get();
+            var front = awayFrom(center, beside);
+            // On the other side of the lectern from the table, if it is free.
+            var board = Stream.of(front.getCounterClockWise(), front.getClockWise(), front.getOpposite(), front)
+                    .map(beside::relative)
+                    .filter(pos -> free(level, pos))
+                    .findFirst();
+            if (board.isPresent()) {
+                level.setBlockAndUpdate(board.get(), com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block().defaultBlockState());
                 placed++;
             }
         }

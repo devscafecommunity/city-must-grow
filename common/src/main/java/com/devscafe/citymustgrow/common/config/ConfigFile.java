@@ -34,6 +34,11 @@ public final class ConfigFile {
         return current.get();
     }
 
+    /** Puts {@code config} in force until the next reload, the file left as it is (tests). */
+    public void use(ServerConfig config) {
+        current.set(java.util.Objects.requireNonNull(config, "config"));
+    }
+
     /**
      * (Re)loads the file in {@code worldFolder}: a missing file is written with the defaults; a file
      * that cannot be read or parsed is reported and the config in force stays as it was.

@@ -42,6 +42,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(VillageBook.TYPE, (payload, context) -> client.onVillageBook(payload));
             event.register(MarketOffer.TYPE, (payload, context) -> client.onMarketOffer(payload));
             event.register(RequestState.TYPE, (payload, context) -> client.onRequestState(payload));
+            event.register(com.devscafe.citymustgrow.protocol.VillagerCard.TYPE, (payload, context) -> client.onVillagerCard(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));

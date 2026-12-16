@@ -8,6 +8,8 @@ import com.devscafe.citymustgrow.core.request.Quality;
 import com.devscafe.citymustgrow.core.request.Request;
 import com.devscafe.citymustgrow.core.request.RequestBook;
 import com.devscafe.citymustgrow.core.trade.OrderLimiter;
+import com.devscafe.citymustgrow.protocol.VillagerAsk;
+import com.devscafe.citymustgrow.protocol.VillagerCard;
 import com.devscafe.citymustgrow.protocol.RequestAction;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.mojang.authlib.GameProfile;
@@ -262,6 +264,30 @@ final class RequestGameTests {
     }
 
     /** Forged or malformed payloads are refused without taking or giving anything. */
+    /** A use on a villager opens its card; from the card the player asks for its requests, and only of that villager. */
+    static void aVillagersCardOpensItsRequests(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, 2);
+        var mod = CityMustGrow.running().orElseThrow();
+
+        fixture.player.connection.handleInteract(net.minecraft.network.protocol.game.ServerboundInteractPacket
+                .createInteractionPacket(fixture.villager(), false, InteractionHand.MAIN_HAND));
+        var card = mod.cards().showing(fixture.player());
+        boolean wrongOne = mod.onVillagerAsk(fixture.player(),
+                new VillagerAsk(fixture.villager().getId() + 1, VillagerAsk.What.REQUESTS));
+        fixture.player.connection.handleInteract(net.minecraft.network.protocol.game.ServerboundInteractPacket
+                .createInteractionPacket(fixture.villager(), false, InteractionHand.MAIN_HAND));
+        boolean asked = mod.onVillagerAsk(fixture.player(), new VillagerAsk(fixture.villager().getId(), VillagerAsk.What.REQUESTS));
+        boolean opened = mod.requests().showing(fixture.player()).isPresent();
+
+        fixture.close();
+        helper.assertTrue(card.map(VillagerCard::requests).orElse(false)
+                        && card.get().profession().equals("minecraft:toolsmith") && card.get().level() == 2,
+                "a use on a toolsmith opens its card, which offers its requests: " + card);
+        helper.assertTrue(!wrongOne, "an ask of another entity than the card's is refused");
+        helper.assertTrue(asked && opened, "asking for its requests from the card opens them");
+        helper.succeed();
+    }
+
     static void aForgedRequestPayloadIsRejected(GameTestHelper helper) {
         var level = helper.getLevel();
         var fixture = Fixture.create(helper, 3);

@@ -25,29 +25,23 @@ import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.village.poi.PoiTypes;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Entry points to the village markets, shown on the client's market screen. A player opens the
- * market of a village at its stalls: sneak + use, not holding a block, on a job site block (the
- * lectern, the composter, the smithing table...) within the village opens it with that
- * profession's goods first. Sneak + use on an adult villager does the same with the villager's
- * profession, and a plain use on the village's merchant opens it too; plain uses of blocks and
- * villagers keep their vanilla behaviour. Operators can also open the nearest one by command. The
- * village's warehouse chest is its stock, not a shop: goods taken from it unpaid are theft.
+ * Entry points to the village markets, shown on the client's market screen. A village trades at
+ * its merchant (a plain use on it, once it built its market) or, while it has none, at its board
+ * ({@code VillageBoardBlock}, through the book opened there); its villagers do not trade on their
+ * own (decision villagers-oficios-e-governacao §5 and §6). Operators can also open the nearest
+ * market by command. The village's warehouse chest is its stock, not a shop: goods taken from it
+ * unpaid are theft.
  *
  * <p>Services are built per request: all market state lives in SavedData, so they are cheap and
  * always see the latest prices, villages and standings. Who has which market open is kept here
@@ -76,57 +70,29 @@ public final class Markets {
         this.content = content;
     }
 
-    /** Loader hook: {@code PASS} unless this use opened a market (then vanilla must not act). */
+    /** Loader hook: {@code PASS} unless this use opened a market (a use on the village's merchant; then vanilla must not act). */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
         if (target instanceof Actor merchant && player instanceof ServerPlayer trader) {
             return fromMerchant(trader, hand, merchant);
         }
-        if (!(player instanceof ServerPlayer trader) || !(target instanceof Villager villager)
-                || !asksForMarket(trader, hand, villager)) {
-            return InteractionResult.PASS;
-        }
-        var profession = villager.getVillagerData().profession().unwrapKey()
-                .filter(key -> !key.equals(VillagerProfession.NONE) && !key.equals(VillagerProfession.NITWIT))
-                .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()))
-                .orElse(NO_STALL);
-        return nearestVillage(trader.level(), villager.blockPosition(), VILLAGER_RANGE)
-                .<InteractionResult>map(village -> {
-                    open(trader, village, profession, anchor(villager.position(), VILLAGER_REACH));
-                    return InteractionResult.SUCCESS;
-                })
-                .orElse(InteractionResult.PASS);
+        return InteractionResult.PASS;
+    }
+
+    /** Whether the village trades at a merchant of its own (it built its market), not at its board. */
+    public static boolean hasMerchant(Village village) {
+        return LevelMerchants.stall(village).isPresent();
     }
 
     /**
-     * Loader hook for players using a block: sneak + use on a village's job site block, not holding a
-     * block (sneaking players place blocks against others), opens its market at that stall.
-     * {@code PASS} otherwise (then vanilla acts as usual).
+     * Opens the market of the village at its board {@code at}, usable while the player stays by it;
+     * false (nothing opened) if the village has a merchant, whose stall is where it trades.
      */
-    public InteractionResult onBlockUse(Player player, InteractionHand hand, BlockPos pos) {
-        if (!(player instanceof ServerPlayer trader) || hand != InteractionHand.MAIN_HAND || !trader.isShiftKeyDown()
-                || trader.isSpectator() || trader.getMainHandItem().getItem() instanceof BlockItem) {
-            return InteractionResult.PASS;
+    public boolean openAtBoard(ServerPlayer player, Village village, BlockPos at) {
+        if (hasMerchant(village)) {
+            return false;
         }
-        var profession = stallAt(trader.level(), pos);
-        if (profession.isEmpty()) {
-            return InteractionResult.PASS;
-        }
-        return nearestVillage(trader.level(), pos, VILLAGER_RANGE)
-                .<InteractionResult>map(village -> {
-                    open(trader, village, profession.get(), anchor(Vec3.atCenterOf(pos), VILLAGER_REACH));
-                    return InteractionResult.SUCCESS;
-                })
-                .orElse(InteractionResult.PASS);
-    }
-
-    /** The profession whose job site this block is, if it is one: a stall of the village market. */
-    public static Optional<ResourceId> stallAt(ServerLevel level, BlockPos pos) {
-        return PoiTypes.forState(level.getBlockState(pos))
-                .flatMap(poi -> BuiltInRegistries.VILLAGER_PROFESSION.listElements()
-                        .filter(profession -> profession.value().heldJobSite().test(poi))
-                        .findFirst())
-                .map(profession -> profession.key().identifier())
-                .map(id -> ResourceId.of(id.getNamespace(), id.getPath()));
+        open(player, village, NO_STALL, anchor(Vec3.atCenterOf(at), VILLAGER_REACH));
+        return true;
     }
 
     /** Loader hook: the player asks for a trade at the market they have open. */
@@ -275,10 +241,6 @@ public final class Markets {
 
     public static MarketSavedData ledger(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(MarketSavedData.TYPE);
-    }
-
-    private static boolean asksForMarket(ServerPlayer player, InteractionHand hand, Villager villager) {
-        return hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown() && !player.isSpectator() && !villager.isBaby();
     }
 
     private void open(ServerPlayer player, Village village, ResourceId stall, MarketOffer.Anchor anchor) {
