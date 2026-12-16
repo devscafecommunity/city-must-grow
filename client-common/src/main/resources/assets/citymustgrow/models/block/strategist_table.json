@@ -1,1 +1,56 @@
-{"parent": "minecraft:block/cube_bottom_top", "textures": {"top": "minecraft:block/cartography_table_top", "bottom": "minecraft:block/dark_oak_planks", "side": "minecraft:block/fletching_table_side"}}
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/dark_oak_planks",
+    "map": "citymustgrow:block/strategist_table_map",
+    "wood": "minecraft:block/dark_oak_planks",
+    "leg": "minecraft:block/dark_oak_log",
+    "red": "minecraft:block/red_wool",
+    "blue": "minecraft:block/blue_wool",
+    "pole": "minecraft:block/oak_planks"
+  },
+  "elements": [
+    {"from": [0, 12, 0], "to": [16, 15, 16], "faces": {
+      "north": {"uv": [0, 1, 16, 4], "texture": "#wood", "cullface": "north"}, "south": {"uv": [0, 1, 16, 4], "texture": "#wood", "cullface": "south"},
+      "west": {"uv": [0, 1, 16, 4], "texture": "#wood", "cullface": "west"}, "east": {"uv": [0, 1, 16, 4], "texture": "#wood", "cullface": "east"},
+      "up": {"uv": [0, 0, 16, 16], "texture": "#map"}, "down": {"uv": [0, 0, 16, 16], "texture": "#wood"}}},
+    {"from": [1, 0, 1], "to": [4, 12, 4], "faces": {
+      "north": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "south": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "west": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "east": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "down": {"uv": [1, 1, 4, 4], "texture": "#leg", "cullface": "down"}}},
+    {"from": [12, 0, 1], "to": [15, 12, 4], "faces": {
+      "north": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "south": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "west": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "east": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "down": {"uv": [1, 1, 4, 4], "texture": "#leg", "cullface": "down"}}},
+    {"from": [1, 0, 12], "to": [4, 12, 15], "faces": {
+      "north": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "south": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "west": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "east": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "down": {"uv": [1, 1, 4, 4], "texture": "#leg", "cullface": "down"}}},
+    {"from": [12, 0, 12], "to": [15, 12, 15], "faces": {
+      "north": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "south": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "west": {"uv": [1, 4, 4, 16], "texture": "#leg"}, "east": {"uv": [1, 4, 4, 16], "texture": "#leg"},
+      "down": {"uv": [1, 1, 4, 4], "texture": "#leg", "cullface": "down"}}},
+    {"from": [2, 3, 2], "to": [14, 4, 14], "faces": {
+      "north": {"uv": [2, 12, 14, 13], "texture": "#wood"}, "south": {"uv": [2, 12, 14, 13], "texture": "#wood"},
+      "west": {"uv": [2, 12, 14, 13], "texture": "#wood"}, "east": {"uv": [2, 12, 14, 13], "texture": "#wood"},
+      "up": {"uv": [2, 2, 14, 14], "texture": "#wood"}, "down": {"uv": [2, 2, 14, 14], "texture": "#wood"}}},
+    {"from": [5, 15, 9], "to": [6, 17, 10], "faces": {
+      "north": {"uv": [0, 0, 1, 2], "texture": "#red"}, "south": {"uv": [0, 0, 1, 2], "texture": "#red"},
+      "west": {"uv": [0, 0, 1, 2], "texture": "#red"}, "east": {"uv": [0, 0, 1, 2], "texture": "#red"},
+      "up": {"uv": [0, 0, 1, 1], "texture": "#red"}}},
+    {"from": [7, 15, 5], "to": [8, 17, 6], "faces": {
+      "north": {"uv": [0, 0, 1, 2], "texture": "#red"}, "south": {"uv": [0, 0, 1, 2], "texture": "#red"},
+      "west": {"uv": [0, 0, 1, 2], "texture": "#red"}, "east": {"uv": [0, 0, 1, 2], "texture": "#red"},
+      "up": {"uv": [0, 0, 1, 1], "texture": "#red"}}},
+    {"from": [11, 15, 7], "to": [12, 17, 8], "faces": {
+      "north": {"uv": [0, 0, 1, 2], "texture": "#blue"}, "south": {"uv": [0, 0, 1, 2], "texture": "#blue"},
+      "west": {"uv": [0, 0, 1, 2], "texture": "#blue"}, "east": {"uv": [0, 0, 1, 2], "texture": "#blue"},
+      "up": {"uv": [0, 0, 1, 1], "texture": "#blue"}}},
+    {"from": [3, 15, 3], "to": [3.5, 20, 3.5], "faces": {
+      "north": {"uv": [7, 0, 7.5, 5], "texture": "#pole"}, "south": {"uv": [7, 0, 7.5, 5], "texture": "#pole"},
+      "west": {"uv": [7, 0, 7.5, 5], "texture": "#pole"}, "east": {"uv": [7, 0, 7.5, 5], "texture": "#pole"},
+      "up": {"uv": [7, 0, 7.5, 0.5], "texture": "#pole"}}},
+    {"from": [3.5, 17.5, 3.25], "to": [6, 19.5, 3.25], "faces": {
+      "north": {"uv": [0, 0, 2.5, 2], "texture": "#red"}, "south": {"uv": [0, 0, 2.5, 2], "texture": "#red"}}}
+  ]
+}

@@ -1,1 +1,6 @@
-{"variants": {"": {"model": "citymustgrow:block/village_board"}}}
+{"variants": {
+  "facing=north": {"model": "citymustgrow:block/village_board"},
+  "facing=east": {"model": "citymustgrow:block/village_board", "y": 90},
+  "facing=south": {"model": "citymustgrow:block/village_board", "y": 180},
+  "facing=west": {"model": "citymustgrow:block/village_board", "y": 270}
+}}

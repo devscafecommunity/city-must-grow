@@ -232,7 +232,16 @@ public final class TownHall {
                     .min(Comparator.comparingInt((BlockPos pos) -> tidiness(level, pos).orElseThrow())
                             .thenComparingDouble(pos -> pos.distSqr(middle)).thenComparing(BlockPos::asLong));
             if (spot.isPresent()) {
-                level.setBlockAndUpdate(spot.get(), station.defaultBlockState());
+                var state = station.defaultBlockState();
+                if (state.hasProperty(com.devscafe.citymustgrow.common.info.VillageBoardBlock.FACING)) {
+                    // The board's notes face the middle of the hall, where people stand to read them.
+                    int dx = middle.getX() - spot.get().getX();
+                    int dz = middle.getZ() - spot.get().getZ();
+                    state = state.setValue(com.devscafe.citymustgrow.common.info.VillageBoardBlock.FACING,
+                            Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST)
+                                    : (dz >= 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH));
+                }
+                level.setBlockAndUpdate(spot.get(), state);
                 placed++;
             }
         }

@@ -22,8 +22,17 @@ public final class StrategistTableBlock extends Block {
 
     public static final MapCodec<StrategistTableBlock> CODEC = simpleCodec(StrategistTableBlock::new);
 
+    /** A table: its top and the legs under it. */
+    private static final net.minecraft.world.phys.shapes.VoxelShape SHAPE = Block.box(0, 0, 0, 16, 15, 16);
+
     public StrategistTableBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level,
+                                                                   BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+        return SHAPE;
     }
 
     @Override

@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * The contract block: a barrel (same look, same hardness) with a {@link ContractEntity}. Use it to open
+ * The contract block: a barrel (same hardness) with the contract pinned on its sides, and a {@link ContractEntity}. Use it to open
  * it; sneak-use with an empty hand switches it between buying and selling.
  */
 public final class ContractBlock extends BaseEntityBlock {
