@@ -1,0 +1,56 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/spruce_planks",
+    "top": "minecraft:block/oak_planks",
+    "body": "minecraft:block/spruce_planks",
+    "front": "minecraft:block/barrel_side",
+    "gold": "minecraft:block/gold_block",
+    "coins": "minecraft:block/emerald_block",
+    "ledger": "minecraft:block/brown_terracotta",
+    "paper": "minecraft:block/white_wool"
+  },
+  "elements": [
+    {"from": [1, 0, 2], "to": [15, 12, 14], "faces": {
+      "north": {"uv": [1, 4, 15, 16], "texture": "#front"}, "south": {"uv": [1, 4, 15, 16], "texture": "#front"},
+      "west": {"uv": [2, 4, 14, 16], "texture": "#body"}, "east": {"uv": [2, 4, 14, 16], "texture": "#body"},
+      "down": {"uv": [1, 2, 15, 14], "texture": "#body", "cullface": "down"}}},
+    {"from": [0, 12, 1], "to": [16, 14, 15], "faces": {
+      "north": {"uv": [0, 2, 16, 4], "texture": "#top"}, "south": {"uv": [0, 2, 16, 4], "texture": "#top"},
+      "west": {"uv": [1, 2, 15, 4], "texture": "#top", "cullface": "west"}, "east": {"uv": [1, 2, 15, 4], "texture": "#top", "cullface": "east"},
+      "up": {"uv": [0, 1, 16, 15], "texture": "#top"}, "down": {"uv": [0, 1, 16, 15], "texture": "#top"}}},
+    {"from": [2, 14, 3], "to": [5, 15, 6], "faces": {
+      "north": {"uv": [0, 0, 3, 1], "texture": "#coins"}, "south": {"uv": [0, 0, 3, 1], "texture": "#coins"},
+      "west": {"uv": [0, 0, 3, 1], "texture": "#coins"}, "east": {"uv": [0, 0, 3, 1], "texture": "#coins"},
+      "up": {"uv": [0, 0, 3, 3], "texture": "#coins"}}},
+    {"from": [3, 15, 4], "to": [4, 16, 5], "faces": {
+      "north": {"uv": [0, 0, 1, 1], "texture": "#coins"}, "south": {"uv": [0, 0, 1, 1], "texture": "#coins"},
+      "west": {"uv": [0, 0, 1, 1], "texture": "#coins"}, "east": {"uv": [0, 0, 1, 1], "texture": "#coins"},
+      "up": {"uv": [0, 0, 1, 1], "texture": "#coins"}}},
+    {"from": [3, 14, 9], "to": [8, 15, 13], "faces": {
+      "north": {"uv": [0, 0, 5, 1], "texture": "#ledger"}, "south": {"uv": [0, 0, 5, 1], "texture": "#ledger"},
+      "west": {"uv": [0, 0, 4, 1], "texture": "#paper"}, "east": {"uv": [0, 0, 4, 1], "texture": "#paper"},
+      "up": {"uv": [0, 0, 5, 4], "texture": "#ledger"}}},
+    {"from": [11, 14, 7], "to": [12, 20, 8], "faces": {
+      "north": {"uv": [0, 0, 1, 6], "texture": "#gold"}, "south": {"uv": [0, 0, 1, 6], "texture": "#gold"},
+      "west": {"uv": [0, 0, 1, 6], "texture": "#gold"}, "east": {"uv": [0, 0, 1, 6], "texture": "#gold"},
+      "up": {"uv": [0, 0, 1, 1], "texture": "#gold"}}},
+    {"from": [8, 20, 7], "to": [15, 20.5, 8], "faces": {
+      "north": {"uv": [0, 0, 7, 0.5], "texture": "#gold"}, "south": {"uv": [0, 0, 7, 0.5], "texture": "#gold"},
+      "up": {"uv": [0, 0, 7, 1], "texture": "#gold"}, "down": {"uv": [0, 0, 7, 1], "texture": "#gold"}}},
+    {"from": [7.5, 17, 6], "to": [10, 17.5, 9], "faces": {
+      "north": {"uv": [0, 0, 2.5, 0.5], "texture": "#gold"}, "south": {"uv": [0, 0, 2.5, 0.5], "texture": "#gold"},
+      "west": {"uv": [0, 0, 3, 0.5], "texture": "#gold"}, "east": {"uv": [0, 0, 3, 0.5], "texture": "#gold"},
+      "up": {"uv": [0, 0, 2.5, 3], "texture": "#gold"}, "down": {"uv": [0, 0, 2.5, 3], "texture": "#gold"}}},
+    {"from": [13, 17, 6], "to": [15.5, 17.5, 9], "faces": {
+      "north": {"uv": [0, 0, 2.5, 0.5], "texture": "#gold"}, "south": {"uv": [0, 0, 2.5, 0.5], "texture": "#gold"},
+      "west": {"uv": [0, 0, 3, 0.5], "texture": "#gold"}, "east": {"uv": [0, 0, 3, 0.5], "texture": "#gold"},
+      "up": {"uv": [0, 0, 2.5, 3], "texture": "#gold"}, "down": {"uv": [0, 0, 2.5, 3], "texture": "#gold"}}},
+    {"from": [8.5, 17.5, 7.25], "to": [9, 20, 7.75], "faces": {
+      "north": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"}, "south": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"},
+      "west": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"}, "east": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"}}},
+    {"from": [14, 17.5, 7.25], "to": [14.5, 20, 7.75], "faces": {
+      "north": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"}, "south": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"},
+      "west": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"}, "east": {"uv": [0, 0, 0.5, 2.5], "texture": "#gold"}}}
+  ]
+}

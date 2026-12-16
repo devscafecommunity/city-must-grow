@@ -53,6 +53,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
 
             villageHudAndSummary(context, server);
             marketAtTheBoard(context, server);
+            merchantAtItsDesk(context, server);
         }
     }
 
@@ -101,5 +102,16 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.takeScreenshot("market_at_the_board");
         context.setScreen(() -> null);
+    }
+
+    /** The merchant villager (its own profession and clothes) by its trading desk, for a look at both. */
+    private static void merchantAtItsDesk(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 25");
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 minecraft:air");
+        server.runCommand("execute as @a at @s run setblock ~1 ~ ~3 citymustgrow:trading_desk");
+        server.runCommand("execute as @a at @s run summon minecraft:villager ~-1 ~ ~3 "
+                + "{NoAI:1b,Rotation:[180f,0f],VillagerData:{profession:\"citymustgrow:merchant\",level:2,type:\"minecraft:plains\"}}");
+        context.waitTicks(20);
+        context.takeScreenshot("merchant_at_its_desk");
     }
 }

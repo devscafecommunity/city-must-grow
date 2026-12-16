@@ -126,16 +126,23 @@ troca vanilla ligada por omissão, o que contrariava a proposta.
 - Os villagers **não negociam por si**. Usar um villager (ou um ator de ofício da vila) abre o seu
   cartão (`VillagerCard`); dele o jogador pede os Pedidos (`VillagerAsk`), se o villager os faz.
   Agachar + livro no villager continua a abrir os Pedidos. Nome, trela e ovo ficam com o vanilla.
-- O mercado da vila abre-se no **mercador** (uso simples, quando a vila construiu o mercado) ou, sem
-  mercador, no **Quadro da Vila**: usar o Quadro abre o livro da vila com o botão Mercado
+- O mercado da vila abre-se na **Mesa de Negócios** ou no **mercador** (uso simples, quando a vila
+  construiu o mercado) ou, sem mercado, no **Quadro da Vila**: usar o Quadro abre o livro da vila com o botão Mercado
   (`BoardMarketRequest`); o servidor só abre o mercado no Quadro que o jogador usou, ainda de pé e a
   menos de 8 blocos. Saíram as entradas antigas: agachar no villager e agachar no posto de trabalho.
 - O Quadro (`citymustgrow:village_board`) põe-se na praça ao lado do atril (antes do salão) e no
   salão; também se fabrica (placa + livro).
 - Interruptor `trading.vanilla` no `serverconfig/citymustgrow.json`, **desligado** por omissão.
   Ligado, o uso simples volta a ser a troca vanilla e o cartão abre-se a agachar. O modo `so_mesas`
-  da proposta revista não existe: é o modo por omissão, com a Mesa de Negócios ainda por fazer.
-- Falta: o mercador villager com a Mesa de Negócios (hoje o mercador é um ator).
+  da proposta revista não existe: é o modo por omissão.
+- **Mesa de Negócios** (`citymustgrow:trading_desk`, `feat/mercador-villager`): bloco nosso (balcão
+  com balança, esmeraldas e livro de contas), registado como posto de trabalho (POI
+  `citymustgrow:trading_desk`) da profissão villager **`citymustgrow:merchant`**, com textura
+  própria. A vila que construiu o mercado põe uma mesa no meio do lote (só com `mob_griefing` e um
+  jogador perto) e um villager seu ocupa-a como qualquer posto vanilla. A profissão não tem trocas
+  vanilla. Usar a mesa ou o mercador abre o mercado da vila; o mercador ator e a sua persona saíram
+  (os que existirem desaparecem quando a vila revê o mercado). Fabrica-se com barril, esmeralda e
+  lingote de ouro, para pôr o mercado noutro sítio do lote.
 
 ## 7. O jogador na vila, por fatias
 
@@ -344,5 +351,5 @@ dados de nomes ainda não estão em data pack.
   vila era reconciliada assim que o centro ticava, e quem estava no lado ainda por carregar era dado
   como morto meio minuto depois de cada arranque (os villagers voltavam pelo nome; os guardas
   ganhavam outra pessoa).
-- Por fazer: os ajudantes do construtor continuam villagers; o mercador e o caravaneiro não estão
-  no censo; os trabalhadores não têm casa própria no censo (vão para uma cama da vila, não a sua).
+- Por fazer: os ajudantes do construtor continuam villagers; o caravaneiro não está no censo (o
+  mercador já é um villager e entra como os outros); os trabalhadores não têm casa própria no censo (vão para uma cama da vila, não a sua).

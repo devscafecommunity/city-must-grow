@@ -74,6 +74,10 @@ public final class CityMustGrowFabric implements ModInitializer {
                 StrategistTableBlocks.createBlock()));
         Registry.register(BuiltInRegistries.ITEM, StrategistTableBlocks.ITEM_KEY,
                 StrategistTableBlocks.createItem(StrategistTableBlocks.block()));
+        com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.BLOCK_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ITEM_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createItem(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block()));
+        net.fabricmc.fabric.api.object.builder.v1.world.poi.PointOfInterestHelper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ID, 1, 1, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block());
+        Registry.register(BuiltInRegistries.VILLAGER_PROFESSION, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.PROFESSION_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createProfession());
         com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bind(Registry.register(BuiltInRegistries.BLOCK,
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.BLOCK_KEY,
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createBlock()));

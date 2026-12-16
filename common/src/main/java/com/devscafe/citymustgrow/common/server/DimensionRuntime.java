@@ -289,7 +289,7 @@ public final class DimensionRuntime {
                 remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
                         java.util.Optional.of(() -> content.content().materials()))
                         .shelteringWhen(village -> defense.underAttack(village.id()))),
-                storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
+                storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
                         (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)),

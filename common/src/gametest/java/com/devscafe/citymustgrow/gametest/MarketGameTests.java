@@ -3,12 +3,11 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
-import com.devscafe.citymustgrow.common.actor.Actor;
-import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.info.VillageBoardBlocks;
 import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.trade.Markets;
+import com.devscafe.citymustgrow.common.trade.TradingDeskBlocks;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.MarketService;
 import com.devscafe.citymustgrow.core.trade.OrderLimiter;
@@ -151,7 +150,7 @@ final class MarketGameTests {
 
     /**
      * The board opens the market of a village with no merchant, only for the player who used it and
-     * while it stands; a village with a market trades at its merchant, not at its board.
+     * while it stands; a village with a market trades at its desk, not at its board.
      */
     static void theBoardOpensTheMarketOfAVillageWithoutAMerchant(GameTestHelper helper) {
         var fixture = Fixture.create(helper, "Feira do Quadro");
@@ -461,8 +460,11 @@ final class MarketGameTests {
                 .thenSucceed();
     }
 
-    /** A built market lot gets a merchant at the stall; a plain use on it opens the village's market. */
-    static void aMarketPostHasAMerchantWhoOpensTheMarket(GameTestHelper helper) {
+    /**
+     * A built market lot gets a trading desk, which is the merchant's job site; using the desk, or a
+     * villager working at it, opens the village's market.
+     */
+    static void aMarketHasATradingDeskAndItsMerchantOpensTheMarket(GameTestHelper helper) {
         var fixture = Fixture.create(helper, "Feira Posto");
         var stall = new BlockPos(12, 1, 2);
         fixture.village.plan().add(new Lot(LevelMerchants.MARKET,
@@ -470,25 +472,28 @@ final class MarketGameTests {
         villages(helper).save(fixture.village);
 
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(merchantAt(helper, fixture.village, stall).isPresent(),
-                        "the village should staff its market post"))
+                .thenWaitUntil(() -> helper.assertBlockPresent(TradingDeskBlocks.block(), stall))
                 .thenExecute(() -> {
-                    var merchant = merchantAt(helper, fixture.village, stall).orElseThrow();
+                    var poi = helper.getLevel().getPoiManager().getType(helper.absolutePos(stall));
+                    helper.assertTrue(poi.map(type -> type.is(TradingDeskBlocks.POI_KEY)).orElse(false),
+                            "the desk should be a job site, got " + poi);
+                    var merchants = Fixture.markets(helper);
+                    helper.useBlock(stall, fixture.player);
+                    helper.assertTrue(fixture.offer().map(offer -> offer.stall().equals("citymustgrow:merchant")).orElse(false),
+                            "a use on the desk should open the market");
+                    merchants.onClose(fixture.player);
+
+                    var villager = fixture.villager;
+                    villager.setVillagerData(villager.getVillagerData()
+                            .withProfession(helper.getLevel().registryAccess(), TradingDeskBlocks.PROFESSION_KEY));
+                    helper.assertTrue(Markets.isMerchant(villager), "a villager at the desk is a merchant");
                     fixture.player.connection.handleInteract(
-                            ServerboundInteractPacket.createInteractionPacket(merchant, false, InteractionHand.MAIN_HAND));
+                            ServerboundInteractPacket.createInteractionPacket(villager, false, InteractionHand.MAIN_HAND));
                     helper.assertTrue(fixture.offer().map(offer -> offer.stall().equals("citymustgrow:merchant")).orElse(false),
                             "a plain use on the merchant should open the market");
-                    merchant.discard();
                     fixture.close();
                 })
                 .thenSucceed();
-    }
-
-    private static Optional<Actor> merchantAt(GameTestHelper helper, Village village, BlockPos stall) {
-        return helper.getEntities(ActorType.get(), stall, 4).stream()
-                .filter(actor -> actor.village().filter(village.id()::equals).isPresent())
-                .filter(actor -> actor.persona().filter(LevelMerchants.MERCHANT::equals).isPresent())
-                .findFirst();
     }
 
     /** A village with a treasury, a villager of it and a connected player standing next to them. */
