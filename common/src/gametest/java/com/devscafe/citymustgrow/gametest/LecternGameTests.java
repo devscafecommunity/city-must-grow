@@ -64,6 +64,9 @@ final class LecternGameTests {
                 .filter(pos -> level.getBlockState(pos).is(Blocks.LECTERN)).map(BlockPos::immutable).findFirst();
         var table = BlockPos.betweenClosedStream(center.offset(-6, -1, -6), center.offset(6, 1, 6))
                 .filter(pos -> level.getBlockState(pos).is(Blocks.CARTOGRAPHY_TABLE)).map(BlockPos::immutable).findFirst();
+        var board = BlockPos.betweenClosedStream(center.offset(-6, -1, -6), center.offset(6, 1, 6))
+                .filter(pos -> level.getBlockState(pos).is(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()))
+                .map(BlockPos::immutable).findFirst();
         int again = VillageSquare.furnish(level, village);
         // The table goes missing: the village sets it again, and only it.
         table.ifPresent(pos -> level.removeBlock(pos, false));
@@ -74,8 +77,9 @@ final class LecternGameTests {
         int withHall = VillageSquare.furnish(level, village);
 
         villages(helper).remove(village.id());
-        helper.assertTrue(first == 2 && lectern.isPresent() && table.isPresent(),
-                "a lectern and a cartography table should be set, placed " + first);
+        helper.assertTrue(first == 3 && lectern.isPresent() && table.isPresent() && board.isPresent(),
+                "a lectern, a cartography table and the board should be set, placed " + first);
+        helper.assertTrue(lectern.get().distManhattan(board.get()) == 1, "the board beside the lectern: " + board.get());
         helper.assertTrue(lectern.get().distManhattan(table.get()) == 1, "side by side: " + lectern.get() + " " + table.get());
         helper.assertTrue(lectern.get().distSqr(center) >= 4, "off the bell: " + lectern.get());
         helper.assertTrue(again == 0, "nothing more is set while both stand, placed " + again);

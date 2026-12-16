@@ -30,6 +30,9 @@ import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
+import com.devscafe.citymustgrow.protocol.VillagerAsk;
+import com.devscafe.citymustgrow.protocol.VillagerCard;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -95,6 +98,7 @@ public final class CityMustGrowNeoForge {
         registerContract(modBus);
         registerVillageChest(modBus);
         registerStrategistTable(modBus);
+        registerVillageBoard(modBus);
     }
 
     /** The contract block, its item and its block entity type, in the order the registries open. */
@@ -119,7 +123,21 @@ public final class CityMustGrowNeoForge {
         });
     }
 
-    /** The village chest block, its item and its menu, in the order the registries open. */
+    /** The village board block and its item. */
+    private static void registerVillageBoard(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                var board = com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createBlock();
+                helper.register(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.BLOCK_KEY, board);
+                com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bind(board);
+            });
+            event.register(Registries.ITEM, helper -> helper.register(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.ITEM_KEY,
+                    com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createItem(
+                            com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block())));
+        });
+    }
+
+    /** The strategist's table block and its item. */
     private static void registerStrategistTable(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.BLOCK, helper -> {
@@ -176,6 +194,11 @@ public final class CityMustGrowNeoForge {
                         mod.onVillageBookRequest(player);
                     }
                 })
+                .playToServer(BoardMarketRequest.TYPE, BoardMarketRequest.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onBoardMarket(player);
+                    }
+                })
                 .playToClient(BuildZones.TYPE, BuildZones.CODEC)
                 .playToServer(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
@@ -207,6 +230,12 @@ public final class CityMustGrowNeoForge {
                 .playToServer(RequestClose.TYPE, RequestClose.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onRequestClose(player);
+                    }
+                })
+                .playToClient(VillagerCard.TYPE, VillagerCard.CODEC)
+                .playToServer(VillagerAsk.TYPE, VillagerAsk.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onVillagerAsk(player, payload);
                     }
                 }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));

@@ -24,13 +24,25 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param chronicle  what happened to the village, latest first
  * @param kingdom    the kingdom the village is of, if its line has a capital
  * @param demolishing whether the work on {@code building} is taking it down
+ * @param market     whether the market can be asked for from here ({@link BoardMarketRequest}): the book
+ *                   was opened at the village's board and the village has no merchant of its own
  */
 public record VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
                           long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
                           List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
                           Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle,
-                          Kingdom kingdom, boolean demolishing)
+                          Kingdom kingdom, boolean demolishing, boolean market)
         implements CustomPacketPayload {
+
+    /** Opened anywhere but a board: no market from here. */
+    public VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
+                       long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
+                       List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
+                       Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle,
+                       Kingdom kingdom, boolean demolishing) {
+        this(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree, jobs, stock, needs,
+                wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing, false);
+    }
 
     /** A village of no kingdom, building or idle. */
     public VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
@@ -252,6 +264,7 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                 Wire.writeList(buffer, book.chronicle(), Event.CODEC);
                 Kingdom.CODEC.encode(buffer, book.kingdom());
                 buffer.writeBoolean(book.demolishing());
+                buffer.writeBoolean(book.market());
             },
             buffer -> new VillageBook(Wire.readString(buffer), buffer.readVarLong(), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
@@ -260,7 +273,7 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                     Wire.readList(buffer, Count.CODEC), Wire.readList(buffer, ID), Wire.readList(buffer, Count.CODEC),
                     Wire.readString(buffer), buffer.readVarInt(), Defense.CODEC.decode(buffer),
                     Wire.readList(buffer, Neighbour.CODEC), buffer.readVarInt(), Wire.readList(buffer, Event.CODEC),
-                    Kingdom.CODEC.decode(buffer), buffer.readBoolean()));
+                    Kingdom.CODEC.decode(buffer), buffer.readBoolean(), buffer.readBoolean()));
 
     public VillageBook {
         goals = List.copyOf(goals);
@@ -272,6 +285,12 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
         wanted = List.copyOf(wanted);
         neighbours = List.copyOf(neighbours);
         chronicle = List.copyOf(chronicle);
+    }
+
+    /** The same book, with the market to be had from where it was opened, or not. */
+    public VillageBook withMarket(boolean here) {
+        return new VillageBook(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree,
+                jobs, stock, needs, wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing, here);
     }
 
     /** Whether there is a level above the village's. */

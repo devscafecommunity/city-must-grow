@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#minecraft:signs",
+    "minecraft:book"
+  ],
+  "result": {
+    "id": "citymustgrow:village_board",
+    "count": 1
+  }
+}

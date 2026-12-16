@@ -58,6 +58,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
                 (payload, context) -> client.onMarketOffer(payload));
         ClientPlayNetworking.registerGlobalReceiver(RequestState.TYPE,
                 (payload, context) -> client.onRequestState(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.VillagerCard.TYPE,
+                (payload, context) -> client.onVillagerCard(payload));
         ClientPlayNetworking.registerGlobalReceiver(BuildZones.TYPE,
                 (payload, context) -> client.onBuildZones(payload));
         HudElementRegistry.addLast(VillageHud.ID, client.hud()::render);

@@ -169,5 +169,47 @@ class VillagePayloadsTest {
                 List.of(), List.of(), "", 0, new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0, List.of());
         assertThat(plain.kingdom()).isEqualTo(VillageBook.Kingdom.NONE);
         assertThat(plain.demolishing()).isFalse();
+        assertThat(plain.market()).isFalse();
+    }
+
+    @Test
+    void a_book_opened_at_a_board_says_the_market_is_there() {
+        var plain = new VillageBook("Ermo", 0, 6, 6, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), "", 0, new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0, List.of());
+        var atBoard = plain.withMarket(true);
+        var buffer = buffer();
+
+        VillageBook.CODEC.encode(buffer, atBoard);
+
+        assertThat(VillageBook.CODEC.decode(buffer)).isEqualTo(atBoard);
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(atBoard.market()).isTrue();
+        assertThat(atBoard.withMarket(false)).isEqualTo(plain);
+    }
+
+    @Test
+    void a_villagers_card_and_what_is_asked_of_them_survive_the_wire() {
+        var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "citymustgrow:guard", 0, false, true,
+                "minecraft:farmer", "Duarte Pereira", List.of("Ana Reis", "Rui Reis"), 2, "serve", true, false,
+                new MarketOffer.Anchor(1.5, 64, -3.5, 8));
+        var ask = new VillagerAsk(42, VillagerAsk.What.REQUESTS);
+        var buffer = buffer();
+
+        VillagerCard.CODEC.encode(buffer, card);
+        VillagerAsk.CODEC.encode(buffer, ask);
+
+        assertThat(VillagerCard.CODEC.decode(buffer)).isEqualTo(card);
+        assertThat(VillagerAsk.CODEC.decode(buffer)).isEqualTo(ask);
+        assertThat(buffer.readableBytes()).isZero();
+    }
+
+    @Test
+    void an_ask_of_no_kind_is_refused() {
+        var buffer = buffer();
+        buffer.writeVarInt(42);
+        buffer.writeVarInt(VillagerAsk.What.values().length);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> VillagerAsk.CODEC.decode(buffer))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

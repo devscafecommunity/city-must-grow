@@ -27,6 +27,9 @@ import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
+import com.devscafe.citymustgrow.protocol.VillagerAsk;
+import com.devscafe.citymustgrow.protocol.VillagerCard;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -71,6 +74,11 @@ public final class CityMustGrowFabric implements ModInitializer {
                 StrategistTableBlocks.createBlock()));
         Registry.register(BuiltInRegistries.ITEM, StrategistTableBlocks.ITEM_KEY,
                 StrategistTableBlocks.createItem(StrategistTableBlocks.block()));
+        com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bind(Registry.register(BuiltInRegistries.BLOCK,
+                com.devscafe.citymustgrow.common.info.VillageBoardBlocks.BLOCK_KEY,
+                com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.info.VillageBoardBlocks.ITEM_KEY,
+                com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createItem(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()));
         VillageChestMenu.bind(Registry.register(BuiltInRegistries.MENU, VillageChestMenu.KEY,
                 new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET)));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
@@ -116,6 +124,10 @@ public final class CityMustGrowFabric implements ModInitializer {
                 (payload, context) -> mod.onRequestAction(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(RequestClose.TYPE,
                 (payload, context) -> mod.onRequestClose(context.player()));
+        PayloadTypeRegistry.playS2C().register(VillagerCard.TYPE, VillagerCard.CODEC);
+        PayloadTypeRegistry.playC2S().register(VillagerAsk.TYPE, VillagerAsk.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(VillagerAsk.TYPE,
+                (payload, context) -> mod.onVillagerAsk(context.player(), payload));
     }
 
     /** The village HUD and book: status and book go to the client, the book request comes back. */
@@ -125,6 +137,9 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(VillageBookRequest.TYPE, VillageBookRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillageBookRequest.TYPE,
                 (payload, context) -> mod.onVillageBookRequest(context.player()));
+        PayloadTypeRegistry.playC2S().register(BoardMarketRequest.TYPE, BoardMarketRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BoardMarketRequest.TYPE,
+                (payload, context) -> mod.onBoardMarket(context.player()));
         PayloadTypeRegistry.playS2C().register(BuildZones.TYPE, BuildZones.CODEC);
         PayloadTypeRegistry.playC2S().register(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BuildZonesWatch.TYPE,

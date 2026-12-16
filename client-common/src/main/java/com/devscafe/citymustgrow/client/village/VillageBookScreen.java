@@ -12,11 +12,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The village book, read at its lectern (or with the book key on its land): what a village is, has,
+ * The village book, read at its board or lectern (or with the book key on its land): what a village is, has,
  * needs and fears, in nine tabs over two rows. The first row is the village's progress (its level
  * and what the next asks, the needs that press, the tree of buildings, the works); the second is
  * its day-to-day. Read-only: the player consults it (no buttons that change the village), the
- * village keeps deciding for itself.
+ * village keeps deciding for itself. Opened at a board of a village with no merchant, it has a
+ * button for the market there ({@link VillageBook#market}).
  */
 public final class VillageBookScreen extends Screen {
 
@@ -43,11 +44,18 @@ public final class VillageBookScreen extends Screen {
     private static final int TOP_ROW = 4;
 
     private final VillageBook book;
+    private final Runnable askMarket;
     private Tab tab = Tab.OVERVIEW;
 
     public VillageBookScreen(VillageBook book) {
+        this(book, () -> { });
+    }
+
+    /** {@code askMarket}: asks the server for the market at the board the book was opened at. */
+    public VillageBookScreen(VillageBook book, Runnable askMarket) {
         super(Component.literal(book.name()));
         this.book = book;
+        this.askMarket = askMarket;
     }
 
     @Override
@@ -62,6 +70,11 @@ public final class VillageBookScreen extends Screen {
             addRenderableWidget(Button.builder(Component.translatable("citymustgrow.book.tab." + each.name().toLowerCase(Locale.ROOT)),
                             button -> tab = each)
                     .bounds(left + column * tabWidth, top + 16 + (upper ? 0 : TAB_HEIGHT + 1), tabWidth - 1, TAB_HEIGHT)
+                    .build());
+        }
+        if (book.market()) {
+            addRenderableWidget(Button.builder(Component.translatable("citymustgrow.book.market"), button -> askMarket.run())
+                    .bounds(left + WIDTH - 66, top + 2, 64, 13)
                     .build());
         }
     }
