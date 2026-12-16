@@ -187,7 +187,7 @@ public final class NetworkRuntime implements Allies {
             return 0;
         }
         var paid = new LinkedHashSet<Village>();
-        int laid = dressing.get().chunks().stream().mapToInt(works -> roads.lay(works, payer(link, paid))).sum()
+        int laid = dressing.get().chunks().stream().mapToInt(works -> lay(link, works, payer(link, paid))).sum()
                 + dressing.get().water().stream().mapToInt(point -> roads.pave(point, () -> payBridge(link))).sum();
         paid.forEach(villages::save);
         return laid;
@@ -220,6 +220,11 @@ public final class NetworkRuntime implements Allies {
         data.changed();
     }
 
+    /** Lays works of the road on {@code link}, remembering what it laid: its own blocks may give way when it is dressed again. */
+    private int lay(Link link, List<RoadDressings.Work> works, java.util.function.Predicate<com.devscafe.citymustgrow.api.ResourceId> pay) {
+        return roads.lay(works, pay, at -> surveyed.laid(link, at.asLong()), at -> surveyed.layDown(link, at.asLong()));
+    }
+
     /** Lays {@link #CHUNKS_PER_PAVE} chunks of one road's works, taking the roads (and their chunks) in turn. */
     private void paveSome() {
         var planned = List.copyOf(network().roads().entrySet());
@@ -237,7 +242,7 @@ public final class NetworkRuntime implements Allies {
         if (!chunks.isEmpty()) {
             int from = paveCursor.getOrDefault(link, 0);
             for (int i = 0; i < Math.min(CHUNKS_PER_PAVE, chunks.size()); i++) {
-                roads.lay(chunks.get(Math.floorMod(from + i, chunks.size())), payer(link, paid));
+                lay(link, chunks.get(Math.floorMod(from + i, chunks.size())), payer(link, paid));
             }
             paveCursor.put(link, Math.floorMod(from + CHUNKS_PER_PAVE, chunks.size()));
         }
@@ -265,7 +270,7 @@ public final class NetworkRuntime implements Allies {
         if (!stale) {
             return Optional.of(last);
         }
-        var ground = roads.survey();
+        var ground = roads.survey(surveyed::laidByAny);
         var blind = new boolean[1];
         RoadGround remembered = (x, z) -> {
             var point = new RoadPoint(x, z);

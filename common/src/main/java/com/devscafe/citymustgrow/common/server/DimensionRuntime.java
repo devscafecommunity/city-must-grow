@@ -480,6 +480,13 @@ public final class DimensionRuntime {
         if (village.construction().isEmpty()) {
             return Optional.empty();
         }
+        // An improvement given up stays as far as it got: the village keeps it as its work, to repair
+        // and to improve again (it would otherwise know neither the old building nor the new).
+        var given = village.construction().orElseThrow();
+        if (!given.demolition() && (given.replaces().isPresent() || !given.absorbs().isEmpty())) {
+            level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE)
+                    .finished(village.id(), given.lot(), given.blueprint(), given.rotation());
+        }
         var refund = village.construction()
                 .flatMap(construction -> blueprints.find(construction.blueprint()))
                 .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
