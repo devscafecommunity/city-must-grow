@@ -1,0 +1,100 @@
+package com.devscafe.citymustgrow.common.defense;
+
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.core.defense.GuardOrder;
+import com.devscafe.citymustgrow.core.defense.Threat;
+import com.devscafe.citymustgrow.core.village.Incidents;
+import com.devscafe.citymustgrow.core.village.Inhabitant;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.protocol.GarrisonPanel;
+import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.VillageBook;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The garrison panel of a village ({@link GarrisonPanel}), shown at its strategist's table: its
+ * people in its defense and the guards lent to it, as they are now, what each was last told, and
+ * what threatens the village.
+ */
+final class Garrisons {
+
+    /** Golems this close to the village's center count as its own. */
+    static final int GOLEM_RADIUS = 48;
+
+    private Garrisons() {
+    }
+
+    static GarrisonPanel of(ServerLevel level, Village village, int cap, Optional<LevelDefense.Report> report,
+                            List<UUID> lent, MarketOffer.Anchor anchor) {
+        Map<UUID, GuardOrder> orders = report.map(found -> found.guards().stream()
+                        .collect(Collectors.toMap(GuardOrder::guard, Function.identity(), (first, second) -> first)))
+                .orElse(Map.of());
+        var guards = new ArrayList<GarrisonPanel.Guard>();
+        village.census().livingPeople().stream()
+                .filter(Inhabitant::inDefense)
+                .sorted(Comparator.comparing(Inhabitant::fullName).thenComparing(person -> person.id().toString()))
+                .forEach(person -> guards.add(guard(level, person.body(), person.fullName(),
+                        person.office().map(Object::toString).orElse(""), false, orders)));
+        lent.forEach(id -> {
+            var body = level.getEntity(id);
+            if (body instanceof Actor actor) {
+                guards.add(guard(level, Optional.of(id), actor.getName().getString(),
+                        actor.persona().map(Object::toString).orElse(""), true, orders));
+            }
+        });
+        var center = village.site().center();
+        var middle = new Vec3(center.x() + 0.5, center.y(), center.z() + 0.5);
+        int golems = level.getEntitiesOfClass(IronGolem.class, new AABB(middle, middle).inflate(GOLEM_RADIUS, 32, GOLEM_RADIUS),
+                Entity::isAlive).size();
+        var kinds = new TreeMap<String, Long>();
+        report.map(LevelDefense.Report::threats).orElse(List.of()).stream()
+                .map(Threat::id)
+                .map(level::getEntity)
+                .filter(threat -> threat != null && threat.isAlive())
+                .forEach(threat -> kinds.merge(BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).toString(), 1L, Long::sum));
+        var threats = kinds.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .map(kind -> new VillageBook.Count(kind.getKey(), kind.getValue()))
+                .toList();
+        var lately = new VillageBook.Lately((int) village.lately(Incidents.Kind.HOSTILES_SEEN),
+                (int) village.lately(Incidents.Kind.HOSTILES_KILLED), (int) village.lately(Incidents.Kind.VILLAGERS_KILLED),
+                (int) village.lately(Incidents.Kind.BUILDINGS_DAMAGED));
+        return new GarrisonPanel(village.name(), cap, village.population(), report.map(LevelDefense.Report::alarm).orElse(false),
+                guards, golems, threats, lately, anchor);
+    }
+
+    private static GarrisonPanel.Guard guard(ServerLevel level, Optional<UUID> id, String name, String office, boolean lent,
+                                             Map<UUID, GuardOrder> orders) {
+        var order = id.map(orders::get).map(Garrisons::order).orElse("");
+        var body = id.map(level::getEntity).filter(Entity::isAlive);
+        if (body.isPresent() && body.get() instanceof LivingEntity living) {
+            ItemStack held = living.getMainHandItem();
+            String weapon = held.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+            int health = Math.round(100 * living.getHealth() / Math.max(1, living.getMaxHealth()));
+            return new GarrisonPanel.Guard(living.getId(), name, office, lent, order, weapon, living.getArmorValue(), health);
+        }
+        return new GarrisonPanel.Guard(-1, name, office, lent, order, "", 0, 100);
+    }
+
+    /** {@code HoldRally} → {@code hold_rally}. */
+    static String order(GuardOrder order) {
+        return order.getClass().getSimpleName().replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
+    }
+}

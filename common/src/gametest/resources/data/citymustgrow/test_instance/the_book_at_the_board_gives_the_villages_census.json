@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_book_at_the_board_gives_the_villages_census",
+  "environment": "citymustgrow:market_slow",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 500
+}

@@ -298,7 +298,8 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
 - [ ] Censo de habitantes com nome (todos, nascidos ou não, villagers e atores) como fonte da
       população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda).
       *Feito para os villagers (o mercador incluído), os guardas, os trabalhadores e o construtor;*
-      falta o caravaneiro, os colonos com nome e o painel do Censo
+      falta o caravaneiro e os colonos com nome. Painel do Censo no livro do Quadro
+      (`feat/paineis-guarnicao-censo`)
 - [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
       população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado.
       *Feito:* alistamento entre os villagers adultos (no máximo metade da população), conversão
@@ -306,7 +307,8 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       antigos adotados pelo censo (decisão §11, passo 2). Vigia e clérigo também vêm da população
       (passo 3). Mesa do Estratega (bloco) e limite por nível (passo 4); o quartel é a guarnição
       gerada, cujos beliches os guardas já usam (os atores abrem portas desde o passo 6). A vila põe
-      a mesa no seu salão (passo 6). Falta o painel
+      a mesa no seu salão (passo 6). A mesa abre o painel da Guarnição
+      (`feat/paineis-guarnicao-censo`)
 - [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator).
       *Feito o mercador* (`feat/mercador-villager`); falta a Mesa do Construtor
 - [x] Quadro da Vila na praça e no salão (o livro da vila, e o mercado enquanto não há mercador);

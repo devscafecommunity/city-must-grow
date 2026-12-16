@@ -232,6 +232,7 @@ public final class CityMustGrowGameTests {
             new Entry("hurting_the_villages_people_costs_standing", MarketGameTests::hurtingTheVillagesPeopleCostsStanding),
             new Entry("several_players_at_one_market_lose_nothing", MarketGameTests::severalPlayersAtOneMarketLoseNothing),
             new Entry("a_market_has_a_trading_desk_and_its_merchant_opens_the_market", MarketGameTests::aMarketHasATradingDeskAndItsMerchantOpensTheMarket),
+            new Entry("the_book_at_the_board_gives_the_villages_census", MarketGameTests::theBookAtTheBoardGivesTheVillagesCensus),
             new Entry("villagers_trade_on_their_own_only_with_the_switch_on", MarketGameTests::villagersTradeOnTheirOwnOnlyWithTheSwitchOn),
             new Entry("the_board_opens_the_market_of_a_village_without_a_merchant",
                     MarketGameTests::theBoardOpensTheMarketOfAVillageWithoutAMerchant),

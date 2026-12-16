@@ -20,6 +20,8 @@ public final class StrategistTables {
 
     /** A table this close to the center (horizontally) is in the village's land. */
     public static final int RADIUS = 48;
+    /** The garrison panel closes when the player walks this far from the table. */
+    public static final double REACH = 8;
     static final int HEIGHT = 24;
     /** A minute. */
     static final long REFRESH_TICKS = 1_200;

@@ -847,10 +847,10 @@ public final class LevelDefense {
     }
 
     /**
-     * What a strategist's table at {@code pos} tells: the village it stands in, its guards and how
-     * many it may field. Empty if it stands in no village's land.
+     * The garrison panel of the village a strategist's table at {@code pos} stands in: who defends
+     * it, with what, doing what, and what threatens it. Empty if it stands in no village's land.
      */
-    public Optional<Component> tableReport(BlockPos pos) {
+    public Optional<com.devscafe.citymustgrow.protocol.GarrisonPanel> garrison(BlockPos pos) {
         var here = com.devscafe.citymustgrow.common.world.SettlementScanner.position(pos);
         return villages.all().stream()
                 .filter(village -> village.site().center().horizontalDistanceSquared(here)
@@ -858,8 +858,9 @@ public final class LevelDefense {
                 .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)))
                 .map(village -> {
                     tables.forget(village.id());
-                    return Component.translatable("citymustgrow.strategist_table.report", village.name(),
-                            rosters.hired(village.id()).size(), guardCap(village), village.population(), VillageLevel.of(village));
+                    var anchor = new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(pos.getX() + 0.5, pos.getY() + 0.5,
+                            pos.getZ() + 0.5, StrategistTables.REACH);
+                    return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor);
                 });
     }
 

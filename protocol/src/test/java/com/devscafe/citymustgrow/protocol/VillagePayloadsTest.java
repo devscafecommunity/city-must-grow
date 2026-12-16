@@ -188,6 +188,31 @@ class VillagePayloadsTest {
     }
 
     @Test
+    void a_census_and_a_garrison_survive_the_wire() {
+        var anchor = new MarketOffer.Anchor(1.5, 64, -3.5, 8);
+        var census = new CensusPanel("Ribeira Alegre", 9, 4, 3, 2, List.of(
+                new CensusPanel.Person(42, "Violante Reis", "minecraft:farmer", false, 2, false, "work", true, 80),
+                new CensusPanel.Person(-1, "Duarte Pereira", "citymustgrow:guard", true, 0, false, "", false, 100)), anchor);
+        var garrison = new GarrisonPanel("Ribeira Alegre", 4, 9, true, List.of(
+                new GarrisonPanel.Guard(43, "Rui Reis", "citymustgrow:archer", false, "post", "minecraft:bow", 5, 60),
+                new GarrisonPanel.Guard(-1, "Ana Lopes", "citymustgrow:guard", true, "", "", 0, 100)),
+                1, List.of(new VillageBook.Count("minecraft:zombie", 3)), new VillageBook.Lately(4, 2, 0, 1), anchor);
+        var buffer = buffer();
+
+        CensusRequest.CODEC.encode(buffer, CensusRequest.INSTANCE);
+        CensusPanel.CODEC.encode(buffer, census);
+        GarrisonPanel.CODEC.encode(buffer, garrison);
+
+        assertThat(CensusRequest.CODEC.decode(buffer)).isEqualTo(CensusRequest.INSTANCE);
+        assertThat(CensusPanel.CODEC.decode(buffer)).isEqualTo(census);
+        assertThat(GarrisonPanel.CODEC.decode(buffer)).isEqualTo(garrison);
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(census.freeBeds()).isEqualTo(7);
+        assertThat(garrison.serving()).isEqualTo(1);
+        assertThat(garrison.readiness()).as("one of four, at 60%%").isEqualTo(15);
+    }
+
+    @Test
     void a_villagers_card_and_what_is_asked_of_them_survive_the_wire() {
         var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "citymustgrow:guard", 0, false, true,
                 "minecraft:farmer", "Duarte Pereira", List.of("Ana Reis", "Rui Reis"), 2, "serve", true, false,
