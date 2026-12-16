@@ -51,7 +51,7 @@ public final class VillageHud {
                     ? Component.translatable("citymustgrow.hud.alarm", current.threats())
                     : Component.translatable("citymustgrow.hud.threats", current.threats()), ALARM));
         }
-        lines.add(new Line(Component.translatable("citymustgrow.hud.book", VillageKeys.OPEN_BOOK.getTranslatedKeyMessage()),
+        lines.add(new Line(Component.translatable("citymustgrow.hud.book", VillageKeys.SUMMARY.getTranslatedKeyMessage()),
                 HINT));
         var font = minecraft.font;
         int width = lines.stream().mapToInt(line -> font.width(line.text())).max().orElse(0) + 2 * PADDING;

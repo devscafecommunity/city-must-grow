@@ -111,10 +111,10 @@ class VillagePayloadsTest {
     void the_book_request_carries_nothing_and_every_channel_is_versioned() {
         var buffer = buffer();
 
-        VillageBookRequest.CODEC.encode(buffer, VillageBookRequest.INSTANCE);
+        VillageSummaryRequest.CODEC.encode(buffer, VillageSummaryRequest.INSTANCE);
 
         assertThat(buffer.readableBytes()).isZero();
-        assertThat(List.of(VillageStatus.TYPE.id(), VillageBook.TYPE.id(), VillageBookRequest.TYPE.id(),
+        assertThat(List.of(VillageStatus.TYPE.id(), VillageBook.TYPE.id(), VillageSummaryRequest.TYPE.id(),
                         MarketOffer.TYPE.id(), MarketOrder.TYPE.id(), MarketClose.TYPE.id(), BuildZones.TYPE.id(),
                         BuildZonesWatch.TYPE.id()))
                 .allMatch(id -> id.getPath().endsWith("/v" + ProtocolVersion.CURRENT));

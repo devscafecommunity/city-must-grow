@@ -12,7 +12,7 @@ import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
-import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -105,14 +105,14 @@ public final class CityMustGrowClient {
     }
 
     /**
-     * Client tick: the book key asks the server for the book of the village the player stands in;
+     * Client tick: the summary key asks the server for a summary of the village the player stands in;
      * the zones key switches the build zones outline, which the server then feeds.
      */
     public void onClientTick(Minecraft minecraft) {
-        while (VillageKeys.OPEN_BOOK.consumeClick()) {
+        while (VillageKeys.SUMMARY.consumeClick()) {
             var connection = minecraft.getConnection();
             if (connection != null && minecraft.screen == null && session.connectedToCityMustGrow()) {
-                connection.send(new ServerboundCustomPayloadPacket(VillageBookRequest.INSTANCE));
+                connection.send(new ServerboundCustomPayloadPacket(VillageSummaryRequest.INSTANCE));
             }
         }
         while (VillageKeys.BUILD_ZONES.consumeClick()) {

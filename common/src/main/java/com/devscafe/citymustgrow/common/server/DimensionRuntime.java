@@ -609,21 +609,6 @@ public final class DimensionRuntime {
         return new BuildZones(true, center.x(), center.y(), center.z(), edge, zones);
     }
 
-    /** The book of the village the player stands in, sent to them; false if they are in none. */
-    public boolean sendBook(ServerPlayer player) {
-        return sendBook(player, player.blockPosition());
-    }
-
-    /** The book of the village whose land {@code at} is on (its lectern), sent to the player; false if it is on none. */
-    public boolean sendBook(ServerPlayer player, BlockPos at) {
-        return villageAt(at)
-                .map(village -> {
-                    sendBook(player, village, false);
-                    return true;
-                })
-                .orElse(false);
-    }
-
     /** The book of {@code village}; {@code market}: the market can be asked for from where it was opened (a board). */
     public void sendBook(ServerPlayer player, Village village, boolean market) {
         ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()).withMarket(market));

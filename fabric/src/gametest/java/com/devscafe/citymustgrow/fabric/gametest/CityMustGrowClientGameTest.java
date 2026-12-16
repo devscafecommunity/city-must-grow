@@ -14,7 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerCon
  * A real client joins a real dedicated server, both running this build: the versioned handshake
  * must reach the client's session, and actors must render with their personas (screenshot in
  * {@code fabric/build/run/clientGameTest/screenshots}, looked at by hand: guard, builder, settler),
- * a village the player stands in must show on the HUD and open its book, and its stalls its market.
+ * a village the player stands in must show on the HUD, and its board open its book and its market.
  */
 public final class CityMustGrowClientGameTest implements FabricClientGameTest {
 
@@ -51,16 +51,16 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             context.takeScreenshot("actors_facing_the_player");
 
-            villageHudAndBook(context, server);
-            marketAtAStall(context, server);
+            villageHudAndSummary(context, server);
+            marketAtTheBoard(context, server);
         }
     }
 
     /**
-     * Server to client and back: a village founded where the player stands shows on the HUD, and
-     * the book key asks the server for the book, which opens on screen.
+     * Server to client and back: a village founded where the player stands shows on the HUD; the
+     * summary key opens no book (a village is read at its board).
      */
-    private static void villageHudAndBook(ClientGameTestContext context, TestDedicatedServerContext server) {
+    private static void villageHudAndSummary(ClientGameTestContext context, TestDedicatedServerContext server) {
         server.runCommand("execute as @a at @s run citymustgrow debug found Pedra Alta");
         context.waitFor(client -> CityMustGrowFabricClient.client().status().inside(), STATUS_TIMEOUT_TICKS);
         var status = CityMustGrowFabricClient.client().status();
@@ -69,34 +69,37 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.takeScreenshot("village_hud");
 
-        context.getInput().pressKey(VillageKeys.OPEN_BOOK);
-        context.waitFor(client -> client.screen instanceof VillageBookScreen, STATUS_TIMEOUT_TICKS);
-        context.takeScreenshot("village_book");
-        context.setScreen(() -> null);
+        context.getInput().pressKey(VillageKeys.SUMMARY);
+        context.waitTicks(20);
+        if (context.computeOnClient(client -> client.screen) != null) {
+            throw new AssertionError("the summary key opens no screen");
+        }
+        context.takeScreenshot("village_summary_in_chat");
     }
 
     /**
-     * Through the real loader events and packets: sneaking and using a composter (a farmer's stall)
-     * in the village opens the market screen with the farmer's goods first; closing it tells the server.
+     * Through the real loader events and packets: using the village board opens the village book
+     * with the market to be had there (the village has no merchant); asking for it opens the market.
      */
-    private static void marketAtAStall(ClientGameTestContext context, TestDedicatedServerContext server) {
+    private static void marketAtTheBoard(ClientGameTestContext context, TestDedicatedServerContext server) {
         // Facing south, looking 20° down: the block two ahead at the player's feet is under the crosshair.
         server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
-        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 minecraft:composter");
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 citymustgrow:village_board[facing=north]");
         context.waitTicks(10);
-        context.takeScreenshot("market_stall_in_sight");
-        // The server must know the player sneaks (sent with the tick's input) before the use arrives.
-        context.getInput().holdKey(options -> options.keyShift);
-        context.waitTicks(5);
+        context.takeScreenshot("village_board_in_sight");
         context.getInput().pressKey(options -> options.keyUse);
-        context.waitTicks(5);
-        context.getInput().releaseKey(options -> options.keyShift);
+        context.waitFor(client -> client.screen instanceof VillageBookScreen, STATUS_TIMEOUT_TICKS);
+        context.takeScreenshot("village_book_at_the_board");
+        if (!context.computeOnClient(client -> ((VillageBookScreen) client.screen).marketHere())) {
+            throw new AssertionError("a village with no merchant trades at its board");
+        }
+        context.runOnClient(client -> ((VillageBookScreen) client.screen).askMarket());
         context.waitFor(client -> client.screen instanceof MarketScreen, STATUS_TIMEOUT_TICKS);
         var offer = context.computeOnClient(client -> ((MarketScreen) client.screen).offer());
-        if (!offer.stall().equals("minecraft:farmer") || offer.goods().isEmpty() || !offer.goods().getFirst().featured()) {
-            throw new AssertionError("the composter should open the farmer's stall, farmer's goods first: " + offer);
+        if (!offer.stall().isEmpty() || offer.goods().isEmpty()) {
+            throw new AssertionError("the board opens the whole village's market: " + offer);
         }
-        context.takeScreenshot("market_at_the_farmers_stall");
+        context.takeScreenshot("market_at_the_board");
         context.setScreen(() -> null);
     }
 }

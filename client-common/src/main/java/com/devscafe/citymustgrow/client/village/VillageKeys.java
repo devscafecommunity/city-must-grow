@@ -4,12 +4,12 @@ import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The mod's keys, in Miscellaneous: open the book of the village you stand in (V by default), show
- * or hide where the village builds (N by default).
+ * The mod's keys, in Miscellaneous: a summary of the village you stand in (V by default; its book is
+ * read at its board), show or hide where the village builds (N by default).
  */
 public final class VillageKeys {
 
-    public static final KeyMapping OPEN_BOOK = new KeyMapping("key.citymustgrow.village_book", GLFW.GLFW_KEY_V,
+    public static final KeyMapping SUMMARY = new KeyMapping("key.citymustgrow.village_summary", GLFW.GLFW_KEY_V,
             KeyMapping.Category.MISC);
     public static final KeyMapping BUILD_ZONES = new KeyMapping("key.citymustgrow.build_zones", GLFW.GLFW_KEY_N,
             KeyMapping.Category.MISC);

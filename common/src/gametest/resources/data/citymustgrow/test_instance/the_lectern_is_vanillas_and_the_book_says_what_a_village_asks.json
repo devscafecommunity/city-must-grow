@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "function": "citymustgrow:using_an_empty_lectern_opens_the_village_book",
+  "function": "citymustgrow:the_lectern_is_vanillas_and_the_book_says_what_a_village_asks",
   "environment": "citymustgrow:isolated",
   "structure": "citymustgrow:build_area",
   "max_ticks": 100

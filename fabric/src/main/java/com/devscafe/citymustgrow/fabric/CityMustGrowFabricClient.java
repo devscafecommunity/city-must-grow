@@ -63,7 +63,7 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(BuildZones.TYPE,
                 (payload, context) -> client.onBuildZones(payload));
         HudElementRegistry.addLast(VillageHud.ID, client.hud()::render);
-        KeyBindingHelper.registerKeyBinding(VillageKeys.OPEN_BOOK);
+        KeyBindingHelper.registerKeyBinding(VillageKeys.SUMMARY);
         KeyBindingHelper.registerKeyBinding(VillageKeys.BUILD_ZONES);
         ClientTickEvents.END_CLIENT_TICK.register(client::onClientTick);
     }

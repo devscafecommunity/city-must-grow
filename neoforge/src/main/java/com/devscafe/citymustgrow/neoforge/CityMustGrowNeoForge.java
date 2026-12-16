@@ -29,7 +29,7 @@ import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
 import com.devscafe.citymustgrow.protocol.VillageBook;
-import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
@@ -189,9 +189,9 @@ public final class CityMustGrowNeoForge {
                 .configurationToClient(Handshake.TYPE, Handshake.CODEC)
                 .playToClient(VillageStatus.TYPE, VillageStatus.CODEC)
                 .playToClient(VillageBook.TYPE, VillageBook.CODEC)
-                .playToServer(VillageBookRequest.TYPE, VillageBookRequest.CODEC, (payload, context) -> {
+                .playToServer(VillageSummaryRequest.TYPE, VillageSummaryRequest.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
-                        mod.onVillageBookRequest(player);
+                        mod.onVillageSummaryRequest(player);
                     }
                 })
                 .playToServer(BoardMarketRequest.TYPE, BoardMarketRequest.CODEC, (payload, context) -> {
