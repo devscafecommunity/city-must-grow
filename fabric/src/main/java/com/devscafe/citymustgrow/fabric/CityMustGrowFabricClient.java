@@ -60,6 +60,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
                 (payload, context) -> client.onRequestState(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.VillagerCard.TYPE,
                 (payload, context) -> client.onVillagerCard(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE,
+                (payload, context) -> client.onVillagerSays(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE,
                 (payload, context) -> client.onCensusPanel(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE,

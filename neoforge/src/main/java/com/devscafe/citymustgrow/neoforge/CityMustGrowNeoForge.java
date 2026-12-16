@@ -255,6 +255,7 @@ public final class CityMustGrowNeoForge {
                     }
                 })
                 .playToClient(VillagerCard.TYPE, VillagerCard.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE, com.devscafe.citymustgrow.protocol.VillagerSays.CODEC)
                 .playToServer(VillagerAsk.TYPE, VillagerAsk.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onVillagerAsk(player, payload);

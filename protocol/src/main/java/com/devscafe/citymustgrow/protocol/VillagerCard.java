@@ -28,10 +28,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param home       whether they have a bed of their own
  * @param requests   whether they make things to order ({@link VillagerAsk.What#REQUESTS})
  * @param anchor     where they are: the card closes when the player walks away
+ * @param known      whether the village's census knows them: only then can the player talk with them
+ *                   and give them gifts (decision conversas-e-relacoes)
+ * @param relation   how they stand with the player, −100 to 100
+ * @param band       its band ({@code friendly})
  */
 public record VillagerCard(int entity, String name, String village, String profession, int level, boolean baby,
                            boolean serving, String trade, String spouse, List<String> parents, int children,
-                           String activity, boolean home, boolean requests, MarketOffer.Anchor anchor)
+                           String activity, boolean home, boolean requests, MarketOffer.Anchor anchor, boolean known,
+                           int relation, String band)
         implements CustomPacketPayload {
 
     public static final Type<VillagerCard> TYPE = new Type<>(ProtocolVersion.channel("villager_card"));
@@ -56,11 +61,15 @@ public record VillagerCard(int entity, String name, String village, String profe
                 buffer.writeBoolean(card.home());
                 buffer.writeBoolean(card.requests());
                 MarketOffer.Anchor.CODEC.encode(buffer, card.anchor());
+                buffer.writeBoolean(card.known());
+                buffer.writeVarInt(card.relation());
+                buffer.writeUtf(card.band(), Wire.MAX_STRING);
             },
             buffer -> new VillagerCard(buffer.readVarInt(), Wire.readString(buffer), Wire.readString(buffer),
                     Wire.readString(buffer), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(),
                     Wire.readString(buffer), Wire.readString(buffer), Wire.readList(buffer, TEXT), buffer.readVarInt(),
-                    Wire.readString(buffer), buffer.readBoolean(), buffer.readBoolean(), MarketOffer.Anchor.CODEC.decode(buffer)));
+                    Wire.readString(buffer), buffer.readBoolean(), buffer.readBoolean(), MarketOffer.Anchor.CODEC.decode(buffer),
+                    buffer.readBoolean(), buffer.readVarInt(), Wire.readString(buffer)));
 
     public VillagerCard {
         java.util.Objects.requireNonNull(name, "name");
@@ -70,6 +79,7 @@ public record VillagerCard(int entity, String name, String village, String profe
         java.util.Objects.requireNonNull(spouse, "spouse");
         java.util.Objects.requireNonNull(activity, "activity");
         java.util.Objects.requireNonNull(anchor, "anchor");
+        java.util.Objects.requireNonNull(band, "band");
         parents = List.copyOf(parents);
     }
 

@@ -83,6 +83,13 @@ public final class CityMustGrowClient {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, CityMustGrowClient::send));
     }
 
+    /** The person on the card the player has open answered: the card shows it. */
+    public void onVillagerSays(com.devscafe.citymustgrow.protocol.VillagerSays says) {
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.villager.VillagerScreen screen) {
+            screen.said(says);
+        }
+    }
+
     /**
      * The server opened a market, answered an order, or closed the market: open, refresh or close
      * the market screen.
