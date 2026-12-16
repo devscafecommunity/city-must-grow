@@ -477,6 +477,8 @@ final class MarketGameTests {
                     var poi = helper.getLevel().getPoiManager().getType(helper.absolutePos(stall));
                     helper.assertTrue(poi.map(type -> type.is(TradingDeskBlocks.POI_KEY)).orElse(false),
                             "the desk should be a job site, got " + poi);
+                    helper.assertTrue(poi.map(type -> type.is(net.minecraft.tags.PoiTypeTags.ACQUIRABLE_JOB_SITE)).orElse(false),
+                            "a jobless villager should look for desks too");
                     var merchants = Fixture.markets(helper);
                     helper.useBlock(stall, fixture.player);
                     helper.assertTrue(fixture.offer().map(offer -> offer.stall().equals("citymustgrow:merchant")).orElse(false),
