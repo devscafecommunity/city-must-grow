@@ -532,6 +532,8 @@ public final class DimensionRuntime {
         villages.remove(village.id());
         network.forget(village.id());
         constructionWatch.forget(village);
+        level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.BuildersTablesSavedData.TYPE)
+                .forget(village.id());
     }
 
     /** What a blueprint costs in raw village resources, or empty if there is no such template. */
@@ -603,10 +605,10 @@ public final class DimensionRuntime {
     /** The village's land: the edge of where it may build ({@link Land}) and its lots, by state. */
     BuildZones buildZones(Village village) {
         var center = village.site().center();
-        var underway = village.construction().map(Construction::lot);
+        var underway = village.constructions().stream().map(Construction::lot).toList();
         var zones = village.plan().lots().stream()
                 .map(lot -> new BuildZones.Zone(Plots.isPlot(lot) ? BuildZones.Kind.PLOT
-                        : underway.filter(lot::equals).isPresent() ? BuildZones.Kind.UNDERWAY : BuildZones.Kind.BUILT,
+                        : underway.contains(lot) ? BuildZones.Kind.UNDERWAY : BuildZones.Kind.BUILT,
                         lot.origin().x(), lot.origin().y(), lot.origin().z(), lot.width(), lot.depth()))
                 .toList();
         var edge = growth.lands().of(village).edge().stream()

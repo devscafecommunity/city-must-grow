@@ -501,5 +501,7 @@
   "citymustgrow.building.mason_2": "Oficina do pedreiro (2.º grau)",
   "citymustgrow.building.mason_3": "Oficina do pedreiro (3.º grau)",
   "citymustgrow.building.fisher_2": "Casa do pescador (2.º grau)",
-  "citymustgrow.building.fisher_3": "Casa do pescador (3.º grau)"
+  "citymustgrow.building.fisher_3": "Casa do pescador (3.º grau)",
+  "citymustgrow.builders_table.named": "%s constrói nesta mesa (a vila faz %s obras de cada vez)",
+  "citymustgrow.builders_table.unnamed": "Ninguém escolhido: a vila escolhe o construtor desta mesa (faz %s obras de cada vez)"
 }

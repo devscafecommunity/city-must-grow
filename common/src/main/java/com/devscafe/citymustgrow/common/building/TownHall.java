@@ -35,10 +35,9 @@ public final class TownHall {
 
     /** The town hall's lot, of any grade (a manor, a castle), once built (not while under construction). */
     public static Optional<Lot> built(Village village) {
-        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> VillageLevel.isTownHall(lot.building()))
-                .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
+                .filter(lot -> !village.isUnderway(lot))
                 .findFirst();
     }
 

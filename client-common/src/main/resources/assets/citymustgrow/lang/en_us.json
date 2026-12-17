@@ -501,5 +501,7 @@
   "citymustgrow.building.mason_2": "Mason's yard (2nd grade)",
   "citymustgrow.building.mason_3": "Mason's yard (3rd grade)",
   "citymustgrow.building.fisher_2": "Fisher's cottage (2nd grade)",
-  "citymustgrow.building.fisher_3": "Fisher's cottage (3rd grade)"
+  "citymustgrow.building.fisher_3": "Fisher's cottage (3rd grade)",
+  "citymustgrow.builders_table.named": "%s builds at this table (the village does %s works at a time)",
+  "citymustgrow.builders_table.unnamed": "Nobody named: the village chooses this table's builder (it does %s works at a time)"
 }

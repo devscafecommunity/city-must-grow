@@ -128,6 +128,8 @@ public final class PhysicalWork {
     /** Jobs in staffing priority order: building first, then food. */
     private final Map<ResourceId, Trade> trades = new LinkedHashMap<>();
     private final Map<UUID, Assignment> assignments = new HashMap<>();
+    /** The work each builder of a crew is on (decision oficinas-vivas §3). */
+    private final Map<UUID, Construction> sites = new HashMap<>();
     private final LevelBuilders builders;
     private final LevelLighting lighting;
     private final LevelCartography cartography;
@@ -296,6 +298,7 @@ public final class PhysicalWork {
                 .forEach(entry -> entry.getValue().task().stop());
         assignments.clear();
         assignments.putAll(staffed);
+        sites.keySet().retainAll(staffed.keySet());
         for (int i = 0; i < speed; i++) {
             assignments.values().stream().filter(assignment -> !assignment.task().finished())
                     .forEach(assignment -> assignment.task().step());
@@ -369,8 +372,14 @@ public final class PhysicalWork {
         // only the work still under way is ended.
         return new BuilderTask(site, loaded.blueprint(), stepsOf(site, loaded, blueprints), worldOf(site, construction), body,
                 () -> villages.save(village), () -> {
-                    if (village.construction().filter(now -> now == site).isPresent()) {
-                        onBuilt.accept(village);
+                    if (village.constructions().contains(site)) {
+                        // Of the works under way, this one is finished: it is the village's work while it is.
+                        village.focus(site);
+                        try {
+                            onBuilt.accept(village);
+                        } finally {
+                            village.unfocus();
+                        }
                     }
                 });
     }
@@ -435,9 +444,34 @@ public final class PhysicalWork {
      * miner (always replanting), so the village's stock grows while a player is around.
      */
     private void sendBuilder(Village village, Map<UUID, Assignment> staffed, Map<UUID, ResourceId> jobs) {
-        if (village.construction().isPresent()) {
-            builders.builder(village, this::atWork, staffed::containsKey).ifPresent(actor -> keepOrStartBuilding(village, actor)
-                    .ifPresent(assignment -> staffed.put(actor.getUUID(), assignment)));
+        var works = village.constructions();
+        if (!works.isEmpty()) {
+            // A builder for every work under way (decision oficinas-vivas §3), each kept on the work it began.
+            var named = level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.BuildersTablesSavedData.TYPE)
+                    .of(village.id());
+            var crew = builders.crew(village, works.size(), named, this::atWork, staffed::containsKey);
+            var unstaffed = new java.util.ArrayList<>(works);
+            var idle = new java.util.ArrayList<Actor>();
+            for (var actor : crew) {
+                var existing = assignments.get(actor.getUUID());
+                var site = sites.get(actor.getUUID());
+                if (existing != null && existing.job().equals(BUILDER) && !existing.task().finished() && site != null
+                        && unstaffed.remove(site)) {
+                    staffed.put(actor.getUUID(), existing);
+                } else {
+                    idle.add(actor);
+                }
+            }
+            for (var actor : idle) {
+                if (unstaffed.isEmpty()) {
+                    break;
+                }
+                var site = unstaffed.removeFirst();
+                blueprints.find(site.blueprint()).ifPresent(loaded -> {
+                    sites.put(actor.getUUID(), site);
+                    staffed.put(actor.getUUID(), new Assignment(BUILDER, builderTask(village, site, loaded, new ActorBody(actor))));
+                });
+            }
             return;
         }
         if (hasLampsToLight(village)) {
@@ -503,15 +537,6 @@ public final class PhysicalWork {
                         villages.save(village);
                     }
                 })));
-    }
-
-    private Optional<Assignment> keepOrStartBuilding(Village village, Actor actor) {
-        var existing = assignments.get(actor.getUUID());
-        if (existing != null && existing.job().equals(BUILDER) && !existing.task().finished()) {
-            return Optional.of(existing);
-        }
-        return village.construction().flatMap(site -> blueprints.find(site.blueprint())
-                .map(loaded -> new Assignment(BUILDER, builderTask(village, site, loaded, new ActorBody(actor)))));
     }
 
     private boolean isActive(Village village) {

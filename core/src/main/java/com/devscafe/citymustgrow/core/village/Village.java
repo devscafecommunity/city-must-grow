@@ -24,7 +24,10 @@ public final class Village {
     private final Life life = new Life();
     private final SimRandom random;
     private Storehouse storehouse;
-    private Construction construction;
+    /** The works under way, the oldest first ({@link #construction}: the one the others are not). */
+    private final java.util.List<Construction> works = new java.util.ArrayList<>();
+    /** The work being finished, while it is ({@link #focus}). */
+    private Construction focus;
     private final Census census;
     private int homes;
     private int level = VillageLevel.HAMLET;
@@ -67,7 +70,8 @@ public final class Village {
         village.workLedger.restore(snapshot.workDelivered());
         village.storehouse = snapshot.storehouse().orElse(null);
         village.plan.restore(snapshot.lots());
-        village.construction = snapshot.construction().map(Construction::restore).orElse(null);
+        snapshot.construction().map(Construction::restore).ifPresent(village.works::add);
+        snapshot.parallelWorks().stream().map(Construction::restore).forEach(village.works::add);
         village.life.restore(snapshot.life());
         village.level = Math.max(VillageLevel.HAMLET, snapshot.level());
         village.census.restore(snapshot.census());
@@ -137,10 +141,9 @@ public final class Village {
 
     /** Buildings of this kind that stand (the one going up does not count yet). */
     public int standing(ResourceId building) {
-        var rising = underway();
         return (int) plan.lots().stream()
                 .filter(lot -> lot.building().equals(building))
-                .filter(lot -> rising.filter(lot::equals).isEmpty())
+                .filter(lot -> !isUnderway(lot))
                 .count();
     }
 
@@ -169,25 +172,62 @@ public final class Village {
         return life;
     }
 
-    /** The building currently going up, if any (one at a time). */
+    /**
+     * The village's work, if any: the one being finished ({@link #focus}), else the oldest of those
+     * under way. A village with builder's tables does more than one at a time ({@link #constructions}).
+     */
     public Optional<Construction> construction() {
-        return Optional.ofNullable(construction);
+        if (focus != null && works.contains(focus)) {
+            return Optional.of(focus);
+        }
+        return works.isEmpty() ? Optional.empty() : Optional.of(works.getFirst());
     }
 
-    /** The lot of a new building going up (a repair is not: its building still stands). */
+    /** Every work under way, the oldest first. */
+    public java.util.List<Construction> constructions() {
+        return java.util.List.copyOf(works);
+    }
+
+    /** The work begun last. */
+    public Optional<Construction> latest() {
+        return works.isEmpty() ? Optional.empty() : Optional.of(works.getLast());
+    }
+
+    /** The lot of the new building of {@link #construction} (a repair is not: its building still stands). */
     public Optional<Lot> underway() {
         return construction().filter(work -> !work.repair()).map(Construction::lot);
     }
 
-    public void startConstruction(Construction started) {
-        if (construction != null) {
-            throw new IllegalStateException(name + " is already building " + construction.blueprint());
-        }
-        construction = Objects.requireNonNull(started, "started");
+    /** Whether a new building is going up on the lot (by any of the works under way): it does not stand yet. */
+    public boolean isUnderway(Lot lot) {
+        return works.stream().anyMatch(work -> !work.repair() && work.lot().equals(lot));
     }
 
+    /** Begins a work; none other may be under way on its lot. */
+    public void startConstruction(Construction started) {
+        Objects.requireNonNull(started, "started");
+        if (works.stream().anyMatch(work -> work.lot().equals(started.lot()))) {
+            throw new IllegalStateException(name + " is already building on " + started.lot());
+        }
+        works.add(started);
+    }
+
+    /** The work being finished ({@link #construction}) is done. */
     public void finishConstruction() {
-        construction = null;
+        construction().ifPresent(works::remove);
+        focus = null;
+    }
+
+    /**
+     * Makes {@code work} the village's work ({@link #construction}) until it is finished or
+     * {@link #unfocus unfocused}: what finishes a work reads the work it finishes there.
+     */
+    public void focus(Construction work) {
+        focus = works.contains(work) ? work : null;
+    }
+
+    public void unfocus() {
+        focus = null;
     }
 
     /** The village chest in the world, once the village has built one. */
@@ -277,8 +317,9 @@ public final class Village {
     public VillageSnapshot snapshot() {
         return new VillageSnapshot(id, name, site, population(), homes, stockpile.snapshot(), workforce.assignments(),
                 policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse(), plan.lots(),
-                construction().map(Construction::state), life.state(),
-                random.state(), simulatedUntil, level, census.state());
+                works.isEmpty() ? Optional.empty() : Optional.of(works.getFirst().state()), life.state(),
+                random.state(), simulatedUntil, level, census.state(),
+                works.stream().skip(1).map(Construction::state).toList());
     }
 
     private static void requireNonNegative(int amount) {
