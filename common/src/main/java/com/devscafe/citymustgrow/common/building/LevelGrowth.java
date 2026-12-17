@@ -26,7 +26,9 @@ import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
+import com.devscafe.citymustgrow.core.village.Condition;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Decline;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -127,6 +129,8 @@ public final class LevelGrowth {
     private java.util.function.ToIntFunction<Village> cartographer = VillageGrowth.ANY_LEVEL;
     private java.util.function.ToIntFunction<Village> librarian = VillageGrowth.ANY_LEVEL;
     private java.util.function.Function<Village, Metrics> world = village -> VillageProgress.NOTHING_SEEN;
+    /** How villages decline (the server config); off until whoever builds the growth says otherwise. */
+    private Supplier<Decline> decline = () -> Decline.OFF;
     /** The building, of those handed in, that stands in the way of a village's main street; none if nobody looks. */
     private java.util.function.BiFunction<Village, List<Lot>, Optional<Lot>> inTheStreetsWay = (village, removable) -> Optional.empty();
     private java.util.function.Consumer<Village> looked = village -> { };
@@ -203,6 +207,12 @@ public final class LevelGrowth {
      */
     public LevelGrowth knowing(java.util.function.Function<Village, Metrics> world) {
         this.world = world;
+        return this;
+    }
+
+    /** Villages seen short of their level for long enough fall one ({@link VillageProgress#decline}), as {@code rules} say. */
+    public LevelGrowth declining(Supplier<Decline> rules) {
+        this.decline = rules;
         return this;
     }
 
@@ -480,18 +490,32 @@ public final class LevelGrowth {
     }
 
     /**
-     * Raises the village as far as it has earned, saves it and tells its players; the level it
-     * reached, if it rose.
+     * Raises the village as far as it has earned, or, seen short of its own level for long enough,
+     * lets it fall one (decision historia-das-vilas §4); saves it and tells its players of either.
+     * The level it reached, if it rose.
      */
     public OptionalInt advance(Village village) {
         var loaded = content.get();
-        var reached = VillageProgress.advance(village, loaded.levels(), loaded.economy().diet(), world.apply(village));
+        var diet = loaded.economy().diet();
+        var seen = world.apply(village);
+        var reached = VillageProgress.advance(village, loaded.levels(), diet, seen);
         reached.ifPresent(risen -> {
             villages.save(village);
             CityMustGrow.LOG.info("{} rises to level {}", village.name(), risen);
             VillageNews.levelUp(level, village, risen);
         });
+        VillageProgress.decline(village, loaded.levels(), diet, seen, decline.get()).ifPresent(fell -> {
+            villages.save(village);
+            CityMustGrow.LOG.info("{} falls to level {} after {} days short of its own", village.name(), fell,
+                    decline.get().levelFallAfterDays());
+            VillageNews.levelDown(level, village, fell);
+        });
         return reached;
+    }
+
+    /** How the village is faring now ({@link Condition}). */
+    public Condition condition(Village village) {
+        return Condition.of(village, prosperity(village));
     }
 
     /**

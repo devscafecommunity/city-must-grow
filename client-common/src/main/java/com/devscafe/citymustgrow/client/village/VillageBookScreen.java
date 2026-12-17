@@ -149,10 +149,29 @@ public final class VillageBookScreen extends KitScreen {
         });
     }
 
+    /** The tone each condition is told in (decision historia-das-vilas §4); one not listed is plain ink. */
+    private static final java.util.Map<String, Tone> CONDITION_TONES = java.util.Map.of(
+            "in_crisis", Tone.ALARM,
+            "declining", Tone.ALARM,
+            "diminished", Tone.ACCENT,
+            "flourishing", Tone.GOOD);
+
+    /** How the village fares, and, if it fell, the level it once stood at. */
+    static Line condition(VillageBook book) {
+        var condition = Component.translatable("citymustgrow.condition." + book.fortune().condition());
+        var text = book.fallen()
+                ? Component.translatable("citymustgrow.book.condition.fallen", condition, VillageNames.level(book.fortune().peak()))
+                : Component.translatable("citymustgrow.book.condition", condition);
+        return line(text, CONDITION_TONES.getOrDefault(book.fortune().condition(), Tone.INK));
+    }
+
     /** The village at a glance, then what its next level asks: what is met, and how far the rest is. */
     static List<Line> overview(VillageBook book) {
         var lines = new ArrayList<Line>();
         lines.add(line(Component.translatable("citymustgrow.book.level", VillageNames.level(book.level()), book.level()), Tone.TITLE));
+        if (book.fortune().known()) {
+            lines.add(condition(book));
+        }
         if (book.kingdom().exists()) {
             lines.add(line(book.kingdom().seat()
                     ? Component.translatable("citymustgrow.book.kingdom.seat", book.kingdom().villages())

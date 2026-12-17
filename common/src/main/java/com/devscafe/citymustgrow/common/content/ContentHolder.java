@@ -3,6 +3,8 @@ package com.devscafe.citymustgrow.common.content;
 import com.devscafe.citymustgrow.core.craft.CraftingContext;
 import com.devscafe.citymustgrow.core.sim.StandardSystems;
 import com.devscafe.citymustgrow.core.sim.VillageSimulator;
+import com.devscafe.citymustgrow.core.village.Decline;
+import java.util.function.Supplier;
 
 /**
  * The currently loaded {@link WorldContent} and the simulator built from it. Replaced as a
@@ -14,17 +16,24 @@ public final class ContentHolder {
     }
 
     private final int maxCatchUpDays;
+    /** How villages decline, read each simulated day (the server config, which reloads). */
+    private final Supplier<Decline> decline;
     /** What crafting is told about the world: workers' levels and what villages keep back (R1.33, R1.34). */
     private final CraftingContext crafting = new CraftingContext();
     private volatile Loaded loaded;
 
     public ContentHolder(WorldContent initial, int maxCatchUpDays) {
+        this(initial, maxCatchUpDays, () -> Decline.DEFAULT);
+    }
+
+    public ContentHolder(WorldContent initial, int maxCatchUpDays, Supplier<Decline> decline) {
         this.maxCatchUpDays = maxCatchUpDays;
+        this.decline = decline;
         update(initial);
     }
 
     public void update(WorldContent content) {
-        var systems = StandardSystems.of(content.economy(), content.rules(), content.crafts(), crafting);
+        var systems = StandardSystems.of(content.economy(), content.rules(), content.crafts(), crafting, decline);
         loaded = new Loaded(content, new VillageSimulator(systems, maxCatchUpDays));
     }
 

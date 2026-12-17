@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.core.app.VillageMerger;
 import com.devscafe.citymustgrow.core.colony.ColonySettings;
 import com.devscafe.citymustgrow.core.colony.Composition;
+import com.devscafe.citymustgrow.core.village.Decline;
 import com.devscafe.citymustgrow.core.village.Lifecycle;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.google.gson.JsonObject;
@@ -19,12 +20,20 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, and whether villagers keep their vanilla trades ({@code vanillaTrading}, off: a village trades at its merchant or its board). Read
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}, off: a village trades at its merchant or its board), and how villages decline. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                            Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
-                           boolean cartographerRequired, boolean vanillaTrading) {
+                           boolean cartographerRequired, boolean vanillaTrading, Decline decline) {
+
+    /** Villages decline as the mod ships it ({@link Decline#DEFAULT}). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                        boolean cartographerRequired, boolean vanillaTrading) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired,
+                vanillaTrading, Decline.DEFAULT);
+    }
 
     /** Villagers do not trade on their own (decision villagers-oficios-e-governacao §6). */
     public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
@@ -46,7 +55,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT, true, false);
+            ColonySettings.DEFAULT, true, false, Decline.DEFAULT);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -107,7 +116,18 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 whole(lifecycle, "merge_within_blocks", VillageMerger.DEFAULT_DISTANCE, 0, problems),
                 colonization(object(json, "colonization"), problems),
                 flag(object(json, "cartography") == null ? null : object(json, "cartography").get("required"), true),
-                flag(object(json, "trading") == null ? null : object(json, "trading").get("vanilla"), false));
+                flag(object(json, "trading") == null ? null : object(json, "trading").get("vanilla"), false),
+                decline(object(json, "decline"), problems));
+    }
+
+    /** The decline section (decision historia-das-vilas §4): the switch and its numbers. */
+    private static Decline decline(JsonObject json, Consumer<String> problems) {
+        var d = Decline.DEFAULT;
+        return new Decline(json == null || flag(json.get("enabled"), d.enabled()),
+                whole(json, "level_fall_after_days", d.levelFallAfterDays(), 1, problems),
+                whole(json, "hard_times_per_level", d.hardTimesPerLevel(), 0, problems),
+                whole(json, "grace_days", d.graceDays(), 0, problems),
+                whole(json, "leave_permille", d.leavePermille(), 0, 1000, problems));
     }
 
     /** The colonization section (R2.20): the switch and the limits; the rest of the settings keep their defaults. */
@@ -189,6 +209,13 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         var tradingJson = new JsonObject();
         tradingJson.addProperty("vanilla", vanillaTrading);
         json.add("trading", tradingJson);
+        var declineJson = new JsonObject();
+        declineJson.addProperty("enabled", decline.enabled());
+        declineJson.addProperty("level_fall_after_days", decline.levelFallAfterDays());
+        declineJson.addProperty("hard_times_per_level", decline.hardTimesPerLevel());
+        declineJson.addProperty("grace_days", decline.graceDays());
+        declineJson.addProperty("leave_permille", decline.leavePermille());
+        json.add("decline", declineJson);
         return json;
     }
 
