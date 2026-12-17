@@ -18,9 +18,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * {@code /citymustgrow debug network [trade|arrive|road]}: the nearest village's place in the village
- * network (neighbours, affinity, roads, caravans on the road), and tools to make it trade, receive
- * its caravans or plan its roads right away instead of waiting for days or for friendship.
+ * {@code /citymustgrow debug network [trade|arrive|road|befriend]}: the nearest village's place in the
+ * village network (neighbours, affinity, roads, caravans on the road), and tools to make it trade,
+ * receive its caravans, plan its roads or befriend its neighbours right away instead of waiting
+ * for days or for friendship.
  */
 public final class NetworkDebug {
 
@@ -45,7 +46,29 @@ public final class NetworkDebug {
                 .executes(ctx -> debug.withNearestVillage(ctx, NetworkDebug::show))
                 .then(literal("trade").executes(ctx -> debug.withNearestVillage(ctx, NetworkDebug::trade)))
                 .then(literal("arrive").executes(ctx -> debug.withNearestVillage(ctx, NetworkDebug::arrive)))
-                .then(literal("road").executes(ctx -> debug.withNearestVillage(ctx, NetworkDebug::road)));
+                .then(literal("road").executes(ctx -> debug.withNearestVillage(ctx, NetworkDebug::road)))
+                .then(literal("befriend").executes(ctx -> debug.withNearestVillage(ctx, NetworkDebug::befriend)));
+    }
+
+    /**
+     * Makes the village the best of friends with every neighbour, as if caravans had gone between
+     * them for weeks: roads are planned, guards are lent and standing is shared from then on. The
+     * result is the number of neighbours.
+     */
+    private static int befriend(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
+        var settings = dimension.network().settings();
+        var lanes = Neighbourhood.of(dimension.villages().all(), settings.neighbourRadius()).lanes().stream()
+                .filter(lane -> lane.link().involves(village.id()))
+                .toList();
+        lanes.forEach(lane -> dimension.network().network().restoreAffinity(lane.link(), settings.maxAffinity()));
+        dimension.network().store().changed();
+        if (lanes.isEmpty()) {
+            return fail(context, "%s has no neighbour within %d blocks".formatted(village.name(), settings.neighbourRadius()));
+        }
+        reply(context, "%s is at affinity %d with %s; debug network road plans its roads, debug network trade sends caravans"
+                .formatted(village.name(), settings.maxAffinity(), lanes.stream()
+                        .map(lane -> name(dimension, lane.link().other(village.id()))).collect(Collectors.joining(", "))));
+        return lanes.size();
     }
 
     /** Lists the village's neighbours and caravans; the result is the number of neighbours. */

@@ -1,0 +1,11 @@
+{
+  "pressure": 14,
+  "urgency": "dark_spots * 2",
+  "when": "dark_spots > 0",
+  "answers": [
+    {
+      "work": "citymustgrow:lamps",
+      "when": "lamps < 4 + level * 4"
+    }
+  ]
+}

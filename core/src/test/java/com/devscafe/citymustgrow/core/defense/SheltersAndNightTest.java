@@ -39,7 +39,8 @@ class SheltersAndNightTest {
         var orders = new VillageDefense(SETTINGS).step(situation(List.of(at(1, 26, 0)), List.of(),
                 List.of(at(100, 30, 2)), List.of(EAST_HOUSE, WEST_HOUSE), false, NOON));
 
-        assertThat(orders.civilians()).containsExactly(new CivilianOrder.Shelter(id(1), RALLY));
+        // The other house, across the village: never the open square at its center.
+        assertThat(orders.civilians()).containsExactly(new CivilianOrder.Shelter(id(1), WEST_HOUSE));
     }
 
     @Test
@@ -61,11 +62,11 @@ class SheltersAndNightTest {
 
         assertThat(orders.civilians()).containsExactlyInAnyOrder(new CivilianOrder.Shelter(id(1), EAST_HOUSE),
                 new CivilianOrder.Shelter(id(2), EAST_HOUSE), new CivilianOrder.Shelter(id(3), WEST_HOUSE),
-                new CivilianOrder.Shelter(id(4), RALLY));
-        // No threat to chase: every guard holds a refuge, spread over all three, busiest first.
+                new CivilianOrder.Shelter(id(4), EAST_HOUSE));
+        // No threat to chase: every guard holds a house the villagers are in, spread over both, busiest first.
         assertThat(orders.guards()).hasSize(6).allMatch(GuardOrder.HoldRally.class::isInstance)
                 .extracting(order -> ((GuardOrder.HoldRally) order).rally())
-                .contains(EAST_HOUSE, WEST_HOUSE, RALLY);
+                .containsOnly(EAST_HOUSE, WEST_HOUSE);
     }
 
     @Test
@@ -130,6 +131,25 @@ class SheltersAndNightTest {
         assertThat(tonight.get(4)).isInstanceOf(GuardOrder.Round.class);
         assertThat(tomorrowNight.get(3)).isInstanceOf(GuardOrder.Round.class);
         assertThat(tomorrowNight.get(4)).isEqualTo(new GuardOrder.Rest(id(54), EAST_HOUSE));
+    }
+
+    @Test
+    void a_village_with_a_garrison_sends_its_resting_guards_to_its_bunks_one_each() {
+        var guards = List.of(at(50, 0, 0), at(51, 1, 0), at(52, 2, 0), at(53, 3, 0), at(54, 4, 0), at(55, 5, 0),
+                at(56, 6, 0));
+        var bunks = List.of(pos(-20, 12), pos(-20, 10));
+        var tactics = new GuardTactics(SETTINGS);
+
+        var tonight = tactics.plan(situation(List.of(), guards, List.of(), List.of(EAST_HOUSE), true, NIGHT).withBunks(bunks),
+                List.of(), false, new Squad());
+        var byDay = tactics.plan(situation(List.of(), guards, List.of(), List.of(EAST_HOUSE), false, NOON).withBunks(bunks),
+                List.of(), false, new Squad());
+
+        // Guards 53 and 55 rest tonight (54 and 56 walk): each in a bunk of its own, the bunks in order.
+        assertThat(tonight).filteredOn(GuardOrder.Rest.class::isInstance)
+                .containsExactly(new GuardOrder.Rest(id(53), pos(-20, 10)), new GuardOrder.Rest(id(55), pos(-20, 12)));
+        assertThat(tonight).filteredOn(GuardOrder.Round.class::isInstance).hasSize(5);
+        assertThat(byDay).noneMatch(GuardOrder.Rest.class::isInstance);
     }
 
     @Test

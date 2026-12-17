@@ -80,7 +80,8 @@ common.planning     LevelTerrain (Terrain: heightmap + tags de chão natural)
 common.building     TemplateBlueprints (templates NBT → Blueprint), LevelConstruction, LevelItemGroups
 common.work         PhysicalWork (tabela de ofícios), LevelForest (Forest), LevelFields (Fields), LevelRock (Rock),
                     VillagerBody (WorkerBody), WorldScan
-common.command      /citymustgrow debug
+common.command      /citymustgrow debug, /citymustgrow edit (docs/dev-tools.md)
+common.edit         editor de mundo próprio: seleção, área de transferência, desfazer
 CityMustGrow        composition root; os loaders só encaminham eventos
 ```
 
@@ -159,6 +160,12 @@ maiores stocks e ficava sempre cheio (64 arcos ocupavam 64 slots).
   nada (o stock fica) e a vila volta a construí-lo. Não larga item. Um baú vanilla que a vila tinha
   de um mundo anterior passa a baú da vila no mesmo sítio (`LevelStorehouse.renew`): o que mostrava
   era cópia do stock e desaparece, o que os jogadores lá deixaram de seu cai no chão.
+- **Onde fica** (`ChestHome`, Fase 7, passo 3): nasce junto ao sino e segue-o para a câmara
+  (`TownHall.moveChestBeside`); com um armazém de pé, a casa do baú é o **primeiro armazém**. Muda-se
+  quando o armazém fica pronto e, para os mundos que já o tinham, na verificação periódica
+  (`DimensionRuntime.keepStorehouses`), para o canto mais arrumado do lote (`TownHall.tidiness`).
+  Um baú perdido é refeito junto ao sino, como sempre, e volta para o armazém na verificação
+  seguinte; a câmara já não o tira de lá. Os jogadores perto recebem a notícia da mudança.
 - **Menu** (`VillageChestMenu`, protocol): 54 slots por página, um bem por slot. O slot mostra até
   uma pilha; quanto a vila tem de facto vai nos dados do menu (dois shorts por slot, até 2^30), como
   a página, o número de páginas, o número de bens e a capacidade.
@@ -208,7 +215,7 @@ não é um círculo à volta do sino:
   planeador usa um terreno redondo com o raio das definições (`LotPlanner.heart`).
 - No jogo, `VillageLands` (common) guarda o terreno de cada vila e redesenha-o quando os lotes
   mudam ou de minuto a minuto. É ele que diz onde a vila constrói (`LevelGrowth.onItsLand`), que
-  camas contam como casas (`SettlementScanner.homesOn`), em que vila está o jogador (HUD, livro) e
+  camas contam como casas (`SettlementScanner.homesOn`), em que vila está o jogador (HUD, livro, atril) e
   que borda o cliente desenha (`BuildZones.edge`, protocolo v10).
 
 O planeador:
@@ -264,14 +271,71 @@ O planeador:
   colocação vanilla de estruturas). Respeita `mob_griefing`. Cada bloco posto toca o seu som e
   solta partículas. Um bloco que pode ter água só a tem se já lá havia uma fonte (R2.8).
 - **Inspeção** (R2.8, `BuildingInspection`, no fim da obra): as duas metades de portas e camas, a
-  camada de cima do telhado e chão para andar à frente da porta. Problemas vão para o log e os
-  blocos em falta para `LevelRepairs.lookNow`. A câmara pendura o estandarte da vila ao lado da
-  porta.
+  camada mais alta do corpo do edifício (o telhado) e, numa quinta, a terra arável (pisada, volta a
+  ser terra: `Problem.FIELD`). Problemas vão para o log e para `LevelRepairs.lookNow`, que os
+  repara (a terra pisada conta como dano: lavra primeiro, semeia depois). O chão para andar à
+  frente da porta é perguntado mais tarde, quando o caminho do edifício é posto
+  (`LevelGrowth.layWays`, `BuildingInspection.opensOntoAWay`): a casa acaba antes do caminho. A
+  câmara pendura o estandarte da vila ao lado da porta.
 - **Desgaste** (R2.14, `LevelRepairs.weather`, a cada minuto, uma vez por dia por vila): só em vilas
   cujo estilo tenha `weathering`; algumas pedras de um edifício ficam com musgo ou rachadas
   (`Weathering`). A pedra gasta continua a contar como construída.
 - O construtor é o primeiro ofício na tabela do `PhysicalWork` (1 trabalhador enquanto houver obra).
 - Debug: `/citymustgrow debug build <template>` e `/citymustgrow debug give <item> <n>`.
+- **Muralha** (`core.defense.Walls`, `WallTrace`, `WallPlan`; `LevelCartography` no mundo):
+  - *Traçado.* O anel segue a forma da vila a 10 blocos dos edifícios, mas não cada reentrância: o
+    `WallTrace` percorre a borda da forma, fica só com as viragens que se afastam mais de 2,5
+    blocos da reta (Douglas-Peucker) e desenha retas entre elas, cada coluna encostada à seguinte
+    por um lado (nunca só por um canto). Um troço inclinado é uma escadaria regular.
+  - *Onde se constrói* (`WallPlan`). Cada coluna do anel é terra, água, caminho, ocupada (árvore,
+    telhado) ou desconhecida (chunk por carregar). Água não se mura: uma vila na costa fica com a
+    muralha só do lado de terra, de água a água. Um pedaço de terra entre duas águas com menos de
+    12 colunas (um banco de areia) fica por murar. Uma vila com água a toda a volta tem a muralha
+    dada como fechada.
+  - *Estilo.* Nível 3: paliçada de cercas, 1 de altura (sobe até 2 para igualar a vizinha de cima
+    num degrau). Nível 4: pedregulho; nível 5 e 6: tijolo de pedra. Estes são de blocos inteiros
+    com 4 de altura (`Walls.RAMPART`) e o topo é um adarve: entre duas colunas vizinhas nunca
+    desce mais de um bloco, por isso a coluna de baixo sobe (até 3 blocos; numa falésia o adarve
+    interrompe-se). Paga-se um item por bloco. Ao subir de nível, cada coluna é refeita no estilo
+    novo e o material antigo volta ao stock.
+  - *Escadas.* Cada troço com 8 colunas ou mais tem um lanço de escadas para o adarve junto a uma
+    ponta (junto às duas, a partir de 32 colunas): degraus de escada do material da muralha, a
+    entrar a direito para dentro da vila, um por bloco de altura, sobre blocos inteiros. Dois lanços
+    nunca partilham um degrau.
+  - *O cartógrafo não fica preso.* Uma coluna a que ninguém conseguiu chegar (o recado esgotou a
+    paciência) fica de parte um quarto de dia; uma que o stock não paga, ou onde está alguém (blocos
+    inteiros sufocavam-no), fica de parte uns segundos, e ele segue para a seguinte.
+  - *Postos no adarve* (`WallPosts`). O adarve é seguido a partir da cabeça de cada lanço de
+    escadas já construído, de coluna em coluna, enquanto o topo não sobe nem desce mais de um
+    bloco. Só no que assim se alcança há postos: um em cada ponta (junto a um portão, onde a
+    muralha acaba na água) e depois um a cada 8 colunas. A cabeça das escadas fica livre. Um troço
+    sem escadas feitas, ou para lá de uma falha ou de uma falésia, não tem postos.
+  - *Arqueiros na muralha.* Os postos do adarve juntam-se aos das torres de arqueiro
+    (`Situation.posts`) e quem os ocupa são os arqueiros (`GuardTactics.manPosts`):
+    - Em calma, de dia e de noite, cada arqueiro fica num posto livre, espalhados (um posto a
+      menos de 16 blocos de outro ocupado fica para o fim).
+    - Com ameaças conhecidas, um posto só é ocupado se uma ameaça estiver a 24 blocos dele ou menos
+      e o arqueiro não estiver mais longe do posto do que dessa ameaça: a muralha é para o que está
+      do lado de fora, e um hostil já entre as casas combate-se no chão. Quem já está no posto
+      fica nele até a ameaça se afastar mais de 32 blocos.
+    - Sob alarme sem nada à vista, sobem e esperam.
+    - No posto, e a caminho dele, o arqueiro dispara sobre o que chega ao alcance do arco mas não
+      persegue nada (`Actor.holdGroundUntil`).
+    - A subida faz-se por pontos de passagem (`WallWalk`, `GuardCommands.holdPost`): pé das
+      escadas, cabeça das escadas, posto. Sem isso o arqueiro ia a direito até à base da muralha
+      por baixo do posto e ficava lá, porque a procura de caminho só vê 24 blocos.
+    - Um arqueiro que não se aproxima um bloco do posto em 20 segundos desiste dele: o posto fica
+      de fora dois minutos (`VillageDefense.postsOutOfReach`) e ele toma outro, ou volta às rondas.
+  - *Limites.* Só os arqueiros sobem; os outros guardas ficam em baixo. O topo não é iluminado,
+    por isso de noite podem nascer monstros lá em cima. Um hostil encostado à base da muralha
+    fica fora da linha de vista de quem está por cima dele. Uma coluna com uma árvore em cima
+    fica por fazer até a árvore sair. Um rio estreito abre a muralha como o mar.
+  - Debug: `/citymustgrow debug village wall [<nível>]` ergue a muralha toda de uma vez e de graça
+    (`LevelCartography.raiseNow`), pelo mesmo código do construtor; com um nível, no estilo desse
+    nível, que fica fixo em memória (`forced`) até `wall remove` ou o servidor parar. O que estava
+    de pé é desmontado primeiro. Uma coluna onde está alguém fica por fazer.
+  - `/citymustgrow wall plan` diz o estilo, quantas colunas se muram, em quantos troços, quanta
+    água fica aberta, quantas escadas e quantos postos para arqueiros há no adarve.
 - Muralha do jogador (RP.3): `/citymustgrow wall expand` marca o sítio onde o jogador está
   (`WallExpansions`: um lote `citymustgrow:plot/expansion` de 1×1 no plano da vila, até 16 marcas e
   96 blocos do centro). O contorno da muralha inclui todos os lotes, por isso o cartógrafo
@@ -289,7 +353,23 @@ O planeador:
   jogador que mata hostis ganha reputação, e os jogadores próximos recebem o aviso na actionbar.
 - Defesa (RP.1): a reunião é a praça à porta da câmara (2 blocos fora da porta virada para os
   outros lotes; `DefenseScan.rally`). A câmara é abrigo, à noite e no alarme. Em dias calmos, cada
-  arqueiro fica no posto livre mais perto (`GuardOrder.Post`, o topo de uma torre de arqueiro).
+  arqueiro fica no posto livre mais perto (`GuardOrder.Post`: o topo de uma torre de arqueiro ou
+  um posto no adarve da muralha; ver "Arqueiros na muralha" acima).
+- Abrigo (sexto playtest, RS.1–RS.2): os villagers escondem-se nas casas, nunca na praça. Casas
+  são os lotes de abrigo e as camas debaixo de teto (`DefenseScan.houses`). `Refuges.keep` escolhe
+  as mais perto do coração da vila (uma por 4 villagers, 2 no mínimo) e cada um vai para a casa
+  segura mais perto dele dentro dessas. Quem já está dentro de uma casa (`Situation.indoors`) fica
+  lá enquanto houver hostis à volta dela; só sai, para o reduto, com o alarme e o
+  caminho livre. Os guardas cobrem o caminho do villager até à casa dele, não até à praça. O ponto
+  de reunião (`DefenseScan.rally`) é dos guardas; só uma vila sem casas se junta lá.
+- Rondas (RS.3–RS.4): a rota é uma sugestão (`core.defense.Rounds`, com estado por vila). Quem
+  anda a ronda (guardas e vigia) vai para o ponto seguinte; um ponto de que não se aproxima um
+  bloco em 5 s (`Progress`) sai das rondas de todos por 2 minutos, e ao terceiro seguido o guarda
+  passeia 10 s e volta a entrar onde estiver. `GuardRoutes.walkable` já deixa de fora os pontos em
+  cima de árvores, telhados e muros, e os que caem dentro de lotes. O vigia anda a ronda sem parar
+  e pára uns segundos em cada ponto a olhar (e a procurar escuro). `Pursuit` larga por meio minuto
+  a ameaça a que nenhum guarda chega. `ThreatFilter.buried` ignora hostis em cavernas. Um ator sob
+  ordens não está preso à sua "casa" vanilla (`Actor.isWithinHome`), que só limita os passeios.
 - Debug `/citymustgrow debug fastgrowth on|off|status` (`LevelFastGrowth`, não fica guardado):
   a cada segundo de jogo, cada vila perto de um jogador recebe no stock o que
   precisa — `FastGrowth.WORKS_KIT` (toros, tábuas, pedra, tijolos, tochas, carvão, pão), o stock de
@@ -301,15 +381,17 @@ O planeador:
 
 ## Gerador de estruturas (Fase 6, `core.structure`)
 
-Decisão e proposta em `docs/decisions/procedural-structure-generator-v2.md`. Está feito o passo 1,
-a **casa mínima**, atrás de um comando de debug: as vilas continuam a crescer com templates.
+Decisão e proposta em `docs/decisions/procedural-structure-generator-v2.md`. Está feita a **casa**
+(versão 2: janelas, várias camas, segundo andar, paletas por nível) e as vilas já a constroem: as
+casas do mod são geradas, com os templates vanilla como recurso.
 
 - **Primeiro símbolos, depois blocos.** Uma estrutura é uma `Grid` densa (`short[]`, índice
-  `y·W·D + z·W + x`, sem objeto por célula) de `Role` (PLINTH, FLOOR, WALL, POST, GABLE, ROOF,
-  RIDGE, DOOR_*, BED_*, LIGHT, CLEAR, GROUND) com uma orientação por célula. Só a `Palette`
+  `y·W·D + z·W + x`, sem objeto por célula) de `Role` (PLINTH, FLOOR, WALL, POST, BEAM, GABLE, ROOF,
+  RIDGE, WINDOW, STEP, DOOR_*, BED_*, LIGHT, CLEAR, GROUND) com uma orientação por célula. Só a `Palette`
   conhece blocos, e só no fim.
-- **A receita é o id do blueprint.** `StructureRecipe(type, version, width, depth, palette, seed)`
-  escreve-se e lê-se como `citymustgrow:generated/house/v1/7x9/oak/00c0ffee00c0ffee`. As obras, as
+- **A receita é o id do blueprint.** `StructureRecipe(type, version, width, depth, floors, beds,
+  palette, seed)` escreve-se e lê-se como
+  `citymustgrow:generated/house/v2/7x9/1f1b/oak/00c0ffee00c0ffee`. As obras, as
   reparações, a inspeção e os saves já guardam um edifício só pelo id do blueprint, por isso não
   mudou nenhum formato: `TemplateBlueprints.find(id)` reconhece um id gerado e volta a gerar o mesmo
   blueprint (função pura da receita), e o `Look` da vila veste-o como veste um template
@@ -320,9 +402,16 @@ a **casa mínima**, atrás de um comando de debug: as vilas continuam a crescer 
 - **Passos com falha precoce**, cada um com o seu fluxo aleatório (`Phase.random(seed)`, sal fixo
   por passo, nunca o ordinal): `MASSING` (caixa, altura das paredes 3–4, cumeeira ao longo do lado
   maior, beirais de 1 a partir de 7 de largura), `FACADE` (frente e porta, ao meio ou um ao lado),
-  `INTERIOR` (cama com a cabeceira na parede, o mais longe da porta, de preferência num canto; uma
-  luz no canto livre mais longe da cama), `VOXEL` (escrita e verificação das células). O que um
-  passo tira não desloca o que outro decidiu.
+  `STAIRS` (num segundo andar: um lanço direito encostado a uma parede, um degrau por nível, com o
+  poço aberto no soalho por cima), `INTERIOR` (cada cama com a cabeceira na parede, o mais longe da
+  entrada, de preferência num canto, sem cortar o caminho às outras nem ao pé da escada; primeiro
+  no andar de cima; uma luz por piso), `VOXEL` (escrita e verificação das células). O que um
+  passo tira não desloca o que outro decidiu: a mesma receita com mais uma cama, mais um andar ou
+  outra paleta (`formed`, `in`) mantém a caixa, a porta, as janelas e a primeira cama. É isso que
+  faz de uma melhoria a mesma casa crescida.
+- **Janelas** a um compasso par contado das duas pontas de cada parede (uma ao meio numa parede
+  curta, um par de cada lado do meio numa comprida), nunca num canto; a porta fica com o lugar da
+  janela em que calha. Num segundo andar repetem-se por cima.
 - **A camada de baixo substitui o bloco de cima do terreno**, como o lote a entrega (`Lot.origin.y`
   é o Y do chão): o piso fica ao nível do terreno e a porta abre diretamente para ele. Debaixo dos
   beirais o terreno fica (`GROUND`: aterra-se com terra só onde faltar).
@@ -335,11 +424,27 @@ a **casa mínima**, atrás de um comando de debug: as vilas continuam a crescer 
 - **`Structures.design(Brief)`** responde ao pedido de uma vila (camas, tamanhos que o terreno
   permite, paleta, máximo de cada material, seed) com uma receita que funciona, em até 3
   tentativas tiradas da seed do pedido. O máximo por material é restrição dura; o comando usa
-  metade de `Storage.BASE`, o invariante que nenhum edifício pode ultrapassar. Só há casas de uma
-  cama: mais camas vêm com as salas (passo 3).
-- **Paleta por stock.** `Palettes.forStock` escolhe a madeira que a vila mais tem (toros contam
-  pelas tábuas que dão); a escolha fica na receita, por isso a casa não muda quando o stock muda.
-  As paletas vivem em Java (`Palettes`) até a forma estar assente; depois passam a data packs.
+  metade de `Storage.BASE`, o invariante que nenhum edifício pode ultrapassar. Uma casa tem 1 a 6
+  camas e 1 ou 2 andares; um segundo andar precisa de 7 de lado ao longo da escada.
+- **O que já foi desenhado fica lembrado.** `Structures.design` e `Structures.emit` guardam as
+  últimas 128 respostas (`Remembered`, a menos pedida há mais tempo sai): uma receita dá sempre o
+  mesmo projeto, e uma vila pede os mesmos poucos de cada vez que pesa o que construir.
+  `Structures.generate` desenha sempre, e `Structures.generated()` conta os desenhos feitos (o
+  aviso de decisão lenta diz quantos foram).
+- **Paleta pela paisagem e pelo nível.** `Palettes.forVillage(paisagem, nível)`: a base é a da
+  paisagem (carvalho; abeto na taiga e na neve; acácia na savana; arenito, com telhado plano, no
+  deserto; as paisagens sem edifícios próprios usam a da sua parente e o `Style` troca depois os
+  blocos) e o escalão (`Tier`) é o do nível: `oak` (tábuas entre postes de toro) até ao nível 2,
+  `oak_stone` (paredes de pedregulho, empena e telhado em madeira) no 3 e no 4, `oak_brick`
+  (tijolo sobre pedra talhada) a partir do 5. A escolha fica na receita, por isso a casa não muda
+  quando a vila sobe; só uma melhoria lhe dá a paleta nova. As paletas vivem em Java (`Palettes`)
+  até a forma estar assente; depois passam a data packs.
+- **As vilas constroem-no** (`core.app.VillageDesigns`, progressão passo 6): um `BuildingType` com
+  `generated` é desenhado para a vila (`fresh`: semente da vila e do número de lotes, tamanho
+  dentro dos limites do tipo; `smallest` quando o primeiro tamanho não tem lugar), e
+  `VillageGrowth.templateFor` devolve essa receita em vez de um template. Numa melhoria,
+  `grown` dá a mesma receita com a forma e a paleta do tipo novo, primeiro no mesmo lote e depois
+  2 e 4 mais larga; uma casa vanilla melhorada é desenhada de novo para o seu lote.
 - **`Emission`** transforma o plano num `Blueprint` normal: corpo `SOLID`, porta, cama e luz
   `DETAIL`, o que fica livre `AIR`, o terreno debaixo dos beirais `FILL`. A `BuildOrder`, o custo
   (`bill()`), o `BuilderTask`, as reparações (`LevelRepairs`, por comparação com o blueprint, como
@@ -347,16 +452,20 @@ a **casa mínima**, atrás de um comando de debug: as vilas continuam a crescer 
 - **Onde corre.** Na thread do servidor, na primeira vez que o id é pedido (depois fica na cache
   de `TemplateBlueprints`). Gerar, verificar e emitir mede 0,07 ms (5×5) a 0,3 ms (15×15), por isso
   cabe no orçamento de crescimento. Gerar fora da thread fica para quando houver K candidatas.
-- **Debug.** `/citymustgrow debug structure house [seed] [largura profundidade]`: a vila mais
-  próxima constrói uma casa gerada como qualquer outra obra (paga-a, o construtor ergue-a, fica
-  registada e é reparada), na madeira que mais tem e com camas da sua cor.
-  `debug structure place [seed] [largura profundidade]`: ergue-a de uma vez ao lado de quem pede,
-  sem vila nem custo, para ver o que uma seed dá. A resposta traz o id, e
+- **Debug.** `/citymustgrow debug structure house [seed] [largura profundidade] [andares camas]
+  [paleta]`: a vila mais próxima constrói uma casa gerada como qualquer outra obra (paga-a, o
+  construtor ergue-a, fica registada e é reparada), na paleta que ela usa (ou na pedida) e com o
+  estilo e a cor dela. `debug structure place ...` (os mesmos argumentos): ergue-a de uma vez ao
+  lado de quem pede, sem vila nem custo, para ver o que uma seed dá
+  (`debug structure place 7 9 9 2 4 spruce_brick`). A resposta traz o id, e
   `debug build <id>` constrói exatamente a mesma casa.
-- **Por fazer** (passos seguintes): janelas e luz por cobertura, várias salas e camas, variantes de
-  telhado e andares com K candidatas pontuadas, terreno desnivelado, e a ligação ao crescimento
-  (`BuildingType.generator`). Como a paleta por stock se combina com o estilo por paisagem (lote 8)
-  está por decidir: hoje a casa gerada leva só a cor da vila, sem estilo.
+- **Afinar.** `Measures` tira números das células de um plano, um `Refinement` prende uma medida
+  entre dois limites (`Refinements.HOUSE`) e um `Survey` desenha muitas receitas e diz como as
+  medidas se espalham e que regras são quebradas, com receitas para ir ver. O `SurveyTest` é o
+  trinco. Em jogo: `debug structure gallery|survey|inspect|raise` (ver `docs/dev-tools.md`).
+- **Por fazer** (passos seguintes): luz por cobertura, várias salas, variantes de telhado com K
+  candidatas pontuadas, terreno desnivelado, e geradores para os outros edifícios (só as casas são
+  geradas).
 
 ## Camadas de execução
 
@@ -403,17 +512,119 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
 
 ## Crescimento (o que construir)
 
-- **Core**: `BuildingType` (id, prioridade, condição na linguagem de regras, templates por
-  `Landscape` + `default`). `VillageGrowth.needs` filtra os tipos cuja condição se verifica e
-  ordena-os com `GrowthPriorities` (R2.12): urgência − 0,05 × unidades de material (máx. 10) + 8 se
-  a vila já poupa para esse tipo (histerese; `LevelGrowth` guarda o compromisso até a obra
-  arrancar). `debug grow why` mostra a tabela inteira; `VillageGrowth.grow` tenta-os por ordem (uma obra de cada vez) até um
-  arrancar: uma necessidade sem dinheiro ou sem espaço não bloqueia a seguinte. O template é
-  escolhido de forma determinística pela vila e pelo número de lotes (as ruas não ficam iguais).
+- **Core**: `BuildingType` diz o que o edifício é e como se constrói (id, templates por
+  `Landscape` + `default`, abrigo, se bloqueia, colocação, nível mínimo). Quando a vila o quer
+  está nas **necessidades** (Fase 7, passo 2): `Need` (`core.rules`) tem uma pressão de 0 a 100
+  (base mais `urgency`, zero enquanto o `when` falha) e uma escada de `Answer` (edifício e
+  pergunta de diagnóstico). `Progression` (`core.app`) junta necessidades, edifícios e escada de
+  níveis, que é tudo o que a decisão lê.
+- `GrowthNeeds.rank` ordena as necessidades: pressão − 0,05 × unidades de material da primeira
+  resposta (máx. 10) + 8 se a vila já poupa para uma das respostas (histerese, R2.12; `LevelGrowth`
+  guarda o compromisso até a obra arrancar). Para cada uma diz o estado de cada resposta
+  (`OPEN`, `NOT_NEEDED`, `LOCKED`, `NEEDS_CARTOGRAPHER`, `NO_TEMPLATE`, `UNKNOWN`), que é o que o
+  `debug grow why` mostra. Uma necessidade com `nextLevel` responde primeiro com o que a
+  `LevelRule` seguinte pede (`LevelRule.buildingsAsked`) e a vila ainda não tem: é assim que uma
+  vila com tudo em ordem continua a construir.
+- `VillageGrowth.grow` percorre as necessidades por essa ordem (uma obra de cada vez) até uma
+  arrancar. Dentro de uma necessidade, a resposta sem lugar dá a vez à seguinte; a resposta sem
+  materiais fecha a necessidade (a vila poupa para ela) e passa-se à necessidade seguinte, exceto
+  se o edifício bloqueia (a câmara), que para tudo. Um edifício pedido por duas necessidades é
+  tentado uma vez. O template é escolhido de forma determinística pela vila e pelo número de
+  lotes (as ruas não ficam iguais).
+- `Prosperity` (`core.rules`) mede a vila de 0 a 100 em cinco parcelas com teto (comida, camas
+  livres, tesouro, variedade de bens, tipos de edifício de pé); é a métrica `prosperity`.
 - `GrowthCouncil`: no máximo uma decisão por dia por vila, nunca no dia em que a vila é vista, e
   uma vila por verificação (`nextToMeet`), para não somar várias decisões no mesmo tick.
 - Métrica nova `buildings.<id>`: lotes do plano com esse tipo de edifício (o lote guarda o tipo,
   não o template).
+- **Nível da vila** (Fase 7, passo 1). `Village.level()` é guardado com a vila, começa em 1 e só
+  sobe (`raiseLevel`); `VillageLevel` dá nome aos seis níveis do mod e substitui o `VillageTier`.
+  `LevelLadder` (`core.rules`) é a escada: uma `LevelRule` por nível, cada uma com os seus
+  requisitos (condição mais o texto em que foi escrita). `VillageProgress.advance` (`core.app`)
+  sobe a vila enquanto o nível seguinte se cumpre e regista `level_up` na crónica;
+  `missing`/`readings` dizem o que falta. As métricas dos níveis são as do `VillageMetrics` (com
+  `level` e `built.<id>`, os edifícios de pé) mais dois factos do mundo, `guards` e `wall_closed`,
+  que o `DimensionRuntime` fornece por `VillageProgress.seen` (só são lidos quando um requisito os
+  pede e os anteriores já se cumprem; longe do mundo valem 0).
+- `BuildingType.level` é o nível mínimo: o `GrowthNeeds` marca como `LOCKED` a resposta que a vila
+  ainda não pode construir. `LevelGrowth.advance` corre em cada verificação (1200 ticks) e antes de
+  cada decisão, guarda a vila e avisa os jogadores (`VillageNews.levelUp`). `Lamps`, `Walls` e
+  `JobQuota` leem o nível.
+- **Obras como respostas** (Fase 7, passo 4). Candeias, caminhos, pontes, muralha e guardas além
+  da guarnição são `VillageWork` (`core.rules`): uma `Need.Answer` pode ser um edifício ou uma
+  obra (`work`), que abre a um nível como um edifício mas não ocupa lote nem a vez do construtor.
+  `GrowthNeeds.ordered` dá as obras que a vila faz agora (todas as abertas de todas as necessidades
+  que apertam) e o `rank` mostra-as em `Ranked.works`. No mundo, `LevelGrowth.orders` guarda a
+  resposta por 100 ticks e cada sistema pergunta antes de trabalhar (`orderedBy`): o vigia antes de
+  marcar um poste (`LevelDefense.lookForDark`), o cartógrafo antes de cada coluna de muralha ou de
+  ponte (`LevelCartography`), a contratação além da guarnição (`GuardRecruitment.tryHire`), e os
+  caminhos em `LevelGrowth.layWays` (ao acabar um edifício e em cada verificação).
+- **Melhorar no lote** (Fase 7, passo 5). `BuildingType.upgradesTo` diz em que tipo um edifício se
+  transforma; o tipo de destino nunca vai para terreno novo (`Progression.improvedFrom`,
+  `GrowthNeeds` só o dá por aberto com uma origem de pé). `LevelGrowth.improve` percorre os lotes de
+  origem do mais antigo para o mais novo e as plantas do destino, e chama
+  `ConstructionService.upgrade`: `LotPlanner.enlarge` procura o lote novo (contém o antigo, só
+  cresce para chão `BUILDABLE`, respeita os outros lotes e a praça; a planta pode deitar-se,
+  `Orientation.facingCenter`), a vila paga `upgradeCost` (novo menos antigo) e o lote novo toma o
+  lugar do antigo no plano (`VillagePlan.replace`). A obra é uma `Construction` com `replaces`
+  (lote, planta e rotação do antigo, guardados com a vila): o construtor segue
+  `BuildOrder.upgrade` (os passos do novo e, no fim, o que sobra do antigo onde o novo não põe
+  nada) e o `LevelConstruction.replacing` deixa-o tirar os blocos do antigo que ainda são o que
+  ele lá pôs, e mais nenhuns. O registo da obra antiga (`WorksSavedData`) é esquecido ao começar,
+  para as reparações não a quererem repor, e `LevelGrowth.countHomes` não deixa as camas descer
+  enquanto a melhoria dura.
+- **A rua principal** (Fase 7, passo 5) é mais uma `VillageWork` (`STREETS`, nível 3), respondida
+  pela ligação com o facto `streets_missing`. `Streets` (`core.planning`, puro) traça-a: um
+  Dijkstra da borda da praça para fora, com os caminhos existentes a custar 1 e o resto 4, à volta
+  dos lotes e das colunas da muralha, até cada portão (`Streets.gates` junta as colunas abertas do
+  anel em portões), e alarga-a para 3. `LevelStreets` planeia-a uma vez por dia (ou quando mudam
+  os lotes ou o nível), conta o que falta e pavimenta bloco a bloco, pago do stock; o
+  `LevelCartography` pousa-a entre as pontes e a muralha, pelos mesmos recados do cartógrafo.
+  Gravilha e pedregulho são chão como outro qualquer, por isso `StreetsSavedData` guarda os blocos
+  pavimentados: `LevelTerrain` dá-os como `WAY`, os caminhos juntam-se a eles e o anel da muralha
+  conta-os como cruzamento (um portão).
+- **Juntar e demolir** (Fase 7, passo 7). Uma `Construction` pode levar consigo vizinhos
+  (`absorbs`, numa melhoria) ou ser só uma demolição (`demolition`); `takesDown()` dá tudo o que a
+  obra tira do caminho. `LotPlanner.enlargeOver` é o `enlarge` com um vizinho a contar como terreno
+  livre (o lote tem de chegar a ele); `ConstructionService.join` paga o novo menos os dois antigos
+  e devolve a sobra, `demolish` começa a demolição e `demolished` liberta o lote e devolve o
+  material. Os dois exigem camas livres para quem mora na casa que desce
+  (`ConstructionService.beds`). `BuildOrder.upgrade` aceita vários edifícios antigos e repõe terra
+  onde um chão fica de fora; `BuildOrder.demolition` tira tudo de cima para baixo e repõe o chão.
+  `PhysicalWork.stepsOf` e `worldOf` escolhem os passos e o que o construtor pode tirar.
+  No `LevelGrowth`, `improve` tenta a junção (`join`) quando nenhuma casa cresce em terreno livre,
+  e `openStreet` (cidade, uma vez por dia, sem mais nada começado) pergunta ao `Streets.inTheWay`
+  que casa está sozinha no caminho da rua: dois Dijkstras, um à volta dos lotes e outro com as
+  casas da vila como terreno aberto. No fim, o `DimensionRuntime` tira o lote do plano e o
+  `LevelStreets.tread` pisa a rua no terreno livre.
+- **O reino** (Fase 7, passo 7). O `ColonyBook` guarda a capital de cada linhagem (`crown`,
+  `capitalOf`, `line`); `Kingdoms.crown` coroa a primeira vila da linhagem a chegar ao nível 6 e
+  escreve-o nas crónicas. O `LevelGrowth` avisa o `DimensionRuntime` de cada vila ativa depois de
+  ela subir de nível (`afterLooking`). Os factos `colonies`, `routes` e `allies`
+  (`VillageNetwork.allies`) entram no `VillageProgress.WORLD`; o nível 6 pede `allies >= 2`.
+- **O que a vila sabe para decidir isso.** `Incidents` (`core.village`, em `Life`, guardado com a
+  vila) conta por dia hostis vistos, hostis mortos por guardas, aldeões mortos e edifícios
+  danificados; `Village.lately` soma os últimos 3 dias e o `VillageMetrics` expõe-nos. Quem conta é
+  o `LevelDefense` (compara a vigia deste passo com a do anterior) e o `LevelRepairs` (o que
+  encontra ao olhar pelos edifícios depois de um ataque). Os factos do mundo
+  (`VillageProgress.WORLD`: `guards`, `wall_closed`, `dark_spots`, `lamps`, `unconnected`,
+  `bridges_missing`, `streets_missing`) vêm do `DimensionRuntime` por `VillageProgress.seen`, cada um calculado só
+  quando uma condição o lê, e servem os níveis e as necessidades.
+- **O atril da vila** (Fase 7, passo 3) é o sítio onde o jogador lê tudo. Usar um atril vazio no
+  terreno de uma vila abre o livro dela (`VillageLectern`, no gancho `onBlockUse` dos dois
+  loaders): com livro pousado, com um livro na mão ou a agachar, o vanilla (e o mercado do
+  bibliotecário) seguem como antes. A tecla do livro abre o mesmo ecrã dentro do terreno.
+  O `VillageBook` (protocolo v14) leva o nível e o mais alto que há, a prosperidade, o que o nível
+  seguinte pede (`VillageProgress.goals`: cumprido ou não, e "tem / pede" quando o requisito é
+  `métrica >= n`), as necessidades que apertam com a resposta escolhida (`LevelGrowth.ranking`), a
+  árvore (`LevelGrowth.tree`, quantos de cada estão de pé e, desde a v14, de que edifício cada
+  um é melhorado) e a crónica, além do que já levava.
+  O `VillageBookScreen` mostra-o em nove separadores; o servidor calcula tudo e o cliente só
+  traduz ids. O `VillageStatus` (o HUD) ficou só com nome, nível e alarme.
+- **A praça** (`VillageSquare`): enquanto não há câmara, a vila põe um atril e uma mesa de
+  cartografia lado a lado a 3 blocos do sino, e repõe o que faltar (como o baú: só com um jogador
+  perto e com `mob_griefing`; olha pela praça quando é vista pela primeira vez e depois uma vez por
+  dia). Dão-lhe bibliotecário e cartógrafo desde o nível 1, à custa de dois desempregados.
 - **Adaptador** `LevelGrowth` (job de `DimensionRuntime`, a cada 1200 ticks): para vilas com o
   centro ativo, reconta as camas pelos POIs de casa (`SettlementScanner.homesAround`: as vilas de
   comando não têm sino e as casas novas registam POIs um tick depois) e, se o conselho reunir,
@@ -607,6 +818,7 @@ core.app      NetworkService (dias da rede em lockstep com as vilas), RoadPlanni
 common.network      NetworkRuntime (job do scheduler), LevelRoadGround, LevelRoads (dirt_path)
 common.persistence  NetworkSavedData (citymustgrow_network.dat, formato próprio)
 common.command      NetworkDebug (/citymustgrow debug network ...)
+                    VillageDebug (/citymustgrow debug village ...): nível, obras, coroa, à força
 ```
 
 - **Camadas**: `core.network` só vê `village`, `economy` e `kernel`; nada abaixo de `app` depende

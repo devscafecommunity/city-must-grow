@@ -5,12 +5,14 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.building.BuildingInspection;
-import com.devscafe.citymustgrow.common.building.LevelFootpaths;
 import com.devscafe.citymustgrow.common.building.LevelGrowth;
 import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
+import com.devscafe.citymustgrow.common.building.ChestHome;
 import com.devscafe.citymustgrow.common.building.TownHall;
+import com.devscafe.citymustgrow.common.building.VillageSquare;
 import com.devscafe.citymustgrow.common.care.LevelCare;
+import com.devscafe.citymustgrow.common.census.LevelCensus;
 import com.devscafe.citymustgrow.common.building.LevelFastGrowth;
 import com.devscafe.citymustgrow.common.building.LevelRepairs;
 import com.devscafe.citymustgrow.common.building.WorksSavedData;
@@ -37,6 +39,7 @@ import com.devscafe.citymustgrow.core.app.ColonyService;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.ConstructionWatch;
 import com.devscafe.citymustgrow.core.app.Switches;
+import com.devscafe.citymustgrow.core.app.Kingdoms;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
 import com.devscafe.citymustgrow.core.app.MarketDemand;
@@ -45,18 +48,22 @@ import com.devscafe.citymustgrow.core.app.SimulationService;
 import com.devscafe.citymustgrow.core.app.StorehouseKeeper;
 import com.devscafe.citymustgrow.core.app.VillageFounder;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
+import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.naming.VillageNamer;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.port.GameClock;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.core.building.BuildOrder;
 import com.devscafe.citymustgrow.core.building.ConstructionWorld;
 import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
+import com.devscafe.citymustgrow.core.village.Storage;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import java.util.Collection;
@@ -94,6 +101,7 @@ public final class DimensionRuntime {
     private final NetworkRuntime network;
     private final LevelMerchants merchants;
     private final LevelCare care;
+    private final LevelCensus census;
     /** Colonization decisions: only the overworld looks for colony sites (R2.26). */
     private final ColonyService colony;
     private final ColonyMaterializer colonies;
@@ -105,6 +113,9 @@ public final class DimensionRuntime {
     private final CartographerTraining training;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
+    /** When each village last looked over its square ({@link VillageSquare}); not saved: a look costs nothing. */
+    private final Map<com.devscafe.citymustgrow.core.village.VillageId, Long> squaresLookedAt = new HashMap<>();
+    private boolean furnishingSquares = true;
     /** Players showing build zones, and what they were last sent. */
     private final Map<UUID, BuildZones> zonesSent = new HashMap<>();
 
@@ -130,12 +141,30 @@ public final class DimensionRuntime {
         this.network = network;
         this.merchants = merchants;
         this.care = new LevelCare(level, villages, defense::calm);
+        this.census = new LevelCensus(level, villages);
         this.colony = colony;
         this.colonies = colonies;
         this.crafting = crafting;
         this.fastGrowth = fastGrowth;
         this.repairs = repairs;
         this.training = new CartographerTraining(level, villages);
+        growth.knowing(village -> VillageProgress.seen(Map.of(
+                VillageProgress.GUARDS, () -> defense.hiredGuards(village.id()).size(),
+                VillageProgress.WALL_CLOSED, () -> physicalWork.wallClosed(village) ? 1 : 0,
+                VillageProgress.DARK_SPOTS, () -> defense.darkSpots(village),
+                VillageProgress.LAMPS, () -> defense.lamps(village),
+                VillageProgress.UNCONNECTED, () -> growth.unconnected(village),
+                VillageProgress.BRIDGES_MISSING, () -> physicalWork.bridgesMissing(village),
+                VillageProgress.STREETS_MISSING, () -> physicalWork.streetsMissing(village),
+                VillageProgress.COLONIES, () -> network.network().colonies().coloniesOf(village.id()).size(),
+                VillageProgress.ROUTES, () -> network.network().linked(village.id()).size(),
+                VillageProgress.ALLIES, () -> network.network().allies(village.id()).size())));
+        growth.openingStreets(physicalWork::inTheStreetsWay);
+        growth.afterLooking(this::crown);
+        // Lamps, the wall, bridges and more guards are answers of the village's needs: each system
+        // does its work only while a need that presses asks for it.
+        defense.orderedBy(growth::ordered);
+        physicalWork.orderedBy(growth::ordered);
     }
 
     static DimensionRuntime create(ServerLevel level, ContentHolder content, Supplier<ServerConfig> config,
@@ -147,10 +176,31 @@ public final class DimensionRuntime {
         long dimensionSalt = level.dimension().identifier().toString().hashCode();
         var storehouses = new StorehouseKeeper(villages, new LevelStorehouse(level));
         var blueprints = new TemplateBlueprints(level.getServer());
-        var footpaths = new LevelFootpaths(level);
         var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
         var repairsLater = new java.util.concurrent.atomic.AtomicReference<LevelRepairs>();
+        var growthLater = new java.util.concurrent.atomic.AtomicReference<LevelGrowth>();
+        var workLater = new java.util.concurrent.atomic.AtomicReference<PhysicalWork>();
         Consumer<Village> finishBuilding = village -> {
+            var demolition = village.construction().filter(Construction::demolition);
+            if (demolition.isPresent()) {
+                // The building is down: its ground is the village's street now, its material back in stock.
+                var lot = demolition.get().lot();
+                var back = blueprints.find(demolition.get().blueprint())
+                        .map(found -> constructions(villages, content).demolished(village, found.blueprint()))
+                        .orElse(Map.of());
+                if (village.construction().isPresent()) {
+                    village.plan().remove(lot);
+                    village.finishConstruction();
+                }
+                village.life().chronicle().record(GameTime.day(village.simulatedUntil()), DEMOLISHED, 1);
+                villages.save(village);
+                works.forget(village.id(), lot);
+                int trodden = java.util.Optional.ofNullable(workLater.get()).map(work -> work.openStreetOver(village, lot)).orElse(0);
+                CityMustGrow.LOG.info("{} took down its {} at {}: {} back in stock, {} blocks of street trodden", village.name(),
+                        lot.building(), lot.origin(), back, trodden);
+                VillageNews.demolished(level, village, lot.building());
+                return;
+            }
             if (village.construction().filter(Construction::repair).isPresent()) {
                 // A repair (R3.12): the building was there all along; only the work is done.
                 constructions(villages, content).finish(village);
@@ -159,19 +209,26 @@ public final class DimensionRuntime {
             var building = village.construction().map(construction -> construction.lot().building());
             village.construction().ifPresent(construction -> works.finished(village.id(), construction.lot(),
                     construction.blueprint(), construction.rotation()));
-            village.construction().ifPresent(construction -> footpaths.connect(village, construction.lot(),
-                    blueprints.find(construction.blueprint())
-                            .map(found -> found.blueprint().front().rotated(construction.rotation()))));
+            // Its footpath starts at its front; it is laid below, once the building stands, if a need asks.
+            village.construction().ifPresent(construction -> blueprints.find(construction.blueprint())
+                    .map(found -> found.blueprint().front().rotated(construction.rotation()))
+                    .ifPresent(front -> java.util.Optional.ofNullable(growthLater.get())
+                            .ifPresent(growth -> growth.faces(construction.lot(), front))));
             village.construction().map(Construction::lot)
-                    .filter(lot -> lot.building().equals(TownHall.ID))
+                    .filter(lot -> VillageLevel.isTownHall(lot.building()))
                     .ifPresent(hall -> {
                         TownHall.moveBellInto(level, village, hall);
-                        TownHall.furnish(level, hall);
+                        TownHall.furnish(level, village, hall);
+                        TownHall.openGates(level, hall);
                     });
+            village.construction().map(Construction::lot)
+                    .filter(lot -> lot.building().equals(Storage.STOREHOUSE))
+                    .filter(lot -> ChestHome.storehouse(village).isEmpty())
+                    .flatMap(storehouse -> ChestHome.moveInto(level, village, storehouse))
+                    .ifPresent(moved -> VillageNews.storehouseMoved(level, village));
             // R2.8: the builder looks the building over; missing blocks go to the repairs.
             var report = village.construction().flatMap(construction -> blueprints.find(construction.blueprint())
-                    .map(found -> BuildingInspection.inspect(level, found, construction.lot(), construction.rotation(),
-                            village.site().center())));
+                    .map(found -> BuildingInspection.inspect(level, found, construction.lot(), construction.rotation())));
             report.ifPresent(found -> {
                 if (!found.sound()) {
                     CityMustGrow.LOG.warn("{} finished a {} with problems: {}", village.name(),
@@ -183,15 +240,16 @@ public final class DimensionRuntime {
             });
             // R2.13: the town hall flies the village's banner by its door.
             village.construction().map(Construction::lot)
-                    .filter(lot -> lot.building().equals(TownHall.ID))
+                    .filter(lot -> VillageLevel.isTownHall(lot.building()))
                     .ifPresent(hall -> report.flatMap(BuildingInspection.Report::door).ifPresent(door ->
                             BuildingInspection.hangBanner(level, door, hall, Look.colourOf(village))));
             constructions(villages, content).finish(village);
+            java.util.Optional.ofNullable(growthLater.get()).ifPresent(growth -> growth.layWays(village));
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
         var cartographers = new LevelCartographers(level);
-        var growth = new LevelGrowth(level, villages, blueprints, content::content,
-                new LotPlanner(LotPlanner.Settings.defaults()))
+        var growth = remember(growthLater, new LevelGrowth(level, villages, blueprints, content::content,
+                new LotPlanner(LotPlanner.Settings.defaults())))
                 .onItsLand()
                 .planningBy(village -> config.get().cartographerRequired() ? cartographers.levelOf(village)
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))
@@ -201,7 +259,9 @@ public final class DimensionRuntime {
         var network = NetworkRuntime.create(level, villages, content, storehouses::keep,
                 (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),
                 personas);
-        var defense = new LevelDefense(level, villages, content::content, personas, network);
+        var defense = new LevelDefense(level, villages, content::content, personas, network)
+                .mannedOn(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.wallWalk(village))
+                        .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE));
         growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
         var dimensionName = level.dimension().identifier().toString();
         var colony = level.dimension() == Level.OVERWORLD
@@ -226,7 +286,9 @@ public final class DimensionRuntime {
                 new SettlementDetector(villages, clock, namer, seed, dimensionSalt, () -> content.content().founding())
                         .withRules(() -> config.get().detection())
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
-                new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas),
+                remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
+                        java.util.Optional.of(() -> content.content().materials()))
+                        .shelteringWhen(village -> defense.underAttack(village.id()))),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
@@ -281,6 +343,11 @@ public final class DimensionRuntime {
         return care;
     }
 
+    /** The villages' people and their villagers in the world, kept in step. */
+    public LevelCensus census() {
+        return census;
+    }
+
     public PhysicalWork physicalWork() {
         return physicalWork;
     }
@@ -295,6 +362,9 @@ public final class DimensionRuntime {
     }
 
     /** The village whose center is closest to {@code pos}, within {@code maxDistance} blocks. */
+    /** A board this close to a village's center serves it even off its drawn land. */
+    static final int BOARD_REACH = 32;
+
     public Optional<Village> nearestVillage(BlockPos pos, int maxDistance) {
         var here = SettlementScanner.position(pos);
         return villages.all().stream()
@@ -319,6 +389,11 @@ public final class DimensionRuntime {
     public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId blueprintId) {
         return blueprints.find(blueprintId)
                 .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
+    }
+
+    /** {@code blueprintId} as the village dresses what it builds: its landscape's style, its colour. */
+    public ResourceId dressed(ResourceId blueprintId, Village village) {
+        return blueprints.styles().dress(blueprintId, village);
     }
 
     /**
@@ -353,6 +428,24 @@ public final class DimensionRuntime {
         return OptionalInt.of(changed);
     }
 
+    /** Chronicle key: the village took a building down to open its main street. */
+    public static final String DEMOLISHED = "demolished";
+
+    /**
+     * A village that rose to a capital is crowned the capital of its line, if the line has none
+     * ({@link Kingdoms#crown}): its players hear it, and so do those of the other villages of the
+     * new kingdom.
+     */
+    public void crown(Village village) {
+        var book = network.network().colonies();
+        Kingdoms.crown(village, villages, book).ifPresent(others -> {
+            network.store().changed();
+            CityMustGrow.LOG.info("{} is the capital of a kingdom of {} villages", village.name(), others.size() + 1);
+            VillageNews.crowned(level, village, others.size() + 1);
+            others.forEach(other -> VillageNews.joinedKingdom(level, other, village.name()));
+        });
+    }
+
     /** Works going in this dimension's villages now. */
     int worksUnderway() {
         return (int) villages.all().stream().filter(village -> village.construction().isPresent()).count();
@@ -374,17 +467,58 @@ public final class DimensionRuntime {
             if (!constructionWatch.abandoned(village, now)) {
                 continue;
             }
-            var refund = village.construction()
-                    .flatMap(construction -> blueprints.find(construction.blueprint()))
-                    .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
-                    .orElse(Map.of());
-            if (village.construction().isPresent()) {
-                village.finishConstruction();
-                villages.save(village);
-            }
-            constructionWatch.forget(village);
+            var refund = abandonWork(village).orElse(Map.of());
             CityMustGrow.LOG.info("{} abandoned a stalled work; refunded {}", village.name(), refund);
         }
+    }
+
+    /**
+     * The village gives up its work: the lot is freed and the unbuilt share of the materials
+     * refunded. What was refunded; empty if it had no work.
+     */
+    public Optional<Map<ResourceId, Long>> abandonWork(Village village) {
+        if (village.construction().isEmpty()) {
+            return Optional.empty();
+        }
+        var refund = village.construction()
+                .flatMap(construction -> blueprints.find(construction.blueprint()))
+                .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
+                .orElse(Map.of());
+        if (village.construction().isPresent()) {
+            village.finishConstruction();
+            villages.save(village);
+        }
+        constructionWatch.forget(village);
+        return Optional.of(refund);
+    }
+
+    /**
+     * Debug: the village takes down the building on {@code lot}, by the rules it takes one down by
+     * itself (free beds for whoever lives there, nothing else under way); with
+     * {@code whateverTheBeds}, even with no bed left for them. Empty if the village did not build
+     * it: it does not know what it is made of.
+     */
+    public Optional<ConstructionService.Outcome> demolish(Village village, Lot lot, boolean whateverTheBeds) {
+        var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
+        var work = works.of(village.id()).stream().filter(known -> known.lot().equals(lot)).findFirst();
+        var blueprint = work.flatMap(known -> blueprints.find(known.blueprint()));
+        if (blueprint.isEmpty()) {
+            return Optional.empty();
+        }
+        var outcome = constructions(villages, content).demolish(village, lot, blueprint.get().blueprint(),
+                work.get().rotation(), whateverTheBeds);
+        if (outcome == ConstructionService.Outcome.STARTED) {
+            works.forget(village.id(), lot);
+            VillageNews.demolishing(level, village, lot.building());
+        }
+        return Optional.of(outcome);
+    }
+
+    /** Debug: the village is forgotten, by the villages and by their network. Its blocks stay. */
+    public void forget(Village village) {
+        villages.remove(village.id());
+        network.forget(village.id());
+        constructionWatch.forget(village);
     }
 
     /** What a blueprint costs in raw village resources, or empty if there is no such template. */
@@ -396,7 +530,8 @@ public final class DimensionRuntime {
     public OptionalInt constructionProgress(Village village) {
         return village.construction()
                 .flatMap(construction -> blueprints.find(construction.blueprint()).map(found -> {
-                    int total = found.blueprint().placements().size();
+                    int total = construction.demolition() ? BuildOrder.demolition(found.blueprint()).size()
+                            : found.blueprint().placements().size();
                     return total == 0 ? 100 : Math.min(100, construction.stepsDone() * 100 / total);
                 }))
                 .map(OptionalInt::of)
@@ -469,12 +604,30 @@ public final class DimensionRuntime {
 
     /** The book of the village the player stands in, sent to them; false if they are in none. */
     public boolean sendBook(ServerPlayer player) {
-        return villageAt(player.blockPosition())
+        return sendBook(player, player.blockPosition());
+    }
+
+    /** The book of the village whose land {@code at} is on (its lectern), sent to the player; false if it is on none. */
+    public boolean sendBook(ServerPlayer player, BlockPos at) {
+        return villageAt(at)
                 .map(village -> {
-                    ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()));
+                    sendBook(player, village, false);
                     return true;
                 })
                 .orElse(false);
+    }
+
+    /** The book of {@code village}; {@code market}: the market can be asked for from where it was opened (a board). */
+    public void sendBook(ServerPlayer player, Village village, boolean market) {
+        ClientPayloads.send(player, VillageInfo.book(this, village, level.getGameTime()).withMarket(market));
+    }
+
+    /**
+     * The village a board at {@code pos} serves: the one whose land it is on or, before the village's
+     * land is drawn (a hamlet's first days), the one whose square it stands in.
+     */
+    public Optional<Village> boardVillage(BlockPos pos) {
+        return villageAt(pos).or(() -> nearestVillage(pos, BOARD_REACH));
     }
 
     /** Scheduler job: every village with a built market has its merchant at the stall. */
@@ -489,6 +642,34 @@ public final class DimensionRuntime {
         without.forEach(id -> villages.find(id)
                 .filter(village -> village.storehouse().isPresent())
                 .ifPresent(village -> VillageNews.storehouse(level, village)));
+        long now = level.getGameTime();
+        for (var village : villages.all()) {
+            // The chest lives in the storehouse once there is one; the square has the lectern until the hall does.
+            if (ChestHome.settle(level, village).isPresent()) {
+                villages.save(village);
+                VillageNews.storehouseMoved(level, village);
+            }
+            var center = village.site().center();
+            Long looked = squaresLookedAt.get(village.id());
+            if (furnishingSquares && (looked == null || now - looked >= SQUARE_PERIOD_TICKS)
+                    && level.isPositionEntityTicking(new BlockPos(center.x(), center.y(), center.z()))) {
+                squaresLookedAt.put(village.id(), now);
+                VillageSquare.furnish(level, village);
+            }
+        }
+        squaresLookedAt.keySet().removeIf(id -> villages.find(id).isEmpty());
+    }
+
+    /** A village looks over its square (the lectern and the cartography table) once a day, and when first seen. */
+    static final long SQUARE_PERIOD_TICKS = 24_000;
+
+    /**
+     * Whether villages furnish their squares here (they do, unless told otherwise). Off for whoever
+     * founds villages to watch something else, side by side: a lectern in one square gives a vanilla
+     * trade to an unemployed villager up to 48 blocks away, in the village next door too.
+     */
+    public void furnishSquares(boolean on) {
+        furnishingSquares = on;
     }
 
     /** Candidates a colony search judges per scheduler turn: each one reads the generator for dozens of columns. */

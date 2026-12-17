@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:an_inhabitant_given_a_tool_trade_works_as_an_actor",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 2400
+}

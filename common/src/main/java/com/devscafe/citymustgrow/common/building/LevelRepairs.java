@@ -12,6 +12,7 @@ import com.devscafe.citymustgrow.core.building.Style;
 import com.devscafe.citymustgrow.core.building.Weathering;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.ArrayList;
@@ -35,7 +36,8 @@ import net.minecraft.server.level.ServerLevel;
  * (blown up by a creeper, broken by a ravager), pays for what is missing and has its builder put
  * it back ({@link ConstructionService#repair}). Then it looks again, until nothing is missing or
  * it cannot pay (it tries again every minute). A block the template has where something else now
- * stands (a player's change) is not touched.
+ * stands (a player's change) is not touched, but for farmland trodden back into dirt: that is
+ * damage too, and the crop put back on it would not stand.
  *
  * <p>Aesthetic decay (R2.14): in a village whose style weathers ({@link Style#weathering()}), once
  * a day a few stones of one of its buildings turn mossy or cracked ({@link Weathering}). A worn
@@ -64,6 +66,8 @@ public final class LevelRepairs {
     private final Predicate<VillageId> underAttack;
     /** When each village damaged by an attack looks at its buildings next. */
     private final Map<VillageId, Long> lookAt = new HashMap<>();
+    /** Villages attacked since they last looked at their buildings: the damage they find then is counted. */
+    private final Set<VillageId> attacked = new java.util.HashSet<>();
     /** The day each village's buildings last weathered. */
     private final Map<VillageId, Long> weatheredOn = new HashMap<>();
 
@@ -91,11 +95,20 @@ public final class LevelRepairs {
             var id = village.id();
             if (underAttack.test(id)) {
                 lookAt.put(id, now + SETTLE_TICKS);
+                attacked.add(id);
                 continue;
             }
             var when = lookAt.get(id);
             if (when == null || now < when || village.construction().isPresent()) {
                 continue;
+            }
+            if (attacked.remove(id)) {
+                // What the attack cost the village, for its need for security (Incidents).
+                int damaged = inspect(village).size();
+                if (damaged > 0) {
+                    village.witness(Incidents.Kind.BUILDINGS_DAMAGED, damaged);
+                    villages.save(village);
+                }
             }
             var outcome = repairWorst(village);
             if (outcome.isEmpty()) {
@@ -149,7 +162,8 @@ public final class LevelRepairs {
                 }
                 var current = level.getBlockState(pos);
                 var target = LevelConstruction.turned(loaded.palette().get(placement.state()), work.rotation());
-                if (!current.equals(target) && (current.isAir() || current.canBeReplaced())) {
+                if (!current.equals(target) && (current.isAir() || current.canBeReplaced())
+                        || BuildingInspection.trodden(target, current)) {
                     missing.add(placement);
                 }
             }

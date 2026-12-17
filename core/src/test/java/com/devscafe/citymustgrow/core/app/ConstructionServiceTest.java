@@ -85,6 +85,33 @@ class ConstructionServiceTest {
         assertThat(village.construction()).isEmpty();
     }
 
+    @Test
+    void a_village_granted_a_buildings_cost_can_start_it() {
+        var given = service.grant(village, SHED, tag -> java.util.Optional.of(OAK_LOG));
+
+        assertThat(given).containsExactly(Map.entry(OAK_LOG, 1L));
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.STARTED);
+        assertThat(village.stockpile().amount(OAK_LOG)).isZero();
+    }
+
+    @Test
+    void a_grant_by_tag_is_of_the_wood_the_village_holds() {
+        var spruce = ResourceId.parse("spruce_log");
+        village.stockpile().deposit(spruce, 2);
+
+        var given = service.grant(village, SHED, tag -> java.util.Optional.of(OAK_LOG));
+
+        assertThat(given).containsExactly(Map.entry(spruce, 1L));
+        assertThat(village.stockpile().amount(spruce)).isEqualTo(3);
+        assertThat(service.grant(village, SHED, tag -> java.util.Optional.empty())).containsExactly(Map.entry(spruce, 1L));
+    }
+
+    @Test
+    void a_grant_with_no_member_for_its_tag_gives_nothing() {
+        assertThat(service.grant(village, SHED, tag -> java.util.Optional.empty())).isEmpty();
+        assertThat(village.stockpile().snapshot()).isEmpty();
+    }
+
     private Lot builtShed() {
         village.stockpile().deposit(OAK_LOG, 1);
         service.start(village, SHED, FLAT);
@@ -295,5 +322,210 @@ class ConstructionServiceTest {
         assertThat(village.stockpile().amount(stone)).isEqualTo(2);
         assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(2);
         assertThat(village.construction().orElseThrow().lot().origin()).isEqualTo(new Position(10, 63, 10));
+    }
+
+    private Lot built(Blueprint blueprint) {
+        assertThat(service.start(village, blueprint, FLAT)).isEqualTo(Outcome.STARTED);
+        var lot = village.construction().orElseThrow().lot();
+        service.finish(village);
+        return lot;
+    }
+
+    @Test
+    void improving_pays_the_difference_and_the_new_lot_takes_the_old_ones_place() {
+        village.stockpile().deposit(OAK_LOG, 3);
+        var shed = built(SHED);
+        var other = built(SHED);
+
+        var outcome = service.upgrade(village, shed, SHED, 2, BARN.id(), BARN, FLAT);
+
+        assertThat(outcome).isEqualTo(Outcome.STARTED);
+        assertThat(village.stockpile().amount(OAK_LOG)).isZero(); // 8 planks less the 4 that come out: 1 log
+        var lot = village.plan().lots().getFirst();
+        assertThat(lot.building()).isEqualTo(BARN.id());
+        assertThat(lot.origin().y()).isEqualTo(shed.origin().y());
+        assertThat(lot.overlaps(shed, 0)).isTrue();
+        assertThat(village.plan().lots()).containsExactly(lot, other);
+        assertThat(village.construction()).hasValueSatisfying(work -> {
+            assertThat(work.lot()).isEqualTo(lot);
+            assertThat(work.blueprint()).isEqualTo(BARN.id());
+            assertThat(work.repair()).isFalse();
+            assertThat(work.replaces()).contains(new com.devscafe.citymustgrow.core.village.Construction.Replaced(shed, SHED.id(), 2));
+        });
+        assertThat(village.standing(BARN.id())).isZero(); // going up: not standing yet
+    }
+
+    @Test
+    void an_improvement_needs_the_difference_room_and_idle_builders() {
+        village.stockpile().deposit(OAK_LOG, 1);
+        var shed = built(SHED);
+
+        assertThat(service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, FLAT)).isEqualTo(Outcome.CANNOT_AFFORD);
+        village.stockpile().deposit(OAK_LOG, 3);
+        assertThat(service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, LAKE)).isEqualTo(Outcome.NO_ROOM);
+        var gone = new Lot(SHED.id(), new Position(90, 63, 90), 3, 3);
+        assertThat(service.upgrade(village, gone, SHED, 0, BARN.id(), BARN, FLAT)).isEqualTo(Outcome.NO_ROOM);
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(3);
+        assertThat(village.plan().lots()).containsExactly(shed);
+
+        service.start(village, SHED, FLAT);
+        assertThat(service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, FLAT)).isEqualTo(Outcome.BUSY);
+    }
+
+    @Test
+    void what_comes_out_of_the_old_building_is_never_owed_back() {
+        assertThat(service.upgradeCost(BARN, SHED)).containsExactly(Map.entry(MaterialKey.parse("#minecraft:logs"), 1L));
+        assertThat(service.upgradeCost(SHED, BARN)).isEmpty();
+    }
+
+    @Test
+    void an_improvement_given_up_keeps_the_lot() {
+        village.stockpile().deposit(OAK_LOG, 2);
+        var shed = built(SHED);
+        service.upgrade(village, shed, SHED, 0, BARN.id(), BARN, FLAT);
+
+        assertThat(service.abandon(village, BARN)).isEmpty();
+
+        assertThat(village.construction()).isEmpty();
+        assertThat(village.plan().lots()).singleElement().satisfies(lot -> assertThat(lot.building()).isEqualTo(BARN.id()));
+    }
+
+    private static final ResourceId BED = ResourceId.parse("red_bed");
+    /** Four planks of floor and a bed, head and foot. */
+    private static final Blueprint COTTAGE = new Blueprint(ResourceId.parse("citymustgrow:cottage"), 3, 2, 3,
+            List.of(new Placement(0, 0, 0, 0, Placement.Kind.SOLID), new Placement(1, 0, 0, 0, Placement.Kind.SOLID),
+                    new Placement(2, 0, 0, 0, Placement.Kind.SOLID), new Placement(0, 0, 1, 0, Placement.Kind.SOLID),
+                    new Placement(1, 1, 1, 1, Placement.Kind.DETAIL), new Placement(1, 1, 2, 1, Placement.Kind.DETAIL)),
+            Map.of(0, PLANKS, 1, BED), Facing.WEST);
+    private static final Blueprint HALL = new Blueprint(ResourceId.parse("citymustgrow:hall"), 8, 1, 3,
+            java.util.stream.IntStream.range(0, 24).mapToObj(i -> new Placement(i % 8, 0, i / 8, 0, Placement.Kind.SOLID)).toList(),
+            Map.of(0, PLANKS), Facing.WEST);
+    private static final Blueprint FRAME = new Blueprint(ResourceId.parse("citymustgrow:frame"), 8, 1, 3,
+            List.of(new Placement(0, 0, 0, 0, Placement.Kind.SOLID), new Placement(7, 0, 0, 0, Placement.Kind.SOLID),
+                    new Placement(0, 0, 2, 0, Placement.Kind.SOLID), new Placement(7, 0, 2, 0, Placement.Kind.SOLID)),
+            Map.of(0, PLANKS), Facing.WEST);
+    /** Free ground only between x 20 and 27, z 20 to 22: two sheds side by side and the path between them. */
+    private static final Terrain STRIP = (x, z) -> new Terrain.Column(63,
+            x >= 20 && x <= 27 && z >= 20 && z <= 22 ? Terrain.Surface.BUILDABLE : Terrain.Surface.BLOCKED);
+
+    private Lot standing(Blueprint blueprint, int x) {
+        var lot = new Lot(blueprint.id(), new Position(x, 63, 20), 3, 3);
+        village.plan().add(lot);
+        return lot;
+    }
+
+    @Test
+    void two_small_lots_are_joined_into_a_large_one_and_the_neighbours_material_goes_into_it() {
+        var shed = standing(SHED, 20);
+        var neighbour = standing(SHED, 25);
+        village.stockpile().deposit(OAK_LOG, 5);
+        assertThat(service.upgrade(village, shed, SHED, 0, HALL.id(), HALL, STRIP)).isEqualTo(Outcome.NO_ROOM);
+
+        var outcome = service.join(village, new com.devscafe.citymustgrow.core.building.BuildOrder.Standing(SHED, shed, 0),
+                new com.devscafe.citymustgrow.core.building.BuildOrder.Standing(SHED, neighbour, 1), HALL.id(), HALL, STRIP);
+
+        assertThat(outcome).isEqualTo(Outcome.STARTED);
+        // 24 planks less the 8 that come out of the two sheds: 4 logs.
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(1);
+        var lot = new Lot(HALL.id(), new Position(20, 63, 20), 8, 3);
+        assertThat(village.plan().lots()).containsExactly(lot);
+        assertThat(village.construction()).hasValueSatisfying(work -> {
+            assertThat(work.lot()).isEqualTo(lot);
+            assertThat(work.replaces()).contains(new com.devscafe.citymustgrow.core.village.Construction.Replaced(shed, SHED.id(), 0));
+            assertThat(work.absorbs()).containsExactly(new com.devscafe.citymustgrow.core.village.Construction.Replaced(neighbour, SHED.id(), 1));
+            assertThat(work.takesDown()).hasSize(2);
+            assertThat(work.demolition()).isFalse();
+        });
+    }
+
+    @Test
+    void a_neighbour_is_joined_only_with_a_free_bed_for_whoever_lives_in_it() {
+        var shed = standing(SHED, 20);
+        var cottage = standing(COTTAGE, 25);
+        village.stockpile().deposit(OAK_LOG, 4);
+        var old = new com.devscafe.citymustgrow.core.building.BuildOrder.Standing(SHED, shed, 0);
+        var neighbour = new com.devscafe.citymustgrow.core.building.BuildOrder.Standing(COTTAGE, cottage, 0);
+        assertThat(ConstructionService.beds(COTTAGE)).isEqualTo(1);
+        assertThat(ConstructionService.beds(SHED)).isZero();
+
+        village.updateHomes(village.population());
+        assertThat(service.join(village, old, neighbour, HALL.id(), HALL, STRIP)).isEqualTo(Outcome.NO_ROOM);
+        assertThat(village.plan().lots()).containsExactly(shed, cottage);
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(4);
+
+        village.updateHomes(village.population() + 1);
+        assertThat(service.join(village, old, neighbour, FRAME.id(), FRAME, STRIP)).isEqualTo(Outcome.STARTED);
+        // The frame takes 4 of the 8 planks that come out: the other 4, a log, go back to the stock.
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(5);
+        assertThat(service.join(village, old, neighbour, FRAME.id(), FRAME, STRIP)).isEqualTo(Outcome.BUSY);
+    }
+
+    @Test
+    void a_demolition_keeps_the_lot_until_the_building_is_down_and_gives_its_material_back() {
+        var cottage = standing(COTTAGE, 20);
+        village.stockpile().deposit(OAK_LOG, 1);
+
+        village.updateHomes(village.population());
+        assertThat(service.demolish(village, cottage, COTTAGE, 3)).isEqualTo(Outcome.NO_ROOM);
+        // Debug: whatever the beds, it comes down.
+        assertThat(service.demolish(village, cottage, COTTAGE, 3, true)).isEqualTo(Outcome.STARTED);
+        village.finishConstruction();
+        village.updateHomes(village.population() + 1);
+        assertThat(service.demolish(village, new Lot(COTTAGE.id(), new Position(90, 63, 90), 3, 3), COTTAGE, 0)).isEqualTo(Outcome.NO_ROOM);
+        assertThat(service.demolish(village, cottage, COTTAGE, 3)).isEqualTo(Outcome.STARTED);
+
+        assertThat(village.plan().lots()).containsExactly(cottage);
+        assertThat(village.construction()).hasValueSatisfying(work -> {
+            assertThat(work.demolition()).isTrue();
+            assertThat(work.lot()).isEqualTo(cottage);
+            assertThat(work.blueprint()).isEqualTo(COTTAGE.id());
+            assertThat(work.rotation()).isEqualTo(3);
+            assertThat(work.takesDown()).isEmpty();
+        });
+        assertThat(village.standing(COTTAGE.id())).isZero();
+        assertThat(service.demolish(village, cottage, COTTAGE, 3)).isEqualTo(Outcome.BUSY);
+
+        var back = service.demolished(village, COTTAGE);
+
+        // Four planks are a log, by the tag: it goes back as the log the village holds. The bed cost nothing.
+        assertThat(back).containsOnly(Map.entry(OAK_LOG, 1L));
+        assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(2);
+        assertThat(village.plan().lots()).isEmpty();
+        assertThat(village.construction()).isEmpty();
+        assertThat(service.demolished(village, COTTAGE)).isEmpty();
+    }
+
+    @Test
+    void an_abandoned_demolition_frees_the_lot_with_what_already_came_down() {
+        var cottage = standing(COTTAGE, 20);
+        village.updateHomes(village.population() + 1);
+        service.demolish(village, cottage, COTTAGE, 0);
+        var work = village.construction().orElseThrow();
+        // Ten steps: six blocks down, four of soil. All but the last done.
+        java.util.stream.IntStream.range(0, 9).forEach(step -> work.advance());
+
+        var back = service.abandon(village, COTTAGE);
+
+        assertThat(back).isEmpty(); // 9/10 of one log is none
+        assertThat(village.plan().lots()).isEmpty();
+        assertThat(village.construction()).isEmpty();
+    }
+
+    @Test
+    void wood_goes_back_as_the_buildings_own_log_when_the_village_holds_none() {
+        var spruce = ResourceId.parse("spruce_log");
+        var cabin = new Blueprint(ResourceId.parse("citymustgrow:cabin"), 3, 2, 3,
+                List.of(new Placement(0, 0, 0, 0, Placement.Kind.SOLID), new Placement(1, 0, 0, 0, Placement.Kind.SOLID),
+                        new Placement(2, 0, 0, 0, Placement.Kind.SOLID), new Placement(0, 0, 1, 0, Placement.Kind.SOLID),
+                        new Placement(0, 1, 0, 1, Placement.Kind.SOLID)),
+                Map.of(0, PLANKS, 1, spruce), Facing.WEST);
+        var lot = standing(cabin, 20);
+        service.demolish(village, lot, cabin, 0);
+
+        var back = service.demolished(village, cabin);
+
+        // No log in stock to say which wood the village keeps: the cabin's own post says it.
+        assertThat(back).containsOnly(Map.entry(spruce, 1L));
+        assertThat(village.stockpile().amount(spruce)).isEqualTo(1);
     }
 }

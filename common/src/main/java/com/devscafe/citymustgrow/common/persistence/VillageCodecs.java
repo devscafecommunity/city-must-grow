@@ -1,8 +1,12 @@
 package com.devscafe.citymustgrow.common.persistence;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.village.Census;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Incidents;
+import com.devscafe.citymustgrow.core.village.Inhabitant;
+import com.devscafe.citymustgrow.core.village.InhabitantId;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Life;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -10,10 +14,13 @@ import com.devscafe.citymustgrow.core.village.Policies;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Storehouse;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.village.VillageSnapshot;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Arrays;
 import java.util.List;
@@ -75,12 +82,22 @@ public final class VillageCodecs {
             ExtraCodecs.POSITIVE_INT.fieldOf("depth").forGetter(Lot::depth)
     ).apply(instance, Lot::new));
 
+    /** The building an improvement takes the place of. */
+    private static final Codec<Construction.Replaced> REPLACED = RecordCodecBuilder.create(instance -> instance.group(
+            LOT.fieldOf("lot").forGetter(Construction.Replaced::lot),
+            RESOURCE_ID.fieldOf("blueprint").forGetter(Construction.Replaced::blueprint),
+            Codec.intRange(0, 3).fieldOf("rotation").forGetter(Construction.Replaced::rotation)
+    ).apply(instance, Construction.Replaced::new));
+
     public static final Codec<Construction.State> CONSTRUCTION = RecordCodecBuilder.create(instance -> instance.group(
             LOT.fieldOf("lot").forGetter(Construction.State::lot),
             RESOURCE_ID.fieldOf("blueprint").forGetter(Construction.State::blueprint),
             Codec.intRange(0, 3).fieldOf("rotation").forGetter(Construction.State::rotation),
             ExtraCodecs.NON_NEGATIVE_INT.fieldOf("steps_done").forGetter(Construction.State::stepsDone),
-            Codec.BOOL.lenientOptionalFieldOf("repair", false).forGetter(Construction.State::repair)
+            Codec.BOOL.lenientOptionalFieldOf("repair", false).forGetter(Construction.State::repair),
+            REPLACED.lenientOptionalFieldOf("replaces").forGetter(Construction.State::replaces),
+            REPLACED.listOf().lenientOptionalFieldOf("absorbs", List.of()).forGetter(Construction.State::absorbs),
+            Codec.BOOL.lenientOptionalFieldOf("demolition", false).forGetter(Construction.State::demolition)
     ).apply(instance, Construction.State::new));
 
     public static final Codec<Chronicle.Entry> CHRONICLE_ENTRY = RecordCodecBuilder.create(instance -> instance.group(
@@ -89,14 +106,53 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("amount").forGetter(Chronicle.Entry::amount)
     ).apply(instance, Chronicle.Entry::new));
 
+    private static final Codec<Incidents.Kind> INCIDENT_KIND = Codec.STRING.comapFlatMap(
+            key -> Incidents.Kind.of(key).map(DataResult::success)
+                    .orElseGet(() -> DataResult.error(() -> "unknown incident: " + key)),
+            Incidents.Kind::key);
+
+    public static final Codec<Incidents.Count> INCIDENT = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.LONG.fieldOf("day").forGetter(Incidents.Count::day),
+            INCIDENT_KIND.fieldOf("kind").forGetter(Incidents.Count::kind),
+            Codec.LONG.fieldOf("amount").forGetter(Incidents.Count::amount)
+    ).apply(instance, Incidents.Count::new));
+
     public static final Codec<Life.State> LIFE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hunger_days", 0).forGetter(Life.State::hungerDays),
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("empty_days", 0).forGetter(Life.State::emptyDays),
             CHRONICLE_ENTRY.listOf().lenientOptionalFieldOf("chronicle", List.of()).forGetter(Life.State::chronicle),
-            LONG_BY_ID.lenientOptionalFieldOf("ready_since", new java.util.TreeMap<>()).forGetter(Life.State::readySince)
+            LONG_BY_ID.lenientOptionalFieldOf("ready_since", new java.util.TreeMap<>()).forGetter(Life.State::readySince),
+            INCIDENT.listOf().lenientOptionalFieldOf("incidents", List.of()).forGetter(Life.State::incidents)
     ).apply(instance, Life.State::new));
 
-    public static final Codec<VillageSnapshot> SNAPSHOT = RecordCodecBuilder.create(instance -> instance.group(
+    private static final Codec<InhabitantId> INHABITANT_ID = UUIDUtil.CODEC.xmap(InhabitantId::new, InhabitantId::value);
+
+    private static final Codec<Inhabitant.State> INHABITANT_STATE = Codec.STRING.comapFlatMap(
+            raw -> Arrays.stream(Inhabitant.State.values()).filter(state -> state.name().equalsIgnoreCase(raw)).findFirst()
+                    .map(DataResult::success).orElseGet(() -> DataResult.error(() -> "unknown inhabitant state: " + raw)),
+            state -> state.name().toLowerCase(Locale.ROOT));
+
+    public static final Codec<Inhabitant> INHABITANT = RecordCodecBuilder.create(instance -> instance.group(
+            INHABITANT_ID.fieldOf("id").forGetter(Inhabitant::id),
+            Codec.STRING.fieldOf("given").forGetter(Inhabitant::given),
+            Codec.STRING.fieldOf("family").forGetter(Inhabitant::family),
+            INHABITANT_ID.listOf().lenientOptionalFieldOf("parents", List.of()).forGetter(Inhabitant::parents),
+            INHABITANT_ID.lenientOptionalFieldOf("spouse").forGetter(Inhabitant::spouse),
+            Codec.LONG.fieldOf("born").forGetter(Inhabitant::born),
+            INHABITANT_STATE.lenientOptionalFieldOf("state", Inhabitant.State.LIVING).forGetter(Inhabitant::state),
+            Codec.LONG.lenientOptionalFieldOf("since", 0L).forGetter(Inhabitant::since),
+            UUIDUtil.CODEC.lenientOptionalFieldOf("body").forGetter(Inhabitant::body),
+            RESOURCE_ID.lenientOptionalFieldOf("office").forGetter(Inhabitant::office),
+            RESOURCE_ID.lenientOptionalFieldOf("trade").forGetter(Inhabitant::trade)
+    ).apply(instance, Inhabitant::new));
+
+    public static final Codec<Census.State> CENSUS = RecordCodecBuilder.create(instance -> instance.group(
+            INHABITANT.listOf().lenientOptionalFieldOf("people", List.of()).forGetter(Census.State::people),
+            Codec.LONG.lenientOptionalFieldOf("serial", 0L).forGetter(Census.State::serial)
+    ).apply(instance, Census.State::new));
+
+    /** Every field but the level and the census: a record codec takes sixteen fields at most. */
+    private static final MapCodec<VillageSnapshot> SNAPSHOT_FIELDS = RecordCodecBuilder.mapCodec(instance -> instance.group(
             VILLAGE_ID.fieldOf("id").forGetter(VillageSnapshot::id),
             Codec.STRING.fieldOf("name").forGetter(VillageSnapshot::name),
             SITE.lenientOptionalFieldOf("site", LEGACY_SITE).forGetter(VillageSnapshot::site),
@@ -116,6 +172,17 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("random_state").forGetter(VillageSnapshot::randomState),
             Codec.LONG.fieldOf("simulated_until").forGetter(VillageSnapshot::simulatedUntil)
     ).apply(instance, VillageSnapshot::new));
+
+    /**
+     * A village saved before villages had a level is a hamlet, and rises at its next look at itself;
+     * one saved before the census has its people named when it is restored.
+     */
+    public static final Codec<VillageSnapshot> SNAPSHOT = Codec.mapPair(Codec.mapPair(SNAPSHOT_FIELDS,
+                            ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("level", VillageLevel.HAMLET)),
+                    CENSUS.lenientOptionalFieldOf("census", Census.State.EMPTY))
+            .xmap(read -> read.getFirst().getFirst().withLevel(read.getFirst().getSecond()).withCensus(read.getSecond()),
+                    snapshot -> Pair.of(Pair.of(snapshot, snapshot.level()), snapshot.census()))
+            .codec();
 
     private VillageCodecs() {
     }

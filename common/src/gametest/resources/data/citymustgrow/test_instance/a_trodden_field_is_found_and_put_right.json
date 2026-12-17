@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_trodden_field_is_found_and_put_right",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 40
+}

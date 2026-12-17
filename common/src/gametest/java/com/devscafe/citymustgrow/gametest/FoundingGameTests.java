@@ -9,6 +9,15 @@ import com.devscafe.citymustgrow.common.building.LevelItemGroups;
 import com.devscafe.citymustgrow.common.building.TemplateBlueprints;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.common.content.ContentLoader;
+import com.devscafe.citymustgrow.common.building.WorksSavedData;
+import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
+import com.devscafe.citymustgrow.core.app.GeneratedPlaces;
+import com.devscafe.citymustgrow.core.building.Orientation;
+import com.devscafe.citymustgrow.core.building.Placement;
+import com.devscafe.citymustgrow.core.structure.HallGenerator;
+import com.devscafe.citymustgrow.core.structure.Palettes;
+import com.devscafe.citymustgrow.core.structure.StructureRecipe;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
@@ -19,11 +28,13 @@ import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /** A found village gets going on its own: its town hall's land, its own builder, its bell in the hall. */
@@ -39,7 +50,8 @@ final class FoundingGameTests {
 
     /**
      * Within a few seconds a found village sets land aside for its town hall, as close to its bell
-     * as the ground allows: on the floor, off the plaza, not counted as a town hall yet.
+     * as the ground allows: wide enough for the castle it will grow into, off the plaza, not counted
+     * as a town hall yet.
      */
     static void aFoundVillageSetsItsTownHallPlotAside(GameTestHelper helper) {
         floor(helper, 47);
@@ -49,10 +61,9 @@ final class FoundingGameTests {
             var plot = Plots.plotFor(village.plan(), TownHall.ID);
             helper.assertTrue(plot.isPresent(), "the village should set a plot aside for its town hall");
             var lot = plot.orElseThrow();
-            var min = helper.absolutePos(BlockPos.ZERO);
-            helper.assertTrue(lot.origin().x() >= min.getX() && lot.maxX() <= min.getX() + 47
-                            && lot.origin().z() >= min.getZ() && lot.maxZ() <= min.getZ() + 47,
-                    "the plot should lie on the floor: " + lot);
+            // The plot is as wide as the castle the hall will grow into (27): on a floor of 48 kept 5 off
+            // the bell it cannot lie on it, so it is set on the level land beyond, as near as it lies.
+            helper.assertTrue(lot.width() == 27 && lot.depth() == 27, "the plot should keep the castle's ground: " + lot);
             helper.assertTrue(lot.distanceSquaredTo(village.site().center()) >= 25, "the plot should keep off the plaza");
             helper.assertTrue(TownHall.built(village).isEmpty(), "a plot is not a town hall");
             clear(helper, village, 47);
@@ -76,15 +87,19 @@ final class FoundingGameTests {
         helper.assertTrue(village.site().center().equals(SettlementScanner.position(bell.orElseThrow())),
                 "the village should center on its bell in the hall");
         helper.assertTrue(hall.distanceSquaredTo(village.site().center()) == 0, "the new center lies in the hall");
-        // RP.7: the hall gets the workstations of the librarian, the cartographer and the cleric, once.
-        int placed = TownHall.furnish(helper.getLevel(), hall);
-        int again = TownHall.furnish(helper.getLevel(), hall);
+        // RP.7: the hall gets the workstations of the librarian, the cartographer and the cleric, and the
+        // strategist's table and the village board, once.
+        int placed = TownHall.furnish(helper.getLevel(), village, hall);
+        int again = TownHall.furnish(helper.getLevel(), village, hall);
         var inHall = BlockPos.betweenClosedStream(helper.absolutePos(new BlockPos(32, 0, 32)),
                 helper.absolutePos(new BlockPos(38, 4, 38))).map(pos -> helper.getLevel().getBlockState(pos)).toList();
-        helper.assertTrue(placed == 3 && again == 0, "three workstations once, got " + placed + " then " + again);
+        helper.assertTrue(placed == 5 && again == 0, "five stations once, got " + placed + " then " + again);
         helper.assertTrue(inHall.stream().anyMatch(state -> state.is(Blocks.LECTERN))
                 && inHall.stream().anyMatch(state -> state.is(Blocks.CARTOGRAPHY_TABLE))
-                && inHall.stream().anyMatch(state -> state.is(Blocks.BREWING_STAND)), "lectern, table and stand in the hall");
+                && inHall.stream().anyMatch(state -> state.is(Blocks.BREWING_STAND))
+                && inHall.stream().anyMatch(state -> state.is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block()))
+                && inHall.stream().anyMatch(state -> state.is(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block())),
+                "lectern, table, stand, strategist's table and board in the hall");
         clear(helper, village, 47);
         helper.succeed();
     }
@@ -117,6 +132,132 @@ final class FoundingGameTests {
             builders.forEach(Entity::discard);
             clear(helper, village, 47);
         });
+    }
+
+    /**
+     * Decision §3: the builder works with tools, so it is an actor, and one of the people. A village
+     * with villagers to spare sends for no one: one of them takes up the builder's office, still
+     * counted, wearing its name, and another stays a villager.
+     */
+    static void aVillageWithPeopleToSpareMakesOneOfThemItsBuilder(GameTestHelper helper) {
+        floor(helper, 47);
+        var village = found(helper, "Oficio Construtor Teste", CENTER);
+        var server = helper.getLevel().getServer();
+        var level = helper.getLevel();
+        var villagers = List.of(helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.east(2)),
+                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.south(2)));
+        var people = village.census().livingPeople();
+        for (int i = 0; i < villagers.size(); i++) {
+            villagers.get(i).setNoAi(true);
+            village.census().bind(people.get(i).id(), villagers.get(i).getUUID());
+        }
+        var house = new TemplateBlueprints(server).find(HOUSE)
+                .orElseThrow(() -> helper.assertionException(Component.literal("no " + HOUSE)));
+        var materials = ContentLoader.load(server.getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 60);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 60);
+        village.stockpile().deposit(ResourceId.parse("coal"), 4);
+        var outcome = new ConstructionService(villages(helper), new LotPlanner(LotPlanner.Settings.defaults()), materials,
+                new LevelItemGroups()).start(village, house.blueprint(), new LevelTerrain(helper.getLevel()));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "construction should start, got " + outcome);
+
+        helper.succeedWhen(() -> {
+            var builders = helper.getEntities(ActorType.get(), CENTER, 40).stream()
+                    .filter(actor -> actor.persona().filter(ResourceId.parse("citymustgrow:builder")::equals).isPresent())
+                    .toList();
+            helper.assertTrue(builders.size() == 1, "one builder of the village, got " + builders.size());
+            var person = village.census().byBody(builders.getFirst().getUUID());
+            helper.assertTrue(person.isPresent() && person.get().serving() && !person.get().soldier() && !person.get().inDefense(),
+                    "the builder is one of the people, in a civil office: " + person);
+            helper.assertTrue(builders.getFirst().getCustomName() != null
+                            && builders.getFirst().getCustomName().getString().contains(person.get().fullName()),
+                    "it wears its name, got " + builders.getFirst().getCustomName());
+            helper.assertTrue(villagers.stream().filter(Entity::isAlive).count() == 1, "the other stays a villager");
+            helper.assertTrue(village.population() == 2, "two people still, got " + village.population());
+            helper.assertTrue(village.construction().map(site -> site.stepsDone() >= 20).orElse(true),
+                    "the works should get going, at " + village.construction().map(site -> site.stepsDone()).orElse(-1));
+            builders.forEach(Entity::discard);
+            villagers.forEach(Entity::discard);
+            clear(helper, village, 47);
+        });
+    }
+
+    /**
+     * A hall the generator drew stands on a lot with ground left out of doors (a path, posts,
+     * bushes; a castle's courtyard, later): the bell, the workstations and the chest go inside it,
+     * where the plan says its inside is (docs/decisions/integracao-dos-geradores.md, step 2).
+     */
+    static void theBellAndTheWorkstationsGoInsideAGeneratedHall(GameTestHelper helper) {
+        floor(helper, 47);
+        var level = helper.getLevel();
+        var problems = new java.util.ArrayList<String>();
+        int height = 0;
+        // Two halls of the generator, facing two ways: each its village, its bell out on the plaza, its chest by it.
+        for (var hall : List.of(new Object[] {"Salão Norte Teste", 14, 12, 0L, new BlockPos(2, 0, 2), new BlockPos(10, 1, 22)},
+                new Object[] {"Salão Sul Teste", 13, 11, 4L, new BlockPos(26, 0, 30), new BlockPos(30, 1, 24)})) {
+            var bellAt = (BlockPos) hall[5];
+            helper.setBlock(bellAt, Blocks.BELL);
+            helper.setBlock(bellAt.east(2), VillageChestBlocks.block());
+            var village = found(helper, (String) hall[0], bellAt);
+            village.establishStorehouse(SettlementScanner.position(helper.absolutePos(bellAt.east(2))));
+            var recipe = new StructureRecipe(HallGenerator.TYPE, HallGenerator.VERSION, (int) hall[1], (int) hall[2], 1, 0,
+                    Palettes.DEFAULT, (long) hall[3]);
+            var lot = raise(helper, village, recipe, (BlockPos) hall[4]);
+            height = Math.max(height, lot.height());
+            var inside = GeneratedPlaces.indoors(lot.lot(), recipe.id(), 0);
+
+            var bell = TownHall.moveBellInto(level, village, lot.lot());
+            int placed = TownHall.furnish(level, village, lot.lot());
+            var chest = village.storehouse().orElseThrow().chest();
+            var stations = BlockPos.betweenClosedStream(new BlockPos(lot.lot().origin().x(), lot.lot().origin().y(), lot.lot().origin().z()),
+                            new BlockPos(lot.lot().maxX(), lot.lot().origin().y() + lot.height(), lot.lot().maxZ()))
+                    .filter(pos -> level.getBlockState(pos).is(Blocks.LECTERN) || level.getBlockState(pos).is(Blocks.CARTOGRAPHY_TABLE)
+                            || level.getBlockState(pos).is(Blocks.BREWING_STAND)
+                            || level.getBlockState(pos).is(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block())
+                            || level.getBlockState(pos).is(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()))
+                    .map(pos -> new Position(pos.getX(), pos.getY(), pos.getZ()))
+                    .toList();
+            villages(helper).remove(village.id());
+            String name = (String) hall[0];
+            if (bell.isEmpty() || !inside.contains(SettlementScanner.position(bell.get()))) {
+                problems.add(name + ": the bell should hang inside, at " + bell);
+            }
+            if (placed != 5 || stations.size() != 5 || !inside.containsAll(stations)) {
+                problems.add(name + ": five stations inside, got " + placed + " at " + stations);
+            }
+            if (!inside.contains(chest)) {
+                problems.add(name + ": the chest should follow the bell inside, at " + chest);
+            }
+        }
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, height + 1, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        helper.assertTrue(problems.isEmpty(), problems.toString());
+        helper.succeed();
+    }
+
+    private record Raised(Lot lot, int height) {
+    }
+
+    /** The hall of {@code recipe} raised at once at {@code corner}, as its builder leaves it, and remembered as the village's work. */
+    private static Raised raise(GameTestHelper helper, Village village, StructureRecipe recipe, BlockPos corner) {
+        var level = helper.getLevel();
+        var loaded = new TemplateBlueprints(level.getServer()).find(recipe.id()).orElseThrow(() -> helper.assertionException(
+                Component.literal("no " + recipe.id())));
+        var blueprint = loaded.blueprint();
+        var at = helper.absolutePos(corner);
+        var lot = new Lot(TownHall.ID, new Position(at.getX(), at.getY(), at.getZ()), blueprint.width(), blueprint.depth());
+        for (var placement : blueprint.placements()) {
+            var cell = Orientation.place(lot, blueprint, 0, placement);
+            var pos = new BlockPos(cell.x(), cell.y(), cell.z());
+            if (placement.kind() == Placement.Kind.AIR) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            } else if (placement.kind().builds()) {
+                level.setBlock(pos, loaded.palette().get(placement.state()), Block.UPDATE_CLIENTS);
+            }
+        }
+        village.plan().add(lot);
+        level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE).finished(village.id(), lot, recipe.id(), 0);
+        return new Raised(lot, blueprint.height());
     }
 
     private static Village found(GameTestHelper helper, String name, BlockPos relative) {

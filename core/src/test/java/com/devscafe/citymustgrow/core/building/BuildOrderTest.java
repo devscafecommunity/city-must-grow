@@ -53,4 +53,99 @@ class BuildOrderTest {
 
         assertThat(BuildOrder.steps(hut)).isEqualTo(BuildOrder.steps(hut));
     }
+
+    @Test
+    void an_improvement_takes_the_old_floor_from_under_its_garden() {
+        var old = Blueprints.hut(4, 3, 4, Facing.WEST);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 4, 4);
+        // The new building is all garden: soil where there is none, and nothing else.
+        var placements = new java.util.ArrayList<Placement>();
+        for (int z = 0; z < 4; z++) {
+            for (int x = 0; x < 4; x++) {
+                placements.add(new Placement(x, 0, z, Placement.NO_STATE, Placement.Kind.FILL));
+            }
+        }
+        var garden = new Blueprint(Blueprints.ID, 4, 3, 4, java.util.List.copyOf(placements), java.util.Map.of(), Facing.WEST);
+
+        var steps = BuildOrder.upgrade(garden, lot, 0, old, lot, 0);
+
+        // Every block of the old hut goes, its floor too, and soil is put where the floor was.
+        long built = old.placements().stream().filter(placement -> placement.kind().builds()).count();
+        assertThat(steps.stream().filter(step -> step.kind() == Placement.Kind.AIR)).hasSize((int) built);
+        assertThat(steps.stream().filter(step -> step.kind() == Placement.Kind.AIR && step.y() == 0)).hasSize(16);
+        var last = steps.subList(steps.size() - 16, steps.size());
+        assertThat(last).allMatch(step -> step.kind() == Placement.Kind.FILL && step.y() == 0);
+    }
+
+    @Test
+    void an_improvement_builds_the_new_and_then_takes_away_what_is_left_of_the_old() {
+        var old = Blueprints.hut(4, 5, 4, Facing.WEST);
+        var oldLot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 4, 4);
+        var better = Blueprints.hut(6, 3, 6, Facing.WEST);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(9, 63, 9), 6, 6);
+
+        var steps = BuildOrder.upgrade(better, lot, 0, old, oldLot, 0);
+
+        // The old hut stands two layers higher than the new one: its upper walls (12) and its roof (16) are left.
+        var build = BuildOrder.steps(better);
+        assertThat(steps).hasSize(build.size() + 12 + 16).startsWith(build.toArray(Placement[]::new));
+        var leftovers = steps.subList(build.size(), steps.size());
+        assertThat(leftovers).allMatch(step -> step.kind() == Placement.Kind.AIR && step.y() >= 3);
+        assertThat(leftovers).isSortedAccordingTo(Comparator.comparingInt(Placement::y).reversed());
+        assertThat(leftovers).contains(new Placement(1, 4, 1, Placement.NO_STATE, Placement.Kind.AIR),
+                new Placement(4, 3, 4, Placement.NO_STATE, Placement.Kind.AIR));
+    }
+
+    @Test
+    void nothing_is_left_of_an_old_building_the_new_one_covers() {
+        var old = Blueprints.hut(4, 3, 4, Facing.WEST);
+        var better = Blueprints.hut(6, 3, 6, Facing.WEST);
+        var oldLot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 4, 4);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(9, 63, 9), 6, 6);
+
+        assertThat(BuildOrder.upgrade(better, lot, 2, old, oldLot, 1)).isEqualTo(BuildOrder.steps(better));
+    }
+
+    @Test
+    void a_demolition_takes_everything_down_from_the_top_and_puts_soil_where_the_floor_was() {
+        var hut = Blueprints.hut(3, 3, 3, Facing.WEST);
+
+        var steps = BuildOrder.demolition(hut);
+
+        // 26 blocks of shell come down (the hollow in the middle is no block), then 9 of soil.
+        assertThat(steps).hasSize(26 + 9);
+        var down = steps.subList(0, 26);
+        assertThat(down).allMatch(step -> step.kind() == Placement.Kind.AIR);
+        assertThat(down).isSortedAccordingTo(Comparator.comparingInt(Placement::y).reversed());
+        assertThat(steps.subList(26, 35)).allMatch(step -> step.kind() == Placement.Kind.FILL && step.y() == 0);
+    }
+
+    @Test
+    void an_improvement_takes_down_the_neighbour_joined_to_it_and_makes_its_ground_good() {
+        var old = Blueprints.hut(3, 2, 3, Facing.WEST);
+        var better = Blueprints.hut(5, 2, 3, Facing.WEST);
+        var oldLot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 3, 3);
+        var neighbourLot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(14, 63, 10), 3, 3);
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(Blueprints.ID,
+                new com.devscafe.citymustgrow.core.village.Position(10, 63, 10), 5, 3);
+
+        var steps = BuildOrder.upgrade(better, lot, 0, java.util.List.of(new BuildOrder.Standing(old, oldLot, 0),
+                new BuildOrder.Standing(old, neighbourLot, 0)));
+
+        // The neighbour's west column (x 14) is under the new building; its other two (x 15, 16) are left over:
+        // two layers of three blocks each to take down, then soil where their floor was.
+        var build = BuildOrder.steps(better);
+        assertThat(steps).startsWith(build.toArray(Placement[]::new)).hasSize(build.size() + 12 + 6);
+        var leftovers = steps.subList(build.size(), steps.size());
+        assertThat(leftovers).allMatch(step -> step.x() >= 5 && step.x() <= 6);
+        assertThat(leftovers.subList(0, 12)).allMatch(step -> step.kind() == Placement.Kind.AIR);
+        assertThat(leftovers.subList(12, 18)).allMatch(step -> step.kind() == Placement.Kind.FILL && step.y() == 0);
+    }
 }

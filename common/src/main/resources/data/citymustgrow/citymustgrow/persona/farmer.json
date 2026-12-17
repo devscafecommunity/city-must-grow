@@ -1,0 +1,8 @@
+{
+  "name": "citymustgrow.persona.farmer",
+  "clothes_color": "#8DA03A",
+  "equipment": {
+    "mainhand": "minecraft:wooden_hoe"
+  },
+  "combatant": false
+}

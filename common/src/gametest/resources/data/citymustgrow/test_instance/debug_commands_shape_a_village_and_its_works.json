@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:debug_commands_shape_a_village_and_its_works",
+  "environment": "citymustgrow:debug_solo",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 60
+}

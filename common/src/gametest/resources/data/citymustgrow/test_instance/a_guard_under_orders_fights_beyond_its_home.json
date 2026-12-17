@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_guard_under_orders_fights_beyond_its_home",
+  "environment": "citymustgrow:actors",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 400
+}

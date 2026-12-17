@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:at_night_a_gatherer_goes_home_to_a_bed_through_the_door",
+  "environment": "citymustgrow:night_rest_solo",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}

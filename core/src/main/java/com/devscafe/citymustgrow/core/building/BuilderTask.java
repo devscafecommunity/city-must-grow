@@ -40,13 +40,19 @@ public final class BuilderTask implements WorkerTask {
 
     public BuilderTask(Construction construction, Blueprint blueprint, ConstructionWorld world, WorkerBody body,
                        Runnable progressed, Runnable done) {
+        this(construction, blueprint, BuildOrder.steps(blueprint), world, body, progressed, done);
+    }
+
+    /** As above, following {@code steps} (an improvement's: {@link BuildOrder#upgrade}). */
+    public BuilderTask(Construction construction, Blueprint blueprint, List<Placement> steps, ConstructionWorld world,
+                       WorkerBody body, Runnable progressed, Runnable done) {
         this.construction = Objects.requireNonNull(construction, "construction");
         this.blueprint = Objects.requireNonNull(blueprint, "blueprint");
         this.world = Objects.requireNonNull(world, "world");
         this.body = Objects.requireNonNull(body, "body");
         this.progressed = Objects.requireNonNull(progressed, "progressed");
         this.done = Objects.requireNonNull(done, "done");
-        this.steps = BuildOrder.steps(blueprint);
+        this.steps = List.copyOf(steps);
         var lot = construction.lot();
         this.lotCenter = new Position(lot.origin().x() + lot.width() / 2, lot.origin().y() + 1, lot.origin().z() + lot.depth() / 2);
         this.reach = Math.max(lot.width(), lot.depth());

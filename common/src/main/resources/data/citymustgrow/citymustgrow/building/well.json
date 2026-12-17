@@ -1,6 +1,5 @@
 {
-  "priority": 8,
-  "when": "population >= 6 and buildings.citymustgrow:well < 1",
+  "level": 3,
   "templates": {
     "plains": [
       "minecraft:village/plains/town_centers/plains_fountain_01"

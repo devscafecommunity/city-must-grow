@@ -2,34 +2,42 @@ package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
+import com.devscafe.citymustgrow.core.app.GeneratedPlaces;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
 
-/** The village's heart ({@code citymustgrow:town_hall}): where everyone gathers once it is built. */
+/**
+ * The village's heart ({@code citymustgrow:town_hall}, grown later into a manor and a castle:
+ * {@link VillageLevel#SEATS}): where everyone gathers once it is built.
+ */
 public final class TownHall {
 
-    public static final ResourceId ID = VillageTier.TOWN_HALL;
+    public static final ResourceId ID = VillageLevel.TOWN_HALL;
 
     private TownHall() {
     }
 
-    /** The town hall's lot, once built (not while under construction). */
+    /** The town hall's lot, of any grade (a manor, a castle), once built (not while under construction). */
     public static Optional<Lot> built(Village village) {
         var underway = village.underway();
         return village.plan().lots().stream()
-                .filter(lot -> lot.building().equals(ID))
+                .filter(lot -> VillageLevel.isTownHall(lot.building()))
                 .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
                 .findFirst();
     }
@@ -45,10 +53,11 @@ public final class TownHall {
      * a corner, else against a wall, never in a passage or by a door), the closest to the hall's
      * middle among the tidiest, else any free floor spot; the village centers there from now on
      * (its meeting point), and the warehouse chest follows. The old bell, if the center was one, is
-     * taken down. Empty, and nothing changes, if the hall has no free floor.
+     * taken down. Empty, and nothing changes, if the hall has no free floor. In a hall the generator
+     * drew, only its inside counts ({@link #inside}).
      */
     public static Optional<BlockPos> moveBellInto(ServerLevel level, Village village, Lot hall) {
-        var spot = bellSpot(level, hall);
+        var spot = bellSpot(level, village, hall);
         spot.ifPresent(bell -> {
             var center = village.site().center();
             var old = new BlockPos(center.x(), center.y(), center.z());
@@ -62,13 +71,15 @@ public final class TownHall {
         return spot;
     }
 
-    /** Where the bell goes in the hall: the tidiest free floor spot, else any. */
-    static Optional<BlockPos> bellSpot(ServerLevel level, Lot hall) {
+    /** Where the bell goes in the hall: the tidiest free floor spot inside it, else any. */
+    static Optional<BlockPos> bellSpot(ServerLevel level, Village village, Lot hall) {
+        var inside = inside(level, village, hall);
         var middle = new BlockPos(hall.origin().x() + hall.width() / 2, hall.origin().y() + 1,
                 hall.origin().z() + hall.depth() / 2);
         var floor = BlockPos.betweenClosedStream(new BlockPos(hall.origin().x() + 1, hall.origin().y() + 1, hall.origin().z() + 1),
                         new BlockPos(hall.maxX() - 1, hall.origin().y() + 3, hall.maxZ() - 1))
                 .map(BlockPos::immutable)
+                .filter(inside)
                 .filter(pos -> isFreeFloor(level, pos))
                 .toList();
         Comparator<BlockPos> byMiddle = Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(middle))
@@ -87,12 +98,13 @@ public final class TownHall {
     /**
      * The village chest follows the bell into the hall (playtest: the bell moved, the chest stayed
      * behind): it goes to the free floor spot beside the bell, and the village remembers it there.
-     * Left where it is if the hall has no room.
+     * Left where it is if the hall has no room, or if the village has a storehouse: the chest lives
+     * there ({@link ChestHome}).
      */
     public static Optional<BlockPos> moveChestBeside(ServerLevel level, Village village, Lot hall, BlockPos bell) {
         var storehouse = village.storehouse();
-        if (storehouse.isEmpty()) {
-            return Optional.empty();
+        if (storehouse.isEmpty() || ChestHome.storehouse(village).isPresent()) {
+            return Optional.empty(); // no chest, or it lives in the storehouse and stays there
         }
         var old = storehouse.get().chest();
         var from = new BlockPos(old.x(), old.y(), old.z());
@@ -105,6 +117,7 @@ public final class TownHall {
                 .map(BlockPos::immutable)
                 .filter(pos -> !pos.equals(bell) && !pos.equals(bell.above()) && pos.getY() == bell.getY())
                 .filter(pos -> pos.distSqr(bell) <= 8)
+                .filter(inside(level, village, hall))
                 .filter(pos -> tidiness(level, pos).isPresent())
                 .min(Comparator.comparingInt((BlockPos pos) -> tidiness(level, pos).orElseThrow())
                         .thenComparingDouble(pos -> pos.distSqr(bell)).thenComparing(BlockPos::asLong));
@@ -159,8 +172,10 @@ public final class TownHall {
             return false;
         }
         level.removeBlock(bell, false);
-        int here = tidiness(level, bell).orElse(Integer.MAX_VALUE);
-        int best = bellSpot(level, hall.get()).flatMap(spot -> {
+        // A bell left outside a hall the generator drew (by a search of its lot, before) is never tidy.
+        int here = inside(level, village, hall.get()).test(bell) ? tidiness(level, bell).orElse(Integer.MAX_VALUE)
+                : Integer.MAX_VALUE;
+        int best = bellSpot(level, village, hall.get()).flatMap(spot -> {
             var score = tidiness(level, spot);
             return score.isPresent() ? Optional.of(score.getAsInt()) : Optional.<Integer>empty();
         }).orElse(Integer.MAX_VALUE);
@@ -178,18 +193,30 @@ public final class TownHall {
     /**
      * The workstations of the trades that run the village (playtest RP.7): a lectern for its
      * librarian, who decides what it needs and whether it can pay; a cartography table for its
-     * cartographer, who decides where it builds; a brewing stand for its cleric. Each goes to the
-     * tidiest free floor spot of the hall ({@link #tidiness}), unless the hall already has one.
-     * Returns how many were placed (none if the hall is full or not loaded).
+     * cartographer, who decides where it builds; a brewing stand for its cleric; and the strategist's
+     * table, where it enlists guards past its founding garrison (the village sets its own: a hall is
+     * what it takes to field more); and the village board, where it is read and, with no merchant,
+     * trades (villagers do not trade on their own). Each goes to the
+     * tidiest free floor spot of the hall ({@link #tidiness}), inside it if the generator drew it
+     * ({@link #inside}), unless the hall already has one. Returns how many were placed (none if the
+     * hall is full or not loaded).
      */
-    public static int furnish(ServerLevel level, Lot hall) {
+    public static int furnish(ServerLevel level, Village village, Lot hall) {
         var from = new BlockPos(hall.origin().x(), hall.origin().y(), hall.origin().z());
         var to = new BlockPos(hall.maxX(), hall.origin().y() + HALL_HEIGHT, hall.maxZ());
         if (!level.isLoaded(from) || !level.isLoaded(to)) {
             return 0;
         }
+        var inside = inside(level, village, hall);
         int placed = 0;
-        for (var station : java.util.List.of(Blocks.LECTERN, Blocks.CARTOGRAPHY_TABLE, Blocks.BREWING_STAND)) {
+        var stations = new java.util.ArrayList<Block>(java.util.List.of(Blocks.LECTERN, Blocks.CARTOGRAPHY_TABLE, Blocks.BREWING_STAND));
+        if (com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.bound()) {
+            stations.add(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block());
+        }
+        if (com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bound()) {
+            stations.add(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block());
+        }
+        for (var station : stations) {
             boolean present = BlockPos.betweenClosedStream(from, to)
                     .anyMatch(pos -> level.getBlockState(pos).is(station));
             if (present) {
@@ -200,15 +227,63 @@ public final class TownHall {
             var spot = BlockPos.betweenClosedStream(new BlockPos(hall.origin().x() + 1, hall.origin().y() + 1, hall.origin().z() + 1),
                             new BlockPos(hall.maxX() - 1, hall.origin().y() + 3, hall.maxZ() - 1))
                     .map(BlockPos::immutable)
+                    .filter(inside)
                     .filter(pos -> tidiness(level, pos).isPresent())
                     .min(Comparator.comparingInt((BlockPos pos) -> tidiness(level, pos).orElseThrow())
                             .thenComparingDouble(pos -> pos.distSqr(middle)).thenComparing(BlockPos::asLong));
             if (spot.isPresent()) {
-                level.setBlockAndUpdate(spot.get(), station.defaultBlockState());
+                var state = station.defaultBlockState();
+                if (state.hasProperty(com.devscafe.citymustgrow.common.info.VillageBoardBlock.FACING)) {
+                    // The board's notes face the middle of the hall, where people stand to read them.
+                    int dx = middle.getX() - spot.get().getX();
+                    int dz = middle.getZ() - spot.get().getZ();
+                    state = state.setValue(com.devscafe.citymustgrow.common.info.VillageBoardBlock.FACING,
+                            Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST)
+                                    : (dz >= 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH));
+                }
+                level.setBlockAndUpdate(spot.get(), state);
                 placed++;
             }
         }
         return placed;
+    }
+
+    /**
+     * Opens the shut gates of the town hall's ground floor: villagers open doors, never a gate, and
+     * a castle's keep (where the bell is) stands behind the gates of its gatehouse. Returns how many
+     * were opened (none if the hall is not loaded). The builder hangs them shut, as its blueprint
+     * says; the blocks are what is checked and repaired, so an open gate is no missing block.
+     */
+    public static int openGates(ServerLevel level, Lot hall) {
+        var from = new BlockPos(hall.origin().x(), hall.origin().y() + 1, hall.origin().z());
+        var to = new BlockPos(hall.maxX(), hall.origin().y() + 3, hall.maxZ());
+        if (!level.isLoaded(from) || !level.isLoaded(to)) {
+            return 0;
+        }
+        int opened = 0;
+        for (var pos : BlockPos.betweenClosed(from, to)) {
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof FenceGateBlock && !state.getValue(FenceGateBlock.OPEN)) {
+                level.setBlock(pos.immutable(), state.setValue(FenceGateBlock.OPEN, true), Block.UPDATE_ALL);
+                opened++;
+            }
+        }
+        return opened;
+    }
+
+    /**
+     * Where in the hall what belongs inside it may go. In a hall the generator drew, its inside
+     * ({@link GeneratedPlaces#indoors}): its lot holds a path, posts and bushes, and the corners its
+     * door's wing makes with its body, which a search of the lot takes for the tidiest spots. In a
+     * hall raised from a template, or a house the village made its hall, anywhere on its lot.
+     */
+    static Predicate<BlockPos> inside(ServerLevel level, Village village, Lot hall) {
+        var indoors = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE).of(village.id()).stream()
+                .filter(done -> done.lot().equals(hall))
+                .findFirst()
+                .map(work -> GeneratedPlaces.indoors(hall, work.blueprint(), work.rotation()))
+                .orElse(Set.of());
+        return indoors.isEmpty() ? pos -> true : pos -> indoors.contains(new Position(pos.getX(), pos.getY(), pos.getZ()));
     }
 
     /** How high above its ground a hall is looked through for its workstations. */

@@ -1,0 +1,18 @@
+{
+  "pressure": 9,
+  "when": "population >= 10 and food_days >= 3",
+  "answers": [
+    {
+      "building": "citymustgrow:chapel",
+      "when": "buildings.citymustgrow:chapel + buildings.citymustgrow:church + buildings.citymustgrow:cathedral < 1"
+    },
+    {
+      "building": "citymustgrow:church",
+      "when": "population >= 30"
+    },
+    {
+      "building": "citymustgrow:cathedral",
+      "when": "population >= 50"
+    }
+  ]
+}

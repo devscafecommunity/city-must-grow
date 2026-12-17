@@ -94,6 +94,7 @@ public final class DebugCommand {
                         .then(NetworkDebug.command(runtime))
                         .then(ColonyDebug.command(runtime))
                         .then(StructureDebug.command(runtime))
+                        .then(VillageDebug.command(runtime, content))
                         .then(literal("give")
                                 .then(argument("item", IdentifierArgument.id())
                                         .then(argument("amount", IntegerArgumentType.integer(1))

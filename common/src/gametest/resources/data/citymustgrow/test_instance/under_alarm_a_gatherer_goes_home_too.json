@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:under_alarm_a_gatherer_goes_home_too",
+  "environment": "citymustgrow:workday_alarm_solo",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}

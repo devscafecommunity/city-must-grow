@@ -2,8 +2,11 @@ package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.core.building.Blueprint;
 import com.devscafe.citymustgrow.core.building.ConstructionWorld;
+import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.building.Placement;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Position;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -54,16 +57,47 @@ public final class LevelConstruction implements ConstructionWorld {
     private final ServerLevel level;
     private final TemplateBlueprints blueprints;
     private final Map<Placement.Kind, BiFunction<BlockPos, BlockState, Result>> byKind;
+    /** The blocks of the building an improvement takes the place of: they too may go. */
+    private final Map<BlockPos, Block> replaced;
 
     public LevelConstruction(ServerLevel level, TemplateBlueprints blueprints) {
+        this(level, blueprints, Map.of());
+    }
+
+    private LevelConstruction(ServerLevel level, TemplateBlueprints blueprints, Map<BlockPos, Block> replaced) {
         this.level = level;
         this.blueprints = blueprints;
+        this.replaced = replaced;
         this.byKind = Map.of(
                 Placement.Kind.FILL, (pos, unused) -> fill(pos, Blocks.DIRT.defaultBlockState()),
                 Placement.Kind.FOUNDATION, (pos, unused) -> fill(pos, Blocks.COBBLESTONE.defaultBlockState()),
                 Placement.Kind.AIR, (pos, unused) -> clear(pos),
                 Placement.Kind.SOLID, this::build,
                 Placement.Kind.DETAIL, this::build);
+    }
+
+    /**
+     * The same builder at an improvement: besides what nobody built, it may take out of the way the
+     * blocks of the building it replaces, where they are still what that building put there (a
+     * player's chest in its place is left alone, like anything else). Without the old building's
+     * template nothing more may go.
+     */
+    public LevelConstruction replacing(Construction.Replaced old) {
+        return replacing(List.of(old));
+    }
+
+    /** As above, for every building a work takes down (the one improved and the neighbours joined to it, or the one demolished). */
+    public LevelConstruction replacing(List<Construction.Replaced> olds) {
+        var own = new HashMap<BlockPos, Block>();
+        for (var old : olds) {
+            blueprints.find(old.blueprint()).ifPresent(loaded -> loaded.blueprint().placements().stream()
+                    .filter(placement -> placement.kind().builds())
+                    .forEach(placement -> {
+                        var at = Orientation.place(old.lot(), loaded.blueprint(), old.rotation(), placement);
+                        own.put(new BlockPos(at.x(), at.y(), at.z()), loaded.palette().get(placement.state()).getBlock());
+                    }));
+        }
+        return new LevelConstruction(level, blueprints, Map.copyOf(own));
     }
 
     /** Turns a block takes: one, two for the hard ones (deepslate, iron), up to four (obsidian). */
@@ -93,6 +127,27 @@ public final class LevelConstruction implements ConstructionWorld {
             return Result.SKIPPED;
         }
         return byKind.get(placement.kind()).apply(pos, target);
+    }
+
+    /**
+     * Whether {@link #place} would change something at {@code at} now (what it would answer
+     * {@link Result#PLACED}): a step still to do. An unloaded spot counts as to do, for later.
+     */
+    public boolean pending(Position at, Blueprint blueprint, Placement placement, int rotation) {
+        var pos = new BlockPos(at.x(), at.y(), at.z());
+        if (!level.isLoaded(pos)) {
+            return true;
+        }
+        var current = level.getBlockState(pos);
+        return switch (placement.kind()) {
+            case FILL, FOUNDATION -> current.isAir() || current.canBeReplaced();
+            case AIR -> !current.isAir() && isClearable(pos, current);
+            case SOLID, DETAIL -> blueprints.find(blueprint.id())
+                    .map(loaded -> wetted(turned(loaded.palette().get(placement.state()), rotation), current))
+                    .filter(target -> !current.equals(target))
+                    .map(target -> current.isAir() || isClearable(pos, current))
+                    .orElse(false);
+        };
     }
 
     private Result fill(BlockPos pos, BlockState with) {
@@ -183,7 +238,8 @@ public final class LevelConstruction implements ConstructionWorld {
      * wild tree standing on the lot (R1.9: the builder used to leave it going through the house).
      */
     private boolean isClearable(BlockPos pos, BlockState state) {
-        return state.canBeReplaced() || NATURAL.stream().anyMatch(state::is) || isWildLog(pos, state);
+        return state.canBeReplaced() || NATURAL.stream().anyMatch(state::is) || isWildLog(pos, state)
+                || state.is(replaced.get(pos));
     }
 
     /**

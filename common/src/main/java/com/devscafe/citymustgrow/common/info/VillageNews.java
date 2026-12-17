@@ -44,13 +44,58 @@ public final class VillageNews {
         tell(level, village, Component.translatable("citymustgrow.news.no_room", village.name(), building(building)));
     }
 
+    /** The village improves one of its buildings where it stands: a {@code from} becomes an {@code into}. */
+    public static void improving(ServerLevel level, Village village, ResourceId from, ResourceId into) {
+        tell(level, village, Component.translatable("citymustgrow.news.improving", village.name(), building(from), building(into)));
+    }
+
+    /** The village joins two of its buildings into one: a {@code from} and its neighbour become an {@code into}. */
+    public static void joining(ServerLevel level, Village village, ResourceId from, ResourceId neighbour, ResourceId into) {
+        tell(level, village, Component.translatable("citymustgrow.news.joining", village.name(), building(from),
+                building(neighbour), building(into)));
+    }
+
+    /** The village takes down a building that stands in the way of its main street. */
+    public static void demolishing(ServerLevel level, Village village, ResourceId building) {
+        tell(level, village, Component.translatable("citymustgrow.news.demolishing", village.name(), building(building)));
+    }
+
+    public static void demolished(ServerLevel level, Village village, ResourceId building) {
+        tell(level, village, Component.translatable("citymustgrow.news.demolished", village.name(), building(building)));
+    }
+
+    /** The village became the capital of its kingdom, of {@code villages} villages. */
+    public static void crowned(ServerLevel level, Village village, int villages) {
+        tell(level, village, Component.translatable("citymustgrow.news.crowned", village.name(), villages));
+    }
+
+    /** The village's line has a capital now: the village is of its kingdom. */
+    public static void joinedKingdom(ServerLevel level, Village village, String capital) {
+        tell(level, village, Component.translatable("citymustgrow.news.joined_kingdom", village.name(), capital));
+    }
+
     /** The village puts back what an attack took from one of its buildings (R3.12). */
     public static void repairing(ServerLevel level, Village village, ResourceId building) {
         tell(level, village, Component.translatable("citymustgrow.news.repairing", village.name(), building(building)));
     }
 
+    /** The village rose to a level: what it is now, by name. */
+    public static void levelUp(ServerLevel level, Village village, int reached) {
+        tell(level, village, Component.translatable("citymustgrow.news.level_up", village.name(), levelName(reached)));
+    }
+
+    /** The name of a level; a level a data pack added beyond the mod's own is called by its number. */
+    public static Component levelName(int level) {
+        return Component.translatableWithFallback("citymustgrow.level." + level, "level " + level);
+    }
+
     public static void storehouse(ServerLevel level, Village village) {
         tell(level, village, Component.translatable("citymustgrow.news.storehouse", village.name()));
+    }
+
+    /** The village chest left the bell for the storehouse: whoever looks for it should know. */
+    public static void storehouseMoved(ServerLevel level, Village village) {
+        tell(level, village, Component.translatable("citymustgrow.news.storehouse.moved", village.name()));
     }
 
     private static void tell(ServerLevel level, Village village, Component message) {

@@ -102,7 +102,7 @@ class ContentCodecsTest {
     @Test
     void building_types_read_templates_by_landscape_with_a_default() {
         var spec = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
-                {"priority": 10, "when": "free_homes < 2",
+                {"shelter": true,
                  "templates": {"plains": ["minecraft:village/plains/houses/plains_small_house_1"]},
                  "default": ["minecraft:village/plains/houses/plains_small_house_2"]}
                 """)).getOrThrow();
@@ -112,7 +112,7 @@ class ContentCodecsTest {
 
         var house = content.buildings().getFirst();
         assertThat(house.id()).isEqualTo(ResourceId.parse("citymustgrow:house"));
-        assertThat(house.priority()).isEqualTo(10);
+        assertThat(house.shelter()).isTrue();
         assertThat(house.templatesFor(Landscape.PLAINS))
                 .containsExactly(ResourceId.parse("village/plains/houses/plains_small_house_1"));
         assertThat(house.templatesFor(Landscape.DESERT))
@@ -122,32 +122,178 @@ class ContentCodecsTest {
     @Test
     void a_building_may_require_a_cartographer_level_from_one_to_five() {
         var tower = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
-                {"when": "population >= 8", "default": ["minecraft:village/plains/town_centers/plains_fountain_01"],
+                {"default": ["minecraft:village/plains/town_centers/plains_fountain_01"],
                  "requires_cartographer_level": 2}
                 """)).getOrThrow();
-        var plain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"when\": \"population >= 8\"}")).getOrThrow();
+        var plain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{}")).getOrThrow();
 
         assertThat(tower.requiresCartographerLevel()).isEqualTo(2);
         assertThat(plain.requiresCartographerLevel()).isZero();
         assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE,
-                json("{\"when\": \"population >= 8\", \"requires_cartographer_level\": 6}")).result()).isEmpty();
+                json("{\"requires_cartographer_level\": 6}")).result()).isEmpty();
     }
 
     @Test
-    void unknown_landscapes_are_rejected_and_unknown_metrics_reported() {
-        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
-                {"when": "free_homes < 2", "templates": {"moon": []}}
-                """)).error()).isPresent();
-        var moody = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
-                {"when": "mood < 2", "default": ["minecraft:a"]}
+    void a_building_may_wait_for_a_village_level() {
+        var market = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"level\": 3}")).getOrThrow();
+        var plain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{}")).getOrThrow();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "market"), market,
+                Identifier.fromNamespaceAndPath("citymustgrow", "hut"), plain)), 2, problem -> { });
+
+        assertThat(content.buildings()).extracting(type -> type.id().path() + " " + type.level())
+                .containsExactly("hut 1", "market 3");
+        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"level\": 0}")).result()).isEmpty();
+    }
+
+    @Test
+    void a_need_reads_its_pressure_and_the_ladder_of_buildings_that_answer_it() {
+        var hut = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{}")).getOrThrow();
+        var security = ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 20, "urgency": "population - 8", "when": "population >= 8", "answers": [
+                  {"building": "pack:watchtower", "when": "buildings.pack:watchtower < 1"},
+                  {"building": "pack:archer_tower"}]}
+                """)).getOrThrow();
+        var growth = ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("{\"pressure\": 8, \"next_level\": true}")).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE
+                .withBuildings(Map.of(Identifier.fromNamespaceAndPath("pack", "watchtower"), hut,
+                        Identifier.fromNamespaceAndPath("pack", "archer_tower"), hut))
+                .withNeeds(Map.of(Identifier.fromNamespaceAndPath("pack", "security"), security,
+                        Identifier.fromNamespaceAndPath("pack", "growth"), growth)), 2, problems::add);
+
+        assertThat(problems).isEmpty();
+        assertThat(content.needs()).extracting(need -> need.id().toString()).containsExactly("pack:growth", "pack:security");
+        var read = content.needs().getLast();
+        assertThat(read.pressure()).isEqualTo(20);
+        assertThat(read.nextLevel()).isFalse();
+        assertThat(read.answers()).extracting(answer -> answer.id().toString())
+                .containsExactly("pack:watchtower", "pack:archer_tower");
+        assertThat(content.needs().getFirst().nextLevel()).isTrue();
+        assertThat(content.needs().getFirst().answers()).isEmpty();
+        assertThat(content.progression().needs()).isEqualTo(content.needs());
+    }
+
+    @Test
+    void a_need_may_answer_with_a_work_that_is_no_building_and_read_what_the_world_knows() {
+        var light = ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 14, "when": "dark_spots > 0", "answers": [
+                  {"work": "citymustgrow:lamps", "when": "lamps < 12"},
+                  {"work": "citymustgrow:moat"}]}
                 """)).getOrThrow();
         var problems = new ArrayList<String>();
 
-        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(
-                Map.of(Identifier.fromNamespaceAndPath("pack", "temple"), moody)), 2, problems::add);
+        var content = ContentLoader.assemble(ContentFiles.NONE
+                .withNeeds(Map.of(Identifier.fromNamespaceAndPath("pack", "light"), light)), 2, problems::add);
 
-        assertThat(content.buildings()).isEmpty();
-        assertThat(problems).singleElement().asString().contains("pack:temple").contains("mood");
+        assertThat(content.needs()).singleElement().satisfies(need -> assertThat(need.answers()).singleElement()
+                .satisfies(answer -> {
+                    assertThat(answer.id()).isEqualTo(ResourceId.parse("citymustgrow:lamps"));
+                    assertThat(answer.work()).isTrue();
+                }));
+        assertThat(problems).singleElement().asString().contains("need pack:light answers with unknown work citymustgrow:moat");
+    }
+
+    @Test
+    void an_answer_is_a_building_or_a_work_never_both_nor_neither() {
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 5, "answers": [{"building": "pack:hut", "work": "citymustgrow:lamps"}]}
+                """)).result()).isEmpty();
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 5, "answers": [{"when": "population > 2"}]}
+                """)).result()).isEmpty();
+    }
+
+    @Test
+    void a_need_must_say_how_much_it_presses_between_nothing_and_a_hundred() {
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("{\"answers\": []}")).result()).isEmpty();
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("{\"pressure\": 101}")).result()).isEmpty();
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("{\"pressure\": -1}")).result()).isEmpty();
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("{\"pressure\": 5, \"when\": \"population >\"}")).result())
+                .isEmpty();
+        assertThat(ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("{\"pressure\": 5}")).result()).isPresent();
+    }
+
+    @Test
+    void a_need_that_cannot_be_used_is_reported_and_an_unknown_answer_is_dropped() {
+        var hut = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{}")).getOrThrow();
+        var moody = ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 10, "when": "mood < 2", "answers": [{"building": "pack:hut"}]}
+                """)).getOrThrow();
+        var moodyAnswer = ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 10, "answers": [{"building": "pack:hut", "when": "cheer < 2"}]}
+                """)).getOrThrow();
+        var lost = ContentCodecs.NEED.parse(JsonOps.INSTANCE, json("""
+                {"pressure": 10, "answers": [{"building": "pack:palace"}, {"building": "pack:hut"}]}
+                """)).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE
+                .withBuildings(Map.of(Identifier.fromNamespaceAndPath("pack", "hut"), hut))
+                .withNeeds(Map.of(Identifier.fromNamespaceAndPath("pack", "joy"), moody,
+                        Identifier.fromNamespaceAndPath("pack", "fun"), moodyAnswer,
+                        Identifier.fromNamespaceAndPath("pack", "pomp"), lost)), 2, problems::add);
+
+        assertThat(content.needs()).singleElement().satisfies(need -> {
+            assertThat(need.id()).isEqualTo(ResourceId.parse("pack:pomp"));
+            assertThat(need.answers()).extracting(answer -> answer.id().toString()).containsExactly("pack:hut");
+        });
+        assertThat(problems).hasSize(3)
+                .anyMatch(problem -> problem.contains("need pack:joy reads unknown metrics") && problem.contains("mood"))
+                .anyMatch(problem -> problem.contains("need pack:fun reads unknown metrics") && problem.contains("cheer"))
+                .anyMatch(problem -> problem.contains("need pack:pomp answers with unknown building pack:palace"));
+    }
+
+    @Test
+    void levels_are_named_after_the_level_they_lead_to_and_keep_the_words_of_what_they_ask() {
+        var village = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE,
+                json("{\"requires\": [\"built.citymustgrow:town_hall >= 1\"]}")).getOrThrow();
+        var town = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE,
+                json("{\"requires\": [\"population >= 8\", \"guards >= 1\", \"wall_closed >= 1\"]}")).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withLevels(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "3"), town,
+                Identifier.fromNamespaceAndPath("citymustgrow", "2"), village)), 2, problems::add);
+
+        assertThat(problems).isEmpty();
+        assertThat(content.levels().top()).isEqualTo(3);
+        assertThat(content.levels().above(2).orElseThrow().requires())
+                .extracting(com.devscafe.citymustgrow.core.rules.LevelRule.Requirement::text)
+                .containsExactly("population >= 8", "guards >= 1", "wall_closed >= 1");
+        assertThat(ContentCodecs.LEVEL.parse(JsonOps.INSTANCE, json("{\"requires\": [\"population >\"]}")).result())
+                .isEmpty();
+    }
+
+    @Test
+    void a_level_file_that_cannot_be_used_is_reported_and_the_levels_below_it_still_load() {
+        var fine = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE, json("{\"requires\": [\"population >= 2\"]}")).getOrThrow();
+        var moody = ContentCodecs.LEVEL.parse(JsonOps.INSTANCE, json("{\"requires\": [\"mood >= 2\"]}")).getOrThrow();
+        var problems = new ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withLevels(Map.of(
+                Identifier.fromNamespaceAndPath("pack", "2"), fine,
+                Identifier.fromNamespaceAndPath("pack", "3"), moody,
+                Identifier.fromNamespaceAndPath("pack", "4"), fine,
+                Identifier.fromNamespaceAndPath("pack", "capital"), fine,
+                Identifier.fromNamespaceAndPath("pack", "1"), fine)), 2, problems::add);
+
+        assertThat(content.levels().top()).isEqualTo(2);
+        assertThat(problems).hasSize(4)
+                .anyMatch(problem -> problem.contains("pack:capital"))
+                .anyMatch(problem -> problem.contains("pack:1"))
+                .anyMatch(problem -> problem.contains("level 3 reads unknown metrics: mood"))
+                .anyMatch(problem -> problem.contains("level 4 can never be reached"));
+        assertThat(ContentLoader.assemble(ContentFiles.NONE, 2, problems::add).levels().top()).isEqualTo(1);
+    }
+
+    @Test
+    void unknown_landscapes_are_rejected() {
+        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"templates": {"moon": []}}
+                """)).error()).isPresent();
     }
 
     @Test
@@ -236,5 +382,83 @@ class ContentCodecsTest {
         assertThat(ContentCodecs.WINDFALLS.parse(JsonOps.INSTANCE, json("""
                 {"cooldown_days": 10, "guarantee_days": 5}
                 """)).error()).isPresent();
+    }
+
+    @Test
+    void a_building_may_be_drawn_by_a_generator_and_only_by_one_that_exists() {
+        var house = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "house", "floors": 2, "beds": 4, "min_size": 7, "max_size": 11}}
+                """)).getOrThrow();
+        var plain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "house", "min_size": 5, "max_size": 5}}
+                """)).getOrThrow();
+        var castle = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "castle", "min_size": 5, "max_size": 9}}
+                """)).getOrThrow();
+        var problems = new java.util.ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "house"), house,
+                Identifier.fromNamespaceAndPath("citymustgrow", "hut"), plain,
+                Identifier.fromNamespaceAndPath("citymustgrow", "keep"), castle)), 2, problems::add);
+
+        assertThat(house.generated()).contains(new com.devscafe.citymustgrow.core.building.BuildingType.Generated("house", 2, 4, 7, 11));
+        assertThat(plain.generated()).contains(new com.devscafe.citymustgrow.core.building.BuildingType.Generated("house", 1, 0, 5, 5));
+        assertThat(content.buildings()).extracting(type -> type.id().path() + " " + type.generated().isPresent())
+                .containsExactly("house true", "hut true", "keep false");
+        assertThat(problems).singleElement().asString().contains("citymustgrow:keep").contains("castle");
+        for (var wrong : java.util.List.of(
+                "{\"generated\": {\"type\": \"house\", \"min_size\": 9, \"max_size\": 5}}",
+                "{\"generated\": {\"type\": \"house\", \"min_size\": 0, \"max_size\": 5}}",
+                "{\"generated\": {\"type\": \"house\", \"floors\": 0, \"min_size\": 5, \"max_size\": 5}}",
+                "{\"generated\": {\"type\": \"house\"}}")) {
+            assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json(wrong)).error()).as(wrong).isPresent();
+        }
+    }
+
+    @Test
+    void a_generated_building_may_ask_for_a_depth_other_than_its_width() {
+        var store = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "storehouse", "min_width": 9, "max_width": 13, "min_depth": 13, "max_depth": 17}}
+                """)).getOrThrow();
+        // One side given on its own, the other from the size that holds for both.
+        var deeper = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("""
+                {"generated": {"type": "storehouse", "min_size": 9, "max_size": 13, "max_depth": 19}}
+                """)).getOrThrow();
+
+        assertThat(store.generated()).contains(
+                new com.devscafe.citymustgrow.core.building.BuildingType.Generated("storehouse", 1, 0, 9, 13, 13, 17));
+        assertThat(deeper.generated()).contains(
+                new com.devscafe.citymustgrow.core.building.BuildingType.Generated("storehouse", 1, 0, 9, 13, 9, 19));
+        // It is written back the way it reads.
+        var written = ContentCodecs.BUILDING.encodeStart(JsonOps.INSTANCE, store).getOrThrow();
+        assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, written).getOrThrow().generated()).isEqualTo(store.generated());
+        for (var wrong : java.util.List.of(
+                "{\"generated\": {\"type\": \"storehouse\", \"min_width\": 9, \"max_width\": 13}}",
+                "{\"generated\": {\"type\": \"storehouse\", \"min_size\": 9, \"max_size\": 13, \"min_depth\": 15}}")) {
+            assertThat(ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json(wrong)).error()).as(wrong).isPresent();
+        }
+    }
+
+    @Test
+    void a_building_may_be_improved_into_another_and_only_into_one_that_exists() {
+        var house = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:manor\"}")).getOrThrow();
+        var manor = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"level\": 3}")).getOrThrow();
+        var lost = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:nowhere\"}")).getOrThrow();
+        var vain = ContentCodecs.BUILDING.parse(JsonOps.INSTANCE, json("{\"upgrades_to\": \"citymustgrow:tower\"}")).getOrThrow();
+        var problems = new java.util.ArrayList<String>();
+
+        var content = ContentLoader.assemble(ContentFiles.NONE.withBuildings(Map.of(
+                Identifier.fromNamespaceAndPath("citymustgrow", "house"), house,
+                Identifier.fromNamespaceAndPath("citymustgrow", "manor"), manor,
+                Identifier.fromNamespaceAndPath("citymustgrow", "hut"), lost,
+                Identifier.fromNamespaceAndPath("citymustgrow", "tower"), vain)), 2, problems::add);
+
+        assertThat(content.buildings()).extracting(type -> type.id().path() + " " + type.upgradesTo().map(better -> better.path()).orElse("-"))
+                .containsExactly("house manor", "hut -", "manor -", "tower -");
+        assertThat(content.progression().improvedFrom(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:manor")))
+                .containsExactly(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:house"));
+        assertThat(problems).hasSize(2).anyMatch(problem -> problem.contains("citymustgrow:hut"))
+                .anyMatch(problem -> problem.contains("citymustgrow:tower"));
     }
 }

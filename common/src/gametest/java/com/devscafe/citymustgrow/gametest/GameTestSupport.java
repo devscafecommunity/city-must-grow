@@ -23,6 +23,10 @@ final class GameTestSupport {
      */
     static net.minecraft.server.level.ServerPlayer connectPlayer(GameTestHelper helper, String name) {
         var server = helper.getLevel().getServer();
+        // With a player near, the census would people every test village around with villagers.
+        com.devscafe.citymustgrow.common.CityMustGrow.running().flatMap(mod -> mod.runtime())
+                .flatMap(runtime -> runtime.dimension(helper.getLevel().dimension()))
+                .ifPresent(dimension -> dimension.census().stopWatching());
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
                 new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name), false);
         var player = new net.minecraft.server.level.ServerPlayer(server, helper.getLevel(), cookie.gameProfile(),
@@ -66,6 +70,17 @@ final class GameTestSupport {
         helper.assertTrue(slot >= 0, "the chest should show " + item + (stock ? " in the stock" : " in the inventory"));
         menu.clicked(slot, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, player);
         menu.broadcastChanges();
+    }
+
+    /**
+     * Before every test: villages here set no lectern or cartography table in their squares. Tests
+     * run side by side, and a lectern gives a vanilla trade to an unemployed villager up to 48
+     * blocks away: the woodcutter of the test next door would turn librarian. The square has its
+     * own test, which furnishes it directly.
+     */
+    static void quietSquares(GameTestHelper helper) {
+        com.devscafe.citymustgrow.common.CityMustGrow.running().flatMap(com.devscafe.citymustgrow.common.CityMustGrow::runtime)
+                .ifPresent(runtime -> runtime.dimensions().forEach(dimension -> dimension.furnishSquares(false)));
     }
 
     /** Runs a command as the server console and returns Brigadier's result code. */

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_debug_command_raises_the_wall_at_once_in_the_style_of_any_level",
+  "environment": "citymustgrow:wall_debug_solo",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 40
+}

@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.defense.Healing;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import java.util.ArrayList;
@@ -59,8 +60,17 @@ final class ClericWard {
         return Optional.ofNullable(cares.get(village));
     }
 
-    /** One step of care for the village; true if its stock changed (the village must be saved). */
+    /** One step of care for the village, the cleric holding the rally point under alarm. */
     boolean step(VillageWatch watch, Healing healing, boolean alarm, long now) {
+        return step(watch, healing, alarm, now, watch.rally());
+    }
+
+    /**
+     * One step of care for the village; true if its stock changed (the village must be saved).
+     * Under alarm the cleric holds {@code gathering}, where the villagers are: the house most of
+     * them hide in, or the rally point in a village with no house.
+     */
+    boolean step(VillageWatch watch, Healing healing, boolean alarm, long now, Position gathering) {
         var village = watch.village();
         var cleric = clericOf(village);
         var hurt = hurt(watch, healing);
@@ -78,7 +88,7 @@ final class ClericWard {
                 watch.guards().contains(entity) ? Healing.Kind.GUARD : Healing.Kind.CIVILIAN)));
         long left = Math.max(0, nextHeal.getOrDefault(village.id(), 0L) - now);
         var order = healing.decide(SettlementScanner.position(cleric.get().blockPosition()), wounded, threats, alarm,
-                watch.rally(), left, healing.canPay(village.stockpile()));
+                gathering, left, healing.canPay(village.stockpile()));
         boolean changed = false;
         switch (order) {
             case Healing.Order.Heal heal -> {

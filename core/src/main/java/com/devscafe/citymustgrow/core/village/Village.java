@@ -1,6 +1,9 @@
 package com.devscafe.citymustgrow.core.village;
 
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -22,12 +25,13 @@ public final class Village {
     private final SimRandom random;
     private Storehouse storehouse;
     private Construction construction;
-    private int population;
+    private final Census census;
     private int homes;
+    private int level = VillageLevel.HAMLET;
     private long simulatedUntil;
 
     private Village(VillageId id, String name, VillageSite site, Stockpile stockpile, Workforce workforce,
-                    SimRandom random, int population, int homes, long simulatedUntil) {
+                    SimRandom random, int homes, long simulatedUntil) {
         this.id = Objects.requireNonNull(id, "id");
         this.name = Objects.requireNonNull(name, "name");
         this.site = Objects.requireNonNull(site, "site");
@@ -35,7 +39,7 @@ public final class Village {
         this.stockpile.limitedBy(good -> Storage.capacity(this, good));
         this.workforce = Objects.requireNonNull(workforce, "workforce");
         this.random = Objects.requireNonNull(random, "random");
-        this.population = population;
+        this.census = new Census(id.value().getMostSignificantBits() ^ Long.rotateLeft(id.value().getLeastSignificantBits(), 1));
         this.homes = homes;
         this.simulatedUntil = simulatedUntil;
     }
@@ -47,7 +51,7 @@ public final class Village {
     public static Village found(VillageId id, VillageSite site, String name, long worldSeed, long gameTime) {
         var random = SimRandom.seeded(worldSeed).fork(id.value().getMostSignificantBits())
                 .fork(id.value().getLeastSignificantBits());
-        return new Village(id, name, site, new Stockpile(), new Workforce(), random, 0, 0, gameTime);
+        return new Village(id, name, site, new Stockpile(), new Workforce(), random, 0, gameTime);
     }
 
     /** Rebuilds a village from persisted state; the result shares nothing with the snapshot. */
@@ -57,7 +61,7 @@ public final class Village {
         var workforce = new Workforce();
         workforce.assign(snapshot.workforce());
         var village = new Village(snapshot.id(), snapshot.name(), snapshot.site(), stockpile, workforce,
-                SimRandom.fromState(snapshot.randomState()), snapshot.population(), snapshot.homes(),
+                SimRandom.fromState(snapshot.randomState()), snapshot.homes(),
                 snapshot.simulatedUntil());
         village.policies.restore(snapshot.jobModifiers(), snapshot.rulesLastFired());
         village.workLedger.restore(snapshot.workDelivered());
@@ -65,6 +69,12 @@ public final class Village {
         village.plan.restore(snapshot.lots());
         village.construction = snapshot.construction().map(Construction::restore).orElse(null);
         village.life.restore(snapshot.life());
+        village.level = Math.max(VillageLevel.HAMLET, snapshot.level());
+        village.census.restore(snapshot.census());
+        // A village saved before it had a census counted its people only: they come, unnamed till now.
+        while (village.census.living() < snapshot.population()) {
+            village.census.arrive(village.day());
+        }
         return village;
     }
 
@@ -85,13 +95,53 @@ public final class Village {
         site = new VillageSite(center, site.landscape());
     }
 
+    /** How many live in the village: the living of its {@link #census()}. */
     public int population() {
-        return population;
+        return census.living();
+    }
+
+    /** The village's people by name, their families and who is in the world. */
+    public Census census() {
+        return census;
     }
 
     /** Beds observed around the meeting point: the housing capacity of the village. */
     public int homes() {
         return homes;
+    }
+
+    /** How far along the village is ({@link VillageLevel}): it starts a hamlet and only rises. */
+    public int level() {
+        return level;
+    }
+
+    /** Raises the village to {@code reached}; a level already passed is never lost. True if it rose. */
+    public boolean raiseLevel(int reached) {
+        if (reached <= level) {
+            return false;
+        }
+        level = reached;
+        return true;
+    }
+
+    /**
+     * Debug: puts the village at {@code level}, up or down. Nothing else goes by this way: a
+     * village earns its levels ({@link #raiseLevel}) and keeps them.
+     */
+    public void setLevel(int level) {
+        if (level < 1) {
+            throw new IllegalArgumentException("no level " + level);
+        }
+        this.level = level;
+    }
+
+    /** Buildings of this kind that stand (the one going up does not count yet). */
+    public int standing(ResourceId building) {
+        var rising = underway();
+        return (int) plan.lots().stream()
+                .filter(lot -> lot.building().equals(building))
+                .filter(lot -> rising.filter(lot::equals).isEmpty())
+                .count();
     }
 
     public void updateHomes(int observedHomes) {
@@ -180,15 +230,44 @@ public final class Village {
         return simulatedUntil;
     }
 
-    public void growPopulation(int amount) {
-        requireNonNegative(amount);
-        population += amount;
+    /** The day the village is living, by its own clock (what its chronicle dates by). */
+    public long day() {
+        return GameTime.day(simulatedUntil);
     }
 
-    /** Removes up to {@code amount} villagers; population never drops below zero. */
-    public void shrinkPopulation(int amount) {
+    /** {@code amount} more of {@code kind} happened to the village today ({@link Incidents}). */
+    public void witness(Incidents.Kind kind, long amount) {
+        life.incidents().record(day(), kind, amount);
+    }
+
+    /** How many of {@code kind} the village counted these last {@link Incidents#WINDOW_DAYS} days. */
+    public long lately(Incidents.Kind kind) {
+        return life.incidents().recent(kind, day());
+    }
+
+    /** {@code amount} grown newcomers come to live in the village. */
+    public void growPopulation(int amount) {
         requireNonNegative(amount);
-        population = Math.max(0, population - amount);
+        for (int i = 0; i < amount; i++) {
+            census.arrive(day());
+        }
+    }
+
+    /** {@code amount} children are born today to the village's couples. */
+    public void bear(int amount) {
+        requireNonNegative(amount);
+        census.bear(amount, day());
+    }
+
+    /** Up to {@code amount} villagers leave; population never drops below zero. Returns who left. */
+    public List<Inhabitant> shrinkPopulation(int amount) {
+        requireNonNegative(amount);
+        return census.depart(amount, day());
+    }
+
+    /** People of another village come to live here as they are. */
+    public void receive(List<Inhabitant> newcomers) {
+        census.receive(newcomers, day());
     }
 
     public void markSimulatedUntil(long gameTime) {
@@ -196,10 +275,10 @@ public final class Village {
     }
 
     public VillageSnapshot snapshot() {
-        return new VillageSnapshot(id, name, site, population, homes, stockpile.snapshot(), workforce.assignments(),
+        return new VillageSnapshot(id, name, site, population(), homes, stockpile.snapshot(), workforce.assignments(),
                 policies.jobModifiers(), policies.lastFired(), workLedger.entries(), storehouse(), plan.lots(),
                 construction().map(Construction::state), life.state(),
-                random.state(), simulatedUntil);
+                random.state(), simulatedUntil, level, census.state());
     }
 
     private static void requireNonNegative(int amount) {

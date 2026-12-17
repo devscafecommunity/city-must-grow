@@ -1,0 +1,12 @@
+{
+  "level": 6,
+  "shelter": true,
+  "generated": {
+    "type": "hall",
+    "floors": 3,
+    "min_width": 25,
+    "max_width": 27,
+    "min_depth": 23,
+    "max_depth": 24
+  }
+}

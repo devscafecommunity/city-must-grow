@@ -22,6 +22,64 @@ public enum Role {
     /** A step of the roof; its facing is the way up, towards the ridge. */
     ROOF('^', Matter.SOLID),
     RIDGE('=', Matter.SOLID),
+    /** A step of a porch's own roof, leaning on the wall; its facing is the way up, towards the wall. */
+    AWNING('a', Matter.SOLID),
+    /** A window in a wall; its facing is the way it looks out. */
+    WINDOW('#', Matter.SOLID),
+    /** The band of a wall at the level of an upper floor. */
+    BEAM('-', Matter.SOLID),
+    /** The first course of a wall, in stone: it keeps the wall's wood off the wet ground. */
+    BASE('S', Matter.SOLID),
+    /** The stack of a hearth, in a side wall and up through the roof to stand over the ridge. */
+    CHIMNEY('C', Matter.SOLID),
+    /** A bush against the foot of a wall, in the shelter of the roof's overhang. */
+    BUSH('&', Matter.SOLID),
+    /** The boards of a porch, laid level with the land in front of the door. */
+    DECK('k', Matter.SOLID),
+    /** A shutter folded back against the wall beside a window; its facing is the window's, out. */
+    SHUTTER('h', Matter.SOLID),
+    /** A slab run round the walls at the upper floor, under the overhang: the floor shows outside. */
+    LEDGE('l', Matter.SOLID),
+    /** The rail round a porch's open sides. */
+    RAIL('r', Matter.FURNITURE),
+    // What the larger structures are built of (towers, halls, churches, walls, bridges): one role per
+    // part, the palette's tier choosing the stone, so a village's level shows in all it raises.
+    /** The body of masonry: walls of stone, piers, the shaft of a tower. */
+    MASONRY('m', Matter.SOLID),
+    /** Dressed stone against the masonry: quoins at the corners, string courses, the frames of openings. */
+    DRESSED('M', Matter.SOLID),
+    /** A stone step; its facing is the way up (a buttress's slope, a stone roof, an outside stair). */
+    MASONRY_STAIR('s', Matter.SOLID),
+    /** A stone step upside down, jutting out of a wall: a corbel; its facing is the way back into the wall. */
+    CORBEL('c', Matter.SOLID),
+    /** A stone slab, on the lower half of its cell: a coping, a step of a walk. */
+    MASONRY_SLAB('t', Matter.SOLID),
+    /** A stone wall-post: the parapet between merlons, a balustrade, a pinnacle. */
+    PARAPET('w', Matter.SOLID),
+    /** Coloured glass, for a church's windows; its facing is the way it looks out. */
+    STAINED('g', Matter.SOLID),
+    /** A gate one opens, in a fence or a gateway; its facing is the way through. */
+    GATE('q', Matter.DOOR),
+    /** A lantern standing on what is under it. */
+    LANTERN('L', Matter.OPEN),
+    /** A barrel: stores, standing in the way. */
+    BARREL('z', Matter.FURNITURE),
+    /** A bale of hay: fodder stacked in a store or a stable. */
+    HAY('y', Matter.SOLID),
+    /** A bell, hung in a tower or standing on its frame. */
+    BELL('Q', Matter.FURNITURE),
+    /** The paving of a yard, a road or a bridge's deck, in place of the land's top block. */
+    PAVING('n', Matter.SOLID),
+    /** A whole block of the roof's own material, where a roof rises steeper than its steps: a spire's courses. */
+    SHINGLE('R', Matter.SOLID),
+    /** A trapdoor lying shut in a floor over the head of a stair; its facing is the way up the stair. */
+    HATCH('H', Matter.DOOR),
+    /** Stone weathered by the water: mossy at a bridge's waterline, here and there above it. */
+    WEATHERED('x', Matter.SOLID),
+    /** Beaten earth: the top of a track or a footpath, the land itself trodden bare, in place of the land's top block. */
+    TRACK('e', Matter.SOLID),
+    /** A step of the stairs inside; its facing is the way up. */
+    STEP('/', Matter.SOLID),
     /** The door's halves; their facing is the way in. */
     DOOR_LOWER('D', Matter.DOOR),
     DOOR_UPPER('d', Matter.DOOR),

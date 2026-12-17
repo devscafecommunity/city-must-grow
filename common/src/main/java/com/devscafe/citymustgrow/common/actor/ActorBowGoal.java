@@ -7,7 +7,8 @@ import net.minecraft.world.item.Items;
 /**
  * An archer actor's fight (R3.29): with a bow in hand it keeps its distance, draws (the vanilla
  * "using item" state, which the model shows as the bow pose) and looses a vanilla arrow, like a
- * skeleton. Out of range or sight it closes in.
+ * skeleton. Out of range or sight it closes in, unless the defense posted it (on a tower, on the
+ * wall): then it stays where it was put and waits for the target to come within range.
  */
 final class ActorBowGoal extends Goal {
 
@@ -54,7 +55,9 @@ final class ActorBowGoal extends Goal {
         boolean inRange = actor.distanceToSqr(target) <= RANGE * RANGE;
         if (!sees || !inRange) {
             actor.stopUsingItem();
-            actor.getNavigation().moveTo(target, SPEED);
+            if (!actor.holdingGround()) {
+                actor.getNavigation().moveTo(target, SPEED);
+            }
             return;
         }
         actor.getNavigation().stop();

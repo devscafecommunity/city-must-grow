@@ -4,15 +4,19 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.executeAt;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
 import com.devscafe.citymustgrow.common.defense.LevelDefense;
+import com.devscafe.citymustgrow.common.defense.ThreatFilter;
 import com.devscafe.citymustgrow.common.persistence.NetworkSavedData;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
+import com.devscafe.citymustgrow.core.defense.CivilianOrder;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.defense.GuardTactics;
 import com.devscafe.citymustgrow.core.network.Link;
+import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -29,6 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.block.BellBlock;
@@ -117,7 +122,9 @@ final class DefenseGameTests {
     static void aFoundVillageGetsItsGarrison(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Ferro Teste", CENTER, false);
-        village.growPopulation(GuardRecruitment.VILLAGERS_PER_GUARD);
+        // Ten people: the defense takes at most five of them (three guards, the spotter, the cleric).
+        village.growPopulation(10);
+        var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
         village.stockpile().deposit(ResourceId.parse("bow"), 1);
         villages(helper).save(village);
@@ -134,7 +141,9 @@ final class DefenseGameTests {
             var guards = hired.stream().map(helper.getLevel()::getEntity).toList();
             guards.forEach(guard -> helper.assertTrue(guard instanceof Actor actor && actor.isAlive()
                             && isNear(helper, actor, 12) && actor.combatant(),
-                    "every guard should be a fighting actor near the center"));
+                    "every guard should be a fighting actor near the center, got " + (guard instanceof Actor actor
+                            ? actor.persona() + " alive " + actor.isAlive() + " combatant " + actor.combatant() + " at "
+                            + helper.relativePos(actor.blockPosition()) : String.valueOf(guard))));
             var archetypes = guards.stream().map(guard -> ((Actor) guard).persona().orElseThrow()).sorted().toList();
             helper.assertTrue(archetypes.equals(List.of(GuardRecruitment.ARCHER_PERSONA, GuardRecruitment.GUARD_PERSONA,
                     GuardRecruitment.GUARD_PERSONA)), "the garrison is two soldiers and an archer: " + archetypes);
@@ -142,14 +151,28 @@ final class DefenseGameTests {
                     "the archer's bow comes from the village's stock");
             helper.assertTrue(guards.getFirst().getCustomName() != null
                             && guards.getFirst().getCustomName().getContents() instanceof TranslatableContents name
-                            && name.getKey().equals("citymustgrow.actor.of_village"),
-                    "a guard is named after the village it serves");
+                            && name.getKey().equals(com.devscafe.citymustgrow.common.census.Offices.PERSON_OF_VILLAGE),
+                    "a guard is named after the person it is and the village it serves");
+            // Guards come from the people: three of the six took up the office, three are villagers still.
+            helper.assertTrue(village.population() == 10 && village.census().serving().size() == 5,
+                    "the guards, the spotter and the cleric are five of the ten people, serving " + village.census().serving());
+            helper.assertTrue(guards.stream().allMatch(guard -> village.census().byBody(guard.getUUID()).isPresent()),
+                    "every guard is an inhabitant");
+            helper.assertTrue(people.stream().filter(Entity::isAlive).count() == 5, "five villagers are left");
             var spotter = rosters.spotter(village.id()).map(helper.getLevel()::getEntity);
             helper.assertTrue(spotter.filter(Actor.class::isInstance).map(Actor.class::cast)
                             .flatMap(Actor::persona).equals(Optional.of(LevelDefense.SPOTTER)),
                     "the village should have a spotter");
+            helper.assertTrue(village.census().byBody(spotter.orElseThrow().getUUID()).filter(person -> person.serving()).isPresent(),
+                    "the spotter is one of the people");
+            var cleric = village.census().serving().stream()
+                    .filter(person -> person.office().map(Object::toString).equals(Optional.of("citymustgrow:cleric")))
+                    .toList();
+            helper.assertTrue(cleric.size() == 1, "the cleric is one of the people: " + village.census().serving());
             var all = new ArrayList<Entity>(guards);
             all.add(spotter.orElseThrow());
+            all.addAll(people);
+            cleric.forEach(person -> person.body().map(helper.getLevel()::getEntity).ifPresent(all::add));
             cleanUp(helper, village, all);
         });
     }
@@ -159,6 +182,9 @@ final class DefenseGameTests {
      * blocks away, far beyond the actor's own sight (follow range 24), so only the defense's
      * Utility AI, warned from villager to villager, can send it. Its center sits at the west edge too, so
      * it runs alone, in {@code citymustgrow:defense_solo_actor}: one edge-centered scenario per batch.
+     *
+     * <p>The village's guards have their home in it (the ground they stroll on off duty); under orders
+     * it does not hold them ({@code ActorGameTests.aGuardUnderOrdersFightsBeyondItsHome}).
      */
     static void aHiredActorGuardAnswersAVillagersWarning(GameTestHelper helper) {
         buildFloor(helper);
@@ -185,6 +211,11 @@ final class DefenseGameTests {
             helper.assertFalse(husk.isAlive(), "the husk should have been killed by a hired actor");
             helper.assertTrue(husk.getLastHurtByMob() instanceof Actor, "a hired actor should be the one that killed it");
             helper.assertFalse(leftAlone.get(), "one actor must stay with the villagers at the center during the fight");
+            helper.assertTrue(guards.stream().allMatch(Actor::hasHome), "the village's guards should have their home in it");
+            // Step 4 of the progression: the village counts what threatened it (its need for security reads it).
+            helper.assertTrue(village.lately(Incidents.Kind.HOSTILES_SEEN) >= 1, "the village should count the husk it saw");
+            helper.assertTrue(village.lately(Incidents.Kind.HOSTILES_KILLED) >= 1,
+                    "the village should count the husk its guard killed");
             cleanUp(helper, village, List.of(guards.get(0), guards.get(1), lookouts.get(0), lookouts.get(1), lookouts.get(2)));
         });
     }
@@ -208,6 +239,183 @@ final class DefenseGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(isNear(helper, villager, houseCenter, GATHERED), "the villager should hide in the house");
             cleanUp(helper, village, List.of(villager, husk));
+        });
+    }
+
+    /**
+     * Sixth playtest: under alarm villagers hide in the houses at the heart of the village (its
+     * keep), never out in its square. The village has three houses, two near its center and one at
+     * its edge: the villager standing by the outer one still makes for one of the inner two, and
+     * the one at the bell goes into the nearest house instead of staying by the bell.
+     */
+    static void underAlarmVillagersHideInTheHousesAtTheHeartOfTheVillage(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Casas Teste");
+        var inner = new BlockPos(27, 0, 20);
+        var second = new BlockPos(14, 0, 22);
+        var outer = new BlockPos(38, 0, 38);
+        for (var origin : List.of(inner, second, outer)) {
+            village.plan().add(new Lot(HOUSE, SettlementScanner.position(helper.absolutePos(origin)), 5, 5));
+        }
+        villages(helper).save(village);
+        var atTheEdge = helper.spawn(EntityType.VILLAGER, new BlockPos(40, 1, 35));
+        var atTheBell = helper.spawn(EntityType.VILLAGER, CENTER.offset(0, 0, 2));
+        helper.runAfterDelay(2, () -> helper.assertTrue(executeAt(helper, helper.absolutePos(CENTER),
+                "citymustgrow debug alarm") == 1, "debug alarm should sound the village's alarm"));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(isNear(helper, atTheBell, inner.offset(2, 1, 2), GATHERED),
+                    "the villager at the bell should hide in the nearest house of the keep");
+            helper.assertFalse(isNear(helper, atTheBell, CENTER, 2.5), "nobody should stay out in the square");
+            helper.assertTrue(isNear(helper, atTheEdge, inner.offset(2, 1, 2), GATHERED)
+                            || isNear(helper, atTheEdge, second.offset(2, 1, 2), GATHERED),
+                    "the villager by the outer house should make for a house at the heart of the village");
+            cleanUp(helper, village, List.of(atTheEdge, atTheBell));
+        });
+    }
+
+    /**
+     * Sixth playtest: a villager inside its house stays in while hostiles are round it, alarm or
+     * not, instead of running out past them to the keep. The house has a roof, walls (the villager
+     * does not see the husk outside) and an open doorway on the side of the keep: nothing but the
+     * order keeps the villager in.
+     */
+    static void aVillagerAtHomeStaysInWhileHostilesAreRoundItsHouse(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Cerco Teste");
+        var home = new BlockPos(36, 0, 16);
+        var keep = new BlockPos(20, 0, 26);
+        village.plan().add(new Lot(HOUSE, SettlementScanner.position(helper.absolutePos(home)), 7, 7));
+        village.plan().add(new Lot(HOUSE, SettlementScanner.position(helper.absolutePos(keep)), 5, 5));
+        villages(helper).save(village);
+        BlockPos.betweenClosed(new BlockPos(36, 4, 16), new BlockPos(42, 4, 22))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE));
+        BlockPos.betweenClosed(new BlockPos(36, 1, 16), new BlockPos(42, 3, 22)).forEach(pos -> {
+            boolean wall = pos.getX() == 36 || pos.getX() == 42 || pos.getZ() == 16 || pos.getZ() == 22;
+            boolean doorway = pos.getX() == 36 && pos.getZ() == 19 && pos.getY() <= 2;
+            if (wall && !doorway) {
+                helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE);
+            }
+        });
+        var homeSpot = SettlementScanner.position(helper.absolutePos(home.offset(3, 1, 3)));
+        var villager = helper.spawn(EntityType.VILLAGER, home.offset(3, 1, 3));
+        var husk = helper.spawn(EntityType.HUSK, new BlockPos(39, 1, 25));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        helper.runAfterDelay(2, () -> helper.assertTrue(executeAt(helper, helper.absolutePos(CENTER),
+                "citymustgrow debug alarm") == 1, "debug alarm should sound the village's alarm"));
+        var wentToTheKeep = new AtomicBoolean();
+        var toldToStayIn = new java.util.concurrent.atomic.AtomicInteger();
+        var strayed = new java.util.ArrayList<String>();
+        helper.onEachTick(() -> {
+            if (isNear(helper, villager, keep.offset(2, 1, 2), GATHERED)) {
+                wentToTheKeep.set(true);
+            }
+            boolean told = defense(helper).report(village.id())
+                    .filter(report -> report.alarm() && report.indoors() == 1
+                            && report.civilians().contains(new CivilianOrder.Shelter(villager.getUUID(), homeSpot)))
+                    .isPresent();
+            if (told) {
+                toldToStayIn.incrementAndGet();
+            } else if (toldToStayIn.get() > 0 && strayed.size() < 3) {
+                strayed.add(helper.relativePos(villager.blockPosition()).toShortString());
+            }
+        });
+
+        helper.runAfterDelay(160, () -> {
+            var report = defense(helper).report(village.id()).orElseThrow();
+            villages(helper).remove(village.id());
+            helper.assertTrue(report.alarm(), "the alarm should be on");
+            helper.assertTrue(toldToStayIn.get() >= 120, "the villager, indoors, should be told to stay in its house all"
+                    + " along; it was for " + toldToStayIn.get() + " ticks of 160, and first not at " + strayed + ": "
+                    + report.civilians());
+            helper.assertFalse(wentToTheKeep.get(), "the villager should not have run out past the husk to the keep");
+            helper.assertTrue(isNear(helper, villager, home.offset(3, 1, 3), 6), "the villager should still be at home");
+            clearAbove(helper, 4);
+            cleanUp(helper, village, List.of(villager, husk));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Sixth playtest: a zombie down in a cave under the village is no threat. The husk stands four
+     * blocks from a villager with three solid blocks over its head: nobody is told to hide and no
+     * threat is known. With one block over it (a house's roof, not a cave's), it is a threat and the
+     * villager is told to get away from it.
+     */
+    static void aHostileDownInACaveIsNoThreat(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Caverna Teste");
+        var villager = helper.spawn(EntityType.VILLAGER, new BlockPos(30, 1, 26));
+        villager.setNoAi(true);
+        var husk = helper.spawn(EntityType.HUSK, new BlockPos(30, 1, 30));
+        husk.setNoAi(true);
+        husk.setPersistenceRequired();
+        for (int y = 4; y <= 6; y++) {
+            helper.setBlock(new BlockPos(30, y, 30), Blocks.STONE);
+        }
+
+        helper.runAfterDelay(40, () -> {
+            var report = defense(helper).report(village.id()).orElseThrow();
+            if (ThreatFilter.counts(husk) || !report.threats().isEmpty() || !report.civilians().isEmpty()) {
+                villages(helper).remove(village.id());
+            }
+            helper.assertFalse(ThreatFilter.counts(husk), "a husk under three blocks of stone is down in a cave");
+            helper.assertTrue(report.threats().isEmpty(), "the village should know no threat: " + report.threats());
+            helper.assertTrue(report.civilians().isEmpty(), "nobody should hide from it: " + report.civilians());
+            helper.setBlock(new BlockPos(30, 5, 30), Blocks.AIR);
+            helper.setBlock(new BlockPos(30, 6, 30), Blocks.AIR);
+        });
+        helper.runAfterDelay(80, () -> {
+            var report = defense(helper).report(village.id()).orElseThrow();
+            villages(helper).remove(village.id());
+            helper.assertTrue(ThreatFilter.counts(husk), "a husk under a roof one block thick is in a house: a threat");
+            helper.assertTrue(report.civilians().stream().anyMatch(order -> order.civilian().equals(villager.getUUID())),
+                    "the villager should be told to get away from it: " + report.civilians());
+            clearAbove(helper, 6);
+            cleanUp(helper, village, List.of(villager, husk));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Sixth playtest: the spotter keeps moving. It walks the village's round without end, stopping
+     * a few seconds at each point to look round (it used to stand half the time and cross to one
+     * point a minute, two stops at most in this test's time): it walks a good way round the village
+     * and stops at three points of the round or more.
+     */
+    static void theSpotterWalksItsRoundAndStopsToLookRound(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Vigia Teste");
+        helper.assertTrue(executeAt(helper, helper.absolutePos(CENTER.offset(2, 0, 0)),
+                "citymustgrow debug actor " + LevelDefense.SPOTTER) == 1, "debug actor should spawn a spotter");
+        var spotter = helper.getEntities(ActorType.get(), CENTER.offset(2, 0, 0), 1).getFirst();
+        helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE)
+                .setSpotter(village.id(), Optional.of(spotter.getUUID()));
+        var last = new java.util.concurrent.atomic.AtomicReference<>(spotter.position());
+        var walked = new java.util.concurrent.atomic.AtomicReference<>(0.0);
+        var stops = new java.util.concurrent.atomic.AtomicInteger();
+        var standing = new AtomicBoolean();
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 10 != 0) {
+                return;
+            }
+            double step = spotter.position().distanceTo(last.get());
+            last.set(spotter.position());
+            walked.set(walked.get() + step);
+            // A stop is counted once, when it begins, and only out on the round.
+            boolean still = step < 0.05 && !isNear(helper, spotter, CENTER, 12);
+            if (still && !standing.get()) {
+                stops.incrementAndGet();
+            }
+            standing.set(still);
+        });
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(walked.get() >= 30, "the spotter should keep walking its round, walked " + walked.get());
+            helper.assertTrue(stops.get() >= 3, "the spotter should stop to look round at the points of its round, stopped "
+                    + stops.get());
+            cleanUp(helper, village, List.of(spotter));
         });
     }
 
@@ -401,6 +609,22 @@ final class DefenseGameTests {
         return cleric;
     }
 
+    /**
+     * A grown villager in the world for each of the village's people still without one, bound to
+     * them as the census would (guards are enlisted from these). They stand still near {@code relative}.
+     */
+    private static List<Villager> inTheWorld(GameTestHelper helper, Village village, BlockPos relative) {
+        var villagers = new ArrayList<Villager>();
+        var census = village.census();
+        for (var person : census.unbound()) {
+            var villager = helper.spawn(EntityType.VILLAGER, relative.offset(villagers.size() % 3, 0, villagers.size() / 3));
+            villager.setNoAi(true);
+            census.bind(person.id(), villager.getUUID());
+            villagers.add(villager);
+        }
+        return villagers;
+    }
+
     private static Actor hireActorGuard(GameTestHelper helper, Village village, BlockPos relative) {
         return hireActorGuard(helper, village, relative, GuardRecruitment.GUARD_PERSONA.toString());
     }
@@ -503,6 +727,8 @@ final class DefenseGameTests {
         var level = helper.getLevel();
         var village = foundVillage(helper, "Baixas Teste");
         village.growPopulation(6);
+        // The replacement is enlisted from the village's people.
+        var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, 40);
         villages(helper).save(village);
         var rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
@@ -518,7 +744,9 @@ final class DefenseGameTests {
             helper.assertTrue(rosters.lost(village.id()) == 1, "the village should count one guard lost");
             helper.assertTrue(rosters.unreplaced(village.id()) == 0 && hired.size() == 2,
                     "the fallen guard should be replaced at once, roster " + hired);
-            cleanUp(helper, village, hired.stream().map(level::getEntity).filter(Objects::nonNull).toList());
+            var all = new ArrayList<Entity>(hired.stream().map(level::getEntity).filter(Objects::nonNull).toList());
+            all.addAll(people);
+            cleanUp(helper, village, all);
         });
     }
 
@@ -559,6 +787,32 @@ final class DefenseGameTests {
         });
     }
 
+    /**
+     * Decision §4: past its founding garrison a village enlists only at a strategist's table, up to
+     * what its level allows (a hamlet: 4) and its people (at most half). Used, the table tells it.
+     */
+    static void aStrategistsTableLetsTheVillageFieldGuardsPastItsGarrison(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Mesa Teste");
+        village.growPopulation(10);
+        villages(helper).save(village);
+        var defense = defense(helper);
+        helper.assertTrue(defense.guardCap(village) == GuardTactics.ROUND_GUARDS,
+                "without a table only the garrison, got " + defense.guardCap(village));
+        var table = CENTER.offset(3, 0, 3);
+        helper.setBlock(table, com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block());
+        var report = defense.tableReport(helper.absolutePos(table));
+        helper.assertTrue(report.isPresent() && report.get().getContents() instanceof TranslatableContents told
+                        && told.getKey().equals("citymustgrow.strategist_table.report"),
+                "the table tells of the village's guards: " + report);
+        helper.assertTrue(defense.guardCap(village) == 4, "a hamlet with a table may field 4, got " + defense.guardCap(village));
+        helper.setBlock(table, net.minecraft.world.level.block.Blocks.AIR);
+        defense.tableReport(helper.absolutePos(table));
+        helper.assertTrue(defense.guardCap(village) == GuardTactics.ROUND_GUARDS, "the table broken, only the garrison again");
+        cleanUp(helper, village, List.of());
+        helper.succeed();
+    }
+
     /** R3.13: a player who kills a hostile the village watches earns standing with it. */
     static void aPlayerWhoKillsAHostileEarnsStanding(GameTestHelper helper) {
         buildFloor(helper);
@@ -592,6 +846,17 @@ final class DefenseGameTests {
         double dx = entity.getX() - (center.getX() + 0.5);
         double dz = entity.getZ() - (center.getZ() + 0.5);
         return dx * dx + dz * dz <= distance * distance;
+    }
+
+    private static LevelDefense defense(GameTestHelper helper) {
+        return CityMustGrow.running().orElseThrow().runtime().orElseThrow().dimension(helper.getLevel().dimension())
+                .orElseThrow().defense();
+    }
+
+    /** Takes away what a test built above the floor, up to {@code height}. */
+    private static void clearAbove(GameTestHelper helper, int height) {
+        BlockPos.betweenClosed(new BlockPos(0, 2, 0), new BlockPos(47, height, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
     }
 
     private static void buildFloor(GameTestHelper helper) {

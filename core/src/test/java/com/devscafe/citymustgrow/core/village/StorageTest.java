@@ -30,7 +30,7 @@ class StorageTest {
 
     @Test
     void the_town_hall_and_every_storehouse_add_room() {
-        lot(VillageTier.TOWN_HALL, 0);
+        lot(VillageLevel.TOWN_HALL, 0);
         lot(Storage.STOREHOUSE, 10);
         lot(Storage.STOREHOUSE, 20);
 

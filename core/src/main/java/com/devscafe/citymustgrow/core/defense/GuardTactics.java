@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -17,7 +16,14 @@ import java.util.stream.Stream;
  * villager in danger, hold the rally point, patrol) gets a score from simple considerations:
  * distance, how close the threat is to the village and to villagers, whether the alarm is on.
  *
- * <p>Orders are given in three passes:
+ * <p>Before anything else the archers man the posts ({@link #manPosts}): the top of an archer
+ * tower, the walk of the wall. Calm, each holds a post while there is one free, spread out. With
+ * threats known, a post is manned only where it is of use: a threat within {@link #POST_COVER}
+ * blocks of it, and the archer no farther from the post than from that threat (walls are for
+ * what is beyond them; a hostile already among the houses is fought on the ground). Under alarm
+ * with nothing seen yet, they go up and wait.
+ *
+ * <p>The other guards get their orders in three passes:
  * <ol>
  *   <li><b>Reserve</b>: whenever there is danger, someone stays with the villagers (one guard, or a
  *       third of them under alarm). The reserve is the guard nearest the rally point (one out on its
@@ -31,15 +37,18 @@ import java.util.stream.Stream;
  * Ties break by id, so the same situation always gives the same orders.
  *
  * <p>Escorting is covering a villager's way to safety: a villager is exposed when a threat is close
- * to it or to its path to the rally point, and the guard stands on that path between the threat and
+ * to it or to its path to its refuge (the house it was told to hide in; the rally point if it has
+ * no order), and the guard stands on that path between the threat and
  * the villager, so the villager runs past the guard instead of the guard chasing the villager.
  *
- * <p>When the village is calm, day and night, the first two guards walk the perimeter round
+ * <p>The rounds are walked through {@link Rounds}: the route is a suggestion, and a guard with no
+ * way to a point of it goes on to the next, or strolls a while. When the village is calm, day
+ * and night, the first two guards walk the perimeter round
  * around the outer buildings, one each way (so between them they pass every point twice as often),
  * and the third walks the inner round around the village's heart, keeping its ways out clear
  * (second playtest: one guard on a plain ring was not a watch). Any guard beyond those goes about
  * its vanilla life by day; at night half of them, taking turns night after night, walk the
- * perimeter too while the others rest at the village's heart.
+ * perimeter too while the others rest at the village's heart, or in the bunks of its garrison.
  */
 public final class GuardTactics {
 
@@ -71,6 +80,16 @@ public final class GuardTactics {
     /** Guards within this many blocks of each other count as equally near the rally point for the reserve. */
     private static final int RESERVE_STEP = 8;
     private static final long DAY_TICKS = 24_000;
+    /** A post is manned against a threat this close to it: it will soon be within bowshot. */
+    static final int POST_COVER = 24;
+    /** An archer already on its post keeps it while a threat is this close: no going up and down as the threat wavers. */
+    static final int POST_KEEP = 32;
+    /** An archer this close to its post is on it. */
+    private static final int ON_POST = 2;
+    /** With nothing to shoot at, archers stand at least this far from each other if there are posts enough. */
+    static final int POST_SPREAD = 16;
+    /** What a post beside a manned one costs, in blocks of walking. */
+    private static final double CROWDED_POST = 1_000;
 
     /** A candidate action: guards competing for the same {@code job} crowd each other. */
     private record Option(Object job, boolean exclusive, double score, GuardOrder order) {
@@ -94,24 +113,32 @@ public final class GuardTactics {
         return plan(situation, threats, alarm, squad, List.of(situation.rally()));
     }
 
-    /**
-     * One order per guard, by guard id. The reserve spreads over {@code holdPoints} (the refuges
-     * where villagers gather, busiest first), one guard per point in turn.
-     */
+    /** Rounds with no memory (each guard makes for the point after the one nearest to it), villagers bound for the rally point. */
     public List<GuardOrder> plan(Situation situation, List<Threat> threats, boolean alarm, Squad squad,
                                  List<Position> holdPoints) {
+        return plan(situation, threats, alarm, squad, holdPoints, new Rounds(), Map.of());
+    }
+
+    /**
+     * One order per guard, by guard id. The reserve spreads over {@code holdPoints} (the refuges
+     * where villagers gather, busiest first), one guard per point in turn. Calm guards walk their
+     * {@code rounds}; {@code refuges} is where each villager under orders is going, so the guards
+     * cover its way there.
+     */
+    public List<GuardOrder> plan(Situation situation, List<Threat> threats, boolean alarm, Squad squad,
+                                 List<Position> holdPoints, Rounds rounds, Map<UUID, Position> refuges) {
         var guards = Actor.byId(situation.guards());
         if (threats.isEmpty()) {
             squad.standDown();
         }
         if (threats.isEmpty() && !alarm) {
-            return calmWatch(situation, guards);
+            return calmWatch(situation, guards, rounds);
         }
         var points = holdPoints.isEmpty() ? List.of(situation.rally()) : List.copyOf(holdPoints);
         var picture = new Picture(situation, threats.stream().sorted(Comparator.comparing(Threat::id)).toList(), alarm,
-                points);
-        var orders = new TreeMap<UUID, GuardOrder>();
-        var free = new ArrayList<>(guards);
+                points, refuges);
+        var orders = new TreeMap<UUID, GuardOrder>(manPosts(situation, guards, picture.threats));
+        var free = new ArrayList<>(guards.stream().filter(guard -> !orders.containsKey(guard.id())).toList());
         var reserve = reserve(picture, free, orders);
         assignGreedily(picture, free, orders, reserve);
         formSquad(picture, guards, orders, squad);
@@ -139,53 +166,104 @@ public final class GuardTactics {
     }
 
     /**
-     * Calm: every archer holds a post on an archer tower while there is one free (RP.1); of the
-     * rest, the perimeter guards walk it one each way, the third the inner round; the others live
-     * their vanilla life by day and, at night, take turns between the perimeter and resting.
+     * The archers that hold a post, and which. The pair of archer and free post that costs least
+     * is taken, again and again: the walk from the archer to the post, and with threats known how
+     * far the post is from the nearest of them (see the class comment for which posts count then);
+     * with none, a post beside one already manned comes last, so the archers spread out.
      */
-    private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards) {
+    private static Map<UUID, GuardOrder> manPosts(Situation situation, List<Actor> guards, List<Threat> threats) {
+        var posted = new TreeMap<UUID, GuardOrder>();
+        var archers = new ArrayList<>(guards.stream().filter(guard -> situation.archers().contains(guard.id())).toList());
+        var freePosts = new ArrayList<>(situation.posts().stream().sorted().distinct().toList());
+        var manned = new ArrayList<Position>();
+        while (!archers.isEmpty() && !freePosts.isEmpty()) {
+            Actor bestArcher = null;
+            Position bestPost = null;
+            double bestCost = Double.MAX_VALUE;
+            for (var archer : archers) {
+                for (var post : freePosts) {
+                    double cost = postCost(archer, post, threats, manned);
+                    if (cost < bestCost) {
+                        bestArcher = archer;
+                        bestPost = post;
+                        bestCost = cost;
+                    }
+                }
+            }
+            if (bestArcher == null) {
+                break;
+            }
+            archers.remove(bestArcher);
+            freePosts.remove(bestPost);
+            manned.add(bestPost);
+            posted.put(bestArcher.id(), new GuardOrder.Post(bestArcher.id(), bestPost));
+        }
+        return posted;
+    }
+
+    /** What it costs the archer to man the post, in blocks; {@link Double#MAX_VALUE} if the post is of no use now. */
+    private static double postCost(Actor archer, Position post, List<Threat> threats, List<Position> manned) {
+        double walk = Math.sqrt(archer.position().distanceSquared(post));
+        if (threats.isEmpty()) {
+            boolean crowded = manned.stream().anyMatch(other -> other.distanceSquared(post) < (long) POST_SPREAD * POST_SPREAD);
+            return walk + (crowded ? CROWDED_POST : 0);
+        }
+        var nearest = threats.stream()
+                .min(Comparator.comparingLong((Threat threat) -> threat.position().distanceSquared(post))
+                        .thenComparing(Threat::id))
+                .orElseThrow();
+        double fromPost = Math.sqrt(nearest.position().distanceSquared(post));
+        boolean onIt = archer.isWithin(post, ON_POST);
+        if (fromPost > (onIt ? POST_KEEP : POST_COVER)
+                || (!onIt && walk > Math.sqrt(archer.position().distanceSquared(nearest.position())))) {
+            return Double.MAX_VALUE;
+        }
+        return walk + fromPost;
+    }
+
+    /**
+     * Calm: every archer holds a post (the top of an archer tower, the walk of the wall) while
+     * there is one free (RP.1, {@link #manPosts}); of the rest, the perimeter guards walk it one each way, the third the inner round; the others live
+     * their vanilla life by day and, at night, take turns between the perimeter and resting: in the
+     * bunks of a garrison if the village has one, else in the shelter nearest the rally point.
+     */
+    private static List<GuardOrder> calmWatch(Situation situation, List<Actor> guards, Rounds rounds) {
         var perimeter = roundRoute(situation);
         var inner = innerRoute(situation);
         var rest = situation.shelters().stream().sorted()
                 .min(Comparator.comparingLong(shelter -> shelter.distanceSquared(situation.rally())))
                 .orElse(situation.rally());
         long night = situation.now() / DAY_TICKS;
-        var orders = new ArrayList<GuardOrder>();
-        // RP.1: the closest archer and free post (the top of an archer tower) pair up first, then the
-        // next closest, so an archer standing by a tower keeps it.
-        var posted = new TreeSet<UUID>();
-        var archers = new ArrayList<>(guards.stream().filter(guard -> situation.archers().contains(guard.id())).toList());
-        var freePosts = new ArrayList<>(situation.posts().stream().sorted().toList());
-        while (!archers.isEmpty() && !freePosts.isEmpty()) {
-            Actor bestArcher = archers.getFirst();
-            Position bestPost = freePosts.getFirst();
-            for (var archer : archers) {
-                for (var post : freePosts) {
-                    if (post.distanceSquared(archer.position()) < bestPost.distanceSquared(bestArcher.position())) {
-                        bestArcher = archer;
-                        bestPost = post;
-                    }
-                }
-            }
-            archers.remove(bestArcher);
-            freePosts.remove(bestPost);
-            posted.add(bestArcher.id());
-            orders.add(new GuardOrder.Post(bestArcher.id(), bestPost));
-        }
-        var others = guards.stream().filter(guard -> !posted.contains(guard.id())).toList();
+        // RP.1: the closest archer and free post pair up first, then the next closest, so an
+        // archer standing by a tower keeps it.
+        var posted = manPosts(situation, guards, List.of());
+        var orders = new ArrayList<GuardOrder>(posted.values());
+        var others = guards.stream().filter(guard -> !posted.containsKey(guard.id())).toList();
+        var bunks = situation.bunks().stream().sorted().toList();
+        int resting = 0;
         for (int i = 0; i < others.size(); i++) {
             var guard = others.get(i);
-            var here = guard.position();
+            if (i >= ROUND_GUARDS && situation.night() && (i + night) % 2 != 0) {
+                // A garrison gives each resting guard a bunk of its own, in turn; with none, all rest in one shelter.
+                orders.add(new GuardOrder.Rest(guard.id(), bunks.isEmpty() ? rest : bunks.get(resting++ % bunks.size())));
+                continue;
+            }
             orders.add(switch (i) {
-                case 0 -> new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, 1));
-                case 1 -> new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, -1));
-                case 2 -> new GuardOrder.Round(guard.id(), Routes.next(inner, here, 1));
+                case 0 -> round(rounds, guard, perimeter, 1, situation.now());
+                case 1 -> round(rounds, guard, perimeter, -1, situation.now());
+                case 2 -> round(rounds, guard, inner, 1, situation.now());
                 default -> !situation.night() ? new GuardOrder.Patrol(guard.id())
-                        : (i + night) % 2 == 0 ? new GuardOrder.Round(guard.id(), Routes.next(perimeter, here, 1))
-                        : new GuardOrder.Rest(guard.id(), rest);
+                        : round(rounds, guard, perimeter, 1, situation.now());
             });
         }
         return orders;
+    }
+
+    /** On to the next point of the round; a guard that found no way along it strolls a while instead ({@link Rounds}). */
+    private static GuardOrder round(Rounds rounds, Actor guard, List<Position> route, int direction, long now) {
+        return rounds.next(guard.id(), guard.position(), route, direction, now)
+                .<GuardOrder>map(waypoint -> new GuardOrder.Round(guard.id(), waypoint))
+                .orElseGet(() -> new GuardOrder.Patrol(guard.id()));
     }
 
     /** The perimeter round, or {@link #ROUND_POINTS} points on a ring {@link #ROUND_RADIUS} blocks around the rally point. */
@@ -294,8 +372,11 @@ public final class GuardTactics {
         private final Map<UUID, Position> covers = new TreeMap<>();
         private final Map<UUID, Double> danger = new LinkedHashMap<>();
         private final List<Position> holdPoints;
+        private final Map<UUID, Position> refuges;
 
-        Picture(Situation situation, List<Threat> threats, boolean alarm, List<Position> holdPoints) {
+        Picture(Situation situation, List<Threat> threats, boolean alarm, List<Position> holdPoints,
+                Map<UUID, Position> refuges) {
+            this.refuges = refuges;
             this.situation = situation;
             this.threats = threats;
             this.alarm = alarm;
@@ -309,13 +390,14 @@ public final class GuardTactics {
         }
 
         /**
-         * Where to stand to cover the villager's way to the rally point from the threat nearest that
+         * Where to stand to cover the villager's way to its refuge (the rally point, if it has no order) from the threat nearest that
          * way, if one is within the danger radius of it: on the way, a step towards the threat.
          */
         private Optional<Position> cover(Actor civilian) {
             long reach = (long) settings.dangerRadius() * settings.dangerRadius();
             return threats.stream()
-                    .map(threat -> new Cover(threat, closestOnPath(civilian.position(), rally(), threat.position())))
+                    .map(threat -> new Cover(threat, closestOnPath(civilian.position(),
+                            refuges.getOrDefault(civilian.id(), rally()), threat.position())))
                     .filter(candidate -> candidate.distanceSquared() <= reach)
                     .min(Comparator.comparingDouble(Cover::distanceSquared).thenComparing(candidate -> candidate.threat().id()))
                     .map(Cover::standAt);

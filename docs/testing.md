@@ -11,6 +11,7 @@ Só a borda precisa do jogo.
 | Simulação | Vilas a evoluir dias de jogo; offline ≡ online | JUnit, seed fixa | ms–s |
 | Arquitetura | Camadas, sem ciclos, sem relógio/RNG escondidos | ArchUnit | s |
 | Dados | JSON de regras e blueprints válidos | Validador próprio | s |
+| Levantamento | O gerador de estruturas cumpre as regras de refinamento em todos os tamanhos | `SurveyTest` (relatório em `core/build/reports/structure/survey.txt`) | s |
 | Integração | Mixins aplicam, Brain executa ordens, SavedData persiste | GameTest vanilla | min |
 | Multiplayer | Trades concorrentes, reputação por UUID | GameTest + jogadores simulados | min |
 

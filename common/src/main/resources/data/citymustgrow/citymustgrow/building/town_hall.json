@@ -1,8 +1,16 @@
 {
+  "level": 1,
   "shelter": true,
-  "priority": 100,
   "blocking": true,
-  "when": "population >= 2 and buildings.citymustgrow:town_hall < 1",
+  "upgrades_to": "citymustgrow:manor",
+  "generated": {
+    "type": "hall",
+    "floors": 1,
+    "min_width": 13,
+    "max_width": 15,
+    "min_depth": 11,
+    "max_depth": 13
+  },
   "templates": {
     "plains": [
       "minecraft:village/plains/houses/plains_temple_3"

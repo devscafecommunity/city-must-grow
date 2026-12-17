@@ -62,6 +62,31 @@ class ErrandTaskTest {
     }
 
     @Test
+    void whoever_sent_the_errand_is_told_when_it_is_given_up_and_only_then() {
+        var stuck = new Walker();
+        stuck.stuck = true;
+        var done = new AtomicInteger();
+        var givenUp = new AtomicInteger();
+        var errand = new ErrandTask(stuck, new Position(10, 0, 0), done::incrementAndGet, givenUp::incrementAndGet);
+        for (int i = 0; i <= ErrandTask.PATIENCE + 5; i++) {
+            errand.step();
+        }
+        assertThat(done).hasValue(0);
+        assertThat(givenUp).hasValue(1);
+
+        var arrived = new AtomicInteger();
+        var reached = new ErrandTask(new Walker(), new Position(10, 0, 0), done::incrementAndGet, arrived::incrementAndGet);
+        for (int i = 0; i < 20; i++) {
+            reached.step();
+        }
+        var stopped = new ErrandTask(new Walker(), new Position(10, 0, 0), done::incrementAndGet, arrived::incrementAndGet);
+        stopped.stop();
+        stopped.step();
+        assertThat(done).hasValue(1);
+        assertThat(arrived).hasValue(0);
+    }
+
+    @Test
     void a_stopped_errand_is_not_done() {
         var done = new AtomicInteger();
         var errand = new ErrandTask(new Walker(), new Position(1, 0, 0), done::incrementAndGet);

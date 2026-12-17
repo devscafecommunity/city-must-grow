@@ -110,14 +110,14 @@ final class ConstructionCraftGameTests {
         buildAtOnce(village, house.blueprint(), new LevelConstruction(level, blueprints));
         var center = village.site().center();
 
-        var whole = BuildingInspection.inspect(level, house, site.lot(), site.rotation(), center);
-        helper.assertTrue(!whole.missingBlocks() && whole.door().isPresent(), "a whole house misses nothing: " + whole);
+        var whole = BuildingInspection.inspect(level, house, site.lot(), site.rotation());
+        helper.assertTrue(whole.sound() && whole.door().isPresent(), "a whole house misses nothing: " + whole);
+        var door = whole.door().orElseThrow();
         new LevelFootpaths(level).connect(village, site.lot(),
                 Optional.of(house.blueprint().front().rotated(site.rotation())));
-        var connected = BuildingInspection.inspect(level, house, site.lot(), site.rotation(), center);
-        helper.assertTrue(connected.sound(), "with its footpath the house is sound: " + connected.problems());
+        helper.assertTrue(BuildingInspection.opensOntoAWay(level, door, site.lot(), center),
+                "with its footpath laid the door opens onto a way");
 
-        var door = connected.door().orElseThrow();
         helper.assertTrue(BuildingInspection.hangBanner(level, door, site.lot(), "lime"),
                 "the banner should hang beside the door at " + door.toShortString() + ": "
                         + BlockPos.betweenClosedStream(door.offset(-1, 0, -1), door.offset(1, 1, 1))
@@ -127,17 +127,17 @@ final class ConstructionCraftGameTests {
                 .anyMatch(pos -> level.getBlockState(pos).is(Blocks.LIME_WALL_BANNER)), "a lime banner hangs by the door");
 
         level.setBlock(door.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        int top = house.blueprint().placements().stream().filter(placement -> placement.kind().builds())
+        int top = house.blueprint().placements().stream().filter(placement -> placement.kind() == Placement.Kind.SOLID)
                 .filter(placement -> house.blueprint().items().containsKey(placement.state()))
                 .mapToInt(Placement::y).max().orElseThrow();
         var roofBlock = house.blueprint().placements().stream()
-                .filter(placement -> placement.y() == top && placement.kind().builds())
+                .filter(placement -> placement.y() == top && placement.kind() == Placement.Kind.SOLID)
                 .filter(placement -> house.blueprint().items().containsKey(placement.state()))
                 .findFirst().orElseThrow();
         var roofAt = Orientation.place(site.lot(), house.blueprint(), site.rotation(), roofBlock);
         level.setBlock(new BlockPos(roofAt.x(), roofAt.y(), roofAt.z()), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
 
-        var broken = BuildingInspection.inspect(level, house, site.lot(), site.rotation(), center);
+        var broken = BuildingInspection.inspect(level, house, site.lot(), site.rotation());
         helper.assertTrue(broken.problems().contains(BuildingInspection.Problem.DOOR)
                 && broken.problems().contains(BuildingInspection.Problem.ROOF) && broken.missingBlocks(),
                 "a missing door half and roof block should be found: " + broken.problems());

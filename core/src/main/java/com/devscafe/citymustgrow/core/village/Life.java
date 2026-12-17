@@ -9,7 +9,7 @@ import java.util.TreeMap;
 
 /**
  * How the village is doing day to day: consecutive days short of food, consecutive days empty,
- * and its {@link Chronicle log}.
+ * its {@link Chronicle log} and what threatened it lately ({@link Incidents}).
  */
 public final class Life {
 
@@ -18,22 +18,24 @@ public final class Life {
 
     /** The saved form. */
     public record State(int hungerDays, int emptyDays, List<Chronicle.Entry> chronicle,
-                        NavigableMap<ResourceId, Long> readySince) {
+                        NavigableMap<ResourceId, Long> readySince, List<Incidents.Count> incidents) {
 
         public static final State NEW = new State(0, 0, List.of());
 
-        /** No chain waiting (saves from before the production chains). */
+        /** No chain waiting, nothing seen. */
         public State(int hungerDays, int emptyDays, List<Chronicle.Entry> chronicle) {
-            this(hungerDays, emptyDays, chronicle, new TreeMap<>());
+            this(hungerDays, emptyDays, chronicle, new TreeMap<>(), List.of());
         }
 
         public State {
             chronicle = List.copyOf(chronicle);
+            incidents = List.copyOf(incidents);
             readySince = Collections.unmodifiableNavigableMap(new TreeMap<>(readySince));
         }
     }
 
     private final Chronicle chronicle = new Chronicle();
+    private final Incidents incidents = new Incidents();
     private int hungerDays;
     private int emptyDays;
     /** Day each production chain's inputs were first all in stock (R1.32). */
@@ -41,6 +43,10 @@ public final class Life {
 
     public Chronicle chronicle() {
         return chronicle;
+    }
+
+    public Incidents incidents() {
+        return incidents;
     }
 
     public int hungerDays() {
@@ -91,13 +97,14 @@ public final class Life {
     }
 
     State state() {
-        return new State(hungerDays, emptyDays, chronicle.entries(), readySince);
+        return new State(hungerDays, emptyDays, chronicle.entries(), readySince, incidents.counts());
     }
 
     void restore(State saved) {
         hungerDays = saved.hungerDays();
         emptyDays = saved.emptyDays();
         chronicle.restore(saved.chronicle());
+        incidents.restore(saved.incidents());
         readySince.clear();
         readySince.putAll(saved.readySince());
     }

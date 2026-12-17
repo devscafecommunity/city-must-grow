@@ -81,6 +81,10 @@
     "minecraft:blast_furnace": {
       "minecraft:cobblestone": 8.0
     },
+    "minecraft:campfire": {
+      "#minecraft:logs": 3.4,
+      "minecraft:coal": 1.0
+    },
     "minecraft:cauldron": {
       "minecraft:cobblestone": 6.0
     },

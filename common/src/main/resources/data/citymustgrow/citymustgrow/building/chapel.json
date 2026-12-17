@@ -1,0 +1,21 @@
+{
+  "level": 3,
+  "shelter": true,
+  "upgrades_to": "citymustgrow:church",
+  "generated": {
+    "type": "church",
+    "floors": 1,
+    "min_width": 21,
+    "max_width": 21,
+    "min_depth": 29,
+    "max_depth": 29
+  },
+  "templates": {
+    "savanna": [
+      "minecraft:village/savanna/houses/savanna_temple_2"
+    ]
+  },
+  "default": [
+    "minecraft:village/savanna/houses/savanna_temple_2"
+  ]
+}

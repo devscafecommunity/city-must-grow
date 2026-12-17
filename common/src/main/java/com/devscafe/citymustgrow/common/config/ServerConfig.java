@@ -19,17 +19,24 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, and the colonization limits. Read
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, and whether villagers keep their vanilla trades ({@code vanillaTrading}, off: a village trades at its merchant or its board). Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                            Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
-                           boolean cartographerRequired) {
+                           boolean cartographerRequired, boolean vanillaTrading) {
+
+    /** Villagers do not trade on their own (decision villagers-oficios-e-governacao §6). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                        boolean cartographerRequired) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired, false);
+    }
 
     /** Without the cartographer rule (the legacy mode, R2.21). */
     public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                         Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization) {
-        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, true);
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, true, false);
     }
 
     public static final int FORMAT = 1;
@@ -39,7 +46,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT, true);
+            ColonySettings.DEFAULT, true, false);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -99,7 +106,8 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 new DetectionRules(minHomes, minFree), works, new Lifecycle.Deadlines(abandon, dissolve),
                 whole(lifecycle, "merge_within_blocks", VillageMerger.DEFAULT_DISTANCE, 0, problems),
                 colonization(object(json, "colonization"), problems),
-                flag(object(json, "cartography") == null ? null : object(json, "cartography").get("required"), true));
+                flag(object(json, "cartography") == null ? null : object(json, "cartography").get("required"), true),
+                flag(object(json, "trading") == null ? null : object(json, "trading").get("vanilla"), false));
     }
 
     /** The colonization section (R2.20): the switch and the limits; the rest of the settings keep their defaults. */
@@ -178,6 +186,9 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         var cartographyJson = new JsonObject();
         cartographyJson.addProperty("required", cartographerRequired);
         json.add("cartography", cartographyJson);
+        var tradingJson = new JsonObject();
+        tradingJson.addProperty("vanilla", vanillaTrading);
+        json.add("trading", tradingJson);
         return json;
     }
 

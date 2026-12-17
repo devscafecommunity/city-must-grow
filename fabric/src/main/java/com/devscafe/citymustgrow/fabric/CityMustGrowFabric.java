@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.contract.ContractBlocks;
+import com.devscafe.citymustgrow.common.defense.StrategistTableBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
 import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
@@ -26,6 +27,9 @@ import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
 import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
+import com.devscafe.citymustgrow.protocol.VillagerAsk;
+import com.devscafe.citymustgrow.protocol.VillagerCard;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -33,6 +37,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -65,13 +70,22 @@ public final class CityMustGrowFabric implements ModInitializer {
         VillageChestBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, VillageChestBlocks.BLOCK_KEY,
                 VillageChestBlocks.createBlock()));
         Registry.register(BuiltInRegistries.ITEM, VillageChestBlocks.ITEM_KEY, VillageChestBlocks.createItem(VillageChestBlocks.block()));
+        StrategistTableBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, StrategistTableBlocks.BLOCK_KEY,
+                StrategistTableBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, StrategistTableBlocks.ITEM_KEY,
+                StrategistTableBlocks.createItem(StrategistTableBlocks.block()));
+        com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bind(Registry.register(BuiltInRegistries.BLOCK,
+                com.devscafe.citymustgrow.common.info.VillageBoardBlocks.BLOCK_KEY,
+                com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.info.VillageBoardBlocks.ITEM_KEY,
+                com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createItem(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()));
         VillageChestMenu.bind(Registry.register(BuiltInRegistries.MENU, VillageChestMenu.KEY,
                 new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET)));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) ->
-                mod.registerCommands(dispatcher));
+                mod.registerCommands(dispatcher, registries));
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(ContentReloadListener.ID, mod.reloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(PriceReloadListener.ID, mod.priceReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(RequestReloadListener.ID, mod.requestReloadListener());
@@ -80,6 +94,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> mod.onBlockUse(player, hand, hit.getBlockPos()));
+        AttackBlockCallback.EVENT.register((player, level, hand, pos, side) -> mod.onBlockAttack(player, hand, pos));
         registerConnection();
         registerVillageInfo(mod);
         registerMarket(mod);
@@ -109,6 +124,10 @@ public final class CityMustGrowFabric implements ModInitializer {
                 (payload, context) -> mod.onRequestAction(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(RequestClose.TYPE,
                 (payload, context) -> mod.onRequestClose(context.player()));
+        PayloadTypeRegistry.playS2C().register(VillagerCard.TYPE, VillagerCard.CODEC);
+        PayloadTypeRegistry.playC2S().register(VillagerAsk.TYPE, VillagerAsk.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(VillagerAsk.TYPE,
+                (payload, context) -> mod.onVillagerAsk(context.player(), payload));
     }
 
     /** The village HUD and book: status and book go to the client, the book request comes back. */
@@ -118,6 +137,9 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(VillageBookRequest.TYPE, VillageBookRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillageBookRequest.TYPE,
                 (payload, context) -> mod.onVillageBookRequest(context.player()));
+        PayloadTypeRegistry.playC2S().register(BoardMarketRequest.TYPE, BoardMarketRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BoardMarketRequest.TYPE,
+                (payload, context) -> mod.onBoardMarket(context.player()));
         PayloadTypeRegistry.playS2C().register(BuildZones.TYPE, BuildZones.CODEC);
         PayloadTypeRegistry.playC2S().register(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BuildZonesWatch.TYPE,

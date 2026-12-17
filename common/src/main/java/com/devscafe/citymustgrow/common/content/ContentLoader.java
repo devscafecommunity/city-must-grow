@@ -6,7 +6,9 @@ import com.devscafe.citymustgrow.common.content.ContentCodecs.DefenseSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.FoundingSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.JobSpec;
 import com.devscafe.citymustgrow.common.content.ContentCodecs.MaterialCostSpec;
+import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.economy.Diet;
@@ -16,10 +18,15 @@ import com.devscafe.citymustgrow.core.economy.MaterialCosts;
 import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.network.NetworkSettings;
+import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Expression;
+import com.devscafe.citymustgrow.core.rules.LevelLadder;
+import com.devscafe.citymustgrow.core.rules.LevelRule;
+import com.devscafe.citymustgrow.core.rules.Need;
 import com.devscafe.citymustgrow.core.rules.Rule;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
+import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
@@ -53,6 +60,8 @@ public final class ContentLoader {
     public static final FileToIdConverter FOUNDING = FileToIdConverter.json("citymustgrow/founding");
     public static final FileToIdConverter CHAINS = FileToIdConverter.json("citymustgrow/chain");
     public static final FileToIdConverter WINDFALLS = FileToIdConverter.json("citymustgrow/windfall");
+    public static final FileToIdConverter LEVELS = FileToIdConverter.json("citymustgrow/level");
+    public static final FileToIdConverter NEEDS = FileToIdConverter.json("citymustgrow/need");
 
     /** Highest data pack file format this version reads; a file may declare its own with a {@code format} field. */
     public static final int FORMAT = 1;
@@ -75,7 +84,9 @@ public final class ContentLoader {
                 scan(resources, NETWORK, ContentCodecs.NETWORK, problems),
                 scan(resources, FOUNDING, ContentCodecs.FOUNDING, problems),
                 scan(resources, CHAINS, ContentCodecs.CHAIN, problems),
-                scan(resources, WINDFALLS, ContentCodecs.WINDFALLS, problems)), nutritionPerVillager, problems);
+                scan(resources, WINDFALLS, ContentCodecs.WINDFALLS, problems),
+                scan(resources, LEVELS, ContentCodecs.LEVEL, problems),
+                scan(resources, NEEDS, ContentCodecs.NEED, problems)), nutritionPerVillager, problems);
     }
 
     static WorldContent assemble(ContentFiles files, int nutritionPerVillager, Consumer<String> problems) {
@@ -90,10 +101,68 @@ public final class ContentLoader {
                         entry.getValue().priority(), entry.getValue().cooldown()))
                 .toList(), VillageMetrics::isKnown, problems);
         var defense = sorted(files.defense());
+        var buildings = buildings(files.buildings(), problems);
         return new WorldContent(new Economy(definitions, new Diet(nutrition, nutritionPerVillager)), book,
-                materialCosts(files.materials()), buildings(files.buildings(), problems),
+                materialCosts(files.materials()), buildings,
                 defenseSettings(defense), guardRecruitment(defense), networkSettings(files.network()),
-                founding(files.founding()), crafts(files.chains(), problems), windfalls(files.windfalls()));
+                founding(files.founding()), crafts(files.chains(), problems), windfalls(files.windfalls()),
+                levels(files.levels(), problems), needs(files.needs(), buildings, problems));
+    }
+
+    /**
+     * The needs villages feel, in id order. A need reading unknown metrics is reported and left out,
+     * like a rule; an answer naming a building no data pack defines, or a work the mod does not
+     * know, is reported and dropped, the rest of the need still loads.
+     */
+    private static List<Need> needs(Map<Identifier, ContentCodecs.NeedSpec> files, List<BuildingType> buildings,
+                                    Consumer<String> problems) {
+        var known = buildings.stream().map(BuildingType::id).collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+        var needs = new java.util.ArrayList<Need>();
+        sorted(files).forEach((id, spec) -> {
+            var answers = new java.util.ArrayList<Need.Answer>();
+            for (var answer : spec.answers()) {
+                var when = answer.when().orElse(Condition.ALWAYS);
+                if (answer.work().isPresent()) {
+                    if (VillageWork.of(answer.work().get()).isPresent()) {
+                        answers.add(new Need.Answer(answer.work().get(), when, true));
+                    } else {
+                        problems.accept("need " + id + " answers with unknown work " + answer.work().get());
+                    }
+                } else if (known.contains(answer.building().orElseThrow())) {
+                    answers.add(new Need.Answer(answer.building().get(), when));
+                } else {
+                    problems.accept("need " + id + " answers with unknown building " + answer.building().get());
+                }
+            }
+            var need = new Need(id, spec.pressure(), spec.urgency().orElse(new Expression.Number(0)),
+                    spec.when().orElse(Condition.ALWAYS), spec.nextLevel(), answers);
+            var unknown = need.variables().stream().filter(name -> !VillageProgress.isKnown(name)).toList();
+            if (unknown.isEmpty()) {
+                needs.add(need);
+            } else {
+                problems.accept("need " + id + " reads unknown metrics " + unknown);
+            }
+        });
+        return needs;
+    }
+
+    /**
+     * The levels villages climb: each file is named after the level it leads to ({@code level/3.json}),
+     * and of two packs' files for the same level the later id wins. A file with another name, a level
+     * reading unknown metrics and every level above a missing one are reported and left out.
+     */
+    private static LevelLadder levels(Map<Identifier, ContentCodecs.LevelSpec> files, Consumer<String> problems) {
+        var byLevel = new TreeMap<Integer, LevelRule>();
+        sorted(files).forEach((id, spec) -> {
+            try {
+                int level = Integer.parseInt(id.path());
+                byLevel.put(level, new LevelRule(level, spec.requires()));
+            } catch (IllegalArgumentException bad) {
+                problems.accept("level " + id + ": its file must be named after the level it leads to, "
+                        + LevelRule.FIRST + " or higher");
+            }
+        });
+        return LevelLadder.ofValid(List.copyOf(byLevel.values()), VillageProgress::isKnown, problems);
     }
 
     /** A chain that is not valid (bad amounts) is reported and skipped. */
@@ -154,30 +223,38 @@ public final class ContentLoader {
             return GuardRecruitment.defaults();
         }
         var spec = defense.get(defense.lastKey());
-        return new GuardRecruitment(spec.guardCost(), spec.villagersPerGuard(),
-                spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
+        return new GuardRecruitment(spec.guardCost(), spec.maxGuards(), spec.hireCooldownTicks(), spec.guardPersona());
     }
 
-    /** Building types whose condition reads unknown metrics are reported and skipped, like rules. */
+    /**
+     * The kinds of building, in id order. One that upgrades to itself or to a building no data pack
+     * defines is reported and loads as a building that is never improved.
+     */
     private static List<BuildingType> buildings(Map<Identifier, BuildingSpec> files, Consumer<String> problems) {
-        return sorted(files).entrySet().stream()
-                .filter(entry -> knowsAll(entry.getKey(), entry.getValue(), problems))
-                .map(entry -> new BuildingType(entry.getKey(), entry.getValue().priority(), entry.getValue().when(),
-                        entry.getValue().templates(), entry.getValue().fallback(), entry.getValue().shelter(),
-                        entry.getValue().urgency().orElse(new Expression.Number(0)), entry.getValue().blocking(),
-                        entry.getValue().requiresCartographerLevel(), entry.getValue().placement()))
+        var all = sorted(files);
+        return all.entrySet().stream()
+                .map(entry -> {
+                    var spec = entry.getValue();
+                    var better = spec.upgradesTo().filter(id -> {
+                        boolean known = all.containsKey(id) && !id.equals(entry.getKey());
+                        if (!known) {
+                            problems.accept("building " + entry.getKey() + " upgrades to " + id
+                                    + ", which is no other building; it is never improved");
+                        }
+                        return known;
+                    });
+                    var generated = spec.generated().filter(asked -> {
+                        boolean made = Structures.generator(asked.type()).isPresent();
+                        if (!made) {
+                            problems.accept("building " + entry.getKey() + " asks for a generated " + asked.type()
+                                    + ", which no generator makes; it is built from its templates");
+                        }
+                        return made;
+                    });
+                    return new BuildingType(entry.getKey(), spec.templates(), spec.fallback(), spec.shelter(), spec.blocking(),
+                            spec.requiresCartographerLevel(), spec.placement(), spec.level(), better, generated);
+                })
                 .toList();
-    }
-
-    private static boolean knowsAll(ResourceId id, BuildingSpec spec, Consumer<String> problems) {
-        var variables = new TreeSet<String>();
-        spec.when().collectVariables(variables);
-        spec.urgency().ifPresent(urgency -> urgency.collectVariables(variables));
-        var unknown = variables.stream().filter(name -> !VillageMetrics.isKnown(name)).toList();
-        if (!unknown.isEmpty()) {
-            problems.accept("building " + id + " reads unknown metrics " + unknown);
-        }
-        return unknown.isEmpty();
     }
 
     /** All cost files merged in id order: a later file overrides an item's cost from an earlier one. */

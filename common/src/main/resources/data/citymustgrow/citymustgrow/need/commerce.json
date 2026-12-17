@@ -1,0 +1,10 @@
+{
+  "pressure": 10,
+  "when": "population >= 6",
+  "answers": [
+    {
+      "building": "citymustgrow:market",
+      "when": "buildings.citymustgrow:market < 1"
+    }
+  ]
+}

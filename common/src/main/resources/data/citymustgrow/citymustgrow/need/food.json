@@ -1,0 +1,10 @@
+{
+  "pressure": 40,
+  "urgency": "25 - food_days * 5",
+  "when": "food_days < 3 or buildings.citymustgrow:farm * 4 < population",
+  "answers": [
+    {
+      "building": "citymustgrow:farm"
+    }
+  ]
+}

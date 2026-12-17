@@ -1,7 +1,12 @@
 {
-  "priority": 20,
+  "level": 3,
   "placement": "edge",
-  "when": "population >= 8 and buildings.citymustgrow:watchtower < 1",
+  "generated": {
+    "type": "watchtower",
+    "floors": 1,
+    "min_size": 7,
+    "max_size": 8
+  },
   "templates": {
     "plains": [
       "minecraft:village/plains/town_centers/plains_fountain_01"

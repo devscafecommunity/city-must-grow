@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.content;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.building.BuildingType;
 import com.devscafe.citymustgrow.core.defense.DefenseSettings;
 import com.devscafe.citymustgrow.core.village.Placement;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
@@ -12,6 +13,7 @@ import com.devscafe.citymustgrow.core.network.Windfalls;
 import com.devscafe.citymustgrow.core.rules.AdjustJobWeight;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Expression;
+import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.RuleAction;
 import com.devscafe.citymustgrow.core.rules.RuleParser;
 import com.devscafe.citymustgrow.core.rules.RuleSyntaxException;
@@ -53,24 +55,43 @@ public final class ContentCodecs {
     }
 
     /**
-     * {@code {"priority": 10, "when": "free_homes < 2", "templates": {"plains": [...]}, "default": [...]}}:
-     * a kind of building, when a village needs it and the structure templates it may use;
-     * {@code "shelter": true} for the ones villagers hide in once built.
+     * {@code {"templates": {"plains": [...]}, "default": [...]}}: a kind of building and the structure
+     * templates it may use; {@code "shelter": true} for the ones villagers hide in once built;
+     * {@code "level": 3} for the ones only a village of that level or higher raises;
+     * {@code "upgrades_to": "citymustgrow:improved_house"} for the ones improved where they stand
+     * into another kind (which is then never raised on new land);
+     * {@code "generated": {"type": "house", "floors": 1, "beds": 1, "min_size": 5, "max_size": 9}}
+     * for the ones the structure generator draws for each village (their templates are then only
+     * what it falls back to). When a village
+     * wants one is said by the need it answers ({@link NeedSpec}).
      */
-    public record BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                               List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
-                               int requiresCartographerLevel, Placement placement) {
+    public record BuildingSpec(Map<Landscape, List<ResourceId>> templates, List<ResourceId> fallback, boolean shelter,
+                               boolean blocking, int requiresCartographerLevel, Placement placement, int level,
+                               Optional<ResourceId> upgradesTo, Optional<BuildingType.Generated> generated) {
+    }
 
-        public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                            List<ResourceId> fallback, boolean shelter) {
-            this(priority, when, templates, fallback, shelter, Optional.empty(), false, 0, Placement.CENTER);
-        }
+    /**
+     * {@code {"pressure": 40, "urgency": "25 - food_days * 5", "when": "food_days < 3",
+     * "answers": [{"building": "citymustgrow:farm"}]}}: something a village may be short of, how hard
+     * it presses and what answers it, in order ({@link com.devscafe.citymustgrow.core.rules.Need}).
+     */
+    public record NeedSpec(double pressure, Optional<Expression> urgency, Optional<Condition> when, boolean nextLevel,
+                           List<AnswerSpec> answers) {
+    }
 
-        public BuildingSpec(int priority, Condition when, Map<Landscape, List<ResourceId>> templates,
-                            List<ResourceId> fallback, boolean shelter, Optional<Expression> urgency, boolean blocking,
-                            int requiresCartographerLevel) {
-            this(priority, when, templates, fallback, shelter, urgency, blocking, requiresCartographerLevel, Placement.CENTER);
-        }
+    /**
+     * {@code {"building": "citymustgrow:well", "when": "buildings.citymustgrow:well < 1"}}, or
+     * {@code {"work": "citymustgrow:lamps", "when": "dark_spots > 0"}} for a work that is no building
+     * ({@link com.devscafe.citymustgrow.core.rules.VillageWork}): one answer of a need. Exactly one of the two.
+     */
+    public record AnswerSpec(Optional<ResourceId> building, Optional<ResourceId> work, Optional<Condition> when) {
+    }
+
+    /**
+     * {@code {"requires": ["population >= 8", "built.citymustgrow:storehouse >= 1"]}}: everything a
+     * village must show to reach the level its file is named after ({@code level/3.json}).
+     */
+    public record LevelSpec(List<LevelRule.Requirement> requires) {
     }
 
     /**
@@ -81,7 +102,7 @@ public final class ContentCodecs {
      */
     public record DefenseSpec(int sightRadius, int relayRadius, int dangerRadius, long threatMemoryTicks,
                               int squadThreshold, int musterRadius, long alarmTicks, int utilityRange,
-                              List<GuardRecruitment.Price> guardCost, int villagersPerGuard, int maxGuards,
+                              List<GuardRecruitment.Price> guardCost, int maxGuards,
                               long hireCooldownTicks, int watchtowerSightRadius, ResourceId guardPersona,
                               int reinforceRadius, DefenseExtras extras) {
     }
@@ -144,19 +165,93 @@ public final class ContentCodecs {
         }
     }, placement -> placement.name().toLowerCase(Locale.ROOT));
 
+
+    /**
+     * A generated building's fields as written: {@code min_size}/{@code max_size} hold for both
+     * sides, {@code min_width}/{@code max_width}/{@code min_depth}/{@code max_depth} for one side and
+     * win over them; every side must end up with both bounds.
+     */
+    private record GeneratedFields(String type, int floors, int beds, Optional<Integer> minSize, Optional<Integer> maxSize,
+                                   Optional<Integer> minWidth, Optional<Integer> maxWidth, Optional<Integer> minDepth,
+                                   Optional<Integer> maxDepth) {
+
+        DataResult<BuildingType.Generated> generated() {
+            var widths = side("width", minWidth.or(() -> minSize), maxWidth.or(() -> maxSize));
+            var depths = side("depth", minDepth.or(() -> minSize), maxDepth.or(() -> maxSize));
+            return widths.apply2((wide, deep) -> new BuildingType.Generated(type, floors, beds, wide[0], wide[1], deep[0],
+                    deep[1]), depths);
+        }
+
+        private static DataResult<int[]> side(String name, Optional<Integer> min, Optional<Integer> max) {
+            if (min.isEmpty() || max.isEmpty()) {
+                return DataResult.error(() -> "no " + (min.isEmpty() ? "min" : "max") + "_" + name + " (nor "
+                        + (min.isEmpty() ? "min" : "max") + "_size)");
+            }
+            return max.get() < min.get()
+                    ? DataResult.error(() -> "the largest " + name + " " + max.get() + " is below the smallest " + min.get())
+                    : DataResult.success(new int[] {min.get(), max.get()});
+        }
+
+        static GeneratedFields of(BuildingType.Generated asked) {
+            boolean square = asked.minWidth() == asked.minDepth() && asked.maxWidth() == asked.maxDepth();
+            return square
+                    ? new GeneratedFields(asked.type(), asked.floors(), asked.beds(), Optional.of(asked.minWidth()),
+                            Optional.of(asked.maxWidth()), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty())
+                    : new GeneratedFields(asked.type(), asked.floors(), asked.beds(), Optional.empty(), Optional.empty(),
+                            Optional.of(asked.minWidth()), Optional.of(asked.maxWidth()), Optional.of(asked.minDepth()),
+                            Optional.of(asked.maxDepth()));
+        }
+    }
+
+    private static final Codec<BuildingType.Generated> GENERATED = RecordCodecBuilder.<GeneratedFields>create(
+            instance -> instance.group(
+                    Codec.STRING.fieldOf("type").forGetter(GeneratedFields::type),
+                    Codec.intRange(1, 9).optionalFieldOf("floors", 1).forGetter(GeneratedFields::floors),
+                    Codec.intRange(0, 99).optionalFieldOf("beds", 0).forGetter(GeneratedFields::beds),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("min_size").forGetter(GeneratedFields::minSize),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_size").forGetter(GeneratedFields::maxSize),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("min_width").forGetter(GeneratedFields::minWidth),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_width").forGetter(GeneratedFields::maxWidth),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("min_depth").forGetter(GeneratedFields::minDepth),
+                    ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_depth").forGetter(GeneratedFields::maxDepth)
+            ).apply(instance, GeneratedFields::new)).comapFlatMap(GeneratedFields::generated, GeneratedFields::of);
+
     public static final Codec<BuildingSpec> BUILDING = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.INT.optionalFieldOf("priority", 0).forGetter(BuildingSpec::priority),
-            CONDITION.fieldOf("when").forGetter(BuildingSpec::when),
             Codec.unboundedMap(LANDSCAPE, VillageCodecs.RESOURCE_ID.listOf())
                     .optionalFieldOf("templates", Map.of()).forGetter(BuildingSpec::templates),
             VillageCodecs.RESOURCE_ID.listOf().optionalFieldOf("default", List.of()).forGetter(BuildingSpec::fallback),
             Codec.BOOL.optionalFieldOf("shelter", false).forGetter(BuildingSpec::shelter),
-            EXPRESSION.optionalFieldOf("urgency").forGetter(BuildingSpec::urgency),
             Codec.BOOL.optionalFieldOf("blocking", false).forGetter(BuildingSpec::blocking),
             Codec.intRange(0, 5).optionalFieldOf("requires_cartographer_level", 0)
                     .forGetter(BuildingSpec::requiresCartographerLevel),
-            PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement)
+            PLACEMENT.optionalFieldOf("placement", Placement.CENTER).forGetter(BuildingSpec::placement),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("level", 1).forGetter(BuildingSpec::level),
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("upgrades_to").forGetter(BuildingSpec::upgradesTo),
+            GENERATED.optionalFieldOf("generated").forGetter(BuildingSpec::generated)
     ).apply(instance, BuildingSpec::new));
+
+    private static final Codec<AnswerSpec> ANSWER = RecordCodecBuilder.<AnswerSpec>create(instance -> instance.group(
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("building").forGetter(AnswerSpec::building),
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("work").forGetter(AnswerSpec::work),
+            CONDITION.optionalFieldOf("when").forGetter(AnswerSpec::when)
+    ).apply(instance, AnswerSpec::new)).validate(answer -> answer.building().isPresent() != answer.work().isPresent()
+            ? DataResult.success(answer)
+            : DataResult.error(() -> "an answer is a building or a work, one of the two"));
+
+    public static final Codec<NeedSpec> NEED = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.doubleRange(0, 100).fieldOf("pressure").forGetter(NeedSpec::pressure),
+            EXPRESSION.optionalFieldOf("urgency").forGetter(NeedSpec::urgency),
+            CONDITION.optionalFieldOf("when").forGetter(NeedSpec::when),
+            Codec.BOOL.optionalFieldOf("next_level", false).forGetter(NeedSpec::nextLevel),
+            ANSWER.listOf().optionalFieldOf("answers", List.of()).forGetter(NeedSpec::answers)
+    ).apply(instance, NeedSpec::new));
+
+    private static final Codec<LevelRule.Requirement> REQUIREMENT = Codec.STRING.comapFlatMap(
+            raw -> parseCondition(raw).map(condition -> new LevelRule.Requirement(raw, condition)),
+            LevelRule.Requirement::text);
+
+    public static final Codec<LevelSpec> LEVEL = REQUIREMENT.listOf().fieldOf("requires").codec()
+            .xmap(LevelSpec::new, LevelSpec::requires);
 
     /**
      * Tuning of the village network ({@code citymustgrow/network/*.json}), every field optional with
@@ -321,8 +416,7 @@ public final class ContentCodecs {
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("utility_range", 64).forGetter(DefenseSpec::utilityRange),
             GUARD_PRICE.listOf(1, Integer.MAX_VALUE).optionalFieldOf("guard_cost", GuardRecruitment.defaults().prices())
                     .forGetter(DefenseSpec::guardCost),
-            ExtraCodecs.POSITIVE_INT.optionalFieldOf("villagers_per_guard", 6).forGetter(DefenseSpec::villagersPerGuard),
-            ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_guards", 3).forGetter(DefenseSpec::maxGuards),
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("max_guards", GuardRecruitment.MAX_GUARDS).forGetter(DefenseSpec::maxGuards),
             ExtraCodecs.POSITIVE_LONG.optionalFieldOf("hire_cooldown_ticks", 24_000L).forGetter(DefenseSpec::hireCooldownTicks),
             ExtraCodecs.POSITIVE_INT.optionalFieldOf("watchtower_sight_radius", 40).forGetter(DefenseSpec::watchtowerSightRadius),
             VillageCodecs.RESOURCE_ID.optionalFieldOf("guard_persona", GuardRecruitment.GUARD_PERSONA)

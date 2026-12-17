@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * The checks on a structure's cells, whoever drew them: nothing hangs in the air (support), every
- * bed can be walked to from the door (paths), there is room to stand on the whole floor (headroom),
+ * bed and every lookout can be walked to from the door (paths), there is room to stand on the whole floor (headroom),
  * the weather only gets in by the doors (sealing) and doors and beds are whole. Paths and headroom
  * are checked for each {@link AgentProfile} the structure is for.
  *
@@ -61,7 +61,9 @@ public final class VoxelValidator {
         forEachCell(grid, (x, y, z) -> {
             var role = grid.role(x, y, z);
             boolean hangs = role.solid() && !held[grid.index(x, y, z)];
-            boolean unfounded = role.detail() && role != Role.DOOR_UPPER && !isGround(grid, x, y - 1, z);
+            // A hatch hangs from the floor round it, as a door's upper half from its lower one.
+            boolean unfounded = role.detail() && role != Role.DOOR_UPPER
+                    && !(role == Role.HATCH ? besideSolid(grid, x, y, z) : isGround(grid, x, y - 1, z));
             if (hangs || unfounded) {
                 flaws.add(new Flaw(Flaw.Kind.UNSUPPORTED, x, y, z, ""));
             }
@@ -126,20 +128,18 @@ public final class VoxelValidator {
     }
 
     /** Whether air passes through the cell: it is neither solid nor a door, nor the land left as it was. */
-    private static boolean airy(Grid grid, int x, int y, int z) {
+    static boolean airy(Grid grid, int x, int y, int z) {
         var matter = grid.role(x, y, z).matter();
         return matter != Role.Matter.SOLID && matter != Role.Matter.DOOR && !isLand(grid, x, y, z);
     }
 
-    /** Wherever the floor is free, the agent stands upright on it. */
+    /** Wherever a floor is free, on the ground or upstairs, the agent stands upright on it. */
     private static void headroom(Grid grid, AgentProfile agent, List<Flaw> flaws) {
-        for (int z = 0; z < grid.depth(); z++) {
-            for (int x = 0; x < grid.width(); x++) {
-                if (grid.role(x, 0, z) == Role.FLOOR && open(grid, x, 1, z, agent) && !stands(grid, x, 1, z, agent)) {
-                    flaws.add(new Flaw(Flaw.Kind.LOW_CEILING, x, 1, z, agent.name()));
-                }
+        forEachCell(grid, (x, y, z) -> {
+            if (grid.role(x, y, z) == Role.FLOOR && open(grid, x, y + 1, z, agent) && !stands(grid, x, y + 1, z, agent)) {
+                flaws.add(new Flaw(Flaw.Kind.LOW_CEILING, x, y + 1, z, agent.name()));
             }
-        }
+        });
     }
 
     /**
@@ -196,6 +196,24 @@ public final class VoxelValidator {
                 flaws.add(new Flaw(Flaw.Kind.NO_PATH, bed.x(), bed.y(), bed.z(), agent.name()));
             }
         }
+        // A lookout is a place to stand on: the agent gets to the very cell.
+        for (var lookout : plan.anchors(Anchor.Kind.LOOKOUT)) {
+            boolean there = lookout.y() >= 1 && lookout.y() < height && grid.holds(lookout.x(), 0, lookout.z())
+                    && reached[((lookout.y() * depth) + lookout.z() + 1) * width + lookout.x() + 1];
+            if (!there) {
+                flaws.add(new Flaw(Flaw.Kind.NO_PATH, lookout.x(), lookout.y(), lookout.z(), agent.name()));
+            }
+        }
+    }
+
+    /** Whether a solid cell is beside the cell, on its level. */
+    private static boolean besideSolid(Grid grid, int x, int y, int z) {
+        for (var side : Facing.values()) {
+            if (grid.role(x + side.dx(), y, z + side.dz()).solid()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Stepping up, the head clears the cells over where it stood; dropping, those over where it lands. */

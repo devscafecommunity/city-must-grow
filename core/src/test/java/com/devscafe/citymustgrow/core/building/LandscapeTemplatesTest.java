@@ -3,7 +3,6 @@ package com.devscafe.citymustgrow.core.building;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
-import com.devscafe.citymustgrow.core.rules.RuleParser;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import java.util.List;
 import java.util.Map;
@@ -16,8 +15,8 @@ class LandscapeTemplatesTest {
     private static final ResourceId PLAINS_HOUSE = ResourceId.parse("village/plains/houses/plains_small_house_1");
     private static final ResourceId JUNGLE_HUT = ResourceId.parse("mypack:jungle_hut");
     private static final ResourceId ANY = ResourceId.parse("citymustgrow:hut");
-    private static final BuildingType HOUSE = new BuildingType(ResourceId.parse("citymustgrow:house"), 30,
-            RuleParser.condition("free_homes < 2"), Map.of(Landscape.DESERT, List.of(DESERT_HOUSE),
+    private static final BuildingType HOUSE = new BuildingType(ResourceId.parse("citymustgrow:house"),
+            Map.of(Landscape.DESERT, List.of(DESERT_HOUSE),
                     Landscape.PLAINS, List.of(PLAINS_HOUSE), Landscape.JUNGLE, List.of(JUNGLE_HUT)), List.of(ANY));
 
     @Test
@@ -34,8 +33,7 @@ class LandscapeTemplatesTest {
 
     @Test
     void without_its_kin_the_fallback_is_used() {
-        var plainsless = new BuildingType(ResourceId.parse("citymustgrow:farm"), 10, RuleParser.condition("food_days < 3"),
-                Map.of(), List.of(ANY));
+        var plainsless = new BuildingType(ResourceId.parse("citymustgrow:farm"), Map.of(), List.of(ANY));
 
         assertThat(plainsless.templatesFor(Landscape.CHERRY)).containsExactly(ANY);
         assertThat(Landscape.SNOWY.kin()).isEqualTo(Landscape.SNOWY);

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.defense.Lamps.Style;
 import com.devscafe.citymustgrow.core.village.Stockpile;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -26,10 +26,10 @@ class LampsTest {
 
     @Test
     void lamps_grow_prettier_with_the_village() {
-        assertThat(Lamps.styleFor(VillageTier.HAMLET)).isEqualTo(Style.TORCH_POST);
-        assertThat(Lamps.styleFor(VillageTier.VILLAGE)).isEqualTo(Style.LANTERN_POST);
-        assertThat(Lamps.styleFor(VillageTier.TOWN)).isEqualTo(Style.TALL_LANTERN);
-        assertThat(Lamps.styleFor(VillageTier.CITY)).isEqualTo(Style.TALL_LANTERN);
+        assertThat(Lamps.styleFor(VillageLevel.VILLAGE)).isEqualTo(Style.TORCH_POST);
+        assertThat(Lamps.styleFor(VillageLevel.TOWN)).isEqualTo(Style.LANTERN_POST);
+        assertThat(Lamps.styleFor(VillageLevel.WALLED_TOWN)).isEqualTo(Style.TALL_LANTERN);
+        assertThat(Lamps.styleFor(VillageLevel.CAPITAL)).isEqualTo(Style.TALL_LANTERN);
     }
 
     @Test
@@ -46,10 +46,11 @@ class LampsTest {
         var withIron = stock(OAK, 2, COAL, 2, IRON, 1);
 
         assertThat(Lamps.cost(Style.LANTERN_POST, noIron)).isEmpty();
-        assertThat(Lamps.affordable(VillageTier.TOWN, noIron)).contains(Style.TORCH_POST);
-        assertThat(Lamps.affordable(VillageTier.TOWN, withIron)).contains(Style.TALL_LANTERN);
-        assertThat(Lamps.affordable(VillageTier.HAMLET, withIron)).contains(Style.TORCH_POST);
-        assertThat(Lamps.affordable(VillageTier.VILLAGE, stock(COAL, 2))).isEmpty();
+        assertThat(Lamps.affordable(VillageLevel.WALLED_TOWN, noIron)).contains(Style.TORCH_POST);
+        assertThat(Lamps.affordable(VillageLevel.WALLED_TOWN, withIron)).contains(Style.TALL_LANTERN);
+        assertThat(Lamps.affordable(VillageLevel.TOWN, withIron)).contains(Style.LANTERN_POST);
+        assertThat(Lamps.affordable(VillageLevel.VILLAGE, withIron)).contains(Style.TORCH_POST);
+        assertThat(Lamps.affordable(VillageLevel.TOWN, stock(COAL, 2))).isEmpty();
     }
 
     @Test
@@ -65,10 +66,9 @@ class LampsTest {
     }
 
     @Test
-    void the_spotter_marks_a_few_at_a_time_and_never_floods_the_village() {
-        assertThat(Lamps.marksMore(0, 0, VillageTier.HAMLET)).isTrue();
-        assertThat(Lamps.marksMore(Lamps.MOST_PENDING, 0, VillageTier.HAMLET)).isFalse();
-        assertThat(Lamps.marksMore(0, Lamps.most(VillageTier.HAMLET), VillageTier.HAMLET)).isFalse();
-        assertThat(Lamps.most(VillageTier.CITY)).isGreaterThan(Lamps.most(VillageTier.HAMLET));
+    void the_spotter_marks_a_few_at_a_time() {
+        assertThat(Lamps.marksMore(0)).isTrue();
+        assertThat(Lamps.marksMore(Lamps.MOST_PENDING - 1)).isTrue();
+        assertThat(Lamps.marksMore(Lamps.MOST_PENDING)).isFalse();
     }
 }

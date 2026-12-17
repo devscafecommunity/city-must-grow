@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.planning;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.planning.Terrain.Surface;
+import com.devscafe.citymustgrow.core.village.Grounds;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Placement;
@@ -204,6 +205,135 @@ public final class LotPlanner {
         }
         Arrays.sort(heights);
         return reachable(lot, heights[heights.length / 2], Optional.empty(), terrain::column);
+    }
+
+    /**
+     * Whether the building on {@code old} may grow into {@code grown} where it stands, its
+     * {@code grounds} (the box it set aside to grow on, {@link Grounds})
+     * given: {@code grown} keeps a path's width from every lot but the old one and its grounds, and
+     * whatever it takes beyond the old lot is within {@link Settings#maxHeightSpread()} of its height
+     * and natural ground, or, on its grounds, a way the village laid across them meanwhile, which the
+     * building now covers. Unlike {@link #enlarge}, the plaza is not kept clear: this is how the
+     * town hall, which holds the bell, grows.
+     */
+    public boolean fitsGrown(Lot grown, Lot old, Optional<Lot> grounds, VillagePlan plan, Terrain terrain) {
+        int base = old.origin().y();
+        if (plan.lots().stream()
+                .filter(lot -> !lot.equals(old) && !Grounds.isGrounds(lot))
+                .anyMatch(lot -> lot.overlaps(grown, settings.pathMargin()))) {
+            return false;
+        }
+        if (plan.lots().stream()
+                .filter(Grounds::isGrounds)
+                .filter(lot -> grounds.filter(area -> Grounds.holds(area, lot)).isEmpty())
+                .anyMatch(lot -> lot.overlaps(grown, 0))) {
+            // Another building's grounds.
+            return false;
+        }
+        for (int x = grown.origin().x(); x <= grown.maxX(); x++) {
+            for (int z = grown.origin().z(); z <= grown.maxZ(); z++) {
+                if (x >= old.origin().x() && x <= old.maxX() && z >= old.origin().z() && z <= old.maxZ()) {
+                    continue;
+                }
+                int atX = x;
+                int atZ = z;
+                boolean ours = grounds.filter(area -> atX >= area.origin().x() && atX <= area.maxX()
+                        && atZ >= area.origin().z() && atZ <= area.maxZ()).isPresent();
+                var column = terrain.column(x, z);
+                boolean free = column.surface() == Surface.BUILDABLE || ours && column.surface() == Surface.WAY;
+                if (!free || Math.abs(column.groundY() - base) > settings.maxHeightSpread()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The lot of {@code width} by {@code depth} for a building improved where it stands: it holds
+     * the {@code old} lot (or lies within it, if smaller), at the same height, and whatever it takes
+     * beyond the old lot is free, natural, dry ground within {@link Settings#maxHeightSpread()} of
+     * that height, out of the plaza and a path's width from every other lot: never a way, a tree
+     * or a neighbour's garden. Of the spots that fit, the one with the least earth to move wins,
+     * then the one reaching furthest from the center (the village's streets stay clear). Empty if
+     * the building cannot grow there.
+     */
+    public Optional<Lot> enlarge(Lot old, ResourceId building, int width, int depth, Position center, VillagePlan plan,
+                                 Terrain terrain) {
+        return enlarge(old, Optional.empty(), building, width, depth, center, plan, terrain);
+    }
+
+    /**
+     * As {@link #enlarge}, the building taking the ground of its neighbour too: the lot found
+     * reaches into {@code neighbour}'s lot or its margin (it could not be without it gone), and the
+     * neighbour's ground, built on today, counts as free at the height it was levelled to.
+     */
+    public Optional<Lot> enlargeOver(Lot old, Lot neighbour, ResourceId building, int width, int depth, Position center,
+                                     VillagePlan plan, Terrain terrain) {
+        return enlarge(old, Optional.of(neighbour), building, width, depth, center, plan, terrain);
+    }
+
+    private Optional<Lot> enlarge(Lot old, Optional<Lot> absorbed, ResourceId building, int width, int depth, Position center,
+                                  VillagePlan plan, Terrain terrain) {
+        int base = old.origin().y();
+        long plaza = (long) settings.plazaRadius() * settings.plazaRadius();
+        if (absorbed.filter(lot -> Math.abs(lot.origin().y() - base) > settings.maxHeightSpread()).isPresent()) {
+            return Optional.empty();
+        }
+        var others = plan.lots().stream().filter(lot -> !lot.equals(old) && !absorbed.filter(lot::equals).isPresent()).toList();
+        int fromX = Math.min(old.origin().x(), old.maxX() - width + 1);
+        int toX = Math.max(old.origin().x(), old.maxX() - width + 1);
+        int fromZ = Math.min(old.origin().z(), old.maxZ() - depth + 1);
+        int toZ = Math.max(old.origin().z(), old.maxZ() - depth + 1);
+        Candidate best = null;
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = fromZ; z <= toZ; z++) {
+                var lot = new Lot(building, new Position(x, base, z), width, depth);
+                if (lot.distanceSquaredTo(center) < plaza
+                        || others.stream().anyMatch(other -> other.overlaps(lot, settings.pathMargin()))
+                        || absorbed.filter(gone -> !gone.overlaps(lot, settings.pathMargin())).isPresent()) {
+                    continue;
+                }
+                long cost = newGround(lot, old, absorbed, base, terrain);
+                if (cost < 0) {
+                    continue;
+                }
+                long midX = 2L * x + width - 1 - 2L * center.x();
+                long midZ = 2L * z + depth - 1 - 2L * center.z();
+                var candidate = new Candidate(lot, cost, -(midX * midX + midZ * midZ));
+                if (best == null || PREFERENCE.compare(candidate, best) < 0) {
+                    best = candidate;
+                }
+            }
+        }
+        return Optional.ofNullable(best).map(Candidate::lot);
+    }
+
+    /** Blocks of earth to move on the columns of {@code lot} outside {@code old}; -1 if one of them cannot be built on. */
+    private long newGround(Lot lot, Lot old, Optional<Lot> absorbed, int base, Terrain terrain) {
+        long cost = 0;
+        for (int x = lot.origin().x(); x <= lot.maxX(); x++) {
+            for (int z = lot.origin().z(); z <= lot.maxZ(); z++) {
+                if (x >= old.origin().x() && x <= old.maxX() && z >= old.origin().z() && z <= old.maxZ()) {
+                    continue;
+                }
+                int atX = x;
+                int atZ = z;
+                var joined = absorbed.filter(gone -> atX >= gone.origin().x() && atX <= gone.maxX()
+                        && atZ >= gone.origin().z() && atZ <= gone.maxZ());
+                if (joined.isPresent()) {
+                    // The neighbour's own ground: levelled when it was built, free once it is down.
+                    cost += Math.abs(joined.get().origin().y() - base);
+                    continue;
+                }
+                var column = terrain.column(x, z);
+                if (column.surface() != Surface.BUILDABLE || Math.abs(column.groundY() - base) > settings.maxHeightSpread()) {
+                    return -1;
+                }
+                cost += Math.abs(column.groundY() - base);
+            }
+        }
+        return cost;
     }
 
     /**

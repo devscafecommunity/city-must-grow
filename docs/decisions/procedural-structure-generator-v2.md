@@ -142,3 +142,35 @@ pedia outra coisa. Detalhe técnico em `docs/architecture.md`, secção "Gerador
 7. **Muros, postes de luz e torres já existem** (`core.defense.Walls` e `Lamps`, torres de
    arqueiro), ao contrário do que a secção 1 dá a entender. Os passos 6 e 7 são, por isso,
    migrações para o gerador, a avaliar pelo que acrescentam ao que já funciona.
+
+## 11. Versão 2 da casa (progressão da vila, passo 6): o que se decidiu ao fazer
+
+As vilas passaram a construir as casas do gerador (`docs/decisions/village-progression.md`, passo
+6). Para isso a casa cresceu, fora da ordem da secção 7: tem partes dos passos 2, 3, 4 e 8.
+
+1. **A forma entra na receita.** `StructureRecipe` ganhou `floors` e `beds`, e o id passou a
+   `generated/house/v2/7x9/1f1b/oak/<seed>`. A versão 1 deixou de existir (nunca foi construída
+   por uma vila fora do comando de debug, e o projeto não mantém compatibilidade).
+2. **A operação incremental é a mesma receita com outra forma** (passo 8, em parte). Como cada
+   fase tira do seu fluxo, a receita com mais uma cama, mais um andar ou outra paleta mantém a
+   caixa, a porta, as janelas e a primeira cama. Não foi preciso registo por obra nem segmentos
+   novos no id: a melhoria é `recipe.formed(andares, camas).in(paleta)`, e a obra de melhoria que
+   já existia (passo 5 da progressão) troca só os blocos que mudam.
+3. **Janelas por regra, sem sorteio** (passo 2, em parte): a um compasso par contado das duas
+   pontas de cada parede. A luz continua a ser uma tocha por piso; a luz por cobertura fica por
+   fazer.
+4. **Segundo andar com um lanço direito encostado a uma parede** (passo 4, em parte). O villager
+   do jogo não planeia caminho por escadas de mão, por isso são degraus (blocos de escada), um por
+   nível, com o poço aberto no soalho. O validador já tratava degraus como blocos de um de altura;
+   só a altura livre passou a ser verificada em todos os pisos. Debaixo do segundo degrau fica um
+   bloco cheio, porque aí não se cabe de pé. Com paredes de 4 o lanço tem 5 degraus e não cabe
+   numa casa de 7: a receita dá "inviável" no passo `STAIRS` e a vila pede a seguinte, mais larga.
+5. **Várias camas sem várias salas** (passo 3, em parte): as camas são postas uma a uma, cada uma
+   onde não corta o caminho às anteriores nem ao pé da escada. Salas ficam por fazer.
+6. **Paleta pela paisagem e pelo nível, não pelo stock.** Revê a decisão 2 da secção 8: a
+   progressão pede que a vila se leia pelo nível (madeira, pedra, tijolo), e o estilo por paisagem
+   já existia (`Style`). O stock continua a limitar pelo custo: a vila paga a casa como paga um
+   template. `Palettes.forStock` fica só para quem o quiser usar.
+7. **Telhado plano no deserto.** A paleta de arenito diz que a casa acaba em terraço
+   (`Palette.flatRoofed`): é como o deserto constrói e poupa as empenas.
+

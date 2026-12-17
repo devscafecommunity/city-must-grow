@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:an_archer_goes_up_the_stairs_to_a_post_on_the_wall",
+  "environment": "citymustgrow:wall_guard_solo",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 700
+}

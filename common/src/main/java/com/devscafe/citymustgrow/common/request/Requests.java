@@ -47,8 +47,8 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Requests to villagers (R1.35-R1.38), shown on the client's requests screen. A player opens a
- * villager's requests by sneaking and using a plain book on an adult villager whose profession
- * makes things on request (sneak + use without the book is still the village market); operators
+ * villager's requests from its card (a use on the villager, {@code VillagerCards}), or by sneaking
+ * and using a plain book on an adult villager whose profession makes things on request; operators
  * can open the nearest villager's by command. On the screen the player asks the villager to make
  * an enchanted item from real materials for a fee, and collects it when it is ready.
  *
@@ -145,6 +145,20 @@ public final class Requests {
     /** The queues and weekly counts, saved with the villager's level. */
     public static RequestSavedData data(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(RequestSavedData.TYPE);
+    }
+
+    /** Whether the villager makes things on request: an adult of a profession that has options. */
+    public boolean makes(Villager villager) {
+        return !villager.isBaby() && !table.rules().options(profession(villager)).isEmpty();
+    }
+
+    /** Opens the villager's requests for the player (asked from its card), if it makes things and is within reach. */
+    public boolean openFor(ServerPlayer player, Villager villager) {
+        if (player.isSpectator() || !makes(villager) || !reaches(player, villager)) {
+            return false;
+        }
+        open(player, villager);
+        return true;
     }
 
     private void open(ServerPlayer player, Villager villager) {

@@ -64,6 +64,82 @@ Vila "Ribeira Alegre", junto a um rio, com fastgrowth, deixada a correr vários 
 
 Por fazer: as notícias da vila ainda só chegam a quem está a 48 blocos do centro; os trabalhadores vanilla continuam a ser procurados a 48 blocos; a muralha deixa de ser desenhada acima de 1600 colunas.
 
+## Sexto playtest (2026-12-08): abrigo nas casas, vigia e guardas presos
+
+Vila "Ribeira Alegre" (nível 2, gerada pelo mundo), com as casas geradas do passo 6. No log: um
+arqueiro e dois villagers mortos por zombies, um deles a 46 blocos do sino.
+
+| Item | Queixa | Causa (lida no código e no log) | Correção |
+|------|--------|-------|----------|
+| RS.1 | Os villagers correm para o centro da vila | O ponto de reunião (o sino, ou a praça da câmara) era o primeiro refúgio, e o único numa vila gerada pelo mundo: só os lotes construídos pelo mod contavam como abrigo. Sob alarme, quem estava em casa era tirado de lá e atravessava a vila, passando pelos zombies, para ficar ao ar livre | Os refúgios são as casas: os lotes de abrigo e qualquer cama debaixo de teto (`DefenseScan.houses`, camas a 4 blocos ou menos contam como a mesma casa; só as que estão a 32 blocos do centro e mais perto dele do que do de outra vila). A vila recolhe-se na **reduto** (`Refuges.keep`): as casas mais perto do coração da vila, uma por cada 4 villagers, 2 no mínimo. Só uma vila sem casa nenhuma se junta no ponto de reunião |
+| RS.2 | Com zombies à volta da casa, o villager sai na mesma | A ordem não sabia quem estava dentro de casa | `Situation.indoors`: quem está dentro de uma casa, debaixo de teto e sem hostil lá dentro (nenhum a 5 blocos que ele veja). Com hostis a menos do raio de perigo dessa casa, fica (`CivilianProtocol`), com ou sem alarme. Sem alarme fica sempre. Só sai para o reduto com o alarme a tocar e o caminho livre |
+| RS.3 | O vigia faz pouco | Ficava 30 s parado num ponto alto e 30 s a ir para **um** ponto da ronda: um ponto por minuto, e só procurava escuro uma vez em cada paragem | Anda a ronda sem parar (`LevelDefense.lookOut`), 3 s em cada ponto (8 s nos 4 mais altos) a olhar para fora da vila; em cada paragem procura um sítio escuro. Usa as mesmas rondas dos guardas, por isso também não fica preso |
+| RS.4 | Os guardas ficam presos em sítios sem sentido, com o caminho livre | Quatro causas. **(a)** Um guarda contratado tem "casa" de 32 blocos à volta do sino, e o ataque vanilla (`MeleeAttackGoal.canContinueToUse`) larga, a cada tick, um alvo que esteja fora dela: mandado contra um zombie a mais de 32 blocos do sino, o guarda ficava parado à frente dele. Os testes não o apanhavam: os guardas de teste não tinham casa. **(b)** Hostis em cavernas debaixo da vila contavam como ameaça ("visto" é só distância), e os guardas iam pôr-se por cima deles. **(c)** A ronda era um carril: o guarda ia sempre para o ponto a seguir ao mais próximo, sem memória; um ponto inalcançável (em cima de uma árvore, de um telhado, da própria muralha: a altura vinha do mapa de alturas) prendia-o para sempre. **(d)** Um guarda a lutar com algo que a vila não conta como ameaça era puxado para a ronda duas vezes por segundo | **(a)** Sob ordens a casa não prende o ator (`Actor.isWithinHome`); a casa acompanha a ronda da vila (`LevelDefense.keepHome`). **(b)** `ThreatFilter.buried`: 3 blocos cheios seguidos por cima da cabeça é caverna, não é ameaça. **(c)** `Rounds`: a rota é uma sugestão. Um ponto de que o guarda não se aproxima em 5 s fica fora das rondas de todos durante 2 minutos; ao terceiro seguido, o guarda passeia 10 s à vontade e volta a entrar na ronda onde estiver. Os pontos em cima de coisas, ou dentro de lotes, já nem entram na rota (`GuardRoutes.walkable`). **(d)** Ronda e descanso não mexem num guarda que está a lutar. E uma ameaça a que nenhum guarda chega em 8 s é deixada em paz meio minuto (`Pursuit`), a não ser que se mexa |
+
+Para o próximo playtest: o log diz, uma vez por ponto, `no way to the round's point at x y z` e
+`its guards found no way to <mob>`, e `/citymustgrow debug threats` mostra `indoors`, os pontos de
+ronda sem caminho e as ameaças fora de alcance.
+
+Quem fica em casa é mantido a 2 blocos do meio dela (`CivilianCommands.stayIn`): entregue a si
+próprio, um villager sai por uma porta a 3 blocos e, cá fora, já tem de correr para outra casa. Se
+se afastou, volta ao meio; se a cabeça dele escolheu um caminho que o leva para longe do meio (um
+passeio, o trabalho, o sino), o caminho é cancelado. Isto é feito a cada tick
+(`LevelDefense.holdIndoors`), não só a cada ordem: de meio em meio segundo não chegava, o villager
+alcançava a porta entre duas ordens e o teste falhava uma vez em cada cinco.
+
+Por fazer: o pânico vanilla ainda pode fazer um villager sair de casa ao ver um zombie (a ordem
+puxa-o de volta para o meio da casa de meio em meio segundo, mas não lhe tira o pânico); as casas
+de camas não sabem onde é a porta (o villager vai para junto da cama); uma ameaça fora de alcance
+continua a contar para a vila não estar calma (não começa obras enquanto ela lá estiver); a vista
+dos villagers continua a não precisar de linha de vista à superfície (um zombie atrás de uma
+parede conta).
+
+### Avisos da vistoria no log do sexto playtest
+
+No log, duas das três casas geradas acabaram "with problems: [PATH]" e uma quinta "[ROOF]", e a
+vila foi logo "reparar" a quinta. Lido no log, no save (os blocos das duas quintas, lidos dos
+ficheiros de região) e reproduzido em GameTest:
+
+| Item | Aviso | Causa | Correção |
+|------|-------|-------|----------|
+| RV.1 | Casa acabada "with problems: [PATH]" | Falso alarme de ordem. A vistoria (R2.8) perguntava pelo caminho à porta no instante em que a casa acabava; o caminho é posto depois, quando a necessidade o pede (no log, 1 a 20 s depois: `lays 15 blocks of footpath`). As mesmas três receitas, construídas num teste, ficam sãs com o caminho posto | A vistoria ao acabar só olha para os blocos (porta, cama, telhado, campo). O caminho à porta é perguntado quando o caminho é posto (`LevelGrowth.layWays` → `BuildingInspection.opensOntoAWay`); se mesmo assim a porta não dá para caminho nenhum, o log diz `the door of its <edifício> at x y z opens onto no way, even with its footpath laid` |
+| RV.2 | Quinta acabada "with problems: [ROOF]", e reparada sem fim | Dano verdadeiro, com o nome errado. Alguém caiu em cima da terra arável (`FarmBlock.fallOn`: quem cai de mais de meio bloco transforma-a em terra, e o trigo salta). No save: 1 talhão na primeira quinta, 3 na segunda, terra com ar por cima; o modelo tem humidade 7, por isso não secou. "Telhado" era a camada mais alta do modelo, que numa quinta é o trigo. A reparação só via o trigo em falta (terra não é "bloco em falta") e voltava a pô-lo em cima de terra, onde não se aguenta: paga, não resolve, e repete | O telhado é a camada mais alta do **corpo** do edifício (um trigo, uma lanterna ou um sino por cima não são telhado). Terra arável pisada é um problema próprio (`Problem.FIELD`, `BuildingInspection.trodden`), e a reparação conta-a como dano (`LevelRepairs.damage`): lavra primeiro, semeia depois |
+
+Não se sabe quem pisou as quintas (o construtor, um villager, um zombie ou o jogador): o save só
+mostra o resultado. Por fazer: impedir que a gente da vila pise as suas próprias quintas (precisa
+de um mixin no Fabric; o NeoForge tem evento); a quinta só é olhada pela reparação depois de um
+ataque ou ao acabar, por isso um talhão pisado em tempo de paz fica à espera do próximo.
+
+### Tempo da decisão de construir no sexto playtest
+
+No log, seis decisões passaram o orçamento de 8 ms: 14, 19 e 41 ms nas três primeiras da sessão,
+depois 9,7 a 10 ms. O orçamento é só um aviso (a decisão não é cortada): o custo é um soluço num
+tick, uma vez por obra começada.
+
+Medido com cronómetros temporários em cada fase, num GameTest que decide 14 vezes seguidas:
+
+| Fase | Sem memória | Com memória |
+|------|-------------|-------------|
+| Primeira decisão (a frio: modelos lidos pela primeira vez, classes por carregar) | 16,8 ms | 13,8 ms |
+| Decisão seguinte, começa uma casa | 4,9 a 5,9 ms | 3,9 a 4,0 ms |
+| Decisão sem terreno livre (procura a terra toda uma vez) | 11,6 ms | 8,9 ms |
+| Decisões seguintes sem nada de novo | 4,9 a 7,3 ms | 1,2 a 1,9 ms |
+
+| Item | Causa | Correção |
+|------|-------|----------|
+| RD.1 | O gerador de estruturas desenhava as mesmas casas de raiz várias vezes por decisão: para saber o custo de cada resposta (9 perguntas por decisão), para escolher o que erguer, para a casa mais pequena e para o que cada casa passaria a ser ao ser melhorada. Cada desenho custa cerca de 2 ms (9 ms o de dois andares) e dá sempre o mesmo resultado | `Structures` lembra-se das últimas 128 receitas e dos últimos 128 projetos (`Remembered`): uma receita dá sempre o mesmo projeto e um pedido a mesma receita. `Structures.generate`, pedido às claras, desenha sempre (os testes e o debug olham para o plano) |
+
+O que **não** era a causa: procurar terreno pesa 0,05 a 0,8 ms numa decisão normal (3,7 a 4,6 ms
+quando não há terreno e a terra toda é percorrida; fica lembrado durante algum tempo). A cache do
+gerador não mexe na primeira decisão da sessão, que continua acima do orçamento: é ler os modelos
+pela primeira vez.
+
+O aviso passou a dizer para onde foi o tempo: `took X ms to decide what to build (budget 8 ms): Y ms
+looking for room, N structures drawn`.
+
+Não medido: o tempo no mundo do playtest (vila maior, terreno verdadeiro). Os números acima são do
+terreno plano dos testes.
+
 ## Regras de trabalho
 
 - Cada lote termina com build completo (`./gradlew build`, ambos os loaders) e PR com o que ficou por fazer.

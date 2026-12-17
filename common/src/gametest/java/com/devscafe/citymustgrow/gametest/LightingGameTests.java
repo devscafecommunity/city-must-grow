@@ -12,7 +12,7 @@ import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageSite;
-import com.devscafe.citymustgrow.core.village.VillageTier;
+import com.devscafe.citymustgrow.core.village.VillageLevel;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -22,7 +22,7 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * The village lights its dark edge: the spotter marks a dark spot with a fence post on natural
  * ground (never on a path or in a lot), and the builder puts a light on it, paid from the stock:
- * a torch for a hamlet, a tall lantern post for a town with iron to spare.
+ * a torch for a village, a tall lantern post for a walled town with iron to spare.
  */
 final class LightingGameTests {
 
@@ -57,22 +57,20 @@ final class LightingGameTests {
         village.stockpile().deposit(ResourceId.parse("oak_log"), 2);
         village.stockpile().deposit(ResourceId.parse("coal"), 1);
         helper.assertTrue(lighting.light(village, mark), "the builder lights the post");
-        helper.assertTrue(helper.getLevel().getBlockState(post.above()).is(Blocks.TORCH), "a hamlet's lamp is a torch");
+        helper.assertTrue(helper.getLevel().getBlockState(post.above()).is(Blocks.TORCH), "a village's lamp is a torch");
         helper.assertTrue(village.stockpile().amount(ResourceId.parse("coal")) == 0
                 && village.stockpile().amount(ResourceId.parse("oak_log")) == 1, "the lamp is paid from the stock");
         helper.assertTrue(lighting.marks(village).isEmpty(), "a lit post is no longer marked");
 
-        // A town with iron puts up a tall lantern post.
-        var hall = helper.absolutePos(new BlockPos(16, 0, 16));
-        village.plan().add(new Lot(VillageTier.TOWN_HALL, new Position(hall.getX(), hall.getY(), hall.getZ()), 3, 3));
-        village.growPopulation(VillageTier.TOWN_POPULATION);
+        // A walled town with iron puts up a tall lantern post.
+        village.raiseLevel(VillageLevel.WALLED_TOWN);
         village.stockpile().deposit(ResourceId.parse("iron_ingot"), 1);
         village.stockpile().deposit(ResourceId.parse("coal"), 1);
         var second = lighting.markDarkSpot(village, helper.absolutePos(new BlockPos(18, 1, 6))).orElseThrow(
                 () -> helper.assertionException(Component.literal("a second dark spot should be marked")));
-        helper.assertTrue(lighting.light(village, lighting.marks(village).getFirst()), "the town lights its post");
+        helper.assertTrue(lighting.light(village, lighting.marks(village).getFirst()), "the walled town lights its post");
         helper.assertTrue(helper.getLevel().getBlockState(second.above()).is(Blocks.OAK_FENCE)
-                && helper.getLevel().getBlockState(second.above(2)).is(Blocks.LANTERN), "a town's lamp is a tall lantern post");
+                && helper.getLevel().getBlockState(second.above(2)).is(Blocks.LANTERN), "a walled town's lamp is a tall lantern post");
 
         // A post taken away is forgotten.
         var third = lighting.markDarkSpot(village, helper.absolutePos(new BlockPos(3, 1, 20))).orElseThrow();
@@ -120,6 +118,8 @@ final class LightingGameTests {
         var village = Village.found(new VillageId(UUID.randomUUID()),
                 VillageSite.at(SettlementScanner.position(helper.absolutePos(CENTER)), Landscape.PLAINS),
                 "Candeias", level.getSeed(), level.getGameTime());
+        // A hamlet puts up no lamps: all it has goes to its town hall.
+        village.raiseLevel(VillageLevel.VILLAGE);
         villages(helper).save(village);
         garrisoned(helper, village);
         return village;

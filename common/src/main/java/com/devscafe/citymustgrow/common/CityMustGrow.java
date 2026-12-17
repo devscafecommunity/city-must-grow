@@ -58,7 +58,12 @@ public final class CityMustGrow {
     private final RequestTable requestTable = new RequestTable();
     private final RequestReloadListener requestReloadListener = new RequestReloadListener(requestTable);
     private final Requests requests = new Requests(requestTable, prices);
+    private final com.devscafe.citymustgrow.common.info.VillagerCards cards =
+            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, () -> config.config().vanillaTrading());
+    private final com.devscafe.citymustgrow.common.info.VillageBoards boards = new com.devscafe.citymustgrow.common.info.VillageBoards();
     private final Personas personas = new Personas();
+    private final com.devscafe.citymustgrow.common.edit.EditSessions edits = new com.devscafe.citymustgrow.common.edit.EditSessions();
+    private final com.devscafe.citymustgrow.common.edit.EditWand wand = new com.devscafe.citymustgrow.common.edit.EditWand(edits);
     private final PersonaReloadListener personaReloadListener = new PersonaReloadListener(personas);
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
@@ -85,6 +90,16 @@ public final class CityMustGrow {
         return requests;
     }
 
+    /** The cards a use on a village's people opens. */
+    public com.devscafe.citymustgrow.common.info.VillagerCards cards() {
+        return cards;
+    }
+
+    /** The server config file and the config in force (tests put another in force with {@code use}). */
+    public com.devscafe.citymustgrow.common.config.ConfigFile configFile() {
+        return config;
+    }
+
     /** Villagers' requests listener; loaders register it under {@link RequestReloadListener#ID}. */
     public PreparableReloadListener requestReloadListener() {
         return requestReloadListener;
@@ -109,15 +124,71 @@ public final class CityMustGrow {
         return personas;
     }
 
-    /** Loader hook for players using an entity: sneak + use on a villager opens its village's market. */
+    /**
+     * Loader hook for players using an entity: a use on one of a village's people opens their card
+     * (villagers do not trade on their own unless the config says so), on its merchant its market;
+     * sneak + use with a book on a villager opens its requests.
+     */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
         var asked = requests.onEntityUse(player, hand, target);
-        return asked != InteractionResult.PASS ? asked : markets.onEntityUse(player, hand, target);
+        if (asked != InteractionResult.PASS) {
+            return asked;
+        }
+        var market = markets.onEntityUse(player, hand, target);
+        return market != InteractionResult.PASS ? market : cards.onEntityUse(player, hand, target);
     }
 
-    /** Loader hook for players using a block: sneak + use on a village's job site block opens its market there. */
+    /** Loader hook for players using a block: using an empty lectern on a village's land opens that village's book. */
     public InteractionResult onBlockUse(Player player, InteractionHand hand, BlockPos pos) {
-        return markets.onBlockUse(player, hand, pos);
+        var picked = wand.onUse(player, hand, pos);
+        if (picked != InteractionResult.PASS) {
+            return picked;
+        }
+        return com.devscafe.citymustgrow.common.info.VillageLectern.use(player, hand, pos, (reader, lectern) -> runtime()
+                .flatMap(server -> server.dimension(reader.level().dimension()))
+                .map(dimension -> dimension.sendBook(reader, lectern))
+                .orElse(false));
+    }
+
+    /** Loader hook: a block was left-clicked. Anything but {@code PASS} stops the click (nothing is broken). */
+    public InteractionResult onBlockAttack(Player player, InteractionHand hand, BlockPos pos) {
+        return wand.onAttack(player, hand, pos);
+    }
+
+    /**
+     * A village board was used: the book of the village whose land it is on, with its market to be
+     * had from it if the village has no merchant of its own.
+     */
+    public void onBoardUse(ServerPlayer player, BlockPos pos) {
+        var dimension = runtime().flatMap(server -> server.dimension(player.level().dimension()));
+        var village = dimension.flatMap(found -> found.boardVillage(pos));
+        if (dimension.isEmpty() || village.isEmpty()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("citymustgrow.board.no_village"), true);
+            return;
+        }
+        boards.used(player, pos);
+        dimension.get().sendBook(player, village.get(), !Markets.hasMerchant(village.get()));
+    }
+
+    /** Loader hook: from the book opened at a board, the player asks for the market there. */
+    public boolean onBoardMarket(ServerPlayer player) {
+        var at = boards.by(player);
+        var village = at.flatMap(pos -> runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.boardVillage(pos)));
+        if (village.isEmpty()) {
+            return false;
+        }
+        if (!markets.openAtBoard(player, village.get(), at.get())) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("citymustgrow.board.market_at_merchant",
+                    village.get().name()), true);
+            return false;
+        }
+        return true;
+    }
+
+    /** Loader hook: from a villager's card, the player asks them something. */
+    public boolean onVillagerAsk(ServerPlayer player, com.devscafe.citymustgrow.protocol.VillagerAsk ask) {
+        return cards.onAsk(player, ask);
     }
 
     /** Loader hook: a trade asked for on the market screen. */
@@ -179,10 +250,23 @@ public final class CityMustGrow {
 
     public void onServerStopped() {
         runtime = null;
+        edits.clear();
     }
 
-    public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+    /** The short name of {@code /citymustgrow}, for whoever types its commands all day. */
+    public static final String ALIAS = "cmg";
+
+    public void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher,
+                                 net.minecraft.commands.CommandBuildContext build) {
         DebugCommand.register(dispatcher, this::runtime, content::content);
+        dispatcher.register(net.minecraft.commands.Commands.literal(CityMustGrowApi.MOD_ID)
+                .then(com.devscafe.citymustgrow.common.command.EditCommands.command(build, edits)
+                        .requires(net.minecraft.commands.Commands.hasPermission(
+                                net.minecraft.commands.Commands.LEVEL_GAMEMASTERS))));
+        // The node every registration above and below adds to: what the short name stands for.
+        dispatcher.register(net.minecraft.commands.Commands.literal(ALIAS)
+                .requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS))
+                .redirect(dispatcher.getRoot().getChild(CityMustGrowApi.MOD_ID)));
         com.devscafe.citymustgrow.common.command.ConfigCommands.register(dispatcher, config, this::runtime);
         com.devscafe.citymustgrow.common.command.WallCommands.register(dispatcher, this::runtime);
         MarketDebug.register(dispatcher, markets);

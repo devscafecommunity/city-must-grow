@@ -9,7 +9,16 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **Progressão da vila (Fase 7)**: o terceiro playtest mostrou a vila a estagnar por decidir com
 > condições soltas presas à população. A Fase 7 dá-lhe um nível, uma árvore de construções e
 > decisão por necessidades. Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md)
-> (proposta, à espera de revisão).
+> (os 7 passos feitos: nível, árvore, necessidades, atril, obras como respostas, melhoria no lote,
+> rua principal, casas do gerador por nível, demolir e o reino; o que o reino faz fica para um
+> desenho próprio).
+
+> **As vilas do mundo geradas pelo mod (Fase 9)**: o objetivo final; a vila gerada e a que cresce
+> saem da mesma receita. Ver [`docs/decisions/geracao-de-vilas.md`](decisions/geracao-de-vilas.md).
+
+> **Ofícios, painéis e o jogador na vila (Fase 8)**: todo o ofício com ferramentas passa a ator e conta como população,
+> militares alistados da população, painéis presos a sítios da vila e um papel conquistado para o
+> jogador (cidadania, casas, liderança). Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md).
 
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
@@ -95,6 +104,11 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       edifício) são refúgios; quem está em perigo (ou sob alarme) vai para o refúgio seguro mais
       próximo (sem hostil a menos do raio de perigo), senão foge; os guardas da reserva e os restantes
       sob alarme espalham-se pelos refúgios com mais villagers. Sem casas fica tudo no centro
+      *Sexto playtest:* o centro deixou de ser refúgio. As casas são os lotes de abrigo e as camas
+      debaixo de teto; a vila recolhe-se nas casas mais perto do coração dela (`Refuges.keep`) e quem
+      está em casa com hostis à volta fica lá dentro. O vigia anda a ronda sem parar, a rota das
+      rondas é uma sugestão (`Rounds`) e os guardas já não ficam parados diante de um alvo longe do
+      sino, por cima de uma caverna ou num ponto sem caminho (ver `refinements-batch.md`, RS.1–RS.4)
 - [x] Creepers: fuga dos civis sem os guardas os atacarem corpo a corpo
 - [x] Afinação da Utility AI por data pack (raios, esquadrão, alarme, custo e persona do guarda)
 - [x] Guardas comuns são **atores** (`citymustgrow:actor`, persona `citymustgrow:guard`) contratados
@@ -186,15 +200,28 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
 - [x] Casa mínima: caixa, telhado de duas águas (com beirais a partir de 7 de largura), porta, uma
       cama e uma luz, validador voxel (apoio, caminho, altura livre, selagem, por perfil de agente) e
       `StructureRecipe` determinística (RNG por fase, versão do gerador). A receita é o id do
-      blueprint, por isso obras, reparações e saves funcionam sem formato novo. Atrás de
-      `/citymustgrow debug structure house|place`; as vilas ainda crescem com templates
-- [ ] Fachadas e janelas com ritmo periódico/simétrico, luz por cobertura (propagação + fontes
-      gananciosas até ao limiar); critério mínimo de interesse visual (aberturas, diversidade e
-      contraste de material, quebra de silhueta) em
+      blueprint, por isso obras, reparações e saves funcionam sem formato novo. Também em
+      `/citymustgrow debug structure house|place`
+- [x] Casa versão 2, a que as vilas constroem (progressão, passo 6): janelas a compasso, 1 a 6
+      camas, segundo andar com escada interior, telhado plano no deserto, paletas por paisagem e
+      por nível (madeira, pedra, tijolo); a mesma receita crescida numa melhoria
+- [x] Casa versão 3, com ofício: fiada de base em pedra sob as paredes e frechal do madeiramento
+      sobre elas, telhado de outro material que as paredes (madeira escura sobre tábua, ao mesmo
+      preço), cumeeira em viga, telhado saído sobre as empenas (a partir de 10 de comprido), chaminé
+      numa parede lateral até acima da cumeeira, arbustos ao pé das paredes; afinação
+      `more_than_a_box` (≥ 8 papéis sólidos). Casas da versão 2 já de pé ficam como estão
+- [x] Casa versão 5, com relevo: beiral sempre que o lote o permite (lados a partir de 7 de
+      largura, empenas a partir de 10 de comprido); alpendre na empena da porta (a partir de 10,
+      também em dois pisos) com telhado próprio encostado à parede sob o beiral, postes e guarda;
+      portadas junto às janelas do rés-do-chão; friso de lajes ao nível do andar de cima; janela
+      alta na empena; paredes de 4 sob telhados largos (11+) e alpendres; empena de tábua sobre
+      paredes de tijolo
+- [ ] Luz por cobertura (propagação + fontes gananciosas até ao limiar); beiral nas casas de
+      menos de 7 (pede telhado além do lote); a casa do deserto continua uma caixa (parapeito, toldo);
+      critério mínimo de interesse visual em
       [`docs/decisions/procedural-structure-generator-visual-quality.md`](decisions/procedural-structure-generator-visual-quality.md)
-- [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo,
-      núcleo de escada
-- [ ] Variantes de telhado (duas águas, quatro águas) e andares com balanço; pontuação de K
+- [ ] Planta com várias salas: grafo de programa, subdivisão BSP/treemap, portas pelo grafo
+- [ ] Variantes de telhado (quatro águas) e andares com balanço; pontuação de K
       candidatas (encaixe, custo, estética, diversidade, função) + refinamento local
 - [ ] Terreno: nível de piso por menor movimento de terras, pisos desnivelados/estacas/terraços,
       rampas de transição
@@ -214,17 +241,97 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
 Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md): o nível, a
 árvore, as necessidades e as questões em aberto. O terreno que segue a forma da vila (`Land`) é
 pré-requisito.
-- [ ] Nível da vila (1 a 6) guardado, com requisitos por data pack; os edifícios ganham nível
-      mínimo; tudo o que lê `VillageTier` passa a ler o nível
-- [ ] Decisão por necessidades (pressão medida e escada de respostas) em vez de uma condição por
-      edifício; prosperidade; casas à frente da população; a vila com recursos nunca fica parada
-- [ ] Atril no centro da vila como o sítio onde se vê tudo (nível, necessidades, árvore, obra,
-      stock); HUD reduzido; o baú muda-se para o armazém
-- [ ] Candeias, muralha, pontes e guardas como respostas das necessidades de luz, segurança e
-      ligação, com contadores de ameaças por janela de dias
-- [ ] Melhorar edifícios no próprio lote e estradas por nível (terra batida → gravilha → calçada)
-- [ ] Edifícios do gerador (Fase 6) por nível, com a semente e a paleta da vila
-- [ ] Demolir e mudar de sítio para reorganizar; o reino (capital e as vilas da sua linhagem)
+- [x] Nível da vila (1 a 6) guardado, com requisitos por data pack (`level/<n>.json`); os edifícios
+      ganham nível mínimo; o que lia `VillageTier` (candeias, muralha, ofícios) lê o nível; notícia
+      e crónica ao subir; o HUD e o `debug grow why` mostram o nível e o que falta para o seguinte
+- [x] Decisão por necessidades (pressão medida e escada de respostas, data pack `need/*.json`) em
+      vez de uma condição por edifício; prosperidade (métrica e necessidade); casas à frente da
+      população; a vila com comida e nada a apertar constrói o que o nível seguinte pede
+- [x] Ritmo da população pelas casas: cada cama livre pode trazer um habitante por dia (50 %), até
+      um por casal, com comida de reserva para a vila já crescida (antes: um por dia, 20 %)
+- [x] Atril no centro da vila como o sítio onde se vê tudo (nível e o que falta, necessidades,
+      árvore, obras, stock, crónica); atril e mesa de cartografia na praça desde o nível 1; HUD
+      reduzido a nome, nível e alarme; o baú muda-se para o primeiro armazém
+- [x] Candeias, muralha, pontes, caminhos e guardas como respostas das necessidades de luz,
+      segurança e ligação (`"work"` em `need/*.json`), com contadores de ameaças dos últimos 3 dias
+      guardados na vila (hostis vistos e mortos, aldeões mortos, edifícios danificados); guardas por
+      nível (o nível 4 pede 4); o atril mostra as obras de cada necessidade e as ameaças recentes
+- [x] Melhorar edifícios no próprio lote (`upgrades_to`: casa → casa melhorada no nível 3 → casa de
+      dois andares no 5, pagando só a diferença, com as camas a contar durante a obra) e a rua
+      principal da praça aos portões, pavimentada pelo cartógrafo (gravilha no nível 3, calçada
+      no 5), como resposta da ligação
+- [x] Casas do gerador (Fase 6) como resposta de abrigo, com a semente da vila e a paleta da
+      paisagem e do nível; a melhoria é a mesma casa crescida no mesmo lote (uma cama, depois um
+      andar). Os outros edifícios continuam em templates vanilla
+- [x] Demolir para reorganizar (juntar duas casas pequenas numa grande quando a melhoria não tem
+      para onde crescer; uma cidade deita abaixo a casa que está sozinha no caminho da rua
+      principal), só o que a vila construiu e com camas livres para quem lá mora; o reino (o nível 6
+      pede duas colónias ou vilas ligadas por estrada, e a primeira vila de uma linhagem a chegar
+      lá é coroada capital)
+- [ ] O que o reino faz: tributo, defesa comum, fronteiras (desenho próprio)
+
+## Fase 8 — Ofícios, painéis e o jogador na vila
+Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md)
+(proposta original em `villagers-oficios-e-governacao-proposal.md`). Os villagers estendem-se com
+ofícios e módulos de comportamento, os painéis passam a estar presos a sítios da vila e o jogador
+ganha um papel conquistado; a vila continua autónoma. Nada substitui o que as fases anteriores
+fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interruptor, desligado.
+- [ ] Spike: ofício e ponto de interesse novos reclamados por villagers; villager convertido em ator
+      de ofício e de volta; painel próprio no lugar da troca; módulo de ofício dentro do `Brain`, com custo de tick
+- [ ] Módulos de ofício por composição (ferreiro repara golems e forja, clérigo cura, cartógrafo
+      planeia, construtor constrói), escolhidos pela Utility AI, desbloqueados pelo nível do villager
+- [ ] Todo o ofício com ferramentas é ator: censo de villagers e atores como população; conversão
+      villager ↔ ator ao tomar e largar o ofício; lenhadores, agricultores e mineiros migram (revê
+      R3.25 e R3.32).
+      *Feito:* agricultores, lenhadores e mineiros habitantes trabalham como atores do ofício e
+      voltam a villager após um dia sem trabalho (decisão §11, passo 5); recolhem a uma cama da vila
+      à noite e sob ataque, e o construtor da vila é um habitante que toma o ofício (passo 6). O
+      villager que volta de um ofício traz o nível, a experiência e as trocas que tinha, e quem já
+      trocou com um jogador nunca é chamado (passo 6). Faltam os ajudantes do construtor e os
+      agricultores vanilla
+- [x] Problema: a população parece nunca crescer (o `PopulationGrowth` sobe um contador sem
+      criar villagers, e o contador não se reconcilia com mortes nem com a procriação vanilla);
+      reproduzir, `why population`, nascimentos que criam villagers no mundo, GameTest.
+      *Feito:* `Census` + `LevelCensus`, `debug village census` (decisão §11); a causa foi lida no
+      código, não reproduzida num mundo
+- [ ] Censo de habitantes com nome (todos, nascidos ou não, villagers e atores) como fonte da
+      população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda).
+      *Feito para os villagers, os guardas, os trabalhadores e o construtor;* falta o mercador e o
+      caravaneiro, os colonos com nome e o painel do Censo
+- [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
+      população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado.
+      *Feito:* alistamento entre os villagers adultos (no máximo metade da população), conversão
+      villager ↔ ator com o mesmo habitante (`Offices`), dispensa quando a vila encolhe, guardas
+      antigos adotados pelo censo (decisão §11, passo 2). Vigia e clérigo também vêm da população
+      (passo 3). Mesa do Estratega (bloco) e limite por nível (passo 4); o quartel é a guarnição
+      gerada, cujos beliches os guardas já usam (os atores abrem portas desde o passo 6). A vila põe
+      a mesa no seu salão (passo 6). Falta o painel
+- [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
+- [x] Quadro da Vila na praça e no salão (o livro da vila, e o mercado enquanto não há mercador);
+      usar um villager abre o seu cartão (quem é, família, atividade, e os Pedidos), já não a troca
+      (`feat/troca-nas-mesas`)
+- [ ] Painéis de guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a
+      tecla deixa de abrir painéis e o atril sai depois de uma versão
+- [x] Interruptor `trading.vanilla` no config do servidor, **desligado** por omissão: os villagers não
+      negociam por si (decisão §6)
+- [ ] Decretos com líder NPC (estilo pelo ofício e percurso), custo de influência e cooldown
+- [ ] Cidadania e casas: comprar cidadania (até 3), comprar ou encomendar casa (até ~30%), imposto
+      de propriedade com reversão, proteção suave; simulação da tesouraria antes de ligar
+- [ ] Jogador líder por ranking de estatuto com histerese, inatividade e regência
+- [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica
+- [ ] Eleição com fações, campanha e voto de desconfiança
+
+## Fase 9 — As vilas do mundo geradas pelo mod
+Ver [`docs/decisions/geracao-de-vilas.md`](decisions/geracao-de-vilas.md) (proposta original em
+`geracao-de-vilas-proposal.md`). A vila gerada no mundo e a vila que cresce em jogo saem da mesma
+receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser adotadas nos antigos.
+- [ ] Spike: `StructureType` nos dois loaders, uma peça com receita + seed, independência da ordem
+      dos chunks, alcance das peças, terreno, raids e gatos com a nossa estrutura
+- [ ] Uma casa da mesma receita no worldgen e no construtor físico
+- [ ] Planta da vila (lotes, ruas, programa) no `findGenerationPoint`, só com o `SiteProbe`
+- [ ] `vanilla_villages` (manter | substituir), estrutura em `#minecraft:village` e nas tags dos
+      mapas, loot, villagers com ofício e cama, paletas por bioma, raiz perto do spawn
+- [ ] Idade por seed e posição; a vila gerada já com o seu nível; adoção com estado coerente e censo
 
 ---
 
@@ -409,7 +516,7 @@ Quatro travões em cadeia, para o contrato nunca ser uma fonte mágica de itens:
 - [x] **R2.5 (P1)** Obra persistente: progresso bloco a bloco guardado e sobrevive a reinício. Construtor morto ou ausente é reatribuído. Obra abandonada é cancelada com política de reembolso. *Feito:* o progresso passo a passo já é guardado a cada bloco e sobrevive a reinícios; builders extra são atribuídos pela quota do ofício. Obra parada (sem passos durante 2 dias) é abandonada: o lote é libertado e o material por usar é devolvido (`ConstructionService.abandon`, `ConstructionWatch`). Custos por tag voltam como o membro de que a vila tem mais, ou perdem-se se não tiver nenhum.
 - [x] **R2.6 (P1)** Materiais insuficientes a meio: pausa com prazo e depois cancelamento. Nunca deixar edifício meio construído para sempre. *Feito por desenho:* o custo é pago por inteiro ao começar (nunca falta material a meio) e uma obra parada é cancelada com reembolso (R2.5).
 - [x] **R2.7 (P2)** Ordem realista (fundação, paredes, telhado, interior), ritmo por dificuldade, partículas e som por bloco, andaimes opcionais. *Feito (em parte: sem andaimes):* `BuildOrder` faz fundação e enchimento, depois o corpo camada a camada (o telhado fecha por último) e só então os detalhes (`Placement.Kind.DETAIL`: portas, camas, tochas, lanternas, mobília, estações de trabalho, tudo o que tem block entity ou se pendura), de baixo para cima. O ritmo segue a dureza do bloco: os blocos comuns levam um turno, os duros até quatro (`ConstructionWorld.effort`). Cada bloco posto toca o seu som e solta partículas; cada bloco tirado faz o efeito de partir. Andaimes ficam por fazer.
-- [x] **R2.8 (P2)** Estado de blocos correto (rotação/espelho, portas, camas de duas metades, waterlogging). Validação pós-obra: porta, cama, telhado, caminho até à praça. *Feito (sem espelho):* a rotação já vinha do template, e as duas metades de portas e camas são colocações próprias, postas sem atualizar vizinhos. Os blocos que podem ter água só a têm onde já havia uma fonte. No fim da obra, `BuildingInspection` verifica as duas metades da porta e das camas, a camada de cima do telhado e chão para andar à frente da porta. O que falta fica no log e os blocos em falta vão para as reparações (`LevelRepairs.lookNow`). Os templates não são espelhados, por isso não há espelho a corrigir.
+- [x] **R2.8 (P2)** Estado de blocos correto (rotação/espelho, portas, camas de duas metades, waterlogging). Validação pós-obra: porta, cama, telhado, caminho até à praça. *Feito (sem espelho):* a rotação já vinha do template, e as duas metades de portas e camas são colocações próprias, postas sem atualizar vizinhos. Os blocos que podem ter água só a têm onde já havia uma fonte. No fim da obra, `BuildingInspection` verifica as duas metades da porta e das camas, a camada de cima do telhado e chão para andar à frente da porta. O que falta fica no log e os blocos em falta vão para as reparações (`LevelRepairs.lookNow`). Os templates não são espelhados, por isso não há espelho a corrigir. *Sexto playtest:* o caminho à porta passou a ser verificado quando o caminho é posto (ao acabar a obra dava sempre falso alarme), o telhado é a camada mais alta do corpo, e a terra arável pisada de uma quinta é dano que a reparação lavra e semeia (`docs/refinements-batch.md`, RV.1 e RV.2).
 - [x] **R2.9 (P1)** Iluminação e anti-spawn: lotes e ruas com luz mínima verificada, para a vila não gerar mobs lá dentro. *Feito (parcial, já existia):* o vigia marca os pontos escuros fora dos lotes e o construtor acende-os (`LevelLighting`). Falta verificar a luz dentro dos lotes e das ruas depois de construir.
 - [x] **R2.10 (P1)** POIs depois de construir: a cama conta como POI e é adotada. `free_homes` só sobe quando a cama está livre e alcançável. *Feito (parcial):* só conta como casa a cama com espaço por cima e um lado livre por onde entrar (`SettlementScanner.usable`); as camas tapadas ou emparedadas deixam de contar para `free_homes`. A adoção da cama por um villager não é verificada. GameTest `a_boxed_in_bed_is_not_a_usable_home`.
 
@@ -588,8 +695,8 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 ### Estradas
 - [ ] **R5.6 (P2)** Rede em árvore (MST) com reaproveitamento de troços existentes, em vez de malha completa.
 - [ ] **R5.7 (P1)** Estradas respeitam terreno de jogadores e claims (evento) e estruturas. Reparação de danos e pausa durante raids.
-- [ ] **R5.8 (P2)** Lanternas ou postes espaçados e placas de cruzamento (nome e distância). Pode usar blocos próprios com aspeto vanilla (poste de luz) além dos sinais vanilla.
-- [ ] **R5.9 (P2)** Pavimento por bioma por data pack. Pontes sobre água (pendente) com custo em madeira.
+- [ ] **R5.8 (P2)** Lanternas ou postes espaçados e placas de cruzamento (nome e distância). Pode usar blocos próprios com aspeto vanilla (poste de luz) além dos sinais vanilla. *Em curso:* o mecanismo existe em `core` (`RoadDresser`, ver [decisão](decisions/road-dressing.md)): candeeiros a ritmo, alternando o lado, nos graus calçada e avenida. *Falta:* placas nos cruzamentos e ligar ao mundo.
+- [ ] **R5.9 (P2)** Pavimento por bioma por data pack. Pontes sobre água (pendente) com custo em madeira. *Em curso:* o `RoadDresser` veste a estrada em três graus (trilho, calçada, avenida) com os blocos da paleta, rampas a meio bloco e folga por cima, e devolve os troços de água como pedidos de ponte (índices e cotas das margens). *Falta:* paletas por data pack, o gerador de pontes e o adaptador no mundo.
 
 ### Caravana física
 - [ ] **R5.10 (P1)** Ciclo de vida explícito (abstrata → física → abstrata) com estado único para nunca duplicar bens. Despawn seguro em chunks descarregados. Morte leva a perda parcial e efeito na afinidade.
