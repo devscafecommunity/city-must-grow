@@ -29,7 +29,15 @@ public enum Frame {
     BADGE("badge"),
     /** A checkbox, empty and ticked. */
     CHECK("check"),
-    CHECK_ON("check_on");
+    CHECK_ON("check_on"),
+    /** Where a tree of nodes is laid: a ruled sheet, panned under its frame. */
+    BOARD("board"),
+    /** A node of a tree: open, done (gold-rimmed) and locked (bleached). */
+    NODE("node"),
+    NODE_DONE("node_done"),
+    NODE_LOCKED("node_locked"),
+    /** A slot of an inventory, pressed into the parchment. */
+    SLOT("slot");
 
     private final String sprite;
 

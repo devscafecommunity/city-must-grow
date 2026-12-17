@@ -60,7 +60,10 @@ public final class TownHall {
         spot.ifPresent(bell -> {
             var center = village.site().center();
             var old = new BlockPos(center.x(), center.y(), center.z());
-            if (level.getBlockState(old).getBlock() instanceof BellBlock) {
+            // The bell of the square comes down; one the hall hangs itself (in its belfry) stays.
+            boolean ofTheHall = old.getX() >= hall.origin().x() && old.getX() <= hall.maxX()
+                    && old.getZ() >= hall.origin().z() && old.getZ() <= hall.maxZ();
+            if (!ofTheHall && level.getBlockState(old).getBlock() instanceof BellBlock) {
                 level.removeBlock(old, false);
             }
             level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());

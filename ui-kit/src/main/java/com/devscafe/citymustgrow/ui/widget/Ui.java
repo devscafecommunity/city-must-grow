@@ -36,6 +36,7 @@ public final class Ui {
     private final Theme theme;
     private final Font font;
     private final Runnable clickSound;
+    private boolean shift;
 
     public Ui(Theme theme, Font font, Runnable clickSound) {
         this.theme = theme;
@@ -58,6 +59,15 @@ public final class Ui {
 
     Runnable clickSound() {
         return clickSound;
+    }
+
+    /** Whether shift was held at the last click: a button may do more with it (sell all, buy many). */
+    public boolean shiftHeld() {
+        return shift;
+    }
+
+    void shift(boolean held) {
+        shift = held;
     }
 
     // Boxes.
@@ -192,6 +202,11 @@ public final class Ui {
 
     public ItemIcon item(ItemStack stack) {
         return new ItemIcon(this, () -> stack);
+    }
+
+    /** A tree of nodes in columns on a board that pans, as the game shows its advancements: see {@link TreeView}. */
+    public TreeView tree(List<TreeView.Column> columns, List<TreeView.Entry> entries) {
+        return new TreeView(this, columns, entries);
     }
 
     /** Rows of a list, only those in sight built: see {@link ScrollList}. */

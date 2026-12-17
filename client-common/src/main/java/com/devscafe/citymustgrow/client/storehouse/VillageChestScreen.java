@@ -3,20 +3,21 @@ package com.devscafe.citymustgrow.client.storehouse;
 import com.devscafe.citymustgrow.client.village.VillageBookScreen;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
+import com.devscafe.citymustgrow.ui.layout.Rect;
+import com.devscafe.citymustgrow.ui.layout.Sizing;
+import com.devscafe.citymustgrow.ui.theme.Tone;
+import com.devscafe.citymustgrow.ui.widget.KitContainerScreen;
+import com.devscafe.citymustgrow.ui.widget.TextField;
+import com.devscafe.citymustgrow.ui.widget.Ui;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -24,35 +25,30 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The village chest's screen, drawn on vanilla's large chest: a page of the village's stock, one
- * good a slot, with how much the village really holds written small over each slot (a slot shows a
- * stack at most), a search box by the title and the page turned with the buttons or the wheel.
- * Everything comes from the menu: the screen decides nothing.
+ * The village chest's screen, in the UI kit's theme (docs/decisions/ui-kit.md): a page of the
+ * village's stock, one good a slot, with how much the village really holds written small over each
+ * slot (a slot shows a stack at most), a search box by the title and the page turned with the
+ * buttons or the wheel. Everything comes from the menu: the screen decides nothing.
  */
-public final class VillageChestScreen extends AbstractContainerScreen<VillageChestMenu> {
+public final class VillageChestScreen extends KitContainerScreen<VillageChestMenu> {
 
-    private static final Identifier BACKGROUND = Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
-    private static final int TOP = VillageChestMenu.ROWS * 18 + 17;
-    private static final int TEXT = 0xFF404040;
     private static final int PLENTY = 0xFFFFFFFF;
     private static final int NEARLY_FULL = 0xFFFFE04D;
     private static final int FULL = 0xFFFF6B5E;
     /** A good is nearly full from this share of the capacity on (the server's own threshold). */
     private static final int NEARLY_FULL_PERCENT = 90;
     private static final int SEARCH_X = 88;
-    private static final int SEARCH_Y = 4;
+    private static final int SEARCH_Y = 3;
     private static final int SEARCH_WIDTH = 80;
-    private static final int SEARCH_HEIGHT = 12;
+    private static final int SEARCH_HEIGHT = 13;
     private static final int TITLE_WIDTH = SEARCH_X - 12;
-    private static final int PAGE_Y = 126;
-    private static final int PAGE_BUTTON = 12;
-    private static final int PREVIOUS_X = 116;
-    private static final int NEXT_X = 156;
+    private static final int PAGE_Y = 124;
+    private static final int PAGE_BUTTON = 14;
+    private static final int PREVIOUS_X = 114;
+    private static final int NEXT_X = 154;
     private static final int ESCAPE = 256;
 
-    private EditBox search;
-    private Button previous;
-    private Button next;
+    private TextField search;
 
     public VillageChestScreen(VillageChestMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -61,47 +57,30 @@ public final class VillageChestScreen extends AbstractContainerScreen<VillageChe
     }
 
     @Override
-    protected void init() {
-        super.init();
-        var typed = search == null ? "" : search.getValue();
-        search = addRenderableWidget(new EditBox(font, leftPos + SEARCH_X, topPos + SEARCH_Y, SEARCH_WIDTH, SEARCH_HEIGHT,
-                Component.translatable("citymustgrow.market.search")));
-        search.setMaxLength(VillageChestSearch.MAX_TEXT);
-        search.setHint(Component.translatable("citymustgrow.market.search"));
-        search.setValue(typed);
-        search.setResponder(this::search);
-        previous = addRenderableWidget(Button.builder(Component.literal("<"), button -> turn(VillageChestMenu.PREVIOUS_PAGE))
-                .bounds(leftPos + PREVIOUS_X, topPos + PAGE_Y, PAGE_BUTTON, PAGE_BUTTON).build());
-        next = addRenderableWidget(Button.builder(Component.literal(">"), button -> turn(VillageChestMenu.NEXT_PAGE))
-                .bounds(leftPos + NEXT_X, topPos + PAGE_Y, PAGE_BUTTON, PAGE_BUTTON).build());
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        previous.active = menu.page() > 0;
-        next.active = menu.page() < menu.pages() - 1;
-        super.render(graphics, mouseX, mouseY, partialTick);
-        renderTooltip(graphics, mouseX, mouseY);
-        if (isHovering(PREVIOUS_X + PAGE_BUTTON, PAGE_Y, NEXT_X - PREVIOUS_X - PAGE_BUTTON, PAGE_BUTTON, mouseX, mouseY)) {
-            graphics.setTooltipForNextFrame(font, menu.capacity() > 0
-                    ? Component.translatable("citymustgrow.market.chest.capacity", menu.goods(), menu.capacity())
-                    : Component.translatable("citymustgrow.market.chest.goods", menu.goods()), mouseX, mouseY);
-        }
-    }
-
-    @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, leftPos, topPos, 0.0F, 0.0F, imageWidth, TOP, 256, 256);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, leftPos, topPos + TOP, 0.0F, 126.0F, imageWidth, 96, 256, 256);
+    protected List<Region> regions(Ui ui) {
+        var typed = search == null ? "" : search.box().getValue();
+        search = ui.input(Component.translatable("citymustgrow.market.search"), typed, this::search);
+        search.box().setMaxLength(VillageChestSearch.MAX_TEXT);
+        var page = ui.text(() -> Component.literal((menu.page() + 1) + "/" + menu.pages()), Tone.INK).centered();
+        page.width(Sizing.fill());
+        page.tooltip(() -> menu.capacity() > 0
+                ? Component.translatable("citymustgrow.market.chest.capacity", menu.goods(), menu.capacity())
+                : Component.translatable("citymustgrow.market.chest.goods", menu.goods()));
+        int middle = PREVIOUS_X + PAGE_BUTTON;
+        return List.of(
+                new Region(new Rect(SEARCH_X, SEARCH_Y, SEARCH_WIDTH, SEARCH_HEIGHT), search),
+                new Region(new Rect(PREVIOUS_X, PAGE_Y, PAGE_BUTTON, PAGE_BUTTON), ui.button(Component.literal("<"),
+                        () -> turn(VillageChestMenu.PREVIOUS_PAGE)).enabled(() -> menu.page() > 0)),
+                new Region(new Rect(middle, PAGE_Y + 3, NEXT_X - middle, 10), page),
+                new Region(new Rect(NEXT_X, PAGE_Y, PAGE_BUTTON, PAGE_BUTTON), ui.button(Component.literal(">"),
+                        () -> turn(VillageChestMenu.NEXT_PAGE)).enabled(() -> menu.page() < menu.pages() - 1)));
     }
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, font.plainSubstrByWidth(title.getString(), TITLE_WIDTH), titleLabelX, titleLabelY, TEXT, false);
-        graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TEXT, false);
-        var page = (menu.page() + 1) + "/" + menu.pages();
-        int middle = (PREVIOUS_X + PAGE_BUTTON + NEXT_X) / 2;
-        graphics.drawString(font, page, middle - font.width(page) / 2, PAGE_Y + 2, TEXT, false);
+        graphics.drawString(font, font.plainSubstrByWidth(title.getString(), TITLE_WIDTH), titleLabelX, titleLabelY,
+                theme().color(Tone.TITLE), false);
+        graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, theme().color(Tone.MUTED), false);
     }
 
     /** Over each good, small, how much the village holds when that is more than the slot shows. */
@@ -154,7 +133,7 @@ public final class VillageChestScreen extends AbstractContainerScreen<VillageChe
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (search != null && search.isFocused() && !search.isMouseOver(event.x(), event.y())) {
+        if (search != null && search.box().isFocused() && !search.box().isMouseOver(event.x(), event.y())) {
             setFocused(null);
         }
         return super.mouseClicked(event, doubleClick);
@@ -175,8 +154,8 @@ public final class VillageChestScreen extends AbstractContainerScreen<VillageChe
     /** While the search box is being typed in, keys are letters: not the inventory key, not hotbar swaps. */
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() != ESCAPE && search != null && search.isFocused()
-                && (search.keyPressed(event) || search.canConsumeInput())) {
+        if (event.key() != ESCAPE && search != null && search.box().isFocused()
+                && (search.box().keyPressed(event) || search.box().canConsumeInput())) {
             return true;
         }
         return super.keyPressed(event);

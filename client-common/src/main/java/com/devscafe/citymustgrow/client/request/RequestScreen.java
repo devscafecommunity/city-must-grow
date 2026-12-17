@@ -4,56 +4,38 @@ import com.devscafe.citymustgrow.client.village.VillageNames;
 import com.devscafe.citymustgrow.protocol.RequestAction;
 import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
+import com.devscafe.citymustgrow.ui.layout.Align;
+import com.devscafe.citymustgrow.ui.layout.Sizing;
+import com.devscafe.citymustgrow.ui.theme.Frame;
+import com.devscafe.citymustgrow.ui.theme.Tone;
+import com.devscafe.citymustgrow.ui.widget.KitScreen;
+import com.devscafe.citymustgrow.ui.widget.Ui;
+import com.devscafe.citymustgrow.ui.widget.Widget;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /**
  * A villager's requests: what it makes from real materials (each with the fee of its four
  * grades), the rare enchantment to add, and what is waiting to be collected. A click on a grade
  * asks for the item at that grade; a click on Collect takes a finished one. The screen only asks:
- * the server decides and answers with the state as it now stands ({@link #update}).
+ * the server decides and answers with the state as it now stands ({@link #update}). Built with the
+ * UI kit (docs/decisions/ui-kit.md).
  */
-public final class RequestScreen extends Screen {
+public final class RequestScreen extends KitScreen {
 
-    static final int WIDTH = 360;
-    static final int HEIGHT = 232;
-    private static final int OPTIONS_TOP = 54;
     private static final int ROW = 24;
-    static final int VISIBLE_ROWS = 4;
-    private static final int DELIVERIES_TOP = OPTIONS_TOP + VISIBLE_ROWS * ROW + 14;
-    private static final int DELIVERY_ROW = 14;
-    static final int VISIBLE_DELIVERIES = 3;
-    private static final int GRADES_X = 166;
-    private static final int GRADE_WIDTH = 44;
-    private static final int GRADE_GAP = 3;
-    private static final int BUTTON_HEIGHT = 16;
-    private static final int PANEL = 0xE0101010;
-    private static final int BORDER = 0xFF6B5A3A;
-    private static final int TITLE = 0xFFFFD866;
-    private static final int TEXT = 0xFFE0E0E0;
-    private static final int MUTED = 0xFF909090;
-    private static final int GOOD = 0xFF77DD77;
-    private static final int BAD = 0xFFFF6666;
-    private static final int RARE = 0xFF7CB8FF;
-    private static final int BUTTON = 0xFF3A3A3A;
-    private static final int BUTTON_HOVER = 0xFF5A5A5A;
-    private static final int BUTTON_OFF = 0xFF262626;
-    private static final int BUTTON_ON = 0xFF2F5F8F;
+    private static final int DELIVERY_ROW = 18;
+    private static final int GRADE = 40;
+    private static final int COLLECT = 60;
 
     private final Consumer<CustomPacketPayload> server;
     private RequestState state;
     private String chosenRare = "";
-    private int scroll;
     private boolean closedByServer;
 
     public RequestScreen(RequestState state, Consumer<CustomPacketPayload> server) {
@@ -64,10 +46,13 @@ public final class RequestScreen extends Screen {
 
     /** The server's answer to an action: the screen as it now stands. */
     public void update(RequestState latest) {
+        boolean sameRares = latest.rare().equals(state.rare());
         state = latest;
-        scroll = Math.clamp(scroll, 0, maxScroll());
         if (!chosenRare.isEmpty() && state.rare().stream().noneMatch(rare -> rare.enchantment().equals(chosenRare))) {
             chosenRare = "";
+        }
+        if (!sameRares) {
+            rebuild();
         }
     }
 
@@ -102,166 +87,93 @@ public final class RequestScreen extends Screen {
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
+    protected int maxWidth() {
+        return 360;
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        int left = left();
-        int top = top();
-        graphics.fill(left - 1, top - 1, left + WIDTH + 1, top + HEIGHT + 1, BORDER);
-        graphics.fill(left, top, left + WIDTH, top + HEIGHT, PANEL);
-        graphics.drawString(font, Component.translatable("citymustgrow.requests.title", VillageNames.job(state.profession()),
-                state.level()), left + 6, top + 6, TITLE);
-        var limits = state.limits();
-        graphics.drawString(font, Component.translatable("citymustgrow.requests.purse", state.purse())
-                .append("   ").append(Component.translatable("citymustgrow.requests.queue", limits.queueUsed(), limits.queueCap()))
-                .append("   ").append(Component.translatable("citymustgrow.requests.week", limits.villagerWeekUsed(),
-                        limits.villagerWeekCap(), limits.playerWeekUsed(), limits.playerWeekCap())), left + 6, top + 18, TEXT);
-        List<Component> tooltip = rareRow(graphics, left, top + 32, mouseX, mouseY);
-        if (state.options().isEmpty()) {
-            graphics.drawString(font, Component.translatable("citymustgrow.requests.empty"), left + 6, top + OPTIONS_TOP + 4, MUTED);
-        }
-        for (int row = 0; row < VISIBLE_ROWS && scroll + row < state.options().size(); row++) {
-            var hovered = optionRow(graphics, state.options().get(scroll + row), left, top + OPTIONS_TOP + row * ROW, mouseX, mouseY);
-            tooltip = hovered != null ? hovered : tooltip;
-        }
-        graphics.drawString(font, Component.translatable("citymustgrow.requests.deliveries"), left + 6, top + DELIVERIES_TOP - 11, MUTED);
-        for (int row = 0; row < VISIBLE_DELIVERIES && row < state.deliveries().size(); row++) {
-            deliveryRow(graphics, state.deliveries().get(row), left, top + DELIVERIES_TOP + row * DELIVERY_ROW, mouseX, mouseY);
-        }
-        footer(graphics, left, top);
-        if (tooltip != null) {
-            graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
-        }
+    protected int maxHeight() {
+        return 250;
     }
 
-    /** The rare enchantment buttons; returns the tooltip of the one the mouse is over. */
-    private List<Component> rareRow(GuiGraphics graphics, int left, int y, int mouseX, int mouseY) {
-        graphics.drawString(font, Component.translatable("citymustgrow.requests.extra"), left + 6, y + 4, MUTED);
-        List<Component> tooltip = null;
-        int x = left + 50;
+    @Override
+    protected Widget build(Ui ui) {
+        var limits = ui.framed(Frame.PAPER, ui.text(() -> {
+            var limit = state.limits();
+            return Component.translatable("citymustgrow.requests.purse", state.purse())
+                    .append("   ").append(Component.translatable("citymustgrow.requests.queue", limit.queueUsed(), limit.queueCap()))
+                    .append("   ").append(Component.translatable("citymustgrow.requests.week", limit.villagerWeekUsed(),
+                            limit.villagerWeekCap(), limit.playerWeekUsed(), limit.playerWeekCap()));
+        }, Tone.INK).width(Sizing.fill())).width(Sizing.fill());
+        var rares = ui.row(ui.muted(Component.translatable("citymustgrow.requests.extra"))).width(Sizing.fill());
+        rares.alignAcross(Align.CENTER);
         for (var rare : state.rare()) {
-            int width = 78;
-            boolean on = rare.enchantment().equals(chosenRare);
-            boolean hover = !rare.locked() && inside(mouseX, mouseY, x, y, width, BUTTON_HEIGHT);
-            graphics.fill(x, y, x + width, y + BUTTON_HEIGHT, rare.locked() ? BUTTON_OFF : on ? BUTTON_ON : hover ? BUTTON_HOVER : BUTTON);
-            graphics.drawCenteredString(font, font.plainSubstrByWidth(rareName(rare.enchantment()).getString() + " +" + rare.surcharge(), width - 4),
-                    x + width / 2, y + 4, rare.locked() ? MUTED : RARE);
-            if (inside(mouseX, mouseY, x, y, width, BUTTON_HEIGHT)) {
-                tooltip = rare.locked()
-                        ? List.of(Component.translatable("citymustgrow.requests.rare.locked", rare.minLevel()))
-                        : List.of(Component.translatable("citymustgrow.requests.rare.tip", rareName(rare.enchantment()), rare.level(), rare.surcharge()));
-            }
-            x += width + 4;
+            var label = Component.empty().append(rareName(rare.enchantment())).append(" +" + rare.surcharge());
+            rares.add(rare.locked()
+                    ? ui.muted(label).tooltip(Component.translatable("citymustgrow.requests.rare.locked", rare.minLevel()))
+                    : ui.check(label, () -> rare.enchantment().equals(chosenRare),
+                            on -> chosenRare = on ? rare.enchantment() : "")
+                            .tooltip(Component.translatable("citymustgrow.requests.rare.tip", rareName(rare.enchantment()),
+                                    rare.level(), rare.surcharge())));
         }
-        return tooltip;
+        var options = ui.stack(ui.list(state::options, ROW, (option, index) -> option(ui, option)).grow(),
+                ui.text(() -> state.options().isEmpty() ? Component.translatable("citymustgrow.requests.empty") : Component.empty(),
+                        Tone.MUTED).padding(6).width(Sizing.fill()).height(Sizing.fill())).grow();
+        var deliveries = ui.list(state::deliveries, DELIVERY_ROW, (delivery, index) -> delivery(ui, delivery))
+                .height(Sizing.fixed(DELIVERY_ROW * 3 + ui.theme().inside(Frame.INSET).vertical()));
+        var notice = ui.text(this::notice, Tone.INK).tone(() -> state.notice().done() ? Tone.GOOD : Tone.ALARM).width(Sizing.fill());
+        return ui.window(ui.header(Component.translatable("citymustgrow.requests.title", VillageNames.job(state.profession()),
+                        state.level())), limits, rares, options, ui.muted(Component.translatable("citymustgrow.requests.deliveries")),
+                deliveries, notice,
+                ui.footer(ui.muted(Component.translatable("citymustgrow.requests.hint")).width(Sizing.fill()),
+                        ui.button(Component.translatable("gui.done"), this::onClose).width(Sizing.fixed(64))));
     }
 
-    private List<Component> optionRow(GuiGraphics graphics, RequestState.Option option, int left, int y, int mouseX, int mouseY) {
-        var item = VillageNames.item(option.item());
-        if (item != Items.AIR) {
-            graphics.renderItem(new ItemStack(item), left + 6, y + 3);
-        }
+    /** An option: its icon, its name and materials (or why it is locked), and a button for each grade with its fee. */
+    private Widget option(Ui ui, RequestState.Option option) {
         var name = VillageNames.material(option.item());
-        graphics.drawString(font, font.plainSubstrByWidth(name.getString(), 134), left + 26, y + 2, option.locked() ? MUTED : TEXT);
-        graphics.drawString(font, font.plainSubstrByWidth(option.locked()
-                ? Component.translatable("citymustgrow.requests.locked", option.minLevel()).getString()
-                : materialsText(option), 134), left + 26, y + 12, option.locked() ? BAD : enough(option) ? GOOD : MUTED);
-        List<Component> tooltip = null;
+        var about = ui.column(ui.text(name, option.locked() ? Tone.MUTED : Tone.INK).width(Sizing.fill()),
+                ui.text(option.locked() ? Component.translatable("citymustgrow.requests.locked", option.minLevel())
+                        : Component.literal(materialsText(option)), option.locked() ? Tone.ALARM : enough(option) ? Tone.GOOD : Tone.MUTED)
+                        .width(Sizing.fill())).width(Sizing.fill());
+        var row = ui.listRow(ui.item(new ItemStack(VillageNames.item(option.item()))), about);
+        row.alignAcross(Align.CENTER);
         for (int grade = 0; grade < option.grades().size(); grade++) {
+            int chosen = grade;
             var g = option.grades().get(grade);
-            int x = left + GRADES_X + grade * (GRADE_WIDTH + GRADE_GAP);
-            boolean enabled = !option.locked();
-            boolean hover = enabled && inside(mouseX, mouseY, x, y + 3, GRADE_WIDTH, BUTTON_HEIGHT);
-            graphics.fill(x, y + 3, x + GRADE_WIDTH, y + 3 + BUTTON_HEIGHT, enabled ? (hover ? BUTTON_HOVER : BUTTON) : BUTTON_OFF);
-            graphics.drawCenteredString(font, Long.toString(fee(option, grade)), x + GRADE_WIDTH / 2, y + 7,
-                    !enabled ? MUTED : state.purse() >= fee(option, grade) ? TEXT : BAD);
-            if (inside(mouseX, mouseY, x, y + 3, GRADE_WIDTH, BUTTON_HEIGHT)) {
-                tooltip = List.of(Component.translatable("citymustgrow.requests.grade.tip", grade + 1, g.minLevels(), g.maxLevels()),
-                        Component.translatable("citymustgrow.requests.fee.tip", fee(option, grade)));
-            }
+            row.add(ui.button(() -> Component.literal(Long.toString(fee(option, chosen))),
+                            () -> server.accept(RequestAction.place(option.item(), chosen, chosenRare)))
+                    .enabled(() -> !option.locked())
+                    .tooltipLines(() -> List.of(Component.translatable("citymustgrow.requests.grade.tip", chosen + 1, g.minLevels(),
+                                    g.maxLevels()), Component.translatable("citymustgrow.requests.fee.tip", fee(option, chosen))
+                            .withStyle(state.purse() >= fee(option, chosen) ? ChatFormatting.GRAY : ChatFormatting.RED)))
+                    .width(Sizing.fixed(GRADE)));
         }
-        return tooltip;
+        return row;
     }
 
-    private void deliveryRow(GuiGraphics graphics, RequestState.Delivery delivery, int left, int y, int mouseX, int mouseY) {
+    /** Something being made or made: what, and Collect once it is ready. */
+    private Widget delivery(Ui ui, RequestState.Delivery delivery) {
         var item = VillageNames.material(delivery.item());
         var text = delivery.ready()
                 ? Component.translatable("citymustgrow.requests.ready", item, delivery.levels())
                 : Component.translatable("citymustgrow.requests.working", item, delivery.readyIn() / 20 + 1);
-        graphics.drawString(font, font.plainSubstrByWidth(text.getString(), 250), left + 6, y + 3, delivery.ready() ? GOOD : MUTED);
-        int x = left + WIDTH - 66;
-        boolean hover = delivery.ready() && inside(mouseX, mouseY, x, y, 60, BUTTON_HEIGHT - 2);
-        graphics.fill(x, y, x + 60, y + BUTTON_HEIGHT - 2, delivery.ready() ? (hover ? BUTTON_HOVER : BUTTON) : BUTTON_OFF);
-        graphics.drawCenteredString(font, Component.translatable("citymustgrow.requests.collect"), x + 30, y + 3,
-                delivery.ready() ? TEXT : MUTED);
+        var row = ui.listRow(ui.text(text, delivery.ready() ? Tone.GOOD : Tone.MUTED).width(Sizing.fill()),
+                ui.button(Component.translatable("citymustgrow.requests.collect"),
+                        () -> server.accept(RequestAction.collect(delivery.id()))).enabled(delivery::ready).width(Sizing.fixed(COLLECT)));
+        row.alignAcross(Align.CENTER);
+        return row;
     }
 
-    private void footer(GuiGraphics graphics, int left, int top) {
+    /** What came of the last action, if anything. */
+    private Component notice() {
         var notice = state.notice();
-        if (notice.present()) {
-            var text = notice.done()
-                    ? Component.translatable(notice.key(), VillageNames.material(notice.item()), notice.number())
-                    : Component.translatable(notice.key());
-            graphics.drawString(font, text, left + 6, top + HEIGHT - 24, notice.done() ? GOOD : BAD);
+        if (!notice.present()) {
+            return Component.empty();
         }
-        graphics.drawString(font, Component.translatable("citymustgrow.requests.hint"), left + 6, top + HEIGHT - 12, MUTED);
-    }
-
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
-            int left = left();
-            int top = top();
-            int x = left + 50;
-            for (var rare : state.rare()) {
-                if (!rare.locked() && inside(event.x(), event.y(), x, top + 32, 78, BUTTON_HEIGHT)) {
-                    chosenRare = rare.enchantment().equals(chosenRare) ? "" : rare.enchantment();
-                    click();
-                    return true;
-                }
-                x += 82;
-            }
-            for (int row = 0; row < VISIBLE_ROWS && scroll + row < state.options().size(); row++) {
-                var option = state.options().get(scroll + row);
-                for (int grade = 0; grade < option.grades().size() && !option.locked(); grade++) {
-                    int gx = left + GRADES_X + grade * (GRADE_WIDTH + GRADE_GAP);
-                    if (inside(event.x(), event.y(), gx, top + OPTIONS_TOP + row * ROW + 3, GRADE_WIDTH, BUTTON_HEIGHT)) {
-                        act(RequestAction.place(option.item(), grade, chosenRare));
-                        return true;
-                    }
-                }
-            }
-            for (int row = 0; row < VISIBLE_DELIVERIES && row < state.deliveries().size(); row++) {
-                var delivery = state.deliveries().get(row);
-                if (delivery.ready() && inside(event.x(), event.y(), left + WIDTH - 66, top + DELIVERIES_TOP + row * DELIVERY_ROW, 60,
-                        BUTTON_HEIGHT - 2)) {
-                    act(RequestAction.collect(delivery.id()));
-                    return true;
-                }
-            }
-        }
-        return super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        scroll = Math.clamp(scroll - (long) Math.signum(vertical), 0, maxScroll());
-        return true;
-    }
-
-    private void act(RequestAction action) {
-        click();
-        server.accept(action);
-    }
-
-    private void click() {
-        if (minecraft != null) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-        }
+        return notice.done()
+                ? Component.translatable(notice.key(), VillageNames.material(notice.item()), notice.number())
+                : Component.translatable(notice.key());
     }
 
     /** What an option's grade costs: the grade's fee plus the rare enchantment's, if one is chosen. */
@@ -288,19 +200,4 @@ public final class RequestScreen extends Screen {
         return Component.translatable("enchantment." + namespace + "." + path);
     }
 
-    private int maxScroll() {
-        return Math.max(0, state.options().size() - VISIBLE_ROWS);
-    }
-
-    private int left() {
-        return (width - WIDTH) / 2;
-    }
-
-    private int top() {
-        return (height - HEIGHT) / 2;
-    }
-
-    private static boolean inside(double x, double y, int left, int top, int width, int height) {
-        return x >= left && x < left + width && y >= top && y < top + height;
-    }
 }

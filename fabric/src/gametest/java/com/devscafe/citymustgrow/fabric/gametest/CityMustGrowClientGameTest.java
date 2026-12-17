@@ -53,6 +53,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
 
             villageHudAndSummary(context, server);
             marketAtTheBoard(context, server);
+            villageChestAtHand(context, server);
             censusAtTheBoard(context, server);
             garrisonAtTheTable(context, server);
             uiKitGallery(context);
@@ -60,6 +61,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             talkOnTheCard(context);
             wallsOfTheVillage(context, server);
             piecesOfItsOwn(context, server);
+            aVillageOfTheWorld(context, server);
         }
     }
 
@@ -97,6 +99,12 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         context.getInput().pressKey(options -> options.keyUse);
         context.waitFor(client -> client.screen instanceof VillageBookScreen, STATUS_TIMEOUT_TICKS);
         context.takeScreenshot("village_book_at_the_board");
+        context.runOnClient(client -> ((VillageBookScreen) client.screen).show(VillageBookScreen.Tab.TREE));
+        context.waitTicks(2);
+        context.takeScreenshot("village_book_tree");
+        context.runOnClient(client -> ((VillageBookScreen) client.screen).show(VillageBookScreen.Tab.STORE));
+        context.waitTicks(2);
+        context.takeScreenshot("village_book_store");
         if (!context.computeOnClient(client -> ((VillageBookScreen) client.screen).marketHere())) {
             throw new AssertionError("a village with no merchant trades at its board");
         }
@@ -108,6 +116,21 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.takeScreenshot("market_at_the_board");
         context.setScreen(() -> null);
+    }
+
+    /** The village chest, on the village's land: its screen in the UI kit's theme, the village's stock in its slots. */
+    private static void villageChestAtHand(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 citymustgrow:village_chest");
+        context.waitTicks(10);
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.storehouse.VillageChestScreen,
+                STATUS_TIMEOUT_TICKS);
+        context.waitTicks(5);
+        context.takeScreenshot("village_chest_at_hand");
+        context.setScreen(() -> null);
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 citymustgrow:village_board[facing=north]");
+        context.waitTicks(5);
     }
 
     /** From the book at the board, the village's census. */
@@ -201,6 +224,57 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         context.waitTicks(40);
         context.takeScreenshot("pieces_of_its_own_close");
         context.runOnClient(client -> client.options.hideGui = false);
+    }
+
+    /**
+     * A village the world generated (decision geracao-de-vilas): where the game puts a plains village
+     * it puts ours, born with its town hall; the player goes there, the village is found at the
+     * hall's bell and takes the hall as its own, with no plot set aside for another.
+     */
+    /** The corner of the chunk the generated village stands in, clear of the other steps. */
+    private static final int VILLAGE_AT = 1024;
+
+    private static void aVillageOfTheWorld(ClientGameTestContext context, TestDedicatedServerContext server) {
+        // Test worlds generate no structures: the village is placed as the game would, by its vanilla
+        // name, once the land there is loaded. On a flat world it centres on the chunk's middle.
+        int x = VILLAGE_AT + 8;
+        int z = VILLAGE_AT + 8;
+        server.runCommand("tp @a " + (x - 14) + " -50 " + (z - 14) + " -45 30");
+        context.waitTicks(40);
+        server.runCommand("place structure minecraft:village_plains " + x + " -60 " + z);
+        // Found at its bell, then the hall taken as its own (a pass a second): up to half a minute.
+        var hall = "";
+        for (int tries = 0; tries < 30 && hall.isEmpty(); tries++) {
+            context.waitTicks(20);
+            hall = server.computeOnServer(minecraft -> {
+                var store = minecraft.overworld().getDataStorage()
+                        .computeIfAbsent(com.devscafe.citymustgrow.common.persistence.VillagesSavedData.TYPE);
+                return store.all().stream()
+                        .filter(village -> Math.abs(village.site().center().x() - x) < 48
+                                && Math.abs(village.site().center().z() - z) < 48)
+                        .findFirst()
+                        .flatMap(com.devscafe.citymustgrow.common.building.TownHall::built)
+                        .map(Object::toString).orElse("");
+            });
+        }
+        context.runOnClient(client -> client.options.hideGui = true);
+        context.takeScreenshot("a_village_of_the_world");
+        server.runCommand("tp @a " + (x + 1) + " -60 " + (z + 1) + " 135 20");
+        context.waitTicks(40);
+        context.takeScreenshot("a_village_of_the_world_inside");
+        context.runOnClient(client -> client.options.hideGui = false);
+        if (hall.isEmpty()) {
+            var starts = server.computeOnServer(minecraft -> {
+                var level = minecraft.overworld();
+                var chunk = level.getChunk(x >> 4, z >> 4);
+                var state = level.getChunkSource().getGeneratorState();
+                return chunk.getAllStarts().keySet() + " sets=" + state.possibleStructureSets().stream()
+                        .map(set -> set.unwrapKey().map(Object::toString).orElse("?")).toList()
+                        + " villages=" + minecraft.overworld().getDataStorage()
+                        .computeIfAbsent(com.devscafe.citymustgrow.common.persistence.VillagesSavedData.TYPE).all().size();
+            });
+            throw new AssertionError("the village at " + x + " " + z + " should be found and take its hall: " + starts);
+        }
     }
 
     /** The merchant villager (its own profession and clothes) by its trading desk, for a look at both. */

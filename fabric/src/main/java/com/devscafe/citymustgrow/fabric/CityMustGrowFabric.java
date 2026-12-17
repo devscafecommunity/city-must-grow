@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.common.contract.ContractBlocks;
 import com.devscafe.citymustgrow.common.defense.StrategistTableBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
 import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
+import com.devscafe.citymustgrow.common.worldgen.GeneratedVillages;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
@@ -91,6 +92,11 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createItem(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()));
         VillageChestMenu.bind(Registry.register(BuiltInRegistries.MENU, VillageChestMenu.KEY,
                 new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET)));
+        // The villages the world generates: ours, under vanilla's names (decision geracao-de-vilas).
+        GeneratedVillages.bind(Registry.register(BuiltInRegistries.STRUCTURE_TYPE, GeneratedVillages.TYPE_KEY,
+                GeneratedVillages.createType()));
+        GeneratedVillages.bind(Registry.register(BuiltInRegistries.STRUCTURE_PIECE, GeneratedVillages.HALL_KEY,
+                GeneratedVillages.createHallPiece()));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);

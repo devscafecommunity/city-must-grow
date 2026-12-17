@@ -68,15 +68,4 @@ public final class MarketBrowser {
             default -> kind.apply(good) == category;
         };
     }
-
-    /** Pages of {@code perPage} for {@code count} goods: at least one, empty or not. */
-    public static int pages(int count, int perPage) {
-        return Math.max(1, (count + perPage - 1) / perPage);
-    }
-
-    /** The goods on page {@code page} (clamped to the pages there are). */
-    public static List<Good> page(List<Good> goods, int page, int perPage) {
-        int from = Math.clamp((long) page, 0, pages(goods.size(), perPage) - 1) * perPage;
-        return goods.subList(Math.min(from, goods.size()), Math.min(from + perPage, goods.size()));
-    }
 }

@@ -211,6 +211,55 @@ def checks():
         save(name, img)
 
 
+def board():
+    """Where a tree of nodes is laid: a map's paper, darker, ruled faintly every eight pixels."""
+    img = blank(32, 32)
+    paper(img, (0, 0, 32, 32), PAPER_DARK, 10, edge=None)
+    for i in range(0, 32, 8):
+        for j in range(32):
+            if j % 2 == 0:
+                img.putpixel((i, j), (200, 176, 130))
+                img.putpixel((j, i), (200, 176, 130))
+    rect(img, (0, 0, 32, 32), INK_EDGE)
+    # The border is one pixel: the ruled middle tiles, so the grid runs on across the board.
+    save("board", img, 1)
+
+
+def nodes():
+    """A node of a tree: a wooden tile, gold-rimmed once it is done, bleached while it is locked."""
+    for name, palette, edge, inner in [("node", WOOD_LIGHT, OUTLINE, None),
+                                       ("node_done", WOOD, GOLD, (150, 110, 40)),
+                                       ("node_locked", WOOD_PALE, (122, 104, 84), None)]:
+        img = blank(24, 24)
+        wood(img, (0, 0, 24, 24), palette, 11)
+        rect(img, (0, 0, 24, 24), edge)
+        if inner:
+            rect(img, (1, 1, 23, 23), inner)
+        # A paper face in the middle for the icon to sit on.
+        face = PAPER if name != "node_locked" else PAPER_DARK
+        paper(img, (3, 3, 21, 21), face, 12, edge=(122, 88, 48) if name != "node_locked" else (150, 134, 110))
+        for c in [(0, 0), (23, 0), (0, 23), (23, 23)]:
+            img.putpixel(c, (0, 0, 0, 0))
+        save(name, img, 4)
+
+
+def slot():
+    """A slot of an inventory, pressed into the parchment."""
+    img = blank(18, 18)
+    paper(img, (0, 0, 18, 18), PAPER_DARK, 13, edge=None)
+    for x in range(18):
+        img.putpixel((x, 0), (150, 120, 78))
+        img.putpixel((x, 17), (246, 234, 204))
+    for y in range(18):
+        img.putpixel((0, y), (150, 120, 78))
+        img.putpixel((17, y), (246, 234, 204))
+    for x in range(1, 17):
+        img.putpixel((x, 1), (196, 172, 126))
+    for y in range(1, 17):
+        img.putpixel((1, y), (196, 172, 126))
+    save("slot", img, 2)
+
+
 if __name__ == "__main__":
     window()
     sheet()
@@ -221,4 +270,7 @@ if __name__ == "__main__":
     scrollbar()
     badge()
     checks()
+    board()
+    nodes()
+    slot()
     print("\n".join(sorted(p.name for p in OUT.iterdir())))

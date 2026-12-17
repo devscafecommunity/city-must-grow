@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.common.contract.ContractBlocks;
 import com.devscafe.citymustgrow.common.defense.StrategistTableBlocks;
 import com.devscafe.citymustgrow.common.contract.ContractEntity;
 import com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks;
+import com.devscafe.citymustgrow.common.worldgen.GeneratedVillages;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.devscafe.citymustgrow.common.actor.PersonaReloadListener;
@@ -96,11 +97,28 @@ public final class CityMustGrowNeoForge {
         registerConnection(modBus, mod);
         registerActor(modBus);
         registerContract(modBus);
+        registerGeneratedVillages(modBus);
         registerVillageChest(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
         registerTradingDesk(modBus);
+    }
+
+    /** The villages the world generates: ours, under vanilla's names (decision geracao-de-vilas). */
+    private static void registerGeneratedVillages(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.STRUCTURE_TYPE, helper -> {
+                var type = GeneratedVillages.createType();
+                helper.register(GeneratedVillages.TYPE_KEY, type);
+                GeneratedVillages.bind(type);
+            });
+            event.register(Registries.STRUCTURE_PIECE, helper -> {
+                var piece = GeneratedVillages.createHallPiece();
+                helper.register(GeneratedVillages.HALL_KEY, piece);
+                GeneratedVillages.bind(piece);
+            });
+        });
     }
 
     /** The contract block, its item and its block entity type, in the order the registries open. */

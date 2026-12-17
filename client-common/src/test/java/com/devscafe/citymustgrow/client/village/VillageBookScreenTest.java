@@ -3,7 +3,10 @@ package com.devscafe.citymustgrow.client.village;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.protocol.VillageBook;
+import com.devscafe.citymustgrow.ui.theme.Tone;
+import com.devscafe.citymustgrow.ui.widget.TreeView;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
 
@@ -98,18 +101,45 @@ class VillageBookScreenTest {
     }
 
     @Test
-    void the_tree_groups_buildings_by_level_and_greys_what_is_not_reached() {
+    void the_tree_puts_each_level_in_a_column_and_marks_what_stands_what_can_and_what_cannot() {
         var book = book(2, 6, List.of(), List.of(), List.of(new VillageBook.Branch("citymustgrow:town_hall", 1, 1),
                 new VillageBook.Branch("citymustgrow:farm", 2, 2), new VillageBook.Branch("citymustgrow:house", 2, 0),
-                new VillageBook.Branch("citymustgrow:market", 3, 0)), List.of());
+                new VillageBook.Branch("citymustgrow:market", 4, 0)), List.of());
 
-        var lines = VillageBookScreen.tree(book);
+        var columns = VillageBookScreen.treeColumns(book);
+        var entries = VillageBookScreen.treeEntries(book);
 
-        assertThat(lines).extracting(VillageBookScreenTest::key).containsExactly(
-                "citymustgrow.book.tree.open[citymustgrow.level.1]", "  citymustgrow.book.tree.standing",
-                "citymustgrow.book.tree.open[citymustgrow.level.2]", "  citymustgrow.book.tree.standing, House",
-                "citymustgrow.book.tree.locked[citymustgrow.level.3]", "  Market");
-        assertThat(lines.get(4).color()).isEqualTo(lines.get(5).color()).isNotEqualTo(lines.get(1).color());
+        assertThat(columns).extracting(TreeView.Column::reached).containsExactly(true, true, false);
+        assertThat(entries).extracting(TreeView.Entry::column).containsExactly(0, 1, 1, 2);
+        assertThat(entries).extracting(TreeView.Entry::state).containsExactly(TreeView.State.DONE, TreeView.State.DONE,
+                TreeView.State.OPEN, TreeView.State.LOCKED);
+        assertThat(entries.get(1).count()).contains("2");
+        assertThat(entries.get(2).count()).isEmpty();
+        assertThat(key(new VillageBookScreen.Line(entries.get(3).tooltip().getLast(), Tone.INK)))
+                .isEqualTo("citymustgrow.book.tree.state.locked[citymustgrow.level.4]");
+        // The book opens on the village's own level.
+        assertThat(VillageBookScreen.reachedColumn(book)).isEqualTo(1);
+    }
+
+    @Test
+    void the_tree_links_a_building_to_the_one_it_is_improved_from() {
+        var book = book(3, 6, List.of(), List.of(), List.of(new VillageBook.Branch("citymustgrow:house", 2, 3),
+                new VillageBook.Branch("citymustgrow:improved_house", 3, 1, "citymustgrow:house"),
+                new VillageBook.Branch("citymustgrow:two_storey_house", 5, 0, "citymustgrow:improved_house")), List.of());
+
+        var entries = VillageBookScreen.treeEntries(book);
+
+        assertThat(entries).extracting(TreeView.Entry::parent).containsExactly(Optional.empty(),
+                Optional.of("citymustgrow:house"), Optional.of("citymustgrow:improved_house"));
+        assertThat(entries.get(1).tooltip()).extracting(line -> ((TranslatableContents) line.getContents()).getKey())
+                .contains("citymustgrow.book.tree.from");
+    }
+
+    @Test
+    void every_building_has_an_icon_and_a_workshop_shares_its_first_grade_s() {
+        assertThat(BuildingIcons.iconOf("citymustgrow:farm")).isEqualTo("minecraft:wheat");
+        assertThat(BuildingIcons.iconOf("citymustgrow:forge_3")).isEqualTo(BuildingIcons.iconOf("citymustgrow:forge"));
+        assertThat(BuildingIcons.iconOf("otherpack:windmill")).isEqualTo("minecraft:bricks");
     }
 
     @Test
@@ -133,19 +163,6 @@ class VillageBookScreenTest {
         assertThat(((TranslatableContents) VillageNames.metric("population").getContents()).getKey())
                 .isEqualTo("citymustgrow.metric.population");
         assertThat(((TranslatableContents) VillageNames.event("level_up", 3).getContents()).getArgs()).containsExactly(3L);
-    }
-
-    @Test
-    void the_tree_says_which_building_another_is_improved_from() {
-        var book = book(3, 6, List.of(), List.of(), List.of(new VillageBook.Branch("citymustgrow:house", 2, 3),
-                new VillageBook.Branch("citymustgrow:improved_house", 3, 1, "citymustgrow:house"),
-                new VillageBook.Branch("citymustgrow:two_storey_house", 5, 0, "citymustgrow:improved_house")), List.of());
-
-        var lines = VillageBookScreen.tree(book);
-
-        assertThat(lines.get(3).text().getString()).contains("citymustgrow.book.tree.standing");
-        assertThat(lines.get(5).text().getString()).contains("citymustgrow.book.tree.improved");
-        assertThat(lines).hasSize(6);
     }
 
     private static VillageBook realm(VillageBook.Kingdom kingdom, boolean demolishing) {
