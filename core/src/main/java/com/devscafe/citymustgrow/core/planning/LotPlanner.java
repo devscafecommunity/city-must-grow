@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
@@ -25,8 +26,9 @@ import java.util.stream.IntStream;
  * streets), and no lot is planned within {@link #LAVA_REACH} of lava (R2.3).
  *
  * <p>A lot is valid when it stays out of the plaza, keeps a path's width from every other lot,
- * covers only buildable ground (no water, lava, buildings, roads or trees) and its ground varies
- * by at most {@link Settings#maxHeightSpread()} blocks; it is levelled at the median height.
+ * covers only buildable ground (no water, lava, buildings or roads; a wild tree is felled, a
+ * {@link #FELL} more) and its ground varies by at most {@link Settings#maxHeightSpread()} blocks,
+ * or for a large building somewhat more ({@link #levelEnough}); it is levelled at the median height.
  * Villagers must be able to walk in and out of it (playtest RP.2): of the ring of ground just
  * around it, at least half must be within a step ({@link #STEP}) of its base and dry, and so must at
  * least {@link #FRONT_ACCESS} columns on the side facing the center (where its door goes). A lot at
@@ -68,6 +70,17 @@ public final class LotPlanner {
     public static final int STREET_REACH = 2;
     /** What being off the streets weighs, in blocks of earth moved (R2.4). */
     public static final int OFF_STREET = 6;
+    /** What a tree to fell on the lot weighs, in blocks of earth moved: bare ground is preferred. */
+    static final int FELL = 2;
+    /**
+     * A lot with a side this long or longer is a large building's (a castle, a cathedral): it may
+     * stand on rougher ground ({@link #levelEnough}), or it would never find a place.
+     */
+    public static final int LARGE = 12;
+    /** A large lot's ground may be this much under its level: the builder fills that much (two layers, the third its floor). */
+    static final int LARGE_FILL = 3;
+    /** A large lot's ground may be at most this much above its level, dug away as it is cleared. */
+    static final int LARGE_CUT = 6;
 
     private final Settings settings;
     /** Lot-center offsets as far as any land reaches, ring by ring; they depend on the settings only. */
@@ -120,7 +133,7 @@ public final class LotPlanner {
                 if (!land.contains(center.x() + offset[0], center.z() + offset[1])) {
                     continue;
                 }
-                var candidate = candidate(building, width, depth, center, offset, existing, ground, heights);
+                var candidate = candidate(building, width, depth, center, offset, existing, ground, heights, why -> { });
                 if (candidate == null) {
                     continue;
                 }
@@ -181,29 +194,21 @@ public final class LotPlanner {
      * on it, a tree grew, the ground was dug. Never true over anything not natural.
      */
     public boolean stillFits(Lot lot, Terrain terrain) {
-        int lowest = Integer.MAX_VALUE;
-        int highest = Integer.MIN_VALUE;
-        for (int dx = 0; dx < lot.width(); dx++) {
-            for (int dz = 0; dz < lot.depth(); dz++) {
-                var column = terrain.column(lot.origin().x() + dx, lot.origin().z() + dz);
-                if (column.surface() != Surface.BUILDABLE) {
-                    return false;
-                }
-                lowest = Math.min(lowest, column.groundY());
-                highest = Math.max(highest, column.groundY());
-            }
-        }
-        if (highest - lowest > settings.maxHeightSpread()) {
-            return false;
-        }
         var heights = new int[lot.width() * lot.depth()];
         int i = 0;
         for (int dx = 0; dx < lot.width(); dx++) {
             for (int dz = 0; dz < lot.depth(); dz++) {
-                heights[i++] = terrain.column(lot.origin().x() + dx, lot.origin().z() + dz).groundY();
+                var column = terrain.column(lot.origin().x() + dx, lot.origin().z() + dz);
+                if (!buildable(column.surface())) {
+                    return false;
+                }
+                heights[i++] = column.groundY();
             }
         }
         Arrays.sort(heights);
+        if (!levelEnough(heights, lot.width(), lot.depth())) {
+            return false;
+        }
         return reachable(lot, heights[heights.length / 2], Optional.empty(), terrain::column);
     }
 
@@ -240,8 +245,8 @@ public final class LotPlanner {
                 boolean ours = grounds.filter(area -> atX >= area.origin().x() && atX <= area.maxX()
                         && atZ >= area.origin().z() && atZ <= area.maxZ()).isPresent();
                 var column = terrain.column(x, z);
-                boolean free = column.surface() == Surface.BUILDABLE || ours && column.surface() == Surface.WAY;
-                if (!free || Math.abs(column.groundY() - base) > settings.maxHeightSpread()) {
+                boolean free = buildable(column.surface()) || (ours || seat(grown)) && column.surface() == Surface.WAY;
+                if (!free || !levelWith(column.groundY(), base, grown.width(), grown.depth())) {
                     return false;
                 }
             }
@@ -289,7 +294,9 @@ public final class LotPlanner {
         for (int x = fromX; x <= toX; x++) {
             for (int z = fromZ; z <= toZ; z++) {
                 var lot = new Lot(building, new Position(x, base, z), width, depth);
-                if (lot.distanceSquaredTo(center) < plaza
+                // A building that already stands on the plaza (the town hall at the center) grows where it is.
+                long near = lot.distanceSquaredTo(center);
+                if (near < plaza && near < old.distanceSquaredTo(center)
                         || others.stream().anyMatch(other -> other.overlaps(lot, settings.pathMargin()))
                         || absorbed.filter(gone -> !gone.overlaps(lot, settings.pathMargin())).isPresent()) {
                     continue;
@@ -327,7 +334,8 @@ public final class LotPlanner {
                     continue;
                 }
                 var column = terrain.column(x, z);
-                if (column.surface() != Surface.BUILDABLE || Math.abs(column.groundY() - base) > settings.maxHeightSpread()) {
+                boolean free = buildable(column.surface()) || seat(lot) && column.surface() == Surface.WAY;
+                if (!free || !levelWith(column.groundY(), base, lot.width(), lot.depth())) {
                     return -1;
                 }
                 cost += Math.abs(column.groundY() - base);
@@ -341,6 +349,53 @@ public final class LotPlanner {
      * ring of columns around it, and {@link #FRONT_ACCESS} on the side facing {@code center} if
      * known, are dry and within {@link #STEP} of the base.
      */
+    /**
+     * Whether the lot is the town hall's, of any grade: it is the plaza's own building, and it
+     * grows over the ways beside it (fourth playtest: a hall boxed in by a vanilla village's paths
+     * on three sides could never become a manor, nor the manor a castle). The footpaths are laid
+     * again round it.
+     */
+    private static boolean seat(Lot lot) {
+        return com.devscafe.citymustgrow.core.village.VillageLevel.isTownHall(lot.building());
+    }
+
+    /** Ground a lot may cover: bare natural ground, or a wild tree the builder fells. */
+    static boolean buildable(Surface surface) {
+        return surface == Surface.BUILDABLE || surface == Surface.TREE;
+    }
+
+    /**
+     * Whether ground of these {@code heights} (sorted) is level enough for a lot this size, levelled
+     * at their median: within {@link Settings#maxHeightSpread()} blocks for most buildings. A large
+     * one ({@link #LARGE}) would never find such ground (fourth playtest: a capital by a river could
+     * place neither its castle nor its cathedral), so its ground may lie up to {@link #LARGE_FILL}
+     * under its level, what the builder fills, and higher above it, dug away: two blocks and one
+     * more for every eight of its longer side, {@link #LARGE_CUT} at most.
+     */
+    boolean levelEnough(int[] heights, int width, int depth) {
+        int lowest = heights[0];
+        int highest = heights[heights.length - 1];
+        int longest = Math.max(width, depth);
+        if (longest < LARGE) {
+            return highest - lowest <= settings.maxHeightSpread();
+        }
+        int base = heights[heights.length / 2];
+        int cut = Math.min(LARGE_CUT, settings.maxHeightSpread() + longest / 8);
+        return base - lowest <= LARGE_FILL && highest - base <= cut;
+    }
+
+    /**
+     * Whether ground at {@code ground} may be levelled to {@code base} under a lot this size: within
+     * {@link Settings#maxHeightSpread()} for most buildings, as {@link #levelEnough} for a large one.
+     */
+    boolean levelWith(int ground, int base, int width, int depth) {
+        int longest = Math.max(width, depth);
+        if (longest < LARGE) {
+            return Math.abs(ground - base) <= settings.maxHeightSpread();
+        }
+        return base - ground <= LARGE_FILL && ground - base <= Math.min(LARGE_CUT, settings.maxHeightSpread() + longest / 8);
+    }
+
     static boolean reachable(Lot lot, int base, Optional<Position> center, java.util.function.BiFunction<Integer, Integer, Terrain.Column> columns) {
         int x0 = lot.origin().x() - 1;
         int z0 = lot.origin().z() - 1;
@@ -382,7 +437,9 @@ public final class LotPlanner {
                 }
             }
         }
-        return 2 * walkable >= rim && (center.isEmpty() || front >= FRONT_ACCESS);
+        // A large building dug into a slope is walked into on its lower sides and its front: a third will do.
+        boolean large = Math.max(lot.width(), lot.depth()) >= LARGE;
+        return (large ? 3 * walkable >= rim : 2 * walkable >= rim) && (center.isEmpty() || front >= FRONT_ACCESS);
     }
 
     /** Lot-center offsets as far as a land may reach, grouped in rings two steps wide. */
@@ -401,22 +458,58 @@ public final class LotPlanner {
     }
 
     /** The lot centered at {@code offset}, levelled, or null if it cannot go there. */
+    /**
+     * Why a building this size finds no lot on the village's land: of every place tried, how many
+     * were refused for what (the first reason found at each): {@code plaza}, {@code lot} (too near
+     * another), {@code ground:<surface>} (a column of it under the lot), {@code steep},
+     * {@code no access}, {@code lava}; and {@code fits} for those that would do. For the debug
+     * command and the playtests: the first look when a village says it has no room.
+     */
+    public Map<String, Long> whyNoRoom(ResourceId building, int width, int depth, Land land, VillagePlan plan, Terrain terrain) {
+        var center = land.center();
+        var ground = new Ground(terrain, center, land.radius() + Math.max(width, depth) + WATER_REACH + 1);
+        var heights = new int[width * depth];
+        var why = new TreeMap<String, Long>();
+        for (int ring : order(Placement.CENTER, plan.lots(), center, land)) {
+            for (var offset : rings.get(ring)) {
+                if (!land.contains(center.x() + offset[0], center.z() + offset[1])) {
+                    continue;
+                }
+                var refused = new String[1];
+                var candidate = candidate(building, width, depth, center, offset, plan.lots(), ground, heights,
+                        reason -> refused[0] = reason);
+                why.merge(candidate != null ? "fits" : refused[0], 1L, Long::sum);
+            }
+        }
+        return why;
+    }
+
     private Candidate candidate(ResourceId building, int width, int depth, Position center, int[] offset,
-                                List<Lot> existing, Ground ground, int[] heights) {
+                                List<Lot> existing, Ground ground, int[] heights, java.util.function.Consumer<String> why) {
         var origin = new Position(center.x() + offset[0] - width / 2, center.y(), center.z() + offset[1] - depth / 2);
         var footprint = new Lot(building, origin, width, depth);
         long plaza = (long) settings.plazaRadius() * settings.plazaRadius();
-        if (footprint.distanceSquaredTo(center) < plaza
-                || existing.stream().anyMatch(lot -> lot.overlaps(footprint, settings.pathMargin()))
-                || !ground.read(origin.x(), origin.z(), width, depth, heights)) {
+        if (footprint.distanceSquaredTo(center) < plaza) {
+            why.accept("plaza");
             return null;
         }
+        if (existing.stream().anyMatch(lot -> lot.overlaps(footprint, settings.pathMargin()))) {
+            why.accept("lot");
+            return null;
+        }
+        if (!ground.read(origin.x(), origin.z(), width, depth, heights)) {
+            why.accept("ground:" + ground.refused().name().toLowerCase(java.util.Locale.ROOT));
+            return null;
+        }
+        int trees = ground.trees();
         Arrays.sort(heights);
-        if (heights[heights.length - 1] - heights[0] > settings.maxHeightSpread()) {
+        if (!levelEnough(heights, width, depth)) {
+            why.accept("steep");
             return null;
         }
         int base = heights[heights.length / 2];
         if (!reachable(new Lot(building, origin, width, depth), base, Optional.of(center), ground::column)) {
+            why.accept("no access");
             return null;
         }
         long cost = 0;
@@ -425,11 +518,13 @@ public final class LotPlanner {
         }
         int around = surroundings(footprint, ground);
         if ((around & NEAR_LAVA) != 0) {
+            why.accept("lava");
             return null;
         }
         if ((around & ON_STREET) == 0) {
             cost += OFF_STREET;
         }
+        cost += (long) trees * FELL;
         return new Candidate(new Lot(building, new Position(origin.x(), base, origin.z()), width, depth), cost,
                 distanceSquared(offset));
     }
@@ -494,9 +589,19 @@ public final class LotPlanner {
             this.surface = new byte[size * size];
         }
 
+        /** Trees on the area last {@link #read}. */
+        private int trees;
+        /** What refused the area last {@link #read}, if it was refused. */
+        private Surface refused = Surface.BUILDABLE;
+
+        Surface refused() {
+            return refused;
+        }
+
         /** Fills {@code heights} with the area's ground heights; false as soon as a column is not buildable. */
         boolean read(int x0, int z0, int width, int depth, int[] heights) {
             int filled = 0;
+            trees = 0;
             for (int dx = 0; dx < width; dx++) {
                 for (int dz = 0; dz < depth; dz++) {
                     int index = index(x0 + dx, z0 + dz);
@@ -505,13 +610,22 @@ public final class LotPlanner {
                         groundY[index] = column.groundY();
                         surface[index] = (byte) (1 + column.surface().ordinal());
                     }
-                    if (SURFACES[surface[index] - 1] != Surface.BUILDABLE) {
+                    var kind = SURFACES[surface[index] - 1];
+                    if (!buildable(kind)) {
+                        refused = kind;
                         return false;
+                    }
+                    if (kind == Surface.TREE) {
+                        trees++;
                     }
                     heights[filled++] = groundY[index];
                 }
             }
             return true;
+        }
+
+        int trees() {
+            return trees;
         }
 
         /** One column, read from the world at most once. */

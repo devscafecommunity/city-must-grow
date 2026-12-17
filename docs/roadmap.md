@@ -331,7 +331,15 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
 - [ ] Cidadania e casas: comprar cidadania (até 3), comprar ou encomendar casa (até ~30%), imposto
       de propriedade com reversão, proteção suave; simulação da tesouraria antes de ligar
 - [ ] Jogador líder por ranking de estatuto com histerese, inatividade e regência
-- [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica
+- [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica.
+      Direção (pedida a 2026-12-16): as boas ideias do MCA sem villagers dependentes do jogador, à
+      maneira de Kingdom Come: Deliverance e Mount & Blade / Bannerlord. Relação por villager
+      (−100..100, memória do que o jogador fez: ajudou, roubou, deu, defendeu a vila); conversa por
+      tópicos no cartão (novidades e rumores da vila, o ofício, a família, os pedidos do villager);
+      presentes que sobem a relação segundo o gosto de cada um e com rendimento decrescente; vida
+      ambiente (cumprimentos ao passar, villagers que conversam entre si, opiniões sobre o líder).
+      A vila continua autónoma: a relação abre conversas, preços e favores, nunca é condição para a
+      vila funcionar
 - [ ] Eleição com fações, campanha e voto de desconfiança
 
 ## Fase 9 — As vilas do mundo geradas pelo mod
@@ -345,6 +353,10 @@ receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser ado
 - [ ] `vanilla_villages` (manter | substituir), estrutura em `#minecraft:village` e nas tags dos
       mapas, loot, villagers com ofício e cama, paletas por bioma, raiz perto do spawn
 - [ ] Idade por seed e posição; a vila gerada já com o seu nível; adoção com estado coerente e censo
+- [ ] Objetivo (2026-12-16): desligar as vilas vanilla e, onde uma existiria, gerar a nossa, ou
+      gerar só as nossas com regras próprias de sítio. Antes disso, refazer as construções nativas
+      que ainda vêm de peças vanilla (a quinta `plains_small_farm_1`, as casas adotadas) com os
+      nossos geradores, para que nenhuma peça da vila dependa da vanilla
 
 ---
 
@@ -718,6 +730,14 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 ### Legibilidade
 - [ ] **R5.12 (P2)** Mapa vanilla preenchido com banners nomeados das vilas e estradas (funciona em cliente vanilla).
 - [ ] **R5.13 (P2)** Parâmetros da rede por data pack (pendente), validados como na R1.3.
+- [x] Espaço para crescer (quarto playtest: uma capital de nível 6 sem lotes, sem castelo nem
+      catedral). *Feito* (`fix/espaco-para-crescer`): uma árvore selvagem é chão que o construtor
+      abate (custo pequeno, chão limpo primeiro); um edifício grande (lado ≥ 12) aceita chão mais
+      irregular (aterro até 3, corte até 6) e acesso por um terço do contorno; a sede sobre a praça
+      cresce onde está, sobre os caminhos à volta, virada se for preciso, ou juntando um vizinho;
+      o que nenhum edifício consegue melhorar (catedral, castelo) faz-se num lote próprio, e a sede
+      antiga vem abaixo antes de qualquer obra nova; `debug village room <largura> <fundo>` diz
+      quantos sítios servem e porque é que os outros não
 
 ---
 
