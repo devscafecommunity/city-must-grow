@@ -1,0 +1,63 @@
+package com.devscafe.citymustgrow.ui.render;
+
+import com.devscafe.citymustgrow.ui.layout.Rect;
+import com.devscafe.citymustgrow.ui.theme.Frame;
+import com.devscafe.citymustgrow.ui.theme.Theme;
+import com.devscafe.citymustgrow.ui.theme.Tone;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
+
+/** A {@link Canvas} on the game's GUI, in a theme. */
+public final class GuiCanvas implements Canvas {
+
+    private final GuiGraphics graphics;
+    private final Font font;
+    private final Theme theme;
+
+    public GuiCanvas(GuiGraphics graphics, Font font, Theme theme) {
+        this.graphics = graphics;
+        this.font = font;
+        this.theme = theme;
+    }
+
+    @Override
+    public void frame(Frame frame, Rect box) {
+        if (box.width() > 0 && box.height() > 0) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, theme.sprite(frame), box.x(), box.y(), box.width(), box.height());
+        }
+    }
+
+    @Override
+    public void fill(Rect box, int argb) {
+        graphics.fill(box.x(), box.y(), box.right(), box.bottom(), argb);
+    }
+
+    @Override
+    public void text(FormattedCharSequence line, int x, int y, Tone tone) {
+        graphics.drawString(font, line, x, y, theme.color(tone), theme.shadow(tone));
+    }
+
+    @Override
+    public void item(ItemStack stack, int x, int y) {
+        graphics.renderItem(stack, x, y);
+    }
+
+    @Override
+    public void clip(Rect box) {
+        graphics.enableScissor(box.x(), box.y(), box.right(), box.bottom());
+    }
+
+    @Override
+    public void unclip() {
+        graphics.disableScissor();
+    }
+
+    @Override
+    public void tooltip(Component text, int x, int y) {
+        graphics.setTooltipForNextFrame(font, text, x, y);
+    }
+}

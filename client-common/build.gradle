@@ -18,4 +18,5 @@ neoForge {
 
 dependencies {
     api project(':protocol')
+    api project(':ui-kit')
 }
