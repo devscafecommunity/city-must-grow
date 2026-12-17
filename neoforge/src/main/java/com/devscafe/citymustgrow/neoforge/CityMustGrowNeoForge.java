@@ -99,6 +99,7 @@ public final class CityMustGrowNeoForge {
         registerVillageChest(modBus);
         registerStrategistTable(modBus);
         registerVillageBoard(modBus);
+        registerTradingDesk(modBus);
     }
 
     /** The contract block, its item and its block entity type, in the order the registries open. */
@@ -120,6 +121,20 @@ public final class CityMustGrowNeoForge {
                 helper.register(ContractMenu.KEY, menu);
                 ContractMenu.bind(menu);
             });
+        });
+    }
+
+    /** The trading desk, its item, the merchant's job site and the merchant's profession. */
+    private static void registerTradingDesk(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                var desk = com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createBlock();
+                helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.BLOCK_KEY, desk);
+                com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.bind(desk);
+            });
+            event.register(Registries.ITEM, helper -> helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ITEM_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createItem(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block())));
+            event.register(Registries.POINT_OF_INTEREST_TYPE, helper -> helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.POI_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createPoi(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block())));
+            event.register(Registries.VILLAGER_PROFESSION, helper -> helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.PROFESSION_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createProfession()));
         });
     }
 

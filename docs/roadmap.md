@@ -143,8 +143,9 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       pagar (última decisão de crescimento; tags valem para os itens da tag) e a parte de cada alimento
       em 3 dias de consumo, por isso o que falta fica mais caro (a obra em curso já foi paga à cabeça)
 - [x] Posto de mercado: tipo de edifício `citymustgrow:market` (população ≥ 6, um template vanilla por
-      estilo) e um mercador dedicado (ator com persona `citymustgrow:merchant`) preso à banca; usá-lo
-      abre o mercado da vila sem agachar. Reposto se desaparecer
+      estilo) com a Mesa de Negócios no meio do lote, posto do mercador villager
+      (`citymustgrow:merchant`); usar a mesa ou o mercador abre o mercado da vila. Reposta se
+      desaparecer
 
 ## Fase 5 — Rede de vilas
 - [x] Grafo de vizinhança por dimensão: vilas com centros a ≤ 512 blocos são vizinhas
@@ -296,8 +297,8 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       código, não reproduzida num mundo
 - [ ] Censo de habitantes com nome (todos, nascidos ou não, villagers e atores) como fonte da
       população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda).
-      *Feito para os villagers, os guardas, os trabalhadores e o construtor;* falta o mercador e o
-      caravaneiro, os colonos com nome e o painel do Censo
+      *Feito para os villagers (o mercador incluído), os guardas, os trabalhadores e o construtor;*
+      falta o caravaneiro, os colonos com nome e o painel do Censo
 - [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
       população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado.
       *Feito:* alistamento entre os villagers adultos (no máximo metade da população), conversão
@@ -306,7 +307,8 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       (passo 3). Mesa do Estratega (bloco) e limite por nível (passo 4); o quartel é a guarnição
       gerada, cujos beliches os guardas já usam (os atores abrem portas desde o passo 6). A vila põe
       a mesa no seu salão (passo 6). Falta o painel
-- [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
+- [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator).
+      *Feito o mercador* (`feat/mercador-villager`); falta a Mesa do Construtor
 - [x] Quadro da Vila na praça e no salão (o livro da vila, e o mercado enquanto não há mercador);
       usar um villager abre o seu cartão (quem é, família, atividade, e os Pedidos), já não a troca
       (`feat/troca-nas-mesas`)
@@ -671,7 +673,7 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
   - widgets e sprites de botão vanilla, e chaves de tradução nas duas línguas.
 
   O filtro é puro e testado (`MarketBrowser`). A fonte de verdade no servidor é o `MarketCounter`.
-- [x] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado. *Decisão:* o mercador dedicado é o ator `citymustgrow:merchant`, na banca do edifício de mercado. Não se regista uma profissão vanilla nova, como nos outros ofícios nossos. Os postos de trabalho vanilla servem de banca, com os bens da profissão em destaque. As trocas vanilla ficam no uso normal; o mercado não lê nem altera as ofertas vanilla, e vice-versa.
+- [x] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado. *Decisão:* o mercador dedicado é o ator `citymustgrow:merchant`, na banca do edifício de mercado. Não se regista uma profissão vanilla nova, como nos outros ofícios nossos. *Revisto (`feat/mercador-villager`):* o mercador passou a ser villager, com a profissão `citymustgrow:merchant` e a Mesa de Negócios como posto de trabalho. Os postos de trabalho vanilla servem de banca, com os bens da profissão em destaque. As trocas vanilla ficam no uso normal; o mercado não lê nem altera as ofertas vanilla, e vice-versa.
 
 ### Escala
 - [x] **R4.13 (P2)** Teste de carga: N jogadores simulados a negociar na mesma vila e em vilas diferentes, sem deadlocks e com stock nunca negativo. *Feito:*

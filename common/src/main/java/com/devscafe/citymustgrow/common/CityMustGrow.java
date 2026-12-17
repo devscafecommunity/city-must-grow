@@ -166,6 +166,17 @@ public final class CityMustGrow {
         dimension.get().sendBook(player, village.get(), !Markets.hasMerchant(village.get()));
     }
 
+    /** A trading desk was used: the market of the village it serves. */
+    public void onDeskUse(ServerPlayer player, BlockPos pos) {
+        var village = runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.boardVillage(pos));
+        if (village.isEmpty()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("citymustgrow.board.no_village"), true);
+            return;
+        }
+        markets.openAtDesk(player, village.get(), pos);
+    }
+
     /** Loader hook: from the book opened at a board, the player asks for the market there. */
     public boolean onBoardMarket(ServerPlayer player) {
         var at = boards.by(player);

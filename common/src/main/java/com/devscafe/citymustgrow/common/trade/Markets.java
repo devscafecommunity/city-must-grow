@@ -31,13 +31,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Entry points to the village markets, shown on the client's market screen. A village trades at
- * its merchant (a plain use on it, once it built its market) or, while it has none, at its board
+ * its trading desk or its merchant (a villager working at the desk, once it built its market) or, while it has none, at its board
  * ({@code VillageBoardBlock}, through the book opened there); its villagers do not trade on their
  * own (decision villagers-oficios-e-governacao §5 and §6). Operators can also open the nearest
  * market by command. The village's warehouse chest is its stock, not a shop: goods taken from it
@@ -70,9 +71,9 @@ public final class Markets {
         this.content = content;
     }
 
-    /** Loader hook: {@code PASS} unless this use opened a market (a use on the village's merchant; then vanilla must not act). */
+    /** Loader hook: {@code PASS} unless this use opened a market (a use on a merchant, a villager at a trading desk; then vanilla must not act). */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
-        if (target instanceof Actor merchant && player instanceof ServerPlayer trader) {
+        if (target instanceof Villager merchant && isMerchant(merchant) && player instanceof ServerPlayer trader) {
             return fromMerchant(trader, hand, merchant);
         }
         return InteractionResult.PASS;
@@ -127,18 +128,31 @@ public final class Markets {
     }
 
     /** A village's merchant (Phase 4) opens its market on a plain use: no sneaking, it is what it is there for. */
-    private InteractionResult fromMerchant(ServerPlayer trader, InteractionHand hand, Actor merchant) {
-        if (hand != InteractionHand.MAIN_HAND || trader.isSpectator()
-                || merchant.persona().filter(LevelMerchants.MERCHANT::equals).isEmpty()) {
+    private InteractionResult fromMerchant(ServerPlayer trader, InteractionHand hand, Villager merchant) {
+        if (hand != InteractionHand.MAIN_HAND || trader.isSpectator() || merchant.isBaby()) {
             return InteractionResult.PASS;
         }
-        VillagesSavedData villages = trader.level().getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
-        return merchant.village().flatMap(villages::find)
+        return villageOf(trader.level(), merchant.blockPosition())
                 .<InteractionResult>map(village -> {
                     open(trader, village, LevelMerchants.MERCHANT, anchor(merchant.position(), VILLAGER_REACH));
                     return InteractionResult.SUCCESS;
                 })
                 .orElse(InteractionResult.PASS);
+    }
+
+    /** Whether the villager is a merchant: it works at a trading desk. */
+    public static boolean isMerchant(Villager villager) {
+        return villager.getVillagerData().profession().is(TradingDeskBlocks.PROFESSION_KEY);
+    }
+
+    /** Opens the market of {@code village} at its trading desk {@code at}, usable while the player stays by it. */
+    public void openAtDesk(ServerPlayer player, Village village, BlockPos at) {
+        open(player, village, LevelMerchants.MERCHANT, anchor(Vec3.atCenterOf(at), VILLAGER_REACH));
+    }
+
+    /** The village whose land {@code pos} is on or, before its land is drawn, whose center is near. */
+    private Optional<Village> villageOf(ServerLevel level, BlockPos pos) {
+        return runtime.get().flatMap(server -> server.dimension(level.dimension())).flatMap(dimension -> dimension.boardVillage(pos));
     }
 
     /** Opens the market of the village nearest to the player, usable while they stay within {@code range} of its center. */
