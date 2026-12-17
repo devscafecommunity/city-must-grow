@@ -79,6 +79,39 @@ final class StreetsAndUpgradesGameTests {
      * A column of the street nobody could get to is left for later (the cartographer goes on with
      * the rest, and then with the wall); and snow fallen on the street is not work to do.
      */
+    /**
+     * An improvement given up (stalled) stays as far as it got, and the village keeps it as its
+     * work: repaired, and improved again later, instead of known as nothing at all.
+     */
+    static void anImprovementGivenUpStaysTheVillagesWork(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(new BlockPos(4, 1, 4));
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(SettlementScanner.position(center), Landscape.PLAINS),
+                "Meia Obra", level.getSeed(), level.getGameTime());
+        var old = new Lot(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:house"), new Position(center.getX(), center.getY(), center.getZ()), 5, 5);
+        var grown = new Lot(com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:big_house"), old.origin(), 7, 7);
+        village.plan().add(grown);
+        village.startConstruction(com.devscafe.citymustgrow.core.village.Construction.upgrade(grown,
+                com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:big_house_test"), 1,
+                new com.devscafe.citymustgrow.core.village.Construction.Replaced(old,
+                        com.devscafe.citymustgrow.api.ResourceId.parse("citymustgrow:house_test"), 1)));
+        villages(helper).save(village);
+        var dimension = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                .dimension(level.dimension()).orElseThrow();
+
+        var refund = dimension.abandonWork(village);
+        var works = level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.WorksSavedData.TYPE);
+        var kept = works.of(village.id());
+        works.forget(village.id(), grown);
+        villages(helper).remove(village.id());
+
+        helper.assertTrue(refund.isPresent() && village.construction().isEmpty(), "the improvement is given up");
+        helper.assertTrue(kept.size() == 1 && kept.getFirst().lot().equals(grown)
+                        && kept.getFirst().blueprint().toString().equals("citymustgrow:big_house_test") && kept.getFirst().rotation() == 1,
+                "the village keeps the improved building, as far as it got, as its work: " + kept);
+        helper.succeed();
+    }
+
     static void aStreetNobodyCanGetToIsLeftForLaterAndSnowOnItIsNoWork(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, BIG_ROOF, 0), new BlockPos(BIG, BIG_ROOF, BIG))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));

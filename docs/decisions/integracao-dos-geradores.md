@@ -484,17 +484,20 @@ Revisão do que os passos 4 e 5 ligaram, com o que se corrigiu:
 - **Uma melhoria tira o chão antigo de debaixo do jardim novo** (`BuildOrder.upgrade`): as células
   onde a planta nova só pede terra não contavam como livres, e o soalho antigo ficava no pátio.
 
-Achado e por resolver (precisa de desenho ou de ser visto em jogo):
+Achados depois e resolvidos (`feat/defeitos-dos-geradores`):
 
-- **A estrada lê pedra construída como terreno.** O levantamento (`LevelRoads.survey`) trata
-  qualquer bloco dos materiais de estrada (pedregulho, tijolo de pedra, lajes) como estrada à
-  altura dele. Um muro de pedra levantado *antes* de a estrada ser levantada pela primeira vez
-  fica como terra ao nível do adarve. Falta decidir como distinguir (as fundações da própria
-  estrada também são pedregulho).
-- **Uma ponte de madeira não é trocada pela de pedra** quando a vila mais pobre chega a nível 3: a
-  estrada não se lembra do que pôs (limite já conhecido do passo 5a, que também apanha as pontes).
-- **Uma melhoria abandonada deixa o edifício sem registo de obra** (`WorksSavedData`): sem
-  reparações nem âncoras até ser melhorado de novo.
+- **A estrada já não lê um muro de pedra como terra.** O levantamento (`LevelRoads.survey`) só lê
+  um bloco de pavimento como chão se foi uma estrada que o pôs ou se está raso, sobre não mais de
+  dois blocos de pavimento (a rocha natural, o saibro e o caminho de terra não contam). Um muro de
+  pedregulho ou de tijolo levantado antes da estrada é obra: a estrada deixa ali uma falha, como em
+  qualquer construção.
+- **A estrada lembra-se do que pôs** (`RoadSurveySavedData`, formato 2): cada bloco posto fica
+  registado na estrada. Vestida de novo (a vila mais pobre subiu de nível), os seus blocos dão
+  lugar aos novos: a ponte de madeira passa a pedra. O que ela não pôs fica como está. Os pilares
+  de madeira que a ponte de pedra já não usa ficam de pé (por ver em jogo se incomodam).
+- **Uma melhoria abandonada fica como obra da vila** (`DimensionRuntime.abandonWork`): o edifício
+  melhorado até onde chegou é registado em `WorksSavedData`, com reparações e âncoras, e pode ser
+  melhorado outra vez. As reparações vão completando o que faltava, aos poucos e pagas.
 
 ### Passo 5a: estradas e ruas (feito)
 

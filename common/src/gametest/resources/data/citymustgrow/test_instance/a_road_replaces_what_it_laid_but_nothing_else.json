@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_road_replaces_what_it_laid_but_nothing_else",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:plan_area",
+  "max_ticks": 100
+}
