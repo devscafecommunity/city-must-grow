@@ -54,9 +54,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -118,27 +116,23 @@ class ShippedContentTest {
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     private static final ResourceId GARRISON = ResourceId.parse("citymustgrow:garrison");
 
-    /** Landscapes with a vanilla village style of their own; the rest build like plains. */
-    private static final EnumSet<Landscape> STYLED = EnumSet.of(Landscape.PLAINS, Landscape.TAIGA, Landscape.SAVANNA,
-            Landscape.SNOWY, Landscape.DESERT);
-
     private static BuildingType building(WorldContent content, ResourceId id) {
         return content.buildings().stream().filter(type -> type.id().equals(id)).findFirst().orElseThrow();
     }
 
     @Test
-    void houses_and_farms_have_vanilla_templates_in_every_village_style() throws URISyntaxException {
+    void no_building_of_a_village_is_raised_from_a_vanilla_village_piece() throws URISyntaxException {
         var content = loadShipped(new ArrayList<>());
 
-        for (var id : List.of(HOUSE, FARM)) {
-            var type = building(content, id);
+        for (var type : content.buildings()) {
             for (var landscape : Landscape.values()) {
-                var kin = landscape.kin(); // badlands build the desert's (R2.13)
-                var style = STYLED.contains(kin) ? kin : Landscape.PLAINS;
-                var prefix = "village/" + style.name().toLowerCase(Locale.ROOT) + "/houses/";
-                assertThat(type.templatesFor(landscape)).as(id + " in " + landscape).isNotEmpty()
-                        .allSatisfy(template -> assertThat(template.path()).startsWith(prefix));
+                assertThat(type.templatesFor(landscape)).as(type.id() + " in " + landscape)
+                        .noneMatch(template -> template.path().startsWith("village/"));
             }
+        }
+        // What the vanilla village gave them before, the generator draws now.
+        for (var id : List.of(HOUSE, FARM, WELL, MARKET, IMPROVED_HOUSE, TWO_STOREY_HOUSE)) {
+            assertThat(building(content, id).generated()).as(id.toString()).isPresent();
         }
     }
 
@@ -543,15 +537,7 @@ class ShippedContentTest {
         assertThat(twoStoreys.level()).isEqualTo(VillageLevel.CITY);
         assertThat(improved.shelter()).isTrue();
         assertThat(twoStoreys.shelter()).isTrue();
-        for (var landscape : Landscape.values()) {
-            assertThat(improved.templatesFor(landscape)).as("improved house in " + landscape).isNotEmpty()
-                    .allSatisfy(template -> assertThat(template.path()).contains("_medium_house_"));
-        }
-        // Only the plains have a vanilla house of two storeys; everywhere else it is the generator's alone.
-        assertThat(twoStoreys.templatesFor(Landscape.PLAINS)).isNotEmpty();
-        assertThat(twoStoreys.templatesFor(Landscape.CHERRY)).isNotEmpty();
-        assertThat(twoStoreys.templatesFor(Landscape.DESERT)).isEmpty();
-        assertThat(twoStoreys.templatesFor(Landscape.TAIGA)).isEmpty();
+        assertThat(List.of(improved, twoStoreys)).allMatch(type -> type.generated().isPresent());
     }
 
     @Test

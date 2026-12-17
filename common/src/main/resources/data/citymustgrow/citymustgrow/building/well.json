@@ -1,17 +1,10 @@
 {
   "level": 3,
-  "templates": {
-    "plains": [
-      "minecraft:village/plains/town_centers/plains_fountain_01"
-    ],
-    "savanna": [
-      "minecraft:village/savanna/town_centers/savanna_meeting_point_4"
-    ],
-    "taiga": [
-      "minecraft:village/taiga/town_centers/taiga_meeting_point_2"
-    ]
-  },
-  "default": [
-    "minecraft:village/plains/town_centers/plains_fountain_01"
-  ]
+  "generated": {
+    "type": "well",
+    "floors": 1,
+    "beds": 0,
+    "min_size": 5,
+    "max_size": 7
+  }
 }

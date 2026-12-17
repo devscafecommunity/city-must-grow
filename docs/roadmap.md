@@ -272,7 +272,7 @@ pré-requisito.
       no 5), como resposta da ligação
 - [x] Casas do gerador (Fase 6) como resposta de abrigo, com a semente da vila e a paleta da
       paisagem e do nível; a melhoria é a mesma casa crescida no mesmo lote (uma cama, depois um
-      andar). Os outros edifícios continuam em templates vanilla
+      andar). Os outros edifícios continuam em templates vanilla (até às construções nativas, Fase 9)
 - [x] Demolir para reorganizar (juntar duas casas pequenas numa grande quando a melhoria não tem
       para onde crescer; uma cidade deita abaixo a casa que está sozinha no caminho da rua
       principal), só o que a vila construiu e com camas livres para quem lá mora; o reino (o nível 6
@@ -359,10 +359,15 @@ receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser ado
 - [ ] `vanilla_villages` (manter | substituir), estrutura em `#minecraft:village` e nas tags dos
       mapas, loot, villagers com ofício e cama, paletas por bioma, raiz perto do spawn
 - [ ] Idade por seed e posição; a vila gerada já com o seu nível; adoção com estado coerente e censo
+- [x] Construções nativas (`feat/construcoes-nativas`): a quinta (terra lavrada e semeada, canais
+      de rega ao comprido, vedação com duas aberturas, compostor e lanternas), o poço (água num
+      parapeito de pedra, telhado de quatro águas sobre quatro postes) e o mercado (bancas de toldo
+      às riscas dos dois lados, o centro livre para a banca do mercador) passam a ter gerador
+      próprio. Nenhum tipo de edifício lista peças vanilla: tudo o que a vila ergue sai dos nossos
+      geradores. As obras já feitas com peças vanilla continuam de pé e reparáveis
 - [ ] Objetivo (2026-12-16): desligar as vilas vanilla e, onde uma existiria, gerar a nossa, ou
-      gerar só as nossas com regras próprias de sítio. Antes disso, refazer as construções nativas
-      que ainda vêm de peças vanilla (a quinta `plains_small_farm_1`, as casas adotadas) com os
-      nossos geradores, para que nenhuma peça da vila dependa da vanilla
+      gerar só as nossas com regras próprias de sítio. Falta refazer as casas adotadas das vilas
+      vanilla
 
 ---
 
