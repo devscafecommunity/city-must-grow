@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_forges_smith_at_work_makes_the_village_its_tools",
+  "environment": "citymustgrow:working_hours",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 200
+}

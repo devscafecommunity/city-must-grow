@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.Collections;
 import java.util.NavigableMap;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 
 /**
@@ -18,13 +19,25 @@ import java.util.TreeMap;
  * @param outputs          what one batch makes
  * @param maturityDays     days the inputs must have been in stock, enough for a batch, before it is crafted
  * @param batchesPerWorker batches one worker makes in a day
+ * @param workshop         the family of workshop ({@code citymustgrow:forge}) its craftsmen work at, if any: then
+ *                         only the craftsmen who worked at one of the village's workshops of that family
+ *                         today count ({@link CraftingContext#craftsmen}), each at a workstation of its
+ *                         own, so a workshop of a higher grade (a workstation more) makes more
  */
 public record Chain(ResourceId id, ResourceId job, int minLevel, NavigableMap<ResourceId, Long> inputs,
-                    NavigableMap<ResourceId, Long> outputs, int maturityDays, int batchesPerWorker) {
+                    NavigableMap<ResourceId, Long> outputs, int maturityDays, int batchesPerWorker,
+                    Optional<ResourceId> workshop) {
+
+    /** A chain its job's workers anywhere make. */
+    public Chain(ResourceId id, ResourceId job, int minLevel, NavigableMap<ResourceId, Long> inputs,
+                 NavigableMap<ResourceId, Long> outputs, int maturityDays, int batchesPerWorker) {
+        this(id, job, minLevel, inputs, outputs, maturityDays, batchesPerWorker, Optional.empty());
+    }
 
     public Chain {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(job, "job");
+        Objects.requireNonNull(workshop, "workshop");
         if (minLevel < 1 || minLevel > 5 || maturityDays < 0 || batchesPerWorker < 1) {
             throw new IllegalArgumentException("bad chain " + id);
         }

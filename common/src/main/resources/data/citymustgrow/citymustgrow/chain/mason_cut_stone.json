@@ -1,0 +1,12 @@
+{
+  "job": "minecraft:mason",
+  "workshop": "citymustgrow:mason",
+  "inputs": {
+    "minecraft:cobblestone": 4
+  },
+  "outputs": {
+    "minecraft:stone_bricks": 3
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 2
+}

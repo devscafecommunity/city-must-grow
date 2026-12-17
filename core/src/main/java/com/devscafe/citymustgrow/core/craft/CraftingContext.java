@@ -6,8 +6,8 @@ import java.util.TreeMap;
 
 /**
  * What the abstract crafting cannot know by itself (R1.33, R1.34), told by whoever sees the world:
- * the level of each village's best worker per job, and what each village keeps back for its own
- * needs (buildings under way, a guard to hire). Not saved: it is observed again every few seconds.
+ * the level of each village's best worker per job, how many of its craftsmen worked at its
+ * workshops today, and what each village keeps back for its own needs (buildings under way, a guard to hire). Not saved: it is observed again every few seconds.
  */
 public final class CraftingContext {
 
@@ -25,6 +25,7 @@ public final class CraftingContext {
 
     private final TreeMap<Key, Integer> levels = new TreeMap<>();
     private final TreeMap<Key, Long> reserves = new TreeMap<>();
+    private final TreeMap<Key, Integer> craftsmen = new TreeMap<>();
 
     public int level(VillageId village, ResourceId job) {
         return levels.getOrDefault(new Key(village, job), UNSEEN_LEVEL);
@@ -32,6 +33,22 @@ public final class CraftingContext {
 
     public void observeLevel(VillageId village, ResourceId job, int level) {
         levels.put(new Key(village, job), level);
+    }
+
+    /**
+     * How many of the village's craftsmen of {@code job} worked at one of its workshops today (each
+     * at a workstation of its own); none for a village whose workshops were never seen.
+     */
+    public int craftsmen(VillageId village, ResourceId job) {
+        return craftsmen.getOrDefault(new Key(village, job), 0);
+    }
+
+    public void observeCraftsmen(VillageId village, ResourceId job, int count) {
+        if (count > 0) {
+            craftsmen.put(new Key(village, job), count);
+        } else {
+            craftsmen.remove(new Key(village, job));
+        }
     }
 
     /** Units of {@code good} the village keeps back for its own needs. */
@@ -51,5 +68,6 @@ public final class CraftingContext {
     public void forget(VillageId village) {
         levels.keySet().removeIf(key -> key.village().equals(village));
         reserves.keySet().removeIf(key -> key.village().equals(village));
+        craftsmen.keySet().removeIf(key -> key.village().equals(village));
     }
 }

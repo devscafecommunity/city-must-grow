@@ -15,7 +15,8 @@ import net.minecraft.world.phys.AABB;
  * Tells the abstract crafting what only the world knows (R1.33, R1.34): the level of the best
  * villager of a job around the village's center, and what the village keeps back for its own
  * buildings. Jobs that are not vanilla professions (the mod's woodcutter and miner) have no real
- * villager to look at and count as level 1, like any abstract worker.
+ * villager to look at and count as level 1, like any abstract worker. Its craftsmen at work in the
+ * village's workshops are seen too ({@link WorkshopLife}): only they make a workshop's goods.
  */
 public final class LevelCrafting {
 
@@ -26,6 +27,7 @@ public final class LevelCrafting {
     private final Supplier<Crafts> crafts;
     private final CraftingContext context;
     private final BiFunction<Village, ResourceId, Long> works;
+    private final WorkshopLife workshops;
 
     /** @param works units of a material the village's next building still lacks, which crafting leaves alone */
     public LevelCrafting(ServerLevel level, Supplier<Crafts> crafts, CraftingContext context,
@@ -34,11 +36,16 @@ public final class LevelCrafting {
         this.crafts = crafts;
         this.context = context;
         this.works = works;
+        this.workshops = new WorkshopLife(level);
     }
 
     public void observe(Village village) {
+        var craftsmen = workshops.step(village);
         for (var chain : crafts.get().chains()) {
             context.observeLevel(village.id(), chain.job(), levelOf(village, chain));
+            if (chain.workshop().isPresent()) {
+                context.observeCraftsmen(village.id(), chain.job(), craftsmen.getOrDefault(chain.job(), 0));
+            }
             chain.inputs().keySet().forEach(good -> context.reserve(village.id(), good, works.apply(village, good)));
         }
     }

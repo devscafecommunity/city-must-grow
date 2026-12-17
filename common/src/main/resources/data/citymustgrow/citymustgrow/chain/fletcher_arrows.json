@@ -1,0 +1,13 @@
+{
+  "job": "minecraft:fletcher",
+  "workshop": "citymustgrow:fletcher",
+  "inputs": {
+    "minecraft:oak_log": 1,
+    "minecraft:cobblestone": 1
+  },
+  "outputs": {
+    "minecraft:arrow": 8
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 2
+}

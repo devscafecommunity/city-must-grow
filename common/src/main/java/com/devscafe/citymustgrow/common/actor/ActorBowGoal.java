@@ -8,7 +8,8 @@ import net.minecraft.world.item.Items;
  * An archer actor's fight (R3.29): with a bow in hand it keeps its distance, draws (the vanilla
  * "using item" state, which the model shows as the bow pose) and looses a vanilla arrow, like a
  * skeleton. Out of range or sight it closes in, unless the defense posted it (on a tower, on the
- * wall): then it stays where it was put and waits for the target to come within range.
+ * wall): then it stays where it was put and waits for the target to come within range. With
+ * arrows from its village's stock (the fletcher's) it looses twice as often.
  */
 final class ActorBowGoal extends Goal {
 
@@ -70,7 +71,8 @@ final class ActorBowGoal extends Goal {
         } else if (actor.getTicksUsingItem() >= DRAW_TICKS) {
             actor.stopUsingItem();
             actor.performRangedAttack(target, 1.0f);
-            cooldown = COOLDOWN_TICKS;
+            // The village's own arrows, from its fletcher's: a full quiver, and no time lost cutting a shaft.
+            cooldown = actor.drawVillageArrow() ? COOLDOWN_TICKS / 2 : COOLDOWN_TICKS;
         }
     }
 }

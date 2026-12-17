@@ -288,10 +288,11 @@ class ShippedContentTest {
     }
 
     @Test
-    void the_shipped_windfall_table_is_a_modest_one_and_there_are_no_default_chains() throws URISyntaxException {
+    void the_shipped_windfall_table_is_a_modest_one_and_every_shipped_chain_is_a_workshop_s() throws URISyntaxException {
         var content = loadShipped(new ArrayList<>());
 
-        assertThat(content.crafts().chains()).isEmpty();
+        // No chain runs on the abstract workforce: what is made, a workshop's craftsmen make.
+        assertThat(content.crafts().chains()).allMatch(chain -> chain.workshop().isPresent());
         var windfalls = content.windfalls();
         assertThat(windfalls.entries()).extracting(entry -> entry.good().toString())
                 .containsExactlyInAnyOrder("minecraft:iron_ingot", "minecraft:emerald", "minecraft:gold_ingot", "minecraft:diamond");
@@ -450,6 +451,25 @@ class ShippedContentTest {
         var hungry = withTownHall(withFarms(village(8, 12, 0), 2));
         hungry.raiseLevel(VillageLevel.VILLAGE);
         assertThat(answersTo(content, hungry, "trades")).isEmpty();
+    }
+
+    @Test
+    void every_shipped_chain_is_made_at_a_workshop_of_a_known_family_by_a_vanilla_trade() throws URISyntaxException {
+        var problems = new ArrayList<String>();
+        var content = loadShipped(problems);
+
+        assertThat(problems).isEmpty();
+        assertThat(content.crafts().chains()).hasSize(11).allSatisfy(chain -> {
+            assertThat(chain.job().namespace()).as(chain.id().toString()).isEqualTo("minecraft");
+            assertThat(chain.workshop()).as(chain.id().toString()).hasValueSatisfying(family ->
+                    assertThat(com.devscafe.citymustgrow.core.structure.Workshop.ofType(family.path())).isPresent());
+        });
+        // The forge makes the tools the gatherers take, the fletcher the watch's arrows, the mason
+        // the cut stone that pays for twice its cobblestone.
+        var made = content.crafts().chains().stream().flatMap(chain -> chain.outputs().keySet().stream())
+                .map(ResourceId::path).toList();
+        assertThat(made).contains("iron_axe", "iron_pickaxe", "iron_hoe", "iron_sword", "iron_chestplate", "arrow",
+                "stone_bricks", "white_wool", "beef", "leather", "cod");
     }
 
     /** The buildings the village would answer this shipped need with now; none while it does not press. */

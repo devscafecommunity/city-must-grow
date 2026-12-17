@@ -280,6 +280,25 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
                 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
     }
 
+    /** Arrows a village's fletcher made: an archer that draws its arrows from them looses twice as often. */
+    public static final ResourceId ARROW = ResourceId.parse("minecraft:arrow");
+
+    /**
+     * Draws an arrow from its village's stock, if it has any (decision oficinas-vivas §2: the
+     * fletcher's arrows are the watch's). Whether it did.
+     */
+    public boolean drawVillageArrow() {
+        if (village.isEmpty() || !(level() instanceof ServerLevel server)) {
+            return false;
+        }
+        var villages = server.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.persistence.VillagesSavedData.TYPE);
+        return villages.find(village.get()).filter(home -> home.stockpile().amount(ARROW) >= 1).map(home -> {
+            home.stockpile().withdrawUpTo(ARROW, 1);
+            villages.save(home);
+            return true;
+        }).orElse(false);
+    }
+
     /** A vanilla arrow loosed with the actor's own bow (power and enchantments of the item); never picked up. */
     @Override
     public void performRangedAttack(LivingEntity target, float power) {

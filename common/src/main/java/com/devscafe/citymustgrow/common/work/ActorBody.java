@@ -39,6 +39,11 @@ public final class ActorBody implements WorkerBody {
         this.actor = actor;
     }
 
+    /** The actor doing the task. */
+    public Actor actor() {
+        return actor;
+    }
+
     @Override
     public Position position() {
         return SettlementScanner.position(actor.blockPosition());

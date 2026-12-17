@@ -341,9 +341,13 @@ public final class PhysicalWork {
 
     private Trade gathering(ResourceId job, Function<Village, WorkSource> source, GatheringTask.Settings settings,
                             List<Recipe> recipes) {
-        return new Trade(village -> village.workforce().workers(job), (village, body) -> Optional.of(
-                new GatheringTask(source.apply(village), body, village.site().center(),
-                        VillageDeliveries.forJob(village, job, villages, recipes), settings, unreachable(village, job))));
+        return new Trade(village -> village.workforce().workers(job), (village, body) -> {
+            // An iron tool of the forge's, if the village has one (decision oficinas-vivas §2).
+            IronTools.take(village, job, body, () -> villages.save(village));
+            return Optional.of(new GatheringTask(source.apply(village), body, village.site().center(),
+                    IronTools.sharpened(job, body, VillageDeliveries.forJob(village, job, villages, recipes)), settings,
+                    unreachable(village, job)));
+        });
     }
 
     private UnreachablePlaces unreachable(Village village, ResourceId job) {
