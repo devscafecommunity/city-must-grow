@@ -81,7 +81,8 @@ public final class VillageSquare {
                     .filter(pos -> free(level, pos))
                     .findFirst();
             if (board.isPresent()) {
-                level.setBlockAndUpdate(board.get(), com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block().defaultBlockState());
+                level.setBlockAndUpdate(board.get(), com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block().defaultBlockState()
+                        .setValue(com.devscafe.citymustgrow.common.info.VillageBoardBlock.FACING, front));
                 placed++;
             }
         }

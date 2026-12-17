@@ -29,7 +29,7 @@ public final class VillageBoardBlocks {
     }
 
     public static Block createBlock() {
-        return new VillageBoardBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).setId(BLOCK_KEY));
+        return new VillageBoardBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).noOcclusion().setId(BLOCK_KEY));
     }
 
     public static Item createItem(Block board) {

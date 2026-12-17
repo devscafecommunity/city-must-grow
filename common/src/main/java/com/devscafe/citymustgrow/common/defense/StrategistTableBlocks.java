@@ -29,7 +29,7 @@ public final class StrategistTableBlocks {
     }
 
     public static Block createBlock() {
-        return new StrategistTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CARTOGRAPHY_TABLE).setId(BLOCK_KEY));
+        return new StrategistTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CARTOGRAPHY_TABLE).noOcclusion().setId(BLOCK_KEY));
     }
 
     public static Item createItem(Block table) {
