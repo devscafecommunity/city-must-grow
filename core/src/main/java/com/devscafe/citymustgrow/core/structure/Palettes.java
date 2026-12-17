@@ -170,6 +170,7 @@ public final class Palettes {
         }));
         blocks.put(Role.TRACK, vanilla("dirt_path"));
         common(blocks);
+        blocks.put(Role.LUMBER, log);
         blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
         blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
         furnish(blocks);
@@ -222,6 +223,8 @@ public final class Palettes {
         // The desert's stalls are shaded in its own colours.
         blocks.put(Role.CANOPY, vanilla("orange_wool"));
         blocks.put(Role.STRIPE, vanilla("yellow_wool"));
+        // What little timber the desert has comes from where its doors do.
+        blocks.put(Role.LUMBER, vanilla("jungle_log"));
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
         blocks.put(Role.DOOR_UPPER, vanilla("jungle_door"));
         furnish(blocks);
@@ -241,6 +244,19 @@ public final class Palettes {
         blocks.put(Role.COMPOSTER, vanilla("composter"));
         blocks.put(Role.CANOPY, vanilla("red_wool"));
         blocks.put(Role.STRIPE, vanilla("white_wool"));
+        // A workstation is the same block in any landscape: it is what makes the trade.
+        blocks.put(Role.FLETCHING_TABLE, vanilla("fletching_table"));
+        blocks.put(Role.SMITHING_TABLE, vanilla("smithing_table"));
+        blocks.put(Role.BLAST_FURNACE, vanilla("blast_furnace"));
+        blocks.put(Role.GRINDSTONE, vanilla("grindstone"));
+        blocks.put(Role.SMOKER, vanilla("smoker"));
+        blocks.put(Role.CAULDRON, vanilla("cauldron"));
+        blocks.put(Role.STONECUTTER, vanilla("stonecutter"));
+        blocks.put(Role.LOOM, vanilla("loom"));
+        blocks.put(Role.BUILDERS_TABLE, ResourceId.of(com.devscafe.citymustgrow.api.CityMustGrowApi.MOD_ID, "builders_table"));
+        blocks.put(Role.CRAFTING_TABLE, vanilla("crafting_table"));
+        blocks.put(Role.FURNACE, vanilla("furnace"));
+        blocks.put(Role.TARGET, vanilla("target"));
     }
 
     private static void furnish(EnumMap<Role, ResourceId> blocks) {

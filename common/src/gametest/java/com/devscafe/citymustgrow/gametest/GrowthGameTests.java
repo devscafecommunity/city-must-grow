@@ -61,6 +61,7 @@ final class GrowthGameTests {
     private static final ResourceId HOUSE = ResourceId.parse("citymustgrow:house");
     private static final ResourceId FARM = ResourceId.parse("citymustgrow:farm");
     private static final ResourceId STOREHOUSE = ResourceId.parse("citymustgrow:storehouse");
+    private static final ResourceId BUILDERS_WORKSHOP = ResourceId.parse("citymustgrow:builders_workshop");
     private static final ResourceId WELL = ResourceId.parse("citymustgrow:well");
     /** Lots far outside the test area, only to satisfy a building-count condition: never built. */
     private static final Position ELSEWHERE_1 = new Position(10_000, 1, 10_000);
@@ -256,6 +257,8 @@ final class GrowthGameTests {
         village.plan().add(new Lot(TOWN_HALL, new Position(10_200, 1, 10_200), 1, 1));
         village.plan().add(new Lot(FARM, ELSEWHERE_1, 1, 1));
         village.plan().add(new Lot(STOREHOUSE, ELSEWHERE_2, 1, 1));
+        // Its builder's workshop too, or the trades would press for one (and the town ask for it).
+        village.plan().add(new Lot(BUILDERS_WORKSHOP, new Position(10_400, 1, 10_400), 1, 1));
         var growth = growth(helper);
         var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
 
@@ -272,7 +275,7 @@ final class GrowthGameTests {
         });
 
         helper.succeedWhen(() -> {
-            helper.assertTrue(village.construction().isEmpty() && village.plan().lots().size() == 4,
+            helper.assertTrue(village.construction().isEmpty() && village.plan().lots().size() == 5,
                     "the farm should finish");
             villages(helper).remove(village.id());
             builder.discard();
@@ -399,7 +402,8 @@ final class GrowthGameTests {
 
     /**
      * Village progression, step 1: a hamlet wants nothing but its town hall; the hall standing makes
-     * it a village, and houses and farms open to it; people, a storehouse, two farms and food make
+     * it a village, and houses and farms open to it; people, a storehouse, two farms, a builder's
+     * workshop and food make
      * it a town, and the market, the well and the watchtower open. At each level it can say what it
      * lacks for the next, and {@code debug grow why} runs on it.
      */
@@ -431,18 +435,21 @@ final class GrowthGameTests {
             problems.add("a village wants houses and farms, not yet a well, got " + villageNeeds);
         }
         var lacking = growth.progress(village).lacking().stream().map(lack -> lack.requirement().text()).toList();
-        if (!lacking.equals(java.util.List.of("built.citymustgrow:storehouse >= 1", "built.citymustgrow:farm >= 2"))) {
-            problems.add("a fed, peopled village lacks a storehouse and two farms for a town, got " + lacking);
+        if (!lacking.equals(java.util.List.of("built.citymustgrow:storehouse >= 1", "built.citymustgrow:farm >= 2",
+                "built.citymustgrow:builders_workshop >= 1"))) {
+            problems.add("a fed, peopled village lacks a storehouse, two farms and a builder's workshop for a town, got "
+                    + lacking);
         }
         var readings = growth.progress(village).lacking().stream().map(LevelGrowth.Lacking::readings).toList();
         if (!readings.equals(java.util.List.of(java.util.Map.of("built.citymustgrow:storehouse", 0.0),
-                java.util.Map.of("built.citymustgrow:farm", 0.0)))) {
+                java.util.Map.of("built.citymustgrow:farm", 0.0), java.util.Map.of("built.citymustgrow:builders_workshop", 0.0)))) {
             problems.add("and says what it has of each, got " + readings);
         }
 
         village.plan().add(new Lot(STOREHOUSE, ELSEWHERE_2, 1, 1));
         village.plan().add(new Lot(FARM, new Position(10_200, 1, 10_200), 1, 1));
         village.plan().add(new Lot(FARM, new Position(10_300, 1, 10_300), 1, 1));
+        village.plan().add(new Lot(BUILDERS_WORKSHOP, new Position(10_400, 1, 10_400), 1, 1));
         // Deciding is enough to rise: the village looks at itself before it chooses what to build.
         growth.decide(village);
         if (village.level() != VillageLevel.TOWN) {

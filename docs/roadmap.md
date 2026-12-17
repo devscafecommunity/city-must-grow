@@ -365,6 +365,14 @@ receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser ado
       às riscas dos dois lados, o centro livre para a banca do mercador) passam a ter gerador
       próprio. Nenhum tipo de edifício lista peças vanilla: tudo o que a vila ergue sai dos nossos
       geradores. As obras já feitas com peças vanilla continuam de pé e reparáveis
+- [x] Oficinas dos ofícios (`feat/oficinas-dos-oficios`): um gerador de oficina por ofício (casa da
+      vila com cama, a estação de trabalho do ofício encostada a uma parede, e um pátio vedado à
+      frente da porta com um alpendre sobre dois postes e o que o ofício usa). Dez tipos de edifício:
+      oficina do construtor (Mesa do Construtor, bloco novo), cabana do flecheiro, talho, casa do
+      pastor, casa do pescador, oficina do pedreiro, forjas do ferramenteiro, do armeiro e do ferreiro
+      de armas, e curtume. A necessidade `trades` (Ofícios) ergue-os por ordem, com a população, e a
+      árvore de níveis pede alguns (decisão `integracao-dos-geradores.md`, passo 6). O que está no
+      pátio nunca é posto de trabalho: cada oficina dá um ofício, como as do vanilla
 - [ ] Objetivo (2026-12-16): desligar as vilas vanilla e, onde uma existiria, gerar a nossa, ou
       gerar só as nossas com regras próprias de sítio. Falta refazer as casas adotadas das vilas
       vanilla

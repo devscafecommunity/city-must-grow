@@ -99,7 +99,26 @@ public enum Role {
     COMPOSTER('o', Matter.FURNITURE),
     /** The cloth stretched over a market stall, and its other colour in the stripes. */
     CANOPY('u', Matter.SOLID),
-    STRIPE('U', Matter.SOLID);
+    STRIPE('U', Matter.SOLID),
+    // What a workshop is worked at: each trade's workstation (the vanilla ones are its job site), and
+    // what stands about its yard.
+    FLETCHING_TABLE('1', Matter.FURNITURE),
+    SMITHING_TABLE('2', Matter.FURNITURE),
+    /** A blast furnace, a smoker, a furnace, a loom, a stonecutter, a grindstone: their facing is the way they look. */
+    BLAST_FURNACE('3', Matter.FURNITURE),
+    GRINDSTONE('4', Matter.FURNITURE),
+    SMOKER('5', Matter.FURNITURE),
+    CAULDRON('6', Matter.FURNITURE),
+    STONECUTTER('7', Matter.FURNITURE),
+    LOOM('8', Matter.FURNITURE),
+    /** The builder's table: where the village's builder keeps its works. */
+    BUILDERS_TABLE('9', Matter.FURNITURE),
+    CRAFTING_TABLE('0', Matter.FURNITURE),
+    FURNACE('I', Matter.FURNITURE),
+    /** An archery target, on the fletcher's yard. */
+    TARGET('T', Matter.SOLID),
+    /** A log lying on its side, stacked in a yard; its facing is the way it lies. */
+    LUMBER('A', Matter.SOLID);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {

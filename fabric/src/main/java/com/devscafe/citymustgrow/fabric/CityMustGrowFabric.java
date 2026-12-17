@@ -74,6 +74,12 @@ public final class CityMustGrowFabric implements ModInitializer {
                 StrategistTableBlocks.createBlock()));
         Registry.register(BuiltInRegistries.ITEM, StrategistTableBlocks.ITEM_KEY,
                 StrategistTableBlocks.createItem(StrategistTableBlocks.block()));
+        com.devscafe.citymustgrow.common.building.BuildersTableBlocks.bind(Registry.register(BuiltInRegistries.BLOCK,
+                com.devscafe.citymustgrow.common.building.BuildersTableBlocks.BLOCK_KEY,
+                com.devscafe.citymustgrow.common.building.BuildersTableBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.building.BuildersTableBlocks.ITEM_KEY,
+                com.devscafe.citymustgrow.common.building.BuildersTableBlocks.createItem(
+                        com.devscafe.citymustgrow.common.building.BuildersTableBlocks.block()));
         com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.BLOCK_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createBlock()));
         Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ITEM_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createItem(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block()));
         net.fabricmc.fabric.api.object.builder.v1.world.poi.PointOfInterestHelper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ID, 1, 1, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block());

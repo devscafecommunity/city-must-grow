@@ -633,3 +633,73 @@ Por resolver:
   nas pontas.
 - **Pontes nos caminhos da vila.** Os estrados de tábuas dos caminhos (`LevelCartography`) e a rua
   principal (que nunca atravessa água) ficam como estavam.
+
+### Passo 6: oficinas dos ofícios (feito, `feat/oficinas-dos-oficios`)
+
+Os ofícios vanilla só tinham posto de trabalho onde calhava: nas peças vanilla que o armazém usava
+(pedreiro, ferramenteiro, curtume, pescador) até às construções nativas (`feat/construcoes-nativas`),
+que as tiraram. Hoje o salão só dá o bibliotecário, o cartógrafo e o clérigo, e a quinta o
+agricultor; o flecheiro, os ferreiros, o talhante, o pastor e os outros não tinham onde trabalhar.
+O construtor (ator) não tinha oficina.
+
+**Gerador.** `WorkshopGenerator`, um por ofício (`Trade`), com o tipo do ofício:
+
+- A casa é uma casa do `HouseGenerator` (com a sua cama: o artesão mora onde trabalha), desenhada no
+  lote menos um pátio de `YARD` = 3 filas. Fica só se a porta der para o pátio; senão tenta o pátio
+  noutro lado e depois as sementes seguintes, tiradas da do lote (6 casas, 4 lados).
+- A estação de trabalho do ofício fica no rés-do-chão, encostada a uma parede, longe da porta, de
+  frente para a sala (âncora nova `WORKSTATION`, que o `VoxelValidator` exige alcançável).
+- O pátio é calçado (`PAVING`: terra batida, pedregulho ou tijolo de pedra conforme o nível),
+  vedado nos três lados de fora menos à frente da porta, com lanternas nos cantos. No lado mais
+  comprido ao lado da passagem há um alpendre: telhado de uma água sobre dois postes. Debaixo dele
+  e ao longo do pátio fica o que o ofício usa.
+- No pátio nunca há um posto de trabalho vanilla (fornalha, mesa de trabalho, fardos, alvos, troncos,
+  pedra, lã): cada oficina dá um só ofício.
+- Papéis novos: as estações (`FLETCHING_TABLE`, `SMITHING_TABLE`, `BLAST_FURNACE`, `GRINDSTONE`,
+  `SMOKER`, `CAULDRON`, `STONECUTTER`, `LOOM`, `BUILDERS_TABLE`), e `CRAFTING_TABLE`, `FURNACE`,
+  `TARGET` e `LUMBER` (toras deitadas).
+
+| Ofício | Tipo | Estação | Pátio | Nível |
+|---|---|---|---|---|
+| Construtor | `builders_workshop` | Mesa do Construtor | toras, pedra, mesa de trabalho | 2 |
+| Flecheiro | `fletcher` | mesa de flechas | fardos, alvos, toras | 2 |
+| Talhante | `butcher` | defumador | fardos, toras | 3 |
+| Ferramenteiro | `toolsmith` | mesa de ferraria | pedra, fornalha, toras | 3 |
+| Pedreiro | `mason` | cortador de pedra | pedra, pedra aparelhada, lajes | 3 |
+| Pastor | `shepherd` | tear | fardos, lã | 3 |
+| Pescador | `fisher` (junto à água) | barril | toras, fardos | 3 |
+| Armeiro | `armorer` | alto-forno | pedra aparelhada, fornalha, pedra | 4 |
+| Ferreiro de armas | `weaponsmith` | mó | pedra, fornalha, alvo | 4 |
+| Curtidor | `leatherworker` | caldeirão | fardos, lã, vedação | 4 |
+
+![As dez oficinas, 9x11, semente 3](img/oficinas-dos-oficios.png)
+
+Medido: para lotes de 8 a 11 de lado, em 4 paletas e 16 sementes, 93% das receitas dão oficina, e
+falham só por a porta de nenhuma casa dar para o pátio. Com as 3 sementes que `Structures.design`
+tenta, quase todas as vilas a têm à primeira.
+
+**Mesa do Construtor.** Bloco novo `citymustgrow:builders_table` (mesa de trabalho + machado de
+ferro; parte-se com machado e cai inteira), estação da oficina do construtor. Usada, abre o livro da
+vila (obras, o que está a construir e a árvore), como o Quadro.
+
+**Árvore.** A necessidade nova `trades` (Ofícios, pressão 11, com comida para 3 dias) ergue uma
+oficina de cada, por esta ordem: construtor; flecheiro (8 pessoas); talho e ferramenteiro (10);
+pedreiro (12); pastor e pescador (14); armeiro (16); ferreiro de armas (18); curtume (20). O nível
+de cada tipo trava-os até a vila lá chegar. A árvore de níveis passa a pedir:
+
+- vila (3): a oficina do construtor;
+- vila amuralhada (4): o ferramenteiro e o pedreiro;
+- cidade (5): o flecheiro e o armeiro;
+- capital (6): o ferreiro de armas.
+
+Uma vila que já tem o nível continua com ele (os níveis nunca descem) e ergue as oficinas pela
+necessidade `prosperity`, que pede o que o nível seguinte pede.
+
+**Por fazer:**
+
+- a Mesa do Construtor ainda não manda nada: o construtor continua a ser escolhido entre os
+  habitantes sem ir à mesa, e o número de mesas não limita as obras em paralelo (R2.11);
+- o painel de obras e casas da mesa (hoje abre o livro da vila);
+- uma forja a sério (chaminé e fornalha abertas) para os ferreiros, em vez da casa com pátio;
+- as dez oficinas são a mesma casa com outro pátio: só o pátio e a estação as distinguem;
+- não foi visto num mundo real: só nos testes e nos renders.

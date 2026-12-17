@@ -4,6 +4,8 @@
     "built.citymustgrow:market >= 1",
     "built.citymustgrow:well >= 1",
     "guards >= 4",
-    "wall_closed >= 1"
+    "wall_closed >= 1",
+    "built.citymustgrow:toolsmith >= 1",
+    "built.citymustgrow:mason >= 1"
   ]
 }

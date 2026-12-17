@@ -69,6 +69,8 @@ public final class CityMustGrowGameTests {
                     BuildingGameTests::aVillageRepairsWhatAnAttackTookFromAHouse),
             new Entry("a_village_builds_and_repairs_a_generated_house",
                     BuildingGameTests::aVillageBuildsAndRepairsAGeneratedHouse),
+            new Entry("a_village_builds_a_workshop_where_a_villager_takes_its_trade",
+                    BuildingGameTests::aVillageBuildsAWorkshopWhereAVillagerTakesItsTrade),
             new Entry("the_houses_of_the_playtest_open_onto_a_way_once_their_footpath_is_laid",
                     BuildingGameTests::theHousesOfThePlaytestOpenOntoAWayOnceTheirFootpathIsLaid),
             new Entry("a_trodden_field_is_found_and_put_right", BuildingGameTests::aTroddenFieldIsFoundAndPutRight),

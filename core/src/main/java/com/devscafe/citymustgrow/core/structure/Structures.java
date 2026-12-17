@@ -16,7 +16,7 @@ public final class Structures {
     /** How many seeds a brief is tried with before it is given up. */
     public static final int ATTEMPTS = 3;
 
-    private static final List<StructureGenerator> GENERATORS = List.of(
+    private static final List<StructureGenerator> GENERATORS = java.util.stream.Stream.concat(java.util.stream.Stream.of(
             new HouseGenerator(),
             new WatchtowerGenerator(),
             new StorehouseGenerator(),
@@ -28,7 +28,7 @@ public final class Structures {
             new BridgeGenerator(),
             new FarmGenerator(),
             new WellGenerator(),
-            new MarketGenerator());
+            new MarketGenerator()), WorkshopGenerator.all().stream()).toList();
     /**
      * The blueprints and recipes last asked for. A recipe always gives the same blueprint and a brief
      * the same recipe, and a village asks for the same few every time it weighs what to build (what

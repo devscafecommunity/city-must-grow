@@ -173,6 +173,17 @@ public final class CityMustGrow {
         dimension.get().sendBook(player, village.get(), !Markets.hasMerchant(village.get()));
     }
 
+    /** A builder's table was used: the book of the village it stands in, where its works are read. */
+    public void onBuildersTableUse(ServerPlayer player, BlockPos pos) {
+        var dimension = runtime().flatMap(server -> server.dimension(player.level().dimension()));
+        var village = dimension.flatMap(found -> found.boardVillage(pos));
+        if (dimension.isEmpty() || village.isEmpty()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("citymustgrow.builders_table.no_village"), true);
+            return;
+        }
+        dimension.get().sendBook(player, village.get(), false);
+    }
+
     /** A strategist's table was used: the garrison panel of the village it stands in. */
     public void onStrategistTableUse(ServerPlayer player, BlockPos pos) {
         var panel = runtime().flatMap(server -> server.dimension(player.level().dimension()))

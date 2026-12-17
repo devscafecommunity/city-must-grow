@@ -98,6 +98,7 @@ public final class CityMustGrowNeoForge {
         registerContract(modBus);
         registerVillageChest(modBus);
         registerStrategistTable(modBus);
+        registerBuildersTable(modBus);
         registerVillageBoard(modBus);
         registerTradingDesk(modBus);
     }
@@ -149,6 +150,20 @@ public final class CityMustGrowNeoForge {
             event.register(Registries.ITEM, helper -> helper.register(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.ITEM_KEY,
                     com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createItem(
                             com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block())));
+        });
+    }
+
+    /** The builder's table block and its item. */
+    private static void registerBuildersTable(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                var table = com.devscafe.citymustgrow.common.building.BuildersTableBlocks.createBlock();
+                helper.register(com.devscafe.citymustgrow.common.building.BuildersTableBlocks.BLOCK_KEY, table);
+                com.devscafe.citymustgrow.common.building.BuildersTableBlocks.bind(table);
+            });
+            event.register(Registries.ITEM, helper -> helper.register(com.devscafe.citymustgrow.common.building.BuildersTableBlocks.ITEM_KEY,
+                    com.devscafe.citymustgrow.common.building.BuildersTableBlocks.createItem(
+                            com.devscafe.citymustgrow.common.building.BuildersTableBlocks.block())));
         });
     }
 

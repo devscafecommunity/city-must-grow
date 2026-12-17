@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.gametest;
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.common.building.BuildersTableBlocks;
 import com.devscafe.citymustgrow.common.building.BuildingInspection;
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.LevelFootpaths;
@@ -286,6 +287,65 @@ final class BuildingGameTests {
         helper.assertTrue(repairs.inspect(village).isEmpty(), "nothing should be missing after the repair");
         villages(helper).remove(village.id());
         helper.succeed();
+    }
+
+    /**
+     * A village builds a fletcher's workshop the generator designed: its fletching table stands where
+     * the plan has it, and a jobless villager by its door takes the fletcher's trade there, as at a
+     * vanilla village's fletcher house. A builder's workshop is drawn round the builder's table.
+     */
+    static void aVillageBuildsAWorkshopWhereAVillagerTakesItsTrade(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = foundVillage(helper);
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var builders = Structures.design(Brief.sized("builders_workshop", 1, 9, 10, Palettes.DEFAULT, Storage.BASE / 2, 3L))
+                .flatMap(found -> blueprints.find(found.id()))
+                .orElseThrow(() -> helper.assertionException(Component.literal("no builder's workshop was designed")));
+        helper.assertTrue(builders.palette().stream().anyMatch(state -> state.is(BuildersTableBlocks.block())),
+                "the builder's workshop is drawn round the builder's table");
+
+        var recipe = Structures.design(Brief.sized("fletcher", 1, 9, 10, Palettes.DEFAULT, Storage.BASE / 2, 5L))
+                .orElseThrow(() -> helper.assertionException(Component.literal("no fletcher's workshop was designed")));
+        var id = new Look(Look.NO_STYLE, Look.colourOf(village)).on(recipe.id());
+        var workshop = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 120);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 120);
+        village.stockpile().deposit(ResourceId.parse("coal"), 8);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        var outcome = service.start(village, ResourceId.of("citymustgrow", "fletcher"), workshop.blueprint(), new LevelTerrain(level));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "the workshop should start, got " + outcome
+                + " for cost " + materials.costOf(workshop.blueprint().bill()));
+        var site = village.construction().orElseThrow();
+        buildAtOnce(village, workshop.blueprint(), new LevelConstruction(level, blueprints));
+        service.finish(village);
+
+        var plan = ((Outcome.Built) Structures.generate(recipe)).plan();
+        var station = plan.anchors(Anchor.Kind.WORKSTATION).getFirst();
+        var table = blockAt(site, workshop.blueprint(), station.x(), station.y(), station.z());
+        helper.assertTrue(level.getBlockState(table).is(Blocks.FLETCHING_TABLE),
+                "the fletching table should be where the plan has it, at " + table.toShortString() + ": " + level.getBlockState(table));
+        var door = plan.anchors(Anchor.Kind.ENTRANCE).getFirst();
+        var land = blockAt(site, workshop.blueprint(), door.x() + door.facing().dx(), 1, door.z() + door.facing().dz());
+        var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        villager.snapTo(land.getX() + 0.5, land.getY(), land.getZ() + 0.5);
+        level.addFreshEntity(villager);
+        var lot = site.lot();
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(villager.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.FLETCHER),
+                    "the villager should take the fletcher's trade at the workshop, is " + villager.getVillagerData().profession());
+            // What the workshop leaves (its bed, its table: points of interest) would change the tests around it.
+            villager.discard();
+            BlockPos.betweenClosed(new BlockPos(lot.origin().x(), lot.origin().y(), lot.origin().z()),
+                            new BlockPos(lot.maxX(), lot.origin().y() + ROOF, lot.maxZ()))
+                    .forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+            villages(helper).remove(village.id());
+        });
     }
 
     /** Where a cell of the blueprint is in the world, on the work's lot and turned as it is. */
