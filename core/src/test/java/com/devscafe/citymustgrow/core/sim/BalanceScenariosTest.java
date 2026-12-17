@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.economy.Yield;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
+import com.devscafe.citymustgrow.core.village.Boom;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -58,18 +59,26 @@ class BalanceScenariosTest {
                         def.finds())).toList(), economy.diet());
     }
 
+    /**
+     * What a village of {@code homes} beds holds at most: its beds and, as these villages never grow
+     * out of the founding boom (the pure simulation raises no level), the settlers camping beyond them.
+     */
+    private static int room(int homes) {
+        return homes + Boom.DEFAULT.pioneers();
+    }
+
     static List<Scenario> scenarios() {
         return List.of(
-                // Land, wood and room: the village fills its beds and keeps eating.
-                Scenario.of("fertile land", UnaryOperator.identity(), 6, 24, 10, 200, 20, 24),
+                // Land, wood and room: the village fills its beds and its camp, and keeps eating.
+                Scenario.of("fertile land", UnaryOperator.identity(), 6, 24, 10, 200, 20, room(24)),
                 // No farmland at all: only the founding stock to eat; it runs out, people leave, nobody is invented.
                 Scenario.of("no land", economy -> without(economy, DefaultEconomy.FARMER), 12, 24, 10, 150, 0, 12).rationing(),
                 // No trees: wood stays at what it started with; food is unaffected, so the village still thrives.
-                Scenario.of("no wood", economy -> without(economy, DefaultEconomy.WOODCUTTER), 6, 24, 10, 200, 20, 24),
-                // An island: few beds, the village stops growing at them.
-                Scenario.of("island", UnaryOperator.identity(), 4, 8, 10, 300, 7, 8),
-                // A desert: crops give half; it must not die out, and stays within its beds.
-                Scenario.of("desert", economy -> scaled(economy, DefaultEconomy.FARMER, 0.5), 12, 24, 10, 300, 2, 24));
+                Scenario.of("no wood", economy -> without(economy, DefaultEconomy.WOODCUTTER), 6, 24, 10, 200, 20, room(24)),
+                // An island: few beds, the village stops growing at them and its camp.
+                Scenario.of("island", UnaryOperator.identity(), 4, 8, 10, 300, 7, room(8)),
+                // A desert: crops give half; it must not die out, and stays within its beds and camp.
+                Scenario.of("desert", economy -> scaled(economy, DefaultEconomy.FARMER, 0.5), 12, 24, 10, 300, 2, room(24)));
     }
 
     @TestFactory
@@ -89,13 +98,13 @@ class BalanceScenariosTest {
             for (int day = 1; day <= scenario.days(); day++) {
                 simulator.advanceTo(village, day * DAY);
                 peak = Math.max(peak, village.population());
-                assertThat(village.population()).as("day %d", day).isBetween(0, scenario.homes());
+                assertThat(village.population()).as("day %d", day).isBetween(0, room(scenario.homes()));
                 village.stockpile().snapshot().forEach((item, amount) -> assertThat(amount).as(item.toString()).isNotNegative());
             }
 
             assertThat(village.population()).as("population after %d days", scenario.days())
                     .isBetween(scenario.minPopulation(), scenario.maxPopulation());
-            assertThat(peak).as("peak").isLessThanOrEqualTo(scenario.homes());
+            assertThat(peak).as("peak").isLessThanOrEqualTo(room(scenario.homes()));
             if (scenario.mustRation()) {
                 assertThat(village.life().chronicle().entries()).extracting(entry -> entry.key())
                         .contains(Feeding.RATIONING_BEGINS);

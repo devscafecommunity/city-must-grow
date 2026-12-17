@@ -136,6 +136,24 @@ class ServerConfigTest {
     }
 
     @Test
+    void the_founding_boom_is_read_written_back_and_can_be_turned_off() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{}"), problems::add).boom())
+                .isEqualTo(com.devscafe.citymustgrow.core.village.Boom.DEFAULT);
+        var config = ServerConfig.parse(json("{\"boom\": {\"enabled\": false, \"pioneers\": 6, \"until_level\": 4, "
+                + "\"arrival_permille\": 250, \"most_per_day\": 3}}"), problems::add);
+
+        assertThat(config.boom()).isEqualTo(new com.devscafe.citymustgrow.core.village.Boom(false, 6, 4, 250, 3));
+        assertThat(ServerConfig.parse(config.toJson(), problems::add)).isEqualTo(config);
+        assertThat(problems).isEmpty();
+
+        var bad = ServerConfig.parse(json("{\"boom\": {\"until_level\": 0, \"arrival_permille\": 2000}}"), problems::add);
+        assertThat(bad.boom()).isEqualTo(com.devscafe.citymustgrow.core.village.Boom.DEFAULT);
+        assertThat(problems).hasSize(2);
+    }
+
+    @Test
     void the_colonization_pace_is_read_and_written_back() {
         var problems = new ArrayList<String>();
 
