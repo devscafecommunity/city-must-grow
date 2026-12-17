@@ -58,8 +58,10 @@ public final class CityMustGrow {
     private final RequestTable requestTable = new RequestTable();
     private final RequestReloadListener requestReloadListener = new RequestReloadListener(requestTable);
     private final Requests requests = new Requests(requestTable, prices);
+    private final com.devscafe.citymustgrow.common.social.VillagerSocial social =
+            new com.devscafe.citymustgrow.common.social.VillagerSocial(this::runtime);
     private final com.devscafe.citymustgrow.common.info.VillagerCards cards =
-            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, () -> config.config().vanillaTrading());
+            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading());
     private final com.devscafe.citymustgrow.common.info.VillageBoards boards = new com.devscafe.citymustgrow.common.info.VillageBoards();
     private final Personas personas = new Personas();
     private final com.devscafe.citymustgrow.common.edit.EditSessions edits = new com.devscafe.citymustgrow.common.edit.EditSessions();
@@ -88,6 +90,11 @@ public final class CityMustGrow {
 
     public Requests requests() {
         return requests;
+    }
+
+    /** The player and a village's people: talk, gifts, favours, greetings. */
+    public com.devscafe.citymustgrow.common.social.VillagerSocial social() {
+        return social;
     }
 
     /** The cards a use on a village's people opens. */
@@ -253,7 +260,8 @@ public final class CityMustGrow {
         var problems = new java.util.ArrayList<String>();
         config.reload(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT), problems::add);
         problems.forEach(problem -> LOG.error("{}", problem));
-        runtime = ServerRuntime.start(server, settings, content, config::config, personas, markets::grievances);
+        runtime = ServerRuntime.start(server, settings, content, config::config, personas,
+                level -> markets.grievances(level).heard(social::harmed), social::step);
         LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 

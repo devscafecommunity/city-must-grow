@@ -56,6 +56,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             censusAtTheBoard(context, server);
             garrisonAtTheTable(context, server);
             merchantAtItsDesk(context, server);
+            talkOnTheCard(context);
             wallsOfTheVillage(context, server);
         }
     }
@@ -169,6 +170,34 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     }
 
     /** The merchant villager (its own profession and clothes) by its trading desk, for a look at both. */
+    /**
+     * A villager's card with the conversation (decision conversas-e-relacoes): how they stand with
+     * the player, the topics, and an answer worded in the player's language. The card is the one the
+     * server would send; the answer is put on it as the server's would be.
+     */
+    private static void talkOnTheCard(ClientGameTestContext context) {
+        var card = new com.devscafe.citymustgrow.protocol.VillagerCard(-1, "Violante Reis", "Pedra Alta", "minecraft:farmer", 3,
+                false, false, "", "Duarte Pereira", java.util.List.of("Ana Reis", "Rui Reis"), 2, "work", true, false,
+                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly");
+        var says = new com.devscafe.citymustgrow.protocol.VillagerSays(-1, new com.devscafe.citymustgrow.protocol.Spoken(
+                "citymustgrow.talk.family.married_children", "", java.util.List.of(
+                        new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.TEXT,
+                                "Duarte Pereira", 0),
+                        new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.NUMBER, "", 2))),
+                18, "friendly");
+        context.setScreen(() -> new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, payload -> { }));
+        context.waitTicks(5);
+        context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.VillagerScreen) client.screen).said(says));
+        String said = context.computeOnClient(client -> ((com.devscafe.citymustgrow.client.villager.VillagerScreen) client.screen)
+                .speech().map(net.minecraft.network.chat.Component::getString).orElse(""));
+        if (!said.contains("Duarte Pereira") || !said.contains("2")) {
+            throw new AssertionError("the card should show the answer, worded: " + said);
+        }
+        context.waitTicks(2);
+        context.takeScreenshot("talk_on_the_card");
+        context.setScreen(() -> null);
+    }
+
     private static void merchantAtItsDesk(ClientGameTestContext context, TestDedicatedServerContext server) {
         server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 25");
         server.runCommand("execute as @a at @s run setblock ~ ~ ~2 minecraft:air");

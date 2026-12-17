@@ -339,7 +339,13 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       presentes que sobem a relação segundo o gosto de cada um e com rendimento decrescente; vida
       ambiente (cumprimentos ao passar, villagers que conversam entre si, opiniões sobre o líder).
       A vila continua autónoma: a relação abre conversas, preços e favores, nunca é condição para a
-      vila funcionar
+      vila funcionar.
+      *Feito em parte* (`feat/conversas-com-villagers`, decisão
+      [`conversas-e-relacoes.md`](decisions/conversas-e-relacoes.md)): relação por pessoa e jogador
+      com faixas, conversa por seis temas no cartão, presentes pelos gostos de cada um, favores que
+      enchem o stock da vila, a família e a vila lembram-se de quem feriu ou matou um dos seus,
+      cumprimentos e conversas ouvidas na barra de ação. Faltam os efeitos nos preços, opiniões
+      sobre o líder, gostos e linhas por data pack
 - [ ] Eleição com fações, campanha e voto de desconfiança
 
 ## Fase 9 — As vilas do mundo geradas pelo mod

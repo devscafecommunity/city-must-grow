@@ -241,6 +241,7 @@ public final class CityMustGrowGameTests {
             new Entry("the_board_opens_the_market_of_a_village_without_a_merchant",
                     MarketGameTests::theBoardOpensTheMarketOfAVillageWithoutAMerchant),
             new Entry("a_villagers_card_opens_its_requests", RequestGameTests::aVillagersCardOpensItsRequests),
+            new Entry("a_villager_talks_takes_gifts_and_remembers", SocialGameTests::aVillagerTalksTakesGiftsAndRemembers),
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
             new Entry("roads_go_round_water_and_pave_only_natural_soil",
                     NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),

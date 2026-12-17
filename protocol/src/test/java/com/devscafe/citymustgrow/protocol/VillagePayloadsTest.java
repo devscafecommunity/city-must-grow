@@ -216,16 +216,43 @@ class VillagePayloadsTest {
     void a_villagers_card_and_what_is_asked_of_them_survive_the_wire() {
         var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "citymustgrow:guard", 0, false, true,
                 "minecraft:farmer", "Duarte Pereira", List.of("Ana Reis", "Rui Reis"), 2, "serve", true, false,
-                new MarketOffer.Anchor(1.5, 64, -3.5, 8));
+                new MarketOffer.Anchor(1.5, 64, -3.5, 8), true, -23, "wary");
         var ask = new VillagerAsk(42, VillagerAsk.What.REQUESTS);
+        var gift = new VillagerAsk(42, VillagerAsk.What.GIFT);
         var buffer = buffer();
 
         VillagerCard.CODEC.encode(buffer, card);
         VillagerAsk.CODEC.encode(buffer, ask);
+        VillagerAsk.CODEC.encode(buffer, gift);
 
         assertThat(VillagerCard.CODEC.decode(buffer)).isEqualTo(card);
         assertThat(VillagerAsk.CODEC.decode(buffer)).isEqualTo(ask);
+        assertThat(VillagerAsk.CODEC.decode(buffer)).isEqualTo(gift);
         assertThat(buffer.readableBytes()).isZero();
+    }
+
+    @Test
+    void what_a_villager_says_survives_the_wire() {
+        var says = new VillagerSays(42, new Spoken("citymustgrow.talk.work.minecraft.farmer", "citymustgrow.talk.work.generic",
+                List.of(new Spoken.Part(Spoken.Kind.JOB, "minecraft:farmer", 0), new Spoken.Part(Spoken.Kind.NUMBER, "", 3),
+                        new Spoken.Part(Spoken.Kind.CHRONICLE, "born", 2))), 17, "friendly");
+        var buffer = buffer();
+
+        VillagerSays.CODEC.encode(buffer, says);
+
+        assertThat(VillagerSays.CODEC.decode(buffer)).isEqualTo(says);
+        assertThat(buffer.readableBytes()).isZero();
+    }
+
+    @Test
+    void a_line_says_only_so_much() {
+        var part = new Spoken.Part(Spoken.Kind.TEXT, "a", 0);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new Spoken("k", "", java.util.Collections.nCopies(9, part)))
+                .isInstanceOf(IllegalArgumentException.class);
+        var buffer = buffer();
+        buffer.writeVarInt(Spoken.Kind.values().length);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Spoken.Part.CODEC.decode(buffer))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

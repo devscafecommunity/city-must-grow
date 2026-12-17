@@ -1,0 +1,93 @@
+# Conversas e relações com os villagers
+
+Estado: aceite (2026-12-16). Primeira fatia em `feat/conversas-com-villagers`.
+
+## Contexto
+
+O cartão do villager (decisão `villagers-oficios-e-governacao.md` §5) diz quem a pessoa é, mas
+não há nada a fazer com ela além dos Pedidos. O pedido do jogador: as boas ideias do MCA
+(Minecraft Comes Alive) sem villagers dependentes do jogador, à maneira de Kingdom Come:
+Deliverance e Mount & Blade / Bannerlord. Conversa e pedidos, presentes e relação, vida ambiente.
+
+O que fica de fora do MCA, de propósito: casar com o jogador, villagers que seguem o jogador,
+necessidades que só o jogador satisfaz. A vila continua a funcionar sem o jogador. A relação abre
+portas (conversas, favores, cumprimentos), nunca é condição para a vila viver.
+
+## Decisão
+
+### Relação por pessoa
+
+Cada habitante do censo tem, para cada jogador, uma relação de −100 a 100 (`core.social.Relation`),
+guardada por dimensão em `citymustgrow_social.dat`. Começa em 0. Mostra-se no cartão como uma
+faixa: hostil (< −50), desconfiado (−50..−11), neutro (−10..10), amigável (11..40), amigo
+(41..75), confidente (> 75).
+
+O que a move:
+
+| Ato | Efeito |
+| --- | --- |
+| Primeira conversa do dia | +1, só até 15 (conversa sozinha não faz amigos) |
+| Presente | segundo o gosto da pessoa, com rendimento decrescente no mesmo dia |
+| Favor cumprido | +12 |
+| Ferir a pessoa | −15 (a família −7) |
+| Matar alguém da família | −40 aos familiares |
+| Matar alguém da vila | −10 a todos os outros |
+
+Como em Bannerlord, o que se faz a alguém chega à família. Não há decaimento: como em KCD, a vila
+lembra-se.
+
+### Conversa por temas
+
+O cartão ganha uma conversa: o jogador escolhe um tema e a pessoa responde com uma linha
+(`core.social.Conversation`). As linhas são chaves de tradução com argumentos, escolhidas de forma
+determinística pela pessoa, pelo dia e pelo tema (a mesma pergunta no mesmo dia dá a mesma
+resposta).
+
+- **Novidades**: o mais recente da crónica da vila (nasceu alguém, subiu de nível, racionamento).
+- **Rumores**: de outras vilas (o nível, se é capital) e das ameaças dos últimos dias. Só a partir
+  de amigável: um estranho não ouve rumores.
+- **Ofício**: o que a pessoa faz, pela profissão ou pelo ofício que serve.
+- **Família**: cônjuge, filhos, pais. A partir de neutro.
+- **A vila**: a opinião da pessoa sobre como a vila está (prosperidade, comida).
+- **Favor**: ver abaixo.
+
+Um hostil não conversa; um desconfiado responde seco aos temas pessoais.
+
+### Presentes
+
+O jogador dá o que tem na mão (um item de cada vez). Cada pessoa tem gostos fixos, tirados da sua
+identidade e da profissão (`core.social.Tastes`): um tipo de presente que adora (+10), um de que
+gosta (+5) e um de que não gosta (−4). Os restantes presentes reconhecidos valem +2. O que não é
+presente (terra, pedra) é recusado e fica com o jogador. No mesmo dia, o n-ésimo presente vale
+1/n. Os tipos de presente: comida, doces, flores, pedras preciosas, livros e as ferramentas do
+ofício.
+
+### Favores (os pedidos da pessoa)
+
+A partir de neutro, uma pessoa pode pedir um favor: trazer uma quantidade de um material que falta
+à vila para a próxima obra, ou comida quando a vila raciona. Aceitar é implícito: o que o jogador
+dá à pessoa desse material conta para o favor. Cumprido, o material vai para o stock da vila e a
+relação sobe 12. A vila não espera pelo favor: compra, recolhe e constrói como sempre.
+
+### Vida ambiente
+
+- **Cumprimentos**: ao passar perto de alguém da vila, a pessoa cumprimenta (na barra de ação),
+  conforme a hora do dia e a faixa; um amigo diz o nome do jogador, um hostil resmunga. No máximo
+  uma vez por pessoa a cada meio dia de jogo.
+- **Conversas ouvidas**: dois villagers juntos (no sino ou à vontade) conversam entre si sobre as
+  novidades e o que o jogador fez. Quem passa perto ouve uma linha, como em KCD.
+
+## Consequências
+
+- O cartão do villager cresce: faixa de relação, temas e presente. O protocolo ganha
+  `VillagerAsk.What` com os temas e `VillagerSays` (servidor → cliente) com a resposta.
+- Tudo o que decide vive no `core` (sem aleatoriedade: hashes da identidade e do dia); o `common`
+  só junta os factos (crónica, ameaças, outras vilas, profissão) e entrega.
+
+## Fora desta fatia
+
+- Efeitos da relação nos preços dos Pedidos e do mercado (hoje a reputação da vila, `Standing`,
+  é a única fonte para o mercado).
+- Opiniões sobre o líder e decretos (Fase 8, decretos), fações e eleições.
+- Gostos e linhas por data pack.
+- Vozes e animações próprias.
