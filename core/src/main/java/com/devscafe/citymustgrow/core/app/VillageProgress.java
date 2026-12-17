@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.core.rules.LevelLadder;
 import com.devscafe.citymustgrow.core.rules.LevelRule;
 import com.devscafe.citymustgrow.core.rules.Metrics;
 import com.devscafe.citymustgrow.core.rules.VillageMetrics;
+import com.devscafe.citymustgrow.core.village.Decline;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +18,8 @@ import java.util.function.IntSupplier;
 
 /**
  * How a village rises through its levels ({@link LevelLadder}): when it shows everything the next
- * level asks, it rises, for good, and writes it in its chronicle. A level's requirements read the
+ * level asks, it rises and writes it in its chronicle. When villages decline ({@link Decline}), one
+ * seen short of its own level for many days falls back one ({@link #decline}). A level's requirements read the
  * village's own metrics ({@link VillageMetrics}) and a few facts only the world knows
  * ({@link #WORLD}: its guards, its wall, its dark spots), which whoever watches the world hands in.
  * The village's needs read the same facts ({@link GrowthNeeds}).
@@ -55,6 +57,8 @@ public final class VillageProgress {
     public static final Metrics NOTHING_SEEN = seen(Map.of());
     /** Chronicle key: the village rose; the amount is its new level. */
     public static final String LEVEL_UP = "level_up";
+    /** Chronicle key: the village fell; the amount is its new level. */
+    public static final String LEVEL_DOWN = "level_down";
 
     private VillageProgress() {
     }
@@ -109,6 +113,25 @@ public final class VillageProgress {
             next = ladder.above(village.level());
         }
         return village.level() > before ? OptionalInt.of(village.level()) : OptionalInt.empty();
+    }
+
+    /**
+     * Judges the village against what its own level asks, once a day (decision
+     * {@code historia-das-vilas.md} §4). Seen short of it for {@link Decline#levelFallAfterDays} days
+     * in a row, it falls one level and writes it in its chronicle; its peak stays. A hamlet has
+     * nothing to fall from. With decline off nothing falls and no day counts. The level it fell
+     * to, if it fell.
+     */
+    public static OptionalInt decline(Village village, LevelLadder ladder, Diet diet, Metrics world, Decline rules) {
+        var own = ladder.above(village.level() - 1);
+        boolean held = !rules.enabled() || own.isEmpty()
+                || own.get().met(VillageMetrics.of(village, diet).orElse(world));
+        int shortDays = village.life().fortune().judge(village.day(), held);
+        if (shortDays < rules.levelFallAfterDays() || !village.fallLevel()) {
+            return OptionalInt.empty();
+        }
+        village.life().chronicle().record(village.day(), LEVEL_DOWN, village.level());
+        return OptionalInt.of(village.level());
     }
 
     /** What the village still lacks for its next level; empty at the top of the ladder. */

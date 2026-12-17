@@ -117,6 +117,25 @@ class ServerConfigTest {
     }
 
     @Test
+    void how_villages_decline_is_read_written_back_and_can_be_turned_off() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{}"), problems::add).decline())
+                .isEqualTo(com.devscafe.citymustgrow.core.village.Decline.DEFAULT);
+        var config = ServerConfig.parse(json("{\"decline\": {\"enabled\": false, \"level_fall_after_days\": 5, "
+                + "\"hard_times_per_level\": 12, \"grace_days\": 2, \"leave_permille\": 50}}"), problems::add);
+
+        assertThat(config.decline()).isEqualTo(new com.devscafe.citymustgrow.core.village.Decline(false, 5, 12, 2, 50));
+        assertThat(ServerConfig.parse(config.toJson(), problems::add)).isEqualTo(config);
+        assertThat(problems).isEmpty();
+
+        var bad = ServerConfig.parse(json("{\"decline\": {\"level_fall_after_days\": 0, \"leave_permille\": 1001}}"),
+                problems::add);
+        assertThat(bad.decline()).isEqualTo(com.devscafe.citymustgrow.core.village.Decline.DEFAULT);
+        assertThat(problems).hasSize(2);
+    }
+
+    @Test
     void the_colonization_pace_is_read_and_written_back() {
         var problems = new ArrayList<String>();
 

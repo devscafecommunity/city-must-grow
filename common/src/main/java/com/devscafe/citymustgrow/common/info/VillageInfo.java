@@ -126,7 +126,8 @@ public final class VillageInfo {
                 growth.prosperity(village), village.population(), village.homes(),
                 village.stockpile().amount(Market.CURRENCY), goals, pressures, tree, jobs, stock, needs, wanted, building,
                 dimension.constructionProgress(village).orElse(0), defense, neighbours, caravans, chronicle,
-                kingdom(dimension, village), village.construction().filter(Construction::demolition).isPresent());
+                kingdom(dimension, village), village.construction().filter(Construction::demolition).isPresent())
+                .withFortune(new VillageBook.Fortune(growth.condition(village).key(), village.peakLevel()));
     }
 
     /** A condition as its data pack wrote it, short enough for the wire. */

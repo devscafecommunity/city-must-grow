@@ -1,7 +1,8 @@
 # História das vilas: ascensão, declínio e lore
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **aceite** (2026-12-17). Nada implementado; a ordem de trabalho está na secção 10.
+Estado: **aceite** (2026-12-17). Feito: a primeira parte do declínio (secção 13). A ordem de
+trabalho está na secção 10.
 Proposta original, sem edição: [`historia-das-vilas-proposal.md`](historia-das-vilas-proposal.md).
 
 ## 1. Objetivo
@@ -280,3 +281,31 @@ Um PR por passo; cada passo fica jogável sozinho.
   isso, as gramáticas falham como o Markov.
 - **Explosão de escopo**: os reinos (passo 7) são o que mais pesa e ficam por último. Os passos 2 a
   6 valem sem eles.
+
+## 13. Feito: declínio, parte 1
+
+O passo 2 da secção 10 foi dividido em dois PRs. O primeiro, `feat/declinio-das-vilas`:
+
+- **O nível desce** (`VillageProgress.decline`): uma vez por dia da vila, e só nos dias em que é
+  vista, julga-se se os requisitos do nível atual se cumprem. Ao fim de
+  `decline.level_fall_after_days` dias seguidos em falta (20), a vila desce um nível. Fica na
+  crónica (`level_down`) e os jogadores perto são avisados. Um dia que cumpre zera a contagem, e
+  depois de descer a contagem recomeça para o nível de baixo.
+- **O pico** (`Fortune.peak`) fica guardado. A muralha e a calçada seguem o estilo do pico: uma
+  cidade caída não refaz a muralha de tijolo em pedra nem troca a calçada por gravilha. O que a
+  vila pode erguer de novo, as quotas de ofícios e os guardas seguem o nível atual.
+- **Tempos difíceis** (`Emigration`): a prosperidade abaixo de
+  `(nível − 1) × decline.hard_times_per_level` (10) faz de um dia um dia difícil, por isso um
+  lugarejo nunca os tem e uma cidade espera 40. Passados `grace_days` (7) dias difíceis seguidos,
+  cada aldeão parte com `leave_permille` (20 ‰) por dia. A crónica diz quando começam, quem parte e
+  quando acabam.
+- **Condição** (`Condition`, por tabela de sinais): em crise (racionamento), em declínio (dias em
+  falta ou tempos difíceis), decadente (abaixo do pico), florescente (prosperidade 60 ou mais) e
+  estável. Aparece no livro da vila, por baixo do nível, com "outrora <nível>" se a vila caiu, e no
+  `debug village`.
+- **Config**: secção `decline` (`enabled`, `level_fall_after_days`, `hard_times_per_level`,
+  `grace_days`, `leave_permille`). Desligada, as vilas só crescem como antes.
+
+Fica para a parte 2: a manutenção e o desgaste dos edifícios, e os emigrantes a mudarem-se para a
+vila vizinha com camas livres (nesta parte saem do mundo, como os que partem com fome).
+

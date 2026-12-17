@@ -74,9 +74,12 @@ public final class LevelStreets {
         this.works = new LevelRoadWorks(level);
     }
 
-    /** What the village paves its main street with now; nothing before it is a town with its hall. */
+    /**
+     * What the village paves its main street with: that of the highest level it reached, so a
+     * village that fell keeps its cobbles; nothing before it is a town with its hall.
+     */
     static Optional<Streets.Paving> pavingOf(Village village) {
-        return Streets.pavingFor(VillageLevel.of(village));
+        return Streets.pavingFor(VillageLevel.peak(village));
     }
 
     /**
@@ -105,7 +108,7 @@ public final class LevelStreets {
         long now = level.getGameTime();
         int lots = village.plan().lots().size();
         var last = plans.get(village.id());
-        boolean stale = last == null || now < last.time() || last.level() != village.level() || last.lots() != lots
+        boolean stale = last == null || now < last.time() || last.level() != VillageLevel.peak(village) || last.lots() != lots
                 || now - last.time() >= (last.columns().isEmpty() ? RETRY_EVERY : PLAN_EVERY);
         if (stale) {
             var built = village.plan().lots().stream().filter(lot -> !Plots.isPlot(lot)).toList();
@@ -114,7 +117,7 @@ public final class LevelStreets {
                     footpaths.ground());
             var off = new ArrayList<Position>(closed);
             off.addAll(keptOff.get());
-            last = new Plan(now, village.level(), lots, planned.columns(), dressed(village, planned, off));
+            last = new Plan(now, VillageLevel.peak(village), lots, planned.columns(), dressed(village, planned, off));
             plans.put(village.id(), last);
             counts.remove(village.id());
         }
@@ -137,7 +140,7 @@ public final class LevelStreets {
             return dx * dx + dz * dz > plaza && !wall.contains(key(x, z)) && lots.stream()
                     .noneMatch(lot -> x >= lot.origin().x() && x <= lot.maxX() && z >= lot.origin().z() && z <= lot.maxZ());
         };
-        var dressed = RoadDressings.street(planned.branches(), village.level(), village.site().landscape(),
+        var dressed = RoadDressings.street(planned.branches(), VillageLevel.peak(village), village.site().landscape(),
                 RoadDressings.seed(village.id()), allowed);
         var byColumn = new TreeMap<Long, List<RoadDressings.Work>>();
         dressed.works().forEach(work -> byColumn.computeIfAbsent(key(work.x(), work.z()), column -> new ArrayList<>()).add(work));

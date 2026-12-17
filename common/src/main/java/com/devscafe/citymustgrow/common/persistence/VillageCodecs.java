@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Census;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.Construction;
+import com.devscafe.citymustgrow.core.village.Fortune;
 import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
@@ -117,12 +118,21 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("amount").forGetter(Incidents.Count::amount)
     ).apply(instance, Incidents.Count::new));
 
+    /** A village saved before villages declined never fell: its peak is its level, set when it is restored. */
+    public static final Codec<Fortune.State> FORTUNE = RecordCodecBuilder.create(instance -> instance.group(
+            ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("peak", Fortune.State.NEW.peak()).forGetter(Fortune.State::peak),
+            ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("short_days", 0).forGetter(Fortune.State::shortDays),
+            Codec.LONG.lenientOptionalFieldOf("judged_day", Fortune.State.NEW.judgedDay()).forGetter(Fortune.State::judgedDay),
+            ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hard_days", 0).forGetter(Fortune.State::hardDays)
+    ).apply(instance, Fortune.State::new));
+
     public static final Codec<Life.State> LIFE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hunger_days", 0).forGetter(Life.State::hungerDays),
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("empty_days", 0).forGetter(Life.State::emptyDays),
             CHRONICLE_ENTRY.listOf().lenientOptionalFieldOf("chronicle", List.of()).forGetter(Life.State::chronicle),
             LONG_BY_ID.lenientOptionalFieldOf("ready_since", new java.util.TreeMap<>()).forGetter(Life.State::readySince),
-            INCIDENT.listOf().lenientOptionalFieldOf("incidents", List.of()).forGetter(Life.State::incidents)
+            INCIDENT.listOf().lenientOptionalFieldOf("incidents", List.of()).forGetter(Life.State::incidents),
+            FORTUNE.lenientOptionalFieldOf("fortune", Fortune.State.NEW).forGetter(Life.State::fortune)
     ).apply(instance, Life.State::new));
 
     private static final Codec<InhabitantId> INHABITANT_ID = UUIDUtil.CODEC.xmap(InhabitantId::new, InhabitantId::value);

@@ -386,8 +386,13 @@ Ver [`docs/decisions/historia-das-vilas.md`](decisions/historia-das-vilas.md) (p
 `historia-das-vilas-proposal.md`). As vilas decaem como crescem; a vila gerada traz um passado
 determinístico (seed e posição) que decide o seu estado e alimenta a lore.
 - [x] Decisão e ordem de trabalho (`feat/historia-das-vilas`)
-- [ ] Declínio no jogo vivo: condição, emigração, manutenção e desgaste, nível que desce com
-      histerese e pico guardado, `decline.enabled`
+- [x] Declínio no jogo vivo, parte 1 (`feat/declinio-das-vilas`): o nível desce um ao fim de
+      `decline.level_fall_after_days` (20) dias vistos em falta, o pico fica e guarda o estilo da
+      muralha e da calçada; tempos difíceis (prosperidade abaixo do que o nível espera) fazem
+      partir gente depois de uma tolerância; condição da vila no livro e no `debug village`;
+      crónica e notícia; tudo atrás de `decline.enabled`
+- [ ] Declínio no jogo vivo, parte 2: manutenção e desgaste dos edifícios (a necessidade
+      `maintenance`), emigrantes para a vila vizinha com camas livres
 - [ ] História pura (`core.history`): cadeia de fases, acontecimentos, `Fate`, data pack,
       `debug history`; testes de determinismo, distribuição e validade
 - [ ] Desgaste e ruínas (`structure.Decay`) no worldgen, no jogo vivo e na reparação; a vila gerada

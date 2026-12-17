@@ -84,6 +84,11 @@ public final class VillageNews {
         tell(level, village, Component.translatable("citymustgrow.news.level_up", village.name(), levelName(reached)));
     }
 
+    /** The village fell a level, seen short of its own for too long (decision historia-das-vilas §4). */
+    public static void levelDown(ServerLevel level, Village village, int fell) {
+        tell(level, village, Component.translatable("citymustgrow.news.level_down", village.name(), levelName(fell)));
+    }
+
     /** The name of a level; a level a data pack added beyond the mod's own is called by its number. */
     public static Component levelName(int level) {
         return Component.translatableWithFallback("citymustgrow.level." + level, "level " + level);

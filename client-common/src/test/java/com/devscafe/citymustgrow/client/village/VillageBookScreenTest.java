@@ -48,6 +48,37 @@ class VillageBookScreenTest {
     }
 
     @Test
+    void the_overview_says_how_the_village_fares_right_under_its_level() {
+        var faring = book(3, 6, List.of(), List.of(), List.of(), List.of())
+                .withFortune(new VillageBook.Fortune("flourishing", 3));
+
+        var lines = VillageBookScreen.overview(faring);
+
+        assertThat(lines.stream().map(VillageBookScreenTest::key).toList())
+                .startsWith("citymustgrow.book.level[citymustgrow.level.3]", "citymustgrow.book.condition[citymustgrow.condition.flourishing]");
+        assertThat(lines.get(1).tone()).isEqualTo(Tone.GOOD);
+    }
+
+    @Test
+    void a_fallen_village_is_told_in_alarm_with_the_level_it_once_stood_at() {
+        var fallen = book(2, 6, List.of(), List.of(), List.of(), List.of())
+                .withFortune(new VillageBook.Fortune("declining", 5));
+
+        var line = VillageBookScreen.condition(fallen);
+
+        assertThat(key(line)).isEqualTo("citymustgrow.book.condition.fallen[citymustgrow.condition.declining, citymustgrow.level.5]");
+        assertThat(line.tone()).isEqualTo(Tone.ALARM);
+    }
+
+    @Test
+    void a_book_that_says_nothing_of_the_villages_fortune_shows_no_condition() {
+        var lines = VillageBookScreen.overview(book(2, 6, List.of(), List.of(), List.of(), List.of())).stream()
+                .map(VillageBookScreenTest::key).toList();
+
+        assertThat(lines).noneMatch(line -> line.startsWith("citymustgrow.book.condition"));
+    }
+
+    @Test
     void a_village_at_the_top_is_told_so_instead_of_asked_for_more() {
         var lines = VillageBookScreen.overview(book(6, 6, List.of(), List.of(), List.of(), List.of())).stream()
                 .map(VillageBookScreenTest::key).toList();

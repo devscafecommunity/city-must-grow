@@ -146,9 +146,13 @@ public final class VillageDebug {
                         Kingdoms.size(village, dimension.villages(), book))
                         : "of the kingdom of " + dimension.villages().find(capital).map(Village::name).orElse("(gone)"))
                 .orElse("of no kingdom");
-        return reply(context, "%s: level %d of %d, %d people in %d beds, prosperity %d, %s, %d buildings, work %s".formatted(
-                village.name(), village.level(), dimension.growth().topLevel(), village.population(), village.homes(),
-                dimension.growth().prosperity(village), kingdom, village.plan().lots().size(), work(dimension, village)));
+        var fortune = village.life().fortune();
+        return reply(context, ("%s: level %d of %d (peak %d), %s (%d days short of its level, %d hard), %d people in %d beds,"
+                + " prosperity %d, %s, %d buildings, work %s").formatted(
+                village.name(), village.level(), dimension.growth().topLevel(), village.peakLevel(),
+                dimension.growth().condition(village).key(), fortune.shortDays(), fortune.hardDays(), village.population(),
+                village.homes(), dimension.growth().prosperity(village), kingdom, village.plan().lots().size(),
+                work(dimension, village)));
     }
 
     private static String work(DimensionRuntime dimension, Village village) {
