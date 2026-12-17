@@ -5,7 +5,7 @@
     "type": "fletcher",
     "floors": 1,
     "beds": 1,
-    "min_size": 8,
-    "max_size": 11
+    "min_size": 10,
+    "max_size": 12
   }
 }

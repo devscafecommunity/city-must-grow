@@ -34,7 +34,7 @@ class SurveyTest {
     void the_houses_of_every_size_hold_every_refinement_and_the_report_is_left_to_read() throws IOException {
         var lines = new ArrayList<String>();
         var surveys = new ArrayList<Survey>();
-        for (var shape : List.of(new int[] {1, 1, HouseGenerator.MIN_SIZE}, new int[] {1, 3, 7}, new int[] {2, 4, 9})) {
+        for (var shape : List.of(new int[] {1, 1, HouseGenerator.MIN_SLOPED}, new int[] {1, 3, 9}, new int[] {2, 4, 10})) {
             var survey = Survey.of(houses(shape[0], shape[1], shape[2], 6), Refinements.HOUSE);
             surveys.add(survey);
             lines.add("houses of %d floor(s) and %d bed(s), %d a side and up".formatted(shape[0], shape[1], shape[2]));
@@ -53,10 +53,10 @@ class SurveyTest {
 
     @Test
     void recipes_that_give_nothing_are_counted_by_why() {
-        // Six beds do not fit a house of five a side, and what is no house is no house.
-        var cramped = Survey.recipes(HouseGenerator.TYPE, HouseGenerator.VERSION, 5, 5, 1, 6, Palettes.DEFAULT, 4);
+        // Six beds do not fit a house of seven a side, and what is no house is no house.
+        var cramped = Survey.recipes(HouseGenerator.TYPE, HouseGenerator.VERSION, 7, 7, 1, 6, Palettes.DEFAULT, 4);
         var foreign = Survey.recipes("tower", 1, 5, 5, 1, 1, Palettes.DEFAULT, 2);
-        var sound = Survey.recipes(HouseGenerator.TYPE, HouseGenerator.VERSION, 7, 7, 1, 1, Palettes.DEFAULT, 3);
+        var sound = Survey.recipes(HouseGenerator.TYPE, HouseGenerator.VERSION, 9, 9, 1, 1, Palettes.DEFAULT, 3);
         var all = new ArrayList<>(cramped);
         all.addAll(foreign);
         all.addAll(sound);
@@ -88,7 +88,7 @@ class SurveyTest {
 
     @Test
     void a_measure_is_spread_from_its_lowest_to_its_highest_with_the_recipes_at_both_ends() {
-        var small = Survey.recipes(HouseGenerator.TYPE, HouseGenerator.VERSION, 5, 5, 1, 1, Palettes.DEFAULT, 5);
+        var small = Survey.recipes(HouseGenerator.TYPE, HouseGenerator.VERSION, 7, 7, 1, 1, Palettes.DEFAULT, 5);
         var large = Survey.recipes(HouseGenerator.TYPE, HouseGenerator.VERSION, 15, 15, 1, 1, Palettes.DEFAULT, 5);
         var all = new ArrayList<>(small);
         all.addAll(large);
@@ -96,11 +96,11 @@ class SurveyTest {
         var survey = Survey.of(all, List.of());
         var footprint = survey.measures().get(Measures.FOOTPRINT);
 
-        assertThat(footprint.min()).isEqualTo(25);
+        assertThat(footprint.min()).isEqualTo(49);
         assertThat(footprint.max()).isEqualTo(225);
         assertThat(footprint.lowest()).isEqualTo(small.getFirst().id());
         assertThat(footprint.highest().path()).contains("15x15");
-        assertThat(footprint.low()).isEqualTo(25);
+        assertThat(footprint.low()).isEqualTo(49);
         assertThat(footprint.high()).isEqualTo(225);
         // The same recipes, the same survey.
         assertThat(Survey.of(all, List.of())).isEqualTo(survey);

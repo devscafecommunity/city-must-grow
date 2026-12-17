@@ -303,7 +303,15 @@ class HallGeneratorTest {
             assertThat(bells).hasSize(1);
             var bell = bells.getFirst();
             assertThat(grid.role(bell.x(), bell.y() - 1, bell.z())).isEqualTo(Role.RIDGE);
-            assertThat(grid.role(bell.x(), bell.y() + 3, bell.z())).isEqualTo(Role.PARAPET);
+            assertThat(grid.role(bell.x(), bell.y() + 5, bell.z())).isEqualTo(Role.PARAPET);
+            // Its roof overhangs its posts by one all round.
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) == 2) {
+                        assertThat(grid.role(bell.x() + dx, bell.y() + 2, bell.z() + dz)).isEqualTo(Role.ROOF);
+                    }
+                }
+            }
         }
         assertThat(has(plan(recipe(19, 15, 1, 0, "sandstone", 1L)).grid(), Role.BELL)).isFalse();
     }

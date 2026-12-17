@@ -286,8 +286,10 @@ public final class StructureDebug {
         if (asked.width() > 0) {
             recipes.addAll(recipes(asked, palette, seeds));
         } else {
-            for (int width = HouseGenerator.MIN_SIZE; width <= HouseGenerator.MAX_SIZE; width++) {
-                for (int depth = HouseGenerator.MIN_SIZE; depth <= HouseGenerator.MAX_SIZE; depth++) {
+            // Every size the generator builds in this palette (a sloped roof wants room for its eaves).
+            int least = new HouseGenerator().minSize(palette);
+            for (int width = least; width <= HouseGenerator.MAX_SIZE; width++) {
+                for (int depth = least; depth <= HouseGenerator.MAX_SIZE; depth++) {
                     recipes.addAll(recipes(new Asked(0, width, depth, 1, 1, Optional.empty()), palette, seeds));
                 }
             }
@@ -365,8 +367,8 @@ public final class StructureDebug {
     private static Optional<StructureRecipe> design(Asked asked, String palette, long bound) {
         boolean sized = asked.width() > 0;
         return Structures.design(new Brief(HouseGenerator.TYPE, asked.floors(), asked.beds(),
-                sized ? asked.width() : HouseGenerator.MIN_SIZE, sized ? asked.width() : COSY,
-                sized ? asked.depth() : HouseGenerator.MIN_SIZE, sized ? asked.depth() : COSY, palette, bound, asked.seed()));
+                sized ? asked.width() : HouseGenerator.MIN_SLOPED, sized ? asked.width() : COSY,
+                sized ? asked.depth() : HouseGenerator.MIN_SLOPED, sized ? asked.depth() : COSY, palette, bound, asked.seed()));
     }
 
     private static int reply(CommandContext<CommandSourceStack> context, String message) {

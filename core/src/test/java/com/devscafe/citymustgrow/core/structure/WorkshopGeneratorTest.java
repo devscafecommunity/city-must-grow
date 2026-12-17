@@ -14,8 +14,8 @@ class WorkshopGeneratorTest {
             "sandstone_stone");
     private static final int SEEDS = 4;
     /** The sizes the shipped workshops are asked for. */
-    private static final int SMALLEST = 8;
-    private static final int LARGEST = 11;
+    private static final int SMALLEST = 10;
+    private static final int LARGEST = 12;
     private static final List<Role> STATIONS = java.util.Arrays.stream(WorkshopGenerator.Trade.values())
             .map(WorkshopGenerator.Trade::station).toList();
 
@@ -89,6 +89,6 @@ class WorkshopGeneratorTest {
 
     @Test
     void too_small_a_lot_has_no_room_for_a_yard() {
-        assertThat(generate(WorkshopGenerator.Trade.MASON, 7, 7, "oak", 1)).isInstanceOf(Outcome.Inviable.class);
+        assertThat(generate(WorkshopGenerator.Trade.MASON, 9, 9, "oak", 1)).isInstanceOf(Outcome.Inviable.class);
     }
 }

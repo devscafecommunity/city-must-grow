@@ -48,9 +48,14 @@ public final class VillageDesigns {
      * {@link #fresh}; empty if that is no smaller, or cannot be made.
      */
     public static Optional<ResourceId> smallest(Village village, BuildingType type) {
-        return type.generated().flatMap(asked -> Structures.design(new Brief(asked.type(), asked.floors(), asked.beds(),
-                asked.minWidth(), asked.minWidth(), asked.minDepth(), asked.minDepth(), palette(village), Long.MAX_VALUE,
-                seed(village, village.plan().lots().size()))).map(StructureRecipe::id))
+        return type.generated().flatMap(asked -> {
+            // The smallest the type allows, or what the generator builds in this palette if that is more.
+            int least = Structures.generator(asked.type()).map(generator -> generator.minSize(palette(village))).orElse(1);
+            int wide = Math.min(Math.max(asked.minWidth(), least), asked.maxWidth());
+            int deep = Math.min(Math.max(asked.minDepth(), least), asked.maxDepth());
+            return Structures.design(new Brief(asked.type(), asked.floors(), asked.beds(), wide, wide, deep, deep,
+                    palette(village), Long.MAX_VALUE, seed(village, village.plan().lots().size())));
+        }).map(StructureRecipe::id)
                 .filter(small -> !fresh(village, type).equals(Optional.of(small)));
     }
 
@@ -73,9 +78,13 @@ public final class VillageDesigns {
         int width = stood.map(StructureRecipe::width).orElse(old.width());
         int depth = stood.map(StructureRecipe::depth).orElse(old.depth());
         var designs = new ArrayList<ResourceId>();
+        // Never under what the generator builds in the village's palette (a sloped roof wants room for its eaves).
+        int least = generator.get().minSize(palette(village));
+        int leastWide = Math.min(Math.max(asked.get().minWidth(), least), asked.get().maxWidth());
+        int leastDeep = Math.min(Math.max(asked.get().minDepth(), least), asked.get().maxDepth());
         for (var more : GROWTH) {
-            int wide = Math.clamp(width + more[0], asked.get().minWidth(), asked.get().maxWidth());
-            int deep = Math.clamp(depth + more[1], asked.get().minDepth(), asked.get().maxDepth());
+            int wide = Math.clamp(width + more[0], leastWide, asked.get().maxWidth());
+            int deep = Math.clamp(depth + more[1], leastDeep, asked.get().maxDepth());
             var recipe = new StructureRecipe(asked.get().type(), generator.get().version(), wide, deep, asked.get().floors(),
                     asked.get().beds(), palette(village), seed);
             if (!designs.contains(recipe.id()) && Structures.emit(recipe).isPresent()) {

@@ -15,7 +15,9 @@ public record Flaw(Kind kind, int x, int y, int z, String agent) {
         /** A door without one of its halves. */
         BROKEN_DOOR,
         /** A bed without one of its halves, or with its halves at odds. */
-        BROKEN_BED
+        BROKEN_BED,
+        /** A sloped roof ends flush with the wall under it: no eave or verge past the wall's face. */
+        FLUSH_ROOF
     }
 
     @Override

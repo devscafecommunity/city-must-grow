@@ -12,9 +12,8 @@ import java.util.function.ToIntFunction;
 /**
  * A house: a box of walls on a stone footing with a post at each corner, a base course of stone
  * under them and a plate of the frame's wood over them, windows at an even beat along its walls, a
- * gable roof with its ridge along the longer side that overhangs the walls where the box is big
- * enough (eaves at the sides, a verge at the gable ends; a flat roof in a palette that builds
- * flat), a chimney in a side wall that stands over the ridge, bushes at the foot of the walls in
+ * gable roof with its ridge along the longer side that overhangs every wall by one (eaves at the
+ * sides, a verge at the gable ends; a flat roof in a palette that builds flat), a chimney in a side wall that stands over the ridge, bushes at the foot of the walls in
  * the overhang's shelter, a door, as many beds as it is asked for and the lights its rooms need. It may have a second floor, reached by a flight of stairs along a
  * wall; its beds then go upstairs first.
  *
@@ -34,15 +33,20 @@ import java.util.function.ToIntFunction;
 public final class HouseGenerator implements StructureGenerator {
 
     public static final String TYPE = "house";
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
     /** Walls included: a room of three by three. */
     public static final int MIN_SIZE = 5;
     public static final int MAX_SIZE = 15;
     public static final int MAX_FLOORS = 2;
     public static final int MAX_BEDS = 6;
 
-    /** From this width on the roof may overhang the side walls by one. */
-    static final int EAVES_FROM = 7;
+    /**
+     * The least a side of a house under a sloped roof is: a box of {@link #MIN_SIZE} and a cell of
+     * roof past each wall. A roof never ends flush with a wall (it reads as a box with a lid): it
+     * overhangs the side walls by one (eaves) and the gable ends by one (verge), whatever the size.
+     * Only a palette that builds flat goes down to {@link #MIN_SIZE}.
+     */
+    public static final int MIN_SLOPED = MIN_SIZE + 2;
     static final int MIN_WALL = 3;
     static final int MAX_WALL = 4;
     /** The walls of the upper floor: lower under a wide roof, which already gives it height. */
@@ -54,8 +58,6 @@ public final class HouseGenerator implements StructureGenerator {
     private static final int MAX_LIGHTS = 6;
     /** The level of the windows above a floor. */
     private static final int SILL = 2;
-    /** From this length on the roof overhangs the gable ends by one, as its eaves overhang the sides. */
-    static final int VERGE_FROM = 10;
     /** From this span on a house of one floor stands on walls of {@link #MAX_WALL}: its roof would crush lower ones. */
     static final int TALL_FROM = 11;
     /** How deep a porch is, from the gable wall with the door to its posts. */
@@ -403,6 +405,12 @@ public final class HouseGenerator implements StructureGenerator {
         return MAX_SIZE;
     }
 
+    /** Under a sloped roof a house is {@link #MIN_SLOPED} at least; where the palette builds flat, {@link #MIN_SIZE}. */
+    @Override
+    public int minSize(String palette) {
+        return Palettes.find(palette).filter(Palette::flatRoofed).isPresent() ? MIN_SIZE : MIN_SLOPED;
+    }
+
     @Override
     public Outcome generate(StructureRecipe recipe) {
         if (!recipe.type().equals(TYPE) || recipe.version() != VERSION) {
@@ -420,16 +428,18 @@ public final class HouseGenerator implements StructureGenerator {
         if (Math.min(recipe.width(), recipe.depth()) < MIN_SIZE || Math.max(recipe.width(), recipe.depth()) > MAX_SIZE) {
             return new Outcome.Inviable(Phase.MASSING, "a house is " + MIN_SIZE + " to " + MAX_SIZE + " a side");
         }
+        if (!flat && Math.min(recipe.width(), recipe.depth()) < MIN_SLOPED) {
+            return new Outcome.Inviable(Phase.MASSING, "a sloped roof overhangs every wall: " + MIN_SLOPED + " a side at least");
+        }
         var mass = Phase.MASSING.random(recipe.seed());
         // The ridge runs along the longer side; a square house takes either.
         boolean flipped = recipe.width() > recipe.depth() || (recipe.width() == recipe.depth() && mass.nextInt(2) == 1);
         int span = flipped ? recipe.depth() : recipe.width();
         int length = flipped ? recipe.width() : recipe.depth();
         // A flat roof has no eaves; the draw is made all the same, so the walls' height stays the seed's.
-        // Every sloped roof overhangs its walls, at the sides and at the gable ends, once the footprint can
-        // spare it. Its size alone decides, so a house grown by a floor or a bed keeps its box and its door.
-        int eaves = span >= EAVES_FROM && !flat ? 1 : 0;
-        int verge = length >= VERGE_FROM && !flat ? 1 : 0;
+        // Every sloped roof overhangs its walls by one, at the sides and at the gable ends.
+        int eaves = flat ? 0 : 1;
+        int verge = flat ? 0 : 1;
         int wall = MIN_WALL + mass.nextInt(MAX_WALL - MIN_WALL + 1);
         int upper = recipe.floors() < 2 ? 0 : span >= LOW_UPPER_FROM && !flat ? LOW_UPPER_WALL : UPPER_WALL;
         // A porch only where the room it is taken from stays roomy for its beds.

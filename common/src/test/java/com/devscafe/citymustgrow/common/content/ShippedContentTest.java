@@ -598,7 +598,7 @@ class ShippedContentTest {
         assertThat(List.of(house.floors(), improved.floors(), twoStoreys.floors())).containsExactly(1, 1, 2);
         // An improved house may stay on the lot of the smallest house; a second floor needs room for its stairs.
         assertThat(improved.minSize()).isEqualTo(house.minSize());
-        assertThat(twoStoreys.minSize()).isGreaterThan(house.minSize());
+        assertThat(twoStoreys.minDepth()).isGreaterThan(house.minDepth());
         for (var landscape : Landscape.values()) {
             for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
                 var palette = Palettes.forVillage(landscape, level);
