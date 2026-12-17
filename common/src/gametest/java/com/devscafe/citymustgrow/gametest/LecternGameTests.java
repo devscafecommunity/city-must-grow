@@ -203,7 +203,11 @@ final class LecternGameTests {
         return new Stocked(village, helper.absolutePos(chest), barrels, door);
     }
 
-    static void usingAnEmptyLecternOpensTheVillageBook(GameTestHelper helper) {
+    /**
+     * A lectern is vanilla's (and the librarian's): using it opens no book, whatever is in hand. The
+     * book a village is read by, at its board, says what the village asks; the summary key says it in a line.
+     */
+    static void theLecternIsVanillasAndTheBookSaysWhatAVillageAsks(GameTestHelper helper) {
         ground(helper);
         var level = helper.getLevel();
         var village = found(helper, "Atril Teste");
@@ -224,14 +228,15 @@ final class LecternGameTests {
         level.setBlockAndUpdate(lectern, level.getBlockState(lectern).setValue(LecternBlock.HAS_BOOK, true));
         var holdingABook = mod.onBlockUse(player, InteractionHand.MAIN_HAND, lectern);
         var book = VillageInfo.book(dimension, village, level.getGameTime());
+        var summary = VillageInfo.summary(book).getString();
         villages(helper).remove(village.id());
         level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
         var noVillage = mod.onBlockUse(player, InteractionHand.MAIN_HAND, lectern);
         level.getServer().getPlayerList().remove(player);
 
-        helper.assertTrue(emptyHand == InteractionResult.SUCCESS, "an empty lectern opens the book, got " + emptyHand);
-        helper.assertTrue(withABlock == InteractionResult.SUCCESS, "whatever is in hand, got " + withABlock);
-        helper.assertTrue(withABook == InteractionResult.PASS, "a book in hand is for the lectern, got " + withABook);
+        helper.assertTrue(emptyHand == InteractionResult.PASS && withABlock == InteractionResult.PASS && withABook == InteractionResult.PASS,
+                "a lectern opens no village book, got " + emptyHand + " " + withABlock + " " + withABook);
+        helper.assertTrue(summary.contains("Atril Teste"), "the summary names the village: " + summary);
         helper.assertTrue(offHand == InteractionResult.PASS, "the off hand opens nothing, got " + offHand);
         helper.assertTrue(holdingABook == InteractionResult.PASS, "a lectern with a book is vanilla's, got " + holdingABook);
         helper.assertTrue(noVillage == InteractionResult.PASS, "a lectern in no village is vanilla's, got " + noVillage);

@@ -143,8 +143,9 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
       pagar (última decisão de crescimento; tags valem para os itens da tag) e a parte de cada alimento
       em 3 dias de consumo, por isso o que falta fica mais caro (a obra em curso já foi paga à cabeça)
 - [x] Posto de mercado: tipo de edifício `citymustgrow:market` (população ≥ 6, um template vanilla por
-      estilo) e um mercador dedicado (ator com persona `citymustgrow:merchant`) preso à banca; usá-lo
-      abre o mercado da vila sem agachar. Reposto se desaparecer
+      estilo) com a Mesa de Negócios no meio do lote, posto do mercador villager
+      (`citymustgrow:merchant`); usar a mesa ou o mercador abre o mercado da vila. Reposta se
+      desaparecer
 
 ## Fase 5 — Rede de vilas
 - [x] Grafo de vizinhança por dimensão: vilas com centros a ≤ 512 blocos são vizinhas
@@ -229,6 +230,9 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
       posto de vigia (substitui o item em aberto da Fase 3 — avista perigos, avisa a vila)
 - [ ] Muros por níveis (paliçada → muro completo → muro com torres) com âncoras de defesa
       (postos de arqueiro, rotas de ronda) consumidas pela Utility AI da Fase 3
+      *Feito em parte (`feat/muralhas-com-forma`):* a paliçada é de troncos com estacas, e o muro de
+      pedra tem ameias salientes (mísula, parapeito, merlões alternados) e pedra musgosa e rachada
+      (decisão `muralha-torres-portoes.md`)
 - [ ] Operações incrementais (acrescentar andar/ala, subir nível de muro) e reparação a partir do
       registo de danos, nunca por comparação cega com o mundo (não desfaz alterações do jogador)
 - [ ] Testes: propriedades por seed×estilo×terreno (grafo ligado, camas ≥ N, apoio, luz, selagem,
@@ -256,13 +260,19 @@ pré-requisito.
       segurança e ligação (`"work"` em `need/*.json`), com contadores de ameaças dos últimos 3 dias
       guardados na vila (hostis vistos e mortos, aldeões mortos, edifícios danificados); guardas por
       nível (o nível 4 pede 4); o atril mostra as obras de cada necessidade e as ameaças recentes
+      *Playtest (`feat/pontes-entre-caminhos`):* os caminhos de uma vila (vanilla, sobretudo) que
+      paravam num rio, um em cada margem, ficavam por unir: cada casa tinha caminho na sua margem e
+      só se pedia ponte a quem ficava isolado. Agora os pedaços de caminho a 64 blocos do centro que
+      a água separa unem-se por uma ponte onde ficam mais perto (`Crossings`, até 12 colunas de água).
+      E o `dirt_path`, um pouco mais baixo do que um bloco, conta como chão: antes, nem os caminhos
+      novos nem a rua se juntavam aos caminhos de terra
 - [x] Melhorar edifícios no próprio lote (`upgrades_to`: casa → casa melhorada no nível 3 → casa de
       dois andares no 5, pagando só a diferença, com as camas a contar durante a obra) e a rua
       principal da praça aos portões, pavimentada pelo cartógrafo (gravilha no nível 3, calçada
       no 5), como resposta da ligação
 - [x] Casas do gerador (Fase 6) como resposta de abrigo, com a semente da vila e a paleta da
       paisagem e do nível; a melhoria é a mesma casa crescida no mesmo lote (uma cama, depois um
-      andar). Os outros edifícios continuam em templates vanilla
+      andar). Os outros edifícios continuam em templates vanilla (até às construções nativas, Fase 9)
 - [x] Demolir para reorganizar (juntar duas casas pequenas numa grande quando a melhoria não tem
       para onde crescer; uma cidade deita abaixo a casa que está sozinha no caminho da rua
       principal), só o que a vila construiu e com camas livres para quem lá mora; o reino (o nível 6
@@ -296,8 +306,9 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       código, não reproduzida num mundo
 - [ ] Censo de habitantes com nome (todos, nascidos ou não, villagers e atores) como fonte da
       população, e árvore genealógica (pais, cônjuge, apelido herdado, antepassados com poda).
-      *Feito para os villagers, os guardas, os trabalhadores e o construtor;* falta o mercador e o
-      caravaneiro, os colonos com nome e o painel do Censo
+      *Feito para os villagers (o mercador incluído), os guardas, os trabalhadores e o construtor;*
+      falta o caravaneiro e os colonos com nome. Painel do Censo no livro do Quadro
+      (`feat/paineis-guarnicao-censo`)
 - [ ] Militares vindos da população: a Mesa do Estratega alista villagers (limite por nível e
       população), o alistado passa a ator guarda, dorme no quartel e pode ser dispensado.
       *Feito:* alistamento entre os villagers adultos (no máximo metade da população), conversão
@@ -305,20 +316,36 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       antigos adotados pelo censo (decisão §11, passo 2). Vigia e clérigo também vêm da população
       (passo 3). Mesa do Estratega (bloco) e limite por nível (passo 4); o quartel é a guarnição
       gerada, cujos beliches os guardas já usam (os atores abrem portas desde o passo 6). A vila põe
-      a mesa no seu salão (passo 6). Falta o painel
-- [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator)
+      a mesa no seu salão (passo 6). A mesa abre o painel da Guarnição
+      (`feat/paineis-guarnicao-censo`)
+- [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator).
+      *Feito o mercador* (`feat/mercador-villager`); falta a Mesa do Construtor
 - [x] Quadro da Vila na praça e no salão (o livro da vila, e o mercado enquanto não há mercador);
       usar um villager abre o seu cartão (quem é, família, atividade, e os Pedidos), já não a troca
       (`feat/troca-nas-mesas`)
-- [ ] Painéis de guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a
-      tecla deixa de abrir painéis e o atril sai depois de uma versão
+- [x] A tecla deixa de abrir painéis (resumo no chat) e o atril deixa de abrir o livro (`feat/livro-no-quadro`)
+- [ ] Painéis de guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos
 - [x] Interruptor `trading.vanilla` no config do servidor, **desligado** por omissão: os villagers não
       negociam por si (decisão §6)
 - [ ] Decretos com líder NPC (estilo pelo ofício e percurso), custo de influência e cooldown
 - [ ] Cidadania e casas: comprar cidadania (até 3), comprar ou encomendar casa (até ~30%), imposto
       de propriedade com reversão, proteção suave; simulação da tesouraria antes de ligar
 - [ ] Jogador líder por ranking de estatuto com histerese, inatividade e regência
-- [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica
+- [ ] Social mínimo: rotina, necessidades, relações, diálogos por modelos, crónica.
+      Direção (pedida a 2026-12-16): as boas ideias do MCA sem villagers dependentes do jogador, à
+      maneira de Kingdom Come: Deliverance e Mount & Blade / Bannerlord. Relação por villager
+      (−100..100, memória do que o jogador fez: ajudou, roubou, deu, defendeu a vila); conversa por
+      tópicos no cartão (novidades e rumores da vila, o ofício, a família, os pedidos do villager);
+      presentes que sobem a relação segundo o gosto de cada um e com rendimento decrescente; vida
+      ambiente (cumprimentos ao passar, villagers que conversam entre si, opiniões sobre o líder).
+      A vila continua autónoma: a relação abre conversas, preços e favores, nunca é condição para a
+      vila funcionar.
+      *Feito em parte* (`feat/conversas-com-villagers`, decisão
+      [`conversas-e-relacoes.md`](decisions/conversas-e-relacoes.md)): relação por pessoa e jogador
+      com faixas, conversa por seis temas no cartão, presentes pelos gostos de cada um, favores que
+      enchem o stock da vila, a família e a vila lembram-se de quem feriu ou matou um dos seus,
+      cumprimentos e conversas ouvidas na barra de ação. Faltam os efeitos nos preços, opiniões
+      sobre o líder, gostos e linhas por data pack
 - [ ] Eleição com fações, campanha e voto de desconfiança
 
 ## Fase 9 — As vilas do mundo geradas pelo mod
@@ -332,6 +359,15 @@ receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser ado
 - [ ] `vanilla_villages` (manter | substituir), estrutura em `#minecraft:village` e nas tags dos
       mapas, loot, villagers com ofício e cama, paletas por bioma, raiz perto do spawn
 - [ ] Idade por seed e posição; a vila gerada já com o seu nível; adoção com estado coerente e censo
+- [x] Construções nativas (`feat/construcoes-nativas`): a quinta (terra lavrada e semeada, canais
+      de rega ao comprido, vedação com duas aberturas, compostor e lanternas), o poço (água num
+      parapeito de pedra, telhado de quatro águas sobre quatro postes) e o mercado (bancas de toldo
+      às riscas dos dois lados, o centro livre para a banca do mercador) passam a ter gerador
+      próprio. Nenhum tipo de edifício lista peças vanilla: tudo o que a vila ergue sai dos nossos
+      geradores. As obras já feitas com peças vanilla continuam de pé e reparáveis
+- [ ] Objetivo (2026-12-16): desligar as vilas vanilla e, onde uma existiria, gerar a nossa, ou
+      gerar só as nossas com regras próprias de sítio. Falta refazer as casas adotadas das vilas
+      vanilla
 
 ---
 
@@ -671,7 +707,7 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
   - widgets e sprites de botão vanilla, e chaves de tradução nas duas línguas.
 
   O filtro é puro e testado (`MarketBrowser`). A fonte de verdade no servidor é o `MarketCounter`.
-- [x] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado. *Decisão:* o mercador dedicado é o ator `citymustgrow:merchant`, na banca do edifício de mercado. Não se regista uma profissão vanilla nova, como nos outros ofícios nossos. Os postos de trabalho vanilla servem de banca, com os bens da profissão em destaque. As trocas vanilla ficam no uso normal; o mercado não lê nem altera as ofertas vanilla, e vice-versa.
+- [x] **R4.12 (P3)** Mercador dedicado com profissão e bloco vanilla. Convivência com os trades vanilla: manter ambos, sem interferência nos preços do mercado. *Decisão:* o mercador dedicado é o ator `citymustgrow:merchant`, na banca do edifício de mercado. Não se regista uma profissão vanilla nova, como nos outros ofícios nossos. *Revisto (`feat/mercador-villager`):* o mercador passou a ser villager, com a profissão `citymustgrow:merchant` e a Mesa de Negócios como posto de trabalho. Os postos de trabalho vanilla servem de banca, com os bens da profissão em destaque. As trocas vanilla ficam no uso normal; o mercado não lê nem altera as ofertas vanilla, e vice-versa.
 
 ### Escala
 - [x] **R4.13 (P2)** Teste de carga: N jogadores simulados a negociar na mesma vila e em vilas diferentes, sem deadlocks e com stock nunca negativo. *Feito:*
@@ -705,6 +741,14 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 ### Legibilidade
 - [ ] **R5.12 (P2)** Mapa vanilla preenchido com banners nomeados das vilas e estradas (funciona em cliente vanilla).
 - [ ] **R5.13 (P2)** Parâmetros da rede por data pack (pendente), validados como na R1.3.
+- [x] Espaço para crescer (quarto playtest: uma capital de nível 6 sem lotes, sem castelo nem
+      catedral). *Feito* (`fix/espaco-para-crescer`): uma árvore selvagem é chão que o construtor
+      abate (custo pequeno, chão limpo primeiro); um edifício grande (lado ≥ 12) aceita chão mais
+      irregular (aterro até 3, corte até 6) e acesso por um terço do contorno; a sede sobre a praça
+      cresce onde está, sobre os caminhos à volta, virada se for preciso, ou juntando um vizinho;
+      o que nenhum edifício consegue melhorar (catedral, castelo) faz-se num lote próprio, e a sede
+      antiga vem abaixo antes de qualquer obra nova; `debug village room <largura> <fundo>` diz
+      quantos sítios servem e porque é que os outros não
 
 ---
 

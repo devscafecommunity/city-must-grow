@@ -23,7 +23,7 @@ public final class VillageNews {
         player.sendSystemMessage(Component.translatable("citymustgrow.news.welcome", village.name(), village.population())
                 .withStyle(ChatFormatting.GOLD));
         player.sendSystemMessage(Component.translatable("citymustgrow.news.help",
-                Component.keybind("key.citymustgrow.village_book")).withStyle(ChatFormatting.GRAY));
+                Component.keybind("key.citymustgrow.village_summary")).withStyle(ChatFormatting.GRAY));
     }
 
     public static void started(ServerLevel level, Village village, ResourceId building) {

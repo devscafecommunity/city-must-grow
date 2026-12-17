@@ -26,7 +26,7 @@ import com.devscafe.citymustgrow.protocol.RequestAction;
 import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
-import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
@@ -74,6 +74,10 @@ public final class CityMustGrowFabric implements ModInitializer {
                 StrategistTableBlocks.createBlock()));
         Registry.register(BuiltInRegistries.ITEM, StrategistTableBlocks.ITEM_KEY,
                 StrategistTableBlocks.createItem(StrategistTableBlocks.block()));
+        com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.bind(Registry.register(BuiltInRegistries.BLOCK, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.BLOCK_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createBlock()));
+        Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ITEM_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createItem(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block()));
+        net.fabricmc.fabric.api.object.builder.v1.world.poi.PointOfInterestHelper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ID, 1, 1, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block());
+        Registry.register(BuiltInRegistries.VILLAGER_PROFESSION, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.PROFESSION_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createProfession());
         com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bind(Registry.register(BuiltInRegistries.BLOCK,
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.BLOCK_KEY,
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createBlock()));
@@ -125,6 +129,8 @@ public final class CityMustGrowFabric implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(RequestClose.TYPE,
                 (payload, context) -> mod.onRequestClose(context.player()));
         PayloadTypeRegistry.playS2C().register(VillagerCard.TYPE, VillagerCard.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE,
+                com.devscafe.citymustgrow.protocol.VillagerSays.CODEC);
         PayloadTypeRegistry.playC2S().register(VillagerAsk.TYPE, VillagerAsk.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillagerAsk.TYPE,
                 (payload, context) -> mod.onVillagerAsk(context.player(), payload));
@@ -134,12 +140,17 @@ public final class CityMustGrowFabric implements ModInitializer {
     private static void registerVillageInfo(CityMustGrow mod) {
         PayloadTypeRegistry.playS2C().register(VillageStatus.TYPE, VillageStatus.CODEC);
         PayloadTypeRegistry.playS2C().register(VillageBook.TYPE, VillageBook.CODEC);
-        PayloadTypeRegistry.playC2S().register(VillageBookRequest.TYPE, VillageBookRequest.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(VillageBookRequest.TYPE,
-                (payload, context) -> mod.onVillageBookRequest(context.player()));
+        PayloadTypeRegistry.playC2S().register(VillageSummaryRequest.TYPE, VillageSummaryRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(VillageSummaryRequest.TYPE,
+                (payload, context) -> mod.onVillageSummaryRequest(context.player()));
         PayloadTypeRegistry.playC2S().register(BoardMarketRequest.TYPE, BoardMarketRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BoardMarketRequest.TYPE,
                 (payload, context) -> mod.onBoardMarket(context.player()));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, com.devscafe.citymustgrow.protocol.CensusPanel.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, com.devscafe.citymustgrow.protocol.GarrisonPanel.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE, com.devscafe.citymustgrow.protocol.CensusRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE,
+                (payload, context) -> mod.onCensusRequest(context.player()));
         PayloadTypeRegistry.playS2C().register(BuildZones.TYPE, BuildZones.CODEC);
         PayloadTypeRegistry.playC2S().register(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BuildZonesWatch.TYPE,

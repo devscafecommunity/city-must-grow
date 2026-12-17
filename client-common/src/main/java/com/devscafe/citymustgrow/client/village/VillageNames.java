@@ -62,7 +62,19 @@ public final class VillageNames {
             return Component.translatableWithFallback("entity.minecraft.villager." + parsed.getPath(), pretty(parsed.getPath()));
         }
         var path = path(id);
+        var language = net.minecraft.locale.Language.getInstance();
+        if (!language.has("citymustgrow.job." + path) && language.has("citymustgrow.persona." + path)) {
+            return Component.translatable("citymustgrow.persona." + path);
+        }
         return Component.translatableWithFallback("citymustgrow.job." + path, pretty(path));
+    }
+
+    /** An entity type by its own name ({@code minecraft:zombie} → "Zombie"). */
+    public static Component entity(String id) {
+        var parsed = Identifier.tryParse(id);
+        return parsed == null ? Component.literal(id)
+                : BuiltInRegistries.ENTITY_TYPE.getOptional(parsed).map(net.minecraft.world.entity.EntityType::getDescription)
+                        .orElseGet(() -> Component.literal(pretty(path(id))));
     }
 
     /** An item's own name, or a tag ({@code #minecraft:logs}) as {@code citymustgrow.tag.logs}. */

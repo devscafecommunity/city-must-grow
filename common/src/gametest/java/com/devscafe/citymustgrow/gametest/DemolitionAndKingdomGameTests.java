@@ -268,6 +268,48 @@ final class DemolitionAndKingdomGameTests {
     }
 
     /**
+     * Fourth playtest: a manor between a river and a house had no room to grow into a castle, so
+     * the castle was built on a lot of its own. Of the two halls, the old one comes down the next
+     * time the village decides, before anything new is begun (not while whoever sleeps in it has
+     * no other bed), and nothing of it is repaired any more.
+     */
+    static void anOldHallComesDownOnceItsSuccessorStandsElsewhere(GameTestHelper helper) {
+        clear(helper, BIG, BIG_ROOF);
+        var level = helper.getLevel();
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var hall = blueprints.find(SQUARE).orElseThrow();
+        var content = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { });
+        var center = helper.absolutePos(new BlockPos(24, 1, 24));
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(SettlementScanner.position(center), Landscape.PLAINS),
+                "Duas Sedes", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        var world = new LevelConstruction(level, blueprints);
+        var old = lot(helper, ResourceId.parse("citymustgrow:manor"), 21, 21, 27, 27);
+        raise(level, village, old, hall, world);
+        village.plan().add(lot(helper, ResourceId.parse("citymustgrow:castle"), 4, 4, 14, 14));
+        var growth = new LevelGrowth(level, villages(helper), blueprints, () -> content, new LotPlanner(LotPlanner.Settings.defaults()));
+        var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
+
+        village.updateHomes(village.population());
+        growth.decide(village);
+        boolean stayed = village.construction().filter(Construction::demolition).isEmpty();
+        village.updateHomes(village.population() + 1);
+        var attempts = growth.decide(village);
+        var site = village.construction().filter(Construction::demolition);
+        boolean forgotten = works.of(village.id()).stream().noneMatch(work -> work.lot().equals(old));
+        villages(helper).remove(village.id());
+        works.forget(village.id(), old);
+        clear(helper, BIG, BIG_ROOF);
+
+        helper.assertTrue(stayed, "the old hall stays while whoever sleeps in it has no other bed");
+        helper.assertTrue(site.isPresent() && site.get().lot().equals(old) && attempts.isEmpty(),
+                "the old manor comes down before anything new is begun: " + village.construction() + ", " + attempts);
+        helper.assertTrue(forgotten, "an old hall coming down is not repaired");
+        helper.succeed();
+    }
+
+    /**
      * A city needs to look out to become a capital: two villages it founded or is joined to by
      * road. The first village of a line to become a capital is crowned, and the lectern of every
      * village of the line says whose kingdom it is of.

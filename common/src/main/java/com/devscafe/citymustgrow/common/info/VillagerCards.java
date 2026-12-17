@@ -4,6 +4,8 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.request.Requests;
+import com.devscafe.citymustgrow.common.social.VillagerSocial;
+import com.devscafe.citymustgrow.core.social.Conversation.Topic;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -46,10 +48,12 @@ public final class VillagerCards {
 
     private final Map<ServerPlayer, Entity> open = new WeakHashMap<>();
     private final Requests requests;
+    private final VillagerSocial social;
     private final BooleanSupplier vanillaTrading;
 
-    public VillagerCards(Requests requests, BooleanSupplier vanillaTrading) {
+    public VillagerCards(Requests requests, VillagerSocial social, BooleanSupplier vanillaTrading) {
         this.requests = requests;
+        this.social = social;
         this.vanillaTrading = vanillaTrading;
     }
 
@@ -82,9 +86,21 @@ public final class VillagerCards {
             open.remove(player);
             return false;
         }
-        return switch (ask.what()) {
-            case REQUESTS -> target instanceof Villager villager && requests.openFor(player, villager);
+        var answer = switch (ask.what()) {
+            case REQUESTS -> Optional.<com.devscafe.citymustgrow.protocol.VillagerSays>empty();
+            case GIFT -> social.give(player, target);
+            case NEWS -> social.talk(player, target, Topic.NEWS);
+            case RUMOURS -> social.talk(player, target, Topic.RUMOURS);
+            case WORK -> social.talk(player, target, Topic.WORK);
+            case FAMILY -> social.talk(player, target, Topic.FAMILY);
+            case VILLAGE -> social.talk(player, target, Topic.VILLAGE);
+            case FAVOUR -> social.talk(player, target, Topic.FAVOUR);
         };
+        if (ask.what() == VillagerAsk.What.REQUESTS) {
+            return target instanceof Villager villager && requests.openFor(player, villager);
+        }
+        answer.ifPresent(says -> ClientPayloads.send(player, says));
+        return answer.isPresent();
     }
 
     /** The card the player has open now, if any and still within reach (tests and commands). */
@@ -122,6 +138,12 @@ public final class VillagerCards {
         int children = person.map(found -> (int) census.orElseThrow().livingPeople().stream()
                 .filter(other -> other.parents().contains(found.id())).count()).orElse(0);
         var anchor = new MarketOffer.Anchor(target.getX(), target.getY(), target.getZ(), REACH);
+        // Only someone the census knows can be talked with and given gifts (decision conversas-e-relacoes).
+        var relation = known.filter(found -> found.getValue().living())
+                .map(found -> social.relation(level, new VillagerSocial.Person(found.getKey(), found.getValue()), player.getUUID()));
+        boolean talks = relation.isPresent();
+        int value = relation.map(com.devscafe.citymustgrow.core.social.Relation::value).orElse(0);
+        String band = relation.map(found -> found.band().key()).orElse("");
         String villageName = village.map(Village::name).orElse("");
         if (target instanceof Villager villager) {
             String profession = villager.getVillagerData().profession().unwrapKey()
@@ -131,13 +153,13 @@ public final class VillagerCards {
             boolean home = villager.getBrain().getMemory(MemoryModuleType.HOME).isPresent();
             return Optional.of(new VillagerCard(villager.getId(), name, villageName, profession,
                     villager.getVillagerData().level(), villager.isBaby(), false, "", spouse, parents, children, activity,
-                    home, requests.makes(villager), anchor));
+                    home, requests.makes(villager), anchor, talks, value, band));
         }
         var actor = (Actor) target;
         String office = actor.persona().map(Object::toString).orElse("");
         String trade = person.flatMap(Inhabitant::trade).map(Object::toString).orElse("");
         return Optional.of(new VillagerCard(actor.getId(), name, villageName, office, 0, false, true, trade, spouse, parents,
-                children, "serve", false, false, anchor));
+                children, "serve", false, false, anchor, talks, value, band));
     }
 
     private static Optional<Village> nearest(VillagesSavedData villages, Entity target) {

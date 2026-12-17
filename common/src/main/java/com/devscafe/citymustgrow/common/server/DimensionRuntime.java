@@ -289,7 +289,7 @@ public final class DimensionRuntime {
                 remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
                         java.util.Optional.of(() -> content.content().materials()))
                         .shelteringWhen(village -> defense.underAttack(village.id()))),
-                storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages, personas),
+                storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
                         (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)),
@@ -350,6 +350,12 @@ public final class DimensionRuntime {
 
     public PhysicalWork physicalWork() {
         return physicalWork;
+    }
+
+    /** The census panel of {@code village}, asked from {@code anchor}. */
+    public com.devscafe.citymustgrow.protocol.CensusPanel census(Village village, com.devscafe.citymustgrow.protocol.MarketOffer.Anchor anchor) {
+        return com.devscafe.citymustgrow.common.census.CensusPanels.of(level, village,
+                com.devscafe.citymustgrow.core.rules.VillageMetrics.foodDays(village, content.content().economy().diet()), anchor);
     }
 
     public LevelDefense defense() {
@@ -480,6 +486,13 @@ public final class DimensionRuntime {
         if (village.construction().isEmpty()) {
             return Optional.empty();
         }
+        // An improvement given up stays as far as it got: the village keeps it as its work, to repair
+        // and to improve again (it would otherwise know neither the old building nor the new).
+        var given = village.construction().orElseThrow();
+        if (!given.demolition() && (given.replaces().isPresent() || !given.absorbs().isEmpty())) {
+            level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE)
+                    .finished(village.id(), given.lot(), given.blueprint(), given.rotation());
+        }
         var refund = village.construction()
                 .flatMap(construction -> blueprints.find(construction.blueprint()))
                 .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
@@ -600,21 +613,6 @@ public final class DimensionRuntime {
                 .map(column -> new BuildZones.Edge(column.x(), column.z()))
                 .toList();
         return new BuildZones(true, center.x(), center.y(), center.z(), edge, zones);
-    }
-
-    /** The book of the village the player stands in, sent to them; false if they are in none. */
-    public boolean sendBook(ServerPlayer player) {
-        return sendBook(player, player.blockPosition());
-    }
-
-    /** The book of the village whose land {@code at} is on (its lectern), sent to the player; false if it is on none. */
-    public boolean sendBook(ServerPlayer player, BlockPos at) {
-        return villageAt(at)
-                .map(village -> {
-                    sendBook(player, village, false);
-                    return true;
-                })
-                .orElse(false);
     }
 
     /** The book of {@code village}; {@code market}: the market can be asked for from where it was opened (a board). */

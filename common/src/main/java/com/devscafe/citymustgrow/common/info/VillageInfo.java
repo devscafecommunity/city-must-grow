@@ -50,6 +50,22 @@ public final class VillageInfo {
                 .orElse(VillageBook.Kingdom.NONE);
     }
 
+    /**
+     * A village in a few words, for the summary key: its name and level, its people and beds, its
+     * prosperity and treasury, what it builds, and that its book is read at its board.
+     */
+    public static net.minecraft.network.chat.Component summary(VillageBook book) {
+        var line = net.minecraft.network.chat.Component.translatable("citymustgrow.summary", book.name(),
+                net.minecraft.network.chat.Component.translatableWithFallback("citymustgrow.level." + book.level(), "level " + book.level()),
+                book.population(), book.homes(), book.prosperity(), book.treasury());
+        if (!book.building().isEmpty()) {
+            var path = book.building().substring(book.building().indexOf(':') + 1);
+            line.append(net.minecraft.network.chat.Component.translatable("citymustgrow.summary.building",
+                    net.minecraft.network.chat.Component.translatableWithFallback("citymustgrow.building." + path, path), book.progress()));
+        }
+        return line.append(net.minecraft.network.chat.Component.translatable("citymustgrow.summary.board"));
+    }
+
     public static VillageBook book(DimensionRuntime dimension, Village village, long gameTime) {
         var status = status(dimension, village);
         var report = dimension.defense().report(village.id());

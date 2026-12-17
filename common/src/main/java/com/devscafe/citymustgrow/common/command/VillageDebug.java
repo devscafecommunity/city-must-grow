@@ -5,10 +5,12 @@ import static net.minecraft.commands.Commands.literal;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.content.WorldContent;
+import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.server.DimensionRuntime;
 import com.devscafe.citymustgrow.common.server.ServerRuntime;
 import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.Kingdoms;
+import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.sim.PopulationGrowth;
 import com.devscafe.citymustgrow.core.sim.StandardSystems;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
@@ -103,6 +105,9 @@ public final class VillageDebug {
                 .then(literal("stock").then(literal("clear")
                         .executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::clearStock))))
                 .then(literal("census").executes(ctx -> debug.withNearestVillage(ctx, debug::census)))
+                .then(literal("room").then(argument("width", IntegerArgumentType.integer(1, 64))
+                        .then(argument("depth", IntegerArgumentType.integer(1, 64))
+                                .executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::room)))))
                 .then(literal("remove").executes(ctx -> debug.withNearestVillage(ctx, VillageDebug::remove)));
     }
 
@@ -195,6 +200,20 @@ public final class VillageDebug {
                 + " (stock " + village.stockpile().snapshot() + ")");
     }
 
+    /**
+     * Debug: why a building of this size finds no lot on the village's land, as counts of the
+     * places tried by the first reason each was refused ({@link LotPlanner#whyNoRoom}).
+     */
+    private static int room(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
+        int width = IntegerArgumentType.getInteger(context, "width");
+        int depth = IntegerArgumentType.getInteger(context, "depth");
+        var why = new LotPlanner(LotPlanner.Settings.defaults()).whyNoRoom(ResourceId.parse("citymustgrow:room"), width, depth,
+                dimension.growth().lands().of(village), village.plan(), new LevelTerrain(context.getSource().getLevel()));
+        var places = why.values().stream().mapToLong(Long::longValue).sum();
+        return reply(context, "%s, a %dx%d lot: %d places on its land; %s".formatted(village.name(), width, depth, places,
+                why.entrySet().stream().map(entry -> entry.getKey() + " " + entry.getValue()).collect(Collectors.joining(", "))));
+    }
+
     private static int finish(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
         var building = village.construction().map(site -> site.lot().building());
         var placed = dimension.physicalWork().finishNow(village);
@@ -218,11 +237,11 @@ public final class VillageDebug {
             return fail(context, "%s has nowhere to raise a %s wall (%d columns of its ring are water)".formatted(
                     village.name(), style, raised.water()));
         }
-        return reply(context, "%s raised its %s wall%s: %d columns, %d steps of stairs, %d towers and gatehouses%s%s".formatted(
-                village.name(), style,
+        return reply(context, "%s raised its %s wall%s: %d columns, %d steps of stairs, %d of battlements, %d towers and gatehouses%s%s"
+                .formatted(village.name(), style,
                 asLevel.isPresent() ? " (as a village of level %d; it keeps this style whatever its level)".formatted(
                         asLevel.getAsInt()) : "",
-                raised.columns(), raised.steps(), raised.pieces(),
+                raised.columns(), raised.steps(), raised.battlements(), raised.pieces(),
                 raised.water() > 0 ? ", %d columns of water left open".formatted(raised.water()) : "",
                 raised.left() > 0 ? "; %d columns left (someone stands there, or something is in the way)".formatted(
                         raised.left()) : ""));

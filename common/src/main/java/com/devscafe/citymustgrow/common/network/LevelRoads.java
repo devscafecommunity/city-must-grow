@@ -50,14 +50,26 @@ public final class LevelRoads {
         this.works = new LevelRoadWorks(level);
     }
 
+    /** A stack of more paving blocks than this, natural rock aside, is something built (a wall), not a way. */
+    static final int PAVED_DEPTH = 2;
+
+    /** The ground as {@link #survey(java.util.function.LongPredicate)} reads it, no block known to be a road's. */
+    public RoadGround survey() {
+        return survey(pos -> false);
+    }
+
     /**
      * The ground a road is dressed over: the top of each column under the trunks, leaves, plants
      * and snow on it. Natural ground, and a road laid before, is land (a road's half step counted
      * as the block under it, so a road dressed again keeps its height); water is water; anything
      * built is unknown, and the road leaves a gap there as it always did. Unloaded columns are
      * unknown too: never loaded to dress a road.
+     *
+     * <p>A paving block is a way only if a road laid it ({@code roads}, by
+     * {@link BlockPos#asLong}) or it lies shallow, on no more than {@link #PAVED_DEPTH} paving
+     * blocks: a stone wall's walk is paving blocks too, and no ground to lay a road on.
      */
-    public RoadGround survey() {
+    public RoadGround survey(java.util.function.LongPredicate roads) {
         return (x, z) -> {
             var column = new BlockPos(x, 0, z);
             if (!level.isLoaded(column)) {
@@ -71,6 +83,9 @@ public final class LevelRoads {
             if (!state.getFluidState().isEmpty()) {
                 return new RoadGround.Cell(top.getY(), state.getFluidState().is(FluidTags.WATER)
                         ? RoadGround.Ground.WATER : RoadGround.Ground.LAVA);
+            }
+            if (LevelRoadWorks.isRoadBlock(state) && !roads.test(top.asLong()) && isBuilt(top)) {
+                return new RoadGround.Cell(top.getY(), RoadGround.Ground.UNKNOWN);
             }
             if (LevelRoadWorks.isRoadBlock(state)) {
                 return new RoadGround.Cell(LevelRoadWorks.isHalfStep(state) ? top.getY() - 1 : top.getY(), RoadGround.Ground.OPEN);
@@ -95,6 +110,20 @@ public final class LevelRoads {
         };
     }
 
+    /** Whether a paving block tops a stack of more than {@link #PAVED_DEPTH} of them, natural rock aside. */
+    private boolean isBuilt(BlockPos top) {
+        int depth = 0;
+        for (var at = top; at.getY() > level.getMinY() && depth <= PAVED_DEPTH; at = at.below()) {
+            var state = level.getBlockState(at);
+            if (!LevelRoadWorks.isRoadBlock(state) || state.is(Blocks.GRAVEL) || state.is(Blocks.ANDESITE)
+                    || state.is(Blocks.DIRT_PATH)) {
+                break;
+            }
+            depth++;
+        }
+        return depth > PAVED_DEPTH;
+    }
+
     /** What stands on the ground rather than being it: a trunk, leaves, a plant, snow, air. */
     private static boolean isOver(net.minecraft.world.level.block.state.BlockState state) {
         return state.isAir() || state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)
@@ -108,6 +137,16 @@ public final class LevelRoads {
      * Returns the blocks changed.
      */
     public int lay(List<RoadDressings.Work> road, Predicate<ResourceId> pay) {
+        return lay(road, pay, at -> false, at -> { });
+    }
+
+    /**
+     * As above, for a road that remembers what it laid: a block it laid before ({@code own}) may give
+     * way to what it lays now (a timber bridge to a stone one), and each block laid is told
+     * ({@code laid}).
+     */
+    public int lay(List<RoadDressings.Work> road, Predicate<ResourceId> pay, Predicate<BlockPos> own,
+                   java.util.function.Consumer<BlockPos> laidDown) {
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             return 0;
         }
@@ -117,15 +156,18 @@ public final class LevelRoads {
         for (var work : road) {
             var pos = LevelRoadWorks.pos(work);
             long column = net.minecraft.world.level.ChunkPos.asLong(work.x(), work.z());
-            if (unpaid.contains(column) || !level.isPositionEntityTicking(pos) || !works.isToDo(work, at -> false)) {
+            if (unpaid.contains(column) || !level.isPositionEntityTicking(pos) || !works.isToDo(work, own)) {
                 continue;
             }
             if (!LevelRoadWorks.isFree(work) && !pay.test(work.item().orElseThrow())) {
                 unpaid.add(column);
                 continue;
             }
-            if (works.apply(work, at -> false)) {
+            if (works.apply(work, own)) {
                 laid++;
+                if (work.kind() != com.devscafe.citymustgrow.core.building.Placement.Kind.AIR) {
+                    laidDown.accept(pos);
+                }
             }
         }
         return laid;

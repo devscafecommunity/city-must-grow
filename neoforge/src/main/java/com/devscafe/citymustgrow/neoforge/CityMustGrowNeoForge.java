@@ -29,7 +29,7 @@ import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
 import com.devscafe.citymustgrow.protocol.VillageBook;
-import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
@@ -99,6 +99,7 @@ public final class CityMustGrowNeoForge {
         registerVillageChest(modBus);
         registerStrategistTable(modBus);
         registerVillageBoard(modBus);
+        registerTradingDesk(modBus);
     }
 
     /** The contract block, its item and its block entity type, in the order the registries open. */
@@ -120,6 +121,20 @@ public final class CityMustGrowNeoForge {
                 helper.register(ContractMenu.KEY, menu);
                 ContractMenu.bind(menu);
             });
+        });
+    }
+
+    /** The trading desk, its item, the merchant's job site and the merchant's profession. */
+    private static void registerTradingDesk(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                var desk = com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createBlock();
+                helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.BLOCK_KEY, desk);
+                com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.bind(desk);
+            });
+            event.register(Registries.ITEM, helper -> helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ITEM_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createItem(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block())));
+            event.register(Registries.POINT_OF_INTEREST_TYPE, helper -> helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.POI_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createPoi(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block())));
+            event.register(Registries.VILLAGER_PROFESSION, helper -> helper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.PROFESSION_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createProfession()));
         });
     }
 
@@ -189,14 +204,21 @@ public final class CityMustGrowNeoForge {
                 .configurationToClient(Handshake.TYPE, Handshake.CODEC)
                 .playToClient(VillageStatus.TYPE, VillageStatus.CODEC)
                 .playToClient(VillageBook.TYPE, VillageBook.CODEC)
-                .playToServer(VillageBookRequest.TYPE, VillageBookRequest.CODEC, (payload, context) -> {
+                .playToServer(VillageSummaryRequest.TYPE, VillageSummaryRequest.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
-                        mod.onVillageBookRequest(player);
+                        mod.onVillageSummaryRequest(player);
                     }
                 })
                 .playToServer(BoardMarketRequest.TYPE, BoardMarketRequest.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onBoardMarket(player);
+                    }
+                })
+                .playToClient(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, com.devscafe.citymustgrow.protocol.CensusPanel.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, com.devscafe.citymustgrow.protocol.GarrisonPanel.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE, com.devscafe.citymustgrow.protocol.CensusRequest.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onCensusRequest(player);
                     }
                 })
                 .playToClient(BuildZones.TYPE, BuildZones.CODEC)
@@ -233,6 +255,7 @@ public final class CityMustGrowNeoForge {
                     }
                 })
                 .playToClient(VillagerCard.TYPE, VillagerCard.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE, com.devscafe.citymustgrow.protocol.VillagerSays.CODEC)
                 .playToServer(VillagerAsk.TYPE, VillagerAsk.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onVillagerAsk(player, payload);

@@ -78,6 +78,32 @@ public final class WallPlan {
         }
     }
 
+    /**
+     * A piece of the battlements hung on the wall's outer side, in the cell {@code cell} (y 0) just
+     * outside a column of a walked wall: a corbel level with the wall's last block, under the
+     * parapet, level with the walk, and on every other cell a merlon over that ({@code merlon}),
+     * so an archer on the walk stands behind a parapet and shoots through the crenels. The corbel
+     * is a stair turned upside down, its back against the wall ({@code (dx, dz)}, the way to the
+     * wall); at an outer corner ({@code corner}), where the cell only touches the wall by a corner,
+     * it is a whole block. {@code top} is the walk's y.
+     */
+    public record Battlement(Position cell, int dx, int dz, int top, boolean merlon, boolean corner) {
+
+        public Battlement {
+            cell = new Position(cell.x(), 0, cell.z());
+        }
+
+        /** The y of the corbel, its lowest block: level with the wall's last block. */
+        public int bottom() {
+            return top - 1;
+        }
+
+        /** How many blocks it is: the corbel and the parapet, and the merlon if it has one. */
+        public int blocks() {
+            return merlon ? 3 : 2;
+        }
+    }
+
     /** A stretch of land between waters shorter than this is not worth a wall. */
     public static final int MIN_RUN = 12;
     /** A column of a walked wall is raised at most this much to keep the walk whole down a slope. */
@@ -260,6 +286,56 @@ public final class WallPlan {
      * {@link Integer#MIN_VALUE} where nothing can be built) about level with the wall's. A stretch
      * with no end (a ring with no gate) has one by its first column. None for a palisade.
      */
+    /**
+     * The battlements of a walked wall (none for a palisade): a {@link Battlement} in each cell
+     * outside the ring ({@code inside} false, not a column of the ring) beside a column to build,
+     * hung at the highest walk it touches; and in each cell outside an outer corner of the wall,
+     * where the battlements either side would leave a notch. A merlon on every other cell. In the
+     * order of the cells.
+     */
+    public List<Battlement> battlements(BiPredicate<Integer, Integer> inside) {
+        if (!style.walkable()) {
+            return List.of();
+        }
+        var sides = new TreeMap<Position, int[]>();
+        var top = new TreeMap<Position, Integer>();
+        for (var column : new TreeMap<>(tops).keySet()) {
+            for (var side : SIDES) {
+                var cell = new Position(column.x() + side[0], 0, column.z() + side[1]);
+                if (ring.containsKey(cell) || inside.test(cell.x(), cell.z())) {
+                    continue;
+                }
+                sides.putIfAbsent(cell, new int[] {-side[0], -side[1]});
+                top.merge(cell, tops.get(column), Math::max);
+            }
+        }
+        var corners = new TreeMap<Position, Integer>();
+        for (var column : new TreeMap<>(tops).keySet()) {
+            for (int dx : new int[] {-1, 1}) {
+                for (int dz : new int[] {-1, 1}) {
+                    var cell = new Position(column.x() + dx, 0, column.z() + dz);
+                    var oneSide = new Position(column.x() + dx, 0, column.z());
+                    var otherSide = new Position(column.x(), 0, column.z() + dz);
+                    if (ring.containsKey(cell) || inside.test(cell.x(), cell.z()) || sides.containsKey(cell)
+                            || !sides.containsKey(oneSide) || !sides.containsKey(otherSide)) {
+                        continue;
+                    }
+                    corners.merge(cell, tops.get(column), Math::max);
+                }
+            }
+        }
+        var battlements = new ArrayList<Battlement>();
+        sides.forEach((cell, way) -> battlements.add(new Battlement(cell, way[0], way[1], top.get(cell), merlon(cell), false)));
+        corners.forEach((cell, walk) -> battlements.add(new Battlement(cell, 0, 0, walk, true, true)));
+        battlements.sort(Comparator.comparing(Battlement::cell));
+        return List.copyOf(battlements);
+    }
+
+    /** Every other cell of the battlements has a merlon: along a straight wall they alternate. */
+    private static boolean merlon(Position cell) {
+        return Math.floorMod(cell.x() + cell.z(), 2) == 0;
+    }
+
     public List<Stair> stairs(BiPredicate<Integer, Integer> inside, ToIntBiFunction<Integer, Integer> floorAt) {
         if (!style.walkable()) {
             return List.of();

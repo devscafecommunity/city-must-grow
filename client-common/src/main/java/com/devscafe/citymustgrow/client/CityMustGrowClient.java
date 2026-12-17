@@ -12,7 +12,7 @@ import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
-import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -33,6 +33,7 @@ public final class CityMustGrowClient {
     private volatile VillageStatus status = VillageStatus.OUTSIDE;
     private final VillageHud hud = new VillageHud(() -> status);
     private final BuildZoneOutline zones = new BuildZoneOutline();
+    private final com.devscafe.citymustgrow.client.village.Highlight highlight = new com.devscafe.citymustgrow.client.village.Highlight();
 
     public void onHandshake(Handshake handshake) {
         session.onHandshake(handshake);
@@ -58,12 +59,35 @@ public final class CityMustGrowClient {
     /** The server answered a book request: show it. */
     public void onVillageBook(VillageBook book) {
         Minecraft.getInstance().setScreen(new VillageBookScreen(book,
-                () -> send(com.devscafe.citymustgrow.protocol.BoardMarketRequest.INSTANCE)));
+                () -> send(com.devscafe.citymustgrow.protocol.BoardMarketRequest.INSTANCE),
+                () -> send(com.devscafe.citymustgrow.protocol.CensusRequest.INSTANCE)));
+    }
+
+    /** The server sent the census asked for from the book. */
+    public void onCensusPanel(com.devscafe.citymustgrow.protocol.CensusPanel panel) {
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.census.CensusScreen(panel, highlight::show));
+    }
+
+    /** The player used a strategist's table: its village's garrison. */
+    public void onGarrisonPanel(com.devscafe.citymustgrow.protocol.GarrisonPanel panel) {
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.defense.GarrisonScreen(panel, highlight::show));
+    }
+
+    /** Who the census or the garrison points out in the world now. */
+    public com.devscafe.citymustgrow.client.village.Highlight highlight() {
+        return highlight;
     }
 
     /** The server sent the card of a villager the player used. */
     public void onVillagerCard(com.devscafe.citymustgrow.protocol.VillagerCard card) {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, CityMustGrowClient::send));
+    }
+
+    /** The person on the card the player has open answered: the card shows it. */
+    public void onVillagerSays(com.devscafe.citymustgrow.protocol.VillagerSays says) {
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.villager.VillagerScreen screen) {
+            screen.said(says);
+        }
     }
 
     /**
@@ -105,14 +129,14 @@ public final class CityMustGrowClient {
     }
 
     /**
-     * Client tick: the book key asks the server for the book of the village the player stands in;
+     * Client tick: the summary key asks the server for a summary of the village the player stands in;
      * the zones key switches the build zones outline, which the server then feeds.
      */
     public void onClientTick(Minecraft minecraft) {
-        while (VillageKeys.OPEN_BOOK.consumeClick()) {
+        while (VillageKeys.SUMMARY.consumeClick()) {
             var connection = minecraft.getConnection();
             if (connection != null && minecraft.screen == null && session.connectedToCityMustGrow()) {
-                connection.send(new ServerboundCustomPayloadPacket(VillageBookRequest.INSTANCE));
+                connection.send(new ServerboundCustomPayloadPacket(VillageSummaryRequest.INSTANCE));
             }
         }
         while (VillageKeys.BUILD_ZONES.consumeClick()) {
@@ -124,6 +148,7 @@ public final class CityMustGrowClient {
             }
         }
         zones.tick(minecraft);
+        highlight.tick(minecraft);
     }
 
     public BuildZoneOutline zones() {

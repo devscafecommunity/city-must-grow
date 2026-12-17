@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:barrel",
+    "minecraft:emerald",
+    "minecraft:gold_ingot"
+  ],
+  "result": {
+    "id": "citymustgrow:trading_desk",
+    "count": 1
+  }
+}

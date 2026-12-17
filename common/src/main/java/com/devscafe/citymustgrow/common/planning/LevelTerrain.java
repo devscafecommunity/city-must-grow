@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.common.work.StreetsSavedData;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -14,6 +15,7 @@ import net.minecraft.tags.StructureTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -22,7 +24,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * motion-blocking block ignoring leaves (grass and flowers do not count, tree trunks and buildings
  * do). Natural ground is buildable; water is water; lava is lava (no lot near it, R2.3); a village
  * path or road is a way (lots beside it are preferred, R2.4), and so is its paved main street
- * ({@link StreetsSavedData}); everything else (logs, planks, player
+ * ({@link StreetsSavedData}); the trunk of a wild tree on natural ground is a tree, built on
+ * once the builder fells it; everything else (beams, planks, player
  * builds) and unloaded columns are blocked. So is ground inside a vanilla
  * structure that is not a village, and ground a claim check protects.
  */
@@ -34,6 +37,9 @@ public final class LevelTerrain implements Terrain {
 
     /** What village streets are made of: vanilla's paths and the footpaths this mod lays. */
     private static final List<Block> WAYS = List.of(Blocks.DIRT_PATH);
+
+    /** A trunk is followed this far up or down. */
+    private static final int MAX_TRUNK = 32;
 
     private final ServerLevel level;
     private final StreetsSavedData streets;
@@ -58,7 +64,35 @@ public final class LevelTerrain implements Terrain {
         if (streets.isStreet(top) && StreetsSavedData.isPaving(state)) {
             return new Column(top.getY(), Surface.WAY);
         }
+        if (state.is(BlockTags.LOGS)) {
+            return tree(top, state);
+        }
         return new Column(top.getY(), surfaceOf(state));
+    }
+
+    /** The trunk of a tree at {@code top}: a wild one on natural ground is a {@link Surface#TREE}; a beam is something built. */
+    private Column tree(BlockPos top, BlockState state) {
+        var wood = state.getBlock();
+        var foot = top;
+        while (level.getBlockState(foot.below()).is(wood) && top.getY() - foot.getY() < MAX_TRUNK) {
+            foot = foot.below();
+        }
+        var ground = foot.below();
+        boolean natural = surfaceOf(level.getBlockState(ground)) == Surface.BUILDABLE;
+        return natural && isWild(foot, wood) ? new Column(ground.getY(), Surface.TREE) : new Column(top.getY(), Surface.BLOCKED);
+    }
+
+    /** Whether some log up the trunk from {@code foot} touches leaves that grew there (no player placed them). */
+    private boolean isWild(BlockPos foot, Block wood) {
+        for (var log = foot; level.getBlockState(log).is(wood) && log.getY() - foot.getY() <= MAX_TRUNK; log = log.above()) {
+            for (var direction : Direction.values()) {
+                var near = level.getBlockState(log.relative(direction));
+                if (near.is(BlockTags.LEAVES) && near.hasProperty(LeavesBlock.PERSISTENT) && !near.getValue(LeavesBlock.PERSISTENT)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

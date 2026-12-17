@@ -64,7 +64,8 @@ public final class ServerRuntime {
 
     public static ServerRuntime start(MinecraftServer server, SimulationSettings settings, ContentHolder content,
                                       Supplier<ServerConfig> config, Personas personas,
-                                      Function<ServerLevel, LevelGrievances> grievances) {
+                                      Function<ServerLevel, LevelGrievances> grievances,
+                                      java.util.function.Consumer<DimensionRuntime> social) {
         var namer = VillageNamer.defaults();
         var scheduler = new TickScheduler(System::nanoTime, settings.tickBudgetNanos(), ServerRuntime::jobFailed);
         var dimensions = new LinkedHashMap<ResourceKey<Level>, DimensionRuntime>();
@@ -102,6 +103,8 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.care()::step)));
             scheduler.add(Every.ticks(LevelCensus.STEP_TICKS, level::getGameTime, dimension.census()::step));
+            scheduler.add(Every.ticks(com.devscafe.citymustgrow.common.social.VillagerSocial.STEP_TICKS, level::getGameTime,
+                    () -> social.accept(dimension)));
             scheduler.add(gated.apply(Switches.System.NETWORK, dimension.network()::step));
             scheduler.add(Every.ticks(CRAFTING_PERIOD_TICKS, level::getGameTime,
                     gated.apply(Switches.System.ECONOMY, dimension::observeCrafting)));

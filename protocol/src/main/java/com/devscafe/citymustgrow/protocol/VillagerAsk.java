@@ -6,7 +6,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Client to server: from a villager's card ({@link VillagerCard}), the player asks the villager for
- * something. The server checks the villager is the one on the card and still within reach.
+ * something, talks with them about something, or gives them something. The server checks the
+ * villager is the one on the card and still within reach.
  *
  * @param entity the villager's entity id, as the card has it
  * @param what   what is asked
@@ -16,7 +17,21 @@ public record VillagerAsk(int entity, What what) implements CustomPacketPayload 
     /** What a player may ask a villager. */
     public enum What {
         /** Its requests: what it makes to order ({@link RequestState}). */
-        REQUESTS
+        REQUESTS,
+        /** The village's news ({@link VillagerSays} answers the talk). */
+        NEWS,
+        /** Rumours of other villages and of dangers. */
+        RUMOURS,
+        /** What they do. */
+        WORK,
+        /** Their family. */
+        FAMILY,
+        /** How the village is doing. */
+        VILLAGE,
+        /** A favour they ask of the player. */
+        FAVOUR,
+        /** The player gives them one of what they hold in their main hand. */
+        GIFT
     }
 
     public static final Type<VillagerAsk> TYPE = new Type<>(ProtocolVersion.channel("villager_ask"));

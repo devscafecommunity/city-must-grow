@@ -1,23 +1,10 @@
 {
   "level": 3,
-  "templates": {
-    "plains": [
-      "minecraft:village/plains/houses/plains_armorer_house_1"
-    ],
-    "desert": [
-      "minecraft:village/desert/houses/desert_cartographer_house_1"
-    ],
-    "savanna": [
-      "minecraft:village/savanna/houses/savanna_cartographer_1"
-    ],
-    "snowy": [
-      "minecraft:village/snowy/houses/snowy_fletcher_house_1"
-    ],
-    "taiga": [
-      "minecraft:village/taiga/houses/taiga_cartographer_house_1"
-    ]
-  },
-  "default": [
-    "minecraft:village/plains/houses/plains_armorer_house_1"
-  ]
+  "generated": {
+    "type": "market",
+    "floors": 1,
+    "beds": 0,
+    "min_size": 9,
+    "max_size": 13
+  }
 }

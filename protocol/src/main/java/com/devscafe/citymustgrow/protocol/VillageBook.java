@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Server to client, when the player uses a village's lectern or asks with the book key
- * ({@link VillageBookRequest}): everything there is to know about the village, in one place. Ids,
+ * ({@link VillageSummaryRequest}): everything there is to know about the village, in one place. Ids,
  * not text: the client turns them into names in the player's language. Read-only.
  *
  * @param level      the village's level; {@code topLevel} the highest there is

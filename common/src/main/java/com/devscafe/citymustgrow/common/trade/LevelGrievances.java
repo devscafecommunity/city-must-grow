@@ -41,6 +41,8 @@ public final class LevelGrievances {
     private final ServerLevel level;
     private final VillageRepository villages;
     private final Supplier<MarketService> market;
+    /** Told of every blow and death counted, besides the market (the village's people remember: conversas-e-relacoes). */
+    private Harm heard = (village, player, creature, killed) -> { };
     /** The time of the last blow counted on each creature. */
     private final Map<UUID, Integer> counted = new HashMap<>();
     /** Creatures whose death was already counted. */
@@ -50,6 +52,18 @@ public final class LevelGrievances {
         this.level = level;
         this.villages = villages;
         this.market = market;
+    }
+
+    /** What else hears of a blow or a death a player dealt one of a village's own. */
+    @FunctionalInterface
+    public interface Harm {
+        void harmed(Village village, ServerPlayer player, LivingEntity creature, boolean killed);
+    }
+
+    /** These grievances, also telling {@code harm} of what they count. */
+    public LevelGrievances heard(Harm harm) {
+        this.heard = java.util.Objects.requireNonNull(harm, "harm");
+        return this;
     }
 
     public void step() {
@@ -107,5 +121,6 @@ public final class LevelGrievances {
                 killed);
         player.displayClientMessage(Component.translatable(killed ? "citymustgrow.news.killed" : "citymustgrow.news.harmed",
                 village.name(), lost).withStyle(ChatFormatting.RED), true);
+        heard.harmed(village, player, creature, killed);
     }
 }

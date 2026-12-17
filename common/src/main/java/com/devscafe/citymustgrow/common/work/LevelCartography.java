@@ -97,6 +97,7 @@ public final class LevelCartography {
     private final Map<VillageId, List<Position>> rings = new HashMap<>();
     private final Map<VillageId, WallPlan> plans = new HashMap<>();
     private final Map<VillageId, List<WallPlan.Stair>> stairs = new HashMap<>();
+    private final Map<VillageId, List<WallPlan.Battlement>> battlements = new HashMap<>();
     /**
      * Debug: the style a village's wall is drawn in whatever its level ({@link #raiseNow}), till
      * it is lifted or the server stops.
@@ -227,6 +228,7 @@ public final class LevelCartography {
             rings.put(village.id(), whole);
             plans.remove(village.id());
             stairs.remove(village.id());
+            battlements.remove(village.id());
             cursors.remove(village.id()); // its pieces are looked over again: a block knocked out is put back
             // Its gates: the gaps of the ring (the gateways cut on the axes) and where its ways cross it.
             var standing = Set.copyOf(wall);
@@ -236,8 +238,10 @@ public final class LevelCartography {
                     whole.stream().filter(column -> !standing.contains(column))).toList()));
             // What stays: the ring's columns and the stairs up to it.
             var kept = new HashSet<>(wall);
-            planOf(village).ifPresent(plan -> stairs.getOrDefault(village.id(), List.of())
-                    .forEach(stair -> kept.addAll(stair.cells())));
+            planOf(village).ifPresent(plan -> {
+                stairs.getOrDefault(village.id(), List.of()).forEach(stair -> kept.addAll(stair.cells()));
+                battlements.getOrDefault(village.id(), List.of()).forEach(piece -> kept.add(piece.cell()));
+            });
             if (!wall.isEmpty() && takeDownLeftovers(village, kept)) {
                 villages.accept(village);
             }
@@ -293,6 +297,11 @@ public final class LevelCartography {
         var onPieces = designed.stream().filter(piece -> isStarted(village, piece)).toList();
         stairs.put(village.id(), plan.stairs((x, z) -> interior.test(x, z) && onPieces.stream().noneMatch(piece -> piece.covers(x, z)),
                 (x, z) -> floorAt(new Position(x, 0, z), mine)));
+        // The battlements on its outer side, off the towers and gatehouses (they have their own).
+        var pieceCells = designed;
+        battlements.put(village.id(), plan.battlements(interior).stream()
+                .filter(piece -> pieceCells.stream().noneMatch(found -> found.covers(piece.cell().x(), piece.cell().z())))
+                .toList());
         if (plan.waterColumns() > 0) {
             CityMustGrow.LOG.debug("{}: {} of the ring's {} columns are water, left open; {} to wall in {} stretches",
                     village.name(), plan.waterColumns(), whole.size(), plan.columns().size(), plan.stretches().size());
@@ -432,6 +441,7 @@ public final class LevelCartography {
             // Drawn again: the ring's columns under it are its own now, and the stairs keep off it.
             plans.remove(village.id());
             stairs.remove(village.id());
+            battlements.remove(village.id());
             walks.remove(village.id());
             began = true;
             CityMustGrow.LOG.info("{}: started a {} across its wall at {}", village.name(), piece.recipe().type(), piece.center());
@@ -536,7 +546,7 @@ public final class LevelCartography {
     }
 
     /** What {@link #raiseNow} did: {@code pieces}, the towers and gatehouses raised across it. */
-    public record Raised(Optional<Walls.Style> style, int columns, int steps, int left, int water, int pieces) {
+    public record Raised(Optional<Walls.Style> style, int columns, int steps, int battlements, int left, int water, int pieces) {
     }
 
     /**
@@ -550,7 +560,7 @@ public final class LevelCartography {
     public Raised raiseNow(Village village, java.util.OptionalInt asLevel) {
         var style = asLevel.isPresent() ? Walls.styleFor(asLevel.getAsInt()) : Walls.styleFor(VillageLevel.of(village));
         if (style.isEmpty()) {
-            return new Raised(Optional.empty(), 0, 0, 0, 0, 0);
+            return new Raised(Optional.empty(), 0, 0, 0, 0, 0, 0);
         }
         free = true;
         try {
@@ -561,11 +571,12 @@ public final class LevelCartography {
             var plan = planOf(village).orElseThrow();
             int columns = 0;
             int steps = 0;
+            int battlementsHung = 0;
             // The columns, then the stairs up to them; again while something more was laid (a
             // column takes the place of what stood in its way).
             for (int pass = 0; pass < 3; pass++) {
                 var mine = ours(village);
-                int before = columns + steps;
+                int before = columns + steps + battlementsHung;
                 for (var column : plan.columns()) {
                     var spot = wallSpot(column, plan, mine);
                     if (spot.isPresent() && build(village, position(spot.get()))) {
@@ -581,7 +592,14 @@ public final class LevelCartography {
                         }
                     }
                 }
-                if (columns + steps == before) {
+                var hung = ours(village);
+                for (var piece : battlementsOf(village)) {
+                    var spot = battlementSpot(piece, plan, hung);
+                    if (spot.isPresent() && build(village, position(spot.get()))) {
+                        battlementsHung++;
+                    }
+                }
+                if (columns + steps + battlementsHung == before) {
                     break;
                 }
             }
@@ -596,7 +614,7 @@ public final class LevelCartography {
             var mine = ours(village);
             int left = (int) after.columns().stream().filter(column -> wallSpot(column, after, mine).isPresent()).count();
             notBefore.remove(village.id());
-            return new Raised(style, columns, steps, left, plan.waterColumns(), raised);
+            return new Raised(style, columns, steps, battlementsHung, left, plan.waterColumns(), raised);
         } finally {
             free = false;
         }
@@ -637,6 +655,7 @@ public final class LevelCartography {
         outlinedAt.remove(village.id());
         plans.remove(village.id());
         stairs.remove(village.id());
+        battlements.remove(village.id());
         walks.remove(village.id());
         notBefore.remove(village.id());
         lookedAt.remove(village.id());
@@ -658,11 +677,13 @@ public final class LevelCartography {
         var drawn = piecesOf(village);
         long towers = drawn.stream().filter(piece -> piece.kind() == WallPiece.Kind.TOWER).count();
         long raised = drawn.stream().filter(piece -> isStarted(village, piece) && pendingStep(village, piece).isEmpty()).count();
+        long toHang = battlementsOf(village).stream().filter(piece -> battlementSpot(piece, plan.get(), mine).isPresent()).count();
         return ("%s wall, ring of %d columns: %d to wall in %d stretches (%d still to build), %d water left open, %d stairs,"
-                + " %d posts for archers on the walk, %d towers and %d gatehouses (%d raised)%s")
+                + " %d of battlements (%d still to hang), %d posts for archers on the walk, %d towers and %d gatehouses (%d raised)%s")
                 .formatted(plan.get().style().name().toLowerCase(java.util.Locale.ROOT) + setByDebug,
                         rings.getOrDefault(village.id(), List.of()).size(), plan.get().columns().size(),
                         plan.get().stretches().size(), toBuild, plan.get().waterColumns(), steps.size(),
+                        battlementsOf(village).size(), toHang,
                         surveyWalk(village).posts().size(), towers, drawn.size() - towers, raised,
                         plan.get().shutByNature() ? "; water all round, nothing to wall" : "");
     }
@@ -751,7 +772,13 @@ public final class LevelCartography {
         return planOf(village).map(plan -> stairs.getOrDefault(village.id(), List.<WallPlan.Stair>of())).orElse(List.of());
     }
 
-    /** The bottom block of each column the village built (wall or stairs), by its column (y 0). */
+    /** The battlements hung on the outer side of the village's wall (none for a palisade). */
+    public List<WallPlan.Battlement> battlementsOf(Village village) {
+        return planOf(village).map(plan -> battlements.getOrDefault(village.id(), List.<WallPlan.Battlement>of()))
+                .orElse(List.of());
+    }
+
+    /** The bottom block of each column the village built (wall, stairs or battlements), by its column (y 0). */
     private Map<Position, BlockPos> ours(Village village) {
         var mine = new HashMap<Position, BlockPos>();
         built.columns(village.id()).forEach(bottom -> mine.put(new Position(bottom.x(), 0, bottom.z()), pos(bottom)));
@@ -860,9 +887,11 @@ public final class LevelCartography {
         boolean refunded = false;
         for (var at = bottom; isWallBlock(level.getBlockState(at)); at = at.above()) {
             var state = level.getBlockState(at);
-            var item = state.is(Blocks.OAK_FENCE) ? "oak_log" : state.is(Blocks.COBBLESTONE_WALL) || state.is(Blocks.COBBLESTONE)
-                    || state.is(Blocks.COBBLESTONE_STAIRS) ? "cobblestone" : "stone_bricks";
-            if (!free) {
+            var item = state.is(Blocks.OAK_FENCE) || state.is(Blocks.OAK_LOG) ? "oak_log"
+                    : state.is(Blocks.COBBLESTONE_WALL) || isCobblestone(state) ? "cobblestone" : "stone_bricks";
+            // A palisade's stake was cut from its logs: only a fence standing on the ground (the first walls) was a log.
+            boolean stake = state.is(Blocks.OAK_FENCE) && !at.equals(bottom);
+            if (!free && !stake) {
                 village.stockpile().deposit(ResourceId.parse(item), 1);
             }
             level.removeBlock(at, false);
@@ -876,8 +905,18 @@ public final class LevelCartography {
      * built ({@link WallsSavedData}): cobblestone anywhere else is someone's house.
      */
     private static boolean isWallBlock(BlockState state) {
-        return isThinWall(state) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.STONE_BRICKS)
-                || state.is(Blocks.COBBLESTONE_STAIRS) || state.is(Blocks.STONE_BRICK_STAIRS);
+        return isThinWall(state) || state.is(Blocks.OAK_LOG) || isCobblestone(state) || isBrick(state);
+    }
+
+    /** The blocks of a cobblestone wall: its stone, mossy or not, and its stairs. */
+    private static boolean isCobblestone(BlockState state) {
+        return state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE) || state.is(Blocks.COBBLESTONE_STAIRS);
+    }
+
+    /** The blocks of a brick wall: its stone bricks, mossy, cracked or whole, and its stairs. */
+    private static boolean isBrick(BlockState state) {
+        return state.is(Blocks.STONE_BRICKS) || state.is(Blocks.MOSSY_STONE_BRICKS) || state.is(Blocks.CRACKED_STONE_BRICKS)
+                || state.is(Blocks.STONE_BRICK_STAIRS);
     }
 
     /** The first walls: a fence, or a wall block, one thick. */
@@ -958,8 +997,9 @@ public final class LevelCartography {
         // The wall first, each stretch's stairs once the column they lead up to stands.
         var left = Stream.concat(
                         plan.get().columns().stream().flatMap(column -> wallSpot(column, plan.get(), mine).stream()),
-                        stairsOf(village).stream().flatMap(stair -> java.util.stream.IntStream.rangeClosed(1, stair.steps()).boxed()
-                                .flatMap(step -> stairSpot(stair, step, plan.get(), mine).stream())))
+                        Stream.concat(stairsOf(village).stream().flatMap(stair -> java.util.stream.IntStream.rangeClosed(1,
+                                        stair.steps()).boxed().flatMap(step -> stairSpot(stair, step, plan.get(), mine).stream())),
+                                battlementsOf(village).stream().flatMap(piece -> battlementSpot(piece, plan.get(), mine).stream())))
                 .toList();
         if (Walls.cost(plan.get().style(), village.stockpile()).isPresent()) {
             var spot = left.stream().filter(at -> !waiting(village, at)).min(nearest);
@@ -1004,6 +1044,11 @@ public final class LevelCartography {
         var style = plan.get().style();
         var mine = ours(village);
         var column = new Position(at.x(), 0, at.z());
+        var battlement = battlementsOf(village).stream().filter(found -> found.cell().equals(column)).findFirst();
+        if (battlement.isPresent()) {
+            return battlementSpot(battlement.get(), plan.get(), mine).filter(pos::equals).isPresent()
+                    && hang(village, battlement.get(), style, mine.get(column));
+        }
         var step = stairsOf(village).stream()
                 .flatMap(stair -> java.util.stream.IntStream.rangeClosed(1, stair.steps()).boxed()
                         .filter(number -> stair.cell(number).equals(column))
@@ -1039,28 +1084,111 @@ public final class LevelCartography {
         if (isWallBlock(level.getBlockState(pos))) {
             takeDown(village, pos); // RP.6: an older, lower or weaker column is rebuilt; its material back in stock
         }
-        var block = switch (style) {
-            case PALISADE -> Blocks.OAK_FENCE;
-            case STONE -> Blocks.COBBLESTONE;
-            case BRICK -> Blocks.STONE_BRICKS;
-        };
-        for (int up = 0; up < height; up++) {
+        // A palisade's column has a stake on top every other column: a fence post cut from its logs.
+        int blocks = height + (style == Walls.Style.PALISADE && step.isEmpty() && Walls.stake(at.x(), at.z()) ? 1 : 0);
+        for (int up = 0; up < blocks; up++) {
             var place = pos.above(up);
             if (!level.getBlockState(place).isAir()) {
                 level.removeBlock(place, false);
             }
-            var state = block.defaultBlockState();
+            var state = up >= height ? Blocks.OAK_FENCE.defaultBlockState()
+                    : wallBlock(style, Walls.weathering(style, place.getX(), place.getY(), place.getZ(), up, height));
             if (facing.isPresent() && up == height - 1) {
-                state = (style == Walls.Style.STONE ? Blocks.COBBLESTONE_STAIRS : Blocks.STONE_BRICK_STAIRS).defaultBlockState()
-                        .setValue(net.minecraft.world.level.block.StairBlock.FACING, facing.get());
+                state = stairOf(style).setValue(net.minecraft.world.level.block.StairBlock.FACING, facing.get());
             }
             level.setBlockAndUpdate(place, state);
         }
-        for (int up = 0; up < height; up++) {
+        for (int up = 0; up < blocks; up++) {
             var place = pos.above(up);
             level.setBlockAndUpdate(place, Block.updateFromNeighbourShapes(level.getBlockState(place), level, place));
         }
         built.add(village.id(), at);
+        return true;
+    }
+
+    /** A block of the wall of {@code style}, as weathered: logs for a palisade, stone with moss or cracks for the rest. */
+    private static BlockState wallBlock(Walls.Style style, Walls.Weathering weathering) {
+        return (switch (style) {
+            case PALISADE -> Blocks.OAK_LOG;
+            case STONE -> weathering == Walls.Weathering.MOSSY ? Blocks.MOSSY_COBBLESTONE : Blocks.COBBLESTONE;
+            case BRICK -> switch (weathering) {
+                case MOSSY -> Blocks.MOSSY_STONE_BRICKS;
+                case CRACKED -> Blocks.CRACKED_STONE_BRICKS;
+                case NONE -> Blocks.STONE_BRICKS;
+            };
+        }).defaultBlockState();
+    }
+
+    /** The stair of a wall of whole blocks: its steps, and the corbels of its battlements. */
+    private static BlockState stairOf(Walls.Style style) {
+        return (style == Walls.Style.STONE ? Blocks.COBBLESTONE_STAIRS : Blocks.STONE_BRICK_STAIRS).defaultBlockState();
+    }
+
+    /**
+     * Where a piece of the battlements goes, if it is still to be hung: once the column of wall it
+     * hangs from stands in the style of the plan, with room for it (air, or what may be built over).
+     * One hung at another height, or of a weaker stone, is hung again.
+     */
+    private Optional<BlockPos> battlementSpot(WallPlan.Battlement piece, WallPlan plan, Map<Position, BlockPos> mine) {
+        var cell = piece.cell();
+        var spot = new BlockPos(cell.x(), piece.bottom(), cell.z());
+        if (!level.isLoaded(spot)) {
+            return Optional.empty();
+        }
+        // The column it hangs from: beside it, or across the corner.
+        var wall = new Position(cell.x() + piece.dx(), 0, cell.z() + piece.dz());
+        var hangsFrom = piece.corner()
+                ? Stream.of(new Position(cell.x() + 1, 0, cell.z() + 1), new Position(cell.x() + 1, 0, cell.z() - 1),
+                        new Position(cell.x() - 1, 0, cell.z() + 1), new Position(cell.x() - 1, 0, cell.z() - 1))
+                .filter(plan.columns()::contains).toList()
+                : List.of(wall);
+        boolean stands = hangsFrom.stream().anyMatch(column -> {
+            var own = mine.get(column);
+            return own != null && wallSpot(column, plan, mine).isEmpty() && isWallBlock(level.getBlockState(own))
+                    && rank(level.getBlockState(own)) >= plan.style().ordinal();
+        });
+        if (!stands) {
+            return Optional.empty();
+        }
+        var own = mine.get(cell);
+        if (own != null && isWallBlock(level.getBlockState(own))) {
+            boolean done = own.equals(spot) && standing(own) >= piece.blocks()
+                    && rank(level.getBlockState(own)) >= plan.style().ordinal();
+            return done ? Optional.empty() : Optional.of(spot);
+        }
+        boolean room = Stream.iterate(spot, at -> at.above()).limit(piece.blocks()).allMatch(this::replaceable);
+        return room ? Optional.of(spot) : Optional.empty();
+    }
+
+    /**
+     * Hangs a piece of the battlements: a corbel (a stair upside down, its back to the wall; a
+     * whole block at a corner), the parapet over it and, every other cell, a merlon. Paid a block
+     * an item; what was hung here before (lower, or weaker) is taken down first, its stone back.
+     */
+    private boolean hang(Village village, WallPlan.Battlement piece, Walls.Style style, BlockPos before) {
+        var spot = new BlockPos(piece.cell().x(), piece.bottom(), piece.cell().z());
+        if (!level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(spot.getX(),
+                spot.getY(), spot.getZ(), spot.getX() + 1, spot.getY() + piece.blocks(), spot.getZ() + 1)).isEmpty()
+                || !free && !Walls.pay(style, village.stockpile(), piece.blocks())) {
+            notBefore.computeIfAbsent(village.id(), id -> new HashMap<>()).put(position(spot), level.getGameTime() + STAND_CLEAR_TICKS);
+            return false;
+        }
+        if (before != null && isWallBlock(level.getBlockState(before))) {
+            takeDown(village, before);
+            built.remove(village.id(), position(before));
+        }
+        var corbel = piece.corner() ? wallBlock(style, Walls.Weathering.NONE)
+                : stairOf(style).setValue(net.minecraft.world.level.block.StairBlock.FACING,
+                        Direction.getApproximateNearest(piece.dx(), 0, piece.dz()))
+                .setValue(net.minecraft.world.level.block.StairBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP);
+        for (int up = 0; up < piece.blocks(); up++) {
+            var place = spot.above(up);
+            if (!level.getBlockState(place).isAir()) {
+                level.removeBlock(place, false);
+            }
+            level.setBlockAndUpdate(place, up == 0 ? corbel : wallBlock(style, Walls.Weathering.NONE));
+        }
+        built.add(village.id(), position(spot));
         return true;
     }
 
@@ -1157,11 +1285,10 @@ public final class LevelCartography {
 
     /** Palisade 0, stone 1, brick 2 (the order of {@link Walls.Style}); the first thin walls count as a palisade. */
     private static int rank(BlockState state) {
-        if (state.is(Blocks.COBBLESTONE) || state.is(Blocks.COBBLESTONE_STAIRS)) {
+        if (isCobblestone(state)) {
             return Walls.Style.STONE.ordinal();
         }
-        return state.is(Blocks.STONE_BRICKS) || state.is(Blocks.STONE_BRICK_STAIRS) ? Walls.Style.BRICK.ordinal()
-                : Walls.Style.PALISADE.ordinal();
+        return isBrick(state) ? Walls.Style.BRICK.ordinal() : Walls.Style.PALISADE.ordinal();
     }
 
     private boolean replaceable(BlockPos pos) {

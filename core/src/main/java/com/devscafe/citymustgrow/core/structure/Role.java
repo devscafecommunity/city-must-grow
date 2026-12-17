@@ -87,7 +87,19 @@ public enum Role {
     BED_HEAD('B', Matter.FURNITURE),
     BED_FOOT('b', Matter.FURNITURE),
     /** A light standing on the floor: it takes no room. */
-    LIGHT('*', Matter.OPEN);
+    LIGHT('*', Matter.OPEN),
+    // What a village's own farms, wells and markets are made of.
+    /** Tilled soil, in place of the land's top block: what a field's crops grow on. */
+    FARMLAND('F', Matter.SOLID),
+    /** A source of water, in place of the land's top block: a field's channel, a well's shaft. */
+    WATER('O', Matter.OPEN),
+    /** A crop sown on the farmland under it. */
+    CROP('i', Matter.OPEN),
+    /** A composter, at the corner of a field. */
+    COMPOSTER('o', Matter.FURNITURE),
+    /** The cloth stretched over a market stall, and its other colour in the stripes. */
+    CANOPY('u', Matter.SOLID),
+    STRIPE('U', Matter.SOLID);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {
@@ -129,9 +141,9 @@ public enum Role {
         return this != OUTSIDE && this != CLEAR && this != GROUND;
     }
 
-    /** Whether it goes in once the body stands (a door, a bed, a light). */
+    /** Whether it goes in once the body stands (a door, a bed, a light, a crop). */
     public boolean detail() {
-        return matter == Matter.DOOR || matter == Matter.FURNITURE || this == LIGHT;
+        return matter == Matter.DOOR || matter == Matter.FURNITURE || this == LIGHT || this == CROP;
     }
 
     static Role of(int ordinal) {

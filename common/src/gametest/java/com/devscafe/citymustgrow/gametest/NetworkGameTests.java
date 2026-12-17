@@ -7,16 +7,20 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.network.LevelRoadGround;
 import com.devscafe.citymustgrow.common.network.LevelRoads;
 import com.devscafe.citymustgrow.common.persistence.NetworkSavedData;
+import com.devscafe.citymustgrow.core.app.RoadDressings;
+import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.network.Link;
 import com.devscafe.citymustgrow.core.network.Road;
 import com.devscafe.citymustgrow.core.network.RoadGround.Ground;
 import com.devscafe.citymustgrow.core.network.RoadPlanner;
 import com.devscafe.citymustgrow.core.network.RoadPoint;
 import com.devscafe.citymustgrow.core.network.VillageNetwork;
+import com.devscafe.citymustgrow.core.structure.Role;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
@@ -149,6 +153,67 @@ final class NetworkGameTests {
             helper.assertTrue(read.ground() == expected && read.y() == absolute.getY(),
                     block.getName().getString() + " should read as " + expected + " at " + absolute.getY() + ", got " + read);
         });
+        helper.succeed();
+    }
+
+    /**
+     * A road surveys a stone wall as something built, not as land at the height of its walk; a
+     * shallow paving, natural rock and a road's own blocks are land.
+     */
+    static void aRoadReadsAStoneWallAsBuiltNotAsLand(GameTestHelper helper) {
+        clearRoof(helper);
+        floor(helper, 0, 23, 0, 23, Blocks.GRASS_BLOCK);
+        var level = helper.getLevel();
+        for (int y = 1; y <= 4; y++) {
+            helper.setBlock(new BlockPos(4, y, 4), Blocks.COBBLESTONE);
+            helper.setBlock(new BlockPos(12, y, 4), Blocks.ANDESITE);
+            helper.setBlock(new BlockPos(16, y, 4), Blocks.STONE_BRICKS);
+        }
+        helper.setBlock(new BlockPos(8, 1, 4), Blocks.STONE_BRICKS);
+        var wallTop = helper.absolutePos(new BlockPos(4, 4, 4));
+        var paved = helper.absolutePos(new BlockPos(8, 1, 4));
+        var rock = helper.absolutePos(new BlockPos(12, 4, 4));
+        var ownTop = helper.absolutePos(new BlockPos(16, 4, 4));
+        var roads = new LevelRoads(level);
+        var survey = roads.survey(pos -> pos == ownTop.asLong());
+
+        var wall = survey.cell(wallTop.getX(), wallTop.getZ());
+        var street = survey.cell(paved.getX(), paved.getZ());
+        var hill = survey.cell(rock.getX(), rock.getZ());
+        var own = survey.cell(ownTop.getX(), ownTop.getZ());
+        floor(helper, 0, 23, 0, 23, Blocks.GRASS_BLOCK);
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(23, 5, 23)).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+
+        helper.assertTrue(wall.ground() == Ground.UNKNOWN, "a cobblestone wall is built, not land: " + wall);
+        helper.assertTrue(street.ground() == Ground.OPEN && street.y() == paved.getY(), "a paving on the ground is land: " + street);
+        helper.assertTrue(hill.ground() == Ground.OPEN && hill.y() == rock.getY(), "natural rock is land: " + hill);
+        helper.assertTrue(own.ground() == Ground.OPEN && own.y() == ownTop.getY(), "a road's own blocks are land: " + own);
+        helper.succeed();
+    }
+
+    /** A road dressed again changes its own blocks (a timber deck into stone), and only its own. */
+    static void aRoadReplacesWhatItLaidButNothingElse(GameTestHelper helper) {
+        clearRoof(helper);
+        floor(helper, 0, 23, 0, 23, Blocks.GRASS_BLOCK);
+        var level = helper.getLevel();
+        var mine = helper.absolutePos(new BlockPos(6, 1, 6));
+        var theirs = helper.absolutePos(new BlockPos(8, 1, 6));
+        helper.setBlock(new BlockPos(6, 1, 6), Blocks.SPRUCE_PLANKS);
+        helper.setBlock(new BlockPos(8, 1, 6), Blocks.SPRUCE_PLANKS);
+        var stone = Optional.of(ResourceId.parse("minecraft:stone_bricks"));
+        var works = List.of(
+                new RoadDressings.Work(mine.getX(), mine.getY(), mine.getZ(), Role.DECK, "minecraft:stone_bricks", Placement.Kind.SOLID, stone),
+                new RoadDressings.Work(theirs.getX(), theirs.getY(), theirs.getZ(), Role.DECK, "minecraft:stone_bricks", Placement.Kind.SOLID, stone));
+        var told = new java.util.ArrayList<BlockPos>();
+
+        int laid = new LevelRoads(level).lay(works, item -> true, mine::equals, told::add);
+        boolean mineChanged = level.getBlockState(mine).is(Blocks.STONE_BRICKS);
+        boolean theirsKept = level.getBlockState(theirs).is(Blocks.SPRUCE_PLANKS);
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(23, 2, 23)).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+
+        helper.assertTrue(laid == 1 && mineChanged, "the road's own timber gives way to stone, laid " + laid);
+        helper.assertTrue(theirsKept, "planks the road did not lay are left as they are");
+        helper.assertTrue(told.equals(List.of(mine)), "the block laid is remembered: " + told);
         helper.succeed();
     }
 

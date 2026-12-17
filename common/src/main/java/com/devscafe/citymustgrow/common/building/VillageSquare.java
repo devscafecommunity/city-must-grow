@@ -15,12 +15,11 @@ import net.minecraft.world.level.gamerules.GameRules;
 /**
  * The village square before there is a town hall: a lectern, a cartography table and the village
  * board side by side, a few steps from the bell. The board is where the village is read and,
- * with no merchant of its own, where it trades: villagers do not trade on their own. The lectern is where players read the village
- * ({@link com.devscafe.citymustgrow.common.info.VillageLectern}) and gives it a librarian; the
- * table gives it a cartographer. The two decide every work but the hall itself, so a hamlet has
+ * with no merchant of its own, where it trades: villagers do not trade on their own. The lectern
+ * gives it a librarian, the table a cartographer: the two decide every work but the hall itself, so a hamlet has
  * them from its first day instead of waiting for the hall that brings its own (RP.7).
  *
- * <p>Like the village chest, the pair is set only near a player (the center is entity-ticking) and
+ * <p>Like the village chest, they are set only near a player (the center is entity-ticking) and
  * only with {@code mob_griefing} on, and is set again if it goes missing. Once the hall stands the
  * square is left as it is: the hall has its own.
  */

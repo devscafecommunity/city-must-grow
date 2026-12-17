@@ -25,7 +25,10 @@ public final class Structures {
             new HallGenerator(),
             new WallTowerGenerator(),
             new GatehouseGenerator(),
-            new BridgeGenerator());
+            new BridgeGenerator(),
+            new FarmGenerator(),
+            new WellGenerator(),
+            new MarketGenerator());
     /**
      * The blueprints and recipes last asked for. A recipe always gives the same blueprint and a brief
      * the same recipe, and a village asks for the same few every time it weighs what to build (what

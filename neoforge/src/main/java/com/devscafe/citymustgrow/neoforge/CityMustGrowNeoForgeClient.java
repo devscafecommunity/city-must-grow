@@ -43,11 +43,14 @@ public final class CityMustGrowNeoForgeClient {
             event.register(MarketOffer.TYPE, (payload, context) -> client.onMarketOffer(payload));
             event.register(RequestState.TYPE, (payload, context) -> client.onRequestState(payload));
             event.register(com.devscafe.citymustgrow.protocol.VillagerCard.TYPE, (payload, context) -> client.onVillagerCard(payload));
+            event.register(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE, (payload, context) -> client.onVillagerSays(payload));
+            event.register(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, (payload, context) -> client.onCensusPanel(payload));
+            event.register(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, (payload, context) -> client.onGarrisonPanel(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
-            event.register(VillageKeys.OPEN_BOOK);
+            event.register(VillageKeys.SUMMARY);
             event.register(VillageKeys.BUILD_ZONES);
         });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));

@@ -45,5 +45,7 @@ neoForge {
 dependencies {
     api project(':core')
     api project(':protocol')
+    // Guava's annotations, so javac can read ImmutableSet (in VillagerProfession's constructor) under -Xlint:all.
+    compileOnly 'com.google.errorprone:error_prone_annotations:2.36.0'
     testImplementation testFixtures(project(':core'))
 }
