@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class SettlersTest {
 
     /** Every open place fills: the outcome does not hang on chance. */
-    private static final Boom SURE = new Boom(true, 4, VillageLevel.TOWN, 1000, 2);
+    private static final Boom SURE = new Boom(true, 4, VillageLevel.TOWN, 1000, 2, 5);
 
     /** A village born with its town hall: four people in its four beds, food in store for many more. */
     private static Village born() {
@@ -24,9 +24,14 @@ class SettlersTest {
     }
 
     private static void live(Village village, Boom rules, int days) {
+        live(village, rules, 0, days);
+    }
+
+    /** Lives the days {@code from} to {@code from + days - 1}; the fixture's villages are founded on day 0. */
+    private static void live(Village village, Boom rules, long from, int days) {
         var settlers = new Settlers(new PopulationGrowth(DefaultEconomy.create().diet(), StandardSystems.RESERVE_DAYS, 1.0),
                 () -> rules);
-        for (int day = 0; day < days; day++) {
+        for (long day = from; day < from + days; day++) {
             settlers.simulateDay(village, new DayContext(day, village.random()));
         }
     }
@@ -73,19 +78,40 @@ class SettlersTest {
     }
 
     @Test
-    void nobody_settles_an_empty_village_or_one_that_is_rationing() {
-        var empty = SimulationFixture.village(3, 0, 200);
+    void nobody_settles_an_empty_village_past_its_truce_or_one_that_is_rationing() {
+        var empty = SimulationFixture.village(3, 0, 2_000);
         empty.updateHomes(4);
         var hungry = born();
         for (int day = 0; day < Life.RATIONING_AFTER_DAYS; day++) {
             hungry.life().hungryDay();
         }
 
-        live(empty, SURE, 10);
+        live(empty, SURE, SURE.truceDays(), 10);
         live(hungry, SURE, 10);
 
         assertThat(empty.population()).isZero();
         assertThat(hungry.population()).isEqualTo(4);
+    }
+
+    @Test
+    void a_village_that_lost_everyone_in_its_truce_is_settled_again() {
+        var emptied = SimulationFixture.village(3, 0, 2_000);
+        emptied.updateHomes(4);
+
+        live(emptied, SURE, 1);
+
+        assertThat(emptied.population()).isEqualTo(SURE.mostPerDay());
+    }
+
+    @Test
+    void the_truce_lasts_its_days_from_the_founding_and_never_for_a_village_of_unknown_age() {
+        var founded = java.util.OptionalLong.of(10);
+
+        assertThat(Boom.DEFAULT.inTruce(founded, 10)).isTrue();
+        assertThat(Boom.DEFAULT.inTruce(founded, 10 + Boom.DEFAULT.truceDays() - 1)).isTrue();
+        assertThat(Boom.DEFAULT.inTruce(founded, 10 + Boom.DEFAULT.truceDays())).isFalse();
+        assertThat(Boom.DEFAULT.inTruce(java.util.OptionalLong.empty(), 10)).isFalse();
+        assertThat(Boom.OFF.inTruce(founded, 10)).isFalse();
     }
 
     @Test

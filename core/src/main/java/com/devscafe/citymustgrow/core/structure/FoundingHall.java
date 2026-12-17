@@ -15,8 +15,14 @@ import java.util.Optional;
  */
 public final class FoundingHall {
 
-    /** The people a generated village starts with, each with a bed in the hall. */
+    /** The beds in the hall. */
     public static final int BEDS = 4;
+    /**
+     * The people a generated village starts with: more than the hall has beds. Those without one
+     * camp till the first houses go up (the founding boom, decision geracao-de-vilas §10); a village
+     * of ten has the hands to build them, and to spare some for its guards.
+     */
+    public static final int FOUNDERS = 10;
     /** The sizes the level-1 hall takes (town_hall.json), walls and eaves included. */
     static final int MIN_WIDTH = 13;
     static final int MAX_WIDTH = 15;

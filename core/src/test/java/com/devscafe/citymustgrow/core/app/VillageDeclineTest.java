@@ -147,6 +147,7 @@ class VillageDeclineTest {
         assertThat(restored.level()).isEqualTo(VillageLevel.VILLAGE);
         assertThat(restored.peakLevel()).isEqualTo(VillageLevel.TOWN);
         assertThat(restored.life().fortune().shortDays()).isEqualTo(village.life().fortune().shortDays());
+        assertThat(restored.life().fortune().founded()).hasValue(0);
         assertThat(restored.snapshot()).isEqualTo(saved);
     }
 
@@ -161,5 +162,6 @@ class VillageDeclineTest {
                 saved.simulatedUntil(), saved.level(), saved.census());
 
         assertThat(Village.restore(old).peakLevel()).isEqualTo(VillageLevel.TOWN);
+        assertThat(Village.restore(old).life().fortune().founded()).as("founded long ago, as far as anyone knows").isEmpty();
     }
 }

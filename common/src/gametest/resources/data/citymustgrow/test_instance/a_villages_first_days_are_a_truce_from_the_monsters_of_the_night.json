@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_villages_first_days_are_a_truce_from_the_monsters_of_the_night",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 20
+}

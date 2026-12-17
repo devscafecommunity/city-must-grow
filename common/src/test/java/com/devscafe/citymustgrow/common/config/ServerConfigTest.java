@@ -142,9 +142,9 @@ class ServerConfigTest {
         assertThat(ServerConfig.parse(json("{}"), problems::add).boom())
                 .isEqualTo(com.devscafe.citymustgrow.core.village.Boom.DEFAULT);
         var config = ServerConfig.parse(json("{\"boom\": {\"enabled\": false, \"pioneers\": 6, \"until_level\": 4, "
-                + "\"arrival_permille\": 250, \"most_per_day\": 3}}"), problems::add);
+                + "\"arrival_permille\": 250, \"most_per_day\": 3, \"truce_days\": 2}}"), problems::add);
 
-        assertThat(config.boom()).isEqualTo(new com.devscafe.citymustgrow.core.village.Boom(false, 6, 4, 250, 3));
+        assertThat(config.boom()).isEqualTo(new com.devscafe.citymustgrow.core.village.Boom(false, 6, 4, 250, 3, 2));
         assertThat(ServerConfig.parse(config.toJson(), problems::add)).isEqualTo(config);
         assertThat(problems).isEmpty();
 

@@ -137,7 +137,8 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 whole(json, "pioneers", d.pioneers(), 0, problems),
                 whole(json, "until_level", d.untilLevel(), 1, problems),
                 whole(json, "arrival_permille", d.arrivalPermille(), 0, 1000, problems),
-                whole(json, "most_per_day", d.mostPerDay(), 0, problems));
+                whole(json, "most_per_day", d.mostPerDay(), 0, problems),
+                whole(json, "truce_days", d.truceDays(), 0, problems));
     }
 
     /** The decline section (decision historia-das-vilas §4): the switch and its numbers. */
@@ -242,6 +243,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         boomJson.addProperty("until_level", boom.untilLevel());
         boomJson.addProperty("arrival_permille", boom.arrivalPermille());
         boomJson.addProperty("most_per_day", boom.mostPerDay());
+        boomJson.addProperty("truce_days", boom.truceDays());
         json.add("boom", boomJson);
         return json;
     }

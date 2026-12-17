@@ -111,6 +111,8 @@ public final class DimensionRuntime {
     /** Puts back what attacks take from the village's buildings (R3.12). */
     private final LevelRepairs repairs;
     private final CartographerTraining training;
+    /** A village's first days: no monster lingers on its land (decision geracao-de-vilas §10). */
+    private final com.devscafe.citymustgrow.common.defense.FoundingTruce truce;
     /** Last HUD status sent to each player in this dimension. */
     private final Map<UUID, VillageStatus> statusSent = new HashMap<>();
     /** When each village last looked over its square ({@link VillageSquare}); not saved: a look costs nothing. */
@@ -124,8 +126,10 @@ public final class DimensionRuntime {
                              StorehouseKeeper storehouses, TemplateBlueprints blueprints, ContentHolder content,
                              LevelGrowth growth, NetworkRuntime network, LevelDefense defense, LevelMerchants merchants,
                              ColonyService colony, ColonyMaterializer colonies, LevelCrafting crafting,
-                             LevelFastGrowth fastGrowth, LevelRepairs repairs) {
+                             LevelFastGrowth fastGrowth, LevelRepairs repairs,
+                             com.devscafe.citymustgrow.common.defense.FoundingTruce truce) {
         this.level = level;
+        this.truce = truce;
         this.villages = villages;
         this.founder = founder;
         this.simulation = simulation;
@@ -296,7 +300,9 @@ public final class DimensionRuntime {
                         (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)),
                 new LevelFastGrowth(level, villages, growth, content::content, personas),
                 remember(repairsLater, new LevelRepairs(level, villages, blueprints, () -> constructions(villages, content),
-                        defense::underAttack)));
+                        defense::underAttack)),
+                new com.devscafe.citymustgrow.common.defense.FoundingTruce(level, villages, growth.lands()::of,
+                        () -> config.get().boom()));
     }
 
     private static <T> T remember(java.util.concurrent.atomic.AtomicReference<T> holder, T value) {
@@ -361,6 +367,11 @@ public final class DimensionRuntime {
 
     public LevelDefense defense() {
         return defense;
+    }
+
+    /** The truce of the villages' first days. */
+    public com.devscafe.citymustgrow.common.defense.FoundingTruce truce() {
+        return truce;
     }
 
     /** Relations, caravans and roads between the villages of this dimension. */

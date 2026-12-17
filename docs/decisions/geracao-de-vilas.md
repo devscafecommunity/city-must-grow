@@ -174,3 +174,25 @@ e a vila cresce só por nascimentos.
 - Na simulação pura, as vilas nunca sobem de nível, por isso os cenários de equilíbrio contam com
   os colonos: a população fica entre 0 e camas + colonos.
 
+### 10.1 Dez fundadores e a trégua dos primeiros dias
+
+Segundo playtest (2026-12-17): a vila tem de começar com pelo menos 10 aldeões e não pode ser
+castigada logo no início. Os ataques de zombies à noite matavam os fundadores e, com todos
+mortos, nada mais acontecia.
+
+- **Dez fundadores** (`FoundingHall.FOUNDERS`; `founders` no JSON da estrutura, de 1 a 64). A câmara
+  continua com 4 camas e os fundadores repartem-se por elas; os que não têm cama acampam até
+  haver casas, como os colonos do boom. Com 10 pessoas há braços para as primeiras obras e gente
+  para a guarnição. Uma câmara gerada antes desta mudança mantém um fundador por cama.
+- **Provisões de fundação** à medida de 10 pessoas (`founding/default.json`): 64 troncos,
+  64 pedras, 60 pães, 80 trigos e 40 esmeraldas. A primeira quinta pode começar no primeiro dia,
+  e a vila não entra em racionamento enquanto a lavoura ainda não dá.
+- **Trégua** (`boom.truce_days`, 5 dias desde a fundação, guardados em `Fortune.founded`):
+  - os monstros que o mundo gera nas terras da vila desaparecem num sopro de fumo antes de chegarem
+    às pessoas (`FoundingTruce`, uma vez por segundo, onde o mundo corre). Ficam os que alguém
+    guarda (com nome, de um spawner, de um teste) e os atacantes de um raid, que é o jogador que o
+    traz;
+  - se mesmo assim a vila perder toda a gente, continuam a chegar colonos durante a trégua. Passada
+    a trégua, uma vila vazia é abandonada como antes.
+  - Uma vila de um save antigo não tem dia de fundação e não tem trégua.
+

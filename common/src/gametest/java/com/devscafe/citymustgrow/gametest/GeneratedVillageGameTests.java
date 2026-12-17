@@ -59,7 +59,8 @@ final class GeneratedVillageGameTests {
     }
 
     /**
-     * The founding hall stands where it was planned: a bell, a bed and a person for each founder.
+     * The founding hall stands where it was planned: a bell, its beds and the village's ten founders
+     * (more than the beds: the rest camp till the first houses go up), every bed with someone by it.
      * The village found at its bell takes it as its town hall, with no plot set aside for another.
      */
     static void aGeneratedVillageIsBornWithItsTownHall(GameTestHelper helper) {
@@ -83,14 +84,21 @@ final class GeneratedVillageGameTests {
         var area = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1);
         var people = level.getEntitiesOfClass(Villager.class, area);
         helper.assertTrue(bells.size() == 1, "the hall should hang one bell, not " + bells.size());
-        helper.assertTrue(beds == FoundingHall.BEDS, "the hall should have a bed for each founder, not " + beds);
-        helper.assertTrue(people.size() == FoundingHall.BEDS, "each founder should stand by their bed, not " + people.size());
+        helper.assertTrue(beds == FoundingHall.BEDS, "the hall should have " + FoundingHall.BEDS + " beds, not " + beds);
+        helper.assertTrue(people.size() == FoundingHall.FOUNDERS, "the village should be born with "
+                + FoundingHall.FOUNDERS + " people, not " + people.size());
+        long byABed = blocks.stream()
+                .filter(pos -> level.getBlockState(pos).getBlock() instanceof BedBlock
+                        && level.getBlockState(pos).getValue(BedBlock.PART) == BedPart.HEAD)
+                .filter(bed -> people.stream().anyMatch(person -> person.blockPosition().closerThan(bed, 3)))
+                .count();
+        helper.assertTrue(byABed == FoundingHall.BEDS, "someone should stand by every bed, only " + byABed + " do");
 
         var bell = bells.getFirst();
         var village = Village.found(new VillageId(UUID.randomUUID()),
                 VillageSite.at(SettlementScanner.position(bell), Landscape.PLAINS), "Berço Teste", level.getSeed(),
                 level.getGameTime());
-        village.growPopulation(FoundingHall.BEDS);
+        village.growPopulation(FoundingHall.FOUNDERS);
         villages(helper).save(village);
         var found = GeneratedHall.adopt(level, village, piece);
 
