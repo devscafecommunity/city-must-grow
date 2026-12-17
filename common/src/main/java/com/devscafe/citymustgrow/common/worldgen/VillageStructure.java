@@ -91,25 +91,25 @@ public final class VillageStructure extends Structure {
     }
 
     /**
-     * The y of the ground the hall stands on: the mean of its corners and middle, as the game seats
-     * its own structures (the terrain is then fitted round it). Empty over water: a village is not
-     * founded in a lake.
+     * The y of the ground the hall stands on ({@link Seat}), read at its corners, the middles of
+     * its sides and its middle; empty where a village cannot stand.
      */
     private static OptionalInt ground(ChunkGenerator generator, RandomState randomState, LevelHeightAccessor height,
                                       int x, int z, int width, int depth) {
-        int sum = 0;
-        int[][] samples = {{x, z}, {x + width - 1, z}, {x, z + depth - 1}, {x + width - 1, z + depth - 1},
-            {x + width / 2, z + depth / 2}};
-        for (var sample : samples) {
-            int surface = generator.getFirstOccupiedHeight(sample[0], sample[1], Heightmap.Types.WORLD_SURFACE_WG, height,
-                    randomState);
-            var column = generator.getBaseColumn(sample[0], sample[1], height, randomState);
-            if (!column.getBlock(surface - 1).getFluidState().isEmpty()) {
-                return OptionalInt.empty();
+        int[] xs = {x, x + width / 2, x + width - 1};
+        int[] zs = {z, z + depth / 2, z + depth - 1};
+        var tops = new int[xs.length * zs.length];
+        boolean wet = false;
+        int i = 0;
+        for (int sx : xs) {
+            for (int sz : zs) {
+                int surface = generator.getFirstOccupiedHeight(sx, sz, Heightmap.Types.WORLD_SURFACE_WG, height, randomState);
+                var column = generator.getBaseColumn(sx, sz, height, randomState);
+                wet |= !column.getBlock(surface - 1).getFluidState().isEmpty();
+                tops[i++] = surface - 1;
             }
-            sum += surface - 1;
         }
-        return OptionalInt.of(Math.round(sum / (float) samples.length));
+        return Seat.of(tops, wet, generator.getSeaLevel());
     }
 
     @Override

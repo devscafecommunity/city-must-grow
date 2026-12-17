@@ -125,7 +125,10 @@ nem mudar blocos de sítio.
   longe da porta (as de telhado plano, de arenito, não têm campanário).
 - **Estrutura e peça** (`common.worldgen`): `VillageStructure.plan` é função pura de seed do mundo,
   chunk e paisagem. Escolhe o desenho e a rotação, centra a câmara no chunk (cabe dentro dele) e
-  assenta-a na média das alturas do gerador; recusa água. A `FoundingHallPiece` guarda a receita,
+  assenta-a na média das alturas do gerador em 9 pontos (`Seat`). Recusa água, encostas com mais de
+  6 blocos de desnível e chão abaixo do nível do mar: o `beard_thin` escava o terreno à volta até ao
+  chão da câmara, e o jogo enche de água o que fica escavado abaixo do mar. Na praia, a câmara ficava
+  num fosso de onde os guardas não saíam. A `FoundingHallPiece` guarda a receita,
   a origem e a rotação. Cada chunk põe a parte que lhe cabe, enche o chão por baixo do soalho, pendura
   o sino e põe um villager persistente ao pé de cada cama.
 - **Adoção** (`building.GeneratedHall`): a vila encontrada no sino toma a câmara como sua. Regista o
