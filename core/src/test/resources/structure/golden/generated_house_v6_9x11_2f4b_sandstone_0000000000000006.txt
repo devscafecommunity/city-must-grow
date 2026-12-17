@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v5/9x11/2f4b/sandstone/0000000000000006
+citymustgrow:generated/house/v6/9x11/2f4b/sandstone/0000000000000006
 front SOUTH
 y=0
 ppppppppp

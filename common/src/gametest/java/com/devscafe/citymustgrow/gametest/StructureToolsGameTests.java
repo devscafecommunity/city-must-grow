@@ -34,22 +34,24 @@ public final class StructureToolsGameTests {
         var wrong = new ArrayList<String>();
         try {
             check(wrong, "inspect before any gallery", executeAt(helper, from, STRUCTURE + "inspect") == 0);
-            check(wrong, "gallery", executeAt(helper, from, STRUCTURE + "gallery 2 5 5 1 1 oak") == 1);
-            // Houses of 5 a side, 3 apart, the first 2 aside of whoever asked; a sign at each one's corner.
+            check(wrong, "gallery", executeAt(helper, from, STRUCTURE + "gallery 2 7 7 1 1 oak") == 1);
+            // Houses of 7 a side, 3 apart, the first 2 aside of whoever asked; a sign at each one's corner.
             var first = from.offset(2, 0, 2);
-            var second = from.offset(10, 0, 2);
+            var second = from.offset(12, 0, 2);
             check(wrong, "a sign by each house", level.getBlockEntity(first.offset(-1, 0, -1)) instanceof SignBlockEntity
                     && level.getBlockEntity(second.offset(-1, 0, -1)) instanceof SignBlockEntity);
-            check(wrong, "two houses stand", doors(level, first, 5) == 2 && doors(level, second, 5) == 2);
+            check(wrong, "two houses stand", doors(level, first, 7) == 2 && doors(level, second, 7) == 2);
             check(wrong, "the seeds differ on the signs", !text(level, first.offset(-1, 0, -1)).equals(text(level, second.offset(-1, 0, -1)))
-                    && text(level, first.offset(-1, 0, -1)).startsWith("5x5 1f1b|oak|"));
+                    && text(level, first.offset(-1, 0, -1)).startsWith("7x7 1f1b|oak|"));
             check(wrong, "inspect the nearest", executeAt(helper, second, STRUCTURE + "inspect") == 1);
             check(wrong, "inspect by id", execute(helper, STRUCTURE + "inspect " + HOUSE) == 1);
             check(wrong, "what is no recipe", execute(helper, STRUCTURE + "inspect minecraft:stone") == 0);
             check(wrong, "a recipe that gives nothing", execute(helper,
                     STRUCTURE + "inspect citymustgrow:generated/house/v" + HouseGenerator.VERSION + "/5x5/1f6b/oak/0000000000000000") == 0);
             check(wrong, "survey one size", execute(helper, STRUCTURE + "survey 3 7 7") == 3);
-            check(wrong, "survey every size", execute(helper, STRUCTURE + "survey 1") == 121);
+            // Every size the plot's palette allows: 7 to 15 a side under a sloped roof, 5 to 15 where it builds flat.
+            int surveyed = execute(helper, STRUCTURE + "survey 1");
+            check(wrong, "survey every size", surveyed == 81 || surveyed == 121);
             check(wrong, "a survey too large", execute(helper, STRUCTURE + "survey 6000") == 0);
 
             clear(level, middle);

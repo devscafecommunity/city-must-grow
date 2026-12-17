@@ -383,7 +383,7 @@ final class StreetsAndUpgradesGameTests {
         var tallType = content.buildings().stream().filter(type -> type.id().equals(TWO_STOREY_HOUSE)).findFirst().orElseThrow();
         // A house whose seed leaves room for the stairs it will get: not every one of this size does.
         var recipe = java.util.stream.LongStream.range(0, 200)
-                .mapToObj(seed -> new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, 7, 9, "oak", seed))
+                .mapToObj(seed -> new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, 7, 10, "oak", seed))
                 .filter(candidate -> Structures.emit(candidate.formed(2, 4).in("oak_brick")).isPresent())
                 .findFirst().orElseThrow();
 
@@ -468,9 +468,18 @@ final class StreetsAndUpgradesGameTests {
                 continue;
             }
             var at = pos(Orientation.place(lot, loaded.blueprint(), rotation, placement));
-            var wanted = loaded.palette().get(placement.state());
+            // Turned as the house is: a door or a bed faces the way the lot's rotation took it.
+            var wanted = com.devscafe.citymustgrow.common.building.LevelConstruction.turned(loaded.palette().get(placement.state()),
+                    rotation);
             var found = level.getBlockState(at);
-            boolean there = placement.kind() == Placement.Kind.AIR ? found.isAir() || found.canBeReplaced() : found.equals(wanted);
+            // A step joins the steps beside it as the world places it (a roof's corner where its eaves
+            // meet its verge): its shape is the world's, as with the repairs, which read the block only.
+            boolean there = placement.kind() == Placement.Kind.AIR ? found.isAir() || found.canBeReplaced()
+                    : found.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.STAIRS_SHAPE)
+                            && wanted.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.STAIRS_SHAPE)
+                    ? found.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.STAIRS_SHAPE,
+                            wanted.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.STAIRS_SHAPE)).equals(wanted)
+                    : found.equals(wanted);
             if (!there) {
                 wrong.add(at.toShortString() + " wants " + wanted + " has " + found);
             }

@@ -59,10 +59,10 @@ final class DemolitionAndKingdomGameTests {
     private static final ResourceId IMPROVED_HOUSE = ResourceId.parse("citymustgrow:improved_house");
     private static final ResourceId FARM = ResourceId.parse("citymustgrow:farm");
     /** Generated houses the playtests built (their sizes and seeds, today's version): 6 by 5 and 7 by 7, a floor and a bed each. */
-    private static final ResourceId SMALL = house("6x5/1f1b/oak/a6a3f334e01d8d7f");
+    private static final ResourceId SMALL = house("7x7/1f1b/oak/a6a3f334e01d8d7f");
     private static final ResourceId SQUARE = house("7x7/1f1b/oak/21aed04d8a0481bf");
-    /** The same house as {@link #SMALL}, grown to 13 long with two beds. */
-    private static final ResourceId LONG = house("13x5/1f2b/oak/a6a3f334e01d8d7f");
+    /** The same house as {@link #SMALL}, grown to 15 long with two beds. */
+    private static final ResourceId LONG = house("15x7/1f2b/oak/a6a3f334e01d8d7f");
     private static final int ROOF = 12;
     private static final int BIG = 47;
     private static final int BIG_ROOF = 8;
@@ -101,14 +101,14 @@ final class DemolitionAndKingdomGameTests {
         var world = new LevelConstruction(level, blueprints);
         var terrain = new LevelTerrain(level);
         // Two houses with a path's width between them, and a fence round the first one's other sides: it can only grow east.
-        var first = lot(helper, HOUSE, 4, 8, 9, 12);
-        var second = lot(helper, HOUSE, 12, 8, 17, 12);
-        for (int z = 7; z <= 13; z++) {
+        var first = lot(helper, HOUSE, 4, 8, 10, 14);
+        var second = lot(helper, HOUSE, 13, 8, 19, 14);
+        for (int z = 7; z <= 15; z++) {
             helper.setBlock(new BlockPos(3, 1, z), Blocks.COBBLESTONE_WALL);
         }
-        for (int x = 4; x <= 9; x++) {
+        for (int x = 4; x <= 10; x++) {
             helper.setBlock(new BlockPos(x, 1, 7), Blocks.COBBLESTONE_WALL);
-            helper.setBlock(new BlockPos(x, 1, 13), Blocks.COBBLESTONE_WALL);
+            helper.setBlock(new BlockPos(x, 1, 15), Blocks.COBBLESTONE_WALL);
         }
         int firstTurn = raise(level, village, first, small, world);
         int secondTurn = raise(level, village, second, small, world);

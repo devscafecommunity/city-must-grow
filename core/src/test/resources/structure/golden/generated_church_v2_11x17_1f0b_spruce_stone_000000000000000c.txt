@@ -1,4 +1,4 @@
-citymustgrow:generated/church/v1/11x17/1f0b/spruce_stone/000000000000000c
+citymustgrow:generated/church/v2/11x17/1f0b/spruce_stone/000000000000000c
 front NORTH
 y=0
 ,,,,nnn,,,,

@@ -37,7 +37,7 @@ import java.util.List;
 public final class ChurchGenerator implements StructureGenerator {
 
     public static final String TYPE = "church";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public static final int MIN_SIZE = 7;
     public static final int MAX_SIZE = 41;
     public static final int MAX_GRADE = 3;
@@ -304,8 +304,9 @@ public final class ChurchGenerator implements StructureGenerator {
         }
 
         /**
-         * Whether the column stands right before a face of a tower (or by its corner too, for an
-         * eave), where no lower roof may stick out against it.
+         * Whether the column stands right before a face of a tower, where no lower roof may stick out
+         * against it. By the tower's corner an eave runs on to it: a lower roof ends against the tower,
+         * never one short of it (no roof ends flush with its wall).
          */
         private boolean facesStrong(int x, int z, boolean eave) {
             for (var volume : volumes) {
@@ -314,7 +315,7 @@ public final class ChurchGenerator implements StructureGenerator {
                 }
                 boolean alongX = x >= volume.x0() && x <= volume.x1() && (z == volume.z0() - 1 || z == volume.z1() + 1);
                 boolean alongZ = z >= volume.z0() && z <= volume.z1() && (x == volume.x0() - 1 || x == volume.x1() + 1);
-                if (alongX || alongZ || (eave && volume.ring(x, z))) {
+                if (alongX || alongZ) {
                     return true;
                 }
             }

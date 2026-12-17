@@ -16,8 +16,8 @@ class HouseGeneratorTest {
 
     @Test
     void every_size_and_seed_gives_a_sound_house_of_that_size() {
-        for (int width = HouseGenerator.MIN_SIZE; width <= HouseGenerator.MAX_SIZE; width++) {
-            for (int depth = HouseGenerator.MIN_SIZE; depth <= HouseGenerator.MAX_SIZE; depth++) {
+        for (int width = HouseGenerator.MIN_SLOPED; width <= HouseGenerator.MAX_SIZE; width++) {
+            for (int depth = HouseGenerator.MIN_SLOPED; depth <= HouseGenerator.MAX_SIZE; depth++) {
                 for (long seed = 0; seed < SEEDS; seed++) {
                     var plan = Houses.plan(width, depth, seed * 7_919 + width * 31L + depth);
                     var grid = plan.grid();
@@ -38,15 +38,15 @@ class HouseGeneratorTest {
 
     @Test
     void the_door_is_in_the_front_wall_and_opens_onto_the_land() {
-        for (int size = HouseGenerator.MIN_SIZE; size <= 9; size++) {
+        for (int size = HouseGenerator.MIN_SLOPED; size <= 9; size++) {
             for (long seed = 0; seed < 100; seed++) {
-                var plan = Houses.plan(size, 14 - size, seed);
+                var plan = Houses.plan(size, 16 - size, seed);
                 var grid = plan.grid();
                 var door = plan.anchors(Anchor.Kind.ENTRANCE).getFirst();
                 var front = plan.front();
                 int outX = door.x() + front.dx();
                 int outZ = door.z() + front.dz();
-                var what = size + "x" + (14 - size) + " seed " + seed + "\n" + grid.render();
+                var what = size + "x" + (16 - size) + " seed " + seed + "\n" + grid.render();
 
                 assertThat(door.facing()).as(what).isEqualTo(front);
                 assertThat(grid.role(door.x(), 1, door.z())).as(what).isEqualTo(Role.DOOR_LOWER);
@@ -76,8 +76,8 @@ class HouseGeneratorTest {
     @Test
     void the_ridge_runs_along_the_longer_side() {
         for (long seed = 0; seed < 50; seed++) {
-            var long_ = Houses.plan(5, 9, seed).grid();
-            var wide = Houses.plan(9, 5, seed).grid();
+            var long_ = Houses.plan(7, 11, seed).grid();
+            var wide = Houses.plan(11, 7, seed).grid();
 
             assertThat(Houses.cells(long_, Role.ROOF)).allMatch(cell -> long_.facing(cell.x(), cell.y(), cell.z()).dz() == 0);
             assertThat(Houses.cells(wide, Role.ROOF)).allMatch(cell -> wide.facing(cell.x(), cell.y(), cell.z()).dx() == 0);
@@ -101,13 +101,23 @@ class HouseGeneratorTest {
     }
 
     @Test
-    void every_house_wide_enough_has_eaves() {
-        var narrow = LongStream.range(0, 50).mapToObj(seed -> Houses.plan(HouseGenerator.EAVES_FROM - 1, 9, seed).grid());
-        var wide = LongStream.range(0, 50).mapToObj(seed -> Houses.plan(HouseGenerator.EAVES_FROM, 11, seed).grid());
-
-        assertThat(narrow).noneMatch(HouseGeneratorTest::hasEaves);
-        // No roof of a house that can spare the room ends flush with its walls.
-        assertThat(wide).allMatch(HouseGeneratorTest::hasEaves);
+    void no_sloped_roof_ends_flush_with_a_wall_eaves_at_its_sides_and_a_verge_past_its_gable_ends() {
+        for (int width = HouseGenerator.MIN_SLOPED; width <= HouseGenerator.MAX_SIZE; width++) {
+            for (int depth = HouseGenerator.MIN_SLOPED; depth <= HouseGenerator.MAX_SIZE; depth++) {
+                for (long seed = 0; seed < 4; seed++) {
+                    var grid = Houses.plan(width, depth, seed).grid();
+                    var what = width + "x" + depth + " seed " + seed + "\n" + grid.render();
+                    assertThat(hasEaves(grid)).as(what).isTrue();
+                    assertThat(hasVerge(grid)).as(what).isTrue();
+                }
+            }
+        }
+        // A house too small to spare a cell of roof past each wall is not drawn under a sloped roof.
+        assertThat(Structures.generate(Houses.recipe(HouseGenerator.MIN_SLOPED - 1, 9, 1L))).isInstanceOf(Outcome.Inviable.class);
+        assertThat(Structures.generate(Houses.recipe(9, HouseGenerator.MIN_SLOPED - 1, 1L))).isInstanceOf(Outcome.Inviable.class);
+        // Where it builds flat it is: a flat roof lies on its walls.
+        assertThat(Structures.generate(new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, HouseGenerator.MIN_SIZE,
+                HouseGenerator.MIN_SIZE, 1, 1, "sandstone", 1L))).isInstanceOf(Outcome.Built.class);
     }
 
     /** Eaves are roof with nothing of the house under it down to the land, the wall's foot one step up the slope. */
@@ -168,14 +178,6 @@ class HouseGeneratorTest {
     }
 
     @Test
-    void only_a_house_long_enough_has_its_roof_out_over_the_gable_ends() {
-        assertThat(LongStream.range(0, 50).mapToObj(seed -> Houses.plan(5, HouseGenerator.VERGE_FROM - 1, seed).grid()))
-                .noneMatch(HouseGeneratorTest::hasVerge);
-        assertThat(LongStream.range(0, 50).mapToObj(seed -> Houses.plan(6, HouseGenerator.VERGE_FROM, seed).grid()))
-                .allMatch(HouseGeneratorTest::hasVerge);
-    }
-
-    @Test
     void a_house_is_dressed_a_base_under_its_walls_a_plate_over_them_a_chimney_over_the_ridge() {
         for (long seed = 0; seed < 50; seed++) {
             var grid = Houses.plan(9, 12, seed).grid();
@@ -214,8 +216,8 @@ class HouseGeneratorTest {
         assertThat(inviable(house.formed(3, 1))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(1, 0))).isEqualTo(Phase.PROGRAM);
         assertThat(inviable(house.formed(1, 7))).isEqualTo(Phase.PROGRAM);
-        assertThat(inviable(new StructureRecipe("house", 5, 4, 7, "oak", 1L))).isEqualTo(Phase.MASSING);
-        assertThat(inviable(new StructureRecipe("house", 5, 7, 16, "oak", 1L))).isEqualTo(Phase.MASSING);
+        assertThat(inviable(new StructureRecipe("house", HouseGenerator.VERSION, 4, 7, "oak", 1L))).isEqualTo(Phase.MASSING);
+        assertThat(inviable(new StructureRecipe("house", HouseGenerator.VERSION, 7, 16, "oak", 1L))).isEqualTo(Phase.MASSING);
         assertThat(Structures.generate(house)).isInstanceOf(Outcome.Built.class);
         assertThat(Structures.emit(new StructureRecipe("house", 1, 7, 7, "oak", 1L))).isEmpty();
     }
@@ -228,12 +230,13 @@ class HouseGeneratorTest {
                     for (long seed = 0; seed < SEEDS; seed++) {
                         var recipe = Houses.recipe(size, size + 1, seed * 31 + size).formed(floors, beds);
                         var outcome = Structures.generate(recipe);
-                        if (size >= 8) {
+                        if (size >= 9) {
                             assertThat(outcome).as(recipe.toString()).isInstanceOf(Outcome.Built.class);
                         }
                         if (!(outcome instanceof Outcome.Built built)) {
-                            // A small house has no room for the stairs with every seed: the village then asks for a bigger one.
-                            assertThat(((Outcome.Inviable) outcome).phase()).as(recipe.toString()).isEqualTo(Phase.STAIRS);
+                            // A small house (its eaves and verge taken from its lot) has no room for the stairs, or
+                            // for four beds, with every seed: the village then asks for a bigger one.
+                            assertThat(((Outcome.Inviable) outcome).phase()).as(recipe.toString()).isIn(Phase.STAIRS, Phase.INTERIOR);
                             continue;
                         }
                         var grid = built.plan().grid();
@@ -278,8 +281,12 @@ class HouseGeneratorTest {
         for (long seed = 0; seed < 50; seed++) {
             var small = Houses.plan(9, 9, seed);
             var fuller = ((Outcome.Built) Structures.generate(Houses.recipe(9, 9, seed).formed(1, 2))).plan();
-            var taller = ((Outcome.Built) Structures.generate(Houses.recipe(9, 9, seed).formed(2, 4).in("oak_brick"))).plan();
-            for (var grown : List.of(fuller, taller)) {
+            var grownUp = new java.util.ArrayList<StructurePlan>(List.of(fuller));
+            // Not every seed has room for the stairs in a box of seven, the verge and eaves taken off.
+            if (Structures.generate(Houses.recipe(9, 9, seed).formed(2, 2).in("oak_brick")) instanceof Outcome.Built taller) {
+                grownUp.add(taller.plan());
+            }
+            for (var grown : grownUp) {
                 assertThat(grown.front()).isEqualTo(small.front());
                 assertThat(grown.anchors(Anchor.Kind.ENTRANCE)).isEqualTo(small.anchors(Anchor.Kind.ENTRANCE));
                 for (int y = 0; y <= HouseGenerator.MIN_WALL; y++) {
@@ -299,7 +306,7 @@ class HouseGeneratorTest {
 
     @Test
     void no_floor_is_left_too_far_from_a_light() {
-        for (int size = HouseGenerator.MIN_SIZE; size <= HouseGenerator.MAX_SIZE; size += 2) {
+        for (int size = HouseGenerator.MIN_SLOPED; size <= HouseGenerator.MAX_SIZE; size += 2) {
             for (int floors = 1; floors <= HouseGenerator.MAX_FLOORS; floors++) {
                 for (long seed = 0; seed < 12; seed++) {
                     if (!(Structures.generate(Houses.recipe(size, HouseGenerator.MAX_SIZE, seed).formed(floors, 2))
@@ -326,7 +333,7 @@ class HouseGeneratorTest {
 
     @Test
     void windows_keep_an_even_beat_along_every_wall_and_leave_the_corners_and_the_door() {
-        for (int size = HouseGenerator.MIN_SIZE; size <= 11; size++) {
+        for (int size = HouseGenerator.MIN_SLOPED; size <= 11; size++) {
             for (long seed = 0; seed < 20; seed++) {
                 var grid = Houses.plan(size, size + 2, seed).grid();
                 var windows = Houses.cells(grid, Role.WINDOW);

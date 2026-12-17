@@ -42,7 +42,7 @@ import java.util.List;
 public final class HallGenerator implements StructureGenerator {
 
     public static final String TYPE = "hall";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public static final int MIN_SIZE = 11;
     public static final int MAX_SIZE = 41;
     public static final int MAX_GRADE = 3;
@@ -510,7 +510,8 @@ public final class HallGenerator implements StructureGenerator {
     }
 
     private static int heightFor(int highest) {
-        return highest + 4;
+        // The belfry's finial stands six over the ridge.
+        return highest + 6;
     }
 
     // ---- Dressing. ----
@@ -565,24 +566,38 @@ public final class HallGenerator implements StructureGenerator {
 
     /**
      * The bell of the village's hall, in an open belfry astride the ridge over the door's axis: a post
-     * at each corner, a little spire on them and a finial on that.
+     * at each corner, a little hipped roof on them that overhangs the posts by one (no roof ends flush
+     * with what carries it), and a finial on that.
      */
     private static void belfry(Composition composition, int x, int z, int ridge) {
         var grid = composition.grid();
-        for (int dz = -1; dz <= 1; dz++) {
-            for (int dx = -1; dx <= 1; dx++) {
-                boolean corner = dx != 0 && dz != 0;
-                if (corner) {
+        for (int dz = -BELFRY_EAVES; dz <= BELFRY_EAVES; dz++) {
+            for (int dx = -BELFRY_EAVES; dx <= BELFRY_EAVES; dx++) {
+                int ring = Math.max(Math.abs(dx), Math.abs(dz));
+                if (ring == 1 && dx != 0 && dz != 0) {
                     grid.set(x + dx, ridge + 1, z + dz, Role.POST);
                     grid.set(x + dx, ridge + 2, z + dz, Role.POST);
                 }
-                var up = dz != 0 ? (dz < 0 ? Facing.SOUTH : Facing.NORTH) : dx < 0 ? Facing.EAST : Facing.WEST;
-                grid.set(x + dx, ridge + 3, z + dz, dx == 0 && dz == 0 ? Role.RIDGE : Role.ROOF, up);
+                var up = Math.abs(dz) == ring ? (dz < 0 ? Facing.SOUTH : Facing.NORTH) : dx < 0 ? Facing.EAST : Facing.WEST;
+                // The eaves on the posts' level of the roof, a ring higher over them, the ridge on top.
+                int at = ridge + 3 + (BELFRY_EAVES - ring);
+                if (ring == 0) {
+                    grid.set(x + dx, at - 1, z + dz, Role.SHINGLE);
+                    grid.set(x + dx, at, z + dz, Role.RIDGE);
+                } else {
+                    if (ring < BELFRY_EAVES) {
+                        grid.set(x + dx, at - 1, z + dz, Role.SHINGLE);
+                    }
+                    grid.set(x + dx, at, z + dz, Role.ROOF, up);
+                }
             }
         }
         grid.set(x, ridge + 1, z, Role.BELL);
-        grid.set(x, ridge + 4, z, Role.PARAPET);
+        grid.set(x, ridge + 3 + BELFRY_EAVES + 1, z, Role.PARAPET);
     }
+
+    /** How far the belfry's roof reaches from the bell: the posts at one, the eaves one past them. */
+    private static final int BELFRY_EAVES = 2;
 
     /** The door, framed in dressed stone or in the frame's timber. */
     private static void door(Composition composition, Cell door, boolean stone) {

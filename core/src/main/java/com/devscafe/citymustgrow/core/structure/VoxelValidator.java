@@ -25,6 +25,7 @@ public final class VoxelValidator {
     public static List<Flaw> check(StructurePlan plan, List<AgentProfile> agents) {
         var flaws = new ArrayList<Flaw>();
         support(plan.grid(), flaws);
+        overhangs(plan.grid(), flaws);
         wholeness(plan, flaws);
         sealing(plan, flaws);
         for (var agent : agents) {
@@ -66,6 +67,48 @@ public final class VoxelValidator {
                     && !(role == Role.HATCH ? besideSolid(grid, x, y, z) : isGround(grid, x, y - 1, z));
             if (hangs || unfounded) {
                 flaws.add(new Flaw(Flaw.Kind.UNSUPPORTED, x, y, z, ""));
+            }
+        });
+    }
+
+    /** What a roof is made of, where it covers what is under it. */
+    private static final java.util.Set<Role> ROOFING = java.util.EnumSet.of(Role.ROOF, Role.RIDGE, Role.SHINGLE, Role.AWNING);
+    /** The faces of a building a roof must overhang. Posts are not: an eave may rest on its posts. */
+    private static final java.util.Set<Role> FACES = java.util.EnumSet.of(Role.WALL, Role.GABLE, Role.BASE, Role.BEAM,
+            Role.MASONRY, Role.DRESSED, Role.WEATHERED, Role.WINDOW, Role.STAINED, Role.CHIMNEY, Role.DOOR_UPPER);
+
+    /**
+     * No sloped roof ends flush with a wall: wherever the top of a wall carries a slope (a step or a
+     * whole block of the roof's), the column outside that wall has roof over it, the wall's height or
+     * higher (an eave along a side, a verge past a gable end). A roof ending against another wall
+     * (a tower it meets) is no flush end. A flat roof lies on its walls by design, and is not asked.
+     */
+    private static void overhangs(Grid grid, List<Flaw> flaws) {
+        forEachCell(grid, (x, y, z) -> {
+            var top = grid.role(x, y + 1, z);
+            if (!FACES.contains(grid.role(x, y, z)) || (top != Role.ROOF && top != Role.SHINGLE)) {
+                return;
+            }
+            for (var side : Facing.values()) {
+                int ox = x + side.dx();
+                int oz = z + side.dz();
+                var out = grid.role(ox, y, oz);
+                if (out.solid() || out.matter() == Role.Matter.DOOR) {
+                    continue;
+                }
+                boolean covered = false;
+                for (int over = y; over < grid.height() && !covered; over++) {
+                    covered = ROOFING.contains(grid.role(ox, over, oz));
+                }
+                boolean against = false;
+                for (var beside : Facing.values()) {
+                    var next = grid.role(ox + beside.dx(), y, oz + beside.dz());
+                    against |= !(ox + beside.dx() == x && oz + beside.dz() == z) && next.solid() && !ROOFING.contains(next);
+                }
+                if (!covered && !against) {
+                    flaws.add(new Flaw(Flaw.Kind.FLUSH_ROOF, x, y, z, ""));
+                    return;
+                }
             }
         });
     }

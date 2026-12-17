@@ -1,4 +1,4 @@
-citymustgrow:generated/hall/v1/23x23/3f1b/oak_stone/0000000000000005
+citymustgrow:generated/hall/v2/23x23/3f1b/oak_stone/0000000000000005
 front WEST
 y=0
 ,,,,,,,,,,,,,,,,,,,,,,,

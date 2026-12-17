@@ -37,7 +37,7 @@ class VillageDesignsTest {
     private static final BuildingType IMPROVED = new BuildingType(ResourceId.parse("citymustgrow:improved_house"), Map.of(),
             List.of(VANILLA)).generatedAs(new BuildingType.Generated("house", 1, 2, 5, 11));
     private static final BuildingType TWO_STOREYS = new BuildingType(ResourceId.parse("citymustgrow:two_storey_house"),
-            Map.of(), List.of()).generatedAs(new BuildingType.Generated("house", 2, 4, 7, 11));
+            Map.of(), List.of()).generatedAs(new BuildingType.Generated("house", 2, 4, 7, 11, 10, 12));
 
     private static Village village(long id, Landscape landscape, int level) {
         var village = Village.found(new VillageId(new UUID(0, id)), VillageSite.at(Position.ORIGIN, landscape), "Desenha", 1L, 0L);
@@ -128,11 +128,13 @@ class VillageDesignsTest {
             var village = village(id, Landscape.PLAINS, VillageLevel.VILLAGE);
             var first = recipe(VillageDesigns.fresh(village, HOUSE).orElseThrow());
             var smallest = VillageDesigns.smallest(village, HOUSE).map(VillageDesignsTest::recipe);
-            if (first.width() == 5 && first.depth() == 5) {
+            // Under a sloped roof the smallest house is MIN_SLOPED a side, whatever the type allows.
+            int least = HouseGenerator.MIN_SLOPED;
+            if (first.width() == least && first.depth() == least) {
                 assertThat(smallest).isEmpty();
             } else {
                 assertThat(smallest).isPresent();
-                assertThat(List.of(smallest.get().width(), smallest.get().depth())).containsExactly(5, 5);
+                assertThat(List.of(smallest.get().width(), smallest.get().depth())).containsExactly(least, least);
                 assertThat(smallest.get().palette()).isEqualTo(first.palette());
             }
         }
@@ -165,7 +167,7 @@ class VillageDesignsTest {
         // Never under the type's smallest side, and only what the generator can make.
         assertThat(designs).isNotEmpty()
                 .allMatch(design -> design.floors() == 2 && design.beds() == 4 && design.palette().equals("oak_brick"))
-                .allMatch(design -> design.width() >= 7 && design.depth() >= 7)
+                .allMatch(design -> design.width() >= 7 && design.depth() >= 10)
                 .allMatch(design -> Structures.generate(design) instanceof Outcome.Built);
     }
 
@@ -179,7 +181,8 @@ class VillageDesignsTest {
         var elsewhere = VillageDesigns.grown(town, IMPROVED, new Lot(HOUSE_ID, new Position(40, 64, 20), 7, 6), VANILLA)
                 .stream().map(VillageDesignsTest::recipe).toList();
 
-        assertThat(List.of(designs.getFirst().width(), designs.getFirst().depth())).containsExactly(7, 6);
+        // Seven by six has no room for a sloped roof's verge: it is drawn seven by seven.
+        assertThat(List.of(designs.getFirst().width(), designs.getFirst().depth())).containsExactly(7, 7);
         assertThat(again).isEqualTo(designs);
         assertThat(elsewhere.getFirst().seed()).isNotEqualTo(designs.getFirst().seed());
         assertThat(Optional.of(designs.getFirst().palette())).contains("oak_stone");

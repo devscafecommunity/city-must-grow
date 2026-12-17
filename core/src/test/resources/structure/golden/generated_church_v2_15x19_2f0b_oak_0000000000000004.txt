@@ -1,4 +1,4 @@
-citymustgrow:generated/church/v1/15x19/2f0b/oak/0000000000000004
+citymustgrow:generated/church/v2/15x19/2f0b/oak/0000000000000004
 front SOUTH
 y=0
 ,,,,,,,,,,,,,,,
