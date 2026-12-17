@@ -138,16 +138,12 @@ public final class CityMustGrow {
         return market != InteractionResult.PASS ? market : cards.onEntityUse(player, hand, target);
     }
 
-    /** Loader hook for players using a block: using an empty lectern on a village's land opens that village's book. */
+    /**
+     * Loader hook for players using a block: the edit wand's. A lectern is vanilla's (and the
+     * librarian's): a village is read at its board ({@link com.devscafe.citymustgrow.common.info.VillageBoardBlock}).
+     */
     public InteractionResult onBlockUse(Player player, InteractionHand hand, BlockPos pos) {
-        var picked = wand.onUse(player, hand, pos);
-        if (picked != InteractionResult.PASS) {
-            return picked;
-        }
-        return com.devscafe.citymustgrow.common.info.VillageLectern.use(player, hand, pos, (reader, lectern) -> runtime()
-                .flatMap(server -> server.dimension(reader.level().dimension()))
-                .map(dimension -> dimension.sendBook(reader, lectern))
-                .orElse(false));
+        return wand.onUse(player, hand, pos);
     }
 
     /** Loader hook: a block was left-clicked. Anything but {@code PASS} stops the click (nothing is broken). */
@@ -238,14 +234,18 @@ public final class CityMustGrow {
     }
 
     /** Loader hook: a player asked for the book of the village they stand in. */
-    public void onVillageBookRequest(ServerPlayer player) {
-        boolean sent = runtime()
+    /** Loader hook: the summary key. The village the player stands in, in a few words, and where its book is read. */
+    public void onVillageSummaryRequest(ServerPlayer player) {
+        var summary = runtime()
                 .flatMap(server -> server.dimension(player.level().dimension()))
-                .map(dimension -> dimension.sendBook(player))
-                .orElse(false);
-        if (!sent) {
+                .flatMap(dimension -> dimension.villageAt(player.blockPosition())
+                        .map(village -> com.devscafe.citymustgrow.common.info.VillageInfo.summary(
+                                com.devscafe.citymustgrow.common.info.VillageInfo.book(dimension, village, player.level().getGameTime()))));
+        if (summary.isEmpty()) {
             player.displayClientMessage(Component.translatable("citymustgrow.book.no_village"), true);
+            return;
         }
+        player.displayClientMessage(summary.get(), false);
     }
 
     public void onServerStopped() {

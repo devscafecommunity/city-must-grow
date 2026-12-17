@@ -73,9 +73,21 @@ public final class VillageBookScreen extends Screen {
                     .build());
         }
         if (book.market()) {
-            addRenderableWidget(Button.builder(Component.translatable("citymustgrow.book.market"), button -> askMarket.run())
+            addRenderableWidget(Button.builder(Component.translatable("citymustgrow.book.market"), button -> askMarket())
                     .bounds(left + WIDTH - 66, top + 2, 64, 13)
                     .build());
+        }
+    }
+
+    /** Whether the market can be asked for from here: the book was opened at a board of a village with no merchant. */
+    public boolean marketHere() {
+        return book.market();
+    }
+
+    /** Asks the server for the market at the board (the Market button). */
+    public void askMarket() {
+        if (book.market()) {
+            askMarket.run();
         }
     }
 

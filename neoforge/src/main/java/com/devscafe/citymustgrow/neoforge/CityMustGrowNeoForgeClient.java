@@ -47,7 +47,7 @@ public final class CityMustGrowNeoForgeClient {
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
-            event.register(VillageKeys.OPEN_BOOK);
+            event.register(VillageKeys.SUMMARY);
             event.register(VillageKeys.BUILD_ZONES);
         });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));

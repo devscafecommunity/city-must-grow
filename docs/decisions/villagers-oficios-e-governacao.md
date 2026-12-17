@@ -104,8 +104,9 @@ mesma conversão dos outros ofícios com ferramentas:
 
 - Sem mercador, o mercado vive no Quadro (troca no centro, como em Mount & Blade).
 - O gerador de estruturas põe o Quadro na praça.
-- O atril vazio continua a abrir o livro durante uma versão, por compatibilidade, e depois sai.
-  A tecla `VillageKeys` deixa de abrir painéis (no máximo mostra um resumo de leitura).
+- Feito (`feat/livro-no-quadro`): o atril já não abre o livro (é do vanilla e do bibliotecário) e a
+  tecla V mostra só um resumo no chat (nome, nível, pessoas, camas, prosperidade, tesouraria, obra),
+  a lembrar que o livro se lê no Quadro da Vila.
 - **Censo**: lista filtrável por ofício, nível, atividade, casa, necessidades e ferimentos; empregos
   contra ocupados, camas livres, dias de comida. Só informação; pode destacar um villager no mundo
   (brilho no cliente), sem o controlar.
@@ -134,8 +135,7 @@ troca vanilla ligada por omissão, o que contrariava a proposta.
 - Interruptor `trading.vanilla` no `serverconfig/citymustgrow.json`, **desligado** por omissão.
   Ligado, o uso simples volta a ser a troca vanilla e o cartão abre-se a agachar. O modo `so_mesas`
   da proposta revista não existe: é o modo por omissão, com a Mesa de Negócios ainda por fazer.
-- Falta: o mercador villager com a Mesa de Negócios (hoje o mercador é um ator); a tecla e o atril
-  ainda abrem o livro.
+- Falta: o mercador villager com a Mesa de Negócios (hoje o mercador é um ator).
 
 ## 7. O jogador na vila, por fatias
 

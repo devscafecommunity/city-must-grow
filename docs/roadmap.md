@@ -310,8 +310,8 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
 - [x] Quadro da Vila na praça e no salão (o livro da vila, e o mercado enquanto não há mercador);
       usar um villager abre o seu cartão (quem é, família, atividade, e os Pedidos), já não a troca
       (`feat/troca-nas-mesas`)
-- [ ] Painéis de guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos; a
-      tecla deixa de abrir painéis e o atril sai depois de uma versão
+- [x] A tecla deixa de abrir painéis (resumo no chat) e o atril deixa de abrir o livro (`feat/livro-no-quadro`)
+- [ ] Painéis de guarnição, obras e rede, censo e catálogo plano de obras com estados e motivos
 - [x] Interruptor `trading.vanilla` no config do servidor, **desligado** por omissão: os villagers não
       negociam por si (decisão §6)
 - [ ] Decretos com líder NPC (estilo pelo ofício e percurso), custo de influência e cooldown

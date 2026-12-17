@@ -26,7 +26,7 @@ import com.devscafe.citymustgrow.protocol.RequestAction;
 import com.devscafe.citymustgrow.protocol.RequestClose;
 import com.devscafe.citymustgrow.protocol.RequestState;
 import com.devscafe.citymustgrow.protocol.VillageBook;
-import com.devscafe.citymustgrow.protocol.VillageBookRequest;
+import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
@@ -134,9 +134,9 @@ public final class CityMustGrowFabric implements ModInitializer {
     private static void registerVillageInfo(CityMustGrow mod) {
         PayloadTypeRegistry.playS2C().register(VillageStatus.TYPE, VillageStatus.CODEC);
         PayloadTypeRegistry.playS2C().register(VillageBook.TYPE, VillageBook.CODEC);
-        PayloadTypeRegistry.playC2S().register(VillageBookRequest.TYPE, VillageBookRequest.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(VillageBookRequest.TYPE,
-                (payload, context) -> mod.onVillageBookRequest(context.player()));
+        PayloadTypeRegistry.playC2S().register(VillageSummaryRequest.TYPE, VillageSummaryRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(VillageSummaryRequest.TYPE,
+                (payload, context) -> mod.onVillageSummaryRequest(context.player()));
         PayloadTypeRegistry.playC2S().register(BoardMarketRequest.TYPE, BoardMarketRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BoardMarketRequest.TYPE,
                 (payload, context) -> mod.onBoardMarket(context.player()));
