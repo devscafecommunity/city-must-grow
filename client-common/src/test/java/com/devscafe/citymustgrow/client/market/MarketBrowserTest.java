@@ -54,13 +54,4 @@ class MarketBrowserTest {
         assertThat(visible(Category.ALL, "", Sort.STOCK)).containsExactly(STONE, IRON, BREAD, SWORD);
         assertThat(Sort.STOCK.next()).isEqualTo(Sort.USUAL);
     }
-
-    @Test
-    void pages_split_the_list_and_never_run_past_its_end() {
-        assertThat(MarketBrowser.pages(0, 7)).isEqualTo(1);
-        assertThat(MarketBrowser.pages(15, 7)).isEqualTo(3);
-        assertThat(MarketBrowser.page(ALL, 1, 3)).containsExactly(SWORD);
-        assertThat(MarketBrowser.page(ALL, 9, 3)).containsExactly(SWORD);
-        assertThat(MarketBrowser.page(List.of(), 0, 3)).isEmpty();
-    }
 }

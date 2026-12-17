@@ -53,6 +53,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
 
             villageHudAndSummary(context, server);
             marketAtTheBoard(context, server);
+            villageChestAtHand(context, server);
             censusAtTheBoard(context, server);
             garrisonAtTheTable(context, server);
             uiKitGallery(context);
@@ -97,6 +98,12 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         context.getInput().pressKey(options -> options.keyUse);
         context.waitFor(client -> client.screen instanceof VillageBookScreen, STATUS_TIMEOUT_TICKS);
         context.takeScreenshot("village_book_at_the_board");
+        context.runOnClient(client -> ((VillageBookScreen) client.screen).show(VillageBookScreen.Tab.TREE));
+        context.waitTicks(2);
+        context.takeScreenshot("village_book_tree");
+        context.runOnClient(client -> ((VillageBookScreen) client.screen).show(VillageBookScreen.Tab.STORE));
+        context.waitTicks(2);
+        context.takeScreenshot("village_book_store");
         if (!context.computeOnClient(client -> ((VillageBookScreen) client.screen).marketHere())) {
             throw new AssertionError("a village with no merchant trades at its board");
         }
@@ -108,6 +115,21 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.takeScreenshot("market_at_the_board");
         context.setScreen(() -> null);
+    }
+
+    /** The village chest, on the village's land: its screen in the UI kit's theme, the village's stock in its slots. */
+    private static void villageChestAtHand(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 citymustgrow:village_chest");
+        context.waitTicks(10);
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.storehouse.VillageChestScreen,
+                STATUS_TIMEOUT_TICKS);
+        context.waitTicks(5);
+        context.takeScreenshot("village_chest_at_hand");
+        context.setScreen(() -> null);
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 citymustgrow:village_board[facing=north]");
+        context.waitTicks(5);
     }
 
     /** From the book at the board, the village's census. */

@@ -162,7 +162,7 @@ public final class ScrollList<T> extends Widget {
         }
         if (maxScroll() > 0 && track().contains(x, y)) {
             dragging = true;
-            drag(y);
+            drag(x, y, 0, 0);
             return true;
         }
         var at = rowAt(x, y);
@@ -183,8 +183,9 @@ public final class ScrollList<T> extends Widget {
         return true;
     }
 
-    /** The pointer moved with its button held; whether this list is being dragged. */
-    public boolean drag(double y) {
+    /** The pointer moved with its button held; whether this list's thumb is being dragged. */
+    @Override
+    public boolean drag(double x, double y, double dx, double dy) {
         if (!dragging) {
             return false;
         }
@@ -196,6 +197,7 @@ public final class ScrollList<T> extends Widget {
         return true;
     }
 
+    @Override
     public void release() {
         dragging = false;
     }

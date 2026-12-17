@@ -57,7 +57,18 @@ public final class GuiCanvas implements Canvas {
     }
 
     @Override
-    public void tooltip(Component text, int x, int y) {
-        graphics.setTooltipForNextFrame(font, text, x, y);
+    public void tooltip(java.util.List<Component> lines, int x, int y) {
+        graphics.setComponentTooltipForNextFrame(font, lines, x, y);
+    }
+
+    @Override
+    public void itemCount(ItemStack stack, int x, int y, String count) {
+        graphics.renderItem(stack, x, y);
+        graphics.renderItemDecorations(font, stack, x, y, count);
+    }
+
+    @Override
+    public void line(int x0, int y0, int x1, int y1, int argb) {
+        graphics.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1) + 1, Math.max(y0, y1) + 1, argb);
     }
 }

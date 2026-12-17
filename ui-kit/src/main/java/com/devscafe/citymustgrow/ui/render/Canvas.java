@@ -34,5 +34,16 @@ public interface Canvas {
     void unclip();
 
     /** Shown by the pointer once the screen is drawn. */
-    void tooltip(Component text, int x, int y);
+    default void tooltip(Component text, int x, int y) {
+        tooltip(java.util.List.of(text), x, y);
+    }
+
+    /** Lines shown by the pointer once the screen is drawn. */
+    void tooltip(java.util.List<Component> lines, int x, int y);
+
+    /** An item with a word over its corner, as the inventory writes a stack's count. */
+    void itemCount(ItemStack stack, int x, int y, String count);
+
+    /** A straight line of a tone, one pixel wide, between two points on one axis (a link between nodes). */
+    void line(int x0, int y0, int x1, int y1, int argb);
 }

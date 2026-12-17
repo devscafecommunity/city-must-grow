@@ -24,6 +24,8 @@ public abstract class KitScreen extends Screen {
     private final Theme theme;
     private Ui ui;
     private Widget root;
+    /** The widget that took the last click, while its button is held: drags go to it. */
+    private Widget captured;
 
     protected KitScreen(Component title) {
         this(title, Themes.PARCHMENT);
@@ -66,9 +68,13 @@ public abstract class KitScreen extends Screen {
         rebuild();
     }
 
-    /** Builds the window again (the things it shows are not the same), and lays it out. */
+    /** Builds the window again (the things it shows are not the same), and lays it out; before it opens, nothing. */
     protected final void rebuild() {
+        if (ui == null) {
+            return;
+        }
         clearWidgets();
+        captured = null;
         root = build(ui);
         layout();
         for (var node : root.all()) {
@@ -114,8 +120,10 @@ public abstract class KitScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) {
             return true;
         }
+        ui.shift(event.hasShiftDown());
         for (var node : Layout.path(root, event.x(), event.y()).reversed()) {
             if (node instanceof Widget widget && widget.click(event.x(), event.y(), event.button())) {
+                captured = widget;
                 return true;
             }
         }
@@ -124,20 +132,17 @@ public abstract class KitScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        for (var node : root.all()) {
-            if (node instanceof ScrollList<?> list && list.drag(event.y())) {
-                return true;
-            }
+        if (captured != null && captured.drag(event.x(), event.y(), dragX, dragY)) {
+            return true;
         }
         return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        for (var node : root.all()) {
-            if (node instanceof ScrollList<?> list) {
-                list.release();
-            }
+        if (captured != null) {
+            captured.release();
+            captured = null;
         }
         return super.mouseReleased(event);
     }

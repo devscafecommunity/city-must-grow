@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.ui.widget;
 
 import com.devscafe.citymustgrow.ui.layout.Node;
 import com.devscafe.citymustgrow.ui.render.Canvas;
+import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
 
@@ -13,7 +14,7 @@ import net.minecraft.network.chat.Component;
 public abstract class Widget extends Node {
 
     protected final Ui ui;
-    private Supplier<Component> tooltip;
+    private Supplier<List<Component>> tooltip;
 
     protected Widget(Ui ui) {
         this.ui = ui;
@@ -24,9 +25,9 @@ public abstract class Widget extends Node {
         drawSelf(canvas, pointer);
         drawChildren(canvas, pointer);
         if (tooltip != null && bounds().contains(pointer.x(), pointer.y())) {
-            var text = tooltip.get();
-            if (text != null) {
-                canvas.tooltip(text, (int) pointer.x(), (int) pointer.y());
+            var lines = tooltip.get();
+            if (lines != null && !lines.isEmpty()) {
+                canvas.tooltip(lines, (int) pointer.x(), (int) pointer.y());
             }
         }
     }
@@ -52,14 +53,34 @@ public abstract class Widget extends Node {
         return false;
     }
 
+    /**
+     * The pointer moved with its button held after this widget took the click
+     * ({@link #click}): a thumb dragged, a board panned. Whether it took the drag.
+     */
+    public boolean drag(double x, double y, double dx, double dy) {
+        return false;
+    }
+
+    /** The button that clicked this widget was let go. */
+    public void release() {
+    }
+
     /** Shown while the pointer is on this widget. */
     public <T extends Widget> T tooltip(Component text) {
         return tooltip(() -> text);
     }
 
-    @SuppressWarnings("unchecked")
     public <T extends Widget> T tooltip(Supplier<Component> text) {
-        tooltip = text;
+        return tooltipLines(() -> {
+            var line = text.get();
+            return line == null ? List.of() : List.of(line);
+        });
+    }
+
+    /** Several lines shown while the pointer is on this widget; none for no tooltip. */
+    @SuppressWarnings("unchecked")
+    public <T extends Widget> T tooltipLines(Supplier<List<Component>> lines) {
+        tooltip = lines;
         return (T) this;
     }
 

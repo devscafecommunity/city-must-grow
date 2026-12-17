@@ -11,10 +11,17 @@ public final class ItemIcon extends Widget {
     public static final int SIZE = 16;
 
     private final Supplier<ItemStack> stack;
+    private Supplier<String> count = () -> null;
 
     ItemIcon(Ui ui, Supplier<ItemStack> stack) {
         super(ui);
         this.stack = stack;
+    }
+
+    /** A word over its corner, as the inventory writes a stack's count ("64", "1.2k"). */
+    public ItemIcon count(Supplier<String> written) {
+        count = written;
+        return this;
     }
 
     @Override
@@ -27,7 +34,14 @@ public final class ItemIcon extends Widget {
         var found = stack.get();
         if (found != null && !found.isEmpty()) {
             var box = bounds();
-            canvas.item(found, box.x() + (box.width() - SIZE) / 2, box.y() + (box.height() - SIZE) / 2);
+            int x = box.x() + (box.width() - SIZE) / 2;
+            int y = box.y() + (box.height() - SIZE) / 2;
+            var written = count.get();
+            if (written == null) {
+                canvas.item(found, x, y);
+            } else {
+                canvas.itemCount(found, x, y, written);
+            }
         }
     }
 }

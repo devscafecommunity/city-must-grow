@@ -11,7 +11,10 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import net.minecraft.network.chat.Component;
 
-/** A row of tabs on a plank: the chosen one is paper, the others wood; a click chooses. */
+/**
+ * Tabs on wood: the chosen one is paper, the others wood; a click chooses. Too many for one row,
+ * they wrap onto more, each row as wide as the widget.
+ */
 public final class Tabs extends Widget {
 
     private final List<Component> names;
@@ -29,28 +32,60 @@ public final class Tabs extends Widget {
 
     @Override
     protected Size content(int maxWidth) {
-        int width = 0;
-        for (var name : names) {
-            width += tabWidth(name);
-        }
-        return new Size(width, Button.HEIGHT);
+        var rows = rows(maxWidth);
+        int widest = rows.stream().mapToInt(row -> row.stream().mapToInt(this::tabWidth).sum()).max().orElse(0);
+        return new Size(widest, rows.size() * Button.HEIGHT);
+    }
+
+    private int tabWidth(int index) {
+        return tabWidth(names.get(index));
     }
 
     private int tabWidth(Component name) {
         return ui.font().width(name) + ui.theme().inside(Frame.BUTTON).horizontal() + 4;
     }
 
-    /** The box of each tab, laid along this widget. */
+    /** The tabs packed into rows no wider than {@code width}, in order; each row holds one at least. */
+    private List<List<Integer>> rows(int width) {
+        var rows = new java.util.ArrayList<List<Integer>>();
+        var row = new java.util.ArrayList<Integer>();
+        int used = 0;
+        for (int i = 0; i < names.size(); i++) {
+            int w = tabWidth(i);
+            if (!row.isEmpty() && used + w > width) {
+                rows.add(row);
+                row = new java.util.ArrayList<>();
+                used = 0;
+            }
+            row.add(i);
+            used += w;
+        }
+        if (!row.isEmpty()) {
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    /** The box of each tab: rows as wide as this widget, the room left shared among a row's tabs. */
     List<Rect> tabs() {
         var box = bounds();
-        var boxes = new java.util.ArrayList<Rect>();
-        int x = box.x();
-        for (var name : names) {
-            int width = Math.min(tabWidth(name), Math.max(0, box.right() - x));
-            boxes.add(new Rect(x, box.y(), width, box.height()));
-            x += width;
+        var boxes = new Rect[names.size()];
+        var rows = rows(box.width());
+        int y = box.y();
+        for (var row : rows) {
+            int natural = row.stream().mapToInt(this::tabWidth).sum();
+            int spare = Math.max(0, box.width() - natural);
+            int x = box.x();
+            for (int k = 0; k < row.size(); k++) {
+                int index = row.get(k);
+                int extra = spare * (k + 1) / row.size() - spare * k / row.size();
+                int width = Math.min(tabWidth(index) + extra, Math.max(0, box.right() - x));
+                boxes[index] = new Rect(x, y, width, Button.HEIGHT);
+                x += width;
+            }
+            y += Button.HEIGHT;
         }
-        return boxes;
+        return java.util.Arrays.asList(boxes);
     }
 
     @Override
