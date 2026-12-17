@@ -56,6 +56,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             censusAtTheBoard(context, server);
             garrisonAtTheTable(context, server);
             merchantAtItsDesk(context, server);
+            wallsOfTheVillage(context, server);
         }
     }
 
@@ -138,6 +139,33 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.takeScreenshot("garrison_at_the_table");
         context.setScreen(() -> null);
+    }
+
+    /**
+     * The village's wall, for a look: a town's palisade of logs with its stakes, then a city's
+     * wall of stone bricks, weathered, its battlements hung on its outer side. Seen from above
+     * the village, looking out at it, and from outside.
+     */
+    private static void wallsOfTheVillage(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("execute as @a at @s run setblock ~1 ~ ~3 minecraft:air");
+        server.runCommand("kill @e[type=minecraft:villager]");
+        server.runCommand("kill @e[type=citymustgrow:actor]");
+        server.runCommand("gamemode spectator @a");
+        context.runOnClient(client -> client.options.hideGui = true);
+        server.runCommand("execute as @a at @s run citymustgrow debug village wall 3");
+        server.runCommand("execute as @a at @s run tp @s ~ ~7 ~ 0 25");
+        context.waitTicks(40);
+        context.takeScreenshot("wall_palisade");
+        server.runCommand("execute as @a at @s run citymustgrow debug village wall 5");
+        context.waitTicks(40);
+        context.takeScreenshot("wall_of_a_city_from_inside");
+        server.runCommand("execute as @a at @s run tp @s ~-4 ~-3 ~38 160 8");
+        context.waitTicks(40);
+        context.takeScreenshot("wall_of_a_city_from_outside");
+        server.runCommand("execute as @a at @s run tp @s ~-10 ~-1 ~-6 210 5");
+        context.waitTicks(40);
+        context.takeScreenshot("wall_of_a_city_battlements");
+        context.runOnClient(client -> client.options.hideGui = false);
     }
 
     /** The merchant villager (its own profession and clothes) by its trading desk, for a look at both. */

@@ -230,6 +230,9 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
       posto de vigia (substitui o item em aberto da Fase 3 — avista perigos, avisa a vila)
 - [ ] Muros por níveis (paliçada → muro completo → muro com torres) com âncoras de defesa
       (postos de arqueiro, rotas de ronda) consumidas pela Utility AI da Fase 3
+      *Feito em parte (`feat/muralhas-com-forma`):* a paliçada é de troncos com estacas, e o muro de
+      pedra tem ameias salientes (mísula, parapeito, merlões alternados) e pedra musgosa e rachada
+      (decisão `muralha-torres-portoes.md`)
 - [ ] Operações incrementais (acrescentar andar/ala, subir nível de muro) e reparação a partir do
       registo de danos, nunca por comparação cega com o mundo (não desfaz alterações do jogador)
 - [ ] Testes: propriedades por seed×estilo×terreno (grafo ligado, camas ≥ N, apoio, luz, selagem,

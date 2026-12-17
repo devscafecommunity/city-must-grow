@@ -21,6 +21,28 @@ class WallsTest {
     private static final ResourceId STONE = ResourceId.parse("stone");
 
     @Test
+    void a_stone_wall_weathers_between_its_foot_and_its_walk_and_always_the_same_way() {
+        var seen = new java.util.EnumMap<Walls.Weathering, Integer>(Walls.Weathering.class);
+        for (int x = 0; x < 200; x++) {
+            for (int course = 0; course < Walls.RAMPART; course++) {
+                var weathered = Walls.weathering(Style.BRICK, x, 64 + course, 7, course, Walls.RAMPART);
+                assertThat(weathered).isEqualTo(Walls.weathering(Style.BRICK, x, 64 + course, 7, course, Walls.RAMPART));
+                if (course == 0 || course == Walls.RAMPART - 1) {
+                    assertThat(weathered).as("the foot and the walk stay whole").isEqualTo(Walls.Weathering.NONE);
+                }
+                seen.merge(weathered, 1, Integer::sum);
+            }
+        }
+        // 400 middle blocks: about 50 mossy and 50 cracked.
+        assertThat(seen.getOrDefault(Walls.Weathering.MOSSY, 0)).isBetween(25, 90);
+        assertThat(seen.getOrDefault(Walls.Weathering.CRACKED, 0)).isBetween(25, 90);
+        assertThat(java.util.stream.IntStream.range(0, 200).mapToObj(x -> Walls.weathering(Style.STONE, x, 65, 0, 1, 4)))
+                .doesNotContain(Walls.Weathering.CRACKED).contains(Walls.Weathering.MOSSY);
+        assertThat(Walls.weathering(Style.PALISADE, 3, 65, 3, 1, 4)).isEqualTo(Walls.Weathering.NONE);
+        assertThat(Walls.stake(0, 0)).isNotEqualTo(Walls.stake(1, 0));
+    }
+
+    @Test
     void a_town_has_a_palisade_and_from_a_walled_town_on_the_wall_is_of_whole_blocks() {
         assertThat(Walls.styleFor(VillageLevel.HAMLET)).isEmpty();
         assertThat(Walls.styleFor(VillageLevel.VILLAGE)).isEmpty();
@@ -30,7 +52,7 @@ class WallsTest {
         assertThat(Walls.styleFor(VillageLevel.CAPITAL)).contains(Style.BRICK);
 
         assertThat(Style.PALISADE.walkable()).isFalse();
-        assertThat(Style.PALISADE.height()).isEqualTo(1);
+        assertThat(Style.PALISADE.height()).isEqualTo(2);
         for (var blocks : List.of(Style.STONE, Style.BRICK)) {
             assertThat(blocks.walkable()).isTrue();
             assertThat(blocks.height()).isGreaterThanOrEqualTo(4);
@@ -77,7 +99,7 @@ class WallsTest {
     void each_style_has_its_material_and_the_village_waits_for_it() {
         var stock = new Stockpile();
         stock.deposit(OAK, 3);
-        assertThat(Walls.cost(Style.PALISADE, stock)).contains(Map.of(OAK, 1L));
+        assertThat(Walls.cost(Style.PALISADE, stock)).as("two logs a column").contains(Map.of(OAK, 2L));
         assertThat(Walls.cost(Style.STONE, stock)).isEmpty();
 
         // A block, an item: a column of whole blocks costs its height.

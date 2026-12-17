@@ -54,13 +54,13 @@ final class CartographyGameTests {
         helper.assertTrue(cartography.next(village, near).isEmpty(), "no wall before the town hall");
         addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(11, 0, 11), 3);
         village.raiseLevel(VillageLevel.VILLAGE);
-        village.stockpile().deposit(OAK, 2);
+        village.stockpile().deposit(OAK, 4);
         helper.assertTrue(cartography.next(village, near).isEmpty(), "no wall before the village is a town");
         helper.assertTrue(!cartography.wallClosed(village), "nor is a wall never begun closed");
         village.raiseLevel(VillageLevel.TOWN);
-        village.stockpile().withdrawUpTo(OAK, 2);
+        village.stockpile().withdrawUpTo(OAK, 4);
         helper.assertTrue(cartography.next(village, near).isEmpty(), "no wall without logs to build it");
-        village.stockpile().deposit(OAK, 2);
+        village.stockpile().deposit(OAK, 4);
 
         // A way crossing the ring stays open.
         var ring = Walls.outline(VillageOutline.points(helper.getLevel(), village), village.site().center());
@@ -77,8 +77,11 @@ final class CartographyGameTests {
         helper.assertTrue(whole.contains(new Position(first.x(), 0, first.z())), "the wall runs on the ring: " + first);
         helper.assertTrue(cartography.build(village, first), "the cartographer lays the column");
         var placed = new BlockPos(first.x(), first.y(), first.z());
-        helper.assertTrue(helper.getLevel().getBlockState(placed).is(Blocks.OAK_FENCE), "a young village's wall is a palisade");
-        helper.assertTrue(village.stockpile().amount(OAK) == 1, "each column is paid from the stock");
+        helper.assertTrue(helper.getLevel().getBlockState(placed).is(Blocks.OAK_LOG)
+                && helper.getLevel().getBlockState(placed.above()).is(Blocks.OAK_LOG), "a young village's wall is a palisade of logs");
+        helper.assertTrue(helper.getLevel().getBlockState(placed.above(2)).is(Blocks.OAK_FENCE) == Walls.stake(first.x(), first.z()),
+                "with a stake on top every other column");
+        helper.assertTrue(village.stockpile().amount(OAK) == 2, "each column is paid from the stock: two logs");
         helper.assertTrue(!cartography.build(village, first), "a column is built once");
 
         var second = cartography.next(village, placed).orElseThrow();
@@ -94,9 +97,9 @@ final class CartographyGameTests {
         long refunded = 0;
         for (var column : java.util.List.of(first, second)) {
             boolean stays = grownWall.contains(new Position(column.x(), 0, column.z()));
-            boolean standing = helper.getLevel().getBlockState(new BlockPos(column.x(), column.y(), column.z())).is(Blocks.OAK_FENCE);
+            boolean standing = helper.getLevel().getBlockState(new BlockPos(column.x(), column.y(), column.z())).is(Blocks.OAK_LOG);
             helper.assertTrue(stays == standing, "a column stays only while the wall runs there: " + column);
-            refunded += stays ? 0 : 1;
+            refunded += stays ? 0 : 2;
         }
         helper.assertTrue(village.stockpile().amount(OAK) == refunded, "the logs of the columns taken down are back in stock");
         villages(helper).remove(village.id());
@@ -135,8 +138,8 @@ final class CartographyGameTests {
         var otherSpot = top(level, other);
         var otherAt = new Position(otherSpot.getX(), otherSpot.getY(), otherSpot.getZ());
         // The town's palisade where the ring runs.
-        village.stockpile().deposit(OAK, 1);
-        helper.assertTrue(new LevelCartography(level).build(village, otherAt) && level.getBlockState(otherSpot).is(Blocks.OAK_FENCE),
+        village.stockpile().deposit(OAK, 2);
+        helper.assertTrue(new LevelCartography(level).build(village, otherAt) && level.getBlockState(otherSpot).is(Blocks.OAK_LOG),
                 "a town's wall is a palisade");
         // The town grows into a walled town; and the ground is two blocks higher under the next column.
         village.raiseLevel(VillageLevel.WALLED_TOWN);
@@ -151,11 +154,11 @@ final class CartographyGameTests {
         village.stockpile().deposit(cobblestone, 17);
         helper.assertTrue(cartography.build(village, otherAt), "the palisade is rebuilt in stone");
         for (int up = 0; up < Walls.RAMPART; up++) {
-            helper.assertTrue(level.getBlockState(otherSpot.above(up)).is(Blocks.COBBLESTONE),
+            helper.assertTrue(isCobblestone(level.getBlockState(otherSpot.above(up))),
                     "a walled town's wall is whole blocks of cobblestone, four high: " + level.getBlockState(otherSpot.above(up)));
         }
         helper.assertTrue(level.getBlockState(otherSpot.above(Walls.RAMPART)).isAir(), "and no higher on level ground");
-        helper.assertTrue(village.stockpile().amount(OAK) == 1, "the palisade's log is back in stock");
+        helper.assertTrue(village.stockpile().amount(OAK) == 2, "the palisade's logs are back in stock (its stake was cut from them)");
         helper.assertTrue(village.stockpile().amount(cobblestone) == 20 - Walls.RAMPART, "a block, a cobblestone");
         helper.assertTrue(!cartography.build(village, otherAt), "a column is built once");
 
@@ -261,13 +264,13 @@ final class CartographyGameTests {
                                 && state.getValue(net.minecraft.world.level.block.StairBlock.FACING).getStepX() == -stair.dx()
                                 && state.getValue(net.minecraft.world.level.block.StairBlock.FACING).getStepZ() == -stair.dz(),
                         "step " + step + " of " + stair + " should be a stair rising towards the wall, not " + state);
-                helper.assertTrue(step == stair.steps() || level.getBlockState(block.below()).is(Blocks.COBBLESTONE),
+                helper.assertTrue(step == stair.steps() || isCobblestone(level.getBlockState(block.below())),
                         "a step stands on whole blocks");
             }
         }
         long blocks = BlockPos.betweenClosedStream(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG))
                 .map(helper::absolutePos)
-                .filter(pos -> level.getBlockState(pos).is(Blocks.COBBLESTONE) || level.getBlockState(pos).is(Blocks.COBBLESTONE_STAIRS))
+                .filter(pos -> isCobblestone(level.getBlockState(pos)) || level.getBlockState(pos).is(Blocks.COBBLESTONE_STAIRS))
                 .count();
         helper.assertTrue(stocked - village.stockpile().amount(cobblestone) == blocks,
                 "a block, a cobblestone: " + blocks + " blocks, " + (stocked - village.stockpile().amount(cobblestone)) + " paid");
@@ -399,6 +402,11 @@ final class CartographyGameTests {
         helper.succeed();
     }
 
+    /** Cobblestone as a wall is built of it: weathered here and there, moss on it. */
+    private static boolean isCobblestone(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE);
+    }
+
     private static void clearRoofAndGrass(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
@@ -494,9 +502,12 @@ final class CartographyGameTests {
                 .map(column -> new BlockPos(column.x(), min.getY() + 1, column.z()))
                 .toList();
         helper.assertTrue(feet.size() >= 30, "the ring should run through the arena: " + feet.size());
-        java.util.function.BiPredicate<net.minecraft.world.level.block.Block, Integer> stands = (block, height) ->
-                feet.stream().allMatch(foot -> level.getBlockState(foot.above(height - 1)).is(block)
-                        && level.getBlockState(foot).is(block) && level.getBlockState(foot.above(height)).isAir());
+        // A palisade: two logs, and a stake (a fence post) on every other column.
+        java.util.function.Predicate<List<BlockPos>> palisade = columns -> columns.stream().allMatch(foot ->
+                level.getBlockState(foot).is(Blocks.OAK_LOG) && level.getBlockState(foot.above()).is(Blocks.OAK_LOG)
+                        && (Walls.stake(foot.getX(), foot.getZ())
+                        ? level.getBlockState(foot.above(2)).is(Blocks.OAK_FENCE) && level.getBlockState(foot.above(3)).isAir()
+                        : level.getBlockState(foot.above(2)).isAir()));
         var cobblestone = ResourceId.parse("cobblestone");
 
         // In the style of its own level, with nothing in stock.
@@ -530,23 +541,49 @@ final class CartographyGameTests {
         helper.assertTrue(notBrick.isEmpty(), "a city's wall is stone bricks, four high; not so at " + notBrick
                 + ", pieces " + cityPieces.stream().map(piece -> piece.kind() + "@" + piece.center()).toList()
                 + ", before " + pieces.stream().map(piece -> piece.kind() + "@" + piece.center()).toList());
+        // Its battlements hang on its outer side: a corbel (a stair upside down, its back to the wall), the
+        // parapet level with the walk, and a merlon on every other cell.
+        var battlements = runtime.physicalWork().wallBattlements(village);
+        helper.assertTrue(battlements.size() >= feet.size(), "a battlement beside each column: " + battlements.size());
+        var badBattlements = battlements.stream()
+                .filter(piece -> cityPieces.stream().noneMatch(found -> found.covers(piece.cell().x(), piece.cell().z())))
+                .filter(piece -> {
+                    var corbel = new BlockPos(piece.cell().x(), piece.bottom(), piece.cell().z());
+                    if (!level.isLoaded(corbel)) {
+                        return false;
+                    }
+                    var state = level.getBlockState(corbel);
+                    boolean hung = piece.corner() ? state.is(Blocks.STONE_BRICKS)
+                            : state.is(Blocks.STONE_BRICK_STAIRS)
+                            && state.getValue(net.minecraft.world.level.block.StairBlock.HALF)
+                            == net.minecraft.world.level.block.state.properties.Half.TOP
+                            && state.getValue(net.minecraft.world.level.block.StairBlock.FACING)
+                            == net.minecraft.core.Direction.getApproximateNearest(piece.dx(), 0, piece.dz());
+                    return !(hung && level.getBlockState(corbel.above()).is(Blocks.STONE_BRICKS)
+                            && level.getBlockState(corbel.above(2)).is(Blocks.STONE_BRICKS) == piece.merlon()
+                            && (piece.merlon() || level.getBlockState(corbel.above(2)).isAir()));
+                })
+                .map(piece -> piece.cell() + (piece.merlon() ? " merlon" : "") + (piece.corner() ? " corner" : ""))
+                .toList();
+        helper.assertTrue(badBattlements.isEmpty(), "the battlements are hung whole: not at " + badBattlements);
         helper.assertTrue(village.level() == VillageLevel.WALLED_TOWN && village.stockpile().amount(cobblestone) == 0,
                 "the village keeps its level and gets nothing back");
         helper.assertTrue(runtime.physicalWork().wallReport(village).contains("brick (set by debug"),
                 "the wall keeps the style asked for: " + runtime.physicalWork().wallReport(village));
 
-        // As a town: a palisade, one high, and no stairs.
+        // As a town: a palisade of logs, two high (a stake on every other), and no stairs.
         helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 3") == 1, "debug village wall 3 should rebuild it");
-        helper.assertTrue(stands.test(Blocks.OAK_FENCE, 1), "a town's wall is a palisade");
+        helper.assertTrue(palisade.test(feet), "a town's wall is a palisade");
         helper.assertTrue(runtime.physicalWork().wallWalk(village).posts().isEmpty(), "a palisade has no walk");
         long blocks = BlockPos.betweenClosedStream(new BlockPos(0, 1, 0), new BlockPos(BIG, BIG_ROOF, BIG)).map(helper::absolutePos)
-                .filter(pos -> level.getBlockState(pos).is(Blocks.STONE_BRICKS) || level.getBlockState(pos).is(Blocks.STONE_BRICK_STAIRS))
+                .filter(pos -> level.getBlockState(pos).is(net.minecraft.tags.BlockTags.STONE_BRICKS)
+                        || level.getBlockState(pos).is(Blocks.STONE_BRICK_STAIRS))
                 .count();
         helper.assertTrue(blocks == 0, "nothing of the wall before is left: " + blocks + " blocks");
 
         // A village has no wall: nothing changes.
         helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall 2") == 0, "a village of level 2 has no wall");
-        helper.assertTrue(stands.test(Blocks.OAK_FENCE, 1), "and the wall that stood still stands");
+        helper.assertTrue(palisade.test(feet), "and the wall that stood still stands");
 
         helper.assertTrue(executeAt(helper, at, "citymustgrow debug village wall remove") == 1, "wall remove should take it down");
         helper.assertTrue(feet.stream().allMatch(foot -> level.getBlockState(foot).isAir()), "the wall is gone");

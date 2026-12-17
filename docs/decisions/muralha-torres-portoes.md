@@ -110,6 +110,25 @@ passadiço e ao último andar; o adarve entra por uma torre e sai pela outra. H�
 7. **Postos.** Os arqueiros podem usar o passadiço dos portões (`GatehouseGenerator.WALKWAY`) e o
    último andar das torres como postos.
 
+### O pano de muro entre as peças (`feat/muralhas-com-forma`)
+
+O playtest achou o muro "super básico": uma fiada de um bloco de espessura, toda do mesmo bloco.
+Sem mudar o traçado nem o passadiço:
+
+- **Ameias** (`WallPlan.battlements`): em cada célula de fora do anel ao lado de uma coluna a
+  construir, penduradas do topo: uma mísula (escada invertida, costas para o muro) ao nível do
+  último bloco do muro, o parapeito ao nível do passadiço e, em células alternadas, um merlão. Nos
+  cantos de fora, um bloco inteiro fecha o entalhe. Não há ameias sobre portões, água nem nas
+  células das torres e portões. O cartógrafo pendura-as depois das colunas e das escadas, a um
+  item por bloco; contam como colunas do muro (desmontadas com o resto, o material volta ao stock).
+  Um arqueiro no passadiço fica atrás de um parapeito e dispara pelas aberturas entre merlões.
+- **Desgaste** (`Walls.weathering`): as fiadas entre o pé e o passadiço ganham musgo (pedra: um
+  bloco em cinco; tijolo: um em oito) e rachas (tijolo: um em oito). É um hash da posição, não
+  sorte, por isso o mesmo muro tem sempre o mesmo aspeto. O pé e o passadiço ficam inteiros.
+- **Paliçada de troncos**: dois troncos de carvalho de pé (antes era uma vedação de um bloco de
+  altura) e, em colunas alternadas, uma estaca (um poste de vedação) cortada dos mesmos troncos.
+  Custa dois troncos por coluna. A paliçada antiga é refeita no sítio.
+
 ## 4. Limitações conhecidas
 
 - Torres só quadradas (cunhais aparelhados, sem cantos chanfrados/redondos) e só no eixo do muro.

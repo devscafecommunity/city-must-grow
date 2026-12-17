@@ -52,7 +52,7 @@ class WallPlanTest {
         assertThat(plan.columns()).allMatch(column -> plan.top(column).orElseThrow() == FLOOR + Walls.RAMPART);
         assertThat(plan.stretches()).hasSize(1);
         assertThat(plan.shutByNature()).isFalse();
-        assertThat(WallPlan.of(ring, Style.PALISADE).top(at(5, 0))).hasValue(FLOOR + 1);
+        assertThat(WallPlan.of(ring, Style.PALISADE).top(at(5, 0))).hasValue(FLOOR + 2);
     }
 
     @Test
@@ -152,9 +152,9 @@ class WallPlanTest {
 
         var plan = WallPlan.of(ring, Style.PALISADE);
 
-        assertThat(plan.top(at(9, 0))).hasValue(FLOOR + 2);
-        assertThat(plan.top(at(8, 0))).as("the raise does not run on down the fence").hasValue(FLOOR + 1);
-        assertThat(plan.top(at(10, 0))).hasValue(FLOOR + 2);
+        assertThat(plan.top(at(9, 0))).hasValue(FLOOR + 3);
+        assertThat(plan.top(at(8, 0))).as("the raise does not run on down the fence").hasValue(FLOOR + 2);
+        assertThat(plan.top(at(10, 0))).hasValue(FLOOR + 3);
     }
 
     @Test
@@ -176,6 +176,42 @@ class WallPlanTest {
             assertThat(stair.cell(1)).isEqualTo(at(stair.wall().x(), 1));
         }
         assertThat(WallPlan.of(ring, Style.PALISADE).stairs(inside, (x, z) -> FLOOR)).isEmpty();
+    }
+
+    @Test
+    void a_walked_wall_has_battlements_hung_all_along_its_outer_side_and_round_its_corners() {
+        var ring = square(20, along -> land(FLOOR));
+        var plan = WallPlan.of(ring, Style.BRICK);
+        var inside = Walls.interior(ring.keySet());
+
+        var battlements = plan.battlements(inside);
+
+        assertThat(battlements).allMatch(piece -> !inside.test(piece.cell().x(), piece.cell().z())
+                && !ring.containsKey(piece.cell()) && piece.top() == FLOOR + Walls.RAMPART);
+        // The north side runs along z -1, its corbels turned south, to the wall; merlons every other cell.
+        var north = battlements.stream().filter(piece -> piece.cell().z() == -1 && piece.cell().x() >= 1
+                && piece.cell().x() <= 19).toList();
+        assertThat(north).hasSize(19).allMatch(piece -> piece.dx() == 0 && piece.dz() == 1 && !piece.corner());
+        assertThat(north.stream().filter(WallPlan.Battlement::merlon)).hasSizeBetween(9, 10);
+        assertThat(north).allMatch(piece -> piece.merlon() != north.stream().filter(other ->
+                other.cell().x() == piece.cell().x() + 1).findFirst().map(WallPlan.Battlement::merlon).orElse(!piece.merlon()));
+        // Each outer corner of the square is closed by a corner piece.
+        assertThat(battlements.stream().filter(WallPlan.Battlement::corner).map(WallPlan.Battlement::cell))
+                .containsExactlyInAnyOrder(at(-1, -1), at(21, -1), at(21, 21), at(-1, 21));
+        assertThat(battlements.getFirst().bottom()).isEqualTo(FLOOR + Walls.RAMPART - 1);
+        assertThat(WallPlan.of(ring, Style.PALISADE).battlements(inside)).isEmpty();
+    }
+
+    @Test
+    void no_battlement_hangs_over_a_gateway_or_the_water() {
+        var ring = square(20, along -> along >= 9 && along <= 11 ? new Column(FLOOR, Ground.WAY)
+                : along >= 40 && along < 60 ? new Column(FLOOR, Ground.WATER) : land(FLOOR));
+        var plan = WallPlan.of(ring, Style.STONE);
+
+        var cells = plan.battlements(Walls.interior(ring.keySet())).stream().map(WallPlan.Battlement::cell).toList();
+
+        assertThat(cells).doesNotContain(at(9, -1), at(10, -1), at(11, -1)).contains(at(8, -1), at(12, -1));
+        assertThat(cells).doesNotContain(at(10, 21), at(5, 21));
     }
 
     @Test
