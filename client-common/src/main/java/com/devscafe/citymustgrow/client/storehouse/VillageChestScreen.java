@@ -40,11 +40,12 @@ public final class VillageChestScreen extends KitContainerScreen<VillageChestMen
     private static final int SEARCH_X = 88;
     private static final int SEARCH_Y = 3;
     private static final int SEARCH_WIDTH = 80;
+    private static final int SEARCH_HEIGHT = 13;
     private static final int TITLE_WIDTH = SEARCH_X - 12;
     private static final int PAGE_Y = 124;
-    private static final int PAGE_BUTTON = 16;
-    private static final int PREVIOUS_X = 112;
-    private static final int NEXT_X = 160;
+    private static final int PAGE_BUTTON = 14;
+    private static final int PREVIOUS_X = 114;
+    private static final int NEXT_X = 154;
     private static final int ESCAPE = 256;
 
     private TextField search;
@@ -67,10 +68,10 @@ public final class VillageChestScreen extends KitContainerScreen<VillageChestMen
                 : Component.translatable("citymustgrow.market.chest.goods", menu.goods()));
         int middle = PREVIOUS_X + PAGE_BUTTON;
         return List.of(
-                new Region(new Rect(SEARCH_X, SEARCH_Y, SEARCH_WIDTH, 14), search),
+                new Region(new Rect(SEARCH_X, SEARCH_Y, SEARCH_WIDTH, SEARCH_HEIGHT), search),
                 new Region(new Rect(PREVIOUS_X, PAGE_Y, PAGE_BUTTON, PAGE_BUTTON), ui.button(Component.literal("<"),
                         () -> turn(VillageChestMenu.PREVIOUS_PAGE)).enabled(() -> menu.page() > 0)),
-                new Region(new Rect(middle, PAGE_Y + 4, NEXT_X - middle, 10), page),
+                new Region(new Rect(middle, PAGE_Y + 3, NEXT_X - middle, 10), page),
                 new Region(new Rect(NEXT_X, PAGE_Y, PAGE_BUTTON, PAGE_BUTTON), ui.button(Component.literal(">"),
                         () -> turn(VillageChestMenu.NEXT_PAGE)).enabled(() -> menu.page() < menu.pages() - 1)));
     }

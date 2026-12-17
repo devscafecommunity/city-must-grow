@@ -30,6 +30,13 @@ public abstract class KitContainerScreen<M extends AbstractContainerMenu> extend
     public record Region(Rect box, Widget widget) {
     }
 
+    /**
+     * How far the window's frame reaches out past the menu's own area: the game lays a container
+     * out for a border of seven pixels, the kit's wooden frame is wider, so it is drawn round it
+     * and the slots and titles stay on the parchment.
+     */
+    static final int OUTSET = 6;
+
     private final Theme theme;
     private Ui ui;
     private final List<Region> regions = new ArrayList<>();
@@ -89,7 +96,7 @@ public abstract class KitContainerScreen<M extends AbstractContainerMenu> extend
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         var canvas = new GuiCanvas(graphics, font, theme);
-        canvas.frame(Frame.WINDOW, new Rect(leftPos, topPos, imageWidth, imageHeight));
+        canvas.frame(Frame.WINDOW, new Rect(leftPos - OUTSET, topPos - OUTSET, imageWidth + OUTSET * 2, imageHeight + OUTSET * 2));
         for (var slot : menu.slots) {
             if (slot.isActive()) {
                 canvas.frame(Frame.SLOT, new Rect(leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18));
