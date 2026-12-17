@@ -21,6 +21,11 @@ public record Anchor(Kind kind, int x, int y, int z, Facing facing) {
         MUSTER,
         /** A workshop's workstation, its facing the way into the room from it: the trade's job site. */
         WORKSTATION,
+        /**
+         * Where a craftsman stands to work at something of its workshop other than its workstation
+         * (the anvil, the targets, the stone stacks): a place to stand on, its facing the way it works.
+         */
+        WORK_SPOT,
     }
 
     /** The same anchor in a structure with x and z swapped. */

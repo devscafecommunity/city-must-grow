@@ -1,0 +1,14 @@
+{
+  "level": 5,
+  "shelter": true,
+  "placement": "water",
+  "generated": {
+    "type": "fisher",
+    "floors": 3,
+    "beds": 1,
+    "min_width": 9,
+    "max_width": 11,
+    "min_depth": 11,
+    "max_depth": 13
+  }
+}

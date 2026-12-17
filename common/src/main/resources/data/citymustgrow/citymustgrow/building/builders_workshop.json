@@ -1,11 +1,14 @@
 {
   "level": 2,
   "shelter": true,
+  "upgrades_to": "citymustgrow:builders_workshop_2",
   "generated": {
     "type": "builders_workshop",
     "floors": 1,
     "beds": 1,
-    "min_size": 10,
-    "max_size": 12
+    "min_width": 9,
+    "max_width": 11,
+    "min_depth": 12,
+    "max_depth": 14
   }
 }

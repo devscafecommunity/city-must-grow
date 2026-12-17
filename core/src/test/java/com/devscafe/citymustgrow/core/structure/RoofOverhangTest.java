@@ -57,8 +57,9 @@ class RoofOverhangTest {
                 new Asked("church", 1, 0, 21, 21, 29, 29), new Asked("church", 2, 0, 21, 21, 29, 29),
                 new Asked("church", 3, 0, 21, 21, 29, 29), new Asked("hall", 1, 0, 13, 15, 11, 13),
                 new Asked("hall", 2, 0, 19, 21, 15, 17), new Asked("hall", 3, 0, 25, 27, 23, 24),
-                new Asked("well", 1, 0, 5, 7, 5, 7), new Asked("fletcher", 1, 1, 10, 12, 10, 12),
-                new Asked("armorer", 1, 1, 10, 12, 10, 12));
+                new Asked("well", 1, 0, 5, 7, 5, 7), new Asked("fletcher", 1, 1, 9, 11, 12, 14),
+                new Asked("forge", 3, 1, 9, 11, 12, 14), new Asked("farmstead", 2, 1, 9, 11, 13, 15),
+                new Asked("fisher", 3, 1, 9, 11, 11, 13));
         for (var asked : shipped) {
             int built = 0;
             for (var palette : List.of("oak", "spruce_stone", "birch_brick", "sandstone")) {

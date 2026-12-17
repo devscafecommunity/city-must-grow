@@ -1,0 +1,14 @@
+{
+  "level": 3,
+  "shelter": true,
+  "upgrades_to": "citymustgrow:fletcher_3",
+  "generated": {
+    "type": "fletcher",
+    "floors": 2,
+    "beds": 1,
+    "min_width": 9,
+    "max_width": 11,
+    "min_depth": 12,
+    "max_depth": 14
+  }
+}

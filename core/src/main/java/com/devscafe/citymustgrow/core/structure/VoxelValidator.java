@@ -252,8 +252,10 @@ public final class VoxelValidator {
                 flaws.add(new Flaw(Flaw.Kind.NO_PATH, station.x(), station.y(), station.z(), agent.name()));
             }
         }
-        // A lookout is a place to stand on: the agent gets to the very cell.
-        for (var lookout : plan.anchors(Anchor.Kind.LOOKOUT)) {
+        // A lookout, and a spot a craftsman works from, are places to stand on: the agent gets to the very cell.
+        var standing = new java.util.ArrayList<>(plan.anchors(Anchor.Kind.LOOKOUT));
+        standing.addAll(plan.anchors(Anchor.Kind.WORK_SPOT));
+        for (var lookout : standing) {
             boolean there = lookout.y() >= 1 && lookout.y() < height && grid.holds(lookout.x(), 0, lookout.z())
                     && reached[((lookout.y() * depth) + lookout.z() + 1) * width + lookout.x() + 1];
             if (!there) {

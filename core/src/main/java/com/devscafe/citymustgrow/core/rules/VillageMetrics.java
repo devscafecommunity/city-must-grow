@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.rules;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.building.Grades;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.village.Incidents;
@@ -15,7 +16,8 @@ import java.util.function.ToDoubleFunction;
  * The metrics a rule can read about a village. Plain names come from a table; families such as
  * {@code stock.<resource>} and {@code workers.<job>} are resolved by prefix. Of a kind of building,
  * {@code buildings.<id>} counts the lots (the one going up too: what the village already decided)
- * and {@code built.<id>} only those that stand; the town hall's are of any grade
+ * and {@code built.<id>} only those that stand, a building of a higher grade counting for its
+ * lower ones ({@link Grades}: a {@code forge_3} is a {@code forge}); the town hall's are of any grade
  * ({@link VillageLevel#townHalls}), a manor and a castle being the town hall too. {@code hostiles_seen}, {@code hostiles_killed},
  * {@code villagers_killed} and {@code buildings_damaged} count the last few days ({@link Incidents}).
  */
@@ -47,9 +49,9 @@ public final class VillageMetrics implements Metrics {
             "stock.", (c, id) -> (double) c.village().stockpile().amount(id),
             "workers.", (c, id) -> (double) c.village().workforce().workers(id),
             "buildings.", (c, id) -> (double) (id.equals(VillageLevel.TOWN_HALL) ? VillageLevel.townHallLots(c.village())
-                    : c.village().plan().lots().stream().filter(lot -> lot.building().equals(id)).count()),
+                    : c.village().plan().lots().stream().filter(lot -> Grades.counts(lot.building(), id)).count()),
             "built.", (c, id) -> (double) (id.equals(VillageLevel.TOWN_HALL) ? VillageLevel.townHalls(c.village())
-                    : c.village().standing(id)));
+                    : standing(c.village(), id)));
 
     private final Context context;
 
@@ -97,6 +99,13 @@ public final class VillageMetrics implements Metrics {
         } catch (IllegalArgumentException invalidId) {
             return false;
         }
+    }
+
+    /** The village's standing buildings that count as an {@code id} ({@link Grades#counts}): none going up. */
+    private static long standing(Village village, ResourceId id) {
+        var rising = village.underway();
+        return village.plan().lots().stream().filter(lot -> Grades.counts(lot.building(), id))
+                .filter(lot -> rising.filter(lot::equals).isEmpty()).count();
     }
 
     /** Days the village's food lasts at what its people eat; {@link #PLENTY_OF_DAYS} with no one to feed. */

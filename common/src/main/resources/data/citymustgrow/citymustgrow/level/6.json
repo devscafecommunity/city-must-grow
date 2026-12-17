@@ -4,6 +4,6 @@
     "prosperity >= 80",
     "wall_closed >= 1",
     "allies >= 2",
-    "built.citymustgrow:weaponsmith >= 1"
+    "built.citymustgrow:forge_3 >= 1"
   ]
 }

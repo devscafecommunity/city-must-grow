@@ -118,7 +118,11 @@ public enum Role {
     /** An archery target, on the fletcher's yard. */
     TARGET('T', Matter.SOLID),
     /** A log lying on its side, stacked in a yard; its facing is the way it lies. */
-    LUMBER('A', Matter.SOLID);
+    LUMBER('A', Matter.SOLID),
+    /** A smith's anvil; its facing is the way its long side runs across. */
+    ANVIL('V', Matter.FURNITURE),
+    /** A chain hanging from what is over it: a crane's hook, a lamp's. */
+    CHAIN('j', Matter.OPEN);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {

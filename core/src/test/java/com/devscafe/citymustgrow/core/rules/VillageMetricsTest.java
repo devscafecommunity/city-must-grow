@@ -69,6 +69,17 @@ class VillageMetricsTest {
     }
 
     @Test
+    void a_building_of_a_higher_grade_counts_for_its_lower_grades() {
+        village.plan().add(new Lot(ResourceId.parse("citymustgrow:forge_3"), new Position(10, 0, 0), 10, 13));
+        village.plan().add(new Lot(ResourceId.parse("citymustgrow:forge"), new Position(-10, 0, 0), 10, 13));
+
+        assertThat(metrics.value("built.citymustgrow:forge")).isEqualTo(2);
+        assertThat(metrics.value("buildings.citymustgrow:forge_2")).isEqualTo(1);
+        assertThat(metrics.value("built.citymustgrow:forge_3")).isEqualTo(1);
+        assertThat(metrics.value("built.citymustgrow:mason")).isZero();
+    }
+
+    @Test
     void a_manor_counts_as_the_town_hall_but_not_the_other_way_round() {
         var manor = new Lot(com.devscafe.citymustgrow.core.village.VillageLevel.MANOR, new Position(10, 0, 0), 19, 15);
         village.plan().add(manor);

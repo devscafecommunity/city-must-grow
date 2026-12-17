@@ -5,7 +5,7 @@
     "built.citymustgrow:well >= 1",
     "guards >= 4",
     "wall_closed >= 1",
-    "built.citymustgrow:toolsmith >= 1",
+    "built.citymustgrow:forge >= 1",
     "built.citymustgrow:mason >= 1"
   ]
 }
