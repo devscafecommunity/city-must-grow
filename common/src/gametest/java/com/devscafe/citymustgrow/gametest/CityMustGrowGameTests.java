@@ -25,6 +25,10 @@ public final class CityMustGrowGameTests {
     private static final List<Entry> TESTS = List.of(
             new Entry("runtime_answers_debug_command", RuntimeGameTests::runtimeAnswersDebugCommand),
             new Entry("found_command_stores_village", RuntimeGameTests::foundCommandStoresVillage),
+            new Entry("the_vanilla_villages_are_ours_under_their_names",
+                    GeneratedVillageGameTests::theVanillaVillagesAreOursUnderTheirNames),
+            new Entry("a_generated_village_is_born_with_its_town_hall",
+                    GeneratedVillageGameTests::aGeneratedVillageIsBornWithItsTownHall),
             new Entry("simulation_follows_game_time", RuntimeGameTests::simulationFollowsGameTime),
             new Entry("villages_survive_disk_round_trip", PersistenceGameTests::villagesSurviveDiskRoundTrip),
             new Entry("bell_with_beds_becomes_named_village", DetectionGameTests::bellWithBedsBecomesNamedVillage),

@@ -355,8 +355,9 @@ public final class LevelGrowth {
     }
 
     /**
-     * A generated village without a town hall (only a plot, or nothing) makes its biggest house by
-     * the bell its hall, once per server run ({@link NaturalTownHall}).
+     * A generated village without a town hall (only a plot, or nothing) takes the hall it was born
+     * with ({@link GeneratedHall}), or else makes its biggest house by the bell its hall, once per
+     * server run ({@link NaturalTownHall}).
      */
     private boolean adoptHouse(Village village) {
         boolean hasHall = village.plan().lots().stream().anyMatch(lot -> VillageLevel.isTownHall(lot.building()));
@@ -390,6 +391,16 @@ public final class LevelGrowth {
                 });
             }
             return moved.isPresent();
+        }
+        var generated = GeneratedHall.adopt(level, village);
+        if (generated.isPresent()) {
+            var found = generated.get();
+            works.finished(village.id(), found.lot(), found.blueprint(), found.rotation());
+            faces(found.lot(), found.front());
+            TownHall.furnish(level, village, found.lot());
+            villages.save(village);
+            CityMustGrow.LOG.info("{} was born with its town hall at {}", village.name(), found.lot().origin());
+            return true;
         }
         var hall = NaturalTownHall.adopt(level, village);
         hall.ifPresent(adopted -> {

@@ -1,7 +1,8 @@
 # Geração das vilas pelo mod
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta revista**, por aceitar pelo operador. Nada implementado.
+Estado: **primeira fatia implementada** (secção 9): as vilas vanilla já são as nossas, nascidas com
+a câmara de nível 1. O resto (planta, idade, paridade de loot) continua proposta.
 Proposta original, sem edição: [`geracao-de-vilas-proposal.md`](geracao-de-vilas-proposal.md).
 
 ## 1. Objetivo
@@ -103,3 +104,43 @@ instantânea. Duas correções:
    as vanilla, como hoje) e `substituir` nos novos.
 3. **Idade.** Por omissão: por seed e posição, com teto no nível de vila (cidades e capitais só
    crescendo em jogo).
+
+## 9. Primeira fatia: as vilas vanilla são as nossas
+
+Pedido do operador: onde o jogo poria uma vila vanilla, põe-se a nossa, disfarçada de vanilla para
+não partir outros mods; e a vila nasce já com a câmara de nível 1 no centro, sem pôr terreno de lado
+nem mudar blocos de sítio.
+
+- **Disfarce por data pack.** `data/minecraft/worldgen/structure/village_{plains,desert,savanna,
+  snowy,taiga}.json` passam a ser do tipo `citymustgrow:village`, com os mesmos biomas, passo e
+  `terrain_adaptation: beard_thin`. Ficam os ids, a tag `#minecraft:village`, o `structure_set`
+  `minecraft:villages` (o mesmo espaçamento do vanilla), o `/locate`, os mapas dos cartógrafos e o
+  que os outros mods leem. Não há a opção `vanilla_villages` da secção 7: substitui-se sempre. Os
+  chunks já gerados guardam as vilas vanilla, que continuam a ser adotadas como antes.
+- **A câmara fundadora** (`core.structure.FoundingHall`): a mesma câmara de nível 1 que a vila
+  ergueria (`town_hall.json`: tipo `hall`, 13–15 × 11–13), na paleta da paisagem, com 4 camas. São
+  8 desenhos por paisagem, desenhados uma vez e guardados. O ponto de geração só sorteia entre eles,
+  porque o jogo procura vilas na thread do servidor (mapas, `/locate`) através de centenas de chunks.
+  Toda a câmara tem sino: no campanário, se o gerador o desenhou; senão no chão, perto do meio e
+  longe da porta (as de telhado plano, de arenito, não têm campanário).
+- **Estrutura e peça** (`common.worldgen`): `VillageStructure.plan` é função pura de seed do mundo,
+  chunk e paisagem. Escolhe o desenho e a rotação, centra a câmara no chunk (cabe dentro dele) e
+  assenta-a na média das alturas do gerador em 9 pontos (`Seat`). Recusa água, encostas com mais de
+  6 blocos de desnível e chão abaixo do nível do mar: o `beard_thin` escava o terreno à volta até ao
+  chão da câmara, e o jogo enche de água o que fica escavado abaixo do mar. Na praia, a câmara ficava
+  num fosso de onde os guardas não saíam. A `FoundingHallPiece` guarda a receita,
+  a origem e a rotação. Cada chunk põe a parte que lhe cabe, enche o chão por baixo do soalho, pendura
+  o sino e põe um villager persistente ao pé de cada cama.
+- **Adoção** (`building.GeneratedHall`): a vila encontrada no sino toma a câmara como sua. Regista o
+  lote, a planta, a rotação e a frente (para a reparar e melhorar como uma que construiu), equipa-a,
+  e o sino passa para dentro com o baú do armazém ao lado; o do campanário fica. A câmara lê-se do
+  início guardado no chunk ou, sem ele (vila posta com `/place structure`), recalcula-se pelo
+  `plan` e confere-se pela posição do sino.
+- **Testes**: `FoundingHallTest` (todos os desenhos de todas as paisagens têm camas e sino);
+  GameTests `the_vanilla_villages_are_ours_under_their_names` e
+  `a_generated_village_is_born_with_its_town_hall`; e, no teste de cliente, uma vila posta com
+  `/place structure minecraft:village_plains`, adotada e fotografada por fora e por dentro (os mundos
+  de teste do Fabric não geram estruturas).
+
+![Câmara fundadora](img/vila-gerada-camara.png)
+
