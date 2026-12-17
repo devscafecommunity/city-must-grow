@@ -3,8 +3,7 @@ package com.devscafe.citymustgrow.common.defense;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -45,12 +44,8 @@ public final class StrategistTableBlock extends Block {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        if (level instanceof ServerLevel server) {
-            var report = CityMustGrow.running().flatMap(mod -> mod.runtime())
-                    .flatMap(runtime -> runtime.dimension(server.dimension()))
-                    .flatMap(dimension -> dimension.defense().tableReport(pos))
-                    .orElseGet(() -> Component.translatable("citymustgrow.strategist_table.no_village"));
-            player.displayClientMessage(report, false);
+        if (player instanceof ServerPlayer reader) {
+            CityMustGrow.running().ifPresent(mod -> mod.onStrategistTableUse(reader, pos));
         }
         return InteractionResult.CONSUME;
     }

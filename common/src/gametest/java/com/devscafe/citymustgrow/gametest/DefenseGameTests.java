@@ -789,7 +789,7 @@ final class DefenseGameTests {
 
     /**
      * Decision §4: past its founding garrison a village enlists only at a strategist's table, up to
-     * what its level allows (a hamlet: 4) and its people (at most half). Used, the table tells it.
+     * what its level allows (a hamlet: 4) and its people (at most half). Used, the table shows its garrison.
      */
     static void aStrategistsTableLetsTheVillageFieldGuardsPastItsGarrison(GameTestHelper helper) {
         buildFloor(helper);
@@ -801,13 +801,13 @@ final class DefenseGameTests {
                 "without a table only the garrison, got " + defense.guardCap(village));
         var table = CENTER.offset(3, 0, 3);
         helper.setBlock(table, com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block());
-        var report = defense.tableReport(helper.absolutePos(table));
-        helper.assertTrue(report.isPresent() && report.get().getContents() instanceof TranslatableContents told
-                        && told.getKey().equals("citymustgrow.strategist_table.report"),
-                "the table tells of the village's guards: " + report);
+        var garrison = defense.garrison(helper.absolutePos(table));
+        helper.assertTrue(garrison.isPresent() && garrison.get().village().equals("Mesa Teste") && garrison.get().cap() == 4
+                        && garrison.get().population() == village.population() && !garrison.get().alarm(),
+                "the table shows the village's garrison: " + garrison);
         helper.assertTrue(defense.guardCap(village) == 4, "a hamlet with a table may field 4, got " + defense.guardCap(village));
         helper.setBlock(table, net.minecraft.world.level.block.Blocks.AIR);
-        defense.tableReport(helper.absolutePos(table));
+        defense.garrison(helper.absolutePos(table));
         helper.assertTrue(defense.guardCap(village) == GuardTactics.ROUND_GUARDS, "the table broken, only the garrison again");
         cleanUp(helper, village, List.of());
         helper.succeed();

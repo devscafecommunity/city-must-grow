@@ -16,14 +16,15 @@ import net.minecraft.world.item.Items;
  * needs and fears, in nine tabs over two rows. The first row is the village's progress (its level
  * and what the next asks, the needs that press, the tree of buildings, the works); the second is
  * its day-to-day. Read-only: the player consults it (no buttons that change the village), the
- * village keeps deciding for itself. Opened at a board of a village with no merchant, it has a
- * button for the market there ({@link VillageBook#market}).
+ * village keeps deciding for itself. It has a button for the village's census, and, opened at a
+ * board of a village with no market of its own, one for the market there ({@link VillageBook#market}).
  */
 public final class VillageBookScreen extends Screen {
 
     private static final int WIDTH = 320;
     private static final int HEIGHT = 222;
     private static final int TAB_HEIGHT = 18;
+    private static final int BUTTON = 56;
     private static final int TAB_ROWS = 2;
     private static final int LINE = 11;
     /** Lines of text that fit under the tabs. */
@@ -45,17 +46,22 @@ public final class VillageBookScreen extends Screen {
 
     private final VillageBook book;
     private final Runnable askMarket;
+    private final Runnable askCensus;
     private Tab tab = Tab.OVERVIEW;
 
     public VillageBookScreen(VillageBook book) {
-        this(book, () -> { });
+        this(book, () -> { }, () -> { });
     }
 
-    /** {@code askMarket}: asks the server for the market at the board the book was opened at. */
-    public VillageBookScreen(VillageBook book, Runnable askMarket) {
+    /**
+     * {@code askMarket}: asks the server for the market at the board the book was opened at;
+     * {@code askCensus}: for the census of the village, from there.
+     */
+    public VillageBookScreen(VillageBook book, Runnable askMarket, Runnable askCensus) {
         super(Component.literal(book.name()));
         this.book = book;
         this.askMarket = askMarket;
+        this.askCensus = askCensus;
     }
 
     @Override
@@ -74,9 +80,22 @@ public final class VillageBookScreen extends Screen {
         }
         if (book.market()) {
             addRenderableWidget(Button.builder(Component.translatable("citymustgrow.book.market"), button -> askMarket())
-                    .bounds(left + WIDTH - 66, top + 2, 64, 13)
+                    .bounds(left + WIDTH - BUTTON - 2, top + 2, BUTTON, 13)
                     .build());
         }
+        addRenderableWidget(Button.builder(Component.translatable("citymustgrow.book.census"), button -> askCensus())
+                .bounds(left + WIDTH - buttons() * (BUTTON + 2), top + 2, BUTTON, 13)
+                .build());
+    }
+
+    /** How many buttons sit by the title. */
+    private int buttons() {
+        return book.market() ? 2 : 1;
+    }
+
+    /** Asks the server for the village's census (the Census button). */
+    public void askCensus() {
+        askCensus.run();
     }
 
     /** Whether the market can be asked for from here: the book was opened at a board of a village with no merchant. */
@@ -97,8 +116,11 @@ public final class VillageBookScreen extends Screen {
         int top = (height - HEIGHT) / 2;
         graphics.fill(left - 1, top - 1, left + WIDTH + 1, top + HEIGHT + 1, BORDER);
         graphics.fill(left, top, left + WIDTH, top + HEIGHT, PANEL);
-        graphics.drawString(font, Component.translatable("citymustgrow.book.title", book.name(), book.day()),
-                left + 6, top + 5, TITLE);
+        var heading = font.split(Component.translatable("citymustgrow.book.title", book.name(), book.day()),
+                WIDTH - 10 - buttons() * (BUTTON + 2));
+        if (!heading.isEmpty()) {
+            graphics.drawString(font, heading.get(0), left + 6, top + 5, TITLE);
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         int x = left + 8;
         int y = top + 16 + TAB_ROWS * (TAB_HEIGHT + 1) + 6;

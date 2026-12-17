@@ -498,6 +498,40 @@ final class MarketGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The book at the board asks for the village's census: everyone living, the villager near as it
+     * is now and one whose body is away as the census knows them; nothing once the board is gone.
+     */
+    static void theBookAtTheBoardGivesTheVillagesCensus(GameTestHelper helper) {
+        var fixture = Fixture.create(helper, "Feira do Censo");
+        var mod = CityMustGrow.running().orElseThrow();
+        var census = fixture.village.census();
+        var here = census.arrive(fixture.village.day());
+        census.bind(here.id(), fixture.villager.getUUID());
+        var away = census.arrive(fixture.village.day());
+        villages(helper).save(fixture.village);
+
+        var unasked = mod.onCensusRequest(fixture.player);
+        fixture.useBoard();
+        Fixture.markets(helper).onClose(fixture.player);
+        var panel = mod.onCensusRequest(fixture.player);
+        helper.setBlock(BOARD, Blocks.AIR);
+        var boardGone = mod.onCensusRequest(fixture.player);
+
+        fixture.close();
+        helper.assertTrue(unasked.isEmpty(), "no census for a player who used no board");
+        helper.assertTrue(panel.isPresent() && panel.get().village().equals("Feira do Censo") && panel.get().people().size() == 2,
+                "the board gives the village's census: " + panel);
+        var people = panel.orElseThrow().people();
+        helper.assertTrue(people.stream().anyMatch(person -> person.name().equals(here.fullName())
+                        && person.entity() == fixture.villager.getId() && person.job().isEmpty() && person.health() == 100),
+                "the villager near is shown as it is: " + people);
+        helper.assertTrue(people.stream().anyMatch(person -> person.name().equals(away.fullName()) && !person.loaded()),
+                "one whose body is away is shown as the census knows them: " + people);
+        helper.assertTrue(boardGone.isEmpty(), "a board taken down gives nothing");
+        helper.succeed();
+    }
+
     /** A village with a treasury, a villager of it and a connected player standing next to them. */
     private record Fixture(GameTestHelper helper, Village village, Villager villager, ServerPlayer player) {
 

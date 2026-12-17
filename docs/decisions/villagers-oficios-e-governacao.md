@@ -110,6 +110,18 @@ mesma conversão dos outros ofícios com ferramentas:
 - **Censo**: lista filtrável por ofício, nível, atividade, casa, necessidades e ferimentos; empregos
   contra ocupados, camas livres, dias de comida. Só informação; pode destacar um villager no mundo
   (brilho no cliente), sem o controlar.
+- Feito (`feat/paineis-guarnicao-censo`, protocolo 18):
+  - **Censo**: botão Censo no livro aberto no Quadro (`CensusRequest`, só para o Quadro que o
+    jogador usou, ainda de pé e perto). Lista os vivos por nome, com ofício e nível, o que fazem,
+    se têm cama e a vida; quem está longe aparece como o censo o conhece. Filtros por ofício,
+    feridos, sem cama e nome; no topo, camas (e livres), dias de comida, postos de trabalho na
+    terra da vila contra villagers com profissão. Clicar em alguém perto aponta-o no mundo
+    (faíscas por cima da cabeça, só no cliente, durante 10 s).
+  - **Guarnição**: a Mesa do Estratega abre o painel em vez da linha no chat. Quem serve (e os
+    emprestados por vizinhas) de quantos a vila pode ter, prontidão (lugares cheios pesados pela
+    vida), alarme, ameaças vistas agora por tipo, golems, o que aconteceu nos últimos dias, e por
+    guarda a arma, armadura, vida e a última ordem (posto, ronda, combate, reunião, escolta,
+    folga). Também aponta no mundo.
 - **Catálogo de obras plano**: cada tipo mostra estado (construído, planeado, bloqueado), o motivo
   (falta cartógrafo de nível 2, faltam 40 de pedra), custo e benefício, e uma fila de obras visível.
   Sem árvore de dependências.

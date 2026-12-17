@@ -33,6 +33,7 @@ public final class CityMustGrowClient {
     private volatile VillageStatus status = VillageStatus.OUTSIDE;
     private final VillageHud hud = new VillageHud(() -> status);
     private final BuildZoneOutline zones = new BuildZoneOutline();
+    private final com.devscafe.citymustgrow.client.village.Highlight highlight = new com.devscafe.citymustgrow.client.village.Highlight();
 
     public void onHandshake(Handshake handshake) {
         session.onHandshake(handshake);
@@ -58,7 +59,23 @@ public final class CityMustGrowClient {
     /** The server answered a book request: show it. */
     public void onVillageBook(VillageBook book) {
         Minecraft.getInstance().setScreen(new VillageBookScreen(book,
-                () -> send(com.devscafe.citymustgrow.protocol.BoardMarketRequest.INSTANCE)));
+                () -> send(com.devscafe.citymustgrow.protocol.BoardMarketRequest.INSTANCE),
+                () -> send(com.devscafe.citymustgrow.protocol.CensusRequest.INSTANCE)));
+    }
+
+    /** The server sent the census asked for from the book. */
+    public void onCensusPanel(com.devscafe.citymustgrow.protocol.CensusPanel panel) {
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.census.CensusScreen(panel, highlight::show));
+    }
+
+    /** The player used a strategist's table: its village's garrison. */
+    public void onGarrisonPanel(com.devscafe.citymustgrow.protocol.GarrisonPanel panel) {
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.defense.GarrisonScreen(panel, highlight::show));
+    }
+
+    /** Who the census or the garrison points out in the world now. */
+    public com.devscafe.citymustgrow.client.village.Highlight highlight() {
+        return highlight;
     }
 
     /** The server sent the card of a villager the player used. */
@@ -124,6 +141,7 @@ public final class CityMustGrowClient {
             }
         }
         zones.tick(minecraft);
+        highlight.tick(minecraft);
     }
 
     public BuildZoneOutline zones() {

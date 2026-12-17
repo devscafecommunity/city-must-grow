@@ -166,6 +166,31 @@ public final class CityMustGrow {
         dimension.get().sendBook(player, village.get(), !Markets.hasMerchant(village.get()));
     }
 
+    /** A strategist's table was used: the garrison panel of the village it stands in. */
+    public void onStrategistTableUse(ServerPlayer player, BlockPos pos) {
+        var panel = runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.defense().garrison(pos));
+        if (panel.isEmpty()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("citymustgrow.strategist_table.no_village"), true);
+            return;
+        }
+        com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, panel.get());
+    }
+
+    /**
+     * Loader hook: from the book opened at a board, the player asks for the census of its village.
+     * The panel, or empty if the player no longer stands by a board of a village.
+     */
+    public java.util.Optional<com.devscafe.citymustgrow.protocol.CensusPanel> onCensusRequest(ServerPlayer player) {
+        var at = boards.by(player);
+        var dimension = runtime().flatMap(server -> server.dimension(player.level().dimension()));
+        var panel = at.flatMap(pos -> dimension.flatMap(found -> found.boardVillage(pos)
+                .map(village -> found.census(village, new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(
+                        pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, com.devscafe.citymustgrow.common.info.VillageBoards.REACH)))));
+        panel.ifPresent(found -> com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, found));
+        return panel;
+    }
+
     /** A trading desk was used: the market of the village it serves. */
     public void onDeskUse(ServerPlayer player, BlockPos pos) {
         var village = runtime().flatMap(server -> server.dimension(player.level().dimension()))

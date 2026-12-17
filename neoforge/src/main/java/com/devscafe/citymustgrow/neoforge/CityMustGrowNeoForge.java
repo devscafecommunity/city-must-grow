@@ -214,6 +214,13 @@ public final class CityMustGrowNeoForge {
                         mod.onBoardMarket(player);
                     }
                 })
+                .playToClient(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, com.devscafe.citymustgrow.protocol.CensusPanel.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, com.devscafe.citymustgrow.protocol.GarrisonPanel.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE, com.devscafe.citymustgrow.protocol.CensusRequest.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onCensusRequest(player);
+                    }
+                })
                 .playToClient(BuildZones.TYPE, BuildZones.CODEC)
                 .playToServer(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {

@@ -53,6 +53,8 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
 
             villageHudAndSummary(context, server);
             marketAtTheBoard(context, server);
+            censusAtTheBoard(context, server);
+            garrisonAtTheTable(context, server);
             merchantAtItsDesk(context, server);
         }
     }
@@ -101,6 +103,40 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             throw new AssertionError("the board opens the whole village's market: " + offer);
         }
         context.takeScreenshot("market_at_the_board");
+        context.setScreen(() -> null);
+    }
+
+    /** From the book at the board, the village's census. */
+    private static void censusAtTheBoard(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
+        context.waitTicks(10);
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitFor(client -> client.screen instanceof VillageBookScreen, STATUS_TIMEOUT_TICKS);
+        context.runOnClient(client -> ((VillageBookScreen) client.screen).askCensus());
+        context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.census.CensusScreen,
+                STATUS_TIMEOUT_TICKS);
+        int people = context.computeOnClient(client ->
+                ((com.devscafe.citymustgrow.client.census.CensusScreen) client.screen).shown().size());
+        if (people == 0) {
+            throw new AssertionError("the census of Pedra Alta should list its people");
+        }
+        context.takeScreenshot("census_at_the_board");
+        context.setScreen(() -> null);
+    }
+
+    /** At a strategist's table, the village's garrison. */
+    private static void garrisonAtTheTable(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("execute as @a at @s run setblock ~ ~ ~2 citymustgrow:strategist_table");
+        context.waitTicks(10);
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.defense.GarrisonScreen,
+                STATUS_TIMEOUT_TICKS);
+        var village = context.computeOnClient(client ->
+                ((com.devscafe.citymustgrow.client.defense.GarrisonScreen) client.screen).panel().village());
+        if (!village.equals("Pedra Alta")) {
+            throw new AssertionError("the table shows the garrison of the village it stands in, got " + village);
+        }
+        context.takeScreenshot("garrison_at_the_table");
         context.setScreen(() -> null);
     }
 
