@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Position;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -213,5 +215,126 @@ class FootpathsTest {
 
         assertThat(path).isNotEmpty();
         assertThat(path.stream().filter(at -> at.x() == 0 && at.z() > 3 && at.z() < 11)).isEmpty();
+    }
+
+    /**
+     * Natural ground the builder may dig and make up: flat at 64 save where told, with wild trees
+     * where told (a trunk is no ground to walk on, but the builder fells it).
+     */
+    private static class Wild extends Flat {
+        final Map<Long, Integer> heights = new HashMap<>();
+        final Set<Long> trees = new HashSet<>();
+
+        @Override
+        public OptionalInt height(int x, int z) {
+            if (trees.contains(key(x, z)) || water.contains(key(x, z))) {
+                return OptionalInt.empty();
+            }
+            return OptionalInt.of(heights.getOrDefault(key(x, z), height));
+        }
+
+        @Override
+        public OptionalInt felled(int x, int z) {
+            return trees.contains(key(x, z)) ? OptionalInt.of(heights.getOrDefault(key(x, z), height)) : OptionalInt.empty();
+        }
+
+        @Override
+        public boolean diggable(int x, int z) {
+            return !paths.contains(key(x, z)) && !water.contains(key(x, z));
+        }
+    }
+
+    /** Playtest 2026-12-17: a house in the woods had no path, its door shut in by trunks. */
+    @Test
+    void a_wood_with_no_way_round_is_felled_through() {
+        var ground = new Wild();
+        for (int x = -60; x <= 60; x++) {
+            ground.trees.add(Flat.key(x, 8));
+        }
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty().anyMatch(at -> at.z() == 8 && at.y() == 64);
+        assertThat(Footpaths.felled(path, ground)).hasSize(1).allMatch(at -> at.z() == 8);
+    }
+
+    @Test
+    void a_tree_in_the_doorway_is_felled_for_the_path() {
+        var ground = new Wild();
+        ground.trees.add(Flat.key(0, 12));
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty().first().isEqualTo(new Position(0, 64, 12));
+    }
+
+    @Test
+    void a_tree_is_walked_round_when_the_way_round_is_short() {
+        var ground = new Wild();
+        ground.trees.add(Flat.key(0, 8));
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(Footpaths.felled(path, ground)).isEmpty();
+    }
+
+    /** Playtest 2026-12-17: a house stood at the bottom of a pit nobody could climb out of. */
+    @Test
+    void a_bank_too_high_to_climb_is_dug_into_a_ramp() {
+        var ground = new Wild();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = -60; z <= 8; z++) {
+                ground.heights.put(Flat.key(x, z), 68);
+            }
+        }
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 68, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty().first().isEqualTo(new Position(0, 64, 12));
+        for (int i = 1; i < path.size(); i++) {
+            assertThat(Math.abs(path.get(i).y() - path.get(i - 1).y())).as("a step of the ramp").isLessThanOrEqualTo(1);
+        }
+        assertThat(path).allSatisfy(at -> {
+            int natural = ground.height(at.x(), at.z()).orElseThrow();
+            assertThat(at.y()).isBetween(natural - Footpaths.CUT, natural + Footpaths.FILL);
+        });
+        assertThat(path.getLast().y()).isEqualTo(68);
+    }
+
+    @Test
+    void ground_nobody_may_dig_is_never_graded() {
+        var ground = new Flat() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                return OptionalInt.of(z <= 8 ? 68 : 64);
+            }
+        };
+
+        assertThat(Footpaths.plan(new Position(0, 64, 12), new Position(0, 68, 0), 2, List.of(), ground)).isEmpty();
+    }
+
+    @Test
+    void a_path_never_digs_the_way_it_joins() {
+        var ground = new Wild();
+        for (int x = -60; x <= 60; x++) {
+            ground.heights.put(Flat.key(x, 8), 66);
+            ground.paths.add(Flat.key(x, 8));
+        }
+
+        var path = Footpaths.plan(new Position(0, 64, 12), new Position(0, 64, -40), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty();
+        // The way at 66 is joined from 65 at least: the path climbs to it, the way stays as it is.
+        assertThat(path.getLast().y()).isGreaterThanOrEqualTo(65);
+    }
+
+    @Test
+    void the_path_leaves_the_door_at_the_floor_of_the_building() {
+        var ground = new Wild();
+        ground.heights.put(Flat.key(0, 12), 66);
+
+        var path = Footpaths.plan(new Position(0, 64, 12), 64, new Position(0, 64, 0), 2, List.of(), ground);
+
+        assertThat(path).isNotEmpty().first().isEqualTo(new Position(0, 64, 12));
     }
 }

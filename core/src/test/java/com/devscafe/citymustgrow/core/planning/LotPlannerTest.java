@@ -221,6 +221,34 @@ class LotPlannerTest {
         assertThat(lot.origin().y()).isEqualTo(63);
     }
 
+    /**
+     * Playtest 2026-12-17: a house nobody can walk to is worth nothing. A pen of ground walled in by
+     * something built (no tree to fell, nothing to dig) is level and dry, yet no lot goes there
+     * until a gap lets a path out to the plaza.
+     */
+    @Test
+    void a_lot_no_path_could_ever_reach_is_not_planned() {
+        var gap = new boolean[1];
+        var terrain = new FakeTerrain((x, z) -> {
+            boolean pen = x >= 6 && x <= 20 && z >= -7 && z <= 7;
+            boolean wall = pen && (x == 6 || x == 20 || z == -7 || z == 7);
+            if (wall && !(gap[0] && x == 6 && z == 0)) {
+                return new Column(70, Surface.BLOCKED);
+            }
+            if (pen || x * x + z * z <= 36) {
+                return new Column(63, Surface.BUILDABLE);
+            }
+            return new Column(63 + 3 * ((x + z) & 1), Surface.BUILDABLE);
+        });
+
+        assertThat(planner.plan(HOUSE, 5, 5, CENTER, plan, terrain)).isEmpty();
+        assertThat(planner.whyNoRoom(HOUSE, 5, 5, planner.heart(CENTER), plan, terrain)).containsKey("no way");
+
+        gap[0] = true;
+        assertThat(planner.plan(HOUSE, 5, 5, CENTER, plan, new FakeTerrain(terrain.shape)))
+                .hasValueSatisfying(lot -> assertThat(lot.origin().x()).isGreaterThan(6));
+    }
+
     @Test
     void the_side_facing_the_center_must_be_walkable() {
         var lot = new Lot(HOUSE, new Position(10, 63, -2), 5, 5);
@@ -336,9 +364,10 @@ class LotPlannerTest {
         assertThat(millis).as("ms per plan").isLessThan(40.0);
     }
 
-    /** A lake all round the center, dry land only from 60 blocks east on. */
+    /** A lake all round the center, dry land only from 60 blocks east on, a path along its shore. */
     private static FakeTerrain lakeWithAFarShore() {
-        return new FakeTerrain((x, z) -> new Column(63, x >= 60 ? Surface.BUILDABLE : Surface.WATER));
+        // The far house's footpath runs along the shore: a house there is walked to from it.
+        return new FakeTerrain((x, z) -> new Column(63, x == 60 ? Surface.WAY : x > 60 ? Surface.BUILDABLE : Surface.WATER));
     }
 
     @Test

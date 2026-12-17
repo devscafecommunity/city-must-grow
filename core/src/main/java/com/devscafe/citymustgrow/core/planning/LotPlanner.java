@@ -6,14 +6,17 @@ import com.devscafe.citymustgrow.core.village.Grounds;
 import com.devscafe.citymustgrow.core.village.Land;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Placement;
+import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.VillagePlan;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
 
@@ -33,6 +36,9 @@ import java.util.stream.IntStream;
  * around it, at least half must be within a step ({@link #STEP}) of its base and dry, and so must at
  * least {@link #FRONT_ACCESS} columns on the side facing the center (where its door goes). A lot at
  * the bottom of a hole or on top of a pillar is never chosen.
+ * A building nobody can walk to is worth nothing (playtest 2026-12-17): of the spots that would do,
+ * the best one whose door a footpath can join to a way or the plaza ({@link Footpaths#reachable}:
+ * felling trees, digging a ramp) is chosen; at most {@link #ACCESS_TRIES} are walked per plan.
  * Pure and deterministic; every terrain column is read at most once per call.
  */
 public final class LotPlanner {
@@ -70,6 +76,8 @@ public final class LotPlanner {
     public static final int STREET_REACH = 2;
     /** What being off the streets weighs, in blocks of earth moved (R2.4). */
     public static final int OFF_STREET = 6;
+    /** How many spots that would do are walked to, per plan, looking for one a footpath can reach. */
+    static final int ACCESS_TRIES = 24;
     /** What a tree to fell on the lot weighs, in blocks of earth moved: bare ground is preferred. */
     static final int FELL = 2;
     /**
@@ -121,31 +129,33 @@ public final class LotPlanner {
         var ground = new Ground(terrain, center, land.radius() + Math.max(width, depth) + WATER_REACH + 1);
         var existing = plan.lots();
         var heights = new int[width * depth];
+        var access = new Access(ground, center, existing, ACCESS_TRIES);
         Lot dry = null;
         int dryRing = -1;
         for (int ring : order(placement, existing, center, land)) {
             if (dry != null && ring - dryRing > WATER_SEARCH_RINGS) {
                 break;
             }
-            Candidate best = null;
-            boolean bestWet = false;
+            var found = new ArrayList<Candidate>();
             for (var offset : rings.get(ring)) {
                 if (!land.contains(center.x() + offset[0], center.z() + offset[1])) {
                     continue;
                 }
                 var candidate = candidate(building, width, depth, center, offset, existing, ground, heights, why -> { });
-                if (candidate == null) {
-                    continue;
-                }
-                boolean wet = placement == Placement.WATER && nearWater(candidate.lot(), ground);
-                if (best == null || (wet && !bestWet) || (wet == bestWet && PREFERENCE.compare(candidate, best) < 0)) {
-                    best = candidate;
-                    bestWet = wet;
+                if (candidate != null) {
+                    found.add(candidate);
                 }
             }
-            if (best == null) {
+            // By the water first if it wants water, then the preferred: the first one a path reaches.
+            Comparator<Candidate> wetFirst = Comparator.comparing(
+                    (Candidate candidate) -> !(placement == Placement.WATER && nearWater(candidate.lot(), ground)));
+            found.sort(wetFirst.thenComparing(PREFERENCE));
+            var reached = found.stream().filter(candidate -> access.reachable(candidate.lot())).findFirst();
+            if (reached.isEmpty()) {
                 continue;
             }
+            var best = reached.get();
+            boolean bestWet = placement == Placement.WATER && nearWater(best.lot(), ground);
             if (placement != Placement.WATER || bestWet) {
                 return Optional.of(best.lot());
             }
@@ -401,18 +411,9 @@ public final class LotPlanner {
         int z0 = lot.origin().z() - 1;
         int x1 = lot.origin().x() + lot.width();
         int z1 = lot.origin().z() + lot.depth();
-        // The side whose outward direction points most toward the center.
-        int frontDx = 0;
-        int frontDz = 0;
-        if (center.isPresent()) {
-            double toX = center.get().x() - (lot.origin().x() + (lot.width() - 1) / 2.0);
-            double toZ = center.get().z() - (lot.origin().z() + (lot.depth() - 1) / 2.0);
-            if (Math.abs(toX) >= Math.abs(toZ)) {
-                frontDx = toX >= 0 ? 1 : -1;
-            } else {
-                frontDz = toZ >= 0 ? 1 : -1;
-            }
-        }
+        var facing = center.map(toward -> front(lot, toward)).orElse(new int[] {0, 0});
+        int frontDx = facing[0];
+        int frontDz = facing[1];
         int rim = 0;
         int walkable = 0;
         int front = 0;
@@ -442,6 +443,101 @@ public final class LotPlanner {
         return (large ? 3 * walkable >= rim : 2 * walkable >= rim) && (center.isEmpty() || front >= FRONT_ACCESS);
     }
 
+    /** The side of the lot whose outward direction points most toward {@code center}: {@code {dx, dz}}. */
+    static int[] front(Lot lot, Position center) {
+        double toX = center.x() - (lot.origin().x() + (lot.width() - 1) / 2.0);
+        double toZ = center.z() - (lot.origin().z() + (lot.depth() - 1) / 2.0);
+        if (Math.abs(toX) >= Math.abs(toZ)) {
+            return new int[] {toX >= 0 ? 1 : -1, 0};
+        }
+        return new int[] {0, toZ >= 0 ? 1 : -1};
+    }
+
+    /** How many spots that would do the debug's {@link #whyNoRoom} walks to. */
+    static final int WHY_ACCESS_TRIES = 64;
+
+    /**
+     * Whether a footpath can reach a lot's door, its front facing the center, at its floor: over
+     * the planned lots' ground, round them all (a plot set aside is reached anyhow, nobody lives on
+     * it). At most {@code tries} lots are walked to, then no more is reachable: planning stays cheap.
+     */
+    private static final class Access {
+
+        private final Footpaths.Ground walk;
+        private final Position center;
+        private final List<Lot> others;
+        private int tries;
+
+        Access(Ground ground, Position center, List<Lot> existing, int tries) {
+            this.walk = walkOver(ground);
+            this.center = center;
+            this.others = existing.stream().filter(lot -> !Plots.isPlot(lot)).toList();
+            this.tries = tries;
+        }
+
+        boolean reachable(Lot lot) {
+            if (Plots.isPlot(lot)) {
+                return true;
+            }
+            if (tries <= 0) {
+                return false;
+            }
+            tries--;
+            var front = front(lot, center);
+            var door = Footpaths.outside(lot, Optional.empty(), front[0], front[1]);
+            var lots = new ArrayList<>(others);
+            lots.add(lot);
+            return Footpaths.reachable(door, lot.origin().y(), center, Footpaths.PLAZA_RADIUS, lots, walk);
+        }
+
+        /** For {@link #whyNoRoom}: {@code fits}, {@code no way}, or unchecked once the tries are spent. */
+        String why(Lot lot) {
+            if (tries <= 0 && !Plots.isPlot(lot)) {
+                return "fits, way unchecked";
+            }
+            return reachable(lot) ? "fits" : "no way";
+        }
+    }
+
+    /**
+     * The ground as a footpath walks it: natural ground (bare, or under a wild tree it fells) may be
+     * graded; a way is joined; something built is walked on as it stands; water is bridged.
+     */
+    private static Footpaths.Ground walkOver(Ground ground) {
+        return new Footpaths.Ground() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                var column = ground.column(x, z);
+                return switch (column.surface()) {
+                    case BUILDABLE, WAY, BLOCKED -> OptionalInt.of(column.groundY());
+                    case TREE, WATER, LAVA -> OptionalInt.empty();
+                };
+            }
+
+            @Override
+            public boolean isPath(int x, int z) {
+                return ground.column(x, z).surface() == Surface.WAY;
+            }
+
+            @Override
+            public OptionalInt water(int x, int z) {
+                var column = ground.column(x, z);
+                return column.surface() == Surface.WATER ? OptionalInt.of(column.groundY()) : OptionalInt.empty();
+            }
+
+            @Override
+            public OptionalInt felled(int x, int z) {
+                var column = ground.column(x, z);
+                return column.surface() == Surface.TREE ? OptionalInt.of(column.groundY()) : OptionalInt.empty();
+            }
+
+            @Override
+            public boolean diggable(int x, int z) {
+                return buildable(ground.column(x, z).surface());
+            }
+        };
+    }
+
     /** Lot-center offsets as far as a land may reach, grouped in rings two steps wide. */
     private static List<int[][]> offsetsByRing(Settings settings) {
         int radius = Math.max(settings.maxRadius(), Land.MAX_REACH);
@@ -462,13 +558,15 @@ public final class LotPlanner {
      * Why a building this size finds no lot on the village's land: of every place tried, how many
      * were refused for what (the first reason found at each): {@code plaza}, {@code lot} (too near
      * another), {@code ground:<surface>} (a column of it under the lot), {@code steep},
-     * {@code no access}, {@code lava}; and {@code fits} for those that would do. For the debug
+     * {@code no access}, {@code lava}, {@code no way} (no footpath could reach it); and {@code fits}
+     * for those that would do ({@code fits, way unchecked} past {@link #WHY_ACCESS_TRIES}). For the debug
      * command and the playtests: the first look when a village says it has no room.
      */
     public Map<String, Long> whyNoRoom(ResourceId building, int width, int depth, Land land, VillagePlan plan, Terrain terrain) {
         var center = land.center();
         var ground = new Ground(terrain, center, land.radius() + Math.max(width, depth) + WATER_REACH + 1);
         var heights = new int[width * depth];
+        var access = new Access(ground, center, plan.lots(), WHY_ACCESS_TRIES);
         var why = new TreeMap<String, Long>();
         for (int ring : order(Placement.CENTER, plan.lots(), center, land)) {
             for (var offset : rings.get(ring)) {
@@ -478,7 +576,7 @@ public final class LotPlanner {
                 var refused = new String[1];
                 var candidate = candidate(building, width, depth, center, offset, plan.lots(), ground, heights,
                         reason -> refused[0] = reason);
-                why.merge(candidate != null ? "fits" : refused[0], 1L, Long::sum);
+                why.merge(candidate == null ? refused[0] : access.why(candidate.lot()), 1L, Long::sum);
             }
         }
         return why;
@@ -628,8 +726,14 @@ public final class LotPlanner {
             return trees;
         }
 
+        /** Columns past the area (a footpath walks further than lots go), read once too. */
+        private final Map<Long, Terrain.Column> beyond = new LinkedHashMap<>();
+
         /** One column, read from the world at most once. */
         Terrain.Column column(int x, int z) {
+            if (x < minX || z < minZ || x >= minX + size || z >= minZ + size) {
+                return beyond.computeIfAbsent(((long) x << 32) ^ (z & 0xFFFFFFFFL), key -> terrain.column(x, z));
+            }
             int index = index(x, z);
             if (surface[index] == UNREAD) {
                 var column = terrain.column(x, z);

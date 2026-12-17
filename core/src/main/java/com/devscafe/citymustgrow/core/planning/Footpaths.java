@@ -28,6 +28,13 @@ import java.util.PriorityQueue;
  * keeps away from edges ({@link #EDGE_COST}: a drop of two or more, or water, beside the column)
  * and from climbing where it can; a one-column dip in the path is filled ({@link #smooth}); and
  * where a drop is left beside the path, a railing guards it ({@link #railings}).
+ *
+ * <p>A house nobody can walk to is worth nothing (playtest 2026-12-17: one stood in a pit, another
+ * among trunks): where the ground is natural ({@link Ground#diggable}) the path is graded, dug down
+ * as much as {@link #CUT} or made up as much as {@link #FILL} blocks, so a bank too high to climb
+ * becomes a ramp; a wild tree in the way ({@link Ground#felled}) is felled. Both cost more than
+ * walking ({@link #DIG_COST}, {@link #FELL_COST}), so a short way round is still preferred. A way
+ * is never graded: the path climbs to it.
  */
 public final class Footpaths {
 
@@ -47,8 +54,23 @@ public final class Footpaths {
         default OptionalInt water(int x, int z) {
             return OptionalInt.empty();
         }
+
+        /**
+         * The ground under a wild tree standing on the column, which the builder fells for the path;
+         * empty where no tree stands (its {@link #height} is then the ground itself). None by default.
+         */
+        default OptionalInt felled(int x, int z) {
+            return OptionalInt.empty();
+        }
+
+        /** Whether the column's ground is natural: the builder may dig it down or make it up for the path. No by default. */
+        default boolean diggable(int x, int z) {
+            return false;
+        }
     }
 
+    /** Within this distance of the village's center the plaza counts as a way: a footpath may end there. */
+    public static final int PLAZA_RADIUS = 4;
     /** The farthest a footpath reaches, in steps: past that the building waits for the roads to come. */
     public static final int MAX_LENGTH = 48;
     /** A column of bridge counts as this many steps of walk, so crossings stay short. */
@@ -61,6 +83,14 @@ public final class Footpaths {
     static final int CLIMB_COST = 1;
     /** A drop this deep beside the path is an edge to guard. */
     public static final int DROP = 2;
+    /** The most the path digs into natural ground, in blocks. */
+    public static final int CUT = 2;
+    /** The most soil the path is made up with over natural ground, in blocks. */
+    public static final int FILL = 2;
+    /** Each block dug or made up costs this many steps more. */
+    static final int DIG_COST = 2;
+    /** Felling a tree in the way costs this many steps more. */
+    static final int FELL_COST = 4;
     private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private Footpaths() {
@@ -72,14 +102,66 @@ public final class Footpaths {
      * way, or when no way can be reached within {@link #MAX_LENGTH} steps.
      */
     public static List<Position> plan(Position door, Position center, int plazaRadius, List<Lot> lots, Ground ground) {
-        var start = ground.height(door.x(), door.z());
-        if (start.isEmpty() || inside(lots, door.x(), door.z())) {
+        var natural = natural(door.x(), door.z(), ground);
+        if (natural.isEmpty()) {
             return List.of();
         }
-        var first = new Position(door.x(), start.getAsInt(), door.z());
-        if (reached(first, center, plazaRadius, ground)) {
+        return plan(door, natural.getAsInt(), center, plazaRadius, lots, ground);
+    }
+
+    /**
+     * As {@link #plan(Position, Position, int, List, Ground)}, leaving the door at {@code floor}, the
+     * height of the building's floor: the door's column is graded to it where its ground allows
+     * ({@link #CUT}, {@link #FILL}), else the path starts on the ground as it is.
+     */
+    public static List<Position> plan(Position door, int floor, Position center, int plazaRadius, List<Lot> lots, Ground ground) {
+        var first = start(door, floor, lots, ground);
+        if (first.isEmpty() || reached(first.get(), center, plazaRadius, ground)) {
             return List.of();
         }
+        return walk(first.get(), center, plazaRadius, lots, ground);
+    }
+
+    /**
+     * Whether a building whose door opens at {@code door}, its floor at {@code floor}, can be walked
+     * to: its door opens onto a way or the plaza, or a footpath ({@link #plan}) can be made from it.
+     */
+    public static boolean reachable(Position door, int floor, Position center, int plazaRadius, List<Lot> lots, Ground ground) {
+        var first = start(door, floor, lots, ground);
+        return first.isPresent()
+                && (reached(first.get(), center, plazaRadius, ground) || !walk(first.get(), center, plazaRadius, lots, ground).isEmpty());
+    }
+
+    /** The columns of {@code path} where a wild tree stands, to be felled: in walking order. */
+    public static List<Position> felled(List<Position> path, Ground ground) {
+        return path.stream()
+                .filter(at -> ground.height(at.x(), at.z()).isEmpty() && ground.felled(at.x(), at.z()).isPresent())
+                .toList();
+    }
+
+    /** The first column of the path: the door's, at the floor if its ground can be graded to it. */
+    private static Optional<Position> start(Position door, int floor, List<Lot> lots, Ground ground) {
+        var natural = natural(door.x(), door.z(), ground);
+        if (natural.isEmpty() || inside(lots, door.x(), door.z())) {
+            return Optional.empty();
+        }
+        int y = gradable(door.x(), door.z(), natural.getAsInt(), floor, ground) ? floor : natural.getAsInt();
+        return Optional.of(new Position(door.x(), y, door.z()));
+    }
+
+    /** The ground of the column: where one walks, or under the wild tree standing there. */
+    private static OptionalInt natural(int x, int z, Ground ground) {
+        var height = ground.height(x, z);
+        return height.isPresent() ? height : ground.felled(x, z);
+    }
+
+    /** Whether the path may run at {@code y} over the column whose ground is at {@code natural}. */
+    private static boolean gradable(int x, int z, int natural, int y, Ground ground) {
+        return y == natural || (y >= natural - CUT && y <= natural + FILL && ground.diggable(x, z) && !ground.isPath(x, z));
+    }
+
+    /** The cheapest walk from {@code first}: over land, else crossing water by a bridge short enough. */
+    private static List<Position> walk(Position first, Position center, int plazaRadius, List<Lot> lots, Ground ground) {
         var overLand = search(first, center, plazaRadius, lots, ground, false);
         if (!overLand.isEmpty()) {
             return overLand;
@@ -152,7 +234,11 @@ public final class Footpaths {
                 .toList();
     }
 
-    /** Cheapest walk to a way: over land only, or crossing water as bridge columns too. */
+    /**
+     * Cheapest walk to a way: over land only, or crossing water as bridge columns too. A state is a
+     * column and the height the path runs at over it: natural ground may be graded
+     * ({@link #gradable}), so one column may be walked at several heights.
+     */
     private static List<Position> search(Position first, Position center, int plazaRadius, List<Lot> lots,
                                          Ground ground, boolean bridging) {
         record Open(Position at, int cost) {
@@ -162,56 +248,83 @@ public final class Footpaths {
         Map<Position, Integer> best = new LinkedHashMap<>();
         var open = new PriorityQueue<Open>(Comparator.comparingInt(Open::cost)
                 .thenComparing(Open::at));
-        cameFrom.put(key(first), first);
-        length.put(key(first), 0);
-        best.put(key(first), 0);
+        cameFrom.put(first, first);
+        length.put(first, 0);
+        best.put(first, 0);
         open.add(new Open(first, 0));
         while (!open.isEmpty()) {
             var current = open.poll();
             var at = current.at();
-            if (current.cost() > best.get(key(at))) {
+            if (current.cost() > best.get(at)) {
                 continue;
             }
             if (!at.equals(first) && reached(at, center, plazaRadius, ground)) {
-                return walkBack(cameFrom.get(key(at)), first, cameFrom);
+                return walkBack(at, first, cameFrom);
             }
-            int steps = length.get(key(at));
+            int steps = length.get(at);
             if (steps >= MAX_LENGTH) {
                 continue;
             }
             for (var step : STEPS) {
                 int x = at.x() + step[0];
                 int z = at.z() + step[1];
-                var next = key(x, z);
                 if (inside(lots, x, z)) {
                     continue;
                 }
-                var height = ground.height(x, z);
-                int cost = 1;
-                if (height.isEmpty() && bridging) {
-                    height = ground.water(x, z);
-                    cost = BRIDGE_COST;
-                } else if (height.isPresent() && isEdge(x, height.getAsInt(), z, ground)) {
-                    cost += EDGE_COST;
+                for (var next : nextSteps(at, x, z, ground, bridging)) {
+                    var there = next.at();
+                    int total = current.cost() + next.cost();
+                    if (best.containsKey(there) && best.get(there) <= total) {
+                        continue;
+                    }
+                    best.put(there, total);
+                    cameFrom.put(there, at);
+                    length.put(there, steps + 1);
+                    open.add(new Open(there, total));
                 }
-                if (height.isEmpty() || Math.abs(height.getAsInt() - at.y()) > 1) {
-                    continue;
-                }
-                if (height.getAsInt() != at.y()) {
-                    cost += CLIMB_COST;
-                }
-                int total = current.cost() + cost;
-                if (best.containsKey(next) && best.get(next) <= total) {
-                    continue;
-                }
-                var there = new Position(x, height.getAsInt(), z);
-                best.put(next, total);
-                cameFrom.put(next, at);
-                length.put(next, steps + 1);
-                open.add(new Open(there, total));
             }
         }
         return List.of();
+    }
+
+    /** A step of the walk: where it lands (the column at the height walked) and what it costs. */
+    private record Step(Position at, int cost) {
+    }
+
+    /** The steps from {@code at} onto the column {@code x, z}: at each height it may be walked at. */
+    private static List<Step> nextSteps(Position at, int x, int z, Ground ground, boolean bridging) {
+        var height = ground.height(x, z);
+        if (height.isEmpty() && bridging) {
+            var water = ground.water(x, z);
+            if (water.isPresent() && Math.abs(water.getAsInt() - at.y()) <= 1) {
+                int y = water.getAsInt();
+                return List.of(new Step(new Position(x, y, z), BRIDGE_COST + (y != at.y() ? CLIMB_COST : 0)));
+            }
+        }
+        int fell = 0;
+        if (height.isEmpty()) {
+            height = ground.felled(x, z);
+            fell = FELL_COST;
+        }
+        if (height.isEmpty()) {
+            return List.of();
+        }
+        int natural = height.getAsInt();
+        var steps = new ArrayList<Step>(3);
+        for (int y = at.y() - 1; y <= at.y() + 1; y++) {
+            if (!gradable(x, z, natural, y, ground)) {
+                continue;
+            }
+            int cost = 1 + fell + DIG_COST * Math.abs(y - natural);
+            if (isEdge(x, y, z, ground)) {
+                cost += EDGE_COST;
+            }
+            if (y != at.y()) {
+                cost += CLIMB_COST;
+            }
+            steps.add(new Step(new Position(x, y, z), cost));
+        }
+        return steps;
     }
 
     /**
@@ -240,18 +353,21 @@ public final class Footpaths {
         return dx * dx + dz * dz <= (long) plazaRadius * plazaRadius || ground.isPath(at.x(), at.z());
     }
 
-    private static List<Position> walkBack(Position last, Position first, Map<Position, Position> cameFrom) {
+    /** The path from {@code first} to the column before {@code reached}, the way or plaza it comes to. */
+    private static List<Position> walkBack(Position reached, Position first, Map<Position, Position> cameFrom) {
         var path = new ArrayList<Position>();
-        var at = last;
+        var at = cameFrom.get(reached);
         while (true) {
             path.add(at);
-            if (at.x() == first.x() && at.z() == first.z()) {
+            if (at.equals(first)) {
                 break;
             }
-            at = cameFrom.get(key(at));
+            at = cameFrom.get(at);
         }
         Collections.reverse(path);
-        return List.copyOf(path);
+        // A column has one surface: a walk crossing a column twice, at two heights, cannot be laid.
+        long columns = path.stream().map(Footpaths::key).distinct().count();
+        return columns == path.size() ? List.copyOf(path) : List.of();
     }
 
     private static boolean inside(List<Lot> lots, int x, int z) {

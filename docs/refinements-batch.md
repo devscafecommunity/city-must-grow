@@ -50,6 +50,15 @@ Estado:
   - Com 8 habitantes, os construtores erguem torres de arqueiro na borda (uma por cada 16 habitantes). Cada arqueiro fica de dia no posto livre mais perto.
   - A reunião passa para a praça, à porta da câmara. A câmara fica como abrigo, à noite e no alarme.
   - Por fazer: no alarme os arqueiros saem do posto como os outros guardas; a marca é por comando e ainda não há item para isso.
+- **RP.2, segunda parte (playtest 2026-12-17: uma casa no fundo de um fosso e outra cercada de troncos, sem caminho):**
+  - O `LotPlanner` só aceita um lote se um caminho de pé puder ligar a porta da frente a um caminho da vila ou à praça (`Footpaths.reachable`). Dentro de cada anel, o lugar preferido sem acesso dá lugar ao seguinte. São testados no máximo 24 lugares por plano (`ACCESS_TRIES`). O `debug grow` passa a dizer `no way`.
+  - O caminho pode **abater árvores** (custa mais 4 passos) e **nivelar o chão natural**: cava até 2 blocos e enche até 2 com terra (`CUT`, `FILL`), mais 2 passos por bloco. Assim, um barranco alto demais para subir vira uma rampa, e um desvio curto continua a ser preferido.
+  - Nunca nivela um caminho que já existe nem o que alguém construiu. O caminho sai da porta à altura do chão do edifício.
+  - O `LevelFootpaths` faz o trabalho:
+    - abate o tronco;
+    - cava ou enche a coluna até à altura do caminho;
+    - limpa folhas e plantas nos 2 blocos por onde se passa;
+    - só depois põe o `dirt_path`.
 
 Ordem: RP.2 → RP.7 → RP.5 + RP.9 (com o RP.2 lá dentro, como critério do cartógrafo) → RP.4 → RP.8 + RP.6 → RP.3 → RP.1. Tudo antes do lote 4, em vários PRs.
 
