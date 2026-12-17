@@ -184,6 +184,46 @@ public final class CityMustGrow {
         dimension.get().sendBook(player, village.get(), false);
     }
 
+    /**
+     * A builder's table was used crouching (decision oficinas-vivas §3): the next of the village's
+     * grown people who holds no office but the builder's is named the builder of its work; after the
+     * last, nobody (the village chooses). Said to the player, with how many works the village does at once.
+     */
+    public void onBuildersTableChoose(ServerPlayer player, BlockPos pos) {
+        var dimension = runtime().flatMap(server -> server.dimension(player.level().dimension()));
+        var village = dimension.flatMap(found -> found.boardVillage(pos));
+        if (dimension.isEmpty() || village.isEmpty()) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("citymustgrow.builders_table.no_village"), true);
+            return;
+        }
+        var home = village.get();
+        var tables = dimension.get().level().getDataStorage()
+                .computeIfAbsent(com.devscafe.citymustgrow.common.building.BuildersTablesSavedData.TYPE);
+        var day = home.day();
+        var candidates = home.census().livingPeople().stream()
+                .filter(person -> person.adult(day))
+                .filter(person -> !person.serving()
+                        || person.office().filter(com.devscafe.citymustgrow.core.village.Inhabitant.BUILDER::equals).isPresent())
+                .sorted(java.util.Comparator.comparing(com.devscafe.citymustgrow.core.village.Inhabitant::fullName)
+                        .thenComparing(com.devscafe.citymustgrow.core.village.Inhabitant::id))
+                .toList();
+        var current = tables.at(pos);
+        int at = current.map(id -> {
+            for (int i = 0; i < candidates.size(); i++) {
+                if (candidates.get(i).id().equals(id)) {
+                    return i;
+                }
+            }
+            return -1;
+        }).orElse(-1);
+        var next = at + 1 < candidates.size() ? java.util.Optional.of(candidates.get(at + 1)) : java.util.Optional.<com.devscafe.citymustgrow.core.village.Inhabitant>empty();
+        tables.name(pos, home.id(), next.map(com.devscafe.citymustgrow.core.village.Inhabitant::id));
+        int works = com.devscafe.citymustgrow.core.app.BuilderSlots.capacity(home);
+        player.displayClientMessage(next.map(person -> net.minecraft.network.chat.Component.translatable(
+                        "citymustgrow.builders_table.named", person.fullName(), works))
+                .orElseGet(() -> net.minecraft.network.chat.Component.translatable("citymustgrow.builders_table.unnamed", works)), true);
+    }
+
     /** A strategist's table was used: the garrison panel of the village it stands in. */
     public void onStrategistTableUse(ServerPlayer player, BlockPos pos) {
         var panel = runtime().flatMap(server -> server.dimension(player.level().dimension()))

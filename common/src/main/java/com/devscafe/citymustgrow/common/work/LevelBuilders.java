@@ -41,6 +41,8 @@ final class LevelBuilders {
     private final Personas personas;
     private final Consumer<Village> save;
     private final Map<VillageId, UUID> known = new HashMap<>();
+    /** The builders of the works beside the first, by village (decision oficinas-vivas §3). */
+    private final Map<VillageId, java.util.List<UUID>> crews = new HashMap<>();
 
     LevelBuilders(ServerLevel level, Personas personas, Consumer<Village> save) {
         this.level = level;
@@ -92,6 +94,90 @@ final class LevelBuilders {
             actor.setHomeTo(centerPos, HOME_RADIUS);
         });
         return builder;
+    }
+
+    /**
+     * Builders for {@code works} works of the village, one each (decision oficinas-vivas §3): its
+     * builder ({@link #builder}) first, then those named at its builder's tables ({@code named}: an
+     * inhabitant already its builder, or one of its villagers, who takes up the office), then those
+     * it had, then its other builders around, then a grown villager it can spare, else one sent for.
+     * Each is kept near the center as the builder is.
+     */
+    java.util.List<Actor> crew(Village village, int works, java.util.List<com.devscafe.citymustgrow.core.village.InhabitantId> named,
+                               Predicate<UUID> atWork, Predicate<UUID> busy) {
+        var crew = new java.util.ArrayList<Actor>();
+        builder(village, atWork, busy).ifPresent(crew::add);
+        if (works <= 1 || crew.isEmpty()) {
+            return crew;
+        }
+        var persona = personas.get(BUILDER);
+        if (persona.isEmpty()) {
+            return crew;
+        }
+        var center = village.site().center();
+        var centerPos = new BlockPos(center.x(), center.y(), center.z());
+        Predicate<Actor> free = actor -> crew.stream().noneMatch(member -> member.getUUID().equals(actor.getUUID()));
+        for (var person : named) {
+            if (crew.size() >= works) {
+                break;
+            }
+            village.census().find(person).filter(com.devscafe.citymustgrow.core.village.Inhabitant::living).ifPresent(inhabitant -> {
+                var serving = inhabitant.body().map(level::getEntity).filter(Actor.class::isInstance).map(Actor.class::cast)
+                        .filter(Actor::isAlive).filter(actor -> actor.persona().filter(BUILDER::equals).isPresent());
+                if (serving.isPresent()) {
+                    serving.filter(free).ifPresent(crew::add);
+                    return;
+                }
+                if (inhabitant.serving()) {
+                    return; // it holds another office: it is not taken from it
+                }
+                Offices.recruits(level, village).stream().filter(recruit -> recruit.person().id().equals(person)).findFirst()
+                        .ifPresent(recruit -> crew.add(takeUp(village, recruit, persona.get())));
+            });
+        }
+        for (var id : crews.getOrDefault(village.id(), java.util.List.of())) {
+            if (crew.size() >= works) {
+                break;
+            }
+            java.util.Optional.ofNullable(level.getEntity(id)).filter(Actor.class::isInstance).map(Actor.class::cast)
+                    .filter(Actor::isAlive).filter(free).ifPresent(crew::add);
+        }
+        if (crew.size() < works) {
+            level.getEntitiesOfClass(Actor.class, new AABB(centerPos).inflate(LOOK_AROUND),
+                            actor -> actor.isAlive() && actor.village().filter(village.id()::equals).isPresent()
+                                    && actor.persona().filter(BUILDER::equals).isPresent())
+                    .stream().filter(free).limit(works - crew.size()).forEach(crew::add);
+        }
+        while (crew.size() < works) {
+            var recruits = Offices.recruits(level, village);
+            var recruit = recruits.size() < SPARE_RECRUITS ? java.util.Optional.<Offices.Recruit>empty()
+                    : recruits.stream().filter(candidate -> !busy.test(candidate.villager().getUUID())).findFirst();
+            if (recruit.isPresent()) {
+                crew.add(takeUp(village, recruit.get(), persona.get()));
+            } else {
+                var sent = Actor.spawn(level, persona.get(), centerPos.above());
+                sent.serve(village.id(), village.name(), persona.get());
+                crew.add(sent);
+            }
+        }
+        crews.put(village.id(), crew.stream().skip(1).map(Actor::getUUID).toList());
+        crew.stream().skip(1).forEach(actor -> {
+            if (BuilderLeash.strayed(actor.blockPosition().distSqr(centerPos), atWork.test(actor.getUUID()))) {
+                actor.getNavigation().stop();
+                actor.teleportTo(centerPos.getX() + 0.5, centerPos.getY() + 1, centerPos.getZ() + 0.5);
+            }
+            actor.setHomeTo(centerPos, HOME_RADIUS);
+        });
+        return crew;
+    }
+
+    /** One of the village's villagers takes up the builder's office. */
+    private Actor takeUp(Village village, Offices.Recruit recruit, Persona persona) {
+        var actor = Offices.enlist(level, village, recruit, persona);
+        actor.serve(village.id(), village.name(), persona);
+        actor.setCustomName(Offices.name(village.census().find(recruit.person().id()).orElseThrow(), actor.getCustomName()));
+        save.accept(village);
+        return actor;
     }
 
     /** A grown villager of the village takes up the builder's office, if the village can spare one. */

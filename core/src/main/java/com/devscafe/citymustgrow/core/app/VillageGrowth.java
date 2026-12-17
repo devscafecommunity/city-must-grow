@@ -93,7 +93,8 @@ public final class VillageGrowth {
     public static List<Attempt> grow(Village village, Progression progression, Diet diet,
                                      ToIntFunction<Village> cartographer, Weighing weighing, Starter starter) {
         var attempts = new ArrayList<Attempt>();
-        if (village.construction().isPresent()) {
+        // Beside the works under way only as many as the village's builder's tables allow.
+        if (!BuilderSlots.free(village)) {
             return attempts;
         }
         var tried = new TreeSet<ResourceId>();

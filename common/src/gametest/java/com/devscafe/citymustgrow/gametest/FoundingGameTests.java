@@ -183,6 +183,73 @@ final class FoundingGameTests {
     }
 
     /**
+     * Decision oficinas-vivas §3: every builder's table of a builder's workshop that stands is one
+     * more work at a time, each with its builder; the inhabitant a player named at a table is one of
+     * them. Two houses go up side by side, each getting on.
+     */
+    static void aBuildersTableAddsAWorkAndTheBuilderNamedAtItBuildsIt(GameTestHelper helper) {
+        floor(helper, 47);
+        var village = found(helper, "Mesa Teste", CENTER);
+        var server = helper.getLevel().getServer();
+        var level = helper.getLevel();
+        var villagers = List.of(helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.east(2)),
+                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.south(2)),
+                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.west(2)),
+                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.north(2)));
+        while (village.census().livingPeople().size() < villagers.size()) {
+            village.census().arrive(village.day() - 10);
+        }
+        var people = village.census().livingPeople();
+        for (int i = 0; i < villagers.size(); i++) {
+            villagers.get(i).setNoAi(true);
+            village.census().bind(people.get(i).id(), villagers.get(i).getUUID());
+        }
+        // A builder's workshop stands (far off: only its table counts), and a player named the last of them at it.
+        village.plan().add(new com.devscafe.citymustgrow.core.village.Lot(ResourceId.parse("citymustgrow:builders_workshop"),
+                new com.devscafe.citymustgrow.core.village.Position(village.site().center().x() + 400, village.site().center().y(),
+                        village.site().center().z() + 400), 10, 13));
+        var named = people.get(villagers.size() - 1).id();
+        var table = helper.absolutePos(CENTER).offset(400, 0, 400);
+        var tables = level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.BuildersTablesSavedData.TYPE);
+        tables.name(table, village.id(), java.util.Optional.of(named));
+        helper.assertTrue(com.devscafe.citymustgrow.core.app.BuilderSlots.capacity(village) == 2, "two works at a time");
+
+        var house = new TemplateBlueprints(server).find(HOUSE)
+                .orElseThrow(() -> helper.assertionException(Component.literal("no " + HOUSE)));
+        var materials = ContentLoader.load(server.getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 120);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 120);
+        village.stockpile().deposit(ResourceId.parse("coal"), 8);
+        var service = new ConstructionService(villages(helper), new LotPlanner(LotPlanner.Settings.defaults()), materials,
+                new LevelItemGroups());
+        for (int i = 0; i < 2; i++) {
+            var outcome = service.start(village, house.blueprint(), new LevelTerrain(level));
+            helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "house " + i + " should start, got " + outcome);
+        }
+        helper.assertTrue(service.start(village, house.blueprint(), new LevelTerrain(level)) == ConstructionService.Outcome.BUSY,
+                "a third waits: one table, two works");
+        var works = village.constructions();
+
+        helper.succeedWhen(() -> {
+            var builders = helper.getEntities(ActorType.get(), CENTER, 40).stream()
+                    .filter(actor -> actor.persona().filter(ResourceId.parse("citymustgrow:builder")::equals).isPresent())
+                    .toList();
+            helper.assertTrue(builders.size() == 2, "a builder for each work, got " + builders.size());
+            helper.assertTrue(builders.stream().anyMatch(actor -> village.census().byBody(actor.getUUID())
+                            .filter(person -> person.id().equals(named)).isPresent()),
+                    "the one named at the table builds");
+            for (var work : works) {
+                helper.assertTrue(!village.constructions().contains(work) || work.stepsDone() >= 15,
+                        "each work gets on, " + work.lot().origin() + " at " + work.stepsDone());
+            }
+            builders.forEach(Entity::discard);
+            villagers.forEach(Entity::discard);
+            tables.forget(village.id());
+            clear(helper, village, 47);
+        });
+    }
+
+    /**
      * A hall the generator drew stands on a lot with ground left out of doors (a path, posts,
      * bushes; a castle's courtyard, later): the bell, the workstations and the chest go inside it,
      * where the plan says its inside is (docs/decisions/integracao-dos-geradores.md, step 2).

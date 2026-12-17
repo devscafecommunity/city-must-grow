@@ -94,12 +94,11 @@ public final class LevelFootpaths {
      * banks). The cartographer lays them.
      */
     public List<Position> bridges(Village village) {
-        var underway = village.underway();
         var ground = new Ground();
         var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
         var footpaths = village.plan().lots().stream()
                 .filter(lot -> !Plots.isPlot(lot))
-                .filter(lot -> underway.filter(lot::equals).isEmpty())
+                .filter(lot -> !village.isUnderway(lot))
                 .flatMap(lot -> Footpaths.bridges(path(village, lot, Optional.empty()), ground).stream());
         var crossings = Crossings.plan(village.site().center(), CROSSING_REACH, others, ground).stream()
                 .flatMap(crossing -> Footpaths.bridges(crossing, ground).stream());
@@ -122,9 +121,8 @@ public final class LevelFootpaths {
 
     /** Lays the footpaths of all the village's finished buildings (each joins the nearest way, so most are short). */
     public int connectAll(Village village) {
-        var underway = village.underway();
         return village.plan().lots().stream()
-                .filter(lot -> underway.filter(lot::equals).isEmpty())
+                .filter(lot -> !village.isUnderway(lot))
                 .mapToInt(lot -> connect(village, lot, Optional.empty()))
                 .sum();
     }

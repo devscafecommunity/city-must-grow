@@ -163,10 +163,9 @@ final class DefenseScan {
      * raised from its template, which marks nothing, nor in the one still being built.
      */
     private List<Position> garrisons(Village village, Anchor.Kind kind) {
-        var underway = village.underway();
         var garrisons = village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(GARRISON))
-                .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
+                .filter(lot -> !village.isUnderway(lot))
                 .toList();
         if (garrisons.isEmpty()) {
             return List.of();
@@ -292,11 +291,10 @@ final class DefenseScan {
      * lookout tower of every garrison the generator drew, where it marked it.
      */
     private List<Position> posts(Village village) {
-        var underway = village.underway();
         var posts = new ArrayList<Position>();
         village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(ARCHER_TOWER))
-                .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
+                .filter(lot -> !village.isUnderway(lot))
                 .flatMap(lot -> post(lot).stream())
                 .forEach(posts::add);
         posts.addAll(garrisons(village, Anchor.Kind.LOOKOUT));
@@ -343,11 +341,10 @@ final class DefenseScan {
                 .filter(BuildingType::shelter)
                 .map(BuildingType::id)
                 .collect(Collectors.toSet());
-        var building = village.underway();
         var all = new ArrayList<House>();
         village.plan().lots().stream()
                 .filter(lot -> shelterTypes.contains(lot.building()))
-                .filter(lot -> building.map(underway -> !underway.equals(lot)).orElse(true))
+                .filter(lot -> !village.isUnderway(lot))
                 .forEach(lot -> all.add(new House(new Position(lot.origin().x() + lot.width() / 2, lot.origin().y() + 1,
                         lot.origin().z() + lot.depth() / 2),
                         new BoundingBox(lot.origin().x(), lot.origin().y(), lot.origin().z(), lot.maxX(),

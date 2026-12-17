@@ -175,13 +175,16 @@ public final class VillageCodecs {
 
     /**
      * A village saved before villages had a level is a hamlet, and rises at its next look at itself;
-     * one saved before the census has its people named when it is restored.
+     * one saved before the census has its people named when it is restored; one saved before villages
+ * did works side by side does one.
      */
-    public static final Codec<VillageSnapshot> SNAPSHOT = Codec.mapPair(Codec.mapPair(SNAPSHOT_FIELDS,
-                            ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("level", VillageLevel.HAMLET)),
-                    CENSUS.lenientOptionalFieldOf("census", Census.State.EMPTY))
-            .xmap(read -> read.getFirst().getFirst().withLevel(read.getFirst().getSecond()).withCensus(read.getSecond()),
-                    snapshot -> Pair.of(Pair.of(snapshot, snapshot.level()), snapshot.census()))
+    public static final Codec<VillageSnapshot> SNAPSHOT = Codec.mapPair(Codec.mapPair(Codec.mapPair(SNAPSHOT_FIELDS,
+                                    ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("level", VillageLevel.HAMLET)),
+                            CENSUS.lenientOptionalFieldOf("census", Census.State.EMPTY)),
+                    CONSTRUCTION.listOf().lenientOptionalFieldOf("parallel_works", List.of()))
+            .xmap(read -> read.getFirst().getFirst().getFirst().withLevel(read.getFirst().getFirst().getSecond())
+                            .withCensus(read.getFirst().getSecond()).withParallelWorks(read.getSecond()),
+                    snapshot -> Pair.of(Pair.of(Pair.of(snapshot, snapshot.level()), snapshot.census()), snapshot.parallelWorks()))
             .codec();
 
     private VillageCodecs() {

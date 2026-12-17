@@ -43,6 +43,8 @@ public final class CityMustGrowGameTests {
             new Entry("under_alarm_a_gatherer_goes_home_too", WorkGameTests::underAlarmAGathererGoesHomeToo),
             new Entry("a_villager_comes_back_from_its_office_with_its_trades_and_one_a_player_traded_with_is_never_asked",
                     CensusGameTests::aVillagerComesBackFromItsOfficeWithItsTradesAndOneAPlayerTradedWithIsNeverAsked),
+            new Entry("a_builders_table_adds_a_work_and_the_builder_named_at_it_builds_it",
+                    FoundingGameTests::aBuildersTableAddsAWorkAndTheBuilderNamedAtItBuildsIt),
             new Entry("a_village_with_people_to_spare_makes_one_of_them_its_builder",
                     FoundingGameTests::aVillageWithPeopleToSpareMakesOneOfThemItsBuilder),
             new Entry("the_mine_digs_stone_stops_at_danger_and_lights_the_dark",
