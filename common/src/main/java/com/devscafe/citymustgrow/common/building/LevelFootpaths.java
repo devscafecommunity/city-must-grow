@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.building;
 import com.devscafe.citymustgrow.common.network.LevelRoadWorks;
 import com.devscafe.citymustgrow.common.work.StreetsSavedData;
 import com.devscafe.citymustgrow.core.building.Facing;
+import com.devscafe.citymustgrow.core.planning.Crossings;
 import com.devscafe.citymustgrow.core.planning.Footpaths;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
@@ -37,6 +38,8 @@ public final class LevelFootpaths {
 
     /** Within this distance of the center the plaza counts as a way: the footpath may end there. */
     public static final int PLAZA_RADIUS = 4;
+    /** The village's ways this far from its center are joined across water ({@link Crossings}). */
+    public static final int CROSSING_REACH = 64;
     private static final Set<Block> SOIL = Set.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT,
             Blocks.PODZOL, Blocks.MYCELIUM, Blocks.ROOTED_DIRT);
     private static final Set<Block> TRAMPLED = Set.of(Blocks.AIR, Blocks.SHORT_GRASS, Blocks.FERN);
@@ -85,18 +88,22 @@ public final class LevelFootpaths {
     }
 
     /**
-     * The bridges the village's footpaths need: the columns over water (at the water's surface)
-     * of the paths of its finished buildings that cannot walk round it. The cartographer lays them.
+     * The bridges the village's ways need: the columns over water (at the water's surface) of the
+     * paths of its finished buildings that cannot walk round it, and of the crossings that join
+     * its ways where water parts them ({@link Crossings}: paths that stop at a river on both
+     * banks). The cartographer lays them.
      */
     public List<Position> bridges(Village village) {
         var underway = village.underway();
         var ground = new Ground();
-        return village.plan().lots().stream()
+        var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
+        var footpaths = village.plan().lots().stream()
                 .filter(lot -> !Plots.isPlot(lot))
                 .filter(lot -> underway.filter(lot::equals).isEmpty())
-                .flatMap(lot -> Footpaths.bridges(path(village, lot, Optional.empty()), ground).stream())
-                .distinct()
-                .toList();
+                .flatMap(lot -> Footpaths.bridges(path(village, lot, Optional.empty()), ground).stream());
+        var crossings = Crossings.plan(village.site().center(), CROSSING_REACH, others, ground).stream()
+                .flatMap(crossing -> Footpaths.bridges(crossing, ground).stream());
+        return Stream.concat(footpaths, crossings).distinct().toList();
     }
 
     private List<Position> path(Village village, Lot lot, Optional<Facing> front) {
@@ -197,7 +204,7 @@ public final class LevelFootpaths {
         return Optional.of(level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column).below());
     }
 
-    /** The ground as people walk it: firm tops, not water or lava, not fences or walls. */
+    /** The ground as people walk it: firm tops (and dirt paths), not water or lava, not fences or walls. */
     private final class Ground implements Footpaths.Ground {
 
         @Override
@@ -207,9 +214,11 @@ public final class LevelFootpaths {
                 // The street's half step is walked as the block under it: a street planned again keeps its height.
                 return OptionalInt.of(street.get().getY() - 1);
             }
+            // A dirt path is a little lower than a block, so not a firm top, but it is walked like one.
             return surface(x, z)
                     .filter(top -> level.getFluidState(top).isEmpty())
-                    .filter(top -> level.getBlockState(top).isFaceSturdy(level, top, Direction.UP))
+                    .filter(top -> level.getBlockState(top).isFaceSturdy(level, top, Direction.UP)
+                            || level.getBlockState(top).is(Blocks.DIRT_PATH))
                     .filter(top -> !level.getBlockState(top).is(BlockTags.FENCES) && !level.getBlockState(top).is(BlockTags.WALLS))
                     .map(top -> OptionalInt.of(top.getY()))
                     .orElse(OptionalInt.empty());
