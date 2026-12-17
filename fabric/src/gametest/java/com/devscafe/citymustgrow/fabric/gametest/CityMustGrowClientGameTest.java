@@ -55,6 +55,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             marketAtTheBoard(context, server);
             censusAtTheBoard(context, server);
             garrisonAtTheTable(context, server);
+            uiKitGallery(context);
             merchantAtItsDesk(context, server);
             talkOnTheCard(context);
             wallsOfTheVillage(context, server);
@@ -140,6 +141,17 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             throw new AssertionError("the table shows the garrison of the village it stands in, got " + village);
         }
         context.takeScreenshot("garrison_at_the_table");
+        context.setScreen(() -> null);
+    }
+
+    /** Every widget of the UI kit together (docs/decisions/ui-kit.md), for a look at the theme. */
+    private static void uiKitGallery(ClientGameTestContext context) {
+        context.setScreen(com.devscafe.citymustgrow.ui.gallery.GalleryScreen::new);
+        context.waitTicks(5);
+        context.takeScreenshot("ui_kit_gallery");
+        context.setScreen(() -> new com.devscafe.citymustgrow.ui.gallery.GalleryScreen(1));
+        context.waitTicks(5);
+        context.takeScreenshot("ui_kit_gallery_showing");
         context.setScreen(() -> null);
     }
 

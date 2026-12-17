@@ -1,0 +1,18 @@
+// The UI kit: screens built in code from themed widgets laid out by a small flex engine, so every
+// screen of the mod looks of a piece (docs/decisions/ui-kit.md). Compiled against vanilla Minecraft
+// only (client classes included), never against a loader API, and knows nothing of the mod's game:
+// its layout engine (package ui.layout) is pure Java, tested without the game.
+plugins {
+    id 'cmg-bundled'
+    id 'cmg-testing'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+    parchment {
+        minecraftVersion = parchment_minecraft
+        mappingsVersion = parchment_version
+    }
+    addModdingDependenciesTo(sourceSets.test)
+}

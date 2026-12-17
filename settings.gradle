@@ -32,6 +32,8 @@ include('core')
 include('common')
 // Versioned client<->server messages, vanilla-only, shared by both loaders.
 include('protocol')
+// The UI kit: themed, laid-out screens built in code (its layout engine is pure Java).
+include('ui-kit')
 // Rendering, screens and other client-only presentation; never touches game state.
 include('client-common')
 // Thin loader bootstraps.
