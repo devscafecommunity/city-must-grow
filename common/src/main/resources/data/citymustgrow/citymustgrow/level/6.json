@@ -3,6 +3,7 @@
     "population >= 50",
     "prosperity >= 80",
     "wall_closed >= 1",
-    "allies >= 2"
+    "allies >= 2",
+    "built.citymustgrow:weaponsmith >= 1"
   ]
 }

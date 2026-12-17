@@ -7,7 +7,7 @@ import com.devscafe.citymustgrow.core.building.Facing;
  * facing the way out), a bed (its foot, its facing towards its head), a light, a lookout (where
  * one stands to keep watch, its facing the way one looks out; it must be walked to from the land),
  * a store one opens (a barrel in a storehouse); in a garrison, where its guards gather
- * ({@link Kind#MUSTER}).
+ * ({@link Kind#MUSTER}); in a workshop, the trade's workstation ({@link Kind#WORKSTATION}).
  */
 public record Anchor(Kind kind, int x, int y, int z, Facing facing) {
 
@@ -19,6 +19,8 @@ public record Anchor(Kind kind, int x, int y, int z, Facing facing) {
         STORAGE,
         /** Where a squad gathers before it moves out: open ground in a garrison's yard, its facing towards the barracks. */
         MUSTER,
+        /** A workshop's workstation, its facing the way into the room from it: the trade's job site. */
+        WORKSTATION,
     }
 
     /** The same anchor in a structure with x and z swapped. */

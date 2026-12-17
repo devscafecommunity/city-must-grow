@@ -1,0 +1,46 @@
+{
+  "pressure": 11,
+  "when": "population >= 4 and food_days >= 3 and buildings.citymustgrow:builders_workshop + buildings.citymustgrow:fletcher + buildings.citymustgrow:butcher + buildings.citymustgrow:toolsmith + buildings.citymustgrow:mason + buildings.citymustgrow:shepherd + buildings.citymustgrow:fisher + buildings.citymustgrow:armorer + buildings.citymustgrow:weaponsmith + buildings.citymustgrow:leatherworker < 10",
+  "answers": [
+    {
+      "building": "citymustgrow:builders_workshop",
+      "when": "buildings.citymustgrow:builders_workshop < 1"
+    },
+    {
+      "building": "citymustgrow:fletcher",
+      "when": "buildings.citymustgrow:fletcher < 1 and population >= 8"
+    },
+    {
+      "building": "citymustgrow:butcher",
+      "when": "buildings.citymustgrow:butcher < 1 and population >= 10"
+    },
+    {
+      "building": "citymustgrow:toolsmith",
+      "when": "buildings.citymustgrow:toolsmith < 1 and population >= 10"
+    },
+    {
+      "building": "citymustgrow:mason",
+      "when": "buildings.citymustgrow:mason < 1 and population >= 12"
+    },
+    {
+      "building": "citymustgrow:shepherd",
+      "when": "buildings.citymustgrow:shepherd < 1 and population >= 14"
+    },
+    {
+      "building": "citymustgrow:fisher",
+      "when": "buildings.citymustgrow:fisher < 1 and population >= 14"
+    },
+    {
+      "building": "citymustgrow:armorer",
+      "when": "buildings.citymustgrow:armorer < 1 and population >= 16"
+    },
+    {
+      "building": "citymustgrow:weaponsmith",
+      "when": "buildings.citymustgrow:weaponsmith < 1 and population >= 18"
+    },
+    {
+      "building": "citymustgrow:leatherworker",
+      "when": "buildings.citymustgrow:leatherworker < 1 and population >= 20"
+    }
+  ]
+}

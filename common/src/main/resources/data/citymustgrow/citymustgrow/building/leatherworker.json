@@ -1,0 +1,11 @@
+{
+  "level": 4,
+  "shelter": true,
+  "generated": {
+    "type": "leatherworker",
+    "floors": 1,
+    "beds": 1,
+    "min_size": 8,
+    "max_size": 11
+  }
+}

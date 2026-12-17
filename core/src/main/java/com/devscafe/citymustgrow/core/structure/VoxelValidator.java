@@ -196,6 +196,19 @@ public final class VoxelValidator {
                 flaws.add(new Flaw(Flaw.Kind.NO_PATH, bed.x(), bed.y(), bed.z(), agent.name()));
             }
         }
+        // A workstation is worked from beside it, as a bed is got into.
+        for (var station : plan.anchors(Anchor.Kind.WORKSTATION)) {
+            boolean beside = false;
+            for (var side : Facing.values()) {
+                int x = station.x() + side.dx();
+                int z = station.z() + side.dz();
+                beside |= x >= -1 && x <= grid.width() && z >= -1 && z <= grid.depth() && station.y() < height
+                        && reached[((station.y() * depth) + z + 1) * width + x + 1];
+            }
+            if (!beside) {
+                flaws.add(new Flaw(Flaw.Kind.NO_PATH, station.x(), station.y(), station.z(), agent.name()));
+            }
+        }
         // A lookout is a place to stand on: the agent gets to the very cell.
         for (var lookout : plan.anchors(Anchor.Kind.LOOKOUT)) {
             boolean there = lookout.y() >= 1 && lookout.y() < height && grid.holds(lookout.x(), 0, lookout.z())

@@ -1,0 +1,11 @@
+{
+  "level": 2,
+  "shelter": true,
+  "generated": {
+    "type": "builders_workshop",
+    "floors": 1,
+    "beds": 1,
+    "min_size": 8,
+    "max_size": 11
+  }
+}

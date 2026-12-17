@@ -1,5 +1,8 @@
 {
   "costs": {
+    "citymustgrow:builders_table": {
+      "#minecraft:logs": 2.0
+    },
     "minecraft:acacia_button": {
       "#minecraft:logs": 0.25
     },
@@ -181,6 +184,10 @@
     "minecraft:furnace": {
       "minecraft:cobblestone": 8.0
     },
+    "minecraft:grindstone": {
+      "#minecraft:logs": 0.5,
+      "minecraft:cobblestone": 1.0
+    },
     "minecraft:jungle_button": {
       "#minecraft:logs": 0.25
     },
@@ -222,6 +229,9 @@
     },
     "minecraft:lantern": {
       "minecraft:coal": 0.25
+    },
+    "minecraft:loom": {
+      "#minecraft:logs": 0.5
     },
     "minecraft:mangrove_button": {
       "#minecraft:logs": 0.25
@@ -462,6 +472,9 @@
     },
     "minecraft:stripped_spruce_wood": {
       "#minecraft:logs": 1.0
+    },
+    "minecraft:target": {
+      "#minecraft:logs": 0.25
     },
     "minecraft:torch": {
       "minecraft:coal": 0.25

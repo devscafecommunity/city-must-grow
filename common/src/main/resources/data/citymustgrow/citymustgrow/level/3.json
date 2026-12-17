@@ -3,6 +3,7 @@
     "population >= 8",
     "built.citymustgrow:storehouse >= 1",
     "built.citymustgrow:farm >= 2",
-    "food_days >= 3"
+    "food_days >= 3",
+    "built.citymustgrow:builders_workshop >= 1"
   ]
 }

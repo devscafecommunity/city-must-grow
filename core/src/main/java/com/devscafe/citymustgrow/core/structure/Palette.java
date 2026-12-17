@@ -53,6 +53,10 @@ public record Palette(String key, Map<Role, ResourceId> blocks, boolean flatRoof
             // Open, so it stands against the wall it is beside rather than lying over the cell.
             case SHUTTER -> block + "[facing=" + turned + ",half=bottom,open=true]";
             case LEDGE -> block + "[type=top]";
+            case BLAST_FURNACE, SMOKER, FURNACE, LOOM, STONECUTTER -> block + "[facing=" + turned + "]";
+            // Standing on the floor, not hung on a wall.
+            case GRINDSTONE -> block + "[face=floor,facing=" + turned + "]";
+            case LUMBER -> block + (facing.dx() == 0 ? "[axis=z]" : "[axis=x]");
             // Wet: it is laid within reach of its channel.
             case FARMLAND -> block + "[moisture=7]";
             // Shut, against the top of its cell: flush with the floor it lies in.

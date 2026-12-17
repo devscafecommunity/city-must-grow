@@ -115,6 +115,11 @@ class ShippedContentTest {
     private static final ResourceId MARKET = ResourceId.parse("citymustgrow:market");
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     private static final ResourceId GARRISON = ResourceId.parse("citymustgrow:garrison");
+    private static final ResourceId BUILDERS_WORKSHOP = ResourceId.parse("citymustgrow:builders_workshop");
+    /** The workshops of the trades, in the order the trades need raises them. */
+    private static final List<ResourceId> WORKSHOPS = java.util.stream.Stream.of("builders_workshop", "fletcher", "butcher",
+            "toolsmith", "mason", "shepherd", "fisher", "armorer", "weaponsmith", "leatherworker")
+            .map(path -> ResourceId.parse("citymustgrow:" + path)).toList();
 
     private static BuildingType building(WorldContent content, ResourceId id) {
         return content.buildings().stream().filter(type -> type.id().equals(id)).findFirst().orElseThrow();
@@ -314,8 +319,8 @@ class ShippedContentTest {
     }
 
     /**
-     * Pretends the village already has a storehouse, a well, a watchtower, a market, an archer tower
-     * and a town hall, so none is a pending need: a walled town.
+     * Pretends the village already has a storehouse, a well, a watchtower, a market, an archer tower,
+     * a town hall and a workshop of each trade, so none is a pending need: a walled town.
      */
     private static Village withAlreadySettledBuildings(Village village) {
         village.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
@@ -325,6 +330,10 @@ class ShippedContentTest {
         // Its town hall long since grown into a manor (the town hall too: VillageLevel.SEATS).
         village.plan().add(new Lot(VillageLevel.MANOR, new Position(-500, 64, -500), 1, 1));
         village.plan().add(new Lot(ARCHER_TOWER, new Position(-600, 64, -600), 1, 1));
+        // And a workshop of every trade, so the trades press for nothing.
+        for (int i = 0; i < WORKSHOPS.size(); i++) {
+            village.plan().add(new Lot(WORKSHOPS.get(i), new Position(-700 - 20 * i, 64, -700), 1, 1));
+        }
         village.raiseLevel(VillageLevel.WALLED_TOWN);
         return village;
     }
@@ -371,9 +380,11 @@ class ShippedContentTest {
                 .hasValue(VillageLevel.VILLAGE);
         assertThat(VillageProgress.missing(village, content.levels(), diet, VillageProgress.NOTHING_SEEN))
                 .extracting(LevelRule.Requirement::text)
-                .containsExactly("built.citymustgrow:storehouse >= 1", "built.citymustgrow:farm >= 2");
+                .containsExactly("built.citymustgrow:storehouse >= 1", "built.citymustgrow:farm >= 2",
+                        "built.citymustgrow:builders_workshop >= 1");
 
         village.plan().add(new Lot(STOREHOUSE, new Position(-100, 64, -100), 1, 1));
+        village.plan().add(new Lot(BUILDERS_WORKSHOP, new Position(-150, 64, -150), 1, 1));
         withFarms(village, 2);
 
         assertThat(VillageProgress.advance(village, content.levels(), diet, VillageProgress.NOTHING_SEEN))
@@ -383,7 +394,42 @@ class ShippedContentTest {
         assertThat(VillageProgress.missing(village, content.levels(), diet, VillageProgress.NOTHING_SEEN))
                 .extracting(LevelRule.Requirement::text)
                 .containsExactly("population >= 16", "built.citymustgrow:market >= 1", "built.citymustgrow:well >= 1",
-                        "guards >= 4", "wall_closed >= 1");
+                        "guards >= 4", "wall_closed >= 1", "built.citymustgrow:toolsmith >= 1", "built.citymustgrow:mason >= 1");
+    }
+
+    @Test
+    void the_trades_raise_a_workshop_of_each_one_at_a_time_as_the_village_grows_and_its_level_opens_them()
+            throws URISyntaxException {
+        var content = loadShipped(new ArrayList<>());
+
+        // Every workshop answers the trades and is drawn by its own generator, with a bed.
+        assertThat(content.buildings()).filteredOn(type -> WORKSHOPS.contains(type.id()))
+                .hasSize(WORKSHOPS.size())
+                .allSatisfy(type -> assertThat(type.generated()).hasValueSatisfying(asked -> {
+                    assertThat(asked.type()).isEqualTo(type.id().path());
+                    assertThat(asked.beds()).isEqualTo(1);
+                }));
+        // A village with its hall and fed: the builder's workshop first.
+        var village = withTownHall(withFarms(village(6, 12, 1_000), 2));
+        village.raiseLevel(VillageLevel.VILLAGE);
+        assertThat(answersTo(content, village, "trades")).containsExactly(BUILDERS_WORKSHOP);
+        village.plan().add(new Lot(BUILDERS_WORKSHOP, new Position(-150, 64, -150), 1, 1));
+        // Six people are too few for a fletcher; eight are not.
+        assertThat(answersTo(content, village, "trades")).isEmpty();
+        village.growPopulation(2);
+        assertThat(answersTo(content, village, "trades")).containsExactly(WORKSHOPS.get(1));
+        // The butcher's needs a town, whatever the people.
+        village.plan().add(new Lot(WORKSHOPS.get(1), new Position(-170, 64, -170), 1, 1));
+        village.growPopulation(10);
+        assertThat(answersTo(content, village, "trades")).isEmpty();
+        village.raiseLevel(VillageLevel.TOWN);
+        // The first of the ladder is what it raises; the armorer's waits for a walled town.
+        assertThat(answersTo(content, village, "trades")).first().isEqualTo(WORKSHOPS.get(2));
+        assertThat(answersTo(content, village, "trades")).doesNotContain(WORKSHOPS.get(7));
+        // Hungry, it raises none.
+        var hungry = withTownHall(withFarms(village(8, 12, 0), 2));
+        hungry.raiseLevel(VillageLevel.VILLAGE);
+        assertThat(answersTo(content, hungry, "trades")).isEmpty();
     }
 
     /** The buildings the village would answer this shipped need with now; none while it does not press. */
@@ -469,7 +515,7 @@ class ShippedContentTest {
 
         assertThat(content.needs()).extracting(need -> need.id().path())
                 .containsExactly("commerce", "connection", "faith", "food", "light", "prosperity", "seat", "security",
-                        "shelter", "storage", "town_hall");
+                        "shelter", "storage", "town_hall", "trades");
         assertThat(content.needs()).allSatisfy(need -> assertThat(need.pressure()).isBetween(1.0, 100.0));
         assertThat(content.needs().stream().flatMap(need -> need.answers().stream())
                 .filter(answer -> !answer.work()).map(Need.Answer::id).distinct())
@@ -487,9 +533,10 @@ class ShippedContentTest {
         for (var pressing : List.of("food", "shelter", "storage", "security", "commerce", "town_hall")) {
             assertThat(answersTo(content, idle, pressing)).as(pressing).isEmpty();
         }
+        // The town it wants to be asks for two farms and a builder's workshop (which the trades want too).
         assertThat(VillageGrowth.needs(idle, content.progression(), diet)).extracting(BuildingType::id)
-                .containsExactly(FARM); // the town it wants to be asks for two
-        assertThat(answersTo(content, idle, "prosperity")).containsExactly(FARM);
+                .containsExactly(BUILDERS_WORKSHOP, FARM);
+        assertThat(answersTo(content, idle, "prosperity")).contains(FARM, BUILDERS_WORKSHOP);
 
         // Short of food it saves its stock instead: prosperity is for villages that have enough.
         var lean = withTownHall(withFarms(village(4, 8, 4), 1));
