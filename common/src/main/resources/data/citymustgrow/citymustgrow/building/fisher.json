@@ -2,11 +2,14 @@
   "level": 3,
   "shelter": true,
   "placement": "water",
+  "upgrades_to": "citymustgrow:fisher_2",
   "generated": {
     "type": "fisher",
     "floors": 1,
     "beds": 1,
-    "min_size": 10,
-    "max_size": 12
+    "min_width": 9,
+    "max_width": 11,
+    "min_depth": 11,
+    "max_depth": 13
   }
 }

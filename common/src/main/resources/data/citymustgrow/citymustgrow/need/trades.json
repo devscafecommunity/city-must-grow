@@ -1,6 +1,6 @@
 {
   "pressure": 11,
-  "when": "population >= 4 and food_days >= 3 and buildings.citymustgrow:builders_workshop + buildings.citymustgrow:fletcher + buildings.citymustgrow:butcher + buildings.citymustgrow:toolsmith + buildings.citymustgrow:mason + buildings.citymustgrow:shepherd + buildings.citymustgrow:fisher + buildings.citymustgrow:armorer + buildings.citymustgrow:weaponsmith + buildings.citymustgrow:leatherworker < 10",
+  "when": "population >= 4 and food_days >= 3 and buildings.citymustgrow:builders_workshop + buildings.citymustgrow:builders_workshop_2 + buildings.citymustgrow:builders_workshop_3 + buildings.citymustgrow:forge + buildings.citymustgrow:forge_2 + buildings.citymustgrow:forge_3 + buildings.citymustgrow:fletcher + buildings.citymustgrow:fletcher_2 + buildings.citymustgrow:fletcher_3 + buildings.citymustgrow:mason + buildings.citymustgrow:mason_2 + buildings.citymustgrow:mason_3 + buildings.citymustgrow:farmstead + buildings.citymustgrow:farmstead_2 + buildings.citymustgrow:farmstead_3 + buildings.citymustgrow:fisher + buildings.citymustgrow:fisher_2 + buildings.citymustgrow:fisher_3 < 18",
   "answers": [
     {
       "building": "citymustgrow:builders_workshop",
@@ -11,36 +11,68 @@
       "when": "buildings.citymustgrow:fletcher < 1 and population >= 8"
     },
     {
-      "building": "citymustgrow:butcher",
-      "when": "buildings.citymustgrow:butcher < 1 and population >= 10"
-    },
-    {
-      "building": "citymustgrow:toolsmith",
-      "when": "buildings.citymustgrow:toolsmith < 1 and population >= 10"
+      "building": "citymustgrow:forge",
+      "when": "buildings.citymustgrow:forge < 1 and population >= 10"
     },
     {
       "building": "citymustgrow:mason",
       "when": "buildings.citymustgrow:mason < 1 and population >= 12"
     },
     {
-      "building": "citymustgrow:shepherd",
-      "when": "buildings.citymustgrow:shepherd < 1 and population >= 14"
+      "building": "citymustgrow:farmstead",
+      "when": "buildings.citymustgrow:farmstead < 1 and population >= 12"
     },
     {
       "building": "citymustgrow:fisher",
       "when": "buildings.citymustgrow:fisher < 1 and population >= 14"
     },
     {
-      "building": "citymustgrow:armorer",
-      "when": "buildings.citymustgrow:armorer < 1 and population >= 16"
+      "building": "citymustgrow:builders_workshop_2",
+      "when": "buildings.citymustgrow:builders_workshop_2 < 1 and population >= 14"
     },
     {
-      "building": "citymustgrow:weaponsmith",
-      "when": "buildings.citymustgrow:weaponsmith < 1 and population >= 18"
+      "building": "citymustgrow:forge_2",
+      "when": "buildings.citymustgrow:forge_2 < 1 and population >= 16"
     },
     {
-      "building": "citymustgrow:leatherworker",
-      "when": "buildings.citymustgrow:leatherworker < 1 and population >= 20"
+      "building": "citymustgrow:fletcher_2",
+      "when": "buildings.citymustgrow:fletcher_2 < 1 and population >= 16"
+    },
+    {
+      "building": "citymustgrow:mason_2",
+      "when": "buildings.citymustgrow:mason_2 < 1 and population >= 18"
+    },
+    {
+      "building": "citymustgrow:farmstead_2",
+      "when": "buildings.citymustgrow:farmstead_2 < 1 and population >= 18"
+    },
+    {
+      "building": "citymustgrow:fisher_2",
+      "when": "buildings.citymustgrow:fisher_2 < 1 and population >= 20"
+    },
+    {
+      "building": "citymustgrow:builders_workshop_3",
+      "when": "buildings.citymustgrow:builders_workshop_3 < 1 and population >= 20"
+    },
+    {
+      "building": "citymustgrow:forge_3",
+      "when": "buildings.citymustgrow:forge_3 < 1 and population >= 22"
+    },
+    {
+      "building": "citymustgrow:fletcher_3",
+      "when": "buildings.citymustgrow:fletcher_3 < 1 and population >= 22"
+    },
+    {
+      "building": "citymustgrow:mason_3",
+      "when": "buildings.citymustgrow:mason_3 < 1 and population >= 24"
+    },
+    {
+      "building": "citymustgrow:farmstead_3",
+      "when": "buildings.citymustgrow:farmstead_3 < 1 and population >= 24"
+    },
+    {
+      "building": "citymustgrow:fisher_3",
+      "when": "buildings.citymustgrow:fisher_3 < 1 and population >= 26"
     }
   ]
 }

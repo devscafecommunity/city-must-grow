@@ -302,13 +302,13 @@ final class BuildingGameTests {
         var level = helper.getLevel();
         var village = foundVillage(helper);
         var blueprints = new TemplateBlueprints(level.getServer());
-        var builders = Structures.design(Brief.sized("builders_workshop", 1, 10, 11, Palettes.DEFAULT, Storage.BASE / 2, 3L))
+        var builders = Structures.design(Brief.sized("builders_workshop", 1, 10, 13, Palettes.DEFAULT, Storage.BASE / 2, 3L))
                 .flatMap(found -> blueprints.find(found.id()))
                 .orElseThrow(() -> helper.assertionException(Component.literal("no builder's workshop was designed")));
         helper.assertTrue(builders.palette().stream().anyMatch(state -> state.is(BuildersTableBlocks.block())),
                 "the builder's workshop is drawn round the builder's table");
 
-        var recipe = Structures.design(Brief.sized("fletcher", 1, 10, 11, Palettes.DEFAULT, Storage.BASE / 2, 5L))
+        var recipe = Structures.design(Brief.sized("fletcher", 1, 10, 13, Palettes.DEFAULT, Storage.BASE / 2, 5L))
                 .orElseThrow(() -> helper.assertionException(Component.literal("no fletcher's workshop was designed")));
         var id = new Look(Look.NO_STYLE, Look.colourOf(village)).on(recipe.id());
         var workshop = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));

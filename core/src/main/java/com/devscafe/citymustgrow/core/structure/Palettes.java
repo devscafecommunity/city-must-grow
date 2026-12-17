@@ -257,6 +257,8 @@ public final class Palettes {
         blocks.put(Role.CRAFTING_TABLE, vanilla("crafting_table"));
         blocks.put(Role.FURNACE, vanilla("furnace"));
         blocks.put(Role.TARGET, vanilla("target"));
+        blocks.put(Role.ANVIL, vanilla("anvil"));
+        blocks.put(Role.CHAIN, vanilla("iron_chain"));
     }
 
     private static void furnish(EnumMap<Role, ResourceId> blocks) {

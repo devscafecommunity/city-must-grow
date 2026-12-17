@@ -701,5 +701,6 @@ necessidade `prosperity`, que pede o que o nível seguinte pede.
   habitantes sem ir à mesa, e o número de mesas não limita as obras em paralelo (R2.11);
 - o painel de obras e casas da mesa (hoje abre o livro da vila);
 - uma forja a sério (chaminé e fornalha abertas) para os ferreiros, em vez da casa com pátio;
-- as dez oficinas são a mesma casa com outro pátio: só o pátio e a estação as distinguem;
+- as dez oficinas eram a mesma casa com outro pátio: só o pátio e a estação as distinguiam. Resolvido
+  em `oficinas-vivas.md` (seis famílias com graus, cada uma com o seu pátio);
 - não foi visto num mundo real: só nos testes e nos renders.

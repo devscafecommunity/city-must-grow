@@ -116,9 +116,9 @@ class ShippedContentTest {
     private static final ResourceId TOWN_HALL = ResourceId.parse("citymustgrow:town_hall");
     private static final ResourceId GARRISON = ResourceId.parse("citymustgrow:garrison");
     private static final ResourceId BUILDERS_WORKSHOP = ResourceId.parse("citymustgrow:builders_workshop");
-    /** The workshops of the trades, in the order the trades need raises them. */
-    private static final List<ResourceId> WORKSHOPS = java.util.stream.Stream.of("builders_workshop", "fletcher", "butcher",
-            "toolsmith", "mason", "shepherd", "fisher", "armorer", "weaponsmith", "leatherworker")
+    /** The families of workshops of the trades, their first grades in the order the trades need raises them. */
+    private static final List<ResourceId> WORKSHOPS = java.util.stream.Stream.of("builders_workshop", "fletcher", "forge",
+            "mason", "farmstead", "fisher")
             .map(path -> ResourceId.parse("citymustgrow:" + path)).toList();
 
     private static BuildingType building(WorldContent content, ResourceId id) {
@@ -330,9 +330,10 @@ class ShippedContentTest {
         // Its town hall long since grown into a manor (the town hall too: VillageLevel.SEATS).
         village.plan().add(new Lot(VillageLevel.MANOR, new Position(-500, 64, -500), 1, 1));
         village.plan().add(new Lot(ARCHER_TOWER, new Position(-600, 64, -600), 1, 1));
-        // And a workshop of every trade, so the trades press for nothing.
+        // And a workshop of every trade at its last grade, so the trades press for nothing.
         for (int i = 0; i < WORKSHOPS.size(); i++) {
-            village.plan().add(new Lot(WORKSHOPS.get(i), new Position(-700 - 20 * i, 64, -700), 1, 1));
+            village.plan().add(new Lot(com.devscafe.citymustgrow.core.building.Grades.of(WORKSHOPS.get(i), 3),
+                    new Position(-700 - 20 * i, 64, -700), 1, 1));
         }
         village.raiseLevel(VillageLevel.WALLED_TOWN);
         return village;
@@ -394,7 +395,7 @@ class ShippedContentTest {
         assertThat(VillageProgress.missing(village, content.levels(), diet, VillageProgress.NOTHING_SEEN))
                 .extracting(LevelRule.Requirement::text)
                 .containsExactly("population >= 16", "built.citymustgrow:market >= 1", "built.citymustgrow:well >= 1",
-                        "guards >= 4", "wall_closed >= 1", "built.citymustgrow:toolsmith >= 1", "built.citymustgrow:mason >= 1");
+                        "guards >= 4", "wall_closed >= 1", "built.citymustgrow:forge >= 1", "built.citymustgrow:mason >= 1");
     }
 
     @Test
@@ -402,13 +403,23 @@ class ShippedContentTest {
             throws URISyntaxException {
         var content = loadShipped(new ArrayList<>());
 
-        // Every workshop answers the trades and is drawn by its own generator, with a bed.
-        assertThat(content.buildings()).filteredOn(type -> WORKSHOPS.contains(type.id()))
-                .hasSize(WORKSHOPS.size())
-                .allSatisfy(type -> assertThat(type.generated()).hasValueSatisfying(asked -> {
-                    assertThat(asked.type()).isEqualTo(type.id().path());
+        // Every workshop is drawn by its family's generator, with a bed, in three grades: each grade
+        // the next one's, grown where it stands, a level later.
+        for (var family : WORKSHOPS) {
+            for (int grade = 1; grade <= 3; grade++) {
+                var type = building(content, com.devscafe.citymustgrow.core.building.Grades.of(family, grade));
+                int at = grade;
+                assertThat(type.generated()).as(type.id().toString()).hasValueSatisfying(asked -> {
+                    assertThat(asked.type()).isEqualTo(family.path());
+                    assertThat(asked.floors()).isEqualTo(at);
                     assertThat(asked.beds()).isEqualTo(1);
-                }));
+                });
+                assertThat(type.level()).as(type.id().toString()).isEqualTo(building(content, family).level() + grade - 1);
+                assertThat(type.upgradesTo()).as(type.id().toString())
+                        .isEqualTo(grade < 3 ? Optional.of(com.devscafe.citymustgrow.core.building.Grades.of(family, grade + 1))
+                                : Optional.empty());
+            }
+        }
         // A village with its hall and fed: the builder's workshop first.
         var village = withTownHall(withFarms(village(6, 12, 1_000), 2));
         village.raiseLevel(VillageLevel.VILLAGE);
@@ -418,14 +429,23 @@ class ShippedContentTest {
         assertThat(answersTo(content, village, "trades")).isEmpty();
         village.growPopulation(2);
         assertThat(answersTo(content, village, "trades")).containsExactly(WORKSHOPS.get(1));
-        // The butcher's needs a town, whatever the people.
+        // The forge needs a town, whatever the people.
         village.plan().add(new Lot(WORKSHOPS.get(1), new Position(-170, 64, -170), 1, 1));
         village.growPopulation(10);
         assertThat(answersTo(content, village, "trades")).isEmpty();
         village.raiseLevel(VillageLevel.TOWN);
-        // The first of the ladder is what it raises; the armorer's waits for a walled town.
+        // The first of the ladder is what it raises; the second grade of the builder's workshop
+        // (built at a town) is asked once there are people for it, a forge's second grade waits for
+        // a walled town.
         assertThat(answersTo(content, village, "trades")).first().isEqualTo(WORKSHOPS.get(2));
-        assertThat(answersTo(content, village, "trades")).doesNotContain(WORKSHOPS.get(7));
+        var buildersSecond = com.devscafe.citymustgrow.core.building.Grades.of(BUILDERS_WORKSHOP, 2);
+        assertThat(answersTo(content, village, "trades")).contains(buildersSecond)
+                .doesNotContain(com.devscafe.citymustgrow.core.building.Grades.of(WORKSHOPS.get(2), 2));
+        // A builder's workshop of the second grade is one of the first: the first is not asked again.
+        village.plan().lots().stream().filter(lot -> lot.building().equals(BUILDERS_WORKSHOP)).toList()
+                .forEach(lot -> village.plan().remove(lot));
+        village.plan().add(new Lot(buildersSecond, new Position(-150, 64, -150), 1, 1));
+        assertThat(answersTo(content, village, "trades")).doesNotContain(BUILDERS_WORKSHOP, buildersSecond);
         // Hungry, it raises none.
         var hungry = withTownHall(withFarms(village(8, 12, 0), 2));
         hungry.raiseLevel(VillageLevel.VILLAGE);

@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.app;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.building.BuildingType;
+import com.devscafe.citymustgrow.core.building.Grades;
 import com.devscafe.citymustgrow.core.economy.Diet;
 import com.devscafe.citymustgrow.core.rules.Condition;
 import com.devscafe.citymustgrow.core.rules.Metrics;
@@ -191,12 +192,15 @@ public final class GrowthNeeds {
         return steps;
     }
 
-    /** Lots of this kind, the one going up too: what the village has already decided to have. */
+    /**
+     * Lots of this kind, the one going up too: what the village has already decided to have; a
+     * building of a higher grade counts for its lower ones ({@link Grades}).
+     */
     private static long planned(Village village, ResourceId building) {
         if (building.equals(VillageLevel.TOWN_HALL)) {
             return VillageLevel.townHallLots(village);
         }
-        return village.plan().lots().stream().filter(lot -> lot.building().equals(building)).count();
+        return village.plan().lots().stream().filter(lot -> Grades.counts(lot.building(), building)).count();
     }
 
     private static Standing standing(VillageWork work, Condition when, Village village, Metrics metrics) {

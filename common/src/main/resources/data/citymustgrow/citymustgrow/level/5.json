@@ -5,6 +5,6 @@
     "built.citymustgrow:archer_tower >= 1",
     "wall_closed >= 1",
     "built.citymustgrow:fletcher >= 1",
-    "built.citymustgrow:armorer >= 1"
+    "built.citymustgrow:forge_2 >= 1"
   ]
 }

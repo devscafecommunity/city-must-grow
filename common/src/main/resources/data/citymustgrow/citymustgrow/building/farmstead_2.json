@@ -1,0 +1,14 @@
+{
+  "level": 4,
+  "shelter": true,
+  "upgrades_to": "citymustgrow:farmstead_3",
+  "generated": {
+    "type": "farmstead",
+    "floors": 2,
+    "beds": 1,
+    "min_width": 9,
+    "max_width": 11,
+    "min_depth": 13,
+    "max_depth": 15
+  }
+}
