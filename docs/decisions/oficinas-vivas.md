@@ -108,6 +108,30 @@ Limitações: o vanilla continua a mandar o villager para a sua estação; o emp
 pátio é de 10 em 10 segundos, por isso nem sempre se vê. Os artesãos vistos não são guardados: depois
 de reiniciar o servidor só contam a partir do dia seguinte. Nada visto num mundo real.
 
+### Feito na parte C
+
+- **Obras em paralelo** (`BuilderSlots`): uma vila faz `1 + mesas` obras de cada vez, sendo `mesas`
+  as mesas do construtor das suas oficinas do construtor em pé (uma oficina do grau n tem n). Só
+  edifícios novos sobem lado a lado: uma melhoria, uma junção, uma reparação ou uma demolição é uma
+  obra sozinha — começa só sem nada em curso, e nada começa ao lado dela.
+- `Village` guarda a lista das obras (`constructions()`); `construction()` é a mais antiga, ou a que
+  está a ser acabada (`focus`), por isso o código que acaba uma obra continua a ler "a obra da vila".
+  `isUnderway(lot)` diz se um lote ainda não está de pé (qualquer das obras). Gravado: a primeira em
+  `construction`, as outras em `parallel_works` (mundos antigos carregam sem elas).
+- **Um construtor por obra** (`LevelBuilders.crew`): o construtor da vila na primeira; nas outras,
+  primeiro quem foi escolhido nas mesas, depois os que já tinha, depois outros construtores da vila,
+  depois um villager que a vila dispensa, senão um mandado vir de fora. Cada um fica na obra que
+  começou.
+- **Escolher na mesa**: usar a Mesa do Construtor agachado escolhe o próximo habitante adulto da
+  vila sem outro ofício (ou já construtor) como construtor daquela mesa; depois do último, ninguém (a
+  vila escolhe). A mensagem diz quantas obras a vila faz de cada vez. Guardado por mesa
+  (`BuildersTablesSavedData`).
+
+Limitações: a vila decide uma obra por conselho (uma vez por dia, ou quando o stock chega para o que
+esperava), por isso as obras paralelas enchem-se ao longo de dias. A vigilância de obra parada só
+olha para a primeira. Os construtores a mais ficam atores quando já não há obra para eles. Nada
+visto num mundo real.
+
 ## Ordem de entrega
 
 A. Famílias e graus, desenhos próprios, melhoria no lugar, árvore de necessidades.

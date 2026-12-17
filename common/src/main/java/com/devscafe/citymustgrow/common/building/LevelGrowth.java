@@ -238,7 +238,7 @@ public final class LevelGrowth {
         // what it wanted (a player sold it the missing materials), it starts.
         active.stream()
                 .filter(village -> met.filter(village::equals).isEmpty())
-                .filter(village -> village.construction().isEmpty() && waitingForMaterials(village))
+                .filter(village -> com.devscafe.citymustgrow.core.app.BuilderSlots.free(village) && waitingForMaterials(village))
                 .forEach(this::decide);
     }
 
@@ -271,9 +271,8 @@ public final class LevelGrowth {
     }
 
     private static java.util.stream.Stream<Lot> standing(Village village) {
-        var underway = village.underway();
         return village.plan().lots().stream()
-                .filter(lot -> !Plots.isPlot(lot) && underway.filter(lot::equals).isEmpty());
+                .filter(lot -> !Plots.isPlot(lot) && !village.isUnderway(lot));
     }
 
     /** The building just finished on {@code lot} has its door on {@code front}: its footpath starts there. */
@@ -749,7 +748,7 @@ public final class LevelGrowth {
             return Optional.of(new VillageGrowth.Attempt(building, building, Outcome.NO_TEMPLATE));
         }
         var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups(), room);
-        if (village.construction().isPresent()) {
+        if (!com.devscafe.citymustgrow.core.app.BuilderSlots.free(village)) {
             return Optional.of(new VillageGrowth.Attempt(building, template.get(), Outcome.BUSY));
         }
         if (free) {
@@ -967,8 +966,8 @@ public final class LevelGrowth {
     private void tell(Village village, List<VillageGrowth.Attempt> attempts) {
         var started = attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst();
         if (started.isPresent()) {
-            var joined = village.construction().map(Construction::absorbs).orElse(List.of()).stream().findFirst();
-            village.construction().flatMap(Construction::replaces).ifPresentOrElse(
+            var joined = village.latest().map(Construction::absorbs).orElse(List.of()).stream().findFirst();
+            village.latest().flatMap(Construction::replaces).ifPresentOrElse(
                     old -> joined.ifPresentOrElse(
                             neighbour -> VillageNews.joining(level, village, old.lot().building(), neighbour.lot().building(),
                                     started.get().building()),
@@ -991,7 +990,7 @@ public final class LevelGrowth {
     private static void log(Village village, VillageGrowth.Attempt attempt) {
         if (attempt.outcome() == Outcome.STARTED) {
             CityMustGrow.LOG.info("{} starts a {} ({})", village.name(), attempt.building(),
-                    village.construction().map(started -> Look.template(started.blueprint())).orElse(attempt.template()));
+                    village.latest().map(started -> Look.template(started.blueprint())).orElse(attempt.template()));
         } else {
             CityMustGrow.LOG.debug("{} cannot build a {} ({}): {}", village.name(), attempt.building(), attempt.template(),
                     attempt.outcome());

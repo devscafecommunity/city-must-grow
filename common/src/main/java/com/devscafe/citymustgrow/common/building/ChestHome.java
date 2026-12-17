@@ -27,10 +27,9 @@ public final class ChestHome {
 
     /** The storehouse the chest belongs in: the first one standing (not the one being built). */
     public static Optional<Lot> storehouse(Village village) {
-        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(Storage.STOREHOUSE))
-                .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
+                .filter(lot -> !village.isUnderway(lot))
                 .findFirst();
     }
 

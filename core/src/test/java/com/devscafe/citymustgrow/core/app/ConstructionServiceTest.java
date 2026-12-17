@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.core.economy.MaterialKey;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.port.InMemoryVillageRepository;
+import com.devscafe.citymustgrow.core.village.Construction;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
@@ -67,6 +68,51 @@ class ConstructionServiceTest {
 
         assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.BUSY);
         assertThat(village.stockpile().amount(OAK_LOG)).isEqualTo(2);
+    }
+
+    @Test
+    void every_builder_s_table_of_a_standing_builder_s_workshop_is_one_more_work_at_a_time() {
+        village.stockpile().deposit(OAK_LOG, 10);
+        // A builder's workshop of the second grade: two tables, three works at once.
+        village.plan().add(new Lot(ResourceId.parse("citymustgrow:builders_workshop_2"), new Position(200, 64, 200), 10, 13));
+        assertThat(BuilderSlots.tables(village)).isEqualTo(2);
+        assertThat(BuilderSlots.capacity(village)).isEqualTo(3);
+
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.STARTED);
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.STARTED);
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.STARTED);
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.BUSY);
+        assertThat(village.constructions()).hasSize(3);
+        // Each on a lot of its own, none of them standing yet; the oldest is the village's work.
+        assertThat(village.constructions()).extracting(Construction::lot).doesNotHaveDuplicates()
+                .allMatch(village::isUnderway);
+        assertThat(village.construction()).contains(village.constructions().getFirst());
+        assertThat(village.latest()).contains(village.constructions().getLast());
+
+        // The one finished is the one in focus; the others go on.
+        var second = village.constructions().get(1);
+        village.focus(second);
+        service.finish(village);
+        assertThat(village.constructions()).hasSize(2).doesNotContain(second);
+        assertThat(village.isUnderway(second.lot())).isFalse();
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.STARTED);
+    }
+
+    @Test
+    void a_workshop_still_going_up_adds_no_work_and_nothing_goes_up_beside_a_repair() {
+        village.stockpile().deposit(OAK_LOG, 10);
+        var workshop = new Lot(ResourceId.parse("citymustgrow:builders_workshop"), new Position(200, 64, 200), 10, 13);
+        village.plan().add(workshop);
+        village.startConstruction(new Construction(workshop, ResourceId.parse("citymustgrow:builders_workshop"), 0));
+        assertThat(BuilderSlots.capacity(village)).isEqualTo(1);
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.BUSY);
+
+        village.finishConstruction();
+        var house = new Lot(ResourceId.parse("citymustgrow:house"), new Position(-200, 64, -200), 7, 7);
+        village.plan().add(house);
+        village.startConstruction(Construction.repair(house, ResourceId.parse("citymustgrow:house"), 0));
+        assertThat(BuilderSlots.capacity(village)).isEqualTo(2);
+        assertThat(service.start(village, SHED, FLAT)).isEqualTo(Outcome.BUSY);
     }
 
     @Test

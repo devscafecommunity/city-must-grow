@@ -56,9 +56,8 @@ public final class Prosperity {
         long goods = village.stockpile().snapshot().entrySet().stream()
                 .filter(held -> !held.getKey().equals(Storage.MONEY) && held.getValue() >= A_FAIR_AMOUNT)
                 .count();
-        var rising = village.underway();
         long kinds = village.plan().lots().stream()
-                .filter(lot -> !Plots.isPlot(lot) && rising.filter(lot::equals).isEmpty())
+                .filter(lot -> !Plots.isPlot(lot) && !village.isUnderway(lot))
                 .map(lot -> lot.building())
                 .distinct()
                 .count();

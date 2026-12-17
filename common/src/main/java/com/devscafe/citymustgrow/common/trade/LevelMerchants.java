@@ -49,10 +49,9 @@ public final class LevelMerchants {
     }
 
     private static Optional<Lot> market(Village village) {
-        var underway = village.underway();
         return village.plan().lots().stream()
                 .filter(lot -> lot.building().equals(MARKET))
-                .filter(lot -> underway.map(building -> !building.equals(lot)).orElse(true))
+                .filter(lot -> !village.isUnderway(lot))
                 .findFirst();
     }
 

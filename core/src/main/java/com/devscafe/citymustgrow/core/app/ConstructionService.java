@@ -89,7 +89,8 @@ public final class ConstructionService {
      */
     public Outcome start(Village village, ResourceId building, Blueprint blueprint, Terrain terrain, Placement placement,
                          boolean grounds) {
-        if (village.construction().isPresent()) {
+        // Beside the works under way, as many as its builder's tables allow (decision oficinas-vivas §3).
+        if (!BuilderSlots.free(village)) {
             return Outcome.BUSY;
         }
         var cost = costs.costOf(blueprint.bill());

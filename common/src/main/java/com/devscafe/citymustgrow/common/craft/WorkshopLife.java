@@ -74,13 +74,12 @@ public final class WorkshopLife {
 
     /** The village's workshops that stand and were built by the village (it knows their places). */
     List<Standing> workshops(Village village) {
-        var underway = village.underway();
         var standing = new ArrayList<Standing>();
         var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE).of(village.id());
         for (var lot : village.plan().lots()) {
             var family = Grades.family(lot.building());
             var kind = Workshop.ofType(family.path());
-            if (kind.isEmpty() || !family.namespace().equals("citymustgrow") || underway.filter(lot::equals).isPresent()) {
+            if (kind.isEmpty() || !family.namespace().equals("citymustgrow") || village.isUnderway(lot)) {
                 continue;
             }
             works.stream().filter(work -> work.lot().equals(lot)).findFirst().ifPresent(work -> standing.add(new Standing(lot,

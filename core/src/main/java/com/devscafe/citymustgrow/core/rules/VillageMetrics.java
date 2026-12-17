@@ -103,9 +103,8 @@ public final class VillageMetrics implements Metrics {
 
     /** The village's standing buildings that count as an {@code id} ({@link Grades#counts}): none going up. */
     private static long standing(Village village, ResourceId id) {
-        var rising = village.underway();
         return village.plan().lots().stream().filter(lot -> Grades.counts(lot.building(), id))
-                .filter(lot -> rising.filter(lot::equals).isEmpty()).count();
+                .filter(lot -> !village.isUnderway(lot)).count();
     }
 
     /** Days the village's food lasts at what its people eat; {@link #PLENTY_OF_DAYS} with no one to feed. */

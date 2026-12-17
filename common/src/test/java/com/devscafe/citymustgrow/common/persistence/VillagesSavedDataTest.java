@@ -45,6 +45,13 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
         var construction = new Construction(lot, ResourceId.parse("village/plains/houses/plains_small_house_1"), 3);
         construction.advance();
         village.startConstruction(construction);
+        // A second work beside it (a builder's table's): saved and read back in the same order.
+        var shed = new Lot(ResourceId.parse("citymustgrow:storehouse"), new Position(-20, 64, 9), 9, 11);
+        village.plan().add(shed);
+        var beside = new Construction(shed, ResourceId.parse("citymustgrow:generated/storehouse/v1/9x11/1f0b/oak/0000000000000001"), 1);
+        beside.advance();
+        beside.advance();
+        village.startConstruction(beside);
         village.establishStorehouse(new Position(3, 70, -2));
         village.random().nextLong();
         village.markSimulatedUntil(72_000);
@@ -57,6 +64,8 @@ class VillagesSavedDataTest extends VillageRepositoryContract {
 
         assertThat(reloaded.all()).extracting(Village::snapshot)
                 .containsExactlyElementsOf(data.all().stream().map(Village::snapshot).toList());
+        assertThat(reloaded.find(village.id()).orElseThrow().constructions()).extracting(Construction::lot)
+                .containsExactly(lot, shed);
     }
 
     @Test
