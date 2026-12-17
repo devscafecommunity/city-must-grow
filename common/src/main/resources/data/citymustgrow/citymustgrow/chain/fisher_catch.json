@@ -1,0 +1,12 @@
+{
+  "job": "minecraft:fisherman",
+  "workshop": "citymustgrow:fisher",
+  "inputs": {
+    "minecraft:oak_log": 1
+  },
+  "outputs": {
+    "minecraft:cod": 4
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 2
+}

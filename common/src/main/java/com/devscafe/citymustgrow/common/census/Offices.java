@@ -84,6 +84,8 @@ public final class Offices {
         var person = census.enlist(recruit.person().id(), persona.id(), trade);
         census.bind(person.id(), actor.getUUID());
         leave(villager);
+        // What the village's forge made for its defense, if it has any (decision oficinas-vivas §2).
+        Armory.outfit(actor, village);
         return actor;
     }
 

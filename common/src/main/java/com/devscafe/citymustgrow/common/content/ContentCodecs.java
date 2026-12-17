@@ -314,7 +314,12 @@ public final class ContentCodecs {
 
     /** One production chain's file (R1.32); the file's name is the chain's id. */
     public record ChainSpec(ResourceId job, int minLevel, Map<ResourceId, Long> inputs, Map<ResourceId, Long> outputs,
-                            int maturityDays, int batchesPerWorker) {
+                            int maturityDays, int batchesPerWorker, Optional<ResourceId> workshop) {
+
+        public ChainSpec(ResourceId job, int minLevel, Map<ResourceId, Long> inputs, Map<ResourceId, Long> outputs,
+                         int maturityDays, int batchesPerWorker) {
+            this(job, minLevel, inputs, outputs, maturityDays, batchesPerWorker, Optional.empty());
+        }
     }
 
     private static final Codec<Map<ResourceId, Long>> POSITIVE_GOODS = Codec.unboundedMap(VillageCodecs.RESOURCE_ID,
@@ -326,7 +331,8 @@ public final class ContentCodecs {
             POSITIVE_GOODS.fieldOf("inputs").forGetter(ChainSpec::inputs),
             POSITIVE_GOODS.fieldOf("outputs").forGetter(ChainSpec::outputs),
             ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("maturity_days", 2).forGetter(ChainSpec::maturityDays),
-            ExtraCodecs.POSITIVE_INT.optionalFieldOf("batches_per_worker", 1).forGetter(ChainSpec::batchesPerWorker)
+            ExtraCodecs.POSITIVE_INT.optionalFieldOf("batches_per_worker", 1).forGetter(ChainSpec::batchesPerWorker),
+            VillageCodecs.RESOURCE_ID.optionalFieldOf("workshop").forGetter(ChainSpec::workshop)
     ).apply(instance, ChainSpec::new));
 
     /** Turns the constructor checks of a record (an {@code IllegalArgumentException}) into a data error. */

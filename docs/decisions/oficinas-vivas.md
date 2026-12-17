@@ -77,6 +77,37 @@ Limitações: o pátio tem sempre a mesma profundidade em todos os graus (para a
 mesmo lote, a mesma casa); a casa é a de sempre — a família vê-se no pátio. Nada visto num mundo
 real.
 
+### Feito na parte B
+
+- **Artesãos de oficina** (`common/craft/WorkshopLife`): um villager cujo local de trabalho é uma
+  estação de uma oficina da vila é o artesão dela. Em horas de trabalho (2000–9000 do dia) anda entre
+  a estação e os pontos do pátio (`WORK_SPOT`); onde chega, trabalha: vira-se, mexe o braço e ouve-se
+  o som de trabalho do seu ofício. Quem trabalhou na oficina hoje é um dos artesãos do dia.
+- **Cadeias de oficina** (`Chain.workshop`): só os artesãos do dia fazem os bens da oficina, um lote
+  cada (ou dois). Mais grau = mais uma estação = mais um artesão. As 11 cadeias enviadas:
+
+  | Oficina | Ofício | Faz |
+  |---|---|---|
+  | Forja | ferramenteiro | machado, picareta e enxada de ferro |
+  | Forja | armeiro de armas | espada de ferro |
+  | Forja | armeiro | peitoral de ferro |
+  | Cabana do flecheiro | flecheiro | flechas (8 por lote, 2 lotes) |
+  | Oficina do pedreiro | pedreiro | 4 pedras → 3 tijolos de pedra |
+  | Quinta | pastor / talhante / curtidor | lã; carne e couro; peitoral de couro |
+  | Casa do pescador | pescador | bacalhau |
+
+- **O que a vila faz com isso**:
+  - um lenhador, mineiro ou agricultor ator leva do stock a ferramenta de ferro do seu ofício; com
+    ela cada carga traz metade a mais; gasta-se em 24 cargas e volta a de pedra;
+  - um arqueiro que tira flechas do stock da vila atira com metade da espera;
+  - quem pega em armas leva do stock o peitoral de ferro (sobre o de malha ou couro) e a espada de
+    ferro (sobre a de pedra ou madeira);
+  - a pedra cortada paga o dobro em pedregulho nas obras (`Payment.CUT_STONE`).
+
+Limitações: o vanilla continua a mandar o villager para a sua estação; o empurrão para os pontos do
+pátio é de 10 em 10 segundos, por isso nem sempre se vê. Os artesãos vistos não são guardados: depois
+de reiniciar o servidor só contam a partir do dia seguinte. Nada visto num mundo real.
+
 ## Ordem de entrega
 
 A. Famílias e graus, desenhos próprios, melhoria no lugar, árvore de necessidades.

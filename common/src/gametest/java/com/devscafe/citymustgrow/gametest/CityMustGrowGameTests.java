@@ -218,6 +218,7 @@ public final class CityMustGrowGameTests {
                     ColonyGameTests::aColonyIsBuiltOnlyWhereTheChunksAreLoadedAndGetsABellOnTheGround),
             new Entry("the_craftsmans_real_level_and_the_villages_needs_are_read_from_the_world",
                     CraftGameTests::theCraftsmansRealLevelAndTheVillagesNeedsAreReadFromTheWorld),
+            new Entry("a_forges_smith_at_work_makes_the_village_its_tools", CraftGameTests::aForgesSmithAtWorkMakesTheVillageItsTools),
             new Entry("market_orders_never_create_items", MarketGameTests::marketOrdersNeverCreateItems),
             new Entry("trees_near_buildings_and_claims_are_left_alone", AntiGriefGameTests::treesNearBuildingsAndClaimsAreLeftAlone),
             new Entry("watered_farmland_is_sown_and_sugar_cane_cut", FieldsGameTests::wateredFarmlandIsSownAndSugarCaneCut),

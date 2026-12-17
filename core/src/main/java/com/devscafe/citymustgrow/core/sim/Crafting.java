@@ -7,6 +7,7 @@ import com.devscafe.citymustgrow.core.village.Village;
 
 /**
  * Abstract crafting (R1.32-R1.34): each chain runs only with living, employed workers of its job
+ * (for a workshop's chain, its craftsmen who worked at the village's workshops today)
  * and a best worker of the level it asks for, uses only what the village does not keep back for
  * its own needs, and waits {@code maturityDays} after its inputs are first all in stock, so the
  * raw material is on the market for a few days before it is made into something else.
@@ -24,7 +25,9 @@ public record Crafting(Crafts crafts, CraftingContext context) implements Simula
 
     private void craft(Village village, Chain chain, long day) {
         var life = village.life();
-        long workers = village.workforce().workers(chain.job());
+        // A workshop's chain is made by the craftsmen who worked there today, an abstract one by the job's workers.
+        long workers = chain.workshop().isPresent() ? context.craftsmen(village.id(), chain.job())
+                : village.workforce().workers(chain.job());
         long batches = batchesPossible(village, chain);
         if (workers == 0 || context.level(village.id(), chain.job()) < chain.minLevel() || batches == 0) {
             life.clearReady(chain.id());

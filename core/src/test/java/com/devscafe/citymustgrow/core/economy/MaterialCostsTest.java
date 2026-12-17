@@ -47,6 +47,30 @@ class MaterialCostsTest {
     }
 
     @Test
+    void stone_the_mason_cut_pays_for_twice_its_cobblestone_first() {
+        var stock = new Stockpile();
+        stock.deposit(Payment.CUT_STONE, 3);
+        stock.deposit(COBBLE, 10);
+
+        boolean paid = Payment.tryPay(stock, Map.of(COBBLESTONE, 7L), GROUPS);
+
+        // Three cut blocks do the work of six; the seventh is rough.
+        assertThat(paid).isTrue();
+        assertThat(stock.amount(Payment.CUT_STONE)).isZero();
+        assertThat(stock.amount(COBBLE)).isEqualTo(9);
+    }
+
+    @Test
+    void cut_stone_alone_pays_for_cobblestone() {
+        var stock = new Stockpile();
+        stock.deposit(Payment.CUT_STONE, 5);
+
+        assertThat(Payment.tryPay(stock, Map.of(COBBLESTONE, 10L), GROUPS)).isTrue();
+        assertThat(stock.amount(Payment.CUT_STONE)).isZero();
+        assertThat(Payment.canPay(stock, Map.of(COBBLESTONE, 1L), GROUPS)).isFalse();
+    }
+
+    @Test
     void payment_is_all_or_nothing() {
         var stock = new Stockpile();
         stock.deposit(ResourceId.parse("oak_log"), 30);

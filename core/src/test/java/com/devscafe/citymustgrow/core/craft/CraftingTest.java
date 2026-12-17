@@ -49,6 +49,27 @@ class CraftingTest {
     }
 
     @Test
+    void a_workshop_s_chain_is_made_by_the_craftsmen_who_worked_there_today_whatever_the_workforce() {
+        var forge = ResourceId.parse("citymustgrow:forge");
+        var chain = new Chain(ResourceId.parse("smelt"), SMITH, 1, new TreeMap<>(Map.of(ORE, 2L)),
+                new TreeMap<>(Map.of(INGOT, 3L)), 0, 1, java.util.Optional.of(forge));
+        var village = village(5, 20);
+
+        // Five abstract smiths, but nobody worked at the forge: nothing.
+        day(village, chain, 0);
+        assertThat(village.stockpile().amount(INGOT)).isZero();
+
+        // Two craftsmen at the workshop's two workstations (its second grade): two batches.
+        context.observeCraftsmen(village.id(), SMITH, 2);
+        day(village, chain, 1);
+        assertThat(village.stockpile().amount(INGOT)).isEqualTo(6);
+        assertThat(context.craftsmen(village.id(), SMITH)).isEqualTo(2);
+
+        context.forget(village.id());
+        assertThat(context.craftsmen(village.id(), SMITH)).isZero();
+    }
+
+    @Test
     void the_raw_material_waits_its_maturity_days_in_stock_first() {
         var village = village(1, 20);
         var chain = smelting(1, 3);

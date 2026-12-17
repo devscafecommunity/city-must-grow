@@ -1,0 +1,13 @@
+{
+  "job": "minecraft:toolsmith",
+  "workshop": "citymustgrow:forge",
+  "inputs": {
+    "minecraft:iron_ingot": 3,
+    "minecraft:oak_log": 1
+  },
+  "outputs": {
+    "minecraft:iron_axe": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

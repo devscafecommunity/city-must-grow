@@ -1,0 +1,12 @@
+{
+  "job": "minecraft:shepherd",
+  "workshop": "citymustgrow:farmstead",
+  "inputs": {
+    "minecraft:wheat": 4
+  },
+  "outputs": {
+    "minecraft:white_wool": 2
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 2
+}

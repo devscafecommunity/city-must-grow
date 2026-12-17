@@ -1,0 +1,12 @@
+{
+  "job": "minecraft:leatherworker",
+  "workshop": "citymustgrow:farmstead",
+  "inputs": {
+    "minecraft:leather": 4
+  },
+  "outputs": {
+    "minecraft:leather_chestplate": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

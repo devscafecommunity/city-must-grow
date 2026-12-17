@@ -171,7 +171,7 @@ public final class ContentLoader {
         sorted(files).forEach((id, spec) -> {
             try {
                 chains.add(new Chain(id, spec.job(), spec.minLevel(), new TreeMap<>(spec.inputs()),
-                        new TreeMap<>(spec.outputs()), spec.maturityDays(), spec.batchesPerWorker()));
+                        new TreeMap<>(spec.outputs()), spec.maturityDays(), spec.batchesPerWorker(), spec.workshop()));
             } catch (IllegalArgumentException bad) {
                 problems.accept("chain " + id + ": " + bad.getMessage());
             }

@@ -1,0 +1,13 @@
+{
+  "job": "minecraft:butcher",
+  "workshop": "citymustgrow:farmstead",
+  "inputs": {
+    "minecraft:wheat": 6
+  },
+  "outputs": {
+    "minecraft:beef": 3,
+    "minecraft:leather": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

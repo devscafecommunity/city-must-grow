@@ -59,4 +59,71 @@ final class CraftGameTests {
         smith.discard();
         helper.succeed();
     }
+
+    /**
+     * Decision oficinas-vivas §2: a villager whose job site is a workstation of the village's forge
+     * is its smith; at work by it in working hours it is one of the day's craftsmen of its trade, and
+     * the forge's chain makes the village's tools with it. A toolsmith whose workstation is no forge's
+     * makes nothing of the forge's.
+     */
+    static void aForgesSmithAtWorkMakesTheVillageItsTools(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var village = Village.found(new VillageId(UUID.nameUUIDFromBytes("forge-at-work".getBytes())),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(CENTER)), Landscape.PLAINS), "Bigorna", 1L, 0L);
+        var recipe = com.devscafe.citymustgrow.core.structure.Structures.design(new com.devscafe.citymustgrow.core.structure.Brief(
+                        "forge", 1, 1, 10, 10, 13, 13, com.devscafe.citymustgrow.core.structure.Palettes.DEFAULT, Long.MAX_VALUE, 3L))
+                .orElseThrow(() -> helper.assertionException(net.minecraft.network.chat.Component.literal("no forge was designed")));
+        var origin = helper.absolutePos(new BlockPos(1, 0, 1));
+        var lot = new com.devscafe.citymustgrow.core.village.Lot(ResourceId.parse("citymustgrow:forge"),
+                new com.devscafe.citymustgrow.core.village.Position(origin.getX(), origin.getY(), origin.getZ()),
+                recipe.width(), recipe.depth());
+        village.plan().add(lot);
+        level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.WorksSavedData.TYPE)
+                .finished(village.id(), lot, recipe.id(), 0);
+        var station = com.devscafe.citymustgrow.core.app.GeneratedPlaces.of(lot, recipe.id(), 0,
+                com.devscafe.citymustgrow.core.structure.Anchor.Kind.WORKSTATION).getFirst().at();
+        var stationPos = new BlockPos(station.x(), station.y(), station.z());
+
+        var forgeChain = new Chain(ResourceId.parse("citymustgrow:forge_axes"), TOOLSMITH, 1,
+                new TreeMap<>(Map.of(IRON, 3L)), new TreeMap<>(Map.of(ResourceId.parse("iron_axe"), 1L)), 0, 1,
+                java.util.Optional.of(ResourceId.parse("citymustgrow:forge")));
+        var context = new CraftingContext();
+        var crafting = new LevelCrafting(level, () -> new Crafts(List.of(forgeChain)), context, (v, good) -> 0L);
+        var profession = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION)
+                .getOrThrow(VillagerProfession.TOOLSMITH);
+
+        // A toolsmith of another workstation, standing by the forge's: no smith of the forge.
+        var stranger = EntityType.VILLAGER.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        stranger.setVillagerData(stranger.getVillagerData().withProfession(profession));
+        stranger.snapTo(stationPos.getX() + 0.5, stationPos.getY(), stationPos.getZ() + 0.5);
+        level.addFreshEntity(stranger);
+        stranger.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE,
+                net.minecraft.core.GlobalPos.of(level.dimension(), stationPos.offset(40, 0, 40)));
+        crafting.observe(village);
+        helper.assertTrue(context.craftsmen(village.id(), TOOLSMITH) == 0, "a toolsmith of no forge is not its smith");
+
+        // The forge's own smith, at work by its workstation.
+        var smith = EntityType.VILLAGER.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        smith.setVillagerData(smith.getVillagerData().withProfession(profession));
+        smith.snapTo(stationPos.getX() + 0.5, stationPos.getY(), stationPos.getZ() + 0.5);
+        level.addFreshEntity(smith);
+        smith.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE,
+                net.minecraft.core.GlobalPos.of(level.dimension(), stationPos));
+        crafting.observe(village);
+        helper.assertTrue(context.craftsmen(village.id(), TOOLSMITH) == 1,
+                "the forge's smith worked there today: " + context.craftsmen(village.id(), TOOLSMITH));
+
+        village.stockpile().deposit(IRON, 6);
+        new com.devscafe.citymustgrow.core.sim.Crafting(new Crafts(List.of(forgeChain)), context)
+                .simulateDay(village, new com.devscafe.citymustgrow.core.sim.DayContext(0,
+                        com.devscafe.citymustgrow.core.kernel.SimRandom.seeded(1)));
+        helper.assertTrue(village.stockpile().amount(ResourceId.parse("iron_axe")) == 1,
+                "one smith, one axe a day: " + village.stockpile().amount(ResourceId.parse("iron_axe")));
+        helper.assertTrue(village.stockpile().amount(IRON) == 3, "three ingots spent");
+        smith.discard();
+        stranger.discard();
+        level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.WorksSavedData.TYPE)
+                .forget(village.id(), lot);
+        helper.succeed();
+    }
 }
