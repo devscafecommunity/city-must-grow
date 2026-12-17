@@ -16,6 +16,10 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **As vilas do mundo geradas pelo mod (Fase 9)**: o objetivo final; a vila gerada e a que cresce
 > saem da mesma receita. Ver [`docs/decisions/geracao-de-vilas.md`](decisions/geracao-de-vilas.md).
 
+> **História das vilas (Fase 10)**: as vilas também decaem, e cada vila gerada tem um passado
+> calculado da seed (cadeia de Markov de fases), do império à ruína, com lore sem LLM. Ver
+> [`docs/decisions/historia-das-vilas.md`](decisions/historia-das-vilas.md).
+
 > **Ofícios, painéis e o jogador na vila (Fase 8)**: todo o ofício com ferramentas passa a ator e conta como população,
 > militares alistados da população, painéis presos a sítios da vila e um papel conquistado para o
 > jogador (cidadania, casas, liderança). Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md).
@@ -376,6 +380,22 @@ receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser ado
 - [ ] Objetivo (2026-12-16): desligar as vilas vanilla e, onde uma existiria, gerar a nossa, ou
       gerar só as nossas com regras próprias de sítio. Falta refazer as casas adotadas das vilas
       vanilla
+
+## Fase 10 — História das vilas
+Ver [`docs/decisions/historia-das-vilas.md`](decisions/historia-das-vilas.md) (proposta original em
+`historia-das-vilas-proposal.md`). As vilas decaem como crescem; a vila gerada traz um passado
+determinístico (seed e posição) que decide o seu estado e alimenta a lore.
+- [x] Decisão e ordem de trabalho (`feat/historia-das-vilas`)
+- [ ] Declínio no jogo vivo: condição, emigração, manutenção e desgaste, nível que desce com
+      histerese e pico guardado, `decline.enabled`
+- [ ] História pura (`core.history`): cadeia de fases, acontecimentos, `Fate`, data pack,
+      `debug history`; testes de determinismo, distribuição e validade
+- [ ] Desgaste e ruínas (`structure.Decay`) no worldgen, no jogo vivo e na reparação; a vila gerada
+      no estado do seu `Fate`
+- [ ] Nomes por Markov de letras, por cultura, em data pack
+- [ ] Crónica e lore: gramáticas por língua no cliente, livro da vila, tema *O passado*, livros nas
+      ruínas, spike do Markov de palavras
+- [ ] Regiões e reinos: história de região, plano de região, capitais por bairros
 
 ---
 

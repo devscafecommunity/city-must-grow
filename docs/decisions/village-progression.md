@@ -66,6 +66,8 @@ Regras:
 
 - O nível é guardado na vila e **só sobe**. Uma vila que perde gente depois de um ataque continua
   cidade; o que cai é a prosperidade. Assim o que já foi desbloqueado nunca desaparece.
+  *Revisto em [`historia-das-vilas.md`](historia-das-vilas.md) §4:* com `decline.enabled`, o
+  nível desce após 20 dias seguidos a falhar os requisitos, e o pico fica guardado.
 - Os requisitos são condições na linguagem de regras que já existe (`RuleParser`), em data pack:
   `data/<ns>/citymustgrow/level/<n>.json`. Um servidor pode mudar os números ou acrescentar níveis.
 - A vila verifica os requisitos no conselho diário. Subir de nível é um acontecimento: notícia
