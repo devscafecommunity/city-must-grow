@@ -24,11 +24,11 @@ import java.util.Optional;
  */
 public final class WorkshopGenerator implements StructureGenerator {
 
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     /** The fence, a row for what the trade keeps out of doors, and a row under the eaves. */
     public static final int YARD = 3;
-    /** A house of five and its yard. */
-    public static final int MIN_SIZE = HouseGenerator.MIN_SIZE + YARD;
+    /** The smallest house under a sloped roof, and its yard. */
+    public static final int MIN_SIZE = HouseGenerator.MIN_SLOPED + YARD;
     public static final int MAX_SIZE = HouseGenerator.MAX_SIZE;
     /** How many houses are drawn before the lot is given up. */
     static final int HOUSES = 6;

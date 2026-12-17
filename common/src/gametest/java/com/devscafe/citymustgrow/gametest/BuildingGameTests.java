@@ -302,13 +302,13 @@ final class BuildingGameTests {
         var level = helper.getLevel();
         var village = foundVillage(helper);
         var blueprints = new TemplateBlueprints(level.getServer());
-        var builders = Structures.design(Brief.sized("builders_workshop", 1, 9, 10, Palettes.DEFAULT, Storage.BASE / 2, 3L))
+        var builders = Structures.design(Brief.sized("builders_workshop", 1, 10, 11, Palettes.DEFAULT, Storage.BASE / 2, 3L))
                 .flatMap(found -> blueprints.find(found.id()))
                 .orElseThrow(() -> helper.assertionException(Component.literal("no builder's workshop was designed")));
         helper.assertTrue(builders.palette().stream().anyMatch(state -> state.is(BuildersTableBlocks.block())),
                 "the builder's workshop is drawn round the builder's table");
 
-        var recipe = Structures.design(Brief.sized("fletcher", 1, 9, 10, Palettes.DEFAULT, Storage.BASE / 2, 5L))
+        var recipe = Structures.design(Brief.sized("fletcher", 1, 10, 11, Palettes.DEFAULT, Storage.BASE / 2, 5L))
                 .orElseThrow(() -> helper.assertionException(Component.literal("no fletcher's workshop was designed")));
         var id = new Look(Look.NO_STYLE, Look.colourOf(village)).on(recipe.id());
         var workshop = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
@@ -372,8 +372,9 @@ final class BuildingGameTests {
         var footpaths = new LevelFootpaths(level);
         var center = village.site().center();
         var findings = new java.util.ArrayList<String>();
-        for (var recipe : List.of("7x7/1f1b/oak/21aed04d8a0481bf", "6x5/1f1b/oak/a6a3f334e01d8d7f",
-                "5x7/1f1b/oak/3bedb4a36a2cd6e9")) {
+        // The playtest's recipes, at the least a sloped roof's eaves now ask for (they were 6x5 and 5x7).
+        for (var recipe : List.of("7x7/1f1b/oak/21aed04d8a0481bf", "8x7/1f1b/oak/a6a3f334e01d8d7f",
+                "7x9/1f1b/oak/3bedb4a36a2cd6e9")) {
             var id = ResourceId.parse("citymustgrow:generated/house/v" + HouseGenerator.VERSION + "/" + recipe);
             var house = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
             var outcome = service.start(village, ResourceId.of("citymustgrow", "house"), house.blueprint(),

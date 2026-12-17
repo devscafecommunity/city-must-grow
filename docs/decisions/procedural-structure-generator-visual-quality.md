@@ -103,6 +103,32 @@ resto da Fase 6):
   porque dois blocos distintos podem continuar a *parecer* um só). Isto é em parte um limite do
   resource pack usado para pré-visualizar (não tem textura de escada própria) — mas também vale
   a pena o telhado ganhar uma cor/material claramente distinta da parede nos dados do mod.
+- **Regra (feita, `feat/telhados-com-beiral`): nenhum telhado inclinado acaba rente a uma
+  parede.** Passa um bloco além de cada parede lateral (beiral) e de cada empena (cobertura da
+  empena), em todos os tamanhos.
+  - É uma falha do `VoxelValidator` (`FLUSH_ROOF`). Todos os geradores passam por ele, por isso a
+    regra vale para qualquer construção com telhado, incluindo as que vierem depois.
+  - O que não é parede não conta: um beiral pode assentar nos seus postes, e um telhado que acaba
+    contra uma parede mais alta (uma torre) não está rente. Os telhados planos do deserto ficam de
+    fora.
+  - **Casa:** o beiral e a cobertura da empena passaram a existir sempre (antes só a partir de 7 de
+    largura e 10 de comprimento). Sob telhado inclinado uma casa tem agora 7 de lado no mínimo
+    (`HouseGenerator.MIN_SLOPED`). A do deserto continua a poder ter 5.
+  - **Tamanhos pedidos:** os edifícios passaram a pedir tamanhos maiores, e `Structures.design`
+    nunca desce abaixo do mínimo do gerador para a paleta (`StructureGenerator.minSize(palette)`).
+    - casa: 7–9;
+    - casa melhorada: 7–11;
+    - casa de dois andares: 7–11 × 10–12;
+    - oficinas: 10–12.
+  - **Outros geradores corrigidos:**
+    - o campanário do salão passou a ter um telhado de quatro águas que passa um bloco além dos
+      postes (`HallGenerator` v2);
+    - na catedral, o beiral das naves laterais já não pára um bloco antes da torre
+      (`ChurchGenerator` v2; a capela e a igreja ficam iguais).
+  - **Versões:** subiram `HouseGenerator` 6, `WorkshopGenerator` 2, `HallGenerator` 2 e
+    `ChurchGenerator` 2. O que já está construído foi feito com a versão anterior.
+
+  ![Casas, oficinas e salão com beiral](img/telhados-com-beiral.png)
 
 ### E. Ritmo por espaço negativo (treliça/lattice)
 - Opcional por nível/estilo (não substitui A nem B): uma secção de parede pode ser gerada como

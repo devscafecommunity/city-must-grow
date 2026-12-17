@@ -5,7 +5,9 @@
     "type": "house",
     "floors": 2,
     "beds": 4,
-    "min_size": 7,
-    "max_size": 11
+    "min_width": 7,
+    "max_width": 11,
+    "min_depth": 10,
+    "max_depth": 12
   }
 }

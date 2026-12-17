@@ -102,9 +102,9 @@ public final class Structures {
         if (generator.isEmpty()) {
             return Optional.empty();
         }
-        int minWidth = Math.max(brief.minWidth(), generator.get().minSize());
+        int minWidth = Math.max(brief.minWidth(), generator.get().minSize(brief.palette()));
         int maxWidth = Math.min(brief.maxWidth(), generator.get().maxSize());
-        int minDepth = Math.max(brief.minDepth(), generator.get().minSize());
+        int minDepth = Math.max(brief.minDepth(), generator.get().minSize(brief.palette()));
         int maxDepth = Math.min(brief.maxDepth(), generator.get().maxSize());
         if (minWidth > maxWidth || minDepth > maxDepth) {
             return Optional.empty();

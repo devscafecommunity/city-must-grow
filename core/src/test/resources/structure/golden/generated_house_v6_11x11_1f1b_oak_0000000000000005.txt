@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v5/11x11/1f1b/oak/0000000000000005
+citymustgrow:generated/house/v6/11x11/1f1b/oak/0000000000000005
 front SOUTH
 y=0
 ,,,,,,,,,,,

@@ -16,5 +16,10 @@ public interface StructureGenerator {
 
     int maxSize();
 
+    /** The smallest side it builds in this palette: by default the same in any. */
+    default int minSize(String palette) {
+        return minSize();
+    }
+
     Outcome generate(StructureRecipe recipe);
 }

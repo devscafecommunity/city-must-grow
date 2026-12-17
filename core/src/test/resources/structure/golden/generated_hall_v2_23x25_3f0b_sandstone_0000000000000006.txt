@@ -1,4 +1,4 @@
-citymustgrow:generated/hall/v1/23x25/3f0b/sandstone/0000000000000006
+citymustgrow:generated/hall/v2/23x25/3f0b/sandstone/0000000000000006
 front WEST
 y=0
 ,,,,,,,,,,,,,,,,,,,,,,,
