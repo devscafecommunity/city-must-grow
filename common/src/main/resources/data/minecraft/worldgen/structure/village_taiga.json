@@ -1,0 +1,8 @@
+{
+  "type": "citymustgrow:village",
+  "biomes": "#minecraft:has_structure/village_taiga",
+  "landscape": "taiga",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}
