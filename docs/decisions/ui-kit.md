@@ -23,7 +23,11 @@ Um módulo `ui-kit` (só depende do Minecraft cliente, como o `client-common`), 
      (`START`, `CENTER`, `END`, `STRETCH`, `BETWEEN`);
    - texto que quebra mede-se à largura que a coluna lhe dá;
    - o que não cabe é cortado ao pai, nunca transborda.
-   `Layout.path` dá a caixa sob o ponteiro (a última desenhada primeiro).
+   `Layout.path` dá a caixa sob o ponteiro (a última desenhada primeiro). Cliques e scroll usam
+   `Layout.under`: todas as caixas sob o ponteiro, a mais funda da última desenhada primeiro e
+   depois as que ficam por baixo dela. Uma caixa sobreposta que não responde (a mensagem de lista
+   vazia por cima da lista do Mercado, num `STACK`) deixa passar o evento à de baixo. Antes, o
+   scroll do Mercado ficava preso nessa mensagem.
 2. **Tema** (`ui.theme`). `Theme` guarda:
    - a cor de cada `Tone` (TITLE, INK, MUTED, ALARM, GOOD, ACCENT, ON_WOOD);
    - os passos de espaçamento;

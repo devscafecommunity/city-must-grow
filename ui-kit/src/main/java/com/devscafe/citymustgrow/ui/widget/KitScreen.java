@@ -121,7 +121,7 @@ public abstract class KitScreen extends Screen {
             return true;
         }
         ui.shift(event.hasShiftDown());
-        for (var node : Layout.path(root, event.x(), event.y()).reversed()) {
+        for (var node : Layout.under(root, event.x(), event.y())) {
             if (node instanceof Widget widget && widget.click(event.x(), event.y(), event.button())) {
                 captured = widget;
                 return true;
@@ -149,7 +149,7 @@ public abstract class KitScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        for (var node : Layout.path(root, x, y).reversed()) {
+        for (var node : Layout.under(root, x, y)) {
             if (node instanceof Widget widget && widget.scroll(x, y, scrollY)) {
                 return true;
             }

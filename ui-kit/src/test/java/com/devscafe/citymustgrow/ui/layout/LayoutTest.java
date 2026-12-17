@@ -164,6 +164,24 @@ class LayoutTest {
         assertThat(Layout.path(plain, 30, 5)).containsExactly(plain);
     }
 
+    /**
+     * Playtest 2026-12-17: the market's list did not scroll, because the message an empty list
+     * shows lies over it in a stack, and only the box drawn last was asked. Every box under the
+     * pointer is asked, the one on top first.
+     */
+    @Test
+    void every_box_under_the_pointer_is_asked_the_deepest_of_the_last_drawn_first() {
+        var leaf = new Leaf(10, 10);
+        var inner = new Box().axis(Axis.ROW).add(leaf);
+        var cover = new Leaf(0, 0).grow();
+        Node root = new Box().axis(Axis.STACK).add(inner, cover);
+        Layout.solve(root, new Rect(0, 0, 50, 50));
+
+        assertThat(Layout.under(root, 5, 5)).containsExactly(cover, leaf, inner, root);
+        assertThat(Layout.under(root, 30, 5)).as("past the leaf the row is still under the cover").containsExactly(cover, inner, root);
+        assertThat(Layout.under(root, 60, 5)).isEmpty();
+    }
+
     @Test
     void a_rect_cut_by_another_keeps_only_what_both_cover() {
         assertThat(new Rect(0, 0, 10, 10).intersect(new Rect(5, 5, 10, 10))).isEqualTo(new Rect(5, 5, 5, 5));

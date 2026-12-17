@@ -167,6 +167,29 @@ public final class Layout {
         };
     }
 
+    /**
+     * Every box under the point, in the order they are asked to answer a click or a scroll: the
+     * deepest of the last drawn first, then what lies beneath it, each box after its children. A box
+     * drawn over another (a stack's overlay, a message on an empty list) does not hide the one
+     * beneath from the pointer: if it does not answer, the one beneath is asked.
+     */
+    public static List<Node> under(Node root, double x, double y) {
+        var under = new java.util.ArrayList<Node>();
+        collectUnder(root, x, y, under);
+        return under;
+    }
+
+    private static void collectUnder(Node node, double x, double y, List<Node> under) {
+        if (!node.bounds().contains(x, y)) {
+            return;
+        }
+        var children = node.children();
+        for (int i = children.size() - 1; i >= 0; i--) {
+            collectUnder(children.get(i), x, y, under);
+        }
+        under.add(node);
+    }
+
     /** The deepest box under the point, the last drawn first: what the pointer is on. */
     public static List<Node> path(Node root, double x, double y) {
         var path = new java.util.ArrayList<Node>();
