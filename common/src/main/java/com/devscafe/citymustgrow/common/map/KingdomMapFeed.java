@@ -40,11 +40,18 @@ public final class KingdomMapFeed {
     private final VillagesSavedData villages;
     private final Supplier<Optional<VillageNetwork>> network;
     private int beat;
+    private java.util.function.BooleanSupplier showPlayers = () -> true;
 
     public KingdomMapFeed(ServerLevel level, VillagesSavedData villages, Supplier<Optional<VillageNetwork>> network) {
         this.level = level;
         this.villages = villages;
         this.network = network;
+    }
+
+    /** Whether the other players are shown (a server may hide them: {@code map.show_players}). */
+    public KingdomMapFeed showingPlayers(java.util.function.BooleanSupplier show) {
+        this.showPlayers = show;
+        return this;
     }
 
     /** One status broadcast (a second): every few, the map goes to those who carry one. */
@@ -108,7 +115,7 @@ public final class KingdomMapFeed {
 
     /** The shared map, with the other players, the player's bed and home. */
     public KingdomMap forPlayer(KingdomMap shared, ServerPlayer player) {
-        var others = level.players().stream()
+        var others = !showPlayers.getAsBoolean() ? List.<KingdomMap.Mark>of() : level.players().stream()
                 .filter(other -> other != player && !other.isSpectator())
                 .map(other -> new KingdomMap.Mark(other.getGameProfile().name(), other.getBlockX(), other.getBlockZ()))
                 .toList();
