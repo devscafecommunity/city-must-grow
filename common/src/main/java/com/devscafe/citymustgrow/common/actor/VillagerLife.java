@@ -34,6 +34,12 @@ public record VillagerLife(VillagerData data, int xp, MerchantOffers offers) {
         return villager.getVillagerXp() > 0 || villager.getVillagerData().level() > VillagerData.MIN_VILLAGER_LEVEL;
     }
 
+    /** Whether a player ever traded with one of the people: as {@link #traded(Villager)}. */
+    public static boolean traded(Actor actor) {
+        var trade = actor.trade();
+        return trade.xp() > 0 || trade.data().level() > VillagerData.MIN_VILLAGER_LEVEL;
+    }
+
     /** {@code villager} takes up this life again. */
     public void giveBack(Villager villager) {
         villager.setVillagerData(data);

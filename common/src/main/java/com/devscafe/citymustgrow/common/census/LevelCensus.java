@@ -17,18 +17,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.VillagerLife;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Keeps the village's {@link Census} and the villagers in the world in step, so the population is
- * the people one meets:
+ * Keeps the village's {@link Census} and its people in the world in step, so the population is the
+ * people one meets. Every villager is one of our people ({@link Townsfolk}, an {@link Actor}): the
+ * "villagers" below are those:
  * <ul>
  *   <li>a villager of the village's land that belongs to no village is taken in: it is an
  *       inhabitant not yet in the world (at founding, the residents counted), or a child of the
@@ -62,8 +63,6 @@ public final class LevelCensus {
     static final int BODIES_PER_STEP = 2;
     /** Parents of a vanilla baby are the grown villagers within this distance. */
     private static final double PARENT_REACH = 8;
-    /** A baby made for a child born in the simulation (vanilla: -24000 ticks). */
-    private static final int BABY_AGE = -24_000;
     /** Chronicle key: inhabitants died. */
     public static final String DIED = "died";
     /** Chronicle key: babies of the village were born in the world (vanilla breeding). */
@@ -162,8 +161,10 @@ public final class LevelCensus {
             if (body instanceof LivingEntity living && living.isAlive()) {
                 missing.remove(person.id());
                 lastSeen.put(person.id(), living.blockPosition());
-                if (living instanceof Villager villager) {
+                if (living instanceof Actor villager && villager.townsfolk()) {
                     wearName(villager, person);
+                    // Children grow up when the census says so (it counts their days).
+                    villager.setChild(!person.adult(day));
                 } else if (living instanceof Actor actor) {
                     var named = Offices.name(person, actor.getCustomName());
                     if (named != actor.getCustomName()) {
@@ -225,8 +226,8 @@ public final class LevelCensus {
     }
 
     private void takeIn(Village village, Census census, Map<UUID, Village> owners, long day, Report report) {
-        var strangers = level.getEntitiesOfClass(Villager.class, new AABB(center(village)).inflate(radius),
-                        villager -> villager.isAlive() && !owners.containsKey(villager.getUUID())
+        var strangers = level.getEntitiesOfClass(Actor.class, new AABB(center(village)).inflate(radius),
+                        villager -> villager.townsfolk() && villager.isAlive() && !owners.containsKey(villager.getUUID())
                                 && nearestVillageTo(villager.blockPosition()).filter(village::equals).isPresent())
                 .stream().sorted(Comparator.comparing(Entity::getUUID)).toList();
         for (var villager : strangers) {
@@ -239,7 +240,7 @@ public final class LevelCensus {
             } else if (person != null) {
                 census.bind(person.id(), villager.getUUID());
                 report.adopted++;
-            } else if (villager.isBaby()) {
+            } else if (villager.child()) {
                 person = census.bornTo(parentsOf(villager, census), day);
                 census.bind(person.id(), villager.getUUID());
                 report.born++;
@@ -282,18 +283,17 @@ public final class LevelCensus {
             if (waiting.merge(person.id(), 1, Integer::sum) <= WAITING_STEPS || made >= Math.min(BODIES_PER_STEP, room)) {
                 continue;
             }
-            var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.BREEDING);
-            if (villager == null) {
-                return;
-            }
+            var villager = new Actor(ActorType.get(), level);
             var at = beds.get((int) ((inTheWorld + made) % beds.size())).above();
             villager.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, level.getRandom().nextFloat() * 360, 0);
-            villager.finalizeSpawn(level, level.getCurrentDifficultyAt(at), EntitySpawnReason.BREEDING, null);
-            kinOf(census, person).ifPresent(kin -> villager.setVillagerData(
-                    villager.getVillagerData().withType(kin.getVillagerData().type())));
-            if (!person.adult(village.day())) {
-                villager.setAge(BABY_AGE);
+            var life = Townsfolk.noTrade();
+            var kin = kinOf(census, person);
+            if (kin.isPresent()) {
+                life = new VillagerLife(life.data().withType(kin.get().getVillagerData().type()), 0, life.offers());
             }
+            villager.rememberLife(life);
+            villager.applyPersona(Townsfolk.persona());
+            villager.setChild(!person.adult(village.day()));
             wearName(villager, person);
             level.addFreshEntity(villager);
             census.bind(person.id(), villager.getUUID());
@@ -307,7 +307,7 @@ public final class LevelCensus {
      * A dead or departed inhabitant of this village whose name the villager wears: cured zombie
      * villagers keep theirs, and a departed one whose villager was out of reach comes back.
      */
-    private static Optional<Inhabitant> cured(Census census, Villager villager) {
+    private static Optional<Inhabitant> cured(Census census, Actor villager) {
         var name = villager.getCustomName();
         if (name == null) {
             return Optional.empty();
@@ -319,9 +319,9 @@ public final class LevelCensus {
     }
 
     /** The first inhabitant still with no villager that this one can be: a child for a baby, grown for a grown one. */
-    private static Optional<Inhabitant> waitingFor(Census census, Villager villager, long day) {
+    private static Optional<Inhabitant> waitingFor(Census census, Actor villager, long day) {
         return census.unbound().stream()
-                .filter(person -> person.adult(day) != villager.isBaby())
+                .filter(person -> person.adult(day) != villager.child())
                 .findFirst();
     }
 
@@ -329,24 +329,24 @@ public final class LevelCensus {
      * A villager whose looks a new one takes (the biome's villager type): a parent's, else any of
      * the village's.
      */
-    private Optional<Villager> kinOf(Census census, Inhabitant person) {
+    private Optional<Actor> kinOf(Census census, Inhabitant person) {
         var bodies = new ArrayList<UUID>();
         person.parents().forEach(parent -> census.find(parent).flatMap(Inhabitant::body).ifPresent(bodies::add));
         census.livingPeople().forEach(other -> other.body().ifPresent(bodies::add));
         return bodies.stream()
                 .map(level::getEntity)
-                .filter(entity -> entity instanceof Villager villager && villager.isAlive())
-                .map(Villager.class::cast)
+                .filter(entity -> entity instanceof Actor villager && villager.townsfolk() && villager.isAlive())
+                .map(Actor.class::cast)
                 .findFirst();
     }
 
     /** The two grown villagers of the village nearest to a baby (vanilla parents stay by it), if close. */
-    private List<InhabitantId> parentsOf(Villager baby, Census census) {
+    private List<InhabitantId> parentsOf(Actor baby, Census census) {
         var parents = new ArrayList<InhabitantId>();
-        level.getEntitiesOfClass(Villager.class, baby.getBoundingBox().inflate(PARENT_REACH),
-                        villager -> villager != baby && villager.isAlive() && !villager.isBaby())
+        level.getEntitiesOfClass(Actor.class, baby.getBoundingBox().inflate(PARENT_REACH),
+                        villager -> villager != baby && Townsfolk.grown(villager))
                 .stream()
-                .sorted(Comparator.comparingDouble((Villager villager) -> villager.distanceToSqr(baby))
+                .sorted(Comparator.comparingDouble((Actor villager) -> villager.distanceToSqr(baby))
                         .thenComparing(Entity::getUUID))
                 .map(villager -> census.byBody(villager.getUUID()))
                 .flatMap(Optional::stream)
@@ -392,7 +392,13 @@ public final class LevelCensus {
                 && player.blockPosition().distSqr(center) <= (double) WATCH_RADIUS * WATCH_RADIUS);
     }
 
-    private static void wearName(Villager villager, Inhabitant person) {
+    private static void wearName(Actor villager, Inhabitant person) {
+        if (villager.getCustomName() != null && villager.getCustomName().getContents()
+                instanceof net.minecraft.network.chat.contents.TranslatableContents) {
+            // Still the persona's name ("Villager"): the person's own replaces it.
+            villager.setCustomName(Component.literal(person.fullName()));
+            return;
+        }
         if (villager.getCustomName() == null) {
             villager.setCustomName(Component.literal(person.fullName()));
         }

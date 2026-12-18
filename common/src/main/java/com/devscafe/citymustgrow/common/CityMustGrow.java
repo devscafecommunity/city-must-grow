@@ -68,6 +68,9 @@ public final class CityMustGrow {
     private final com.devscafe.citymustgrow.common.edit.EditSessions edits = new com.devscafe.citymustgrow.common.edit.EditSessions();
     private final com.devscafe.citymustgrow.common.edit.EditWand wand = new com.devscafe.citymustgrow.common.edit.EditWand(edits);
     private final PersonaReloadListener personaReloadListener = new PersonaReloadListener(personas);
+    /** Every vanilla villager entering the world becomes one of our people. */
+    private final com.devscafe.citymustgrow.common.actor.VillagerSwap villagerSwap =
+            new com.devscafe.citymustgrow.common.actor.VillagerSwap(com.devscafe.citymustgrow.common.actor.Townsfolk::persona);
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -78,6 +81,8 @@ public final class CityMustGrow {
         content.buyingWith(prices::market);
         com.devscafe.citymustgrow.common.contract.ContractHub.install(markets);
         running = this;
+        com.devscafe.citymustgrow.common.actor.Townsfolk.use(() -> personas.get(com.devscafe.citymustgrow.common.actor.Townsfolk.ID)
+                .orElse(com.devscafe.citymustgrow.common.actor.Townsfolk.PERSONA));
     }
 
     /** The mod the loader built, for GameTests that drive what packets would (market orders). */
@@ -317,7 +322,14 @@ public final class CityMustGrow {
         LOG.info("City Must Grow simulating {} villages in {} dimensions", runtime.villageCount(), runtime.dimensions().size());
     }
 
+    /** Loader hook: an entity entered a server level (spawned, generated or loaded with its chunk). */
+    public void onEntityLoad(Entity entity) {
+        villagerSwap.entered(entity);
+    }
+
     public void onServerTick(MinecraftServer server) {
+        villagerSwap.tick();
+        server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));
     }

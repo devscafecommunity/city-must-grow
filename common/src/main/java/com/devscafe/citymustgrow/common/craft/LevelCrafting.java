@@ -8,7 +8,8 @@ import com.devscafe.citymustgrow.core.village.Village;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -58,7 +59,7 @@ public final class LevelCrafting {
         }
         var area = new AABB(center.x() - RADIUS, center.y() - RADIUS, center.z() - RADIUS,
                 center.x() + RADIUS, center.y() + RADIUS, center.z() + RADIUS);
-        return Math.max(CraftingContext.UNSEEN_LEVEL, level.getEntitiesOfClass(Villager.class, area,
+        return Math.max(CraftingContext.UNSEEN_LEVEL, Townsfolk.around(level, area,
                         villager -> villager.getVillagerData().profession().unwrapKey()
                                 .map(key -> key.identifier().toString().equals(chain.job().toString())).orElse(false))
                 .stream().mapToInt(villager -> villager.getVillagerData().level()).max().orElse(0));

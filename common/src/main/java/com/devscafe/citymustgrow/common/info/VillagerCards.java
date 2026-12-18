@@ -21,10 +21,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 
@@ -66,8 +64,8 @@ public final class VillagerCards {
         if (held.is(Items.NAME_TAG) || held.is(Items.LEAD) || held.getItem() instanceof SpawnEggItem) {
             return InteractionResult.PASS;
         }
-        boolean person = target instanceof Villager || target instanceof Actor actor && actor.village().isPresent();
-        if (!person || vanillaTrading.getAsBoolean() && target instanceof Villager && !reader.isShiftKeyDown()) {
+        boolean person = Townsfolk.is(target) || target instanceof Actor actor && actor.village().isPresent();
+        if (!person || vanillaTrading.getAsBoolean() && target instanceof Actor trader && trader.trades() && !reader.isShiftKeyDown()) {
             return InteractionResult.PASS;
         }
         var card = card(reader, target);
@@ -106,7 +104,7 @@ public final class VillagerCards {
             case INTIMIDATE -> social.press(player, target, com.devscafe.citymustgrow.core.social.Speech.Approach.INTIMIDATE);
         };
         if (ask.what() == VillagerAsk.What.REQUESTS) {
-            return target instanceof Villager villager && requests.openFor(player, villager);
+            return target instanceof Actor villager && villager.townsfolk() && requests.openFor(player, villager);
         }
         answer.ifPresent(says -> ClientPayloads.send(player, says));
         return answer.isPresent();
@@ -133,8 +131,8 @@ public final class VillagerCards {
                 .findFirst();
         Optional<Village> village = known.map(Map.Entry::getKey)
                 .or(() -> target instanceof Actor actor ? actor.village().flatMap(villages::find) : Optional.empty())
-                .or(() -> target instanceof Villager ? nearest(villages, target) : Optional.empty());
-        if (village.isEmpty() && target instanceof Actor) {
+                .or(() -> Townsfolk.is(target) ? nearest(villages, target) : Optional.empty());
+        if (village.isEmpty() && target instanceof Actor actor && !actor.townsfolk()) {
             return Optional.empty();
         }
         var person = known.map(Map.Entry::getValue);
@@ -154,14 +152,14 @@ public final class VillagerCards {
         int value = relation.map(com.devscafe.citymustgrow.core.social.Relation::value).orElse(0);
         String band = relation.map(found -> found.band().key()).orElse("");
         String villageName = village.map(Village::name).orElse("");
-        if (target instanceof Villager villager) {
+        if (target instanceof Actor villager && villager.townsfolk()) {
             String profession = villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.identifier().getPath().equals("none"))
                     .map(key -> key.identifier().toString()).orElse("");
-            String activity = villager.getBrain().getActiveNonCoreActivity().map(Activity::getName).orElse("idle");
-            boolean home = villager.getBrain().getMemory(MemoryModuleType.HOME).isPresent();
+            String activity = villager.activity();
+            boolean home = villager.home().isPresent();
             return Optional.of(new VillagerCard(villager.getId(), name, villageName, profession,
-                    villager.getVillagerData().level(), villager.isBaby(), false, "", spouse, parents, children, activity,
+                    villager.getVillagerData().level(), villager.child(), false, "", spouse, parents, children, activity,
                     home, requests.makes(villager), anchor, talks, value, band));
         }
         var actor = (Actor) target;

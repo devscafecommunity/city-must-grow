@@ -19,7 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -63,7 +63,7 @@ final class CensusGameTests {
         census.reconcile(village);
         helper.assertTrue(village.population() == 2, "the two villagers of the land are its people, got "
                 + village.population());
-        for (var villager : new Villager[] {first, second}) {
+        for (var villager : new Actor[] {first, second}) {
             var person = village.census().byBody(villager.getUUID());
             helper.assertTrue(person.isPresent(), "every villager of the land is in the census");
             helper.assertTrue(villager.getCustomName() != null
@@ -77,8 +77,8 @@ final class CensusGameTests {
         for (int step = 0; step <= 2; step++) {
             census.reconcile(village);
         }
-        var babies = level.getEntitiesOfClass(Villager.class, new AABB(helper.absolutePos(new BlockPos(8, 1, 5))).inflate(PLOT_RADIUS),
-                Villager::isBaby);
+        var babies = level.getEntitiesOfClass(Actor.class, new AABB(helper.absolutePos(new BlockPos(8, 1, 5))).inflate(PLOT_RADIUS),
+                Actor::child);
         helper.assertTrue(babies.size() == 1, "the child born in the simulation is a baby villager now, got " + babies.size());
         var child = village.census().byBody(babies.getFirst().getUUID()).orElseThrow();
         helper.assertTrue(child.parents().size() == 2 && babies.getFirst().getCustomName() != null,
@@ -124,7 +124,7 @@ final class CensusGameTests {
         helper.assertTrue(village.population() == 2, "two people, got " + village.population());
 
         var recruits = Offices.recruits(level, village);
-        helper.assertTrue(recruits.size() == 2 && recruits.getFirst().villager() == other,
+        helper.assertTrue(recruits.size() == 2 && recruits.getFirst().body() == other,
                 "both may enlist, the one with no trade first: " + recruits);
         var farmerPerson = village.census().byBody(farmer.getUUID()).orElseThrow();
         var persona = new Persona(ResourceId.parse("citymustgrow:guard"), "x", 0,
@@ -133,7 +133,8 @@ final class CensusGameTests {
         var guard = Offices.enlist(level, village, recruits.get(1), persona);
         census.reconcile(village);
 
-        helper.assertFalse(farmer.isAlive(), "the villager is gone: it is the guard now");
+        helper.assertTrue(guard == farmer && !farmer.townsfolk() && farmer.isAlive(),
+                "the same body took up the office: it is the guard now");
         helper.assertTrue(village.population() == 2, "the guard still counts, got " + village.population());
         var serving = village.census().byBody(guard.getUUID()).orElseThrow();
         helper.assertTrue(serving.id().equals(farmerPerson.id()) && serving.serving()
@@ -145,7 +146,7 @@ final class CensusGameTests {
 
         var back = Offices.discharge(level, village, guard).orElseThrow();
         census.reconcile(village);
-        helper.assertFalse(guard.isAlive(), "the actor is gone");
+        helper.assertTrue(back == guard && back.townsfolk(), "the same body is one of the people again");
         var person = village.census().byBody(back.getUUID()).orElseThrow();
         helper.assertTrue(person.id().equals(farmerPerson.id()) && !person.serving(), "a villager again: " + person);
         helper.assertTrue(back.getVillagerData().profession().is(VillagerProfession.FARMER),
@@ -180,7 +181,7 @@ final class CensusGameTests {
         helper.assertTrue(!offers.isEmpty(), "a librarian has trades to keep");
         var traded = villager(helper, new BlockPos(6, 1, 4));
         traded.setVillagerData(traded.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.FARMER));
-        traded.setVillagerXp(5);
+        traded.overrideXp(5);
         var census = new LevelCensus(level, villages(helper), PLOT_RADIUS);
         census.reconcile(village);
 
@@ -189,7 +190,7 @@ final class CensusGameTests {
         // Nothing learned yet: a novice no one traded with may be asked.
         librarian.setVillagerData(librarian.getVillagerData().withLevel(1));
         var recruits = Offices.recruits(level, village);
-        helper.assertTrue(recruits.size() == 1 && recruits.getFirst().villager() == librarian, "only the novice: " + recruits);
+        helper.assertTrue(recruits.size() == 1 && recruits.getFirst().body() == librarian, "only the novice: " + recruits);
         var persona = new Persona(ResourceId.parse("citymustgrow:guard"), "x", 0,
                 new EnumMap<EquipmentSlot, net.minecraft.world.item.Item>(EquipmentSlot.class), 1f, 30, 2, true,
                 Optional.empty());
@@ -219,8 +220,8 @@ final class CensusGameTests {
         helper.succeed();
     }
 
-    private static Villager villager(GameTestHelper helper, BlockPos at) {
-        var villager = helper.spawn(EntityType.VILLAGER, at);
+    private static Actor villager(GameTestHelper helper, BlockPos at) {
+        var villager = GameTestSupport.townsfolk(helper, at);
         villager.setNoAi(true);
         return villager;
     }

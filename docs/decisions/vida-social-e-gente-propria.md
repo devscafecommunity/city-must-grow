@@ -149,7 +149,63 @@ O que ainda não está feito:
 - Nada disto foi visto no jogo: só foi verificado headless e numa pré-visualização desenhada a partir
   da skin.
 
-**Fase 3** (substituir os villagers vanilla) fica para a leva seguinte.
+**Fase 3, substituição dos villagers.**
+
+- **O aldeão é um agente.** `Actor` com a persona `citymustgrow:townsfolk` (classe `Townsfolk`; a
+  persona vem do data pack se existir, senão de uma constante). Guarda o ofício de villager na
+  `VillagerLife`: profissão, nível, experiência e trocas. Implementa `Merchant` e
+  `VillagerDataHolder`: troca como um villager, sobe de nível pela experiência das trocas e recebe
+  as trocas do nível seguinte da tabela vanilla (`VillagerTrades.TRADES`). As trocas só abrem com o
+  `vanillaTrading` ligado, como antes; desligado, o uso abre o cartão.
+- **Lugares (`Lodgings`).** Os mesmos POI que um villager usa, para partilhar camas, postos e sinos
+  com villagers de outros mods ou mundos antigos:
+  - uma cama (`HOME`);
+  - um posto de trabalho, que dá a profissão a quem não a tem;
+  - o sino (`MEETING`).
+  
+  O agente reclama o que lhe falta e larga o que desapareceu. Quem nunca trocou e perde o posto
+  esquece a profissão. Larga tudo ao morrer, ao ir embora ou ao assumir um ofício.
+- **Rotina (`RoutineGoal` + `core.village.DayPlan`).** O horário é o dos villagers vanilla:
+  - acordar (0–2000);
+  - trabalho no posto (2000–9000), onde repõe as trocas uma vez por dia;
+  - o sino (9000–11000);
+  - tempo livre (11000–12000);
+  - cama (12000–24000), onde dorme a sério (`startSleeping`).
+  
+  As ordens da defesa vêm primeiro: abrigar, ficar em casa, fugir (`CivilianCommands`, agora pela
+  navegação). Foge de monstros e entra em pânico quando é atingido. As crianças têm meio tamanho e
+  crescem quando o censo diz que são adultas.
+- **A troca (`VillagerSwap`).** Quando um villager entra no mundo (gerado, nascido, curado ou
+  carregado de um mundo antigo), no tick seguinte fica no lugar dele um aldeão que herda:
+  - o mesmo UUID, por isso o censo, a memória social e tudo o que conhecia o villager continuam a
+    conhecê-lo;
+  - o nome, o ofício, a vida e a saúde;
+  - a cama, o posto e o sino.
+  
+  Faz-se nos eventos de entrada de cada loader (Fabric `ENTITY_LOAD`, NeoForge
+  `EntityJoinLevelEvent`), sem mixin. A câmara fundadora (worldgen) já cria aldeões diretamente.
+- **Monstros (`Prey`).** Zombies e raiders só procuram `AbstractVillager`. Uma vez por segundo, um
+  que não tenha alvo e veja um aldeão a 16 blocos ou menos passa a tê-lo como alvo. Não se mexe nos
+  goals dos monstros.
+- **Ofícios sem troca de corpo.** Alistar-se (guarda, lenhador, construtor...) e voltar à vida de
+  aldeão é o mesmo agente a mudar de persona. Já não se cria nem se apaga uma entidade.
+- **Sistemas migrados de `Villager` para aldeão:** censo (corpos, nascimentos, estranhos, nomes),
+  ofícios, trabalho físico, defesa, cuidados, oficinas vivas, artesãos, cartógrafos, pedidos,
+  mercado, queixas, cartão, painel do censo, conversa e detetor de povoações. Os GameTests criam
+  aldeões (`GameTestSupport.townsfolk`) em vez de villagers.
+
+O que ainda não está feito:
+
+- **Golems.** Os villagers chamavam golems de ferro; os aldeões não. A §4.4 diz que passa a ser a
+  defesa a chamá-los, e isso ainda falta.
+- **Procriação.** Só pelo censo: a simulação faz nascer pessoas, e o censo dá-lhes corpo de criança
+  junto a uma cama. Não há procriação no mundo.
+- **Fofoca e reputação vanilla.** Preços que baixam com a reputação e a cura de zombies que baixa
+  preços deixaram de existir; a reputação é a da vida social.
+- **Trocas.** As profissões de trocas continuam com as trocas vanilla até à fase 4.
+- **Aparência.** As mulheres continuam com braços largos (Alex) e os sons ainda são os dos
+  villagers.
+- **Por verificar:** cliente (modelo a dormir, trocas no ecrã), NeoForge e mundo real.
 
 ![As 96 skins geradas, de frente](img/gente-skins.png)
 

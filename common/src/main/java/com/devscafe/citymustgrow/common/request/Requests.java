@@ -37,7 +37,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -68,7 +69,7 @@ public final class Requests {
     private final MarketPrices prices;
     private OrderLimiter limiter = new OrderLimiter(OrderLimiter.DEFAULT);
 
-    private record Session(Villager villager) {
+    private record Session(Actor villager) {
     }
 
     public Requests(RequestTable table, MarketPrices prices) {
@@ -78,9 +79,9 @@ public final class Requests {
 
     /** Loader hook: {@code PASS} unless this use opened a requests screen (then the market and vanilla must not act). */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
-        if (!(player instanceof ServerPlayer requester) || !(target instanceof Villager villager)
+        if (!(player instanceof ServerPlayer requester) || !(target instanceof Actor villager) || !villager.townsfolk()
                 || hand != InteractionHand.MAIN_HAND || !requester.isShiftKeyDown() || requester.isSpectator()
-                || villager.isBaby() || !requester.getMainHandItem().is(Items.BOOK)
+                || villager.child() || !requester.getMainHandItem().is(Items.BOOK)
                 || table.rules().options(profession(villager)).isEmpty()) {
             return InteractionResult.PASS;
         }
@@ -91,7 +92,7 @@ public final class Requests {
     /** Opens the requests of the nearest villager (adult, with a profession that makes things) within {@code range} blocks. */
     public boolean openNearest(ServerPlayer player, double range) {
         var box = new AABB(player.blockPosition()).inflate(range);
-        return player.level().getEntitiesOfClass(Villager.class, box, villager -> !villager.isBaby()
+        return Townsfolk.around(player.level(), box, villager -> !villager.child()
                         && !table.rules().options(profession(villager)).isEmpty()).stream()
                 .min((a, b) -> Double.compare(a.distanceToSqr(player), b.distanceToSqr(player)))
                 .map(villager -> {
@@ -148,12 +149,12 @@ public final class Requests {
     }
 
     /** Whether the villager makes things on request: an adult of a profession that has options. */
-    public boolean makes(Villager villager) {
-        return !villager.isBaby() && !table.rules().options(profession(villager)).isEmpty();
+    public boolean makes(Actor villager) {
+        return !villager.child() && !table.rules().options(profession(villager)).isEmpty();
     }
 
     /** Opens the villager's requests for the player (asked from its card), if it makes things and is within reach. */
-    public boolean openFor(ServerPlayer player, Villager villager) {
+    public boolean openFor(ServerPlayer player, Actor villager) {
         if (player.isSpectator() || !makes(villager) || !reaches(player, villager)) {
             return false;
         }
@@ -161,34 +162,34 @@ public final class Requests {
         return true;
     }
 
-    private void open(ServerPlayer player, Villager villager) {
+    private void open(ServerPlayer player, Actor villager) {
         open.put(player, new Session(villager));
         ClientPayloads.send(player, state(player, villager, RequestState.Notice.NONE));
     }
 
-    private static boolean reaches(ServerPlayer player, Villager villager) {
+    private static boolean reaches(ServerPlayer player, Actor villager) {
         return player.isAlive() && villager.isAlive() && !villager.isRemoved() && villager.level() == player.level()
                 && villager.distanceToSqr(player) <= REACH * REACH;
     }
 
-    private static ResourceId profession(Villager villager) {
+    private static ResourceId profession(Actor villager) {
         return villager.getVillagerData().profession().unwrapKey()
                 .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()))
                 .orElse(ResourceId.parse("citymustgrow:none"));
     }
 
-    private static int level(Villager villager) {
+    private static int level(Actor villager) {
         return villager.getVillagerData().level();
     }
 
-    private RequestState.Notice act(ServerPlayer player, Villager villager, RequestAction action) {
+    private RequestState.Notice act(ServerPlayer player, Actor villager, RequestAction action) {
         return switch (action.kind()) {
             case PLACE -> place(player, villager, action);
             case COLLECT -> collect(player, villager, action.id());
         };
     }
 
-    private RequestState.Notice place(ServerPlayer player, Villager villager, RequestAction action) {
+    private RequestState.Notice place(ServerPlayer player, Actor villager, RequestAction action) {
         var rules = table.rules();
         ResourceId item;
         Optional<ResourceId> rare;
@@ -249,7 +250,7 @@ public final class Requests {
         return new RequestState.Notice("citymustgrow.requests.placed", action.item(), quote.fee());
     }
 
-    private RequestState.Notice collect(ServerPlayer player, Villager villager, long id) {
+    private RequestState.Notice collect(ServerPlayer player, Actor villager, long id) {
         var level = player.level();
         var data = data(level);
         long now = level.getGameTime();
@@ -303,7 +304,7 @@ public final class Requests {
         return prices.market().prices().find(material).map(TradeGood::basePrice).map(price -> Math.round(price * 1000)).orElse(0L);
     }
 
-    private RequestState state(ServerPlayer player, Villager villager, RequestState.Notice notice) {
+    private RequestState state(ServerPlayer player, Actor villager, RequestState.Notice notice) {
         var rules = table.rules();
         var level = player.level();
         long now = level.getGameTime();
@@ -336,7 +337,7 @@ public final class Requests {
     }
 
     /** An option as the screen shows it, with the fee of every grade; empty if the server lacks one of its items. */
-    private Optional<RequestState.Option> offered(RequestRules rules, Villager villager, int villagerLevel,
+    private Optional<RequestState.Option> offered(RequestRules rules, Actor villager, int villagerLevel,
                                                   RequestOption option, PlayerPurse purse) {
         if (Goods.item(option.item()).isEmpty()) {
             return Optional.empty();

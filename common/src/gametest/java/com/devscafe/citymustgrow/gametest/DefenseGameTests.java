@@ -33,7 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.level.block.BellBlock;
@@ -82,9 +82,9 @@ final class DefenseGameTests {
         buildFloor(helper);
         helper.setBlock(BELL, Blocks.BELL);
         var village = foundVillage(helper, "Sino Teste", CENTER);
-        var villagers = List.of(helper.spawn(EntityType.VILLAGER, CENTER.offset(12, 0, 0)),
-                helper.spawn(EntityType.VILLAGER, CENTER.offset(0, 0, -12)),
-                helper.spawn(EntityType.VILLAGER, CENTER.offset(-10, 0, 8)));
+        var villagers = List.of(GameTestSupport.townsfolk(helper, CENTER.offset(12, 0, 0)),
+                GameTestSupport.townsfolk(helper, CENTER.offset(0, 0, -12)),
+                GameTestSupport.townsfolk(helper, CENTER.offset(-10, 0, 8)));
         var golems = List.of(hireActorGuard(helper, village, CENTER.offset(14, 0, 8)),
                 hireActorGuard(helper, village, CENTER.offset(-12, 0, -10)));
         helper.runAfterDelay(2, () -> ((BellBlock) Blocks.BELL)
@@ -103,7 +103,7 @@ final class DefenseGameTests {
     static void alarmCommandGathersTheVillage(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Alarme Teste");
-        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(-12, 0, -6));
+        var villager = GameTestSupport.townsfolk(helper, CENTER.offset(-12, 0, -6));
         helper.runAfterDelay(1, () -> helper.assertTrue(executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug alarm") == 1,
                 "debug alarm should sound the nearest village's alarm"));
 
@@ -158,7 +158,7 @@ final class DefenseGameTests {
                     "the guards, the spotter and the cleric are five of the ten people, serving " + village.census().serving());
             helper.assertTrue(guards.stream().allMatch(guard -> village.census().byBody(guard.getUUID()).isPresent()),
                     "every guard is an inhabitant");
-            helper.assertTrue(people.stream().filter(Entity::isAlive).count() == 5, "five villagers are left");
+            helper.assertTrue(people.stream().filter(Actor::townsfolk).count() == 5, "five are still of the people (no office)");
             var spotter = rosters.spotter(village.id()).map(helper.getLevel()::getEntity);
             helper.assertTrue(spotter.filter(Actor.class::isInstance).map(Actor.class::cast)
                             .flatMap(Actor::persona).equals(Optional.of(LevelDefense.SPOTTER)),
@@ -192,9 +192,9 @@ final class DefenseGameTests {
         // Two guards, like the golem version: one answers, the other stays with the villagers.
         var guards = List.of(hireActorGuard(helper, village, WEST_CENTER.offset(0, 0, -2)),
                 hireActorGuard(helper, village, WEST_CENTER.offset(0, 0, 2)));
-        var lookouts = List.of(helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(10, 0, 4)),
-                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(21, 0, 4)),
-                helper.spawn(EntityType.VILLAGER, WEST_CENTER.offset(32, 0, 4)));
+        var lookouts = List.of(GameTestSupport.townsfolk(helper, WEST_CENTER.offset(10, 0, 4)),
+                GameTestSupport.townsfolk(helper, WEST_CENTER.offset(21, 0, 4)),
+                GameTestSupport.townsfolk(helper, WEST_CENTER.offset(32, 0, 4)));
         lookouts.forEach(lookout -> lookout.setNoAi(true));
         var husk = helper.spawn(EntityType.HUSK, WEST_CENTER.offset(42, 0, 0));
         husk.setNoAi(true);
@@ -231,7 +231,7 @@ final class DefenseGameTests {
         village.plan().add(new Lot(HOUSE, SettlementScanner.position(helper.absolutePos(houseOrigin)), 7, 7));
         villages(helper).save(village);
         var houseCenter = houseOrigin.offset(3, 1, 3);
-        var villager = helper.spawn(EntityType.VILLAGER, new BlockPos(38, 1, 28));
+        var villager = GameTestSupport.townsfolk(helper, new BlockPos(38, 1, 28));
         var husk = helper.spawn(EntityType.HUSK, new BlockPos(38, 1, 33));
         husk.setNoAi(true);
         husk.setPersistenceRequired();
@@ -258,8 +258,8 @@ final class DefenseGameTests {
             village.plan().add(new Lot(HOUSE, SettlementScanner.position(helper.absolutePos(origin)), 5, 5));
         }
         villages(helper).save(village);
-        var atTheEdge = helper.spawn(EntityType.VILLAGER, new BlockPos(40, 1, 35));
-        var atTheBell = helper.spawn(EntityType.VILLAGER, CENTER.offset(0, 0, 2));
+        var atTheEdge = GameTestSupport.townsfolk(helper, new BlockPos(40, 1, 35));
+        var atTheBell = GameTestSupport.townsfolk(helper, CENTER.offset(0, 0, 2));
         helper.runAfterDelay(2, () -> helper.assertTrue(executeAt(helper, helper.absolutePos(CENTER),
                 "citymustgrow debug alarm") == 1, "debug alarm should sound the village's alarm"));
 
@@ -298,7 +298,7 @@ final class DefenseGameTests {
             }
         });
         var homeSpot = SettlementScanner.position(helper.absolutePos(home.offset(3, 1, 3)));
-        var villager = helper.spawn(EntityType.VILLAGER, home.offset(3, 1, 3));
+        var villager = GameTestSupport.townsfolk(helper, home.offset(3, 1, 3));
         var husk = helper.spawn(EntityType.HUSK, new BlockPos(39, 1, 25));
         husk.setNoAi(true);
         husk.setPersistenceRequired();
@@ -346,7 +346,7 @@ final class DefenseGameTests {
     static void aHostileDownInACaveIsNoThreat(GameTestHelper helper) {
         buildFloor(helper);
         var village = foundVillage(helper, "Caverna Teste");
-        var villager = helper.spawn(EntityType.VILLAGER, new BlockPos(30, 1, 26));
+        var villager = GameTestSupport.townsfolk(helper, new BlockPos(30, 1, 26));
         villager.setNoAi(true);
         var husk = helper.spawn(EntityType.HUSK, new BlockPos(30, 1, 30));
         husk.setNoAi(true);
@@ -481,7 +481,7 @@ final class DefenseGameTests {
         buildFloor(helper);
         var village = foundVillage(helper, "Ultimo Guarda Teste");
         var golem = helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 2));
-        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(6, 0, 0));
+        var villager = GameTestSupport.townsfolk(helper, CENTER.offset(6, 0, 0));
         villager.setNoAi(true);
         var husk = helper.spawn(EntityType.HUSK, CENTER.offset(12, 0, 0));
         husk.setNoAi(true);
@@ -510,7 +510,7 @@ final class DefenseGameTests {
         village.stockpile().deposit(com.devscafe.citymustgrow.core.defense.Healing.GLISTERING_MELON, 3);
         villages(helper).save(village);
         var cleric = clericOf(helper, village, CENTER.offset(1, 0, 1));
-        var hurt = helper.spawn(EntityType.VILLAGER, CENTER.offset(3, 0, 0));
+        var hurt = GameTestSupport.townsfolk(helper, CENTER.offset(3, 0, 0));
         hurt.setNoAi(true);
         hurt.setHealth(4);
         helper.runAfterDelay(1, () -> executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug alarm"));
@@ -529,7 +529,7 @@ final class DefenseGameTests {
         buildFloor(helper);
         var village = foundVillage(helper, "Clerigo Sem Material");
         var cleric = clericOf(helper, village, CENTER.offset(1, 0, 1));
-        var hurt = helper.spawn(EntityType.VILLAGER, CENTER.offset(3, 0, 0));
+        var hurt = GameTestSupport.townsfolk(helper, CENTER.offset(3, 0, 0));
         hurt.setNoAi(true);
         hurt.setHealth(4);
 
@@ -613,11 +613,11 @@ final class DefenseGameTests {
      * A grown villager in the world for each of the village's people still without one, bound to
      * them as the census would (guards are enlisted from these). They stand still near {@code relative}.
      */
-    private static List<Villager> inTheWorld(GameTestHelper helper, Village village, BlockPos relative) {
-        var villagers = new ArrayList<Villager>();
+    private static List<Actor> inTheWorld(GameTestHelper helper, Village village, BlockPos relative) {
+        var villagers = new ArrayList<Actor>();
         var census = village.census();
         for (var person : census.unbound()) {
-            var villager = helper.spawn(EntityType.VILLAGER, relative.offset(villagers.size() % 3, 0, villagers.size() / 3));
+            var villager = GameTestSupport.townsfolk(helper, relative.offset(villagers.size() % 3, 0, villagers.size() / 3));
             villager.setNoAi(true);
             census.bind(person.id(), villager.getUUID());
             villagers.add(villager);
@@ -648,7 +648,7 @@ final class DefenseGameTests {
         var village = foundVillage(helper, "Creeper Teste");
         var guard = helper.spawn(EntityType.IRON_GOLEM, CENTER.offset(0, 0, 2));
         // 12 blocks out, not at the edge: nearer its own center than any neighbouring test's.
-        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(12, 0, 0));
+        var villager = GameTestSupport.townsfolk(helper, CENTER.offset(12, 0, 0));
         var creeper = helper.spawn(EntityType.CREEPER, CENTER.offset(12, 0, 4));
         creeper.setNoAi(true);
         creeper.setPersistenceRequired();

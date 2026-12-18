@@ -106,6 +106,33 @@ final class GameTestSupport {
     }
 
     /** The live repository used by the running mod (the same instance the runtime ticks). */
+    /**
+     * One of the people (what every villager is now, decision vida-social-e-gente-propria §4) at
+     * {@code relative}, as {@code helper.spawn(EntityType.VILLAGER, relative)} put a villager there.
+     */
+    static com.devscafe.citymustgrow.common.actor.Actor townsfolk(GameTestHelper helper, BlockPos relative) {
+        var at = helper.absoluteVec(net.minecraft.world.phys.Vec3.atBottomCenterOf(relative));
+        var person = unplacedTownsfolk(helper.getLevel());
+        person.snapTo(at.x, at.y, at.z, 0, 0);
+        helper.getLevel().addFreshEntity(person);
+        return person;
+    }
+
+    /** One of the people, not yet in the world (as {@code EntityType.VILLAGER.create}). */
+    static com.devscafe.citymustgrow.common.actor.Actor unplacedTownsfolk(ServerLevel level) {
+        var person = new com.devscafe.citymustgrow.common.actor.Actor(com.devscafe.citymustgrow.common.actor.ActorType.get(), level);
+        person.applyPersona(com.devscafe.citymustgrow.common.actor.Townsfolk.persona());
+        return person;
+    }
+
+    /** {@code person} takes up {@code profession} at {@code tradeLevel} (as a villager's data was set). */
+    static void trade(com.devscafe.citymustgrow.common.actor.Actor person,
+                      net.minecraft.resources.ResourceKey<net.minecraft.world.entity.npc.villager.VillagerProfession> profession,
+                      int tradeLevel) {
+        person.setVillagerData(person.getVillagerData()
+                .withProfession(com.devscafe.citymustgrow.common.actor.Townsfolk.profession(profession)).withLevel(tradeLevel));
+    }
+
     static VillagesSavedData villages(GameTestHelper helper) {
         return villages(helper.getLevel().getServer().overworld());
     }

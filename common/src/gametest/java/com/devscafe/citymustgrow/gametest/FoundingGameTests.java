@@ -144,8 +144,8 @@ final class FoundingGameTests {
         var village = found(helper, "Oficio Construtor Teste", CENTER);
         var server = helper.getLevel().getServer();
         var level = helper.getLevel();
-        var villagers = List.of(helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.east(2)),
-                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.south(2)));
+        var villagers = List.of(GameTestSupport.townsfolk(helper, CENTER.east(2)),
+                GameTestSupport.townsfolk(helper, CENTER.south(2)));
         var people = village.census().livingPeople();
         for (int i = 0; i < villagers.size(); i++) {
             villagers.get(i).setNoAi(true);
@@ -172,7 +172,8 @@ final class FoundingGameTests {
             helper.assertTrue(builders.getFirst().getCustomName() != null
                             && builders.getFirst().getCustomName().getString().contains(person.get().fullName()),
                     "it wears its name, got " + builders.getFirst().getCustomName());
-            helper.assertTrue(villagers.stream().filter(Entity::isAlive).count() == 1, "the other stays a villager");
+            helper.assertTrue(villagers.stream().filter(com.devscafe.citymustgrow.common.actor.Actor::townsfolk).count() == 1,
+                    "the other stays one of the people");
             helper.assertTrue(village.population() == 2, "two people still, got " + village.population());
             helper.assertTrue(village.construction().map(site -> site.stepsDone() >= 20).orElse(true),
                     "the works should get going, at " + village.construction().map(site -> site.stepsDone()).orElse(-1));
@@ -192,10 +193,10 @@ final class FoundingGameTests {
         var village = found(helper, "Mesa Teste", CENTER);
         var server = helper.getLevel().getServer();
         var level = helper.getLevel();
-        var villagers = List.of(helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.east(2)),
-                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.south(2)),
-                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.west(2)),
-                helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.north(2)));
+        var villagers = List.of(GameTestSupport.townsfolk(helper, CENTER.east(2)),
+                GameTestSupport.townsfolk(helper, CENTER.south(2)),
+                GameTestSupport.townsfolk(helper, CENTER.west(2)),
+                GameTestSupport.townsfolk(helper, CENTER.north(2)));
         while (village.census().livingPeople().size() < villagers.size()) {
             village.census().arrive(village.day() - 10);
         }

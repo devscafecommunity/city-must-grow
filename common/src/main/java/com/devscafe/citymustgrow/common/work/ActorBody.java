@@ -75,7 +75,7 @@ public final class ActorBody implements WorkerBody {
     /**
      * Where to walk for a target: the target itself if one can stand there, else a free block beside
      * it at its height or up to {@link #MAX_STEP_DOWN} lower (a trunk, a rock face), as a villager
-     * does ({@link VillagerBody}): a path into a solid block is never found, and a gatherer stood
+     * did: a path into a solid block is never found, and a gatherer stood
      * where it was until the site was given up.
      */
     private BlockPos standingSpotNear(BlockPos target) {

@@ -145,7 +145,7 @@ final class AntiGriefGameTests {
             helper.setBlock(new BlockPos(4 + i * 2, 1, 4), Blocks.RED_BED.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
         }
-        var villager = helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, new BlockPos(20, 1, 20));
+        var villager = GameTestSupport.townsfolk(helper, new BlockPos(20, 1, 20));
         villager.setNoAi(true);
         for (int y = 1; y <= 3; y++) {
             for (var side : new BlockPos[] {new BlockPos(19, y, 20), new BlockPos(21, y, 20), new BlockPos(20, y, 19),

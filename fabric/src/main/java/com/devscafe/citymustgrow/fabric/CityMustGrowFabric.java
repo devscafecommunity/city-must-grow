@@ -100,6 +100,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> mod.onEntityLoad(entity));
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) ->
                 mod.registerCommands(dispatcher, registries));
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(ContentReloadListener.ID, mod.reloadListener());

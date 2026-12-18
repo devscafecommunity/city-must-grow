@@ -20,7 +20,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -82,7 +82,7 @@ final class GeneratedVillageGameTests {
         long beds = blocks.stream().map(level::getBlockState)
                 .filter(state -> state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.HEAD).count();
         var area = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1);
-        var people = level.getEntitiesOfClass(Villager.class, area);
+        var people = level.getEntitiesOfClass(Actor.class, area, Actor::townsfolk);
         helper.assertTrue(bells.size() == 1, "the hall should hang one bell, not " + bells.size());
         helper.assertTrue(beds == FoundingHall.BEDS, "the hall should have " + FoundingHall.BEDS + " beds, not " + beds);
         helper.assertTrue(people.size() == FoundingHall.FOUNDERS, "the village should be born with "

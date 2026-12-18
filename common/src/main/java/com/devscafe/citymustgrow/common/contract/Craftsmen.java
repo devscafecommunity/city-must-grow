@@ -6,7 +6,8 @@ import com.devscafe.citymustgrow.core.village.Village;
 import java.util.TreeMap;
 import java.util.function.ToIntFunction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -25,7 +26,7 @@ public final class Craftsmen {
         var area = new AABB(center.x() - radius, center.y() - radius, center.z() - radius,
                 center.x() + radius, center.y() + radius, center.z() + radius);
         var best = new TreeMap<ResourceId, Integer>();
-        for (var villager : level.getEntitiesOfClass(Villager.class, area, Villager::isAlive)) {
+        for (var villager : Townsfolk.around(level, area, Actor::isAlive)) {
             var data = villager.getVillagerData();
             data.profession().unwrapKey().ifPresent(key -> {
                 var profession = ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath());

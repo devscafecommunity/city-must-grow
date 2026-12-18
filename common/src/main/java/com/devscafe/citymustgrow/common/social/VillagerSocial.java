@@ -44,8 +44,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.schedule.Activity;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -338,7 +337,7 @@ public final class VillagerSocial {
         if (current.isPresent()) {
             step = current.get().scene(relation, data.conduct(player.getUUID()), mood(dimension.get(), village), day);
         } else {
-            boolean child = body instanceof Villager villager && villager.isBaby();
+            boolean child = body instanceof Actor villager && villager.child();
             boolean married = inhabitant.spouse().filter(spouse -> !spouse.value().equals(player.getUUID())).isPresent()
                     && inhabitant.spouse().flatMap(village.census()::find).filter(Inhabitant::living).isPresent();
             step = Courtship.begin(village.id(), id, new Courtship.Suitor(!child && inhabitant.adult(day), inhabitant.soldier(), married),
@@ -430,7 +429,7 @@ public final class VillagerSocial {
         var seen = new java.util.TreeSet<com.devscafe.citymustgrow.core.village.InhabitantId>();
         var level = player.level();
         for (var body : level.getEntitiesOfClass(LivingEntity.class, creature.getBoundingBox().inflate(WITNESS_REACH),
-                body -> body != creature && body.isAlive() && (body instanceof Villager || body instanceof Actor))) {
+                body -> body != creature && body.isAlive() && body instanceof Actor)) {
             if (body.hasLineOfSight(player)) {
                 village.census().byBody(body.getUUID()).filter(Inhabitant::living).ifPresent(witness -> seen.add(witness.id()));
             }
@@ -532,7 +531,7 @@ public final class VillagerSocial {
 
     private void greet(ServerLevel level, Village village, ServerPlayer player, Mood mood, long now) {
         var near = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(GREET_REACH),
-                        body -> (body instanceof Villager villager && !villager.isBaby() || body instanceof Actor)
+                        body -> (body instanceof Actor villager && !villager.child())
                                 && body.hasLineOfSight(player))
                 .stream().sorted(Comparator.comparingDouble(body -> body.distanceToSqr(player))).toList();
         for (var body : near) {
@@ -564,9 +563,8 @@ public final class VillagerSocial {
         if (last != null && now - last < Ambient.OVERHEAR_TICKS && now >= last) {
             return;
         }
-        var talking = level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(OVERHEAR_REACH),
-                villager -> !villager.isBaby() && villager.getBrain().getActiveNonCoreActivity()
-                        .filter(activity -> activity == Activity.MEET || activity == Activity.IDLE).isPresent());
+        var talking = Townsfolk.around(level, player.getBoundingBox().inflate(OVERHEAR_REACH),
+                villager -> !villager.child() && (villager.activity().equals("meet") || villager.activity().equals("idle")));
         for (var speaker : talking) {
             var listener = talking.stream().filter(other -> other != speaker && other.distanceTo(speaker) <= TOGETHER).findFirst();
             var who = village.census().byBody(speaker.getUUID()).filter(Inhabitant::living);
@@ -625,8 +623,7 @@ public final class VillagerSocial {
         if (body instanceof LivingEntity living && living.isSleeping()) {
             return Conversation.Routine.ASLEEP;
         }
-        if (body instanceof Villager villager && villager.getBrain().getActiveNonCoreActivity()
-                .filter(activity -> activity == Activity.WORK).isPresent()) {
+        if (body instanceof Actor villager && villager.activity().equals("work")) {
             return Conversation.Routine.WORKING;
         }
         return Conversation.Routine.FREE;
@@ -672,8 +669,8 @@ public final class VillagerSocial {
         var parents = inhabitant.parents().stream().flatMap(id -> census.find(id).stream()).map(Inhabitant::fullName).toList();
         boolean serving = inhabitant.serving();
         var job = serving ? inhabitant.office() : profession(body, inhabitant);
-        int level = body instanceof Villager villager ? villager.getVillagerData().level() : 0;
-        boolean child = body instanceof Villager villager && villager.isBaby();
+        int level = body instanceof Actor villager && villager.townsfolk() ? villager.getVillagerData().level() : 0;
+        boolean child = body instanceof Actor villager && villager.child();
         var book = dimension.network().network().colonies();
         var rumours = dimension.villages().all().stream().filter(other -> !other.id().equals(village.id()))
                 .sorted(Comparator.comparingLong((Village other) -> other.site().center().distanceSquared(village.site().center()))
@@ -715,7 +712,7 @@ public final class VillagerSocial {
 
     /** The vanilla profession of a villager; for one serving, the trade they had. */
     private static Optional<ResourceId> profession(Entity body, Inhabitant inhabitant) {
-        if (body instanceof Villager villager) {
+        if (body instanceof Actor villager && villager.townsfolk()) {
             return villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.identifier().getPath().equals("none") && !key.identifier().getPath().equals("nitwit"))
                     .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()));

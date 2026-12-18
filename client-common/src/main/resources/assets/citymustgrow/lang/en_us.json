@@ -14,6 +14,7 @@
   "citymustgrow.actor.of_village": "%s of %s",
   "citymustgrow.actor.person_of_village": "%1$s, %2$s of %3$s",
   "citymustgrow.persona.caravaneer": "Caravaneer",
+  "citymustgrow.persona.townsfolk": "Villager",
   "key.citymustgrow.build_zones": "Show build zones",
   "citymustgrow.zones.on": "Build zones shown: green edge, orange works, yellow land set aside",
   "citymustgrow.zones.off": "Build zones hidden",

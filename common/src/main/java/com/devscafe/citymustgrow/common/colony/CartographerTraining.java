@@ -7,7 +7,8 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import java.util.Comparator;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.phys.AABB;
@@ -58,7 +59,7 @@ public final class CartographerTraining {
     }
 
     /** The least trained cartographer near the center below the target level, not in a trade; null if none. */
-    private Villager pupil(Village village) {
+    private Actor pupil(Village village) {
         var center = village.site().center();
         if (!level.hasChunk(center.x() >> 4, center.z() >> 4)) {
             return null;
@@ -66,12 +67,12 @@ public final class CartographerTraining {
         int radius = LevelCartographers.RADIUS;
         var area = new AABB(center.x() - radius, center.y() - radius, center.z() - radius,
                 center.x() + radius, center.y() + radius, center.z() + radius);
-        return level.getEntitiesOfClass(Villager.class, area,
+        return Townsfolk.around(level, area,
                         villager -> villager.getVillagerData().profession().is(VillagerProfession.CARTOGRAPHER)
                                 && villager.getVillagerData().level() < TARGET_LEVEL
-                                && !villager.isTrading() && !villager.isBaby())
+                                && villager.getTradingPlayer() == null && !villager.child())
                 .stream()
-                .min(Comparator.comparingInt(Villager::getVillagerXp))
+                .min(Comparator.comparingInt(Actor::getVillagerXp))
                 .orElse(null);
     }
 

@@ -1,7 +1,6 @@
 package com.devscafe.citymustgrow.common.care;
 
 import com.devscafe.citymustgrow.api.ResourceId;
-import com.devscafe.citymustgrow.common.work.VillagerBody;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
@@ -24,7 +23,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.phys.AABB;
 
@@ -70,7 +70,7 @@ public final class LevelCare {
     /** One round of care in the village: mending (in the morning) and healing. */
     public void tend(Village village, boolean morning) {
         var box = new AABB(center(village)).inflate(RADIUS);
-        var villagers = level.getEntitiesOfClass(Villager.class, box, villager -> villager.isAlive() && !villager.isBaby());
+        var villagers = Townsfolk.around(level, box, villager -> villager.isAlive() && !villager.child());
         long today = level.getGameTime() / GameTime.TICKS_PER_DAY;
         if (morning) {
             mendGolems(village, box, of(villagers, SMITHS), today);
@@ -78,7 +78,7 @@ public final class LevelCare {
         healWounded(villagers, of(villagers, Set.of(VillagerProfession.CLERIC)), today);
     }
 
-    private void mendGolems(Village village, AABB box, List<Villager> smiths, long today) {
+    private void mendGolems(Village village, AABB box, List<Actor> smiths, long today) {
         if (smiths.isEmpty()) {
             return;
         }
@@ -93,7 +93,7 @@ public final class LevelCare {
                     if (golem.distanceTo(smith) > REACH) {
                         // They meet half way: the golem comes, the smith goes looking for it.
                         golem.getNavigation().moveTo(smith, GOLEM_SPEED);
-                        new VillagerBody(smith).walkTo(SettlementScanner.position(golem.blockPosition()));
+                        new com.devscafe.citymustgrow.common.work.ActorBody(smith).walkTo(SettlementScanner.position(golem.blockPosition()));
                         return;
                     }
                     int ingots = (int) Math.min(village.stockpile().amount(IRON),
@@ -109,7 +109,7 @@ public final class LevelCare {
                 });
     }
 
-    private void healWounded(List<Villager> villagers, List<Villager> clerics, long today) {
+    private void healWounded(List<Actor> villagers, List<Actor> clerics, long today) {
         if (clerics.isEmpty()) {
             return;
         }
@@ -122,7 +122,7 @@ public final class LevelCare {
                         return;
                     }
                     if (wounded.distanceTo(cleric.get()) > REACH) {
-                        new VillagerBody(wounded).walkTo(SettlementScanner.position(cleric.get().blockPosition()));
+                        new com.devscafe.citymustgrow.common.work.ActorBody(wounded).walkTo(SettlementScanner.position(cleric.get().blockPosition()));
                         return;
                     }
                     wounded.heal(wounded.getMaxHealth());
@@ -133,15 +133,15 @@ public final class LevelCare {
                 });
     }
 
-    private static List<Villager> of(List<Villager> villagers, Set<ResourceKey<VillagerProfession>> professions) {
+    private static List<Actor> of(List<Actor> villagers, Set<ResourceKey<VillagerProfession>> professions) {
         return villagers.stream()
                 .filter(villager -> professions.stream().anyMatch(villager.getVillagerData().profession()::is))
                 .toList();
     }
 
-    private static Optional<Villager> nearest(List<Villager> villagers, Entity to) {
-        return villagers.stream().min(Comparator.comparingDouble((Villager villager) -> villager.distanceToSqr(to))
-                .thenComparing(Villager::getUUID));
+    private static Optional<Actor> nearest(List<Actor> villagers, Entity to) {
+        return villagers.stream().min(Comparator.comparingDouble((Actor villager) -> villager.distanceToSqr(to))
+                .thenComparing(Actor::getUUID));
     }
 
     private static BlockPos center(Village village) {

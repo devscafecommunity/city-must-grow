@@ -151,7 +151,7 @@ final class LevelBuilders {
         while (crew.size() < works) {
             var recruits = Offices.recruits(level, village);
             var recruit = recruits.size() < SPARE_RECRUITS ? java.util.Optional.<Offices.Recruit>empty()
-                    : recruits.stream().filter(candidate -> !busy.test(candidate.villager().getUUID())).findFirst();
+                    : recruits.stream().filter(candidate -> !busy.test(candidate.body().getUUID())).findFirst();
             if (recruit.isPresent()) {
                 crew.add(takeUp(village, recruit.get(), persona.get()));
             } else {
@@ -186,7 +186,7 @@ final class LevelBuilders {
         if (recruits.size() < SPARE_RECRUITS) {
             return Optional.empty();
         }
-        return recruits.stream().filter(recruit -> !busy.test(recruit.villager().getUUID())).findFirst().map(recruit -> {
+        return recruits.stream().filter(recruit -> !busy.test(recruit.body().getUUID())).findFirst().map(recruit -> {
             var actor = Offices.enlist(level, village, recruit, persona);
             actor.serve(village.id(), village.name(), persona);
             actor.setCustomName(Offices.name(village.census().find(recruit.person().id()).orElseThrow(),

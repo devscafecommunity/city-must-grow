@@ -36,6 +36,18 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
+import net.minecraft.world.entity.ai.goal.PanicGoal;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerTrades;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -48,18 +60,21 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The mod's own actor ({@code citymustgrow:actor}): one generic humanoid with a villager's head
- * whose role comes from its {@link Persona} (guard, builder, settler, escort, envoy).
+ * The mod's own actor ({@code citymustgrow:actor}): one generic humanoid on the player's body whose
+ * role comes from its {@link Persona}: one of the village's people ({@link Townsfolk}, standing for
+ * every villager), or an office (guard, builder, settler, escort, envoy).
  *
- * <p>Deliberately not a {@code Villager} nor an {@code Enemy}: it never counts as population, claims
- * no bed or workstation, does not breed or trade, iron golems leave it alone and villagers do not
- * panic at it, all without hooks. It runs a handful of vanilla goals instead of a {@code Brain}.
+ * <p>Deliberately not a {@code Villager} nor an {@code Enemy}: iron golems leave it alone and other
+ * mods' villager logic does not reach it. It runs vanilla goals instead of a {@code Brain}. One of
+ * the people keeps a villager's trade ({@link VillagerLife}) and trades as a villager does
+ * ({@link Merchant}), holds a bed, a workstation and the bell ({@link Lodgings}) and lives by the day
+ * ({@link RoutineGoal}); an actor in an office keeps the trade it had to give back when it leaves.
  * It opens the doors on its way and shuts them behind it, as a villager does: the bunks of the
  * garrison, a bed at home and a hostile inside a house are all behind one.
  * Combatants fight hostiles with the plain mob melee (held weapon's damage, knockback, swing
  * animation); creepers are never engaged, like iron golems do.
  */
-public final class Actor extends PathfinderMob implements ActorView, RangedAttackMob {
+public final class Actor extends PathfinderMob implements ActorView, RangedAttackMob, Merchant, VillagerDataHolder {
 
     private static final EntityDataAccessor<String> OUTFIT =
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.STRING);
@@ -86,8 +101,19 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     /** Game time until which the actor follows orders instead of strolling (transient). */
     private long ordersUntil = Long.MIN_VALUE;
     private long groundUntil = Long.MIN_VALUE;
-    /** What it was as a villager before it took up its office (its trade), to go back to it. */
+    /**
+     * Its trade as a villager: the one it works at, for one of the people; the one it had before it
+     * took up its office, to go back to it.
+     */
     private Optional<VillagerLife> formerLife = Optional.empty();
+    /** A child of the people: half the size, no trade, no office. */
+    private boolean child;
+    /** The bed, workstation and bell one of the people holds (made lazily: goals are made before fields). */
+    private Lodgings lodgings;
+    /** Who is trading with it, if anyone (never saved). */
+    private Player tradingPlayer;
+    /** The day it last restocked its offers at its workstation. */
+    private long restockedDay = Long.MIN_VALUE;
 
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
@@ -115,13 +141,24 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     /** Takes on the persona: name, clothes, equipment (never dropped), scale and strength. */
     public void applyPersona(Persona persona) {
-        this.persona = Optional.of(persona.id());
         this.combatant = persona.combatant();
         this.ambientParticle = persona.ambientParticle();
+        boolean leavesThePeople = townsfolk() && !persona.id().equals(Townsfolk.ID);
+        this.persona = Optional.of(persona.id());
+        if (leavesThePeople && level() instanceof ServerLevel server) {
+            // Takes up an office: the bed, the workstation and the bell are free for others.
+            lodgings().release(server);
+            setTradingPlayer(null);
+        }
+        if (isSleeping()) {
+            stopSleeping();
+        }
         entityData.set(CLOTHES_COLOR, persona.clothesColor());
-        entityData.set(OUTFIT, ActorView.outfitOf(persona.id().path()));
+        entityData.set(OUTFIT, townsfolk() ? Townsfolk.outfit(getVillagerData().profession())
+                : ActorView.outfitOf(persona.id().path()));
         setCustomName(Component.translatable(persona.nameKey()));
-        setCustomNameVisible(true);
+        // The people's names show as a villager's do, when looked at; an office shows from afar.
+        setCustomNameVisible(!townsfolk());
         for (var slot : EquipmentSlot.values()) {
             var item = persona.equipment().get(slot);
             var stack = item == null ? ItemStack.EMPTY : new ItemStack(item);
@@ -132,7 +169,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             setItemSlot(slot, stack);
             setDropChance(slot, 0);
         }
-        setBase(Attributes.SCALE, persona.scale());
+        setBase(Attributes.SCALE, persona.scale() * (child ? Townsfolk.CHILD_SCALE : 1));
         setBase(Attributes.MAX_HEALTH, persona.maxHealth());
         setBase(Attributes.ATTACK_DAMAGE, persona.attackDamage());
         setHealth(getMaxHealth());
@@ -219,6 +256,284 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         return formerLife;
     }
 
+    /** Whether it is one of the people ({@link Townsfolk}), not an office. */
+    public boolean townsfolk() {
+        return persona.filter(Townsfolk.ID::equals).isPresent();
+    }
+
+    public boolean child() {
+        return child;
+    }
+
+    /** Grows up, or is made a child: half the size, and a child holds no workstation. */
+    public void setChild(boolean child) {
+        if (this.child == child) {
+            return;
+        }
+        this.child = child;
+        var scale = getAttribute(Attributes.SCALE);
+        if (scale != null) {
+            scale.setBaseValue(child ? scale.getBaseValue() * Townsfolk.CHILD_SCALE : scale.getBaseValue() / Townsfolk.CHILD_SCALE);
+        }
+    }
+
+    /** The trade it has (or had, in an office); a plain one with no trade if it never had any. */
+    public VillagerLife trade() {
+        if (formerLife.isEmpty()) {
+            formerLife = Optional.of(Townsfolk.noTrade());
+        }
+        return formerLife.get();
+    }
+
+    @Override
+    public VillagerData getVillagerData() {
+        return trade().data();
+    }
+
+    @Override
+    public void setVillagerData(VillagerData data) {
+        var trade = trade();
+        formerLife = Optional.of(new VillagerLife(data, trade.xp(), trade.offers()));
+        if (townsfolk()) {
+            entityData.set(OUTFIT, Townsfolk.outfit(data.profession()));
+        }
+    }
+
+    Lodgings lodgings() {
+        if (lodgings == null) {
+            lodgings = new Lodgings();
+        }
+        return lodgings;
+    }
+
+    /**
+     * What it is doing, as a villager's activity is named ({@code rest}, {@code work}, {@code meet},
+     * {@code idle}, {@code hide}): the card, the census panel and the talk read it.
+     */
+    public String activity() {
+        if (isSleeping()) {
+            return "rest";
+        }
+        if (underOrders()) {
+            return townsfolk() ? "hide" : "work";
+        }
+        long time = level().getDayTime();
+        var part = jobSite().isPresent() ? com.devscafe.citymustgrow.core.village.DayPlan.at(time)
+                : com.devscafe.citymustgrow.core.village.DayPlan.forSomeoneOfNoTrade(time);
+        return switch (part) {
+            case WORK -> "work";
+            case MEET -> "meet";
+            case SLEEP -> "rest";
+            default -> "idle";
+        };
+    }
+
+    /** Holds {@code site} as its workstation (claimed by whoever placed it, as a villager's job site memory). */
+    public void holdWorkstation(BlockPos site) {
+        var lodgings = lodgings();
+        lodgings.adopt(lodgings.home(), Optional.of(site), lodgings.meeting());
+    }
+
+    /** Takes over the bed, workstation and bell a villager held. */
+    void adoptLodgings(Optional<BlockPos> home, Optional<BlockPos> job, Optional<BlockPos> meeting) {
+        lodgings().adopt(home, job, meeting);
+    }
+
+    /** The bed it sleeps in, if it holds one. */
+    public Optional<BlockPos> home() {
+        return lodgings().home();
+    }
+
+    /** The workstation it works at, if it holds one. */
+    public Optional<BlockPos> jobSite() {
+        return lodgings().job();
+    }
+
+    /** Takes up the trade a workstation it found gives, a novice with the trade's first offers. */
+    void takeUpTrade(Holder<VillagerProfession> profession) {
+        setVillagerData(getVillagerData().withProfession(profession).withLevel(VillagerData.MIN_VILLAGER_LEVEL));
+        if (trade().offers().isEmpty() && level() instanceof ServerLevel server) {
+            addOffers(server, VillagerData.MIN_VILLAGER_LEVEL);
+        }
+    }
+
+    /**
+     * Its workstation is gone: one who never traded forgets the trade (vanilla); one who did keeps it
+     * and looks for another workstation of it.
+     */
+    void lostWorkstation() {
+        var trade = trade();
+        if (trade.xp() == 0 && trade.data().level() <= VillagerData.MIN_VILLAGER_LEVEL) {
+            formerLife = Optional.of(new VillagerLife(trade.data().withProfession(Townsfolk.profession(VillagerProfession.NONE)),
+                    0, new MerchantOffers()));
+            entityData.set(OUTFIT, ActorView.DEFAULT_OUTFIT);
+        }
+    }
+
+    /** At its workstation in working hours: restocks its offers once a day. */
+    void atWork(ServerLevel level) {
+        long day = level.getDayTime() / com.devscafe.citymustgrow.core.village.DayPlan.DAY;
+        if (day != restockedDay) {
+            restockedDay = day;
+            restock();
+        }
+    }
+
+    /** Every offer may be had again, the prices following demand (vanilla's restock). */
+    public void restock() {
+        for (var offer : trade().offers()) {
+            offer.updateDemand();
+            offer.resetUses();
+        }
+    }
+
+    void playWorkSound() {
+        var sound = getVillagerData().profession().value().workSound();
+        if (sound != null) {
+            playSound(sound, 1.0F, 1.0F);
+        }
+    }
+
+    /** The trade's offers of {@code tradeLevel} (two of them, as vanilla picks them). */
+    private void addOffers(ServerLevel server, int tradeLevel) {
+        var key = getVillagerData().profession().unwrapKey().orElse(null);
+        var byLevel = key == null ? null : VillagerTrades.TRADES.get(key);
+        var listings = byLevel == null ? null : byLevel.get(tradeLevel);
+        if (listings == null) {
+            return;
+        }
+        var pool = new java.util.ArrayList<>(java.util.List.of(listings));
+        var offers = trade().offers();
+        int added = 0;
+        while (added < 2 && !pool.isEmpty()) {
+            var offer = pool.remove(getRandom().nextInt(pool.size())).getOffer(server, this, getRandom());
+            if (offer != null) {
+                offers.add(offer);
+                added++;
+            }
+        }
+    }
+
+    @Override
+    public void setTradingPlayer(Player player) {
+        tradingPlayer = player;
+    }
+
+    @Override
+    public Player getTradingPlayer() {
+        return tradingPlayer;
+    }
+
+    /**
+     * Its offers; one of the people with a trade and none yet gets the trade's offers of its level, as
+     * a villager does the first time it is asked.
+     */
+    @Override
+    public MerchantOffers getOffers() {
+        var offers = trade().offers();
+        if (offers.isEmpty() && townsfolk() && level() instanceof ServerLevel server) {
+            var profession = getVillagerData().profession();
+            if (!profession.is(VillagerProfession.NONE) && !profession.is(VillagerProfession.NITWIT)) {
+                addOffers(server, getVillagerData().level());
+            }
+        }
+        return offers;
+    }
+
+    @Override
+    public void overrideOffers(MerchantOffers offers) {
+        var trade = trade();
+        formerLife = Optional.of(new VillagerLife(trade.data(), trade.xp(), offers));
+    }
+
+    @Override
+    public void notifyTrade(MerchantOffer offer) {
+        offer.increaseUses();
+        ambientSoundTime = -getAmbientSoundInterval();
+        var trade = trade();
+        int xp = trade.xp() + offer.getXp();
+        formerLife = Optional.of(new VillagerLife(trade.data(), xp, trade.offers()));
+        if (level() instanceof ServerLevel server) {
+            if (offer.shouldRewardExp()) {
+                ExperienceOrb.award(server, position().add(0, 0.5, 0), 3 + getRandom().nextInt(4));
+            }
+            int tradeLevel = trade.data().level();
+            if (VillagerData.canLevelUp(tradeLevel) && xp >= VillagerData.getMaxXpPerLevel(tradeLevel)) {
+                setVillagerData(trade.data().withLevel(tradeLevel + 1));
+                addOffers(server, tradeLevel + 1);
+            }
+        }
+    }
+
+    @Override
+    public void notifyTradeUpdated(ItemStack stack) {
+        if (!level().isClientSide() && ambientSoundTime > -getAmbientSoundInterval() + 20) {
+            ambientSoundTime = -getAmbientSoundInterval();
+            playSound(getTradeUpdatedSound(!stack.isEmpty()), 1.0F, 1.0F);
+        }
+    }
+
+    private SoundEvent getTradeUpdatedSound(boolean yes) {
+        return yes ? SoundEvents.VILLAGER_YES : SoundEvents.VILLAGER_NO;
+    }
+
+    @Override
+    public int getVillagerXp() {
+        return trade().xp();
+    }
+
+    @Override
+    public void overrideXp(int xp) {
+        var trade = trade();
+        formerLife = Optional.of(new VillagerLife(trade.data(), xp, trade.offers()));
+    }
+
+    @Override
+    public boolean showProgressBar() {
+        return true;
+    }
+
+    @Override
+    public SoundEvent getNotifyTradeSound() {
+        return SoundEvents.VILLAGER_YES;
+    }
+
+    @Override
+    public boolean canRestock() {
+        return true;
+    }
+
+    @Override
+    public boolean isClientSide() {
+        return level().isClientSide();
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return tradingPlayer == player && isAlive() && distanceToSqr(player) <= 64;
+    }
+
+    /** Whether a player may trade with it now: one of the people, grown, awake, with a trade and offers. */
+    public boolean trades() {
+        return townsfolk() && !child && !isSleeping() && isAlive() && !getOffers().isEmpty();
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (!townsfolk() || child || isSleeping()) {
+            return super.mobInteract(player, hand);
+        }
+        if (level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!trades() || (tradingPlayer != null && tradingPlayer != player)) {
+            return super.mobInteract(player, hand);
+        }
+        setTradingPlayer(player);
+        openTradingScreen(player, getDisplayName(), getVillagerData().level());
+        return InteractionResult.SUCCESS_SERVER;
+    }
+
     public Optional<ResourceId> persona() {
         return persona;
     }
@@ -248,6 +563,22 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        // The people run from what hurts them and keep away from monsters, as villagers do.
+        goalSelector.addGoal(1, new PanicGoal(this, 0.75) {
+            @Override
+            public boolean canUse() {
+                return townsfolk() && super.canUse();
+            }
+        });
+        goalSelector.addGoal(2, new AvoidEntityGoal<>(this, Mob.class, 8, 0.6, 0.75,
+                mob -> mob instanceof Enemy) {
+            @Override
+            public boolean canUse() {
+                return townsfolk() && super.canUse();
+            }
+        });
+        // Bed, workstation and bell, by the hour.
+        goalSelector.addGoal(4, new RoutineGoal(this));
         // Archers shoot (R3.29); everyone else fights hand to hand.
         goalSelector.addGoal(2, new ActorBowGoal(this));
         goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.0, true) {
@@ -345,11 +676,34 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         }
     }
 
+    /** Asleep, it lies still: no goal runs. */
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || isSleeping();
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        // Dead or gone for good (not a chunk unloading): the bed, workstation and bell are free.
+        if (reason.shouldDestroy() && level() instanceof ServerLevel server) {
+            lodgings().release(server);
+        }
+        super.remove(reason);
+    }
+
     @Override
     public void aiStep() {
         super.aiStep();
         if (!level().isClientSide()) {
             guardWithShield();
+        }
+        if (level() instanceof ServerLevel server && townsfolk()) {
+            lodgings().tick(this, server);
+            boolean night = com.devscafe.citymustgrow.core.village.DayPlan.at(server.getDayTime())
+                    == com.devscafe.citymustgrow.core.village.DayPlan.Part.SLEEP;
+            if (isSleeping() && (!night || underOrders() || hurtTime > 0)) {
+                stopSleeping();
+            }
         }
         if (level() instanceof ServerLevel server && ambientParticle.isPresent()
                 && getRandom().nextInt(PARTICLE_CHANCE) == 0) {
@@ -372,6 +726,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         output.putBoolean("combatant", combatant);
         ambientParticle.ifPresent(particle -> output.store("ambient_particle", ParticleTypes.CODEC, particle));
         formerLife.ifPresent(life -> output.store("former_life", VillagerLife.CODEC, life));
+        output.putBoolean("child", child);
+        output.putLong("restocked_day", restockedDay);
+        lodgings().save(output);
     }
 
     @Override
@@ -384,6 +741,12 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         combatant = input.getBooleanOr("combatant", false);
         ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);
         formerLife = input.read("former_life", VillagerLife.CODEC);
+        child = input.getBooleanOr("child", false);
+        restockedDay = input.getLongOr("restocked_day", Long.MIN_VALUE);
+        lodgings().load(input);
+        if (townsfolk()) {
+            entityData.set(OUTFIT, Townsfolk.outfit(getVillagerData().profession()));
+        }
     }
 
     private void setBase(Holder<Attribute> attribute, double value) {

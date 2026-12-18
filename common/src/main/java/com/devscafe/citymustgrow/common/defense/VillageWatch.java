@@ -21,7 +21,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.npc.villager.Villager;
 
 /**
  * What one village's defense sees this step: its villagers, its guards (hired actors and iron golems), the hostiles
@@ -32,14 +31,14 @@ import net.minecraft.world.entity.npc.villager.Villager;
  * of them right now ({@link #indoors()}) and the bunks of its garrisons ({@link #bunks()}), where
  * its guards rest.
  */
-record VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
+record VillageWatch(Village village, BlockPos center, List<com.devscafe.citymustgrow.common.actor.Actor> civilians, List<PathfinderMob> guards,
                     List<Mob> hostiles, boolean raid, boolean bellRinging, List<Position> watchtowers,
                     List<Position> shelters, boolean night, Position rally, List<Position> perimeter,
                     List<Position> inner, Optional<PathfinderMob> spotter, List<Position> posts,
                     Map<UUID, Position> indoors, WallWalk wall, List<Position> bunks) {
 
     /** A village with no watchtower lots nor shelters, by day. */
-    VillageWatch(Village village, BlockPos center, List<Villager> civilians, List<PathfinderMob> guards,
+    VillageWatch(Village village, BlockPos center, List<com.devscafe.citymustgrow.common.actor.Actor> civilians, List<PathfinderMob> guards,
                 List<Mob> hostiles, boolean raid, boolean bellRinging) {
         this(village, center, civilians, guards, hostiles, raid, bellRinging, List.of(), List.of(), false,
                 SettlementScanner.position(center), List.of(), List.of(), Optional.empty(), List.of(), Map.of(),
@@ -76,7 +75,7 @@ record VillageWatch(Village village, BlockPos center, List<Villager> civilians, 
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
-    Map<UUID, Villager> civiliansById() {
+    Map<UUID, com.devscafe.citymustgrow.common.actor.Actor> civiliansById() {
         return byId(civilians);
     }
 

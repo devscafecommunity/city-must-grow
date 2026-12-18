@@ -114,7 +114,7 @@ final class WorksGameTests {
     static void aVillageCountsTheVillagersItLoses(GameTestHelper helper) {
         ground(helper);
         var village = found(helper, "Luto Teste");
-        var villager = helper.spawn(EntityType.VILLAGER, CENTER.offset(2, 0, 0));
+        var villager = GameTestSupport.townsfolk(helper, CENTER.offset(2, 0, 0));
         villager.setNoAi(true);
 
         // Seen by the watch for a few steps first, then killed.

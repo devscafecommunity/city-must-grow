@@ -14,6 +14,7 @@
   "citymustgrow.actor.of_village": "%s de %s",
   "citymustgrow.actor.person_of_village": "%1$s, %2$s de %3$s",
   "citymustgrow.persona.caravaneer": "Caravaneiro",
+  "citymustgrow.persona.townsfolk": "Aldeão",
   "key.citymustgrow.build_zones": "Mostrar zonas de obra",
   "citymustgrow.zones.on": "Zonas de obra visíveis: limite verde, obra laranja, terreno reservado amarelo",
   "citymustgrow.zones.off": "Zonas de obra escondidas",

@@ -40,7 +40,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -67,7 +67,7 @@ final class SocialGameTests {
         var level = helper.getLevel();
         var mod = CityMustGrow.running().orElseThrow();
         var social = mod.social();
-        var villager = helper.spawn(EntityType.VILLAGER, AT.above().east(2));
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
         villager.setNoAi(true);
         villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess()
                 .lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.TOOLSMITH)).withLevel(2));
@@ -164,7 +164,7 @@ final class SocialGameTests {
         var level = helper.getLevel();
         var mod = CityMustGrow.running().orElseThrow();
         var social = mod.social();
-        var villager = helper.spawn(EntityType.VILLAGER, AT.above().east(2));
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
         villager.setNoAi(true);
         var village = Village.found(new VillageId(UUID.randomUUID()),
                 VillageSite.at(SettlementScanner.position(helper.absolutePos(AT)), Landscape.PLAINS), "Gestos Largos",
@@ -234,7 +234,7 @@ final class SocialGameTests {
         var level = helper.getLevel();
         var mod = CityMustGrow.running().orElseThrow();
         var social = mod.social();
-        var villager = helper.spawn(EntityType.VILLAGER, AT.above().east(2));
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
         villager.setNoAi(true);
         var village = Village.found(new VillageId(UUID.randomUUID()),
                 VillageSite.at(SettlementScanner.position(helper.absolutePos(AT)), Landscape.PLAINS), "Boda Velha",

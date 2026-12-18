@@ -16,7 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.block.Blocks;
 
@@ -84,8 +84,8 @@ final class CareGameTests {
         helper.succeed();
     }
 
-    private static Villager villager(GameTestHelper helper, BlockPos at, ResourceKey<VillagerProfession> profession) {
-        var villager = helper.spawn(EntityType.VILLAGER, at);
+    private static Actor villager(GameTestHelper helper, BlockPos at, ResourceKey<VillagerProfession> profession) {
+        var villager = GameTestSupport.townsfolk(helper, at);
         villager.setNoAi(true);
         var holder = helper.getLevel().registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(profession);
         villager.setVillagerData(villager.getVillagerData().withProfession(holder));

@@ -134,7 +134,7 @@ final class GrowthGameTests {
             villages(helper).remove(village.id()); // a leftover village would shadow detection tests
         }
         helper.assertTrue(desertHouse, "a desert house should start, got " + attempts);
-        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var builder = GameTestSupport.townsfolk(helper, CENTER.east());
         helper.succeedWhen(() -> {
             helper.assertTrue(village.construction().isEmpty(), "the house should be finished");
             growth.countHomes(village);
@@ -186,7 +186,7 @@ final class GrowthGameTests {
         village.stockpile().deposit(ResourceId.parse("bread"), 40);
         village.plan().add(new Lot(FARM, ELSEWHERE_1, 1, 1)); // already has a farm: no farm need
         var growth = growth(helper);
-        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var builder = GameTestSupport.townsfolk(helper, CENTER.east());
 
         // Bed POIs are registered a tick after the blocks; count homes once they have settled.
         helper.runAfterDelay(2, () -> {
@@ -220,7 +220,7 @@ final class GrowthGameTests {
         village.plan().add(new Lot(FARM, ELSEWHERE_1, 1, 1));
         village.plan().add(new Lot(STOREHOUSE, ELSEWHERE_2, 1, 1));
         var growth = growth(helper);
-        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var builder = GameTestSupport.townsfolk(helper, CENTER.east());
 
         helper.runAfterDelay(2, () -> {
             growth.countHomes(village);
@@ -260,7 +260,7 @@ final class GrowthGameTests {
         // Its builder's workshop too, or the trades would press for one (and the town ask for it).
         village.plan().add(new Lot(BUILDERS_WORKSHOP, new Position(10_400, 1, 10_400), 1, 1));
         var growth = growth(helper);
-        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var builder = GameTestSupport.townsfolk(helper, CENTER.east());
 
         helper.runAfterDelay(2, () -> {
             growth.countHomes(village);

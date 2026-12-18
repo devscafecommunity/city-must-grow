@@ -52,7 +52,7 @@ import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.phys.AABB;
 
@@ -314,19 +314,19 @@ public final class PhysicalWork {
         assignments.keySet().stream()
                 .filter(id -> !staffed.containsKey(id))
                 .map(level::getEntity)
-                .filter(Villager.class::isInstance)
-                .map(Villager.class::cast)
+                .filter(Townsfolk::is)
+                .map(Actor.class::cast)
                 .forEach(PhysicalWork::putToolAway);
         staffed.forEach((id, assignment) -> {
             var tool = TOOLS.get(assignment.job());
-            if (tool != null && level.getEntity(id) instanceof Villager villager && villager.getMainHandItem().isEmpty()) {
+            if (tool != null && level.getEntity(id) instanceof Actor villager && villager.townsfolk() && villager.getMainHandItem().isEmpty()) {
                 villager.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(tool));
                 villager.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0);
             }
         });
     }
 
-    private static void putToolAway(Villager villager) {
+    private static void putToolAway(Actor villager) {
         var held = villager.getMainHandItem();
         if (TOOLS.containsValue(held.getItem()) && held.getComponentsPatch().isEmpty()) {
             villager.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
@@ -562,7 +562,7 @@ public final class PhysicalWork {
     private Map<UUID, ResourceId> staff(Village village, Map<UUID, Assignment> staffed, Set<UUID> seen) {
         var candidates = unemployedAround(village).stream()
                 .filter(villager -> !staffed.containsKey(villager.getUUID()))
-                .collect(Collectors.toMap(Villager::getUUID, villager -> villager, (a, b) -> a, LinkedHashMap::new));
+                .collect(Collectors.toMap(Actor::getUUID, villager -> villager, (a, b) -> a, LinkedHashMap::new));
         var workers = gatherersOf(village).stream()
                 .filter(actor -> !staffed.containsKey(actor.getUUID()))
                 .collect(Collectors.toMap(Actor::getUUID, actor -> actor, (a, b) -> a, LinkedHashMap::new));
@@ -620,7 +620,7 @@ public final class PhysicalWork {
                 return;
             }
             UUID worker = actor != null ? actor.getUUID() : id;
-            WorkerBody body = actor != null ? new ActorBody(actor) : new VillagerBody(candidates.get(id));
+            WorkerBody body = new ActorBody(actor != null ? actor : candidates.get(id));
             keepOrStart(village, worker, body, job).ifPresent(assignment -> {
                 staffed.put(worker, assignment);
                 assigned.put(worker, job);
@@ -702,7 +702,7 @@ public final class PhysicalWork {
      * where the villager stood. Empty (it works as a villager) for any other job, a villager the
      * census has not taken in, or an office whose persona is not loaded.
      */
-    private Optional<Actor> takeUp(Village village, Villager villager, ResourceId job) {
+    private Optional<Actor> takeUp(Village village, Actor villager, ResourceId job) {
         var office = WORK_OFFICES.get(job);
         if (office == null) {
             return Optional.empty();
@@ -772,14 +772,14 @@ public final class PhysicalWork {
         return trades.get(job).start().apply(village, body).map(task -> new Assignment(job, task));
     }
 
-    private List<Villager> unemployedAround(Village village) {
+    private List<Actor> unemployedAround(Village village) {
         var center = village.site().center();
         var centerPos = new BlockPos(center.x(), center.y(), center.z());
         var box = new AABB(centerPos).inflate(VILLAGE_RADIUS);
-        return level.getEntitiesOfClass(Villager.class, box, villager -> isUnemployedAdult(villager)
+        return level.getEntitiesOfClass(Actor.class, box, villager -> isUnemployedAdult(villager)
                         && !offDuty.test(villager.getUUID())).stream()
-                .sorted(Comparator.comparingDouble((Villager villager) -> villager.blockPosition().distSqr(centerPos))
-                        .thenComparing(Villager::getUUID))
+                .sorted(Comparator.comparingDouble((Actor villager) -> villager.blockPosition().distSqr(centerPos))
+                        .thenComparing(Actor::getUUID))
                 .toList();
     }
 
@@ -788,9 +788,9 @@ public final class PhysicalWork {
      * workstation (a lectern, a cartography table...) is left to vanilla, or work would keep it busy
      * forever and it would never take the job (first playtest: no librarians, no cartographers).
      */
-    private static boolean isUnemployedAdult(Villager villager) {
-        return villager.isAlive() && !villager.isBaby()
+    private static boolean isUnemployedAdult(Actor villager) {
+        return Townsfolk.grown(villager)
                 && villager.getVillagerData().profession().is(VillagerProfession.NONE)
-                && !villager.getBrain().hasMemoryValue(MemoryModuleType.POTENTIAL_JOB_SITE);
+                && villager.jobSite().isEmpty();
     }
 }

@@ -64,6 +64,11 @@ public final class CityMustGrowNeoForge {
         bus.addListener(ServerStartedEvent.class, event -> mod.onServerStarted(event.getServer()));
         bus.addListener(ServerStoppedEvent.class, event -> mod.onServerStopped());
         bus.addListener(ServerTickEvent.Post.class, event -> mod.onServerTick(event.getServer()));
+        bus.addListener(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, event -> {
+            if (!event.getLevel().isClientSide()) {
+                mod.onEntityLoad(event.getEntity());
+            }
+        });
         bus.addListener(RegisterCommandsEvent.class, event -> mod.registerCommands(event.getDispatcher(),
                 event.getBuildContext()));
         bus.addListener(AddServerReloadListenersEvent.class,
