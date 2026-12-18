@@ -101,14 +101,20 @@ O planeador, as receitas e os caminhos já estão no `core` e são puros. O que 
 
 Passos, um PR cada:
 
-1. **`core.growth.GrowthProgram`**: a orquestração passa para o `core`, atrás de portas (terreno,
-   desenhos, contagem de ofícios). O `LevelGrowth` passa a chamá-la. *Pronto quando:* todos os
-   GameTests de crescimento passam sem mudar, e um teste do `core` cresce uma vila do nível 1 ao 6
-   em terreno falso.
+1. **`core.app.GrowthProgram`**: o que a vila faz depois de decidir passa para o `core`:
+   - o que a impede de começar (calma, limite de obras, bibliotecário, cartógrafo);
+   - erguer num lote novo, melhorar o que está de pé, juntar-se a um vizinho, ou ir para o tamanho
+     mais pequeno;
+   - retirar a câmara velha.
+
+   O mundo entra por portas: desenhos, obras conhecidas e quem pode trabalhar. O `LevelGrowth`
+   passa a chamá-lo. *Pronto quando:* todos os GameTests passam sem mudar e há testes unitários de
+   cada caminho.
 2. **Ensaio em seco** (`Growth.replay(seed, posição, terreno, n)`): crescimento rápido, sem
    blocos; devolve os passos (lotes, receitas, rotações, caminhos, muralha). *Pronto quando:* a
-   mesma seed dá a mesma lista, e uma propriedade jqwik confirma que `replay(n)` é prefixo de
-   `replay(n + 1)`.
+   mesma seed dá a mesma lista; uma propriedade jqwik confirma que `replay(n)` é prefixo de
+   `replay(n + 1)`; e um teste com o conteúdo do mod cresce uma vila do nível 1 ao 6 em terreno
+   falso.
 3. **A vila gerada é o ensaio**: a `VillageStructure` gera as peças de `replay(n)` para um nível
    fixo na config (por exemplo, o 3), até o passo 4 o tornar sorteado. A adoção regista o mesmo. *Pronto quando:* o teste de
    independência da ordem dos chunks passa, e uma vila gerada adotada tem os lotes e obras que o
