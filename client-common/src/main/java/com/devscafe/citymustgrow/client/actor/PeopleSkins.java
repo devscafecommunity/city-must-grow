@@ -1,0 +1,55 @@
+package com.devscafe.citymustgrow.client.actor;
+
+import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.protocol.ActorView;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+
+/**
+ * The skin each of the people wears (decision vida-social-e-gente-propria §4): the one drawn for
+ * their outfit and look ({@code textures/entity/people/<outfit>_<look>.png}, made by
+ * {@code client-common/tools/people_skins.py}); or, if a resource pack puts skins in
+ * {@code textures/entity/people/custom/}, one of those for everyone, chosen by who they are. The
+ * custom skins are looked up again every so often, so a pack turned on shows without a restart.
+ */
+public final class PeopleSkins {
+
+    /** Where a resource pack puts the skins it wants the people to wear. */
+    static final String CUSTOM = "textures/entity/people/custom";
+    /** How often the custom skins are looked up again (milliseconds). */
+    static final long LOOK_AGAIN_MS = 10_000;
+
+    private static List<Identifier> custom = List.of();
+    private static long lookedAt = Long.MIN_VALUE;
+
+    private PeopleSkins() {
+    }
+
+    /** The skin of someone wearing {@code outfit}, who is {@code who}. */
+    public static Identifier of(String outfit, UUID who) {
+        var custom = custom();
+        if (!custom.isEmpty()) {
+            return custom.get(Math.floorMod(who.hashCode(), custom.size()));
+        }
+        return generated(outfit, ActorView.look(who));
+    }
+
+    /** The generated skin of {@code outfit}, look {@code look}. */
+    static Identifier generated(String outfit, int look) {
+        String worn = ActorView.OUTFITS.contains(outfit) ? outfit : ActorView.DEFAULT_OUTFIT;
+        return Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, "textures/entity/people/" + worn + "_" + look + ".png");
+    }
+
+    private static synchronized List<Identifier> custom() {
+        long now = System.currentTimeMillis();
+        if (now - lookedAt >= LOOK_AGAIN_MS) {
+            lookedAt = now;
+            var minecraft = Minecraft.getInstance();
+            custom = minecraft == null ? List.of() : minecraft.getResourceManager()
+                    .listResources(CUSTOM, id -> id.getPath().endsWith(".png")).keySet().stream().sorted().toList();
+        }
+        return custom;
+    }
+}
