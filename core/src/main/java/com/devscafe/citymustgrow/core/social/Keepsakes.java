@@ -13,6 +13,8 @@ public final class Keepsakes {
 
     /** A friend gives a keepsake at most once in this many days. */
     public static final long EVERY_DAYS = 7;
+    /** A spouse gives one at most once in this many days. */
+    public static final long EVERY_DAYS_WED = 3;
 
     /** {@code count} of {@code item}. */
     public record Keepsake(ResourceId item, int count) {

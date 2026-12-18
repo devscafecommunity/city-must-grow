@@ -29,3 +29,4 @@ logs/
 # jqwik
 .jqwik-database
 .envrc
+__pycache__/

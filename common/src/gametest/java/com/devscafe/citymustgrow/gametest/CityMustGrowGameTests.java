@@ -258,6 +258,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_villager_talks_takes_gifts_and_remembers", SocialGameTests::aVillagerTalksTakesGiftsAndRemembers),
             new Entry("a_villager_takes_gestures_talks_of_others_and_remembers",
                     SocialGameTests::aVillagerTakesGesturesTalksOfOthersAndRemembers),
+            new Entry("a_player_who_courted_long_enough_marries_with_the_dowry",
+                    SocialGameTests::aPlayerWhoCourtedLongEnoughMarriesWithTheDowry),
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
             new Entry("roads_go_round_water_and_pave_only_natural_soil",
                     NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),

@@ -141,6 +141,7 @@ public final class Ambient {
     static final int GREET_WARY = 4;
     static final int GREET_FRIEND = 2;
     static final int GREET_MOOD = 2;
+    static final int GREET_SPOUSE = 2;
 
     /** What can be talked about overheard, and in how many ways (each a saying and its answer). */
     enum Subject {
@@ -192,6 +193,11 @@ public final class Ambient {
                     ? Conversation.pick(random, GREET + "mood." + mood.key(), GREET_MOOD)
                     : Conversation.pick(random, GREET + "friend." + time.key(), GREET_FRIEND, Part.text(player));
         };
+    }
+
+    /** What the player's spouse says passing them by at {@code time}. */
+    public static Line spouseGreeting(InhabitantId person, Time time, String player, long day) {
+        return Conversation.pick(Conversation.draw(person, day, 102), GREET + "spouse." + time.key(), GREET_SPOUSE, Part.text(player));
     }
 
     /**

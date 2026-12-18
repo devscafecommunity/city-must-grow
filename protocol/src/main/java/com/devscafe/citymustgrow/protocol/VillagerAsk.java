@@ -41,7 +41,15 @@ public record VillagerAsk(int entity, What what) implements CustomPacketPayload 
         /** A tease: for friends. */
         TEASE,
         /** A word of comfort: for a bad hour. */
-        COMFORT
+        COMFORT,
+        /** Court them: begin it, or a scene of it. */
+        COURT,
+        /** Ask them to marry. */
+        PROPOSE,
+        /** Persuade them to tell what they would not today. */
+        PERSUADE,
+        /** Intimidate them into it. */
+        INTIMIDATE
     }
 
     public static final Type<VillagerAsk> TYPE = new Type<>(ProtocolVersion.channel("villager_ask"));

@@ -61,6 +61,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Actor extends PathfinderMob implements ActorView, RangedAttackMob {
 
+    private static final EntityDataAccessor<String> OUTFIT =
+            SynchedEntityData.defineId(Actor.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> CLOTHES_COLOR =
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.INT);
     /** How much a path avoids the blocks next to water (vanilla default: 8, the same as no penalty for most mobs: 0). */
@@ -117,6 +119,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         this.combatant = persona.combatant();
         this.ambientParticle = persona.ambientParticle();
         entityData.set(CLOTHES_COLOR, persona.clothesColor());
+        entityData.set(OUTFIT, ActorView.outfitOf(persona.id().path()));
         setCustomName(Component.translatable(persona.nameKey()));
         setCustomNameVisible(true);
         for (var slot : EquipmentSlot.values()) {
@@ -225,6 +228,11 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     }
 
     @Override
+    public String outfit() {
+        return entityData.get(OUTFIT);
+    }
+
+    @Override
     public int clothesColor() {
         return entityData.get(CLOTHES_COLOR);
     }
@@ -233,6 +241,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(CLOTHES_COLOR, ActorView.DEFAULT_CLOTHES_COLOR);
+        builder.define(OUTFIT, ActorView.DEFAULT_OUTFIT);
     }
 
     @Override
@@ -371,6 +380,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         persona = input.read("persona", VillageCodecs.RESOURCE_ID);
         village = input.read("village", VillageCodecs.VILLAGE_ID);
         entityData.set(CLOTHES_COLOR, input.getIntOr("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR));
+        entityData.set(OUTFIT, persona.map(id -> ActorView.outfitOf(id.path())).orElse(ActorView.DEFAULT_OUTFIT));
         combatant = input.getBooleanOr("combatant", false);
         ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);
         formerLife = input.read("former_life", VillagerLife.CODEC);

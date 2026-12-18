@@ -53,6 +53,9 @@ public final class VillagerScreen extends KitScreen {
     /** The gestures on the card: something done for them rather than said. */
     static final List<VillagerAsk.What> GESTURES = List.of(VillagerAsk.What.COMPLIMENT, VillagerAsk.What.JOKE,
             VillagerAsk.What.TEASE, VillagerAsk.What.COMFORT);
+    /** Pressing, courting: what may follow a refusal or a friendship. */
+    static final List<VillagerAsk.What> DEEDS = List.of(VillagerAsk.What.PERSUADE, VillagerAsk.What.INTIMIDATE,
+            VillagerAsk.What.COURT, VillagerAsk.What.PROPOSE);
     /** Topic buttons in a row. */
     static final int PER_ROW = 4;
 
@@ -84,7 +87,7 @@ public final class VillagerScreen extends KitScreen {
 
     @Override
     protected int maxHeight() {
-        return 270;
+        return 290;
     }
 
     @Override
@@ -123,6 +126,13 @@ public final class VillagerScreen extends KitScreen {
                     .enabled(card::known).tooltip(Component.translatable(key + ".tip")).width(Sizing.fill()));
         }
         topics.add(gestures);
+        var deeds = ui.row().width(Sizing.fill());
+        for (var what : DEEDS) {
+            String key = "citymustgrow.villager.act." + what.name().toLowerCase(Locale.ROOT);
+            deeds.add(ui.button(Component.translatable(key), () -> server.accept(new VillagerAsk(card.entity(), what)))
+                    .enabled(card::known).tooltip(Component.translatable(key + ".tip")).width(Sizing.fill()));
+        }
+        topics.add(deeds);
         return ui.window(ui.framed(Frame.PLANK, title).width(Sizing.fill()), about,
                 ui.framed(Frame.INSET, said).width(Sizing.fill())
                         .height(Sizing.fixed(SPEECH_LINES * ui.lineHeight() + ui.theme().inside(Frame.INSET).vertical())),
