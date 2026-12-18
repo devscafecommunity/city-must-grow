@@ -79,7 +79,18 @@ public final class Ambient {
      * @param moment   which talk of the day this is: talks a moment apart are not the same talk
      */
     public record Scene(Voice speaker, Voice listener, Kin kin, Band band, String player, List<Chronicle.Entry> news, Mood mood,
-                        Optional<ResourceId> wanted, Time time, long day, long moment) {
+                        Optional<ResourceId> wanted, Time time, long day, long moment, Optional<Third> third) {
+
+        /** A scene with nobody else on the speaker's mind. */
+        public Scene(Voice speaker, Voice listener, Kin kin, Band band, String player, List<Chronicle.Entry> news, Mood mood,
+                     Optional<ResourceId> wanted, Time time, long day, long moment) {
+            this(speaker, listener, kin, band, player, news, mood, wanted, time, day, moment, Optional.empty());
+        }
+
+        /** How the two get on, kin aside. */
+        public Bond bond() {
+            return kin == Kin.NONE ? Bond.between(speaker.id(), listener.id()) : Bond.NONE;
+        }
 
         public Scene {
             Objects.requireNonNull(speaker, "speaker");
@@ -91,6 +102,29 @@ public final class Ambient {
             Objects.requireNonNull(mood, "mood");
             Objects.requireNonNull(wanted, "wanted");
             Objects.requireNonNull(time, "time");
+            Objects.requireNonNull(third, "third");
+        }
+    }
+
+    /** Someone else the speaker has on their mind: a friend or a rival of theirs. */
+    public record Third(String name, Bond bond) {
+
+        public Third {
+            Objects.requireNonNull(name, "name");
+            if (bond == Bond.NONE) {
+                throw new IllegalArgumentException("a friend or a rival");
+            }
+        }
+    }
+
+    /**
+     * What a player overhears, the saying and its answer, and what the listener now thinks of the
+     * player for it ({@code hearsay}: +1 heard well of, −1 ill, 0 nothing; word of mouth).
+     */
+    public record Exchange(List<Line> lines, int hearsay) {
+
+        public Exchange {
+            lines = List.copyOf(lines);
         }
     }
 
@@ -110,10 +144,10 @@ public final class Ambient {
 
     /** What can be talked about overheard, and in how many ways (each a saying and its answer). */
     enum Subject {
-        NEWS("news", 3),
+        NEWS("news", 4),
         PLAYER_GOOD("player.good", 3),
         PLAYER_BAD("player.bad", 3),
-        SPOUSES("kin.spouses", 4),
+        SPOUSES("kin.spouses", 5),
         PARENT("kin.parent", 3),
         CHILD("kin.child", 3),
         SIBLINGS("kin.siblings", 2),
@@ -123,8 +157,12 @@ public final class Ambient {
         THRIVING("mood.thriving", 2),
         WANTED("wanted", 3),
         WORK("work", 3),
-        TIME("time", 2),
-        TEMPER("temper", 2);
+        TIME("time", 3),
+        TEMPER("temper", 4),
+        FRIENDS("bond.friends", 3),
+        RIVALS("bond.rivals", 3),
+        ABOUT_FRIEND("about.friend", 3),
+        ABOUT_RIVAL("about.rival", 3);
 
         final String key;
         final int ways;
@@ -160,7 +198,7 @@ public final class Ambient {
      * What a player overhears: the speaker says something and the listener answers, as two lines
      * (the speaker's, then the listener's). The same scene says the same.
      */
-    public static List<Line> exchange(Scene scene) {
+    public static Exchange exchange(Scene scene) {
         var random = Conversation.draw(scene.speaker().id(), scene.day(), 202 + 7 * scene.moment());
         var subject = subject(scene, random);
         int which = random.nextInt(subject.ways);
@@ -176,7 +214,8 @@ public final class Ambient {
             said.add(part);
             answered.add(part);
         });
-        return List.of(new Line(key + ".a", "", said), new Line(key + ".b", "", answered));
+        int hearsay = subject == Subject.PLAYER_GOOD ? 1 : subject == Subject.PLAYER_BAD ? -1 : 0;
+        return new Exchange(List.of(new Line(key + ".a", "", said), new Line(key + ".b", "", answered)), hearsay);
     }
 
     /** What the two talk about: drawn among what there is to say, the weightier more often. */
@@ -206,6 +245,13 @@ public final class Ambient {
             case CALM -> {
             }
         }
+        switch (scene.bond()) {
+            case FRIENDS -> add(weighed, Subject.FRIENDS, 2);
+            case RIVALS -> add(weighed, Subject.RIVALS, 3);
+            case NONE -> {
+            }
+        }
+        scene.third().ifPresent(third -> add(weighed, third.bond() == Bond.FRIENDS ? Subject.ABOUT_FRIEND : Subject.ABOUT_RIVAL, 2));
         if (scene.wanted().isPresent()) {
             add(weighed, Subject.WANTED, 1);
         }
@@ -230,6 +276,7 @@ public final class Ambient {
             case PLAYER_GOOD, PLAYER_BAD -> Optional.of(Part.text(scene.player()));
             case WANTED -> scene.wanted().map(building -> Part.of(Kind.BUILDING, building.toString()));
             case WORK -> scene.speaker().job().map(job -> Part.of(Kind.JOB, job.toString()));
+            case ABOUT_FRIEND, ABOUT_RIVAL -> scene.third().map(third -> Part.text(third.name()));
             default -> Optional.empty();
         };
     }

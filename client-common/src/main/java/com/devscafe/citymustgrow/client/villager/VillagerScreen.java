@@ -49,7 +49,12 @@ public final class VillagerScreen extends KitScreen {
 
     /** The topics on the card, in order, and their buttons' words. */
     static final List<VillagerAsk.What> TOPICS = List.of(VillagerAsk.What.NEWS, VillagerAsk.What.RUMOURS,
-            VillagerAsk.What.WORK, VillagerAsk.What.FAMILY, VillagerAsk.What.VILLAGE, VillagerAsk.What.FAVOUR);
+            VillagerAsk.What.WORK, VillagerAsk.What.FAMILY, VillagerAsk.What.PEOPLE, VillagerAsk.What.VILLAGE, VillagerAsk.What.FAVOUR);
+    /** The gestures on the card: something done for them rather than said. */
+    static final List<VillagerAsk.What> GESTURES = List.of(VillagerAsk.What.COMPLIMENT, VillagerAsk.What.JOKE,
+            VillagerAsk.What.TEASE, VillagerAsk.What.COMFORT);
+    /** Topic buttons in a row. */
+    static final int PER_ROW = 4;
 
     /** The server's answer to what the player asked: shown if it is this card's person's. */
     public void said(VillagerSays says) {
@@ -79,7 +84,7 @@ public final class VillagerScreen extends KitScreen {
 
     @Override
     protected int maxHeight() {
-        return 240;
+        return 270;
     }
 
     @Override
@@ -103,14 +108,21 @@ public final class VillagerScreen extends KitScreen {
                 : "citymustgrow.villager.stranger"), Tone.INK).tone(() -> speech != null ? Tone.INK : Tone.MUTED)
                 .wrap().maxLines(SPEECH_LINES).width(Sizing.fill());
         var topics = ui.column().width(Sizing.fill());
-        for (int row = 0; row < TOPICS.size(); row += 3) {
+        for (int row = 0; row < TOPICS.size(); row += PER_ROW) {
             var buttons = ui.row().width(Sizing.fill());
-            for (var what : TOPICS.subList(row, Math.min(TOPICS.size(), row + 3))) {
+            for (var what : TOPICS.subList(row, Math.min(TOPICS.size(), row + PER_ROW))) {
                 buttons.add(ui.button(Component.translatable("citymustgrow.villager.topic." + what.name().toLowerCase(Locale.ROOT)),
                         () -> server.accept(new VillagerAsk(card.entity(), what))).enabled(card::known).width(Sizing.fill()));
             }
             topics.add(buttons);
         }
+        var gestures = ui.row().width(Sizing.fill());
+        for (var what : GESTURES) {
+            String key = "citymustgrow.villager.act." + what.name().toLowerCase(Locale.ROOT);
+            gestures.add(ui.button(Component.translatable(key), () -> server.accept(new VillagerAsk(card.entity(), what)))
+                    .enabled(card::known).tooltip(Component.translatable(key + ".tip")).width(Sizing.fill()));
+        }
+        topics.add(gestures);
         return ui.window(ui.framed(Frame.PLANK, title).width(Sizing.fill()), about,
                 ui.framed(Frame.INSET, said).width(Sizing.fill())
                         .height(Sizing.fixed(SPEECH_LINES * ui.lineHeight() + ui.theme().inside(Frame.INSET).vertical())),

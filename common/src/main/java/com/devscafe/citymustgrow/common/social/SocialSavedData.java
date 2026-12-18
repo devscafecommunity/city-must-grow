@@ -5,7 +5,9 @@ import com.devscafe.citymustgrow.common.persistence.LenientCodecs;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.social.Acquaintances;
 import com.devscafe.citymustgrow.core.social.Favour;
+import com.devscafe.citymustgrow.core.social.Memory;
 import com.devscafe.citymustgrow.core.social.Relation;
+import com.devscafe.citymustgrow.core.social.Ties;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.mojang.serialization.Codec;
@@ -26,8 +28,16 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class SocialSavedData extends SavedData {
 
-    /** 1: relations and favours per village. */
-    public static final int FORMAT = 1;
+    /** 1: relations and favours per village; 2: and what else each keeps of each player (ties, a memory). */
+    public static final int FORMAT = 2;
+
+    private static final Codec<Memory> MEMORY = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.xmap(name -> Memory.Kind.valueOf(name.toUpperCase(java.util.Locale.ROOT)), Memory.Kind::key)
+                    .fieldOf("kind").forGetter(Memory::kind),
+            Codec.LONG.fieldOf("day").forGetter(Memory::day),
+            VillageCodecs.RESOURCE_ID.lenientOptionalFieldOf("item").forGetter(Memory::item),
+            Codec.BOOL.optionalFieldOf("told", false).forGetter(Memory::told)
+    ).apply(instance, Memory::new));
 
     private static final Codec<Favour> FAVOUR = RecordCodecBuilder.create(instance -> instance.group(
             VillageCodecs.RESOURCE_ID.fieldOf("item").forGetter(Favour::item),
@@ -38,7 +48,7 @@ public final class SocialSavedData extends SavedData {
 
     /** One person and one player of one village, as saved. */
     record Saved(VillageId village, UUID person, UUID player, int value, long lastTalk, long giftDay, int giftsToday,
-                 Optional<Favour> favour) {
+                 Optional<Favour> favour, long gestureDay, long keepsakeDay, long hearsayDay, Optional<Memory> memory) {
 
         static final Codec<Saved> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 VillageCodecs.VILLAGE_ID.fieldOf("village").forGetter(Saved::village),
@@ -48,7 +58,11 @@ public final class SocialSavedData extends SavedData {
                 Codec.LONG.fieldOf("last_talk").forGetter(Saved::lastTalk),
                 Codec.LONG.fieldOf("gift_day").forGetter(Saved::giftDay),
                 Codec.INT.fieldOf("gifts_today").forGetter(Saved::giftsToday),
-                FAVOUR.lenientOptionalFieldOf("favour").forGetter(Saved::favour)
+                FAVOUR.lenientOptionalFieldOf("favour").forGetter(Saved::favour),
+                Codec.LONG.optionalFieldOf("gesture_day", -1L).forGetter(Saved::gestureDay),
+                Codec.LONG.optionalFieldOf("keepsake_day", -1L).forGetter(Saved::keepsakeDay),
+                Codec.LONG.optionalFieldOf("hearsay_day", -1L).forGetter(Saved::hearsayDay),
+                MEMORY.lenientOptionalFieldOf("memory").forGetter(Saved::memory)
         ).apply(instance, Saved::new));
     }
 
@@ -69,7 +83,8 @@ public final class SocialSavedData extends SavedData {
         var byVillage = new TreeMap<VillageId, List<Acquaintances.Entry>>();
         saved.forEach(entry -> byVillage.computeIfAbsent(entry.village(), id -> new ArrayList<>())
                 .add(new Acquaintances.Entry(new InhabitantId(entry.person()), entry.player(),
-                        new Relation(entry.value(), entry.lastTalk(), entry.giftDay(), entry.giftsToday()), entry.favour())));
+                        new Relation(entry.value(), entry.lastTalk(), entry.giftDay(), entry.giftsToday()), entry.favour(),
+                        new Ties(entry.gestureDay(), entry.keepsakeDay(), entry.hearsayDay(), entry.memory()))));
         byVillage.forEach((village, entries) -> of(village).restore(entries));
     }
 
@@ -82,7 +97,8 @@ public final class SocialSavedData extends SavedData {
         var saved = new ArrayList<Saved>();
         villages.forEach((village, acquaintances) -> acquaintances.entries().forEach(entry -> saved.add(new Saved(village,
                 entry.person().value(), entry.player(), entry.relation().value(), entry.relation().lastTalk(),
-                entry.relation().giftDay(), entry.relation().giftsToday(), entry.favour()))));
+                entry.relation().giftDay(), entry.relation().giftsToday(), entry.favour(), entry.ties().gestureDay(),
+                entry.ties().keepsakeDay(), entry.ties().hearsayDay(), entry.ties().memory()))));
         return saved;
     }
 }

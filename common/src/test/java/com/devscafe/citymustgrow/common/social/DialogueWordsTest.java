@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.social.Ambient;
+import com.devscafe.citymustgrow.core.social.Bond;
+import com.devscafe.citymustgrow.core.social.Gesture;
+import com.devscafe.citymustgrow.core.social.Memory;
+import com.devscafe.citymustgrow.core.social.Ties;
 import com.devscafe.citymustgrow.core.social.Band;
 import com.devscafe.citymustgrow.core.social.Conversation;
 import com.devscafe.citymustgrow.core.social.Conversation.Facts;
@@ -67,12 +71,31 @@ class DialogueWordsTest {
     private static Facts facts(int person, long day, int shape) {
         var news = shape == 0 ? List.of(new Chronicle.Entry(day, "born", 2)) : List.<Chronicle.Entry>of();
         var rumours = shape == 2 ? List.of(new Rumour("Vila Nova", 3, false), new Rumour("Sé", 6, true)) : List.<Rumour>of();
+        var others = switch (shape) {
+            case 0 -> List.<Conversation.Other>of();
+            case 1 -> List.of(new Conversation.Other(new InhabitantId(new UUID(day, 1)), "Rita", Ambient.Kin.values()[(int) (day % 5)]));
+            default -> java.util.stream.IntStream.range(0, 12)
+                    .mapToObj(other -> new Conversation.Other(new InhabitantId(new UUID(other * 31L + day, person)), "Rui", Ambient.Kin.NONE))
+                    .toList();
+        };
+        var routine = Conversation.Routine.values()[(int) ((person + day + shape) % 3)];
         return new Facts("Ribeira", job(person), person % 3 == 2, 1 + (int) ((person + day) % 5), shape == 3 && person % 2 == 0,
                 shape % 2 == 0 && person % 2 == 0 ? Optional.of("Ana") : Optional.empty(), shape == 2 ? 2 : 0,
                 shape == 1 ? List.of("Rui & Eva") : List.of(), news, rumours, shape, shape == 1 ? 1 : 0, (shape * 30 + person * 7) % 100,
                 shape == 2 && person % 4 == 0,
                 shape == 3 ? Optional.of(ResourceId.parse("citymustgrow:well")) : Optional.empty(),
-                shape == 0 ? Optional.of(new Need(PLANKS, 9)) : Optional.empty());
+                shape == 0 ? Optional.of(new Need(PLANKS, 9)) : Optional.empty(), others, routine);
+    }
+
+    /** What someone may keep of the player, by {@code which}: nothing, each memory, a keepsake long ago. */
+    private static Ties ties(int which, long day) {
+        var kinds = Memory.Kind.values();
+        if (which < kinds.length) {
+            var kind = kinds[which];
+            boolean gift = kind == Memory.Kind.LOVED_GIFT || kind == Memory.Kind.DISLIKED_GIFT;
+            return Ties.NONE.remembering(new Memory(kind, day - 1, gift ? Optional.of(PLANKS) : Optional.empty(), false));
+        }
+        return which == kinds.length ? Ties.NONE.gave(day - 30) : Ties.NONE;
     }
 
     /** Everything said over the sweep. */
@@ -87,6 +110,13 @@ class DialogueWordsTest {
                         var open = shape == 1 ? Optional.of(new Favour(PLANKS, 9, 2, day)) : Optional.<Favour>empty();
                         for (var topic : Topic.values()) {
                             said.add(Conversation.answer(id, relation, topic, facts(person, day, shape), open, day).line());
+                            said.add(Conversation.encounter(id, relation, ties((person + shape + topic.ordinal()) % 9, day), topic,
+                                    facts(person, day, shape), open, day).line());
+                        }
+                        for (var gesture : Gesture.values()) {
+                            for (var mood : Mood.values()) {
+                                said.add(gesture.taken(id, relation, shape == 3 ? Ties.NONE.gestured(day) : Ties.NONE, mood, day).line());
+                            }
                         }
                     }
                 }
@@ -110,8 +140,10 @@ class DialogueWordsTest {
                                         new Ambient.Voice(new InhabitantId(new UUID(day, person)), "Rui", Optional.empty()), kin, band,
                                         "Steve", List.of(new Chronicle.Entry(4, "born", 1)), mood,
                                         day % 2 == 0 ? Optional.of(ResourceId.parse("citymustgrow:market")) : Optional.empty(),
-                                        Ambient.Time.values()[(int) ((day + moment) % 4)], 5, moment + 3 * day);
-                                said.addAll(Ambient.exchange(scene));
+                                        Ambient.Time.values()[(int) ((day + moment) % 4)], 5, moment + 3 * day,
+                                        moment == 0 ? Optional.empty()
+                                                : Optional.of(new Ambient.Third("Eva", moment == 1 ? Bond.FRIENDS : Bond.RIVALS)));
+                                said.addAll(Ambient.exchange(scene).lines());
                             }
                         }
                     }
@@ -150,6 +182,7 @@ class DialogueWordsTest {
         }
         var unsaid = keys("pt_pt").stream()
                 .filter(key -> key.startsWith("citymustgrow.talk.") || key.startsWith("citymustgrow.gossip.")
+                        || key.startsWith("citymustgrow.act.")
                         || key.startsWith("citymustgrow.greet.") && !key.equals("citymustgrow.greet.said"))
                 .filter(key -> !spoken.contains(key)).toList();
         assertThat(unsaid).as("words nobody says").isEmpty();
@@ -160,7 +193,8 @@ class DialogueWordsTest {
         var portuguese = Files.readString(LANG.resolve("pt_pt.json"));
         var english = Files.readString(LANG.resolve("en_us.json"));
         for (var key : keys("pt_pt")) {
-            if (key.startsWith("citymustgrow.talk.") || key.startsWith("citymustgrow.gossip.") || key.startsWith("citymustgrow.greet.")) {
+            if (key.startsWith("citymustgrow.talk.") || key.startsWith("citymustgrow.gossip.") || key.startsWith("citymustgrow.greet.")
+                    || key.startsWith("citymustgrow.act.")) {
                 assertThat(arguments(english, key)).as(key).isEqualTo(arguments(portuguese, key));
             }
         }
