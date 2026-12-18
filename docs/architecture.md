@@ -525,6 +525,15 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   `debug grow why` mostra. Uma necessidade com `nextLevel` responde primeiro com o que a
   `LevelRule` seguinte pede (`LevelRule.buildingsAsked`) e a vila ainda não tem: é assim que uma
   vila com tudo em ordem continua a construir.
+- `GrowthProgram` (`core.app`) é o que a vila faz com o que decidiu
+  ([`formula-das-vilas.md`](decisions/formula-das-vilas.md), passo 1):
+  - `held` diz o que a impede de começar (calma, limite de obras, bibliotecário, cartógrafo);
+  - `raise` melhora o que está de pé, junta um vizinho, ou ergue num lote novo (no tamanho mais
+    pequeno se o primeiro não cabe);
+  - `retireOldSeat` retira a câmara velha.
+
+  O mundo entra por portas (`Designs`, `Works`, `Hands`). O `LevelGrowth` liga-as aos templates,
+  ao `WorksSavedData` e às regras do servidor; um ensaio em seco usa `Hands.ALWAYS`.
 - `VillageGrowth.grow` percorre as necessidades por essa ordem (uma obra de cada vez) até uma
   arrancar. Dentro de uma necessidade, a resposta sem lugar dá a vez à seguinte; a resposta sem
   materiais fecha a necessidade (a vila poupa para ela) e passa-se à necessidade seguinte, exceto
