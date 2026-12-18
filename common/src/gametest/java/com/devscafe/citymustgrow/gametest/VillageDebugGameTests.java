@@ -36,16 +36,23 @@ final class VillageDebugGameTests {
     private static final int APART = 200;
     private static final int SIDE = 23;
     private static final int ROOF = 6;
+    /**
+     * The works test needs room for a house within its walls (the box is walled with barriers: a
+     * house outside it could never be walked to, so none is planned there), and no roof over it.
+     */
+    private static final int WIDE_SIDE = 47;
+    private static final int WIDE_ROOF = 8;
+    private static final BlockPos WIDE_CENTER = new BlockPos(24, 1, 24);
 
     private VillageDebugGameTests() {
     }
 
     static void debugCommandsShapeAVillageAndItsWorks(GameTestHelper helper) {
-        clear(helper);
+        clearWide(helper);
         var level = helper.getLevel();
         var dimension = dimension(helper);
         var works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
-        var center = helper.absolutePos(new BlockPos(12, 1, 12));
+        var center = helper.absolutePos(WIDE_CENTER);
         var name = "Oficina " + UUID.randomUUID().toString().substring(0, 8);
         executeAt(helper, center, "citymustgrow debug found " + name);
         var village = village(helper, name);
@@ -124,7 +131,7 @@ final class VillageDebugGameTests {
         villages(helper).remove(village.id());
         dimension.network().forget(village.id());
         lot.ifPresent(found -> works.forget(village.id(), found));
-        clear(helper);
+        clearWide(helper);
         helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
         helper.succeed();
     }
@@ -200,6 +207,13 @@ final class VillageDebugGameTests {
     }
 
     /** Grass at the plot's floor and nothing above it. */
+    private static void clearWide(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(WIDE_SIDE, WIDE_ROOF, WIDE_SIDE))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(WIDE_SIDE, 0, WIDE_SIDE))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+    }
+
     private static void clear(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(SIDE, ROOF, SIDE))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
