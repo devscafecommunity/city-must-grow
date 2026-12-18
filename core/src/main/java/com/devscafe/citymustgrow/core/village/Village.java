@@ -316,10 +316,18 @@ public final class Village {
         }
     }
 
-    /** {@code amount} children are born today to the village's couples. */
+    /**
+     * {@code amount} children are born today to the village's couples. The weddings of note it took
+     * to have them (an elopement, an arranged match...) go into the chronicle; plain ones are only
+     * talked about.
+     */
     public void bear(int amount) {
         requireNonNegative(amount);
         census.bear(amount, day());
+        var noted = new java.util.TreeMap<String, Long>();
+        census.lastMatched().stream().filter(wedding -> wedding.kind().noted())
+                .forEach(wedding -> noted.merge(wedding.kind().chronicleKey(), 1L, Long::sum));
+        noted.forEach((key, count) -> life.chronicle().record(day(), key, count));
     }
 
     /** Up to {@code amount} villagers leave; population never drops below zero. Returns who left. */

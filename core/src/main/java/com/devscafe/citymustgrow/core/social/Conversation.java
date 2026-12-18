@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.core.social.Line.Kind;
 import com.devscafe.citymustgrow.core.social.Line.Part;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
+import com.devscafe.citymustgrow.core.village.Wedding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -94,11 +95,23 @@ public final class Conversation {
      * @param need       what a favour may ask for, if the village lacks anything
      * @param others     the village's other people, as this one knows them
      * @param routine    what they are doing
+     * @param weddings   the marriages the village talks of (news and tales), the latest first
+     * @param own        their own marriage as they tell it, if the village's register has it
      */
     public record Facts(String village, Optional<ResourceId> job, boolean serving, int level, boolean child,
                         Optional<String> spouse, int children, List<String> parents, List<Chronicle.Entry> news,
                         List<Rumour> rumours, long threats, long deaths, int prosperity, boolean rationing,
-                        Optional<ResourceId> wanted, Optional<Need> need, List<Other> others, Routine routine) {
+                        Optional<ResourceId> wanted, Optional<Need> need, List<Other> others, Routine routine,
+                        List<Wedding.Told> weddings, Optional<Wedding.Told> own) {
+
+        /** What a person knows, with no marriages to talk of. */
+        public Facts(String village, Optional<ResourceId> job, boolean serving, int level, boolean child,
+                     Optional<String> spouse, int children, List<String> parents, List<Chronicle.Entry> news,
+                     List<Rumour> rumours, long threats, long deaths, int prosperity, boolean rationing,
+                     Optional<ResourceId> wanted, Optional<Need> need, List<Other> others, Routine routine) {
+            this(village, job, serving, level, child, spouse, children, parents, news, rumours, threats, deaths, prosperity,
+                    rationing, wanted, need, others, routine, List.of(), Optional.empty());
+        }
 
         public Facts(String village, Optional<ResourceId> job, boolean serving, int level, boolean child,
                      Optional<String> spouse, int children, List<String> parents, List<Chronicle.Entry> news,
@@ -124,6 +137,8 @@ public final class Conversation {
             Objects.requireNonNull(need, "need");
             others = List.copyOf(others);
             Objects.requireNonNull(routine, "routine");
+            weddings = List.copyOf(weddings);
+            Objects.requireNonNull(own, "own");
         }
     }
 
@@ -183,6 +198,14 @@ public final class Conversation {
     static final int PEOPLE_BOND = 4;
     static final int PEOPLE_NEUTRAL = 3;
     static final int FAMILY_WED = 3;
+    /** A wedding that is news, told by its kind; one with a player from outside. */
+    static final int WEDDING_NEWS = 3;
+    static final int WEDDING_OUTSIDER = 3;
+    /** A tale of an older marriage. */
+    static final int TALE = 2;
+    /** Their own marriage, by its kind and by its tale. */
+    static final int FAMILY_MATCH = 2;
+    static final int FAMILY_TALE = 2;
     /** Pressed into talking, they tell as they would to someone they are friendly with. */
     static final int YIELDED = 20;
 
@@ -324,6 +347,12 @@ public final class Conversation {
 
     /** What they say of someone else of the village: family first, then a friend or a rival, else anyone. */
     private static Line people(InhabitantId person, Facts facts, SimRandom random) {
+        var tales = facts.weddings().stream().filter(told -> told.tale().isPresent()).toList();
+        if (!tales.isEmpty() && random.nextInt(3) == 0) {
+            // Who married whom, and how it went: the lore of the village.
+            var told = tales.get(random.nextInt(tales.size()));
+            return pick(random, TALK + "tale." + told.tale().orElseThrow().key(), TALE, Part.text(told.first()), Part.text(told.second()));
+        }
         if (facts.others().isEmpty()) {
             return pick(random, TALK + "people.none", PEOPLE_NONE);
         }
@@ -376,6 +405,11 @@ public final class Conversation {
     }
 
     private static Line news(InhabitantId person, Facts facts, long day, SimRandom random) {
+        var weddings = facts.weddings().stream().filter(Wedding.Told::recent).toList();
+        if (!weddings.isEmpty() && random.nextInt(2) == 0) {
+            // A wedding is the talk of the village: who, and what kind of wedding it was.
+            return wedding(weddings.get(random.nextInt(weddings.size())), random);
+        }
         var recent = facts.news().stream().filter(entry -> day - entry.day() <= NEWS_DAYS).toList();
         if (recent.isEmpty()) {
             // Nothing to tell: how they say so is theirs.
@@ -384,6 +418,13 @@ public final class Conversation {
         // The newest is the talk of the village; now and then something a little older.
         var entry = recent.get(Math.max(0, recent.size() - 1 - random.nextInt(Math.min(2, recent.size()))));
         return pick(random, TALK + "news", NEWS, new Part(Kind.CHRONICLE, entry.key(), entry.amount()));
+    }
+
+    /** A wedding told as news. */
+    private static Line wedding(Wedding.Told told, SimRandom random) {
+        var names = new Part[] {Part.text(told.first()), Part.text(told.second())};
+        return told.outsider() ? pick(random, TALK + "wedding.outsider", WEDDING_OUTSIDER, names)
+                : pick(random, TALK + "wedding." + told.kind().key(), WEDDING_NEWS, names);
     }
 
     private static Line rumours(Facts facts, SimRandom random) {
@@ -429,6 +470,14 @@ public final class Conversation {
     }
 
     private static Line family(Facts facts, SimRandom random) {
+        if (facts.spouse().isPresent() && facts.own().isPresent() && random.nextInt(2) == 0) {
+            // How they came to marry, and how it goes: their own part of the village's lore.
+            var own = facts.own().get();
+            var spouse = Part.text(facts.spouse().get());
+            return own.tale().filter(tale -> tale != Wedding.Tale.MOURNED).isPresent()
+                    ? pick(random, TALK + "family.tale." + own.tale().orElseThrow().key(), FAMILY_TALE, spouse)
+                    : pick(random, TALK + "family.match." + own.kind().key(), FAMILY_MATCH, spouse);
+        }
         if (facts.spouse().isPresent() && facts.children() > 0) {
             return pick(random, TALK + "family.married_children", FAMILY, Part.text(facts.spouse().get()),
                     Part.number(facts.children()));

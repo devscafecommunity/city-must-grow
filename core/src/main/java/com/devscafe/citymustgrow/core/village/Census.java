@@ -15,7 +15,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.function.Predicate;
 
 /**
  * The people of a village, by name: the village's population is how many of them live
@@ -34,6 +33,10 @@ import java.util.function.Predicate;
  * <p>Deterministic: names, ids and couples come from a stream derived from the village's seed and
  * a serial number, never from the village's own random stream (the simulation's draws stay as
  * they were before villages had a census).
+ *
+ * <p>Couples are made by {@link Matchmaking}, not at random, and every marriage it makes (and every
+ * one with a player) goes into the census's register ({@link #weddings()}), so the village's people
+ * can tell how each couple came to be and how they fare.
  */
 public final class Census {
 
@@ -43,15 +46,23 @@ public final class Census {
     public static final int NEWCOMER_AGE_DAYS = 20;
     /** Parents, grandparents and great-grandparents of the living are remembered. */
     public static final int REMEMBERED_GENERATIONS = 3;
+    /** Of the marriages of people no longer remembered, the register keeps this many of the latest. */
+    public static final int REMEMBERED_WEDDINGS = 16;
     private static final int NAME_ATTEMPTS = 8;
 
-    /** Persisted state: everyone remembered, in the order they came, and the next serial. */
-    public record State(List<Inhabitant> people, long serial) {
+    /** Persisted state: everyone remembered, in the order they came, the next serial and the register of marriages. */
+    public record State(List<Inhabitant> people, long serial, List<Wedding> weddings) {
 
         public static final State EMPTY = new State(List.of(), 0);
 
         public State {
             people = List.copyOf(people);
+            weddings = List.copyOf(weddings);
+        }
+
+        /** A census saved before it kept a register of marriages. */
+        public State(List<Inhabitant> people, long serial) {
+            this(people, serial, List.of());
         }
     }
 
@@ -62,6 +73,10 @@ public final class Census {
     private int living;
     /** How many of the living bear each full name (a newcomer's name is drawn again if taken). */
     private final Map<String, Integer> livingNames = new TreeMap<>();
+    /** The register of marriages, oldest first. */
+    private final List<Wedding> weddings = new ArrayList<>();
+    /** The marriages the last {@link #bear} made. */
+    private List<Wedding> lastMatched = List.of();
 
     public Census(long seed, PersonNamer namer) {
         this.seed = seed;
@@ -76,13 +91,16 @@ public final class Census {
         people.clear();
         state.people().forEach(person -> people.put(person.id(), person));
         serial = state.serial();
+        weddings.clear();
+        weddings.addAll(state.weddings());
+        lastMatched = List.of();
         living = 0;
         livingNames.clear();
         people.values().stream().filter(Inhabitant::living).forEach(this::countIn);
     }
 
     public State state() {
-        return new State(List.copyOf(people.values()), serial);
+        return new State(List.copyOf(people.values()), serial, weddings);
     }
 
     /** How many live in the village: its population. */
@@ -179,18 +197,20 @@ public final class Census {
     }
 
     /**
-     * {@code count} children born today to the village's couples; singles marry if there are
-     * fewer couples than births. A village with no possible couple has fatherless children:
-     * they still count.
+     * {@code count} children born today to the village's couples; singles marry ({@link Matchmaking})
+     * if there are fewer couples than births: every couple the matchmaking finds, as the old random
+     * pairing married every single. A village with no possible couple has fatherless children: they
+     * still count.
      */
     public List<Inhabitant> bear(int count, long day) {
         var born = new ArrayList<Inhabitant>();
+        lastMatched = List.of();
         if (count <= 0) {
             return born;
         }
         var couples = couples(day);
         if (couples.size() < count) {
-            marrySingles(day);
+            lastMatched = matchmake(day, Integer.MAX_VALUE);
             couples = couples(day);
         }
         for (int i = 0; i < count; i++) {
@@ -255,6 +275,7 @@ public final class Census {
         var person = people.get(id);
         if (person != null && person.living()) {
             set(person.withState(Inhabitant.State.DEAD, day).withBody(Optional.empty()));
+            weddings.replaceAll(wedding -> wedding.lasting() && wedding.of(id) ? wedding.endedOn(day) : wedding);
             prune();
         }
     }
@@ -295,6 +316,18 @@ public final class Census {
     }
 
     /**
+     * {@code first} and {@code second} marry on {@code day}, a marriage of {@code kind} begun as fond
+     * as {@code affection}: it goes into the register. Returns the register's entry.
+     */
+    public Wedding marry(InhabitantId first, InhabitantId second, Wedding.Kind kind, long day, int affection) {
+        marry(first, second);
+        var wedding = new Wedding(first, people.get(first).given(), second, people.get(second).given(), kind, day, affection,
+                false, -1);
+        weddings.add(wedding);
+        return wedding;
+    }
+
+    /**
      * {@code person} marries someone from outside the village (a player, decision
      * vida-social-e-gente-propria §3): their spouse is an id the census does not know, and they are
      * no longer single for the village's matches.
@@ -305,6 +338,126 @@ public final class Census {
             throw new IllegalArgumentException("cannot wed " + person + " to " + outsider);
         }
         set(found.withSpouse(Optional.of(outsider)));
+    }
+
+    /**
+     * As {@link #wedOutsider(InhabitantId, InhabitantId)}, and into the register: a marriage of
+     * {@code kind} on {@code day} with someone called {@code outsiderName}, begun as fond as
+     * {@code affection}. Returns the register's entry.
+     */
+    public Wedding wedOutsider(InhabitantId person, InhabitantId outsider, String outsiderName, Wedding.Kind kind, long day,
+                               int affection) {
+        wedOutsider(person, outsider);
+        var wedding = new Wedding(person, people.get(person).given(), outsider, outsiderName, kind, day, affection, true, -1);
+        weddings.add(wedding);
+        return wedding;
+    }
+
+    /** The register of marriages, oldest first: of the people remembered, and the latest of the rest. */
+    public List<Wedding> weddings() {
+        return List.copyOf(weddings);
+    }
+
+    /** The marriages the last {@link #bear} made (none if it needed none). */
+    public List<Wedding> lastMatched() {
+        return lastMatched;
+    }
+
+    /** The marriage {@code person} is in now, if the register has it. */
+    public Optional<Wedding> weddingOf(InhabitantId person) {
+        return weddings.reversed().stream().filter(wedding -> wedding.lasting() && wedding.of(person)).findFirst();
+    }
+
+    /**
+     * The marriages the village talks of on {@code day}, as told: the recent ones (news), and those
+     * with a tale to tell, the latest first. Ended marriages are told only while the loss is fresh.
+     */
+    public List<Wedding.Told> talkOfWeddings(long day) {
+        return weddings.reversed().stream()
+                .filter(wedding -> wedding.lasting() || day - wedding.ended() <= MOURNING_TOLD_DAYS)
+                .map(wedding -> wedding.told(day))
+                .filter(told -> told.recent() || told.tale().isPresent())
+                .toList();
+    }
+
+    /** A marriage ended by a death is talked of this many days after. */
+    public static final long MOURNING_TOLD_DAYS = 14;
+
+    /** Whether {@code person}'s spouse is gone (dead or left): a widow or widower, free to marry again after mourning. */
+    public boolean widowed(Inhabitant person) {
+        var spouse = person.spouse();
+        if (spouse.isEmpty()) {
+            return false;
+        }
+        var known = people.get(spouse.get());
+        if (known != null) {
+            return !known.living();
+        }
+        // A spouse forgotten by the census: widowed if the register says the marriage ended.
+        return weddings.stream().anyMatch(wedding -> !wedding.lasting() && wedding.of(person.id()) && wedding.of(spouse.get()));
+    }
+
+    /** Whether {@code person}, widowed, has mourned long enough by {@code day} to marry again. */
+    public boolean mourned(Inhabitant person, long day) {
+        if (!widowed(person)) {
+            return true;
+        }
+        var spouse = person.spouse().map(people::get);
+        long lost = spouse.isPresent() ? spouse.get().since()
+                : weddings.stream().filter(wedding -> wedding.of(person.id()) && !wedding.lasting()).mapToLong(Wedding::ended).max()
+                        .orElse(Long.MIN_VALUE / 2);
+        return day - lost >= Matchmaking.MOURNING_DAYS;
+    }
+
+    /** Whether {@code person} is free to marry on {@code day}: grown, living, and with no spouse, or widowed. */
+    public boolean single(Inhabitant person, long day) {
+        return person.living() && person.adult(day) && (person.spouse().isEmpty() || widowed(person));
+    }
+
+    /**
+     * Whether {@code person}'s house is one of standing: they, a parent of theirs or someone of their
+     * family name serves an office of the village.
+     */
+    public boolean standing(Inhabitant person) {
+        return standing(person, housesOfStanding());
+    }
+
+    private boolean standing(Inhabitant person, Set<String> houses) {
+        return houses.contains(person.family()) || person.parents().stream().map(people::get)
+                .anyMatch(parent -> parent != null && parent.living() && parent.serving());
+    }
+
+    /** The family names of those serving an office. */
+    private Set<String> housesOfStanding() {
+        var houses = new TreeSet<String>();
+        people.values().stream().filter(other -> other.living() && other.serving()).forEach(other -> houses.add(other.family()));
+        return houses;
+    }
+
+    /** Whether the village has a cleric to give a dispensation. */
+    public boolean hasCleric() {
+        return people.values().stream().anyMatch(person -> person.living() && person.office().filter(Inhabitant.CLERIC::equals).isPresent());
+    }
+
+    /** Cousins share a grandparent (and are no closer kin): they marry only by a cleric's dispensation. */
+    public boolean cousins(Inhabitant a, Inhabitant b) {
+        if (kin(a, b)) {
+            return false;
+        }
+        var grandparents = new TreeSet<InhabitantId>();
+        for (var parent : a.parents()) {
+            var known = people.get(parent);
+            if (known != null) {
+                grandparents.addAll(known.parents());
+            }
+        }
+        for (var parent : b.parents()) {
+            var known = people.get(parent);
+            if (known != null && known.parents().stream().anyMatch(grandparents::contains)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Close kin never marry: parent and child, or two who share a parent. */
@@ -330,25 +483,18 @@ public final class Census {
         return couples;
     }
 
-    private void marrySingles(long day) {
-        // A spouse the census does not know is someone from outside (a player): still married.
-        Predicate<Inhabitant> single = person -> person.adult(day)
-                && person.spouse().filter(spouse -> !people.containsKey(spouse) || people.get(spouse).living()).isEmpty();
-        var singles = new ArrayList<>(livingPeople().stream().filter(single).toList());
+    /** Up to {@code wanted} couples among the singles, by {@link Matchmaking}, wed and registered. */
+    private List<Wedding> matchmake(long day, int wanted) {
+        var houses = housesOfStanding();
+        var singles = livingPeople().stream().filter(person -> single(person, day))
+                .map(person -> new Matchmaking.Single(person, standing(person, houses), widowed(person), mourned(person, day)))
+                .toList();
         var random = draw();
-        for (int i = singles.size() - 1; i > 0; i--) {
-            Collections.swap(singles, i, random.nextInt(i + 1));
+        var made = new ArrayList<Wedding>();
+        for (var match : Matchmaking.match(singles, wanted, hasCleric(), this::cousins, this::kin, random)) {
+            made.add(marry(match.first().id(), match.second().id(), match.kind(), day, match.affection()));
         }
-        while (singles.size() >= 2) {
-            var first = singles.removeFirst();
-            for (var other : singles) {
-                if (!kin(first, other)) {
-                    marry(first.id(), other.id());
-                    singles.remove(other);
-                    break;
-                }
-            }
-        }
+        return List.copyOf(made);
     }
 
     /** Forgets the dead and the gone who are no ancestor of the living (a departed one still with a body stays). */
@@ -374,6 +520,17 @@ public final class Census {
             generation = new TreeSet<>(parents);
         }
         people.keySet().retainAll(keep);
+        // The register keeps the marriages of those remembered, and the latest few of the rest.
+        var kept = new ArrayList<Wedding>();
+        int others = 0;
+        for (var wedding : weddings.reversed()) {
+            boolean remembered = people.containsKey(wedding.first()) || people.containsKey(wedding.second());
+            if (remembered || others++ < REMEMBERED_WEDDINGS) {
+                kept.add(wedding);
+            }
+        }
+        weddings.clear();
+        weddings.addAll(kept.reversed());
     }
 
     private Inhabitant named(Inhabitant person, SimRandom random) {

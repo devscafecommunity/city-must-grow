@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.core.social;
 
 import com.devscafe.citymustgrow.core.village.InhabitantId;
 import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.Wedding;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,6 +13,12 @@ import java.util.Optional;
  * temper does not frown on the player's conduct; a scene a day adds to it as the two suit each other;
  * the family must not stand against it; and the proposal asks a confidant, the courtship ripe and a
  * dowry for the village. No children with the player, no wedding in a click.
+ *
+ * <p>Not every marriage is a noble one ({@link Wedding.Kind}, decision §8): a humble family is
+ * content with a shorter courtship and a feast at the bell instead of a dowry; a couple whose family
+ * stands against it may run off ({@link #elope}); a family may offer a hand to a player of good name
+ * without any courtship, and a widow or someone in want may take a brave player's protection
+ * ({@link #offer}); a widowed player marries again more quietly.
  *
  * @param village  the village of the one courted
  * @param person   the one courted
@@ -33,6 +40,14 @@ public record Courtship(VillageId village, InhabitantId person, int progress, lo
     public static final int WEDDING_TO_FAMILY = 10;
     /** What the one courted or married thinks of a player courting someone else. */
     public static final int JEALOUSY = -20;
+    /** A humble family is content with a courtship this far along. */
+    public static final int VILLAGE_RIPE = 60;
+    /** Loaves for the feast at the bell, a village wedding's gift to the family and the village. */
+    public static final int FEAST = 6;
+    /** Loaves for a widowed player's quieter wedding. */
+    public static final int QUIET_FEAST = 3;
+    /** The name (fame) a family wants of a player before it offers them a hand. */
+    public static final int ARRANGED_FAME = 25;
 
     static final String COURT = "citymustgrow.court.";
 
@@ -61,21 +76,39 @@ public record Courtship(VillageId village, InhabitantId person, int progress, lo
         }
     }
 
-    /** A player married to one of a village's people, since a day; widowed if they died. */
-    public record Marriage(VillageId village, InhabitantId spouse, long since, boolean widowed) {
+    /** A player married to one of a village's people, since a day; widowed if they died; and what kind of marriage. */
+    public record Marriage(VillageId village, InhabitantId spouse, long since, boolean widowed, Wedding.Kind kind) {
 
         public Marriage {
             Objects.requireNonNull(village, "village");
             Objects.requireNonNull(spouse, "spouse");
+            Objects.requireNonNull(kind, "kind");
+        }
+
+        /** A marriage made before there were kinds: the noble one, the only kind there was. */
+        public Marriage(VillageId village, InhabitantId spouse, long since, boolean widowed) {
+            this(village, spouse, since, widowed, Wedding.Kind.NOBLE);
         }
     }
 
-    /** What came of a step: what was said, the courtship after (empty if none or ended), a relation change. */
-    public record Step(Line line, Optional<Courtship> courtship, int delta, boolean refusedForGood, boolean wed) {
+    /**
+     * What came of a step: what was said, the courtship after (empty if none or ended), a relation
+     * change, and if they are wed, the kind of the marriage.
+     */
+    public record Step(Line line, Optional<Courtship> courtship, int delta, boolean refusedForGood, boolean wed, Wedding.Kind kind) {
 
         public Step {
             Objects.requireNonNull(line, "line");
             Objects.requireNonNull(courtship, "courtship");
+            Objects.requireNonNull(kind, "kind");
+        }
+
+        public Step(Line line, Optional<Courtship> courtship, int delta, boolean refusedForGood, boolean wed) {
+            this(line, courtship, delta, refusedForGood, wed, Wedding.Kind.NOBLE);
+        }
+
+        static Step wed(Line line, int delta, Wedding.Kind kind) {
+            return new Step(line, Optional.empty(), delta, false, true, kind);
         }
 
         static Step said(Line line) {
@@ -160,25 +193,149 @@ public record Courtship(VillageId village, InhabitantId person, int progress, lo
 
     /**
      * The proposal on {@code day}: ripe, a confidant, the family not against it ({@code against}: the
-     * names of those of the family who are not), and the dowry brought ({@code dowry}).
+     * names of those of the family who are not), and the dowry brought ({@code dowry}). The noble
+     * marriage, as before there were other kinds.
      */
     public Step propose(Relation relation, List<String> against, boolean dowry, long day) {
+        return propose(new Proposal(relation, against, false, false, false, false, dowry ? DOWRY : 0, 0, Conduct.UNKNOWN, false), day);
+    }
+
+    /**
+     * What the player's offer meets: how the one asked stands with them, the family, and what the
+     * player brings.
+     *
+     * @param relation       how the one asked stands with the player
+     * @param against        the names of those of the family who stand against the player
+     * @param humble         the family has no standing (no office among them): a village wedding will do
+     * @param widowed        the one asked is widowed and has mourned
+     * @param playerWidowed  the player is widowed: they marry again, quietly
+     * @param hungry         the village rations its food: bread is worth more than love
+     * @param emeralds       the emeralds the player carries
+     * @param bread          the loaves the player carries
+     * @param conduct        what the player has shown of themselves
+     * @param familyFond     the family (or, with none, the village's elder) holds the player a friend
+     */
+    public record Proposal(Relation relation, List<String> against, boolean humble, boolean widowed, boolean playerWidowed,
+                           boolean hungry, int emeralds, int bread, Conduct conduct, boolean familyFond) {
+
+        public Proposal {
+            Objects.requireNonNull(relation, "relation");
+            against = List.copyOf(against);
+            Objects.requireNonNull(conduct, "conduct");
+        }
+    }
+
+    /**
+     * What a marriage of a kind costs the player and does to the people around: emeralds (the dowry)
+     * and bread (the feast) for the village's stock, what the family, the village and the spouse think
+     * of the player after, and how fond of each other the two start ({@link Wedding#affection}).
+     */
+    public record Terms(int emeralds, int bread, int family, int village, int spouse, int affection) {
+    }
+
+    /** What family members of the one who ran off with the player think the worse of them for it. */
+    public static final int ELOPED_TO_FAMILY = -30;
+
+    /** The terms of a marriage of {@code kind} with the player; {@code hungry}: the village rations. */
+    public static Terms terms(Wedding.Kind kind, boolean hungry) {
+        return switch (kind) {
+            case NOBLE -> new Terms(DOWRY, 0, WEDDING_TO_FAMILY, 0, 5, 60);
+            case VILLAGE -> new Terms(0, FEAST, WEDDING_TO_FAMILY, 3, 5, 55);
+            case ELOPEMENT -> new Terms(0, 0, ELOPED_TO_FAMILY, -2, 10, 70);
+            case ARRANGED -> new Terms(0, 0, 15, 0, 0, 5);
+            case CONVENIENCE -> new Terms(0, hungry ? FEAST : 0, 5, 0, 5, 0);
+            case REMARRIAGE -> new Terms(0, QUIET_FEAST, WEDDING_TO_FAMILY, 0, 5, 45);
+            case DISPENSATION -> new Terms(0, 0, 0, 0, 0, 30);
+        };
+    }
+
+    /**
+     * The proposal on {@code day} (decision §3 and §8): the courtship ripe for the family (a humble
+     * one is content sooner), a confidant, the family not against it; then the kind: a widowed player
+     * marries again quietly, a dowry makes it noble, a humble family takes a feast instead.
+     */
+    public Step propose(Proposal proposal, long day) {
         var random = Conversation.draw(person, day, 720);
         var temper = Temper.of(person);
-        if (progress < RIPE) {
+        if (progress < (proposal.humble() ? VILLAGE_RIPE : RIPE)) {
             return new Step(Conversation.pick(random, COURT + "propose.early." + temper.key(), 2), Optional.of(this), -1, false, false);
         }
-        if (relation.band() != Band.CONFIDANT) {
+        if (proposal.relation().band() != Band.CONFIDANT) {
             return new Step(Conversation.pick(random, COURT + "propose.unsure", 2), Optional.of(this), 0, false, false);
         }
-        if (!against.isEmpty()) {
-            return new Step(Conversation.pick(random, COURT + "propose.family", 2, Line.Part.text(String.join(" & ", against))),
+        if (!proposal.against().isEmpty()) {
+            return new Step(Conversation.pick(random, COURT + "propose.family", 2, Line.Part.text(String.join(" & ", proposal.against()))),
                     Optional.of(this), 0, false, false);
         }
-        if (!dowry) {
+        Wedding.Kind kind;
+        if (proposal.playerWidowed()) {
+            kind = Wedding.Kind.REMARRIAGE;
+        } else if (progress >= RIPE && proposal.emeralds() >= DOWRY || !proposal.humble()) {
+            kind = Wedding.Kind.NOBLE;
+        } else {
+            kind = Wedding.Kind.VILLAGE;
+        }
+        var terms = terms(kind, proposal.hungry());
+        if (proposal.emeralds() < terms.emeralds()) {
             return new Step(Conversation.pick(random, COURT + "propose.dowry", 2, Line.Part.number(DOWRY)), Optional.of(this), 0,
                     false, false);
         }
-        return new Step(Conversation.pick(random, COURT + "propose.yes." + temper.key(), 2), Optional.empty(), 5, false, true);
+        if (proposal.bread() < terms.bread()) {
+            return new Step(Conversation.pick(random, COURT + "propose.feast", 2, Line.Part.number(terms.bread())), Optional.of(this), 0,
+                    false, false);
+        }
+        var line = kind == Wedding.Kind.NOBLE ? Conversation.pick(random, COURT + "propose.yes." + temper.key(), 2)
+                : Conversation.pick(random, COURT + "wed." + kind.key(), 2);
+        return Step.wed(line, terms.spouse(), kind);
+    }
+
+    /**
+     * The player asks {@code person} ({@code suitor}), whom they do not court, on {@code day}, the
+     * player's heart free ({@code heart}: courting nobody, married to nobody living): a widow or
+     * someone of a hungry village takes a brave player's protection (convenience); a family fond of a
+     * player of good name gives the hand (arranged); else nothing, as before.
+     */
+    public static Step offer(InhabitantId person, Suitor suitor, Heart heart, Proposal proposal, long day) {
+        var random = Conversation.draw(person, day, 740);
+        var band = proposal.relation().band();
+        boolean free = heart.courting().isEmpty() && heart.married().filter(marriage -> !marriage.widowed()).isEmpty();
+        if (!free || !suitor.adult() || suitor.married() || suitor.serving()) {
+            return Step.said(notCourted(person, day));
+        }
+        if ((proposal.widowed() || proposal.hungry()) && proposal.conduct().valor() >= Conduct.TRAIT_AT && band.atLeast(Band.FRIENDLY)
+                && proposal.against().isEmpty()) {
+            var terms = terms(Wedding.Kind.CONVENIENCE, proposal.hungry());
+            if (proposal.bread() < terms.bread()) {
+                return Step.said(Conversation.pick(random, COURT + "propose.feast", 2, Line.Part.number(terms.bread())));
+            }
+            return Step.wed(Conversation.pick(random, COURT + "wed.convenience", 2), terms.spouse(), Wedding.Kind.CONVENIENCE);
+        }
+        if (proposal.familyFond() && proposal.conduct().fame() >= ARRANGED_FAME && band.atLeast(Band.NEUTRAL)
+                && proposal.against().isEmpty()) {
+            return Step.wed(Conversation.pick(random, COURT + "wed.arranged", 2), terms(Wedding.Kind.ARRANGED, false).spouse(),
+                    Wedding.Kind.ARRANGED);
+        }
+        return Step.said(notCourted(person, day));
+    }
+
+    /**
+     * The two run off together on {@code day}: the courtship ripe as for a humble family, a confidant,
+     * and a family that stands against it (else there is no need: they should ask properly). The
+     * family will not forgive it soon.
+     */
+    public Step elope(Proposal proposal, long day) {
+        var random = Conversation.draw(person, day, 750);
+        var temper = Temper.of(person);
+        if (progress < VILLAGE_RIPE) {
+            return new Step(Conversation.pick(random, COURT + "propose.early." + temper.key(), 2), Optional.of(this), -1, false, false);
+        }
+        if (proposal.relation().band() != Band.CONFIDANT) {
+            return new Step(Conversation.pick(random, COURT + "propose.unsure", 2), Optional.of(this), 0, false, false);
+        }
+        if (proposal.against().isEmpty()) {
+            return new Step(Conversation.pick(random, COURT + "elope.no_need", 2), Optional.of(this), 0, false, false);
+        }
+        return Step.wed(Conversation.pick(random, COURT + "wed.elopement", 2, Line.Part.text(String.join(" & ", proposal.against()))),
+                terms(Wedding.Kind.ELOPEMENT, false).spouse(), Wedding.Kind.ELOPEMENT);
     }
 }

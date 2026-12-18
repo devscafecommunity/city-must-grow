@@ -55,7 +55,7 @@ public final class VillagerScreen extends KitScreen {
             VillagerAsk.What.TEASE, VillagerAsk.What.COMFORT);
     /** Pressing, courting: what may follow a refusal or a friendship. */
     static final List<VillagerAsk.What> DEEDS = List.of(VillagerAsk.What.PERSUADE, VillagerAsk.What.INTIMIDATE,
-            VillagerAsk.What.COURT, VillagerAsk.What.PROPOSE);
+            VillagerAsk.What.COURT, VillagerAsk.What.PROPOSE, VillagerAsk.What.ELOPE);
     /** Topic buttons in a row. */
     static final int PER_ROW = 4;
 

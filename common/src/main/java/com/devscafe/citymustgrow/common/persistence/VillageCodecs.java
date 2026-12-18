@@ -18,6 +18,7 @@ import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.core.village.VillageLevel;
 import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.core.village.VillageSnapshot;
+import com.devscafe.citymustgrow.core.village.Wedding;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -160,9 +161,29 @@ public final class VillageCodecs {
             RESOURCE_ID.lenientOptionalFieldOf("trade").forGetter(Inhabitant::trade)
     ).apply(instance, Inhabitant::new));
 
+    /** A kind of marriage by its name; an unknown one (a newer save) reads as noble. */
+    public static final Codec<Wedding.Kind> WEDDING_KIND = Codec.STRING.xmap(
+            raw -> Arrays.stream(Wedding.Kind.values()).filter(kind -> kind.name().equalsIgnoreCase(raw)).findFirst()
+                    .orElse(Wedding.Kind.NOBLE),
+            Wedding.Kind::key);
+
+    public static final Codec<Wedding> WEDDING = RecordCodecBuilder.create(instance -> instance.group(
+            INHABITANT_ID.fieldOf("first").forGetter(Wedding::first),
+            Codec.STRING.lenientOptionalFieldOf("first_name", "").forGetter(Wedding::firstName),
+            INHABITANT_ID.fieldOf("second").forGetter(Wedding::second),
+            Codec.STRING.lenientOptionalFieldOf("second_name", "").forGetter(Wedding::secondName),
+            WEDDING_KIND.lenientOptionalFieldOf("kind", Wedding.Kind.NOBLE).forGetter(Wedding::kind),
+            Codec.LONG.lenientOptionalFieldOf("day", 0L).forGetter(Wedding::day),
+            Codec.INT.lenientOptionalFieldOf("affection", 0).forGetter(Wedding::affection),
+            Codec.BOOL.lenientOptionalFieldOf("outsider", false).forGetter(Wedding::outsider),
+            Codec.LONG.lenientOptionalFieldOf("ended", -1L).forGetter(Wedding::ended)
+    ).apply(instance, Wedding::new));
+
+    /** A census saved before the register of marriages has an empty one. */
     public static final Codec<Census.State> CENSUS = RecordCodecBuilder.create(instance -> instance.group(
             INHABITANT.listOf().lenientOptionalFieldOf("people", List.of()).forGetter(Census.State::people),
-            Codec.LONG.lenientOptionalFieldOf("serial", 0L).forGetter(Census.State::serial)
+            Codec.LONG.lenientOptionalFieldOf("serial", 0L).forGetter(Census.State::serial),
+            LenientCodecs.skipping(WEDDING, "wedding").lenientOptionalFieldOf("weddings", List.of()).forGetter(Census.State::weddings)
     ).apply(instance, Census.State::new));
 
     /** Every field but the level and the census: a record codec takes sixteen fields at most. */
