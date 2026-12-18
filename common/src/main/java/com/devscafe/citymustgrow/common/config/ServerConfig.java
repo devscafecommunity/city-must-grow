@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.core.app.VillageMerger;
 import com.devscafe.citymustgrow.core.colony.ColonySettings;
 import com.devscafe.citymustgrow.core.colony.Composition;
+import com.devscafe.citymustgrow.core.village.Boom;
 import com.devscafe.citymustgrow.core.village.Decline;
 import com.devscafe.citymustgrow.core.village.Lifecycle;
 import com.devscafe.citymustgrow.core.village.VillageId;
@@ -20,12 +21,20 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}, off: a village trades at its merchant or its board), and how villages decline. Read
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}, off: a village trades at its merchant or its board), how villages decline and how young ones boom. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                            Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
-                           boolean cartographerRequired, boolean vanillaTrading, Decline decline) {
+                           boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom) {
+
+    /** Young villages boom as the mod ships it ({@link Boom#DEFAULT}). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                        boolean cartographerRequired, boolean vanillaTrading, Decline decline) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired,
+                vanillaTrading, decline, Boom.DEFAULT);
+    }
 
     /** Villages decline as the mod ships it ({@link Decline#DEFAULT}). */
     public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
@@ -55,7 +64,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT, true, false, Decline.DEFAULT);
+            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -117,7 +126,19 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 colonization(object(json, "colonization"), problems),
                 flag(object(json, "cartography") == null ? null : object(json, "cartography").get("required"), true),
                 flag(object(json, "trading") == null ? null : object(json, "trading").get("vanilla"), false),
-                decline(object(json, "decline"), problems));
+                decline(object(json, "decline"), problems),
+                boom(object(json, "boom"), problems));
+    }
+
+    /** The boom section (decision geracao-de-vilas §10): the switch and its numbers. */
+    private static Boom boom(JsonObject json, Consumer<String> problems) {
+        var d = Boom.DEFAULT;
+        return new Boom(json == null || flag(json.get("enabled"), d.enabled()),
+                whole(json, "pioneers", d.pioneers(), 0, problems),
+                whole(json, "until_level", d.untilLevel(), 1, problems),
+                whole(json, "arrival_permille", d.arrivalPermille(), 0, 1000, problems),
+                whole(json, "most_per_day", d.mostPerDay(), 0, problems),
+                whole(json, "truce_days", d.truceDays(), 0, problems));
     }
 
     /** The decline section (decision historia-das-vilas §4): the switch and its numbers. */
@@ -216,6 +237,14 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         declineJson.addProperty("grace_days", decline.graceDays());
         declineJson.addProperty("leave_permille", decline.leavePermille());
         json.add("decline", declineJson);
+        var boomJson = new JsonObject();
+        boomJson.addProperty("enabled", boom.enabled());
+        boomJson.addProperty("pioneers", boom.pioneers());
+        boomJson.addProperty("until_level", boom.untilLevel());
+        boomJson.addProperty("arrival_permille", boom.arrivalPermille());
+        boomJson.addProperty("most_per_day", boom.mostPerDay());
+        boomJson.addProperty("truce_days", boom.truceDays());
+        json.add("boom", boomJson);
         return json;
     }
 

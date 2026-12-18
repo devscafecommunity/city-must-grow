@@ -100,6 +100,8 @@ public final class ServerRuntime {
             scheduler.add(Every.ticks(LevelDefense.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.defense()::step)));
             scheduler.add(gated.apply(Switches.System.DEFENSE, dimension.defense()::holdIndoors));
+            scheduler.add(Every.ticks(com.devscafe.citymustgrow.common.defense.FoundingTruce.STEP_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.DEFENSE, () -> dimension.truce().step())));
             scheduler.add(Every.ticks(LevelCare.STEP_TICKS, level::getGameTime,
                     gated.apply(Switches.System.DEFENSE, dimension.care()::step)));
             scheduler.add(Every.ticks(LevelCensus.STEP_TICKS, level::getGameTime, dimension.census()::step));

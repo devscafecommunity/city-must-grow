@@ -1,22 +1,28 @@
 package com.devscafe.citymustgrow.core.village;
 
 /**
- * How the village has fared over time (decision {@code historia-das-vilas.md} §4): the highest
- * level it ever reached, how many days in a row it was seen short of its own level, and how many
- * days in a row it lived through hard times (prosperity below what its level expects).
+ * How the village has fared over time (decision {@code historia-das-vilas.md} §4): the day it was
+ * founded, the highest level it ever reached, how many days in a row it was seen short of its own
+ * level, and how many days in a row it lived through hard times (prosperity below what its level
+ * expects).
  *
  * <p>Days short of the level count once per village day, and only on days somebody looked: a
  * village nobody watches cannot be judged by what only the world shows (its guards, its wall).
  */
 public final class Fortune {
 
-    /** No day judged yet. */
-    static final long NEVER = Long.MIN_VALUE;
+    /** No day judged, or founded, that anyone knows of. */
+    public static final long NEVER = Long.MIN_VALUE;
 
-    /** The saved form. */
-    public record State(int peak, int shortDays, long judgedDay, int hardDays) {
+    /** The saved form; {@code founded} is {@link #NEVER} for a village saved before it was kept. */
+    public record State(int peak, int shortDays, long judgedDay, int hardDays, long founded) {
 
-        public static final State NEW = new State(VillageLevel.HAMLET, 0, NEVER, 0);
+        public static final State NEW = new State(VillageLevel.HAMLET, 0, NEVER, 0, NEVER);
+
+        /** Founded long ago, as far as anyone knows. */
+        public State(int peak, int shortDays, long judgedDay, int hardDays) {
+            this(peak, shortDays, judgedDay, hardDays, NEVER);
+        }
 
         public State {
             peak = Math.max(VillageLevel.HAMLET, peak);
@@ -29,6 +35,17 @@ public final class Fortune {
     private int shortDays;
     private long judgedDay = NEVER;
     private int hardDays;
+    private long founded = NEVER;
+
+    /** The day the village was founded; empty for one founded before the day was kept. */
+    public java.util.OptionalLong founded() {
+        return founded == NEVER ? java.util.OptionalLong.empty() : java.util.OptionalLong.of(founded);
+    }
+
+    /** The village was founded on {@code day}. */
+    void foundedOn(long day) {
+        founded = day;
+    }
 
     /** The highest level the village ever reached: what its works keep the style of. */
     public int peak() {
@@ -81,7 +98,7 @@ public final class Fortune {
     }
 
     State state() {
-        return new State(peak, shortDays, judgedDay, hardDays);
+        return new State(peak, shortDays, judgedDay, hardDays, founded);
     }
 
     void restore(State saved) {
@@ -89,5 +106,6 @@ public final class Fortune {
         shortDays = saved.shortDays();
         judgedDay = saved.judgedDay();
         hardDays = saved.hardDays();
+        founded = saved.founded();
     }
 }

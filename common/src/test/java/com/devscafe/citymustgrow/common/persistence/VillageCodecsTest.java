@@ -32,12 +32,13 @@ class VillageCodecsTest {
     @Test
     void how_a_village_has_fared_is_saved_with_its_life() {
         var life = new Life.State(0, 0, java.util.List.of(), new java.util.TreeMap<>(), java.util.List.of(),
-                new com.devscafe.citymustgrow.core.village.Fortune.State(5, 3, 41, 9));
+                new com.devscafe.citymustgrow.core.village.Fortune.State(5, 3, 41, 9, 12));
 
         var saved = VillageCodecs.LIFE.encodeStart(JsonOps.INSTANCE, life).getOrThrow();
 
         assertThat(VillageCodecs.LIFE.parse(JsonOps.INSTANCE, saved).getOrThrow()).isEqualTo(life);
-        assertThat(saved.toString()).contains("\"peak\":5").contains("\"short_days\":3").contains("\"hard_days\":9");
+        assertThat(saved.toString()).contains("\"peak\":5").contains("\"short_days\":3").contains("\"hard_days\":9")
+                .contains("\"founded\":12");
     }
 
     @Test

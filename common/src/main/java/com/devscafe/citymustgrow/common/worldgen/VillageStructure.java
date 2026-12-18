@@ -24,8 +24,8 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 /**
  * A village the world generates, in the place and the biomes the game gives its own villages: it
  * starts as our level-1 town hall in the middle of the chunk the game chose, built from the same
- * recipe the village would raise it from ({@link FoundingHall}), with a bed for each of the people
- * it starts with and the bell the village is found by. The rest it grows in play.
+ * recipe the village would raise it from ({@link FoundingHall}), its first people ({@code founders},
+ * more than the hall has beds) and the bell the village is found by. The rest it grows in play.
  *
  * <p>Everything here is a function of the world's seed, the chunk and the landscape: the hall,
  * its turn and its place. Nothing touches the living world, so the game may plan it on any thread.
@@ -35,23 +35,35 @@ public final class VillageStructure extends Structure {
     private static final Codec<Landscape> LANDSCAPE = Codec.STRING.xmap(
             name -> Landscape.valueOf(name.toUpperCase(Locale.ROOT)), landscape -> landscape.name().toLowerCase(Locale.ROOT));
 
+    /** The most people a data pack may have a village born with. */
+    static final int MOST_FOUNDERS = 64;
+
     public static final MapCodec<VillageStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             settingsCodec(instance),
-            LANDSCAPE.fieldOf("landscape").forGetter(VillageStructure::landscape)
+            LANDSCAPE.fieldOf("landscape").forGetter(VillageStructure::landscape),
+            Codec.intRange(1, MOST_FOUNDERS).optionalFieldOf("founders", FoundingHall.FOUNDERS)
+                    .forGetter(VillageStructure::founders)
     ).apply(instance, VillageStructure::new));
 
     /** Salt of the chunk's draw, so the hall does not follow any other draw of the chunk. */
     private static final long SALT = 0x43_4D_47_48_41_4C_4CL;
 
     private final Landscape landscape;
+    private final int founders;
 
-    public VillageStructure(StructureSettings settings, Landscape landscape) {
+    public VillageStructure(StructureSettings settings, Landscape landscape, int founders) {
         super(settings);
         this.landscape = landscape;
+        this.founders = founders;
     }
 
     public Landscape landscape() {
         return landscape;
+    }
+
+    /** The people the village is born with ({@link FoundingHall#FOUNDERS} unless the data pack says otherwise). */
+    public int founders() {
+        return founders;
     }
 
     @Override
@@ -87,7 +99,7 @@ public final class VillageStructure extends Structure {
             return Optional.empty();
         }
         return Optional.of(new FoundingHallPiece(recipe.get().id(), new BlockPos(x, ground.getAsInt(), z), rotation, width,
-                blueprint.height(), depth));
+                blueprint.height(), depth, founders));
     }
 
     /**

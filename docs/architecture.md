@@ -48,8 +48,8 @@ core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, 
 core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, VillagePlan/Lot, VillageSnapshot,
               Land (o terreno onde a vila pode construir), Fortune/Decline/Condition (o declínio)
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
-              RuleSystem → WorkforceAllocation → JobProduction → Crafting → Feeding → Emigration
-              → PopulationGrowth → Treasury → Emptiness
+              RuleSystem → Settlers (boom de fundação) → WorkforceAllocation → JobProduction → Crafting
+              → Feeding → Emigration → PopulationGrowth → Treasury → Emptiness
 core.port     Portas: VillageRepository, GameClock, StorehouseWorld (fakes + contract tests em testFixtures)
 core.economy  Economy, JobDefinition, Diet, WorkforcePlanner, Recipe, MaterialCosts/MaterialKey,
               Payment (dados + matemática pura)

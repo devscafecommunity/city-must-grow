@@ -118,12 +118,16 @@ public final class VillageCodecs {
             Codec.LONG.fieldOf("amount").forGetter(Incidents.Count::amount)
     ).apply(instance, Incidents.Count::new));
 
-    /** A village saved before villages declined never fell: its peak is its level, set when it is restored. */
+    /**
+     * A village saved before villages declined never fell: its peak is its level, set when it is
+     * restored; one saved before its founding day was kept was founded long ago.
+     */
     public static final Codec<Fortune.State> FORTUNE = RecordCodecBuilder.create(instance -> instance.group(
             ExtraCodecs.POSITIVE_INT.lenientOptionalFieldOf("peak", Fortune.State.NEW.peak()).forGetter(Fortune.State::peak),
             ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("short_days", 0).forGetter(Fortune.State::shortDays),
             Codec.LONG.lenientOptionalFieldOf("judged_day", Fortune.State.NEW.judgedDay()).forGetter(Fortune.State::judgedDay),
-            ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hard_days", 0).forGetter(Fortune.State::hardDays)
+            ExtraCodecs.NON_NEGATIVE_INT.lenientOptionalFieldOf("hard_days", 0).forGetter(Fortune.State::hardDays),
+            Codec.LONG.lenientOptionalFieldOf("founded", Fortune.NEVER).forGetter(Fortune.State::founded)
     ).apply(instance, Fortune.State::new));
 
     public static final Codec<Life.State> LIFE = RecordCodecBuilder.create(instance -> instance.group(

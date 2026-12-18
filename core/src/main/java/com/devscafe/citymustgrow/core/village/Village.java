@@ -54,7 +54,9 @@ public final class Village {
     public static Village found(VillageId id, VillageSite site, String name, long worldSeed, long gameTime) {
         var random = SimRandom.seeded(worldSeed).fork(id.value().getMostSignificantBits())
                 .fork(id.value().getLeastSignificantBits());
-        return new Village(id, name, site, new Stockpile(), new Workforce(), random, 0, gameTime);
+        var village = new Village(id, name, site, new Stockpile(), new Workforce(), random, 0, gameTime);
+        village.life.fortune().foundedOn(GameTime.day(gameTime));
+        return village;
     }
 
     /** Rebuilds a village from persisted state; the result shares nothing with the snapshot. */

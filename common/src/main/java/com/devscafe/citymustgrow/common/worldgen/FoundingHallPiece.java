@@ -44,7 +44,8 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
  * The town hall a generated village is born with: the blocks of its recipe, turned and set where
  * the village was planned, each chunk placing the part of it that falls in that chunk. The ground
  * under its floor is filled down to the land; the bell hangs where {@link FoundingHall#bell} says;
- * and the village's first people stand by their beds, one for each. What the village keeps of it
+ * and the village's first people ({@code founders}) stand by its beds, shared round when they are
+ * more than the beds. What the village keeps of it
  * (its lot, the blueprint it repairs it from) is read back from this piece when the village is
  * adopted ({@link GeneratedHall}).
  */
@@ -65,22 +66,27 @@ public final class FoundingHallPiece extends StructurePiece {
     private final ResourceId recipe;
     private final BlockPos origin;
     private final int rotation;
+    private final int founders;
 
-    FoundingHallPiece(ResourceId recipe, BlockPos origin, int rotation, int width, int height, int depth) {
+    FoundingHallPiece(ResourceId recipe, BlockPos origin, int rotation, int width, int height, int depth, int founders) {
         super(GeneratedVillages.hallPiece(), 0, new BoundingBox(origin.getX(), origin.getY(), origin.getZ(),
                 origin.getX() + width - 1, origin.getY() + height - 1, origin.getZ() + depth - 1));
         this.recipe = recipe;
         this.origin = origin;
         this.rotation = rotation;
+        this.founders = founders;
     }
 
-    /** The hall of {@code recipe} with its lot's corner at {@code origin}, turned {@code rotation} quarter turns. */
+    /**
+     * The hall of {@code recipe} with its lot's corner at {@code origin}, turned {@code rotation}
+     * quarter turns, and the village's usual first people ({@link FoundingHall#FOUNDERS}).
+     */
     public static FoundingHallPiece planned(ResourceId recipe, BlockPos origin, int rotation) {
         var blueprint = Structures.emit(recipe).orElseThrow(() -> new IllegalArgumentException("no hall for " + recipe))
                 .blueprint();
         boolean turned = rotation % 2 == 1;
         return new FoundingHallPiece(recipe, origin, rotation, turned ? blueprint.depth() : blueprint.width(),
-                blueprint.height(), turned ? blueprint.width() : blueprint.depth());
+                blueprint.height(), turned ? blueprint.width() : blueprint.depth(), FoundingHall.FOUNDERS);
     }
 
     /** The box everything this piece places falls in: its own and the ground filled under it. */
@@ -94,6 +100,8 @@ public final class FoundingHallPiece extends StructurePiece {
         this.recipe = ResourceId.parse(tag.getStringOr("recipe", ""));
         this.origin = new BlockPos(tag.getIntOr("ox", 0), tag.getIntOr("oy", 0), tag.getIntOr("oz", 0));
         this.rotation = tag.getIntOr("rotation", 0);
+        // A hall generated before villages were born with more people than beds had one by each bed.
+        this.founders = tag.getIntOr("founders", FoundingHall.BEDS);
     }
 
     @Override
@@ -103,6 +111,12 @@ public final class FoundingHallPiece extends StructurePiece {
         tag.putInt("oy", origin.getY());
         tag.putInt("oz", origin.getZ());
         tag.putInt("rotation", rotation);
+        tag.putInt("founders", founders);
+    }
+
+    /** The people the village is born with. */
+    public int founders() {
+        return founders;
     }
 
     /** The blueprint the hall was built from. */
@@ -175,8 +189,12 @@ public final class FoundingHallPiece extends StructurePiece {
                     level.setBlock(pos, Blocks.BELL.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             });
-            plan.anchors(Anchor.Kind.BED).forEach(bed -> founder(level, VillageStructure.at(this, bed.x(), bed.y(), bed.z()),
-                    chunk, random));
+            var beds = plan.anchors(Anchor.Kind.BED).stream()
+                    .map(bed -> VillageStructure.at(this, bed.x(), bed.y(), bed.z()))
+                    .toList();
+            for (int person = 0; person < founders && !beds.isEmpty(); person++) {
+                founder(level, beds.get(person % beds.size()), chunk, random);
+            }
         });
     }
 
@@ -193,7 +211,7 @@ public final class FoundingHallPiece extends StructurePiece {
         }
     }
 
-    /** One of the village's first people, by their bed, kept by the world like the game's own villagers. */
+    /** One of the village's first people, by a bed of the hall, kept by the world like the game's own villagers. */
     private static void founder(WorldGenLevel level, BlockPos bed, BoundingBox chunk, RandomSource random) {
         if (!chunk.isInside(bed)) {
             return;

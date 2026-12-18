@@ -11,7 +11,7 @@ class FoundingHallTest {
         Landscape.TAIGA, Landscape.SNOWY};
 
     @Test
-    void every_landscape_a_vanilla_village_stands_in_gets_a_hall_with_a_bell_and_a_bed_for_each_founder() {
+    void every_landscape_a_vanilla_village_stands_in_gets_a_hall_with_a_bell_and_its_beds() {
         for (var landscape : VILLAGE_LANDSCAPES) {
             var designs = FoundingHall.designs(landscape);
             assertThat(designs).as("the halls of %s", landscape).hasSizeGreaterThanOrEqualTo(FoundingHall.DESIGNS / 2);
@@ -29,6 +29,12 @@ class FoundingHallTest {
         for (long seed = -20; seed < 20; seed++) {
             assertThat(FoundingHall.recipe(Landscape.PLAINS, seed)).as("seed %s", seed).isPresent();
         }
+    }
+
+    /** Playtest 2026-12-17: a village must start with at least ten people, more than the hall has beds. */
+    @Test
+    void a_village_is_born_with_at_least_ten_people_more_than_its_beds() {
+        assertThat(FoundingHall.FOUNDERS).isGreaterThanOrEqualTo(10).isGreaterThan(FoundingHall.BEDS);
     }
 
     @Test

@@ -7,11 +7,15 @@ import static com.devscafe.citymustgrow.core.sim.SimulationFixture.village;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.craft.CraftingContext;
+import com.devscafe.citymustgrow.core.craft.Crafts;
 import com.devscafe.citymustgrow.core.economy.DefaultEconomy;
 import com.devscafe.citymustgrow.core.economy.Economy;
 import com.devscafe.citymustgrow.core.economy.JobDefinition;
 import com.devscafe.citymustgrow.core.rules.DefaultRules;
 import com.devscafe.citymustgrow.core.rules.RuleBook;
+import com.devscafe.citymustgrow.core.village.Boom;
+import com.devscafe.citymustgrow.core.village.Decline;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.ArrayList;
 import java.util.List;
@@ -104,13 +108,34 @@ class VillageSimulatorTest {
     }
 
     @Test
-    void well_fed_village_grows_up_to_its_housing() {
+    void well_fed_village_grows_up_to_its_housing_and_the_settlers_camping_beyond_it() {
         var village = village(42, 10, 500);
 
         simulator().advanceTo(village, 60 * DAY);
 
-        assertThat(village.population()).isGreaterThan(10).isLessThanOrEqualTo(SimulationFixture.HOMES);
+        assertThat(village.population()).isGreaterThan(10).isLessThanOrEqualTo(SimulationFixture.HOMES + Boom.DEFAULT.pioneers());
         assertThat(village.stockpile().amount(FOOD)).isPositive();
+    }
+
+    /**
+     * Playtest 2026-12-17: a village born with its town hall, four people in its four beds, stayed
+     * so: no bed free, nobody born. The founding boom brings settlers beyond the beds, the hands
+     * its first houses need; with the boom off it is as stuck as it was.
+     */
+    @Test
+    void a_village_born_with_every_bed_taken_draws_settlers_and_only_the_boom_unsticks_it() {
+        var booming = village(42, 4, 200);
+        booming.updateHomes(4);
+        var stuck = village(42, 4, 200);
+        stuck.updateHomes(4);
+        var without = new VillageSimulator(StandardSystems.of(DefaultEconomy.create(), DefaultRules.book(), Crafts.NONE,
+                new CraftingContext(), new Tuning(() -> Decline.DEFAULT, () -> Boom.OFF)), 10_000);
+
+        simulator().advanceTo(booming, 5 * DAY);
+        without.advanceTo(stuck, 5 * DAY);
+
+        assertThat(booming.population()).isGreaterThan(4).isLessThanOrEqualTo(4 + Boom.DEFAULT.pioneers());
+        assertThat(stuck.population()).isEqualTo(4);
     }
 
     @Test
@@ -119,7 +144,7 @@ class VillageSimulatorTest {
 
         simulator().advanceTo(village, 100 * DAY);
 
-        assertThat(village.population()).isBetween(7, SimulationFixture.HOMES);
+        assertThat(village.population()).isBetween(7, SimulationFixture.HOMES + Boom.DEFAULT.pioneers());
         assertThat(village.workforce().total()).isEqualTo(village.population());
         assertThat(village.stockpile().amount(ResourceId.parse("oak_log"))).isGreaterThan(100);
         assertThat(village.stockpile().amount(ResourceId.parse("cobblestone"))).isGreaterThan(100);

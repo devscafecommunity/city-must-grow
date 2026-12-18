@@ -49,7 +49,8 @@ public final class CityMustGrow {
     private final SimulationSettings settings = SimulationSettings.defaults();
     private final com.devscafe.citymustgrow.common.config.ConfigFile config = new com.devscafe.citymustgrow.common.config.ConfigFile();
     private final ContentHolder content = new ContentHolder(
-            WorldContent.empty(settings.nutritionPerVillager()), settings.maxCatchUpDays(), () -> config.config().decline());
+            WorldContent.empty(settings.nutritionPerVillager()), settings.maxCatchUpDays(),
+            new com.devscafe.citymustgrow.core.sim.Tuning(() -> config.config().decline(), () -> config.config().boom()));
     private final ContentReloadListener reloadListener =
             new ContentReloadListener(content, settings.nutritionPerVillager());
     private final MarketPrices prices = new MarketPrices();

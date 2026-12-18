@@ -1,9 +1,9 @@
 {
   "stock": {
-    "minecraft:oak_log": 32,
-    "minecraft:cobblestone": 48,
-    "minecraft:bread": 24,
-    "minecraft:wheat": 32,
+    "minecraft:oak_log": 64,
+    "minecraft:cobblestone": 64,
+    "minecraft:bread": 60,
+    "minecraft:wheat": 80,
     "minecraft:emerald": 40
   }
 }

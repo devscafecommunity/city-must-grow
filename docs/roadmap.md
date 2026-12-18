@@ -377,6 +377,12 @@ receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser ado
       de armas, e curtume. A necessidade `trades` (Ofícios) ergue-os por ordem, com a população, e a
       árvore de níveis pede alguns (decisão `integracao-dos-geradores.md`, passo 6). O que está no
       pátio nunca é posto de trabalho: cada oficina dá um ofício, como as do vanilla
+- [x] Boom de fundação (`fix/boom-de-fundacao`): uma vila nova (abaixo do nível 3) atrai até 4
+      colonos além das camas, para ter braços para as primeiras casas; a vila gerada deixa de ficar
+      parada com 4 pessoas em 4 camas (`geracao-de-vilas.md` §10)
+- [x] Dez fundadores e trégua (`fix/boom-de-fundacao`): a vila gerada nasce com 10 aldeões e
+      provisões para eles; nos 5 primeiros dias os monstros do mundo não ficam nas suas terras e, se
+      ficar vazia, chegam colonos (`geracao-de-vilas.md` §10.1)
 - [ ] Objetivo (2026-12-16): desligar as vilas vanilla e, onde uma existiria, gerar a nossa, ou
       gerar só as nossas com regras próprias de sítio. Falta refazer as casas adotadas das vilas
       vanilla
