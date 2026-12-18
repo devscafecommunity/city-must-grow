@@ -358,4 +358,61 @@ class GrowthNeedsTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> HOUSE.upgradingTo(HOUSE.id()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void a_village_with_the_people_for_its_next_level_raises_what_that_level_asks_before_another_house() {
+        // Level 2, settlers camping: shelter presses as hard as ever, and a house is the cheaper answer.
+        var ready = village(10, 6, 100);
+        ready.setLevel(2);
+        var short_ = village(5, 3, 100);
+        short_.setLevel(2);
+        var needs = List.of(SHELTER, PROSPERITY);
+
+        var climbing = rank(ready, needs, type -> type == MARKET ? 200 : 40, Optional.empty());
+        var growing = rank(short_, needs, type -> type == MARKET ? 200 : 40, Optional.empty());
+
+        assertThat(climbing.getFirst().need()).isEqualTo(PROSPERITY);
+        assertThat(climbing.getFirst().climbing()).isTrue();
+        assertThat(climbing.getFirst().climbs(MARKET.id())).isTrue();
+        assertThat(climbing.getFirst().climbs(WELL.id())).isFalse();
+        assertThat(growing.getFirst().need()).isEqualTo(SHELTER);
+        assertThat(growing).noneMatch(Ranked::climbing);
+    }
+
+    @Test
+    void a_village_saves_for_what_its_next_level_asks_rather_than_build_another_house_meanwhile() {
+        var village = village(10, 6, 100);
+        village.setLevel(2);
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 50);
+        var progression = new Progression(List.of(SHELTER, PROSPERITY), List.of(HOUSE, FARM, WATCHTOWER, ARCHER_TOWER, MARKET,
+                WELL), LADDER);
+        var tried = new java.util.ArrayList<ResourceId>();
+
+        var attempts = VillageGrowth.grow(village, progression, DIET, any -> 5,
+                new VillageGrowth.Weighing(type -> type == MARKET ? 200 : 40, Optional.empty()),
+                (target, type, template) -> {
+                    tried.add(type.id());
+                    return type == HOUSE ? ConstructionService.Outcome.STARTED : ConstructionService.Outcome.CANNOT_AFFORD;
+                });
+
+        // The cheapest the next level asks (its second farm) is what it saves for: no house meanwhile.
+        assertThat(tried).containsExactly(FARM.id());
+        assertThat(attempts).extracting(VillageGrowth.Attempt::outcome).containsExactly(ConstructionService.Outcome.CANNOT_AFFORD);
+    }
+
+    @Test
+    void the_next_level_asking_nothing_of_the_people_or_none_above_is_never_ready() {
+        var progression = new Progression(List.of(), List.of(), LADDER);
+        var hamlet = village(10, 10, 100);
+        var top = village(100, 100, 100);
+        top.setLevel(3);
+
+        assertThat(GrowthNeeds.ready(hamlet, progression, com.devscafe.citymustgrow.core.rules.VillageMetrics.of(hamlet, DIET)))
+                .isTrue();
+        assertThat(GrowthNeeds.ready(top, progression, com.devscafe.citymustgrow.core.rules.VillageMetrics.of(top, DIET))).isFalse();
+        var noPeople = new Progression(List.of(), List.of(), LevelLadder.of(List.of(LevelRule.of(2, "built.citymustgrow:market >= 1")),
+                VillageProgress::isKnown));
+        assertThat(GrowthNeeds.ready(hamlet, noPeople, com.devscafe.citymustgrow.core.rules.VillageMetrics.of(hamlet, DIET)))
+                .isFalse();
+    }
 }
