@@ -252,7 +252,8 @@ Um PR por passo; cada passo fica jogável sozinho.
    que desce com histerese e pico guardado, `decline.enabled`. *Pronto quando:* um GameTest leva
    uma vila de nível 3 sem comida nem material a nível 2, com a crónica a contar porquê, e o
    interruptor desligado repõe o comportamento de hoje.
-3. **História pura** (secção 5): `core.history`, data pack, `debug history`. *Pronto quando:* os
+3. **História pura** (secção 5): `core.history`, data pack, `debug history`. O `Fate` escolhe quantos
+   passos de crescimento a vila gerada já deu ([`formula-das-vilas.md`](formula-das-vilas.md)). *Pronto quando:* os
    testes de determinismo, distribuição e validade (5.3 e 5.4) passam.
 4. **Desgaste e ruínas** (secção 6): `Decay` nos três executores; o worldgen gera a vila no estado
    do seu `Fate` (uma câmara gasta, uma vila abandonada). *Pronto quando:* o teste de independência
