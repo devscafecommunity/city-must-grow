@@ -87,7 +87,7 @@ class GrowthProgramTest {
     }
 
     private GrowthProgram program(GrowthProgram.Hands hands) {
-        var progression = new Progression(List.of(), List.of(HOUSE_TYPE, IMPROVED_TYPE, HALL_TYPE));
+        var progression = new Progression(List.of(), List.of(HOUSE_TYPE, IMPROVED_TYPE, HALL_TYPE, SHED_TYPE, BARN_TYPE));
         GrowthProgram.Designs designs = new GrowthProgram.Designs() {
             @Override
             public Optional<Blueprint> find(ResourceId blueprint) {
@@ -96,7 +96,8 @@ class GrowthProgramTest {
 
             @Override
             public Optional<Blueprint> dressed(ResourceId template, Village village) {
-                return Optional.ofNullable(blueprints.get(template));
+                return Optional.ofNullable(blueprints.get(template))
+                        .or(() -> Structures.emit(template).map(com.devscafe.citymustgrow.core.structure.Emission::blueprint));
             }
         };
         GrowthProgram.Works works = new GrowthProgram.Works() {
@@ -190,5 +191,73 @@ class GrowthProgramTest {
         assertThat(village.construction()).hasValueSatisfying(work -> assertThat(work.demolition()).isTrue());
         assertThat(forgotten).containsExactly(old);
         assertThat(seat).isNotEqualTo(old);
+    }
+
+    private static final Blueprint SHED = new Blueprint(ResourceId.parse("citymustgrow:shed_design"), 3, 1, 3,
+            List.of(new com.devscafe.citymustgrow.core.building.Placement(0, 0, 0, 0, com.devscafe.citymustgrow.core.building.Placement.Kind.SOLID)),
+            Map.of(0, ResourceId.parse("oak_planks")), com.devscafe.citymustgrow.core.building.Facing.WEST);
+    private static final Blueprint BARN = new Blueprint(ResourceId.parse("citymustgrow:barn_design"), 8, 1, 3,
+            List.of(new com.devscafe.citymustgrow.core.building.Placement(0, 0, 0, 0, com.devscafe.citymustgrow.core.building.Placement.Kind.SOLID)),
+            Map.of(0, ResourceId.parse("oak_planks")), com.devscafe.citymustgrow.core.building.Facing.WEST);
+    private static final ResourceId SHED_KIND = ResourceId.parse("citymustgrow:shed");
+    private static final ResourceId BARN_KIND = ResourceId.parse("citymustgrow:barn");
+    private static final BuildingType SHED_TYPE = new BuildingType(SHED_KIND, Map.of(), List.of(SHED.id())).upgradingTo(BARN_KIND);
+    private static final BuildingType BARN_TYPE = new BuildingType(BARN_KIND, Map.of(), List.of(BARN.id()));
+    /** Free ground only between x 20 and 27, z 20 to 22: two sheds side by side and the path between them. */
+    private static final Terrain STRIP = (x, z) -> new Terrain.Column(63,
+            x >= 20 && x <= 27 && z >= 20 && z <= 22 ? Terrain.Surface.BUILDABLE : Terrain.Surface.BLOCKED);
+
+    /** Two sheds side by side on a strip of land, both known to the village. */
+    private void twoSheds() {
+        blueprints.put(SHED.id(), SHED);
+        blueprints.put(BARN.id(), BARN);
+        for (int x : new int[] {20, 25}) {
+            var lot = new Lot(SHED_KIND, new Position(x, 63, 20), 3, 3);
+            village.plan().add(lot);
+            built.add(new GrowthProgram.Built(lot, SHED.id(), 0));
+        }
+    }
+
+    @Test
+    void a_building_with_no_room_to_grow_takes_in_its_neighbour() {
+        twoSheds();
+
+        assertThat(program(GrowthProgram.Hands.ALWAYS).raise(village, BARN_TYPE, BARN.id(), STRIP)).isEqualTo(Outcome.STARTED);
+
+        assertThat(village.construction()).hasValueSatisfying(work -> {
+            assertThat(work.lot().building()).isEqualTo(BARN_KIND);
+            assertThat(work.absorbs()).hasSize(1);
+        });
+        assertThat(forgotten).hasSize(2);
+    }
+
+    @Test
+    void where_the_villagers_may_change_no_block_no_neighbour_is_taken_in() {
+        twoSheds();
+
+        assertThat(program(new Hands(true, 1, 1, false)).raise(village, BARN_TYPE, BARN.id(), STRIP)).isEqualTo(Outcome.NO_ROOM);
+
+        assertThat(village.construction()).isEmpty();
+        assertThat(forgotten).isEmpty();
+    }
+
+    @Test
+    void a_generated_building_with_no_room_at_its_first_size_goes_up_at_its_smallest() {
+        var cottage = new BuildingType(ResourceId.parse("citymustgrow:cottage"), Map.of(), List.of(), false, false, 0,
+                com.devscafe.citymustgrow.core.village.Placement.CENTER, 1, Optional.empty(),
+                Optional.of(new BuildingType.Generated(HouseGenerator.TYPE, 1, 1, 5, 13, 5, 13)));
+        var first = VillageDesigns.fresh(village, cottage).orElseThrow();
+        var small = VillageDesigns.smallest(village, cottage).orElseThrow();
+        var firstSize = com.devscafe.citymustgrow.core.structure.StructureRecipe.read(first).orElseThrow();
+        var smallSize = com.devscafe.citymustgrow.core.structure.StructureRecipe.read(small).orElseThrow();
+        assertThat(firstSize.width() * firstSize.depth()).as("the first size is the larger").isGreaterThan(smallSize.width() * smallSize.depth());
+        // Land just large enough for the smallest, with a step of ground round it.
+        int side = Math.max(smallSize.width(), smallSize.depth()) + 2;
+        Terrain patch = (x, z) -> new Terrain.Column(63,
+                x >= 10 && x < 10 + side && z >= -side / 2 && z < -side / 2 + side ? Terrain.Surface.BUILDABLE : Terrain.Surface.BLOCKED);
+
+        assertThat(program(GrowthProgram.Hands.ALWAYS).raise(village, cottage, first, patch)).isEqualTo(Outcome.STARTED);
+
+        assertThat(village.construction().orElseThrow().blueprint()).isEqualTo(small);
     }
 }
