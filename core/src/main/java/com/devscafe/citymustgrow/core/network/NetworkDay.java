@@ -47,12 +47,17 @@ public final class NetworkDay {
         this.windfalls = windfalls;
     }
 
-    /** Runs day {@code day}; returns the number of caravans that set off. */
+    /**
+     * Runs day {@code day}; returns the number of caravans that set off. Kindred and friendly villages
+     * marry their lonely and their houses of standing to each other after the trading ({@link Intermarriage}).
+     */
     public int run(VillageNetwork network, NavigableMap<VillageId, Village> villages, long day) {
         deliver(network, villages, caravan -> caravan.arrivalDay() <= day);
         network.keepOnly(villages.keySet());
         network.fade(day, settings.affinityDecayDays());
-        return trade(network, villages, day, village -> true);
+        int sent = trade(network, villages, day, village -> true);
+        Intermarriage.run(network, villages, settings, day);
+        return sent;
     }
 
     /** Unloads the caravans accepted by {@code due} now; returns how many arrived. */

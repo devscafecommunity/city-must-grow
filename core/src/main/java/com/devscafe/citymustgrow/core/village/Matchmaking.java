@@ -49,7 +49,7 @@ public final class Matchmaking {
     /** Cousins wed by dispensation only from this fondness. */
     static final int COUSINS_LOVE = 0;
     /** The chance added to each pair's weight: up to this much. */
-    static final int CHANCE = 25;
+    public static final int CHANCE = 25;
 
     private Matchmaking() {
     }
@@ -210,7 +210,7 @@ public final class Matchmaking {
      * interest itself (an alliance of two houses of standing more), so arranged marriages and ones of
      * need happen beside the love matches, as they did.
      */
-    static int weight(Wedding.Kind kind, int affection, boolean alliance) {
+    public static int weight(Wedding.Kind kind, int affection, boolean alliance) {
         return switch (kind) {
             case ARRANGED -> INTEREST + (alliance ? ALLIANCE : 0);
             case CONVENIENCE -> NEED;

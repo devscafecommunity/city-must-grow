@@ -176,7 +176,8 @@ public final class VillageCodecs {
             Codec.LONG.lenientOptionalFieldOf("day", 0L).forGetter(Wedding::day),
             Codec.INT.lenientOptionalFieldOf("affection", 0).forGetter(Wedding::affection),
             Codec.BOOL.lenientOptionalFieldOf("outsider", false).forGetter(Wedding::outsider),
-            Codec.LONG.lenientOptionalFieldOf("ended", -1L).forGetter(Wedding::ended)
+            Codec.LONG.lenientOptionalFieldOf("ended", -1L).forGetter(Wedding::ended),
+            Codec.STRING.lenientOptionalFieldOf("abroad", "").forGetter(Wedding::abroad)
     ).apply(instance, Wedding::new));
 
     /** A census saved before the register of marriages has an empty one. */

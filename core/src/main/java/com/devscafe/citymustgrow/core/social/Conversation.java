@@ -142,6 +142,62 @@ public final class Conversation {
         }
     }
 
+    /**
+     * The player's marriage as their spouse lives it (decision vida-social-e-gente-propria §8.8): its
+     * kind, how it fares today, the tale it makes (if any) and, for a widow or widower who married the
+     * player, the name of the one they lost.
+     */
+    public record Wedded(Wedding.Kind kind, Wedding.Fate fate, Optional<Wedding.Tale> tale, Optional<String> former) {
+
+        public Wedded {
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(fate, "fate");
+            Objects.requireNonNull(tale, "tale");
+            Objects.requireNonNull(former, "former");
+        }
+
+        /** The marriage {@code wedding} as it fares on {@code day}; {@code former}, the name of a spouse lost before. */
+        public static Wedded of(Wedding wedding, long day, Optional<String> former) {
+            return new Wedded(wedding.kind(), wedding.fate(day), wedding.tale(day), former);
+        }
+
+        /**
+         * How the spouse feels it, the last part of the line's key: for a love match, happy, content or
+         * soured; for one of interest (arranged, convenience, cousins), grown fond, warming or cold; run
+         * off, the family still estranged or forgiving.
+         */
+        public String how() {
+            if (kind == Wedding.Kind.ELOPEMENT) {
+                return tale.filter(Wedding.Tale.FORGIVEN::equals).isPresent() ? "forgiven" : "estranged";
+            }
+            if (kind.love()) {
+                return switch (fate) {
+                    case HAPPY -> "happy";
+                    case CONTENT -> "content";
+                    case UNHAPPY -> "soured";
+                };
+            }
+            return switch (fate) {
+                case HAPPY -> "grew_fond";
+                case CONTENT -> "warming";
+                case UNHAPPY -> "cold";
+            };
+        }
+    }
+
+    /**
+     * What the player's spouse says of their marriage on {@code day} (§8.8): by its kind and how it
+     * fares (an arranged spouse who started cold and grew fond, a love match gone sour, run off and the
+     * family still angry...); remarried, now and then of the one they lost.
+     */
+    public static Line spouse(InhabitantId person, Wedded wedded, long day) {
+        var random = draw(person, day, 520);
+        if (wedded.kind() == Wedding.Kind.REMARRIAGE && wedded.former().isPresent() && random.nextInt(2) == 0) {
+            return pick(random, TALK + "spouse.remarriage.memory", SPOUSE_MEMORY, Part.text(wedded.former().get()));
+        }
+        return pick(random, TALK + "spouse." + wedded.kind().key() + "." + wedded.how(), SPOUSE);
+    }
+
     /** What they say, and a favour they now ask (only answering {@link Topic#FAVOUR}). */
     public record Answer(Line line, Optional<Favour> asked) {
     }
@@ -206,6 +262,12 @@ public final class Conversation {
     /** Their own marriage, by its kind and by its tale. */
     static final int FAMILY_MATCH = 2;
     static final int FAMILY_TALE = 2;
+    /** A couple that ran off and is not back yet; a marriage with someone of another village. */
+    static final int WEDDING_AWAY = 3;
+    static final int WEDDING_ABROAD = 3;
+    /** The player's spouse on their marriage, by its kind and how it fares; a widow remarried remembering the one lost. */
+    static final int SPOUSE = 3;
+    static final int SPOUSE_MEMORY = 3;
     /** Pressed into talking, they tell as they would to someone they are friendly with. */
     static final int YIELDED = 20;
 
@@ -282,6 +344,16 @@ public final class Conversation {
      */
     public static Encounter encounter(InhabitantId person, Relation relation, Ties ties, Topic topic, Facts facts,
                                       Optional<Favour> open, long day, boolean wed) {
+        return encounter(person, relation, ties, topic, facts, open, day, wed, Optional.empty());
+    }
+
+    /**
+     * As {@link #encounter(InhabitantId, Relation, Ties, Topic, Facts, Optional, long, boolean)};
+     * {@code marriage}, the player's marriage with them as the register has it: asked of the family,
+     * they mostly speak of it, by its kind and how it fares ({@link #spouse}).
+     */
+    public static Encounter encounter(InhabitantId person, Relation relation, Ties ties, Topic topic, Facts facts,
+                                      Optional<Favour> open, long day, boolean wed, Optional<Wedded> marriage) {
         var band = relation.band();
         var random = draw(person, day, 500 + topic.ordinal());
         var temper = Temper.of(person);
@@ -306,7 +378,8 @@ public final class Conversation {
             return new Encounter(pick(random, TALK + "busy." + temper.key(), BUSY), Optional.empty(), Optional.empty(), false, true);
         }
         if (wed && topic == Topic.FAMILY) {
-            return Encounter.of(pick(random, TALK + "family.wed", FAMILY_WED));
+            return Encounter.of(marriage.isPresent() && random.nextInt(4) != 0 ? spouse(person, marriage.get(), day)
+                    : pick(random, TALK + "family.wed", FAMILY_WED));
         }
         var answer = answer(person, relation, topic, facts, open, day);
         var key = answer.line().key();
@@ -405,7 +478,7 @@ public final class Conversation {
     }
 
     private static Line news(InhabitantId person, Facts facts, long day, SimRandom random) {
-        var weddings = facts.weddings().stream().filter(Wedding.Told::recent).toList();
+        var weddings = facts.weddings().stream().filter(told -> told.recent() || told.away()).toList();
         if (!weddings.isEmpty() && random.nextInt(2) == 0) {
             // A wedding is the talk of the village: who, and what kind of wedding it was.
             return wedding(weddings.get(random.nextInt(weddings.size())), random);
@@ -420,11 +493,23 @@ public final class Conversation {
         return pick(random, TALK + "news", NEWS, new Part(Kind.CHRONICLE, entry.key(), entry.amount()));
     }
 
-    /** A wedding told as news. */
+    /**
+     * A wedding told as news: a couple that ran off and is not back yet, one with a player, one with
+     * someone of another village (named), else by its kind.
+     */
     private static Line wedding(Wedding.Told told, SimRandom random) {
-        var names = new Part[] {Part.text(told.first()), Part.text(told.second())};
-        return told.outsider() ? pick(random, TALK + "wedding.outsider", WEDDING_OUTSIDER, names)
-                : pick(random, TALK + "wedding." + told.kind().key(), WEDDING_NEWS, names);
+        var first = Part.text(told.first());
+        var second = Part.text(told.second());
+        if (told.away()) {
+            return pick(random, TALK + "wedding.away", WEDDING_AWAY, first, second);
+        }
+        if (told.outsider()) {
+            return pick(random, TALK + "wedding.outsider", WEDDING_OUTSIDER, first, second);
+        }
+        if (!told.abroad().isEmpty()) {
+            return pick(random, TALK + "wedding.abroad", WEDDING_ABROAD, first, second, Part.text(told.abroad()));
+        }
+        return pick(random, TALK + "wedding." + told.kind().key(), WEDDING_NEWS, first, second);
     }
 
     private static Line rumours(Facts facts, SimRandom random) {

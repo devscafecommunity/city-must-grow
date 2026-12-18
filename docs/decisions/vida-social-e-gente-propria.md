@@ -227,7 +227,7 @@ O que ainda não está feito:
 |---|---|---|---|---|
 | **Nobre** | Casas de posses, com afeto | Corte a 100 e 8 esmeraldas de dote | Família +10 | Sim |
 | **De aldeia** | Gente simples que se gosta | Corte a 60 e 6 pães para a festa no sino | Família +10, vila +3 (a festa) | Não, só falatório |
-| **Fuga** | As famílias opõem-se e há amor | Corte a 60, confidente, botão "Fugir" | Família −30, vila −2, honestidade −4 | Sim |
+| **Fuga** | As famílias opõem-se e há amor | Corte a 60, confidente, botão "Fugir" | Família −30, vila −2, honestidade −4; entre aldeões, o par sai da vila uns dias (§8.7) | Sim |
 | **Arranjado** | As famílias (ou o ancião) decidem por interesse | Nada: a família oferece a mão a quem tem boa fama (≥ 25) e é amigo dela | Família +15; o cônjuge começa frio | Sim |
 | **Conveniência** | Proteção ou pão: viúva e guarda, aldeia com fome | Valentia ≥ 20; pão se a vila racionar | Família +5; pouco afeto | Sim |
 | **Segundas núpcias** | Viúvo(a) depois do luto (7 dias) | 3 pães, sem dote | Família +10 | Não |
@@ -318,7 +318,97 @@ Fica **feliz** a partir de 40 e **infeliz** abaixo de 0. Daí sai a história qu
 
 ### 8.6 Por fazer
 
-- Casamentos entre vilas e reinos aliados (o censo só conhece a sua vila).
-- Quem foge podia sair da vila e voltar mais tarde. Por agora fica, para a população não mudar.
-- Falas próprias do cônjuge do jogador conforme o tipo e a história do casamento.
-- Ver tudo isto num mundo real (só foi verificado com testes headless).
+Os três primeiros pontos que aqui estavam ficaram feitos (§8.7 e §8.8). Falta:
+
+- **Ver tudo isto num mundo real.** Só foi verificado com testes headless (unitários e GameTests).
+- **Quem está fora no painel do censo.** O painel (`CensusPanels`) lista só quem está na vila; quem
+  fugiu conta na população mas não aparece na lista até voltar.
+- **Fugas entre vilas e corpos longe.** Quem muda de vila deixa o corpo na vila de origem até essa
+  vila ser reconciliada (um jogador por perto). Se só a vila de destino estiver à vista, há dois
+  corpos durante esse tempo. Não há perda de contas (o censo de origem já o deu como `LEFT`).
+- **Casamento entre vilas com o jogador.** O jogador casa sempre na vila do cônjuge; casar alguém
+  de uma vila amiga com um jogador de outra não muda nada no censo.
+- **O registo da vila de origem não acompanha o casamento.** Quem foi casar fora deixa na sua vila
+  uma cópia da boda, falada só enquanto é novidade (7 dias); se o cônjuge morrer lá, a vila de
+  origem não sabe.
+
+### 8.7 Casamentos entre vilas e fugas a sério
+
+> Pedido: casar gente de vilas amigas ou do mesmo reino (à Mount & Blade), e quem foge sair
+> mesmo da vila e voltar mais tarde.
+
+**Entre vilas (`core.network.Intermarriage`).** Corre no dia da rede (`NetworkDay.run`, depois das
+caravanas), por isso é igual online e offline.
+
+1. **Que vilas.** Duas vilas da mesma linhagem (uma colónia, a vila-mãe, o reino que formam;
+   `ColonyBook.lineOf`) ou vizinhas amigas: afinidade ≥ `roadAffinity` (3, a mesma que faz
+   estradas) e a menos de `neighbourRadius` (512 blocos). Estranhos não casam entre si.
+2. **Quando.** Cada par de vilas é pesado uma vez a cada 7 dias, num dia tirado do próprio par, e
+   faz no máximo um casamento por semana.
+3. **Quem.** Só solteiros adultos sem ofício (a vila não dispensa quem serve). Um par serve se:
+   - um dos dois está **sozinho em casa**: entre os solteiros da sua vila não há ninguém com quem
+     `Matchmaking.kind` aceite casar (uma vila com mais de 40 solteiros tem sempre alguém); ou
+   - os dois são de **casas de posses** e o casamento é nobre ou arranjado: uma **aliança**, mesmo
+     que tenham com quem casar em casa.
+   
+   O tipo é o mesmo de §8.2 (parentes e primos veem-se nos dois censos). Entre os pares que servem,
+   ganha o de maior peso (`Matchmaking.weight` mais sorte), como dentro da vila.
+4. **Quem muda.** O de casa menor vai para a casa de posses; entre iguais, decide o par (tirado de
+   quem são: "a escolha da noiva"). Nunca sai ninguém de uma vila que ficasse com menos de 3 pessoas;
+   se for o caso, muda o outro, e se nenhum puder, não há casamento.
+5. **A mudança.** A mesma pessoa (o mesmo `InhabitantId`, nome e família): sai do censo de origem
+   (`Census.marryAway`, estado `LEFT`) e entra no de destino já casada (`Census.marryIn`), sem corpo.
+   No mundo, o `LevelCensus` da origem manda embora o corpo antigo e o do destino dá-lhe um novo
+   junto a uma cama, como a qualquer pessoa sem corpo.
+6. **A lore.** A boda entra nos **dois** registos; o campo novo `Wedding.abroad` guarda o nome da
+   outra vila, como cada uma a conta (campo leniente: saves antigos carregam). As duas crónicas
+   ganham `wedding_abroad`, `wedding_alliance` (aliança) ou `wedding_feud` (fuga entre casas em rixa).
+   Fala-se dela com o nome da outra vila (`talk.wedding.abroad`, `gossip.wedding.abroad`).
+7. **A relação.** Uma aliança aproxima as vilas (+5 de afinidade); dois de casas em rixa que fogem
+   de uma vila para a outra afastam-nas (−3).
+8. **Determinístico e fora dos goldens.** O único sorteio é do próprio par de vilas e do dia; não
+   toca no stream da vila nem no do censo. Nenhum teste de simulação mudou.
+
+**Fugas a sério (`Inhabitant.State.AWAY`).** Quando a casamenteira faz uma fuga entre aldeões
+(`Census.elope`), o par sai da vila:
+
+- ficam **fora** 3 a 10 dias (`Wedding.awayDays`, tirado de quem são) e voltam casados no dia
+  `Wedding.backOn` (`Census.comeBack`, chamado no começo de cada dia da simulação, em
+  `Village.bear`). A crónica ganha `eloped_back` quando voltam.
+- **Contam na população** enquanto estão fora (são da vila e voltam): a população, os nascimentos
+  e a comida não mudam, e por isso os goldens também não. Mas não estão na vila: não têm corpo,
+  não são casal para nascimentos, não são solteiros, não falam.
+- **No mundo:** o `LevelCensus` tira-lhes o corpo quando saem (um corpo em terra não carregada vai
+  quando for visto) e dá-lhes um novo junto a uma cama quando voltam. Um corpo com o nome de quem
+  está fora nunca é tomado por "curado".
+- **A vila fala deles** enquanto estão fora, mesmo passados os 7 dias de novidade: "fugiram,
+  ninguém sabe para onde" (`talk.wedding.away`, `gossip.wedding.away`). Quando voltam, as famílias
+  continuam zangadas como antes (`Tale.ESTRANGED` até 20 dias).
+- Quem serve um ofício não foge (casa na mesma, mas fica). Numa fuga **entre vilas**, os dois
+  ficam fora na vila onde vão viver.
+- **Fuga com o jogador:** o aldeão fica na vila (default). Não sai, para o jogador não perder o
+  cônjuge de vista logo a seguir à boda.
+- O estado `AWAY` é guardado pelo nome, como os outros; saves antigos não o têm e carregam igual.
+
+### 8.8 O cônjuge do jogador tem falas suas
+
+Quando o jogador pergunta pela família ao seu cônjuge, este fala sobretudo do casamento
+(`Conversation.spouse`, 3 vezes em 4; na quarta, as falas de antes, `talk.family.wed`). O que diz
+depende do tipo e de como corre hoje (`Wedding.fate`/`tale`, lidos do registo da vila:
+`VillagerSocial.wedded` → `Conversation.Wedded`):
+
+| Tipo | Feliz | Assim-assim | Infeliz |
+|---|---|---|---|
+| Nobre | o dote foi o mais barato | deveres de casa de posses | pagaste um dote e esqueceste-te de mim |
+| De aldeia | o pão da boda e a dança | como a horta: dá trabalho, mas dá | só sobrou a louça por lavar |
+| Segundas núpcias | voltei a sorrir | fazes-me companhia | casámos cedo demais, o luto não tinha acabado |
+| Arranjado | não te escolhi, mas hoje escolhia | começámos estranhos, já não somos | cumprimos, não peças mais |
+| Conveniência | casei pelo pão, fiquei pelo resto | cumpriste o acordo | foi o combinado |
+| Dispensa | ainda bem que o clérigo não desistiu | com paciência lá vamos | o clérigo devia ter dito que não |
+| Fuga | família ainda zangada / família já perdoou | | |
+
+Cada caso tem 3 falas (`talk.spouse.<tipo>.<como>.<n>`; `<como>` é happy/content/soured para os
+casamentos por amor, grew_fond/warming/cold para os de interesse, estranged/forgiven para a fuga).
+Um viúvo que casou com o jogador lembra às vezes quem perdeu, pelo nome
+(`talk.spouse.remarriage.memory`). Um cônjuge infeliz cumprimenta às vezes com frieza
+(`greet.spouse.cold`). Tudo em pt_pt e en_us; o `DialogueWordsTest` percorre todos os casos.

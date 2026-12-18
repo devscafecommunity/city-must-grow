@@ -220,6 +220,161 @@ final class CensusGameTests {
         helper.succeed();
     }
 
+    /**
+     * Marriages between villages (decision vida-social-e-gente-propria §8.7): a lonely villager of one
+     * village marries one of a house of standing of a friendly neighbour and moves there, the same
+     * person: the body at home goes, and the new village gives them one by a bed.
+     */
+    static void twoFriendlyVillagesMarryTheirLonelyAndTheOneWhoMovesGetsABodyThere(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        for (int z = 4; z <= 6; z += 2) {
+            helper.setBlock(new BlockPos(14, 1, z), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD));
+        }
+        helper.startSequence().thenIdle(2).thenExecute(() -> marryAcross(helper)).thenSucceed();
+    }
+
+    private static void marryAcross(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var home = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(3, 1, 5))), Landscape.PLAINS),
+                "Casa Velha", level.getSeed(), level.getGameTime());
+        var away = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(12, 1, 5))), Landscape.PLAINS),
+                "Casa Nova", level.getSeed(), level.getGameTime());
+        long day = home.day();
+        // The bride's village: a house of standing (her father serves as a guard) and her, in the world.
+        var father = away.census().arrive(day);
+        away.census().enlist(father.id(), ResourceId.parse("citymustgrow:guard"), Optional.empty());
+        var bride = away.census().bornTo(java.util.List.of(father.id()), day - 5);
+        var brideBody = villager(helper, new BlockPos(12, 1, 5));
+        away.census().bind(bride.id(), brideBody.getUUID());
+        // The groom's village: three wed to people from outside, and him, lonely, of no feuding house.
+        for (int i = 0; i < 3; i++) {
+            home.census().wedOutsider(home.census().arrive(day).id(), new com.devscafe.citymustgrow.core.village.InhabitantId(UUID.randomUUID()));
+        }
+        var groom = home.census().arrive(day);
+        while (com.devscafe.citymustgrow.core.village.Matchmaking.feud(groom.family(), bride.family())) {
+            home.census().wedOutsider(groom.id(), new com.devscafe.citymustgrow.core.village.InhabitantId(UUID.randomUUID()));
+            groom = home.census().arrive(day);
+        }
+        var groomId = groom.id();
+        var groomName = groom.fullName();
+        var groomBody = villager(helper, new BlockPos(3, 1, 5));
+        home.census().bind(groomId, groomBody.getUUID());
+        villages(helper).save(home);
+        villages(helper).save(away);
+        int homeBefore = home.population();
+        var census = new LevelCensus(level, villages(helper), 4);
+        census.reconcile(home);
+        census.reconcile(away);
+
+        var network = new com.devscafe.citymustgrow.core.network.VillageNetwork();
+        var link = com.devscafe.citymustgrow.core.network.Link.between(home.id(), away.id());
+        var settings = com.devscafe.citymustgrow.core.network.NetworkSettings.defaults();
+        network.adjustAffinity(link, 10, settings.maxAffinity());
+        long due = day;
+        while (!com.devscafe.citymustgrow.core.network.Intermarriage.due(link, due)) {
+            due++;
+        }
+        var byId = new java.util.TreeMap<VillageId, Village>();
+        byId.put(home.id(), home);
+        byId.put(away.id(), away);
+        var unions = com.devscafe.citymustgrow.core.network.Intermarriage.run(network, byId, settings, due);
+        for (int step = 0; step <= 2; step++) {
+            census.reconcile(home);
+            census.reconcile(away);
+        }
+        var moved = away.census().find(groomId);
+        var newBody = moved.flatMap(Inhabitant::body).map(level::getEntity);
+        boolean embodied = newBody.filter(body -> body != null && body.isAlive() && body.getCustomName() != null
+                && body.getCustomName().getString().equals(groomName)).isPresent();
+        boolean oldBodyGone = groomBody.isRemoved();
+        var left = home.census().find(groomId).map(Inhabitant::state);
+        int homeAfter = home.population();
+        int awayAfter = away.population();
+
+        newBody.ifPresent(net.minecraft.world.entity.Entity::discard);
+        groomBody.discard();
+        brideBody.discard();
+        villages(helper).remove(home.id());
+        villages(helper).remove(away.id());
+        for (int z = 4; z <= 6; z += 2) {
+            helper.setBlock(new BlockPos(14, 1, z), Blocks.AIR);
+        }
+
+        helper.assertTrue(unions.size() == 1 && unions.getFirst().mover().equals(groomId) && unions.getFirst().to().equals(away.id()),
+                "the lonely groom of the lesser house marries into the house of standing: " + unions);
+        helper.assertTrue(left.isEmpty() || left.get() == Inhabitant.State.LEFT, "he is gone from his village: " + left);
+        helper.assertTrue(homeAfter == homeBefore - 1 && awayAfter == 3, "one less at home, one more there: " + homeAfter + ", " + awayAfter);
+        helper.assertTrue(moved.filter(person -> person.living() && person.spouse().filter(bride.id()::equals).isPresent()
+                        && person.fullName().equals(groomName)).isPresent(),
+                "the same person lives in her village, wed to her: " + moved);
+        helper.assertTrue(oldBodyGone, "his body at home is gone");
+        helper.assertTrue(embodied,
+                "her village gives him a body by a bed, wearing his name: " + newBody);
+        helper.assertTrue(home.census().weddings().stream().anyMatch(wedding -> wedding.of(groomId) && wedding.abroad().equals("Casa Nova"))
+                        && away.census().weddingOf(groomId).filter(wedding -> wedding.abroad().equals("Casa Velha")).isPresent(),
+                "both registers have the wedding: " + home.census().weddings() + " / " + away.census().weddings());
+    }
+
+    /**
+     * A couple that runs off (§8.7) leaves: their bodies go while they are away, they still count, and
+     * on their day they come back and are given bodies by the beds again.
+     */
+    static void aCoupleThatRunsOffLeavesTheWorldAndComesBackWithNewBodies(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        for (int z = 3; z <= 7; z += 2) {
+            helper.setBlock(new BlockPos(12, 1, z), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD));
+        }
+        helper.startSequence().thenIdle(2).thenExecute(() -> runOffAndBack(helper)).thenSucceed();
+    }
+
+    private static void runOffAndBack(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(new BlockPos(8, 1, 5))), Landscape.PLAINS),
+                "Fuga", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        var bodies = new Actor[] {villager(helper, new BlockPos(5, 1, 4)), villager(helper, new BlockPos(6, 1, 4)),
+                villager(helper, new BlockPos(7, 1, 4))};
+        var census = new LevelCensus(level, villages(helper), PLOT_RADIUS);
+        census.reconcile(village);
+        var people = java.util.Arrays.stream(bodies).map(body -> village.census().byBody(body.getUUID()).orElseThrow()).toList();
+        var wedding = village.census().elope(people.get(0).id(), people.get(1).id(), village.day(), 60);
+
+        census.reconcile(village);
+        boolean bodiesGone = bodies[0].isRemoved() && bodies[1].isRemoved() && !bodies[2].isRemoved();
+        int whileAway = village.population();
+        var awayStates = village.census().awayPeople().size();
+
+        village.markSimulatedUntil(wedding.backOn() * com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY);
+        village.bear(0);
+        for (int step = 0; step <= 2; step++) {
+            census.reconcile(village);
+        }
+        var back = people.subList(0, 2).stream().map(person -> village.census().find(person.id()).orElseThrow()).toList();
+        var newBodies = back.stream().map(person -> person.body().map(level::getEntity).orElse(null)).toList();
+        boolean embodied = newBodies.stream().allMatch(body -> body != null && body.isAlive());
+        boolean chronicled = village.life().chronicle().entries().stream()
+                .anyMatch(entry -> entry.key().equals(Village.ELOPED_BACK));
+
+        newBodies.stream().filter(java.util.Objects::nonNull).forEach(net.minecraft.world.entity.Entity::discard);
+        java.util.Arrays.stream(bodies).forEach(net.minecraft.world.entity.Entity::discard);
+        villages(helper).remove(village.id());
+        for (int z = 3; z <= 7; z += 2) {
+            helper.setBlock(new BlockPos(12, 1, z), Blocks.AIR);
+        }
+
+        helper.assertTrue(bodiesGone, "the two who ran off are gone from the world, the third stays");
+        helper.assertTrue(whileAway == 3 && awayStates == 2, "away, they still count: population " + whileAway + ", away " + awayStates);
+        helper.assertTrue(back.stream().allMatch(Inhabitant::living), "on their day they are back: " + back);
+        helper.assertTrue(embodied && village.population() == 3,
+                "back, each has a body again by a bed: " + newBodies + ", population " + village.population());
+        helper.assertTrue(chronicled, "the chronicle tells they came back wed");
+    }
+
     private static Actor villager(GameTestHelper helper, BlockPos at) {
         var villager = GameTestSupport.townsfolk(helper, at);
         villager.setNoAi(true);

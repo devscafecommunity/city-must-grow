@@ -96,14 +96,14 @@ public final class Census {
         lastMatched = List.of();
         living = 0;
         livingNames.clear();
-        people.values().stream().filter(Inhabitant::living).forEach(this::countIn);
+        people.values().stream().filter(Inhabitant::ofTheVillage).forEach(this::countIn);
     }
 
     public State state() {
         return new State(List.copyOf(people.values()), serial, weddings);
     }
 
-    /** How many live in the village: its population. */
+    /** How many live in the village: its population. Those away for a while (a couple that ran off) count: they come back. */
     public int living() {
         return living;
     }
@@ -113,8 +113,14 @@ public final class Census {
         return List.copyOf(people.values());
     }
 
+    /** The living who are in the village (not those away for a while), in the order they came. */
     public List<Inhabitant> livingPeople() {
         return people.values().stream().filter(Inhabitant::living).toList();
+    }
+
+    /** Those away for a while and coming back (a couple that ran off), in the order they came. */
+    public List<Inhabitant> awayPeople() {
+        return people.values().stream().filter(Inhabitant::away).toList();
     }
 
     public Optional<Inhabitant> find(InhabitantId id) {
@@ -375,9 +381,26 @@ public final class Census {
     public List<Wedding.Told> talkOfWeddings(long day) {
         return weddings.reversed().stream()
                 .filter(wedding -> wedding.lasting() || day - wedding.ended() <= MOURNING_TOLD_DAYS)
-                .map(wedding -> wedding.told(day))
-                .filter(told -> told.recent() || told.tale().isPresent())
+                .map(wedding -> told(wedding, day))
+                .filter(told -> told.recent() || told.tale().isPresent() || told.away())
                 .toList();
+    }
+
+    /**
+     * {@code wedding} as the village tells it on {@code day}: with the couple still away if they ran
+     * off and are not back; a marriage that took one of the village away to another is told only while
+     * it is news (how it fares there is not seen here).
+     */
+    private Wedding.Told told(Wedding wedding, long day) {
+        var told = wedding.told(day);
+        var first = people.get(wedding.first());
+        var second = people.get(wedding.second());
+        boolean here = first != null && first.ofTheVillage() || second != null && second.ofTheVillage();
+        if (wedding.between() && !here && !told.recent()) {
+            return new Wedding.Told(told.first(), told.second(), told.kind(), Optional.empty(), false, told.outsider(), false, told.abroad());
+        }
+        boolean away = (first != null && first.away()) && (wedding.outsider() || second != null && second.away());
+        return away ? told.awayNow() : told;
     }
 
     /** A marriage ended by a death is talked of this many days after. */
@@ -391,7 +414,7 @@ public final class Census {
         }
         var known = people.get(spouse.get());
         if (known != null) {
-            return !known.living();
+            return !known.ofTheVillage();
         }
         // A spouse forgotten by the census: widowed if the register says the marriage ended.
         return weddings.stream().anyMatch(wedding -> !wedding.lasting() && wedding.of(person.id()) && wedding.of(spouse.get()));
@@ -485,24 +508,121 @@ public final class Census {
 
     /** Up to {@code wanted} couples among the singles, by {@link Matchmaking}, wed and registered. */
     private List<Wedding> matchmake(long day, int wanted) {
-        var houses = housesOfStanding();
-        var singles = livingPeople().stream().filter(person -> single(person, day))
-                .map(person -> new Matchmaking.Single(person, standing(person, houses), widowed(person), mourned(person, day)))
-                .toList();
+        var singles = singles(day, false);
         var random = draw();
         var made = new ArrayList<Wedding>();
         for (var match : Matchmaking.match(singles, wanted, hasCleric(), this::cousins, this::kin, random)) {
-            made.add(marry(match.first().id(), match.second().id(), match.kind(), day, match.affection()));
+            made.add(match.kind() == Wedding.Kind.ELOPEMENT ? elope(match.first().id(), match.second().id(), day, match.affection())
+                    : marry(match.first().id(), match.second().id(), match.kind(), day, match.affection()));
         }
         return List.copyOf(made);
     }
 
-    /** Forgets the dead and the gone who are no ancestor of the living (a departed one still with a body stays). */
+    /**
+     * {@code first} and {@code second} run off together on {@code day} against their families' will
+     * and marry ({@link Wedding.Kind#ELOPEMENT}, as fond as {@code affection}): into the register, and
+     * both away until they come back ({@link #comeBack}). Returns the register's entry.
+     */
+    public Wedding elope(InhabitantId first, InhabitantId second, long day, int affection) {
+        var wedding = marry(first, second, Wedding.Kind.ELOPEMENT, day, affection);
+        runOff(wedding, day);
+        return wedding;
+    }
+
+    /**
+     * A couple that ran off leaves the village for some days ({@link Wedding#awayDays}) and comes back
+     * wed ({@link #comeBack}): away, they still count as the village's people, but have no body in the
+     * world (the world adapter sends their bodies off and gives them new ones on their return). Those
+     * serving an office do not run off: the village cannot spare them.
+     */
+    private void runOff(Wedding wedding, long day) {
+        var a = people.get(wedding.first());
+        var b = people.get(wedding.second());
+        if (a == null || b == null || !a.living() || !b.living() || a.serving() || b.serving()) {
+            return;
+        }
+        set(a.withState(Inhabitant.State.AWAY, day));
+        set(b.withState(Inhabitant.State.AWAY, day));
+    }
+
+    /**
+     * Those away whose time is up come back on {@code day}, wed: a couple that ran off is back
+     * {@link Wedding#awayDays} after the wedding. Returns who came back, in the order they came.
+     */
+    public List<Inhabitant> comeBack(long day) {
+        var back = new ArrayList<Inhabitant>();
+        for (var person : awayPeople()) {
+            long due = weddingOf(person.id()).filter(wedding -> wedding.kind() == Wedding.Kind.ELOPEMENT)
+                    .map(Wedding::backOn).orElse(person.since());
+            if (day >= due) {
+                var home = person.withState(Inhabitant.State.LIVING, day);
+                set(home);
+                back.add(home);
+            }
+        }
+        return back;
+    }
+
+    /**
+     * The single people of the village on {@code day} as a match weighs them; {@code movable} keeps
+     * only those free to move to another village (in no office: the village cannot spare those).
+     */
+    public List<Matchmaking.Single> singles(long day, boolean movable) {
+        var houses = housesOfStanding();
+        return livingPeople().stream().filter(person -> single(person, day) && (!movable || !person.serving()))
+                .map(person -> new Matchmaking.Single(person, standing(person, houses), widowed(person), mourned(person, day)))
+                .toList();
+    }
+
+    /**
+     * {@code id} leaves the village on {@code day} to marry into another (§8.7): gone from this census
+     * (their body, if any, is sent off by the world adapter) and the marriage in this register too,
+     * as told here ({@link Wedding#abroadIn}). Returns them as they were.
+     */
+    public Inhabitant marryAway(InhabitantId id, Wedding wedding, long day) {
+        var person = people.get(id);
+        if (person == null || !person.living() || person.serving() || !wedding.of(id)) {
+            throw new IllegalArgumentException("cannot marry away " + id);
+        }
+        set(person.withState(Inhabitant.State.LEFT, day));
+        weddings.add(wedding);
+        prune();
+        return person;
+    }
+
+    /**
+     * {@code newcomer}, of another village, comes on {@code day} to live here wed to {@code spouse},
+     * one of the village (§8.7): the same person (the same id, name and family), with no body yet (the
+     * world adapter gives them one by a bed). A couple that ran off is away first, both of them, and
+     * comes back with the rest ({@link #comeBack}).
+     */
+    public Inhabitant marryIn(Inhabitant newcomer, InhabitantId spouse, Wedding wedding, long day) {
+        var local = people.get(spouse);
+        if (local == null || !local.living() || people.containsKey(newcomer.id()) || !wedding.of(newcomer.id()) || !wedding.of(spouse)) {
+            throw new IllegalArgumentException("cannot marry " + newcomer.id() + " in to " + spouse);
+        }
+        var come = newcomer.withState(Inhabitant.State.LIVING, day).withBody(Optional.empty()).withOffice(Optional.empty(), Optional.empty())
+                .withSpouse(Optional.of(spouse));
+        set(come);
+        set(local.withSpouse(Optional.of(newcomer.id())));
+        weddings.add(wedding);
+        if (wedding.kind() == Wedding.Kind.ELOPEMENT) {
+            runOff(wedding, day);
+        }
+        return people.get(newcomer.id());
+    }
+
+    /** Whether the village has a house of standing named {@code family} (someone of it serves an office). */
+    public boolean houseOfStanding(String family) {
+        return housesOfStanding().contains(family);
+    }
+
+    /** Forgets the dead and the gone who are no ancestor of the living (a departed one still with a body stays; those away stay). */
     void prune() {
         var keep = new TreeSet<InhabitantId>();
         var generation = new TreeSet<InhabitantId>();
         for (var person : people.values()) {
-            if (person.living() || person.body().isPresent()) {
+            if (person.ofTheVillage() || person.body().isPresent()) {
                 keep.add(person.id());
                 generation.add(person.id());
             }
@@ -549,10 +669,10 @@ public final class Census {
 
     private void set(Inhabitant person) {
         var was = people.put(person.id(), person);
-        if (was != null && was.living()) {
+        if (was != null && was.ofTheVillage()) {
             countOut(was);
         }
-        if (person.living()) {
+        if (person.ofTheVillage()) {
             countIn(person);
         }
     }
