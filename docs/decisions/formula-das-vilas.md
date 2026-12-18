@@ -1,7 +1,7 @@
 # A fórmula das vilas geradas: o crescimento é o gerador
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **proposta** (2026-12-18), com um spike medido (secção 4). Liga a
+Estado: **aceite** (2026-12-18), com um spike medido (secção 4) e as decisões da secção 6. Liga a
 [geração das vilas](geracao-de-vilas.md) (§5, idade) à [história das vilas](historia-das-vilas.md)
 (§5, `Fate`).
 
@@ -109,8 +109,8 @@ Passos, um PR cada:
    blocos; devolve os passos (lotes, receitas, rotações, caminhos, muralha). *Pronto quando:* a
    mesma seed dá a mesma lista, e uma propriedade jqwik confirma que `replay(n)` é prefixo de
    `replay(n + 1)`.
-3. **A vila gerada é o ensaio**: a `VillageStructure` gera as peças de `replay(n)` para um n fixo
-   na config (por exemplo, o nível 3). A adoção regista o mesmo. *Pronto quando:* o teste de
+3. **A vila gerada é o ensaio**: a `VillageStructure` gera as peças de `replay(n)` para um nível
+   fixo na config (por exemplo, o 3), até o passo 4 o tornar sorteado. A adoção regista o mesmo. *Pronto quando:* o teste de
    independência da ordem dos chunks passa, e uma vila gerada adotada tem os lotes e obras que o
    ensaio diz.
 4. **n sai do destino**: a cadeia da história (`historia-das-vilas.md` §10, passo 3) escolhe n e o
@@ -118,17 +118,38 @@ Passos, um PR cada:
 5. **Villagers e stock** da vila gerada: um por cama, com ofício pelas oficinas; o stock inicial
    pelo nível.
 
-## 6. Decisões em aberto
+## 6. Decisões
 
-1. **Teto de n por omissão.** Proposta: as vilas geradas vão até ao nível 4 (com muralha), com
-   cidades e capitais raras, como na tabela de `historia-das-vilas.md` §5.4. Uma capital gerada já
-   é possível, porque cabe.
-2. **Espaçamento.** As vilas maiores pedem mais espaço entre vilas do que o `structure_set` vanilla
-   (34 chunks, separação 8). Proposta: manter o vanilla para os níveis 1–3, e o `Fate` não dá
-   níveis altos a uma vila com vizinhas perto.
+1. **Até onde vai n: até ao nível máximo, por percentagens** (decisão do operador, 2026-12-18).
+   Qualquer vila gerada pode ser uma capital; o que muda é a probabilidade. Metas por omissão,
+   afináveis no data pack e conferidas por amostragem (`debug history stats`):
+
+   | O que o jogador encontra | Meta |
+   |---|---|
+   | Nível 1 (aldeia) | 25% |
+   | Nível 2 | 20% |
+   | Nível 3 | 13% |
+   | Nível 4 (com muralha) | 9% |
+   | Nível 5 | 5% |
+   | Nível 6 (capital) | 3% |
+   | Em declínio (qualquer nível, a encolher) | 15% |
+   | Abandonada ou em ruínas | 10% |
+
+   Bate com as faixas de `historia-das-vilas.md` §5.4 (45% nos níveis 1–2, 22% nos 3–4, 8% nos
+   5–6, 15% em declínio, 10% abandonadas).
+2. **Espaçamento: o do vanilla, e o nível limitado pelas vizinhas** (deixado ao critério do
+   agente). Fica o `structure_set` `minecraft:villages` (espaçamento de 34 chunks, separação de 8),
+   para não mudar a densidade do mundo nem o que os outros mods esperam. Uma vila não passa do
+   nível cujo raio é maior do que metade da distância à vizinha mais próxima. Os inícios das
+   vizinhas calculam-se pela colocação do vanilla (uma função pura de seed e chunk), sem gerar
+   nada. Raios medidos no spike, com folga: nível 1 até 20 blocos, nível 2 até 32, nível 3 até 36,
+   nível 4 até 50, nível 5 até 56, nível 6 até 85. Como a separação mínima é de 128 blocos (64 para
+   cada uma), qualquer vila pode chegar ao nível 5. Uma capital precisa da vizinha mais próxima a
+   pelo menos 170 blocos. Quando o sorteio dá um nível que não cabe, a vila fica no maior que cabe,
+   e as percentagens são conferidas já com este limite.
 3. **Terreno real e terreno do ruído.** O ensaio vê o terreno sem árvores nem lagos de superfície.
-   Proposta: a adaptação `beard` da estrutura nivela à volta das peças, como hoje faz à câmara, e o
-   que ficar estragado repara-se em jogo.
+   A adaptação `beard` da estrutura nivela à volta das peças, como hoje faz à câmara, e o que ficar
+   estragado repara-se em jogo.
 
 ## 7. Riscos
 
