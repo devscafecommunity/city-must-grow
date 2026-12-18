@@ -7,4 +7,6 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 public final class ActorRenderState extends HumanoidRenderState {
 
     public int clothesColor = ActorView.DEFAULT_CLOTHES_COLOR;
+    /** The skin it wears. */
+    public net.minecraft.resources.Identifier skin = PeopleSkins.generated(ActorView.DEFAULT_OUTFIT, 0);
 }

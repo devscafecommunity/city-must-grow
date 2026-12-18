@@ -33,7 +33,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -129,8 +128,8 @@ final class DefenseScan {
     private VillageWatch watchOne(Village village, List<Village> active) {
         var center = blockPos(village.site().center());
         var members = new AABB(center).inflate(MEMBER_RADIUS, VERTICAL_REACH, MEMBER_RADIUS);
-        var civilians = level.getEntitiesOfClass(Villager.class, members,
-                villager -> villager.isAlive() && ownedBy(villager, village, active));
+        var civilians = level.getEntitiesOfClass(Actor.class, members,
+                villager -> villager.townsfolk() && villager.isAlive() && ownedBy(villager, village, active));
         // Iron golems are not the village's guards (second playtest): they keep their vanilla life,
         // only kept out of water. The village's guards are the actors it hired.
         level.getEntitiesOfClass(IronGolem.class, members, golem -> golem.isAlive() && !golem.isPlayerCreated())
@@ -375,7 +374,7 @@ final class DefenseScan {
      * roof, and with no hostile in there with it (none within {@link #IN_THE_ROOM} blocks that it
      * can see: one behind a wall or a shut door is outside).
      */
-    private Map<UUID, Position> indoors(List<Villager> civilians, List<Mob> hostiles, List<House> houses) {
+    private Map<UUID, Position> indoors(List<Actor> civilians, List<Mob> hostiles, List<House> houses) {
         var indoors = new HashMap<UUID, Position>();
         if (houses.isEmpty()) {
             return indoors;

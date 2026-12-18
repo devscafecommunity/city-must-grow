@@ -29,7 +29,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -370,13 +370,13 @@ final class RequestGameTests {
     }
 
     /** A villager of a level, a connected player next to them. */
-    private record Fixture(GameTestHelper helper, Villager villager, ServerPlayer player) {
+    private record Fixture(GameTestHelper helper, Actor villager, ServerPlayer player) {
 
         static Fixture create(GameTestHelper helper, int level) {
             BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
                     .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE));
             requests().limitActions(new OrderLimiter.Rate(1_000_000, 1));
-            var villager = helper.spawn(EntityType.VILLAGER, AT.above().east(2));
+            var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
             villager.setNoAi(true);
             var profession = helper.getLevel().registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION)
                     .getOrThrow(VillagerProfession.TOOLSMITH);

@@ -45,7 +45,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.phys.AABB;
@@ -169,7 +168,7 @@ public final class LevelDefense {
     /** The hostiles each village watched last step, to see who killed them. */
     private final Map<VillageId, List<Mob>> watched = new HashMap<>();
     /** The villagers each village watched last step, to count those that are killed. */
-    private final Map<VillageId, List<Villager>> watchedCivilians = new HashMap<>();
+    private final Map<VillageId, List<com.devscafe.citymustgrow.common.actor.Actor>> watchedCivilians = new HashMap<>();
     /** The dark spots each village's spotter saw and could not mark, and when ({@link #DARK_REMEMBERED_TICKS}). */
     private final Map<VillageId, Map<BlockPos, Long>> darkSeen = new HashMap<>();
     /** Whether a need of the village asks for a work now (lamps, more guards); everything, till someone says. */
@@ -252,7 +251,7 @@ public final class LevelDefense {
      */
     public void holdIndoors() {
         stayingIn.forEach((id, spot) -> {
-            if (level.getEntity(id) instanceof Villager villager && villager.isAlive()) {
+            if (level.getEntity(id) instanceof com.devscafe.citymustgrow.common.actor.Actor villager && villager.isAlive()) {
                 CivilianCommands.stayIn(villager, spot);
             }
         });

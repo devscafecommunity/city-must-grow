@@ -63,7 +63,7 @@ final class ColonyGameTests {
 
         var profession = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION)
                 .getOrThrow(VillagerProfession.CARTOGRAPHER);
-        var villager = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var villager = GameTestSupport.townsfolk(helper, CENTER.east());
         villager.setVillagerData(villager.getVillagerData().withProfession(profession).withLevel(3));
 
         helper.assertTrue(cartographers.levelOf(village) == 3, "the cartographer's level counts: " + cartographers.levelOf(village));
@@ -82,9 +82,9 @@ final class ColonyGameTests {
         villages.save(village);
         var profession = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION)
                 .getOrThrow(VillagerProfession.CARTOGRAPHER);
-        var villager = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var villager = GameTestSupport.townsfolk(helper, CENTER.east());
         villager.setVillagerData(villager.getVillagerData().withProfession(profession).withLevel(1));
-        villager.setVillagerXp(1);
+        villager.overrideXp(1);
         var training = new CartographerTraining(level, villages);
 
         helper.assertTrue(training.lesson(village) && training.lesson(village), "two lessons with eight paper");

@@ -14,22 +14,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 
 /**
  * Taking up an office with tools and leaving it (decision {@code villagers-oficios-e-governacao}
- * §3–4): a villager of the village becomes an actor of the office's persona where it stands, and
- * an actor that leaves the office becomes a villager again, with the trade it had: the actor keeps
- * what the villager was ({@link VillagerLife}: looks, profession, level, experience and offers), so
- * nothing a player built up with it is lost. The person is the same inhabitant of the census
- * throughout (name, family, home); only the body changes.
+ * §3–4): one of the village's people ({@link Townsfolk}) takes up the office's persona where it
+ * stands, and an actor that leaves the office is one of the people again, with the trade it had: the
+ * body is the same throughout (same UUID), and it keeps what it was as a villager ({@link VillagerLife}:
+ * profession, level, experience and offers), so nothing a player built up with it is lost. The person
+ * is the same inhabitant of the census throughout (name, family, home).
  *
- * <p>A villager a player has traded with is never asked to take up an office: its trades are the
- * player's work, and an office can be the death of it.
+ * <p>One a player has traded with is never asked to take up an office: its trades are the player's
+ * work, and an office can be the death of it.
  */
 public final class Offices {
 
@@ -48,76 +45,64 @@ public final class Offices {
         return actor.combatant() || actor.persona().filter(PEOPLES_OFFICES::contains).isPresent();
     }
 
-    /** A grown villager of the village who could take up an office, and the villager standing for them. */
-    public record Recruit(Inhabitant person, Villager villager) {
+    /** A grown one of the village's people who could take up an office, and the body standing for them. */
+    public record Recruit(Inhabitant person, Actor body) {
     }
 
     /**
-     * The grown villagers of {@code village} in the world who could take up an office: those with no
+     * The grown people of {@code village} in the world who could take up an office: those with no
      * trade first (unemployed, then nitwits), then the others, each group in the order they came.
      * Never one a player has traded with ({@link VillagerLife#traded}).
      */
     public static List<Recruit> recruits(ServerLevel level, Village village) {
         return village.census().enlistable(village.day()).stream()
                 .flatMap(person -> person.body().map(level::getEntity).stream()
-                        .filter(entity -> entity instanceof Villager villager && villager.isAlive() && !villager.isBaby()
-                                && !VillagerLife.traded(villager))
-                        .map(entity -> new Recruit(person, (Villager) entity)))
-                .sorted(Comparator.comparingInt(recruit -> tradeRank(recruit.villager())))
+                        .filter(entity -> Townsfolk.grown(entity) && !VillagerLife.traded((Actor) entity))
+                        .map(entity -> new Recruit(person, (Actor) entity)))
+                .sorted(Comparator.comparingInt(recruit -> tradeRank(recruit.body())))
                 .toList();
     }
 
     /**
-     * {@code recruit} takes up the office of {@code persona}: an actor of it stands where the villager
-     * stood, bound to the same inhabitant, wearing their name; the villager is gone and its bed and
-     * workstation are free. The caller still makes the actor serve the village.
+     * {@code recruit} takes up the office of {@code persona} where they stand: the same body, bound to
+     * the same inhabitant, wearing their name; their bed and workstation are free. The caller still
+     * makes the actor serve the village.
      */
     public static Actor enlist(ServerLevel level, Village village, Recruit recruit, Persona persona) {
-        var villager = recruit.villager();
-        var trade = villager.getVillagerData().profession().unwrapKey()
-                .filter(key -> !key.equals(VillagerProfession.NONE))
-                .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()));
-        var actor = Actor.spawn(level, persona, villager.blockPosition());
-        actor.setYRot(villager.getYRot());
-        actor.rememberLife(VillagerLife.of(villager));
+        var actor = recruit.body();
+        var trade = Townsfolk.tradeId(actor.getVillagerData().profession());
+        actor.applyPersona(persona);
         var census = village.census();
         var person = census.enlist(recruit.person().id(), persona.id(), trade);
         census.bind(person.id(), actor.getUUID());
-        leave(villager);
         // What the village's forge made for its defense, if it has any (decision oficinas-vivas §2).
         Armory.outfit(actor, village);
         return actor;
     }
 
     /**
-     * The serving inhabitant whose body is {@code actor} leaves the office: a villager with their
-     * name and former trade stands where the actor stood, as it was when it took up the office if
-     * the actor remembers ({@link Actor#formerLife}), else a novice of the trade the census has for
-     * it. Empty (and nothing changes) if the actor is no inhabitant of {@code village} serving in an
-     * office.
+     * The serving inhabitant whose body is {@code actor} leaves the office: one of the people again,
+     * with their name and the trade they had ({@link Actor#formerLife}), else a novice of the trade the
+     * census has for them. Empty (and nothing changes) if the actor is no inhabitant of {@code village}
+     * serving in an office.
      */
-    public static Optional<Villager> discharge(ServerLevel level, Village village, Actor actor) {
+    public static Optional<Actor> discharge(ServerLevel level, Village village, Actor actor) {
         var census = village.census();
         var person = census.byBody(actor.getUUID()).filter(Inhabitant::living).filter(Inhabitant::serving);
         if (person.isEmpty()) {
             return Optional.empty();
         }
-        var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.CONVERSION);
-        if (villager == null) {
-            return Optional.empty();
+        if (actor.formerLife().isEmpty()) {
+            person.get().trade()
+                    .flatMap(trade -> BuiltInRegistries.VILLAGER_PROFESSION.get(Identifier.fromNamespaceAndPath(trade.namespace(), trade.path())))
+                    .ifPresent(profession -> actor.setVillagerData(actor.getVillagerData().withProfession(profession)));
         }
-        var at = actor.blockPosition();
-        villager.snapTo(actor.getX(), actor.getY(), actor.getZ(), actor.getYRot(), 0);
-        villager.finalizeSpawn(level, level.getCurrentDifficultyAt(at), EntitySpawnReason.CONVERSION, null);
-        actor.formerLife().ifPresentOrElse(life -> life.giveBack(villager), () -> person.get().trade()
-                .flatMap(trade -> BuiltInRegistries.VILLAGER_PROFESSION.get(Identifier.fromNamespaceAndPath(trade.namespace(), trade.path())))
-                .ifPresent(profession -> villager.setVillagerData(villager.getVillagerData().withProfession(profession))));
-        villager.setCustomName(Component.literal(person.get().fullName()));
-        level.addFreshEntity(villager);
+        actor.applyPersona(Townsfolk.persona());
+        actor.clearHome();
+        actor.setCustomName(Component.literal(person.get().fullName()));
         var back = census.discharge(person.get().id());
-        census.bind(back.id(), villager.getUUID());
-        actor.discard();
-        return Optional.of(villager);
+        census.bind(back.id(), actor.getUUID());
+        return Optional.of(actor);
     }
 
     /**
@@ -136,17 +121,8 @@ public final class Offices {
         return Component.literal(person.fullName());
     }
 
-    /** The villager's bed, workstation and meeting point are free for others: it is gone. */
-    private static void leave(Villager villager) {
-        villager.releasePoi(MemoryModuleType.HOME);
-        villager.releasePoi(MemoryModuleType.JOB_SITE);
-        villager.releasePoi(MemoryModuleType.POTENTIAL_JOB_SITE);
-        villager.releasePoi(MemoryModuleType.MEETING_POINT);
-        villager.discard();
-    }
-
-    private static int tradeRank(Villager villager) {
-        var profession = villager.getVillagerData().profession();
+    private static int tradeRank(Actor actor) {
+        var profession = actor.getVillagerData().profession();
         if (profession.is(VillagerProfession.NONE)) {
             return 0;
         }

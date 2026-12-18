@@ -1,5 +1,11 @@
 package com.devscafe.citymustgrow.common.worldgen;
 
+import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.actor.ActorType;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.VillagerLife;
+import net.minecraft.world.entity.npc.villager.VillagerType;
+
 import com.devscafe.citymustgrow.common.building.LevelConstruction;
 import com.devscafe.citymustgrow.common.building.TownHall;
 import com.devscafe.citymustgrow.core.building.Blueprint;
@@ -172,13 +178,13 @@ public final class FoundingHallPiece extends StructurePiece {
         if (!chunk.isInside(bed)) {
             return;
         }
-        var villager = EntityType.VILLAGER.create(level.getLevel(), EntitySpawnReason.STRUCTURE);
-        if (villager == null) {
-            return;
-        }
+        // One of our people (decision vida-social-e-gente-propria §4), with the looks of the land's villagers.
+        var villager = new Actor(ActorType.get(), level.getLevel());
         villager.snapTo(bed.getX() + 0.5, bed.getY() + 1, bed.getZ() + 0.5, random.nextFloat() * 360.0F, 0.0F);
-        villager.finalizeSpawn(level, level.getCurrentDifficultyAt(bed), EntitySpawnReason.STRUCTURE, null);
-        villager.setPersistenceRequired();
+        var life = Townsfolk.noTrade();
+        villager.rememberLife(new VillagerLife(life.data().withType(
+                Townsfolk.type(VillagerType.byBiome(level.getBiome(bed)))), 0, life.offers()));
+        villager.applyPersona(Townsfolk.persona());
         level.addFreshEntityWithPassengers(villager);
     }
 }

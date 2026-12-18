@@ -2,7 +2,8 @@ package com.devscafe.citymustgrow.common.colony;
 
 import com.devscafe.citymustgrow.core.village.Village;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.phys.AABB;
 
@@ -39,7 +40,7 @@ public final class LevelCartographers {
         }
         var area = new AABB(center.x() - RADIUS, center.y() - RADIUS, center.z() - RADIUS,
                 center.x() + RADIUS, center.y() + RADIUS, center.z() + RADIUS);
-        return level.getEntitiesOfClass(Villager.class, area,
+        return Townsfolk.around(level, area,
                         villager -> villager.getVillagerData().profession().is(profession))
                 .stream().mapToInt(villager -> villager.getVillagerData().level()).max().orElse(0);
     }

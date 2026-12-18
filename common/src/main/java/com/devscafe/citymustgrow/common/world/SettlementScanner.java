@@ -10,7 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -84,7 +85,7 @@ public final class SettlementScanner {
 
     private static Settlement settlementAt(ServerLevel level, PoiManager pois, BlockPos bell) {
         int homes = homesAround(level, bell);
-        var villagers = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(HOME_RADIUS));
+        var villagers = Townsfolk.around(level, new AABB(bell).inflate(HOME_RADIUS));
         // R0.4: villagers penned in cells (trading halls, farms) do not make a village.
         int free = (int) villagers.stream().filter(villager -> !ThreatFilter.sealedIn(villager)).count();
         return new Settlement(position(bell), homes, villagers.size(), free,

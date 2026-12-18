@@ -18,10 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.WalkTarget;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -46,6 +44,8 @@ public final class WorkshopLife {
     /** One chance in this many, each time it is seen, that a craftsman goes to another place of its workshop. */
     static final int MOVE_CHANCE = 3;
     private static final float WALK_SPEED = 0.5f;
+    /** How long a craftsman moving about the workshop is let be by its routine. */
+    private static final long MOVE_TICKS = 100;
     /** Craftsmen are looked for this far round a workshop's lot. */
     private static final int AROUND = 16;
     private static final long DAY = 24_000;
@@ -115,10 +115,10 @@ public final class WorkshopLife {
             var lot = workshop.lot();
             var area = new AABB(lot.origin().x() - AROUND, lot.origin().y() - AROUND, lot.origin().z() - AROUND,
                     lot.maxX() + AROUND + 1, lot.origin().y() + AROUND, lot.maxZ() + AROUND + 1);
-            for (var villager : level.getEntitiesOfClass(Villager.class, area, villager -> craftsmanOf(villager, workshop))) {
+            for (var villager : Townsfolk.around(level, area, villager -> craftsmanOf(villager, workshop))) {
                 var trade = villager.getVillagerData().profession().unwrapKey()
                         .map(key -> ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath()));
-                if (trade.isEmpty() || !working || villager.isSleeping() || villager.isBaby()) {
+                if (trade.isEmpty() || !working || villager.isSleeping() || villager.child()) {
                     continue;
                 }
                 var places = new ArrayList<>(workshop.spots());
@@ -132,7 +132,9 @@ public final class WorkshopLife {
                 }
                 if (random.nextInt(MOVE_CHANCE) == 0) {
                     var next = places.get(random.nextInt(places.size()));
-                    villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(next, WALK_SPEED, 1));
+                    // Off its routine's spot at the workstation for a while: it moves about the workshop.
+                    villager.followOrdersUntil(level.getGameTime() + MOVE_TICKS);
+                    villager.getNavigation().moveTo(next.getX() + 0.5, next.getY(), next.getZ() + 0.5, WALK_SPEED);
                 }
             }
         }
@@ -148,16 +150,13 @@ public final class WorkshopLife {
     }
 
     /** Whether the villager's job site is one of the workshop's workstations. */
-    private boolean craftsmanOf(Villager villager, Standing workshop) {
-        return villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
-                .filter(site -> site.dimension().equals(level.dimension()))
-                .map(site -> workshop.stations().contains(site.pos()))
-                .orElse(false);
+    private boolean craftsmanOf(Actor villager, Standing workshop) {
+        return villager.jobSite().map(workshop.stations()::contains).orElse(false);
     }
 
     /** The craftsman works where it stands: it looks at it, swings its arm, and its trade's work is heard. */
-    private void work(Villager villager, BlockPos at) {
-        villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(at));
+    private void work(Actor villager, BlockPos at) {
+        villager.getLookControl().setLookAt(net.minecraft.world.phys.Vec3.atCenterOf(at));
         villager.swing(InteractionHand.MAIN_HAND);
         var sound = villager.getVillagerData().profession().value().workSound();
         if (sound != null) {

@@ -35,7 +35,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.Item;
@@ -533,7 +533,7 @@ final class MarketGameTests {
     }
 
     /** A village with a treasury, a villager of it and a connected player standing next to them. */
-    private record Fixture(GameTestHelper helper, Village village, Villager villager, ServerPlayer player) {
+    private record Fixture(GameTestHelper helper, Village village, Actor villager, ServerPlayer player) {
 
         static Fixture create(GameTestHelper helper, String name) {
             var level = helper.getLevel();
@@ -545,7 +545,7 @@ final class MarketGameTests {
             village.stockpile().deposit(EMERALD, TREASURY);
             villages(helper).save(village);
             markets(helper).limitOrders(new OrderLimiter.Rate(1_000_000, 1));
-            var villager = helper.spawn(EntityType.VILLAGER, CENTER.above().east(2));
+            var villager = GameTestSupport.townsfolk(helper, CENTER.above().east(2));
             villager.setNoAi(true);
             var player = connectPlayer(helper);
             var at = helper.absolutePos(CENTER.above());

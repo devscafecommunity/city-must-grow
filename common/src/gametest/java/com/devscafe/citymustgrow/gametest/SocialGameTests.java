@@ -10,6 +10,7 @@ import com.devscafe.citymustgrow.common.social.VillagerSocial;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.social.Conversation.Topic;
 import com.devscafe.citymustgrow.core.social.Deed;
+import com.devscafe.citymustgrow.core.social.Courtship;
 import com.devscafe.citymustgrow.core.social.Favour;
 import com.devscafe.citymustgrow.core.social.Gesture;
 import com.devscafe.citymustgrow.core.social.Memory;
@@ -39,7 +40,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -66,7 +67,7 @@ final class SocialGameTests {
         var level = helper.getLevel();
         var mod = CityMustGrow.running().orElseThrow();
         var social = mod.social();
-        var villager = helper.spawn(EntityType.VILLAGER, AT.above().east(2));
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
         villager.setNoAi(true);
         villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess()
                 .lookupOrThrow(Registries.VILLAGER_PROFESSION).getOrThrow(VillagerProfession.TOOLSMITH)).withLevel(2));
@@ -114,6 +115,8 @@ final class SocialGameTests {
         social.harmed(village, player, villager, false);
         int afterBlow = acquaintances.of(person.id(), player.getUUID()).value();
         int spouseAfter = acquaintances.of(spouse.id(), player.getUUID()).value();
+        acquaintances.spread(village.census(), village.day() + 1);
+        int spouseNextDay = acquaintances.of(spouse.id(), player.getUUID()).value();
 
         mod.cards().onClose(player);
         player.connection.disconnect(net.minecraft.network.chat.Component.literal("done"));
@@ -142,8 +145,10 @@ final class SocialGameTests {
                 && planks == 54 && stocked == 10 && afterFavour == 1 + Tastes.LOVED + Deed.FAVOUR,
                 "the favour takes the ten planks it asked into the stock: " + done + ", " + planks + " left, " + stocked
                         + " stocked, relation " + afterFavour);
-        helper.assertTrue(afterBlow == afterFavour + Deed.HURT.toPerson() && spouseAfter == Deed.HURT.toKin(),
-                "a blow is remembered by them (" + afterBlow + ") and their spouse (" + spouseAfter + ")");
+        helper.assertTrue(afterBlow == afterFavour + Deed.HURT.toPerson() && spouseAfter == 0
+                        && spouseNextDay == Deed.HURT.toKin() / 2,
+                "a blow is known by them at once (" + afterBlow + "); their spouse, who did not see it, hears of it the next day ("
+                        + spouseAfter + ", then " + spouseNextDay + ")");
         helper.succeed();
     }
 
@@ -159,7 +164,7 @@ final class SocialGameTests {
         var level = helper.getLevel();
         var mod = CityMustGrow.running().orElseThrow();
         var social = mod.social();
-        var villager = helper.spawn(EntityType.VILLAGER, AT.above().east(2));
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
         villager.setNoAi(true);
         var village = Village.found(new VillageId(UUID.randomUUID()),
                 VillageSite.at(SettlementScanner.position(helper.absolutePos(AT)), Landscape.PLAINS), "Gestos Largos",
@@ -180,6 +185,8 @@ final class SocialGameTests {
         int afterAgain = acquaintances.of(person.id(), player.getUUID()).value();
         var people = social.talk(player, villager, Topic.PEOPLE);
         social.harmed(village, player, villager, false);
+        // The spouse, who did not see it, hears of it the next day.
+        acquaintances.spread(village.census(), village.day() + 1);
         var remembered = acquaintances.ties(person.id(), player.getUUID()).memory();
         var spouseRemembers = acquaintances.ties(spouse.id(), player.getUUID()).memory();
 
@@ -212,6 +219,66 @@ final class SocialGameTests {
                 "a blow is remembered by them and their family: " + remembered + ", " + spouseRemembers);
         helper.assertTrue(reloaded.equals(acquaintances.ties(person.id(), player.getUUID())),
                 "what they remember is saved: " + reloaded);
+        helper.succeed();
+    }
+
+    /**
+     * Marriage (decision vida-social-e-gente-propria §3): a proposal before the courtship is ripe is
+     * turned down; ripe, with a confidant and the dowry in the pack, it is a wedding: the emeralds go to
+     * the village's stock, the census has the player as the spouse (no longer single for the village),
+     * and the family thinks the better of the player.
+     */
+    static void aPlayerWhoCourtedLongEnoughMarriesWithTheDowry(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE));
+        var level = helper.getLevel();
+        var mod = CityMustGrow.running().orElseThrow();
+        var social = mod.social();
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
+        villager.setNoAi(true);
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(AT)), Landscape.PLAINS), "Boda Velha",
+                level.getSeed(), level.getGameTime());
+        var mother = village.census().arrive(village.day() - 9_000);
+        var bride = village.census().arrive(village.day() - 9_000);
+        village.census().bind(bride.id(), villager.getUUID());
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        var player = connect(helper);
+        var data = level.getDataStorage().computeIfAbsent(SocialSavedData.TYPE);
+        var acquaintances = data.of(village.id());
+        acquaintances.moved(bride.id(), player.getUUID(), 90);
+        long day = village.day();
+
+        data.setHeart(player.getUUID(), new Courtship.Heart(Optional.of(new Courtship(village.id(), bride.id(), 40, -1, day)),
+                Optional.empty()));
+        var early = social.propose(player, villager);
+        data.setHeart(player.getUUID(), new Courtship.Heart(Optional.of(new Courtship(village.id(), bride.id(), Courtship.RIPE, -1, day)),
+                Optional.empty()));
+        var noDowry = social.propose(player, villager);
+        player.getInventory().add(new ItemStack(Items.EMERALD, 10));
+        long stockBefore = village.stockpile().amount(ResourceId.parse("minecraft:emerald"));
+        var wedding = social.propose(player, villager);
+        var spouse = village.census().find(bride.id()).flatMap(com.devscafe.citymustgrow.core.village.Inhabitant::spouse);
+        int emeraldsLeft = player.getInventory().countItem(Items.EMERALD);
+        long stocked = village.stockpile().amount(ResourceId.parse("minecraft:emerald")) - stockBefore;
+        var heart = data.heart(player.getUUID());
+
+        player.connection.disconnect(net.minecraft.network.chat.Component.literal("done"));
+        villages(helper).remove(village.id());
+        villager.discard();
+
+        helper.assertTrue(early.filter(says -> says.line().key().startsWith("citymustgrow.court.propose.early.")).isPresent(),
+                "a courtship not ripe is not a wedding: " + early);
+        helper.assertTrue(noDowry.filter(says -> says.line().key().startsWith("citymustgrow.court.propose.dowry.")).isPresent(),
+                "no dowry, no wedding: " + noDowry);
+        helper.assertTrue(wedding.filter(says -> says.line().key().startsWith("citymustgrow.court.propose.yes.")).isPresent()
+                        && spouse.filter(id -> id.value().equals(player.getUUID())).isPresent(),
+                "ripe, a confidant, the dowry: they are wed: " + wedding + ", spouse " + spouse);
+        helper.assertTrue(emeraldsLeft == 2 && stocked == Courtship.DOWRY, "the dowry goes to the village's stock: " + emeraldsLeft
+                + " left, " + stocked + " stocked");
+        helper.assertTrue(heart.courting().isEmpty() && heart.married().filter(wed -> wed.spouse().equals(bride.id())).isPresent(),
+                "the player is married now: " + heart);
         helper.succeed();
     }
 

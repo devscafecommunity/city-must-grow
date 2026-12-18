@@ -20,7 +20,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -83,9 +83,9 @@ final class WorkGameTests {
                 .toList();
         helper.assertTrue(natural.size() >= 3, "the natural tree and the two standing ones are trees: " + natural);
         var village = foundWorkingVillage(helper, "Bosque Teste");
-        var farmer = helper.spawn(EntityType.VILLAGER, CENTER.east());
-        var woodcutter = helper.spawn(EntityType.VILLAGER, CENTER.south());
-        var miner = helper.spawn(EntityType.VILLAGER, CENTER.north());
+        var farmer = GameTestSupport.townsfolk(helper, CENTER.east());
+        var woodcutter = GameTestSupport.townsfolk(helper, CENTER.south());
+        var miner = GameTestSupport.townsfolk(helper, CENTER.north());
 
         helper.succeedWhen(() -> {
             build.forEach(log -> helper.assertBlockPresent(Blocks.OAK_LOG, log));
@@ -127,7 +127,7 @@ final class WorkGameTests {
 
     /**
      * Decision §3: a trade with tools is an office. An inhabitant of the village given the
-     * woodcutter's job takes up the office and works as a woodcutter actor: the villager is gone,
+     * woodcutter's job takes up the office and works as a woodcutter actor (the same body),
      * the same inhabitant still counts, and the wood is delivered as before.
      */
     static void anInhabitantGivenAToolTradeWorksAsAnActor(GameTestHelper helper) {
@@ -141,8 +141,8 @@ final class WorkGameTests {
         var village = foundWorkingVillage(helper, "Lenha Teste");
         // Fed: a hungry test village would draw the caravans of the caravan tests nearby.
         village.stockpile().deposit(BREAD, 64);
-        var villagers = List.of(helper.spawn(EntityType.VILLAGER, CENTER.east()), helper.spawn(EntityType.VILLAGER, CENTER.south()),
-                helper.spawn(EntityType.VILLAGER, CENTER.north()));
+        var villagers = List.of(GameTestSupport.townsfolk(helper, CENTER.east()), GameTestSupport.townsfolk(helper, CENTER.south()),
+                GameTestSupport.townsfolk(helper, CENTER.north()));
         var people = village.census().livingPeople();
         for (int i = 0; i < villagers.size(); i++) {
             village.census().bind(people.get(i).id(), villagers.get(i).getUUID());
@@ -157,7 +157,7 @@ final class WorkGameTests {
             var body = woodcutter.get().body().map(level::getEntity).orElse(null);
             helper.assertTrue(body instanceof com.devscafe.citymustgrow.common.actor.Actor actor && actor.isAlive(),
                     "it works as an actor, got " + body);
-            helper.assertTrue(villagers.stream().noneMatch(Villager::isAlive), "every villager took up an office with tools");
+            helper.assertTrue(villagers.stream().noneMatch(Actor::townsfolk), "every one of them took up an office with tools");
             helper.assertTrue(village.population() == 3, "they still count, got " + village.population());
             var actor = (com.devscafe.citymustgrow.common.actor.Actor) body;
             tree.forEach(log -> helper.assertTrue(!helper.getBlockState(log).is(Blocks.OAK_LOG), "the tree is felled; woodcutter at "
@@ -240,9 +240,9 @@ final class WorkGameTests {
         });
     }
 
-    private static void removeAfterTest(GameTestHelper helper, Village village, Villager... villagers) {
+    private static void removeAfterTest(GameTestHelper helper, Village village, Actor... villagers) {
         villages(helper).remove(village.id());
-        List.of(villagers).forEach(Villager::discard);
+        List.of(villagers).forEach(Actor::discard);
     }
 
     private static void buildCliff(GameTestHelper helper) {

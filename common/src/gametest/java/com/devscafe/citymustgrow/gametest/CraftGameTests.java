@@ -49,7 +49,7 @@ final class CraftGameTests {
 
         var profession = level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION)
                 .getOrThrow(VillagerProfession.TOOLSMITH);
-        var smith = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var smith = GameTestSupport.townsfolk(helper, CENTER.east());
         smith.setVillagerData(smith.getVillagerData().withProfession(profession).withLevel(4));
         crafting.observe(village);
 
@@ -93,22 +93,20 @@ final class CraftGameTests {
                 .getOrThrow(VillagerProfession.TOOLSMITH);
 
         // A toolsmith of another workstation, standing by the forge's: no smith of the forge.
-        var stranger = EntityType.VILLAGER.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        var stranger = GameTestSupport.unplacedTownsfolk(level);
         stranger.setVillagerData(stranger.getVillagerData().withProfession(profession));
         stranger.snapTo(stationPos.getX() + 0.5, stationPos.getY(), stationPos.getZ() + 0.5);
         level.addFreshEntity(stranger);
-        stranger.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE,
-                net.minecraft.core.GlobalPos.of(level.dimension(), stationPos.offset(40, 0, 40)));
+        stranger.holdWorkstation(stationPos.offset(40, 0, 40));
         crafting.observe(village);
         helper.assertTrue(context.craftsmen(village.id(), TOOLSMITH) == 0, "a toolsmith of no forge is not its smith");
 
         // The forge's own smith, at work by its workstation.
-        var smith = EntityType.VILLAGER.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        var smith = GameTestSupport.unplacedTownsfolk(level);
         smith.setVillagerData(smith.getVillagerData().withProfession(profession));
         smith.snapTo(stationPos.getX() + 0.5, stationPos.getY(), stationPos.getZ() + 0.5);
         level.addFreshEntity(smith);
-        smith.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE,
-                net.minecraft.core.GlobalPos.of(level.dimension(), stationPos));
+        smith.holdWorkstation(stationPos);
         crafting.observe(village);
         helper.assertTrue(context.craftsmen(village.id(), TOOLSMITH) == 1,
                 "the forge's smith worked there today: " + context.craftsmen(village.id(), TOOLSMITH));

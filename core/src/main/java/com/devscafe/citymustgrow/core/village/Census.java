@@ -294,6 +294,19 @@ public final class Census {
         set(b.withSpouse(Optional.of(first)));
     }
 
+    /**
+     * {@code person} marries someone from outside the village (a player, decision
+     * vida-social-e-gente-propria §3): their spouse is an id the census does not know, and they are
+     * no longer single for the village's matches.
+     */
+    public void wedOutsider(InhabitantId person, InhabitantId outsider) {
+        var found = people.get(person);
+        if (found == null || people.containsKey(outsider)) {
+            throw new IllegalArgumentException("cannot wed " + person + " to " + outsider);
+        }
+        set(found.withSpouse(Optional.of(outsider)));
+    }
+
     /** Close kin never marry: parent and child, or two who share a parent. */
     public boolean kin(Inhabitant a, Inhabitant b) {
         if (a.parents().contains(b.id()) || b.parents().contains(a.id())) {
@@ -318,8 +331,9 @@ public final class Census {
     }
 
     private void marrySingles(long day) {
+        // A spouse the census does not know is someone from outside (a player): still married.
         Predicate<Inhabitant> single = person -> person.adult(day)
-                && person.spouse().map(people::get).filter(Inhabitant::living).isEmpty();
+                && person.spouse().filter(spouse -> !people.containsKey(spouse) || people.get(spouse).living()).isEmpty();
         var singles = new ArrayList<>(livingPeople().stream().filter(single).toList());
         var random = draw();
         for (int i = singles.size() - 1; i > 0; i--) {

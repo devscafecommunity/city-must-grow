@@ -31,7 +31,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -73,7 +73,7 @@ public final class Markets {
 
     /** Loader hook: {@code PASS} unless this use opened a market (a use on a merchant, a villager at a trading desk; then vanilla must not act). */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
-        if (target instanceof Villager merchant && isMerchant(merchant) && player instanceof ServerPlayer trader) {
+        if (target instanceof Actor merchant && isMerchant(merchant) && player instanceof ServerPlayer trader) {
             return fromMerchant(trader, hand, merchant);
         }
         return InteractionResult.PASS;
@@ -128,8 +128,8 @@ public final class Markets {
     }
 
     /** A village's merchant (Phase 4) opens its market on a plain use: no sneaking, it is what it is there for. */
-    private InteractionResult fromMerchant(ServerPlayer trader, InteractionHand hand, Villager merchant) {
-        if (hand != InteractionHand.MAIN_HAND || trader.isSpectator() || merchant.isBaby()) {
+    private InteractionResult fromMerchant(ServerPlayer trader, InteractionHand hand, Actor merchant) {
+        if (hand != InteractionHand.MAIN_HAND || trader.isSpectator() || merchant.child()) {
             return InteractionResult.PASS;
         }
         return villageOf(trader.level(), merchant.blockPosition())
@@ -141,8 +141,8 @@ public final class Markets {
     }
 
     /** Whether the villager is a merchant: it works at a trading desk. */
-    public static boolean isMerchant(Villager villager) {
-        return villager.getVillagerData().profession().is(TradingDeskBlocks.PROFESSION_KEY);
+    public static boolean isMerchant(Actor villager) {
+        return villager.townsfolk() && villager.getVillagerData().profession().is(TradingDeskBlocks.PROFESSION_KEY);
     }
 
     /** Opens the market of {@code village} at its trading desk {@code at}, usable while the player stays by it. */

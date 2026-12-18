@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.core.social;
 
 import com.devscafe.citymustgrow.core.village.Census;
+import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +59,134 @@ public final class Acquaintances {
 
     /** The player talked with {@code person} on {@code day}; the relation now. */
     public Relation talk(InhabitantId person, UUID player, long day) {
-        return put(person, player, of(person, player).talked(day));
+        return talk(person, player, day, 0);
+    }
+
+    /**
+     * As {@link #talk(InhabitantId, UUID, long)}; on the very first talk they meet the player with
+     * {@code impression} (what they make of the player's conduct, {@link Conduct#firstImpression}).
+     */
+    public Relation talk(InhabitantId person, UUID player, long day, int impression) {
+        var before = of(person, player);
+        var met = before.lastTalk() < 0 && find(person, player).isEmpty() ? before.moved(impression) : before;
+        return put(person, player, met.talked(day));
+    }
+
+    /**
+     * What was done to someone of the village that the rest will hear of (Kingdom Come's crimes):
+     * who it was done to, by whom, what, when, and who knew of it at once.
+     */
+    public record Word(InhabitantId person, UUID player, Deed deed, long day, List<InhabitantId> knew) {
+
+        public Word {
+            Objects.requireNonNull(person, "person");
+            Objects.requireNonNull(player, "player");
+            Objects.requireNonNull(deed, "deed");
+            knew = List.copyOf(knew);
+        }
+    }
+
+    /** Non-kin who saw a blow think this the worse of the player (the village at large does not, for a blow). */
+    public static final int WITNESSED_HURT = -3;
+
+    private final List<Word> words = new ArrayList<>();
+
+    /**
+     * The player did {@code deed} to {@code person} on {@code day}, seen by {@code witnesses} (people of
+     * the village). The person (if they live), the witnesses and the kin among them know it at once;
+     * the rest hear of it the next day ({@link #spread}), at half the weight. Unseen, and the person
+     * dead, nobody ever knows who did it. Whether anyone knows it was the player.
+     */
+    public boolean deed(Census census, InhabitantId person, UUID player, Deed deed, long day, java.util.Set<InhabitantId> witnesses) {
+        boolean victimTells = deed != Deed.KILLED;
+        if (witnesses.isEmpty() && !victimTells) {
+            return false;
+        }
+        var target = census.find(person);
+        if (deed.toPerson() != 0 && victimTells) {
+            put(person, player, of(person, player).moved(deed.toPerson()));
+        }
+        if (deed == Deed.HURT) {
+            remember(person, player, Memory.of(Memory.Kind.HURT, day));
+        }
+        var knew = new ArrayList<InhabitantId>();
+        knew.add(person);
+        for (var witness : witnesses) {
+            var other = census.find(witness).filter(Inhabitant::living);
+            if (other.isEmpty() || witness.equals(person)) {
+                continue;
+            }
+            knew.add(witness);
+            boolean kin = target.isPresent() && isKin(census, target.get(), other.get());
+            int delta = kin ? deed.toKin() : deed == Deed.HURT ? WITNESSED_HURT : deed.toVillage();
+            put(witness, player, of(witness, player).moved(delta));
+            if (kin) {
+                remember(witness, player, Memory.of(deed == Deed.KILLED ? Memory.Kind.KIN_KILLED : Memory.Kind.KIN_HURT, day));
+            }
+        }
+        words.add(new Word(person, player, deed, day, knew));
+        return true;
+    }
+
+    /** The words of past days reach those who did not know: half the weight, kin remembering it. */
+    public void spread(Census census, long day) {
+        for (var word : List.copyOf(words)) {
+            if (word.day() >= day) {
+                continue;
+            }
+            words.remove(word);
+            var target = census.find(word.person());
+            for (var other : census.livingPeople()) {
+                if (word.knew().contains(other.id())) {
+                    continue;
+                }
+                boolean kin = target.isPresent() && isKin(census, target.get(), other);
+                int delta = (kin ? word.deed().toKin() : word.deed().toVillage()) / 2;
+                if (delta != 0) {
+                    put(other.id(), word.player(), of(other.id(), word.player()).moved(delta));
+                }
+                if (kin && word.deed() != Deed.FAVOUR_DONE) {
+                    remember(other.id(), word.player(), Memory.of(word.deed() == Deed.KILLED ? Memory.Kind.KIN_KILLED
+                            : Memory.Kind.KIN_HURT, word.day()));
+                }
+            }
+        }
+    }
+
+    /** Words not spread yet, for saving. */
+    public List<Word> words() {
+        return List.copyOf(words);
+    }
+
+    public void restoreWords(List<Word> saved) {
+        words.clear();
+        words.addAll(saved);
+    }
+
+    private static boolean isKin(Census census, Inhabitant target, Inhabitant other) {
+        return census.kin(target, other) || target.spouse().filter(other.id()::equals).isPresent();
+    }
+
+    /** {@code person} would not talk of {@code topic} today: what the player may press them on. */
+    public void refused(InhabitantId person, UUID player, Conversation.Topic topic, long day) {
+        setTies(person, player, ties(person, player).refusing(topic, day));
+    }
+
+    /** The player pressed {@code person} on {@code day}, which moved them by {@code delta}. */
+    public Relation pressed(InhabitantId person, UUID player, int delta, long day) {
+        var relation = put(person, player, of(person, player).moved(delta));
+        setTies(person, player, ties(person, player).pressed(day));
+        return relation;
+    }
+
+    /** Moves the relation by {@code delta}: what courting and marrying do. */
+    public Relation moved(InhabitantId person, UUID player, int delta) {
+        return put(person, player, of(person, player).moved(delta));
+    }
+
+    /** {@code person} will not hear of courting before {@code day}. */
+    public void closeCourting(InhabitantId person, UUID player, long day) {
+        setTies(person, player, ties(person, player).closedUntil(day));
     }
 
     /** The player gave {@code person} a gift worth {@code worth} on {@code day}; the relation now. */
@@ -187,10 +315,16 @@ public final class Acquaintances {
         }
     }
 
-    /** Favours not done in time are given up by {@code day}. */
-    public void expire(long day) {
-        known.values().forEach(players -> players.replaceAll((player, entry) ->
-                new Known(entry.relation(), entry.favour().filter(favour -> !favour.stale(day)), entry.ties())));
+    /** Favours not done in time are given up by {@code day}: the players who left one undone, once each. */
+    public List<UUID> expire(long day) {
+        var abandoned = new ArrayList<UUID>();
+        known.values().forEach(players -> players.replaceAll((player, entry) -> {
+            if (entry.favour().filter(favour -> favour.stale(day)).isPresent()) {
+                abandoned.add(player);
+            }
+            return new Known(entry.relation(), entry.favour().filter(favour -> !favour.stale(day)), entry.ties());
+        }));
+        return List.copyOf(abandoned);
     }
 
     /** Keeps only the people {@code keep} accepts (the census's: the dead and gone are forgotten). */

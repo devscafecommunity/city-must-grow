@@ -355,7 +355,7 @@ final class ContractGameTests {
     }
 
     /** What a villager offers, field by field, to compare before and after (R1.39). */
-    private static java.util.List<String> offers(net.minecraft.world.entity.npc.villager.Villager villager) {
+    private static java.util.List<String> offers(com.devscafe.citymustgrow.common.actor.Actor villager) {
         return villager.getOffers().stream()
                 .map(offer -> offer.getBaseCostA() + "+" + offer.getCostB() + ">" + offer.getResult() + " uses=" + offer.getUses()
                         + "/" + offer.getMaxUses() + " xp=" + offer.getXp() + " special=" + offer.getSpecialPriceDiff()
@@ -379,7 +379,7 @@ final class ContractGameTests {
         contract.setItem(ContractEntity.TEMPLATE, new ItemStack(Items.SHEARS));
         contract.setItem(1, new ItemStack(Items.EMERALD, 64));
         contract.setItem(2, new ItemStack(Items.EMERALD, 64));
-        var shepherd = new net.minecraft.world.entity.npc.villager.Villager[1];
+        var shepherd = new com.devscafe.citymustgrow.common.actor.Actor[1];
         var before = new java.util.ArrayList<java.util.List<String>>();
 
         helper.startSequence()
@@ -388,7 +388,7 @@ final class ContractGameTests {
                         "without a shepherd it does not buy shears: " + contract.pause()))
                 .thenExecute(() -> {
                     helper.assertTrue(contract.getItem(1).getCount() == 64, "and pays nothing");
-                    var villager = helper.spawn(net.minecraft.world.entity.EntityType.VILLAGER, CENTER.above().east(2));
+                    var villager = GameTestSupport.townsfolk(helper, CENTER.above().east(2));
                     villager.setNoAi(true);
                     var profession = helper.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.VILLAGER_PROFESSION)
                             .getOrThrow(net.minecraft.world.entity.npc.villager.VillagerProfession.SHEPHERD);

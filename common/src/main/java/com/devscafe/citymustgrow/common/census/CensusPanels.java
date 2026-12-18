@@ -12,11 +12,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
-import net.minecraft.world.entity.schedule.Activity;
 
 /**
  * The census panel of a village ({@link CensusPanel}): its living people, each as the census knows
@@ -48,14 +46,14 @@ public final class CensusPanels {
 
     private static CensusPanel.Person person(ServerLevel level, Inhabitant person, long day) {
         Optional<Entity> body = person.body().map(level::getEntity).filter(Entity::isAlive);
-        if (body.isPresent() && body.get() instanceof Villager villager) {
+        if (body.isPresent() && body.get() instanceof Actor villager && villager.townsfolk()) {
             String job = villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.equals(VillagerProfession.NONE))
                     .map(key -> key.identifier().toString()).orElse("");
-            String activity = villager.getBrain().getActiveNonCoreActivity().map(Activity::getName).orElse("idle");
+            String activity = villager.activity();
             return new CensusPanel.Person(villager.getId(), person.fullName(), job, false,
-                    job.isEmpty() ? 0 : villager.getVillagerData().level(), villager.isBaby(), activity,
-                    villager.getBrain().getMemory(MemoryModuleType.HOME).isPresent(), health(villager));
+                    job.isEmpty() ? 0 : villager.getVillagerData().level(), villager.child(), activity,
+                    villager.home().isPresent(), health(villager));
         }
         if (body.isPresent() && body.get() instanceof Actor actor) {
             return new CensusPanel.Person(actor.getId(), person.fullName(), actor.persona().map(Object::toString).orElse(""),

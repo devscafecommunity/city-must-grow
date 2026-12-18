@@ -93,7 +93,7 @@ final class BuildingGameTests {
         helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "construction should start, got " + outcome
                 + " for cost " + cost);
         Construction site = village.construction().orElseThrow();
-        var builder = helper.spawn(EntityType.VILLAGER, CENTER.east());
+        var builder = GameTestSupport.townsfolk(helper, CENTER.east());
         var started = new AtomicReference<>(site);
 
         helper.succeedWhen(() -> {
@@ -253,7 +253,7 @@ final class BuildingGameTests {
         helper.assertTrue(level.getBlockState(land).isAir() && level.getBlockState(land.below()).is(Blocks.GRASS_BLOCK),
                 "the door should open onto the land, at " + land.toShortString() + ": " + level.getBlockState(land)
                         + " over " + level.getBlockState(land.below()));
-        var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        var villager = GameTestSupport.unplacedTownsfolk(level);
         villager.snapTo(land.getX() + 0.5, land.getY(), land.getZ() + 0.5);
         villager.setOnGround(true);
         var path = villager.getNavigation().createPath(bedFoot, 1);
@@ -332,7 +332,7 @@ final class BuildingGameTests {
                 "the fletching table should be where the plan has it, at " + table.toShortString() + ": " + level.getBlockState(table));
         var door = plan.anchors(Anchor.Kind.ENTRANCE).getFirst();
         var land = blockAt(site, workshop.blueprint(), door.x() + door.facing().dx(), 1, door.z() + door.facing().dz());
-        var villager = EntityType.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        var villager = GameTestSupport.unplacedTownsfolk(level);
         villager.snapTo(land.getX() + 0.5, land.getY(), land.getZ() + 0.5);
         level.addFreshEntity(villager);
         var lot = site.lot();

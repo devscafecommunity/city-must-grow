@@ -4,9 +4,9 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 
 /**
- * The actor's body: vanilla geometry, baked from the zombie villager's layers (a humanoid with a
- * villager's head, nose, robe and free arms), animated like any humanoid mob: walking, swinging a
- * weapon, raising a shield or a bow. Unlike the zombie villager it never holds its arms out.
+ * The actor's body: vanilla geometry, baked from the player's layers (a player's head, body, arms and
+ * legs with their outer layers), animated like any humanoid mob: walking, swinging a weapon, raising
+ * a shield or a bow.
  */
 public final class ActorModel extends HumanoidModel<ActorRenderState> {
 

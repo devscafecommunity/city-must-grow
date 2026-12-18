@@ -182,6 +182,9 @@ public final class Conversation {
     static final int PEOPLE_KIN = 2;
     static final int PEOPLE_BOND = 4;
     static final int PEOPLE_NEUTRAL = 3;
+    static final int FAMILY_WED = 3;
+    /** Pressed into talking, they tell as they would to someone they are friendly with. */
+    static final int YIELDED = 20;
 
     /** How a gift is taken. */
     public enum Gift {
@@ -247,6 +250,15 @@ public final class Conversation {
      */
     public static Encounter encounter(InhabitantId person, Relation relation, Ties ties, Topic topic, Facts facts,
                                       Optional<Favour> open, long day) {
+        return encounter(person, relation, ties, topic, facts, open, day, false);
+    }
+
+    /**
+     * As {@link #encounter(InhabitantId, Relation, Ties, Topic, Facts, Optional, long)}; {@code wed}:
+     * the player is their spouse, who hears of the family as theirs and gets keepsakes more often.
+     */
+    public static Encounter encounter(InhabitantId person, Relation relation, Ties ties, Topic topic, Facts facts,
+                                      Optional<Favour> open, long day, boolean wed) {
         var band = relation.band();
         var random = draw(person, day, 500 + topic.ordinal());
         var temper = Temper.of(person);
@@ -260,24 +272,40 @@ public final class Conversation {
             return new Encounter(pick(random, TALK + "memory." + remembered.kind().key(), MEMORY, args), Optional.empty(),
                     Optional.empty(), true);
         }
-        if (band.atLeast(Band.FRIEND) && (ties.keepsakeDay() < 0 || day - ties.keepsakeDay() >= Keepsakes.EVERY_DAYS)
-                && random.nextInt(3) == 0) {
+        long every = wed ? Keepsakes.EVERY_DAYS_WED : Keepsakes.EVERY_DAYS;
+        if (band.atLeast(Band.FRIEND) && (ties.keepsakeDay() < 0 || day - ties.keepsakeDay() >= every)
+                && random.nextInt(wed ? 2 : 3) == 0) {
             var keepsake = Keepsakes.of(facts.job(), facts.child());
             return new Encounter(pick(random, TALK + "keepsake", KEEPSAKE, Part.number(keepsake.count()),
                     Part.of(Kind.ITEM, keepsake.item().toString())), Optional.empty(), Optional.of(keepsake), false);
         }
         if (facts.routine() == Routine.WORKING && !band.atLeast(Band.FRIEND) && topic != Topic.WORK && random.nextInt(3) == 0) {
-            return Encounter.of(pick(random, TALK + "busy." + temper.key(), BUSY));
+            return new Encounter(pick(random, TALK + "busy." + temper.key(), BUSY), Optional.empty(), Optional.empty(), false, true);
+        }
+        if (wed && topic == Topic.FAMILY) {
+            return Encounter.of(pick(random, TALK + "family.wed", FAMILY_WED));
         }
         var answer = answer(person, relation, topic, facts, open, day);
-        return new Encounter(answer.line(), answer.asked(), Optional.empty(), false);
+        var key = answer.line().key();
+        boolean refused = key.startsWith(TALK + "curt.") || key.startsWith(TALK + "rumours.stranger.");
+        return new Encounter(answer.line(), answer.asked(), Optional.empty(), false, refused);
+    }
+
+    /**
+     * What {@code person} answers once pressed into it ({@link Speech}): the topic as they would tell
+     * it someone they are friendly with.
+     */
+    public static Answer yielded(InhabitantId person, Relation relation, Topic topic, Facts facts, Optional<Favour> open, long day) {
+        var told = new Relation(Math.max(relation.value(), YIELDED), relation.lastTalk(), relation.giftDay(), relation.giftsToday());
+        return answer(person, told, topic, facts, open, day);
     }
 
     /**
      * What a talk came to: what was said, a favour asked, a keepsake given, and whether they spoke of
      * what they remember of the player (the memory is then told).
      */
-    public record Encounter(Line line, Optional<Favour> asked, Optional<Keepsakes.Keepsake> keepsake, boolean recalled) {
+    public record Encounter(Line line, Optional<Favour> asked, Optional<Keepsakes.Keepsake> keepsake, boolean recalled,
+                            boolean refused) {
 
         public Encounter {
             Objects.requireNonNull(line, "line");
@@ -285,8 +313,12 @@ public final class Conversation {
             Objects.requireNonNull(keepsake, "keepsake");
         }
 
+        public Encounter(Line line, Optional<Favour> asked, Optional<Keepsakes.Keepsake> keepsake, boolean recalled) {
+            this(line, asked, keepsake, recalled, false);
+        }
+
         static Encounter of(Line line) {
-            return new Encounter(line, Optional.empty(), Optional.empty(), false);
+            return new Encounter(line, Optional.empty(), Optional.empty(), false, false);
         }
     }
 

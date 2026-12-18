@@ -18,7 +18,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.devscafe.citymustgrow.common.actor.Townsfolk;
+import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -95,7 +96,7 @@ public final class LevelGrievances {
     }
 
     private static boolean ofTheVillage(LivingEntity creature) {
-        return creature instanceof Villager || creature instanceof IronGolem golem && !golem.isPlayerCreated();
+        return Townsfolk.is(creature) || creature instanceof IronGolem golem && !golem.isPlayerCreated();
     }
 
     private void look(Village village, LivingEntity creature) {
