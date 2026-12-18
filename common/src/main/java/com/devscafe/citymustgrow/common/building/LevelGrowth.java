@@ -12,8 +12,8 @@ import com.devscafe.citymustgrow.core.app.ConstructionService.Outcome;
 import com.devscafe.citymustgrow.core.app.ConstructionService;
 import com.devscafe.citymustgrow.core.app.GrowthCouncil;
 import com.devscafe.citymustgrow.core.app.GrowthNeeds;
+import com.devscafe.citymustgrow.core.app.GrowthProgram;
 import com.devscafe.citymustgrow.core.app.LotPlanning;
-import com.devscafe.citymustgrow.core.app.VillageDesigns;
 import com.devscafe.citymustgrow.core.app.VillageGrowth;
 import com.devscafe.citymustgrow.core.app.VillageProgress;
 import com.devscafe.citymustgrow.core.building.Look;
@@ -267,12 +267,7 @@ public final class LevelGrowth {
     /** Buildings of the village that stand and whose footpath has not been laid yet. */
     public int unconnected(Village village) {
         var laid = ways.getOrDefault(village.id(), Set.of());
-        return (int) standing(village).filter(lot -> !laid.contains(lot)).count();
-    }
-
-    private static java.util.stream.Stream<Lot> standing(Village village) {
-        return village.plan().lots().stream()
-                .filter(lot -> !Plots.isPlot(lot) && !village.isUnderway(lot));
+        return (int) GrowthProgram.standing(village).filter(lot -> !laid.contains(lot)).count();
     }
 
     /** The building just finished on {@code lot} has its door on {@code front}: its footpath starts there. */
@@ -294,7 +289,7 @@ public final class LevelGrowth {
             return 0;
         }
         var laid = ways.computeIfAbsent(village.id(), fresh -> new HashSet<>());
-        int blocks = standing(village).filter(lot -> !laid.contains(lot)).toList().stream()
+        int blocks = GrowthProgram.standing(village).filter(lot -> !laid.contains(lot)).toList().stream()
                 .mapToInt(lot -> {
                     laid.add(lot);
                     int paved = footpaths.connect(village, lot, Optional.ofNullable(fronts.remove(lot)));
@@ -627,28 +622,22 @@ public final class LevelGrowth {
         advance(village);
         var loaded = content.get();
         var service = new ConstructionService(villages, planner, loaded.materials(), new LevelItemGroups(), room);
+        var program = program(loaded, service);
         // An old hall its successor stands beside comes down before anything new is begun.
-        if (calm.test(village) && retireOldSeat(village, service)) {
+        if (calm.test(village) && retireOldSeat(village, program)) {
             return List.of();
         }
         // One decision looks for room for several buildings over the same ground: each column is read once.
         var ground = new RememberedTerrain(terrain);
         VillageGrowth.Starter starting = (target, type, template) -> {
-            if (!calm.test(target) || (target.construction().isEmpty() && worksUnderway.getAsInt() >= mostWorks.getAsInt())) {
-                return Outcome.NOT_NOW;
-            }
-            if (!type.id().equals(TownHall.ID)) {
-                if (librarian.applyAsInt(target) < 1) {
-                    return Outcome.NO_LIBRARIAN;
-                }
-                if (cartographer.applyAsInt(target) < 1) {
-                    return Outcome.NO_CARTOGRAPHER;
-                }
+            var held = program.held(target, type);
+            if (held.isPresent()) {
+                return held.get();
             }
             if (stillNoRoom(target, template)) {
                 return Outcome.NO_ROOM;
             }
-            var outcome = raise(target, type, template, loaded, service, ground);
+            var outcome = program.raise(target, type, template, ground);
             if (outcome == Outcome.NO_ROOM) {
                 noRoom.computeIfAbsent(target.id(), id -> new HashMap<>()).put(template,
                         new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
@@ -679,67 +668,67 @@ public final class LevelGrowth {
     }
 
     /**
-     * A village whose town hall of a higher grade was built on a lot of its own (the old one had no
-     * room to grow) takes the old one down, its ground the plaza's again: of two halls standing,
-     * the lower grade comes down ({@link ConstructionService#demolish}: only with free beds for
-     * whoever sleeps in it). True if a demolition started.
+     * A village whose town hall of a higher grade was built on a lot of its own takes the old one
+     * down ({@link GrowthProgram#retireOldSeat}); its players hear of it. True if a demolition started.
      */
-    boolean retireOldSeat(Village village, ConstructionService service) {
-        if (village.construction().isPresent()) {
-            return false;
-        }
-        var seats = standing(village).filter(lot -> VillageLevel.isTownHall(lot.building()))
-                .sorted(java.util.Comparator.comparingInt((Lot lot) -> VillageLevel.SEATS.indexOf(lot.building())))
-                .toList();
-        if (seats.size() < 2) {
-            return false;
-        }
-        var old = seats.getFirst();
-        var work = works.of(village.id()).stream().filter(known -> known.lot().equals(old)).findFirst();
-        var blueprint = work.flatMap(known -> blueprints.find(known.blueprint()));
-        if (blueprint.isEmpty() || service.demolish(village, old, blueprint.get().blueprint(), work.get().rotation())
-                != Outcome.STARTED) {
-            return false;
-        }
-        works.forget(village.id(), old);
-        CityMustGrow.LOG.info("{} takes down its old {} at {}: its {} stands", village.name(), old.building(), old.origin(),
-                seats.getLast().building());
-        VillageNews.demolishing(level, village, old.building());
-        return true;
+    boolean retireOldSeat(Village village, GrowthProgram program) {
+        var old = program.retireOldSeat(village);
+        old.ifPresent(lot -> {
+            CityMustGrow.LOG.info("{} takes down its old {} at {}: its new seat stands", village.name(), lot.building(), lot.origin());
+            VillageNews.demolishing(level, village, lot.building());
+        });
+        return old.isPresent();
     }
 
     /**
-     * Starts a building of {@code type} from {@code template}: where the type is what another turns
-     * into, by improving one that stands ({@link #improve}); else on a lot of its own, a generated
-     * building at its smallest where its first size has no room.
+     * The growth program of this world (docs/decisions/formula-das-vilas.md): the blueprints and
+     * what each village built, as the world keeps them; who may work, as the server and its rules say.
      */
-    private Outcome raise(Village target, BuildingType type, ResourceId template, WorldContent loaded,
-                          ConstructionService service, com.devscafe.citymustgrow.core.planning.Terrain ground) {
-        var improved = loaded.progression().improvedFrom(type.id());
-        if (!improved.isEmpty()) {
-            var outcome = improve(target, type, template, improved, service, ground);
-            // Fourth playtest: a capital never had a church to grow into a cathedral, and its manor,
-            // between a river and a house, no room to grow into a castle. What none of the village's
-            // buildings can grow into, even taking in a neighbour, is built on a lot of its own: the
-            // old one stays as it is, but for the town hall, taken down once the new one stands
-            // ({@link #retireOldSeat}).
-            if (outcome != Outcome.NO_ROOM) {
-                return outcome;
+    private GrowthProgram program(WorldContent loaded, ConstructionService service) {
+        GrowthProgram.Designs designs = new GrowthProgram.Designs() {
+            @Override
+            public Optional<com.devscafe.citymustgrow.core.building.Blueprint> find(ResourceId blueprint) {
+                return blueprints.find(blueprint).map(TemplateBlueprints.Loaded::blueprint);
             }
-        }
-        // A building that grows where it stands (the town hall) keeps the rest of its plot to grow on.
-        boolean grounds = type.upgradesTo().isPresent();
-        var outcome = blueprints.find(blueprints.styles().dress(template, target))
-                .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement(), grounds))
-                .orElse(Outcome.NO_TEMPLATE);
-        if (outcome == Outcome.NO_ROOM) {
-            // A generated building is made to fit: where its first size has no room, its smallest may.
-            outcome = VillageDesigns.smallest(target, type)
-                    .flatMap(small -> blueprints.find(blueprints.styles().dress(small, target)))
-                    .map(found -> service.start(target, type.id(), found.blueprint(), ground, type.placement(), grounds))
-                    .orElse(outcome);
-        }
-        return outcome;
+
+            @Override
+            public Optional<com.devscafe.citymustgrow.core.building.Blueprint> dressed(ResourceId template, Village village) {
+                return blueprints.find(blueprints.styles().dress(template, village)).map(TemplateBlueprints.Loaded::blueprint);
+            }
+        };
+        GrowthProgram.Works built = new GrowthProgram.Works() {
+            @Override
+            public List<GrowthProgram.Built> of(VillageId village) {
+                return works.of(village).stream().map(work -> new GrowthProgram.Built(work.lot(), work.blueprint(), work.rotation())).toList();
+            }
+
+            @Override
+            public void forget(VillageId village, Lot lot) {
+                works.forget(village, lot);
+            }
+        };
+        GrowthProgram.Hands hands = new GrowthProgram.Hands() {
+            @Override
+            public boolean mayStart(Village village) {
+                return calm.test(village) && !(village.construction().isEmpty() && worksUnderway.getAsInt() >= mostWorks.getAsInt());
+            }
+
+            @Override
+            public int librarian(Village village) {
+                return librarian.applyAsInt(village);
+            }
+
+            @Override
+            public int cartographer(Village village) {
+                return cartographer.applyAsInt(village);
+            }
+
+            @Override
+            public boolean mayTakeDown() {
+                return level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING);
+            }
+        };
+        return new GrowthProgram(loaded.progression(), service, designs, built, hands);
     }
 
     /**
@@ -766,7 +755,7 @@ public final class LevelGrowth {
             blueprints.find(blueprints.styles().dress(template.get(), village))
                     .ifPresent(found -> service.grant(village, found.blueprint(), LevelItemGroups::first));
         }
-        var outcome = raise(village, type.get(), template.get(), loaded, service, new RememberedTerrain(terrain));
+        var outcome = program(loaded, service).raise(village, type.get(), template.get(), new RememberedTerrain(terrain));
         var attempt = new VillageGrowth.Attempt(building, template.get(), outcome);
         log(village, attempt);
         return Optional.of(attempt);
@@ -793,7 +782,7 @@ public final class LevelGrowth {
         }
         streetLooked.put(village.id(), now);
         var built = works.of(village.id());
-        var houses = standing(village)
+        var houses = GrowthProgram.standing(village)
                 .filter(lot -> loaded.progression().improves(lot.building()))
                 // The town hall, whatever its grade, is never taken down for a street.
                 .filter(lot -> !VillageLevel.isTownHall(lot.building()))
@@ -812,112 +801,6 @@ public final class LevelGrowth {
                 work.get().lot().building(), work.get().lot().origin());
         VillageNews.demolishing(level, village, work.get().lot().building());
         return true;
-    }
-
-    /**
-     * Improves one of the village's buildings into a {@code type} where it stands
-     * ({@link ConstructionService#upgrade}): the oldest of the kinds that turn into it
-     * ({@code from}) whose lot can take one of the type's templates, the village's choice
-     * ({@code first}) tried first. Only buildings the village built itself are improved (it knows
-     * what they are made of, {@link WorksSavedData}). {@link Outcome#NO_ROOM} if none can grow.
-     */
-    private Outcome improve(Village village, BuildingType type, ResourceId first, List<ResourceId> from,
-                            ConstructionService service, com.devscafe.citymustgrow.core.planning.Terrain ground) {
-        var templates = new java.util.ArrayList<>(type.templatesFor(village.site().landscape()));
-        java.util.Collections.rotate(templates, -Math.max(0, templates.indexOf(first)));
-        var built = works.of(village.id());
-        for (var lot : standing(village).filter(standing -> from.contains(standing.building())).toList()) {
-            var old = built.stream().filter(work -> work.lot().equals(lot)).findFirst();
-            var oldBlueprint = old.flatMap(work -> blueprints.find(work.blueprint()));
-            if (oldBlueprint.isEmpty()) {
-                continue;
-            }
-            // What the generator makes of the building as it stands comes first: the same house, grown.
-            var designs = new java.util.ArrayList<>(VillageDesigns.grown(village, type, lot, old.get().blueprint()));
-            designs.addAll(templates);
-            for (var template : designs) {
-                var found = blueprints.find(blueprints.styles().dress(template, village));
-                if (found.isEmpty()) {
-                    continue;
-                }
-                var outcome = service.upgrade(village, lot, oldBlueprint.get().blueprint(), old.get().rotation(), type.id(),
-                        found.get().blueprint(), ground);
-                if (outcome == Outcome.STARTED) {
-                    // The old building is no more: nothing of it is repaired while the new one goes up.
-                    works.forget(village.id(), lot);
-                    CityMustGrow.LOG.info("{} improves its {} at {} into a {} ({})", village.name(), lot.building(),
-                            lot.origin(), type.id(), template);
-                    return outcome;
-                }
-                if (outcome != Outcome.NO_ROOM) {
-                    return outcome;
-                }
-            }
-        }
-        return join(village, type, templates, service, ground);
-    }
-
-    /**
-     * No building of the village can grow into a {@code type} on free ground: one may grow over
-     * a neighbour, the two lots joined into one ({@link ConstructionService#join}). The neighbour
-     * is a building of a kind that grows into the type too (a house, for a house), or for the town
-     * hall any building but another hall; one the village built itself, the one with the fewest
-     * beds first; whoever lives in it must have a free bed elsewhere. {@link Outcome#NO_ROOM} if
-     * nothing can be joined.
-     */
-    private Outcome join(Village village, BuildingType type, List<ResourceId> templates, ConstructionService service,
-                         com.devscafe.citymustgrow.core.planning.Terrain ground) {
-        if (!level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING)) {
-            // Where the village's people may change no block, no house is taken down.
-            return Outcome.NO_ROOM;
-        }
-        var progression = content.get().progression();
-        var from = progression.improvedFrom(type.id());
-        var kinds = progression.grownFrom(type.id());
-        // The town hall, of any grade, may take in any building of the village's beside it (fourth
-        // playtest: a manor between a farm and a house could never become a castle); others only one
-        // of their own kind (a house, for a house).
-        boolean seat = VillageLevel.isTownHall(type.id());
-        var built = works.of(village.id());
-        var known = new java.util.ArrayList<com.devscafe.citymustgrow.core.building.BuildOrder.Standing>();
-        for (var lot : standing(village).filter(standing -> kinds.contains(standing.building())
-                || seat && !VillageLevel.isTownHall(standing.building())).toList()) {
-            built.stream().filter(work -> work.lot().equals(lot)).findFirst()
-                    .flatMap(work -> blueprints.find(work.blueprint())
-                            .map(found -> new com.devscafe.citymustgrow.core.building.BuildOrder.Standing(found.blueprint(), lot, work.rotation())))
-                    .ifPresent(known::add);
-        }
-        for (var old : known.stream().filter(standing -> from.contains(standing.lot().building())).toList()) {
-            var designs = new java.util.ArrayList<>(VillageDesigns.grown(village, type, old.lot(), old.blueprint().id()));
-            designs.addAll(templates);
-            for (var template : designs) {
-                var found = blueprints.find(blueprints.styles().dress(template, village));
-                if (found.isEmpty()) {
-                    continue;
-                }
-                int reach = Math.max(found.get().blueprint().width(), found.get().blueprint().depth());
-                var neighbours = known.stream()
-                        .filter(other -> !other.lot().equals(old.lot()) && other.lot().overlaps(old.lot(), reach))
-                        .sorted(java.util.Comparator.comparingInt(
-                                (com.devscafe.citymustgrow.core.building.BuildOrder.Standing other) -> ConstructionService.beds(other.blueprint())))
-                        .toList();
-                for (var neighbour : neighbours) {
-                    var outcome = service.join(village, old, neighbour, type.id(), found.get().blueprint(), ground);
-                    if (outcome == Outcome.STARTED) {
-                        works.forget(village.id(), old.lot());
-                        works.forget(village.id(), neighbour.lot());
-                        CityMustGrow.LOG.info("{} joins its {} at {} and its {} at {} into a {} ({})", village.name(),
-                                old.lot().building(), old.lot().origin(), neighbour.lot().building(), neighbour.lot().origin(),
-                                type.id(), template);
-                        return outcome;
-                    }
-                    if (outcome != Outcome.NO_ROOM) {
-                        return outcome;
-                    }
-                }
-            }
-        }
-        return Outcome.NO_ROOM;
     }
 
     /** Whether the village looked for room for this template not long ago, with the lots it has now, and found none. */
@@ -1000,6 +883,14 @@ public final class LevelGrowth {
 
     private static void log(Village village, VillageGrowth.Attempt attempt) {
         if (attempt.outcome() == Outcome.STARTED) {
+            var latest = village.latest();
+            latest.flatMap(Construction::replaces).ifPresent(old -> latest.map(Construction::absorbs).orElse(List.of()).stream()
+                    .findFirst()
+                    .ifPresentOrElse(neighbour -> CityMustGrow.LOG.info("{} joins its {} at {} and its {} at {} into a {}",
+                                    village.name(), old.lot().building(), old.lot().origin(), neighbour.lot().building(),
+                                    neighbour.lot().origin(), attempt.building()),
+                            () -> CityMustGrow.LOG.info("{} improves its {} at {} into a {}", village.name(), old.lot().building(),
+                                    old.lot().origin(), attempt.building())));
             CityMustGrow.LOG.info("{} starts a {} ({})", village.name(), attempt.building(),
                     village.latest().map(started -> Look.template(started.blueprint())).orElse(attempt.template()));
         } else {
