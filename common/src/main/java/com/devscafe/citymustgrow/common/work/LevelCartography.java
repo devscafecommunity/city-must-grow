@@ -539,10 +539,18 @@ public final class LevelCartography {
         }
     }
 
-    /** The style of the village's wall: that of its level, unless a debug command set another. */
+    /** The style of the village's wall, unless a debug command set another ({@link #wallStyleOf}). */
     private Optional<Walls.Style> styleOf(Village village) {
         var set = forced.get(village.id());
-        return set != null ? Optional.of(set) : Walls.styleFor(VillageLevel.of(village));
+        return set != null ? Optional.of(set) : wallStyleOf(village);
+    }
+
+    /**
+     * The style the village raises its wall in: that of the highest level it reached, so a village
+     * that fell keeps its wall as it was raised (decision historia-das-vilas §4).
+     */
+    static Optional<Walls.Style> wallStyleOf(Village village) {
+        return Walls.styleFor(VillageLevel.peak(village));
     }
 
     /** What {@link #raiseNow} did: {@code pieces}, the towers and gatehouses raised across it. */
@@ -558,7 +566,7 @@ public final class LevelCartography {
      * ({@link Raised#left}). An empty style: a village of that level has no wall.
      */
     public Raised raiseNow(Village village, java.util.OptionalInt asLevel) {
-        var style = asLevel.isPresent() ? Walls.styleFor(asLevel.getAsInt()) : Walls.styleFor(VillageLevel.of(village));
+        var style = asLevel.isPresent() ? Walls.styleFor(asLevel.getAsInt()) : wallStyleOf(village);
         if (style.isEmpty()) {
             return new Raised(Optional.empty(), 0, 0, 0, 0, 0, 0);
         }
@@ -668,7 +676,7 @@ public final class LevelCartography {
     public String wallReport(Village village) {
         var plan = planOf(village);
         if (plan.isEmpty()) {
-            return "no wall at level " + VillageLevel.of(village);
+            return "no wall at level " + VillageLevel.peak(village);
         }
         var setByDebug = forced.containsKey(village.id()) ? " (set by debug, whatever its level)" : "";
         var mine = ours(village);

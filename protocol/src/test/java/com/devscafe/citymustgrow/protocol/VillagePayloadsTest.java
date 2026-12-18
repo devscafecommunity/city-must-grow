@@ -173,6 +173,24 @@ class VillagePayloadsTest {
     }
 
     @Test
+    void a_village_book_says_how_the_village_fares_and_the_level_it_once_stood_at() {
+        var plain = new VillageBook("Ermo", 0, 3, 6, 20, 4, 9, 0, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), "", 0, new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0, List.of());
+        var fallen = plain.withFortune(new VillageBook.Fortune("diminished", 5)).withMarket(true);
+        var buffer = buffer();
+
+        VillageBook.CODEC.encode(buffer, fallen);
+
+        assertThat(VillageBook.CODEC.decode(buffer)).isEqualTo(fallen);
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(fallen.fortune()).isEqualTo(new VillageBook.Fortune("diminished", 5));
+        assertThat(fallen.fallen()).isTrue();
+        assertThat(plain.fortune().known()).isFalse();
+        assertThat(plain.fallen()).isFalse();
+        assertThat(plain.withFortune(new VillageBook.Fortune("stable", 3)).fallen()).isFalse();
+    }
+
+    @Test
     void a_book_opened_at_a_board_says_the_market_is_there() {
         var plain = new VillageBook("Ermo", 0, 6, 6, 0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), "", 0, new VillageBook.Defense(0, 0, false, 0, 0, false), List.of(), 0, List.of());

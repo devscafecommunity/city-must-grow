@@ -9,7 +9,8 @@ import java.util.TreeMap;
 
 /**
  * How the village is doing day to day: consecutive days short of food, consecutive days empty,
- * its {@link Chronicle log} and what threatened it lately ({@link Incidents}).
+ * its {@link Chronicle log}, what threatened it lately ({@link Incidents}) and how it has fared
+ * ({@link Fortune}).
  */
 public final class Life {
 
@@ -18,13 +19,19 @@ public final class Life {
 
     /** The saved form. */
     public record State(int hungerDays, int emptyDays, List<Chronicle.Entry> chronicle,
-                        NavigableMap<ResourceId, Long> readySince, List<Incidents.Count> incidents) {
+                        NavigableMap<ResourceId, Long> readySince, List<Incidents.Count> incidents, Fortune.State fortune) {
 
         public static final State NEW = new State(0, 0, List.of());
 
         /** No chain waiting, nothing seen. */
         public State(int hungerDays, int emptyDays, List<Chronicle.Entry> chronicle) {
             this(hungerDays, emptyDays, chronicle, new TreeMap<>(), List.of());
+        }
+
+        /** A village that never rose nor fell. */
+        public State(int hungerDays, int emptyDays, List<Chronicle.Entry> chronicle,
+                     NavigableMap<ResourceId, Long> readySince, List<Incidents.Count> incidents) {
+            this(hungerDays, emptyDays, chronicle, readySince, incidents, Fortune.State.NEW);
         }
 
         public State {
@@ -36,6 +43,7 @@ public final class Life {
 
     private final Chronicle chronicle = new Chronicle();
     private final Incidents incidents = new Incidents();
+    private final Fortune fortune = new Fortune();
     private int hungerDays;
     private int emptyDays;
     /** Day each production chain's inputs were first all in stock (R1.32). */
@@ -47,6 +55,10 @@ public final class Life {
 
     public Incidents incidents() {
         return incidents;
+    }
+
+    public Fortune fortune() {
+        return fortune;
     }
 
     public int hungerDays() {
@@ -97,7 +109,7 @@ public final class Life {
     }
 
     State state() {
-        return new State(hungerDays, emptyDays, chronicle.entries(), readySince, incidents.counts());
+        return new State(hungerDays, emptyDays, chronicle.entries(), readySince, incidents.counts(), fortune.state());
     }
 
     void restore(State saved) {
@@ -105,6 +117,7 @@ public final class Life {
         emptyDays = saved.emptyDays();
         chronicle.restore(saved.chronicle());
         incidents.restore(saved.incidents());
+        fortune.restore(saved.fortune());
         readySince.clear();
         readySince.putAll(saved.readySince());
     }

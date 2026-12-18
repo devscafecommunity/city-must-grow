@@ -74,6 +74,7 @@ public final class Village {
         snapshot.parallelWorks().stream().map(Construction::restore).forEach(village.works::add);
         village.life.restore(snapshot.life());
         village.level = Math.max(VillageLevel.HAMLET, snapshot.level());
+        village.life.fortune().reached(village.level);
         village.census.restore(snapshot.census());
         // A village saved before it had a census counted its people only: they come, unnamed till now.
         while (village.census.living() < snapshot.population()) {
@@ -114,29 +115,49 @@ public final class Village {
         return homes;
     }
 
-    /** How far along the village is ({@link VillageLevel}): it starts a hamlet and only rises. */
+    /**
+     * How far along the village is ({@link VillageLevel}): it starts a hamlet, rises as it earns its
+     * levels and, when villages decline, may fall back ({@link #fallLevel}).
+     */
     public int level() {
         return level;
     }
 
-    /** Raises the village to {@code reached}; a level already passed is never lost. True if it rose. */
+    /** The highest level the village ever reached ({@link Fortune#peak}). */
+    public int peakLevel() {
+        return life.fortune().peak();
+    }
+
+    /** Raises the village to {@code reached}; never lowers it. True if it rose. */
     public boolean raiseLevel(int reached) {
         if (reached <= level) {
             return false;
         }
         level = reached;
+        life.fortune().reached(level);
+        return true;
+    }
+
+    /** The village falls one level, never below a hamlet; its peak stays. True if it fell. */
+    public boolean fallLevel() {
+        if (level <= VillageLevel.HAMLET) {
+            return false;
+        }
+        level--;
+        life.fortune().fell();
         return true;
     }
 
     /**
      * Debug: puts the village at {@code level}, up or down. Nothing else goes by this way: a
-     * village earns its levels ({@link #raiseLevel}) and keeps them.
+     * village earns its levels ({@link #raiseLevel}) and loses them only by falling ({@link #fallLevel}).
      */
     public void setLevel(int level) {
         if (level < 1) {
             throw new IllegalArgumentException("no level " + level);
         }
         this.level = level;
+        life.fortune().reached(level);
     }
 
     /** Buildings of this kind that stand (the one going up does not count yet). */

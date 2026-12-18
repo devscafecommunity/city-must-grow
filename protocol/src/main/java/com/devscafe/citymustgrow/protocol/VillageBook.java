@@ -26,13 +26,24 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param demolishing whether the work on {@code building} is taking it down
  * @param market     whether the market can be asked for from here ({@link BoardMarketRequest}): the book
  *                   was opened at the village's board and the village has no merchant of its own
+ * @param fortune    how the village is faring, and the highest level it ever reached
  */
 public record VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
                           long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
                           List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
                           Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle,
-                          Kingdom kingdom, boolean demolishing, boolean market)
+                          Kingdom kingdom, boolean demolishing, boolean market, Fortune fortune)
         implements CustomPacketPayload {
+
+    /** Nothing said of how the village fares. */
+    public VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
+                       long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
+                       List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
+                       Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle,
+                       Kingdom kingdom, boolean demolishing, boolean market) {
+        this(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree, jobs, stock, needs,
+                wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing, market, Fortune.NONE);
+    }
 
     /** Opened anywhere but a board: no market from here. */
     public VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
@@ -72,6 +83,27 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
 
         public boolean exists() {
             return !capital.isEmpty();
+        }
+    }
+
+    /**
+     * How the village is faring (decision historia-das-vilas §4): {@code condition} is a key the
+     * client translates ({@code citymustgrow.condition.<key>}: in_crisis, declining, diminished,
+     * flourishing, stable), empty when nothing is said; {@code peak} the highest level it reached.
+     */
+    public record Fortune(String condition, int peak) {
+
+        public static final Fortune NONE = new Fortune("", 0);
+
+        static final StreamCodec<FriendlyByteBuf, Fortune> CODEC = StreamCodec.of(
+                (buffer, fortune) -> {
+                    buffer.writeUtf(fortune.condition(), Wire.MAX_STRING);
+                    buffer.writeVarInt(fortune.peak());
+                },
+                buffer -> new Fortune(Wire.readString(buffer), buffer.readVarInt()));
+
+        public boolean known() {
+            return !condition.isEmpty();
         }
     }
 
@@ -265,6 +297,7 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                 Kingdom.CODEC.encode(buffer, book.kingdom());
                 buffer.writeBoolean(book.demolishing());
                 buffer.writeBoolean(book.market());
+                Fortune.CODEC.encode(buffer, book.fortune());
             },
             buffer -> new VillageBook(Wire.readString(buffer), buffer.readVarLong(), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
@@ -273,7 +306,7 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                     Wire.readList(buffer, Count.CODEC), Wire.readList(buffer, ID), Wire.readList(buffer, Count.CODEC),
                     Wire.readString(buffer), buffer.readVarInt(), Defense.CODEC.decode(buffer),
                     Wire.readList(buffer, Neighbour.CODEC), buffer.readVarInt(), Wire.readList(buffer, Event.CODEC),
-                    Kingdom.CODEC.decode(buffer), buffer.readBoolean(), buffer.readBoolean()));
+                    Kingdom.CODEC.decode(buffer), buffer.readBoolean(), buffer.readBoolean(), Fortune.CODEC.decode(buffer)));
 
     public VillageBook {
         goals = List.copyOf(goals);
@@ -290,7 +323,20 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
     /** The same book, with the market to be had from where it was opened, or not. */
     public VillageBook withMarket(boolean here) {
         return new VillageBook(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree,
-                jobs, stock, needs, wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing, here);
+                jobs, stock, needs, wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing, here,
+                fortune);
+    }
+
+    /** The same book, saying how the village fares. */
+    public VillageBook withFortune(Fortune faring) {
+        return new VillageBook(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree,
+                jobs, stock, needs, wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing,
+                market, faring);
+    }
+
+    /** Whether the village once stood higher than it does now. */
+    public boolean fallen() {
+        return fortune.peak() > level;
     }
 
     /** Whether there is a level above the village's. */

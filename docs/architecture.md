@@ -46,9 +46,10 @@ ser um único jar por loader. As únicas dependências em runtime são os própr
 core.kernel   SimRandom (SplitMix64 persistível), TickScheduler, CommandQueue, TickTimer (porta),
               Chamfer (distâncias numa grelha, usada pela muralha e pelo terreno)
 core.village  Domínio: Village (aggregate), Stockpile, WorkLedger, Storehouse, VillagePlan/Lot, VillageSnapshot,
-              Land (o terreno onde a vila pode construir)
+              Land (o terreno onde a vila pode construir), Fortune/Decline/Condition (o declínio)
 core.sim      VillageSimulator + SimulationSystem (um por responsabilidade):
-              RuleSystem → WorkforceAllocation → JobProduction → Feeding → PopulationGrowth
+              RuleSystem → WorkforceAllocation → JobProduction → Crafting → Feeding → Emigration
+              → PopulationGrowth → Treasury → Emptiness
 core.port     Portas: VillageRepository, GameClock, StorehouseWorld (fakes + contract tests em testFixtures)
 core.economy  Economy, JobDefinition, Diet, WorkforcePlanner, Recipe, MaterialCosts/MaterialKey,
               Payment (dados + matemática pura)
@@ -546,6 +547,20 @@ perdido por cálculo (catch-up) — o mesmo código da simulação online, sem a
   `level` e `built.<id>`, os edifícios de pé) mais dois factos do mundo, `guards` e `wall_closed`,
   que o `DimensionRuntime` fornece por `VillageProgress.seen` (só são lidos quando um requisito os
   pede e os anteriores já se cumprem; longe do mundo valem 0).
+- **Declínio** (Fase 10, decisão `historia-das-vilas.md` §4). O nível também desce:
+  `VillageProgress.decline` julga a vila contra os requisitos do seu próprio nível uma vez por dia
+  da vila (`Fortune.judge`; só nos dias em que é vista, porque `guards` e `wall_closed` só existem
+  no mundo) e, ao fim de `decline.level_fall_after_days` dias seguidos em falta (20), desce um nível
+  (`Village.fallLevel`) e regista `level_down`. O pico (`Fortune.peak`) nunca desce: muralha e
+  calçada seguem o estilo do pico (`VillageLevel.peak`), para uma cidade caída não refazer a
+  muralha de tijolo em pedra; o que a vila pode erguer de novo segue o nível atual. A
+  `Emigration` (`core.sim`, depois da `Feeding`) conta os dias de tempos difíceis (prosperidade
+  abaixo de `(nível − 1) × decline.hard_times_per_level`, por isso um lugarejo nunca os tem) e,
+  passada a tolerância (`grace_days`), cada aldeão parte com `leave_permille`/1000 por dia, com
+  `hard_times_begin`, `left_hard_times` e `hard_times_end` na crónica. A `Condition` (em crise, em
+  declínio, decadente, florescente, estável) sai de uma tabela de sinais e vai no livro
+  (`VillageBook.Fortune`, protocolo v20). Tudo atrás de `decline.enabled` na config; o
+  `Fortune` guarda-se dentro da `Life` (`fortune`), sem migração.
 - `BuildingType.level` é o nível mínimo: o `GrowthNeeds` marca como `LOCKED` a resposta que a vila
   ainda não pode construir. `LevelGrowth.advance` corre em cada verificação (1200 ticks) e antes de
   cada decisão, guarda a vila e avisa os jogadores (`VillageNews.levelUp`). `Lamps`, `Walls` e

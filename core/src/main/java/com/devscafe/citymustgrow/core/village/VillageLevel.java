@@ -4,10 +4,12 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.List;
 
 /**
- * How far along a village is. Its level is kept on the village and only rises: what a level
- * unlocked (buildings, a better wall, brighter lamps, more workers of each trade) is never lost,
- * even if the village later loses people. What it takes to reach each level comes from the data
- * pack ({@code citymustgrow/level/<n>.json}); these are the levels the mod ships:
+ * How far along a village is. Its level is kept on the village. It rises as the village earns
+ * it and, when villages decline ({@link Decline}), falls one at a time after many days short of
+ * what it asks. What the village already raised keeps the style of the highest level it reached
+ * ({@link #peak}): a fallen city does not rebuild its brick wall in stone. What it takes to reach
+ * each level comes from the data pack ({@code citymustgrow/level/<n>.json}); these are the levels
+ * the mod ships:
  * <ol>
  *   <li>a hamlet: a bell and a few beds, saving for its town hall;</li>
  *   <li>a village: its town hall stands;</li>
@@ -43,6 +45,14 @@ public final class VillageLevel {
 
     public static int of(Village village) {
         return village.level();
+    }
+
+    /**
+     * The highest level the village ever reached: the style its works keep (its wall, its paving),
+     * so a village that fell keeps them as they were raised.
+     */
+    public static int peak(Village village) {
+        return village.peakLevel();
     }
 
     /** Whether the town hall stands (not only planned or under way). */

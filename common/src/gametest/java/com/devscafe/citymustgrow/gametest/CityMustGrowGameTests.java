@@ -98,6 +98,8 @@ public final class CityMustGrowGameTests {
                     GrowthGameTests::aVillageWithNoRoomLooksAgainOnlyWhenItsLotsChange),
             new Entry("a_hamlet_rises_to_a_village_and_then_to_a_town",
                     GrowthGameTests::aHamletRisesToAVillageAndThenToATown),
+            new Entry("a_town_short_of_its_people_falls_back_and_its_book_says_it_was_once_a_town",
+                    DeclineGameTests::aTownShortOfItsPeopleFallsBackAndItsBookSaysItWasOnceATown),
             new Entry("a_tree_against_a_house_is_cut_without_the_house",
                     PlaytestFourGameTests::aTreeAgainstAHouseIsCutWithoutTheHouse),
             new Entry("the_bell_and_chest_stand_in_a_corner_of_the_hall",

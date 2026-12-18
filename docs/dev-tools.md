@@ -163,7 +163,7 @@ sobre a **vila mais próxima** de quem dá o comando (até 128 blocos), salvo in
 
 | Comando | O que faz |
 |---|---|
-| `debug village` | Resumo: nível, pessoas e camas, prosperidade, reino, edifícios e a obra em curso |
+| `debug village` | Resumo: nível e pico, condição (com os dias em falta do nível e os dias difíceis), pessoas e camas, prosperidade, reino, edifícios e a obra em curso |
 | `debug village level <n>` | Põe a vila nesse nível, para cima ou para baixo. Nível 6 coroa-a, se a linhagem não tiver capital |
 | `debug village population <n>` | Acerta as pessoas que a vila conta |
 | `debug village construct <edifício> [free]` | Começa já um edifício desse tipo, com o desenho que a vila escolheria. Com `free`, recebe antes o que ele custa |
