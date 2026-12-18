@@ -44,6 +44,20 @@ public final class VillageDesigns {
     }
 
     /**
+     * A {@code type} as the village would draw it, whatever its seed: what the village weighs the
+     * type's cost by ({@link GrowthCosts}). The same for every village of a palette, so it is drawn
+     * once; empty for a building that is not generated.
+     */
+    public static Optional<ResourceId> typical(Village village, BuildingType type) {
+        return type.generated().flatMap(asked -> Structures.design(new Brief(asked.type(), asked.floors(), asked.beds(),
+                asked.minWidth(), asked.maxWidth(), asked.minDepth(), asked.maxDepth(), palette(village), Long.MAX_VALUE,
+                TYPICAL_SEED)).map(StructureRecipe::id));
+    }
+
+    /** The seed of {@link #typical}. */
+    static final long TYPICAL_SEED = 0x7E1CA1L;
+
+    /**
      * The smallest the village could raise for {@code type}, for land with no room for
      * {@link #fresh}; empty if that is no smaller, or cannot be made.
      */

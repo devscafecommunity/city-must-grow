@@ -2,11 +2,13 @@ package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.worldgen.FoundingHallPiece;
+import com.devscafe.citymustgrow.common.worldgen.GrownBuildingPiece;
 import com.devscafe.citymustgrow.common.worldgen.VillageStructure;
 import com.devscafe.citymustgrow.core.building.Facing;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Village;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -25,8 +27,24 @@ import net.minecraft.world.level.ChunkPos;
  */
 public final class GeneratedHall {
 
-    /** The hall taken: its lot, the blueprint it was built from, how it is turned and where its door faces. */
-    public record Found(Lot lot, ResourceId blueprint, int rotation, Facing front) {
+    /**
+     * The hall taken: its lot, the blueprint it was built from, how it is turned and where its door
+     * faces; and what the village grew into before it was found (formula das vilas, step 3): the
+     * buildings it raised and the level it reached (1 for a village born and found as its hall).
+     */
+    public record Found(Lot lot, ResourceId blueprint, int rotation, Facing front, List<Grown> grown, int level) {
+
+        public Found {
+            grown = List.copyOf(grown);
+        }
+
+        public Found(Lot lot, ResourceId blueprint, int rotation, Facing front) {
+            this(lot, blueprint, rotation, front, List.of(), 1);
+        }
+    }
+
+    /** A building a generated village raised as it grew: its lot, its blueprint, its turn. */
+    public record Grown(Lot lot, ResourceId blueprint, int rotation) {
     }
 
     private GeneratedHall() {
@@ -36,7 +54,16 @@ public final class GeneratedHall {
     static Optional<Found> adopt(ServerLevel level, Village village) {
         var center = village.site().center();
         var bell = new BlockPos(center.x(), center.y(), center.z());
-        return born(level, bell).map(piece -> adopt(level, village, piece));
+        return born(level, bell).map(piece -> adopt(level, village, piece, grown(level, bell)));
+    }
+
+    /** The buildings the village round the bell at {@code bell} grew before it was found, as its structure recorded them. */
+    static List<GrownBuildingPiece> grown(ServerLevel level, BlockPos bell) {
+        var start = level.structureManager().getStructureWithPieceAt(bell, StructureTags.VILLAGE);
+        if (!start.isValid()) {
+            return List.of();
+        }
+        return start.getPieces().stream().filter(GrownBuildingPiece.class::isInstance).map(GrownBuildingPiece.class::cast).toList();
     }
 
     /**
@@ -71,6 +98,15 @@ public final class GeneratedHall {
 
     /** The village takes {@code piece}'s hall as its own: its lot, its bell inside, the warehouse chest beside it. */
     public static Found adopt(ServerLevel level, Village village, FoundingHallPiece piece) {
+        return adopt(level, village, piece, List.of());
+    }
+
+    /**
+     * As {@link #adopt(ServerLevel, Village, FoundingHallPiece)}, and the buildings the village grew
+     * ({@code grown}) are its own too, at the level it reached: it knows what they are made of, so it
+     * repairs and improves them as ones it raised.
+     */
+    public static Found adopt(ServerLevel level, Village village, FoundingHallPiece piece, List<GrownBuildingPiece> grown) {
         var center = village.site().center();
         var bell = new BlockPos(center.x(), center.y(), center.z());
         var hall = piece.lot();
@@ -81,6 +117,19 @@ public final class GeneratedHall {
         } else {
             TownHall.moveBellInto(level, village, hall);
         }
-        return new Found(hall, piece.recipe(), piece.rotation(), piece.front());
+        var raised = new java.util.ArrayList<Grown>();
+        int reached = 1;
+        for (var building : grown) {
+            var lot = building.lot();
+            if (village.plan().lots().stream().noneMatch(other -> other.overlaps(lot, 0))) {
+                village.plan().add(lot);
+                raised.add(new Grown(lot, building.recipe(), building.rotation()));
+            }
+            reached = Math.max(reached, building.villageLevel());
+        }
+        if (reached > village.level()) {
+            village.setLevel(reached);
+        }
+        return new Found(hall, piece.recipe(), piece.rotation(), piece.front(), raised, reached);
     }
 }

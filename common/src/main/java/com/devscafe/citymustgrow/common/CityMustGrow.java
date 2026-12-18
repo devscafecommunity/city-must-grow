@@ -85,6 +85,11 @@ public final class CityMustGrow {
         return Optional.ofNullable(running);
     }
 
+    /** The content of the data packs loaded now. */
+    public com.devscafe.citymustgrow.common.content.WorldContent content() {
+        return content.content();
+    }
+
     public Markets markets() {
         return markets;
     }

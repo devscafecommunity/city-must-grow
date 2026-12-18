@@ -97,6 +97,10 @@ public final class CityMustGrowFabric implements ModInitializer {
                 GeneratedVillages.createType()));
         GeneratedVillages.bind(Registry.register(BuiltInRegistries.STRUCTURE_PIECE, GeneratedVillages.HALL_KEY,
                 GeneratedVillages.createHallPiece()));
+        GeneratedVillages.bindBuilding(Registry.register(BuiltInRegistries.STRUCTURE_PIECE, GeneratedVillages.BUILDING_KEY,
+                GeneratedVillages.createBuildingPiece()));
+        GeneratedVillages.bindWay(Registry.register(BuiltInRegistries.STRUCTURE_PIECE, GeneratedVillages.WAY_KEY,
+                GeneratedVillages.createWayPiece()));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);

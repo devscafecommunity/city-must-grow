@@ -118,7 +118,11 @@ class GrowthReplayTest {
 
     @Test
     void a_village_grown_dry_climbs_from_its_town_hall_to_a_capital() {
+        capital();
         long began = System.nanoTime();
+        var other = GrowthReplay.replay(content, DESIGNS, VillageSite.at(new Position(512, 64, -768), Landscape.PLAINS), SEED, FLAT,
+                List.of(), GrowthReplay.Goal.level(6).withAllies(2));
+        System.out.printf("another capital, warm: %d steps, %d ms%n", other.steps().size(), (System.nanoTime() - began) / 1_000_000);
         var grown = capital();
         System.out.printf("capital: %d steps, %d days, %d people, %d ms%n", grown.steps().size(), grown.steps().getLast().day(),
                 grown.village().population(), (System.nanoTime() - began) / 1_000_000);
@@ -201,5 +205,20 @@ class GrowthReplayTest {
             }
             return false;
         });
+    }
+
+    @Test
+    void a_village_born_with_its_founding_hall_grows_on_from_it() {
+        var recipe = com.devscafe.citymustgrow.core.structure.FoundingHall.recipe(Landscape.PLAINS, SEED).orElseThrow();
+        var blueprint = com.devscafe.citymustgrow.core.structure.Structures.emit(recipe.id()).orElseThrow().blueprint();
+        var hall = new com.devscafe.citymustgrow.core.village.Lot(ResourceId.parse("citymustgrow:town_hall"),
+                new Position(CENTER.x() - blueprint.width() / 2, 64, CENTER.z() - blueprint.depth() / 2), blueprint.width(),
+                blueprint.depth());
+        var grown = GrowthReplay.replay(content, DESIGNS, VillageSite.at(CENTER, Landscape.PLAINS), SEED, FLAT, List.of(),
+                GrowthReplay.Goal.level(3), new GrowthProgram.Built(hall, recipe.id(), 0));
+        System.out.println("born with its hall: " + grown.stop() + " " + grown.steps().size() + " tried " + grown.lastTried());
+        assertThat(grown.stop()).isEqualTo(GrowthReplay.Stop.LEVEL);
+        assertThat(grown.standing()).contains(hall);
+        assertThat(grown.steps()).noneMatch(step -> step.building().equals(ResourceId.parse("citymustgrow:town_hall")));
     }
 }
