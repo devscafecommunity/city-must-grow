@@ -32,7 +32,29 @@ public final class Conversation {
         /** How the village is doing, and what it wants built. */
         VILLAGE,
         /** A favour they ask of the player: from neutral on. */
-        FAVOUR
+        FAVOUR,
+        /** Someone else of the village: a friend, a rival, family. From neutral on. */
+        PEOPLE
+    }
+
+    /** What someone is doing when the player talks with them. */
+    public enum Routine {
+        /** Nothing that keeps them. */
+        FREE,
+        /** At their work: short with those they hardly know. */
+        WORKING,
+        /** Asleep: woken, they grumble. */
+        ASLEEP
+    }
+
+    /** Someone else of the village, as a person knows them: by name, and what they are to them (kin). */
+    public record Other(InhabitantId id, String name, Ambient.Kin kin) {
+
+        public Other {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(kin, "kin");
+        }
     }
 
     /** Talk of another village: its name, its level, whether it is a capital. */
@@ -70,11 +92,26 @@ public final class Conversation {
      * @param rationing  whether the village rations its food
      * @param wanted     what the village wants built next, if anything
      * @param need       what a favour may ask for, if the village lacks anything
+     * @param others     the village's other people, as this one knows them
+     * @param routine    what they are doing
      */
     public record Facts(String village, Optional<ResourceId> job, boolean serving, int level, boolean child,
                         Optional<String> spouse, int children, List<String> parents, List<Chronicle.Entry> news,
                         List<Rumour> rumours, long threats, long deaths, int prosperity, boolean rationing,
-                        Optional<ResourceId> wanted, Optional<Need> need) {
+                        Optional<ResourceId> wanted, Optional<Need> need, List<Other> others, Routine routine) {
+
+        public Facts(String village, Optional<ResourceId> job, boolean serving, int level, boolean child,
+                     Optional<String> spouse, int children, List<String> parents, List<Chronicle.Entry> news,
+                     List<Rumour> rumours, long threats, long deaths, int prosperity, boolean rationing,
+                     Optional<ResourceId> wanted, Optional<Need> need) {
+            this(village, job, serving, level, child, spouse, children, parents, news, rumours, threats, deaths, prosperity,
+                    rationing, wanted, need, List.of(), Routine.FREE);
+        }
+
+        /** What weighs on their village. */
+        public Mood mood() {
+            return Mood.of(rationing, threats, deaths, prosperity);
+        }
 
         public Facts {
             Objects.requireNonNull(village, "village");
@@ -85,6 +122,8 @@ public final class Conversation {
             rumours = List.copyOf(rumours);
             Objects.requireNonNull(wanted, "wanted");
             Objects.requireNonNull(need, "need");
+            others = List.copyOf(others);
+            Objects.requireNonNull(routine, "routine");
         }
     }
 
@@ -135,6 +174,14 @@ public final class Conversation {
     static final int FAVOUR_ASK = 3;
     static final int FAVOUR_THANKS = 2;
     static final int FAVOUR_DONE = 3;
+    static final int ASLEEP = 2;
+    static final int MEMORY = 2;
+    static final int KEEPSAKE = 3;
+    static final int BUSY = 2;
+    static final int PEOPLE_NONE = 2;
+    static final int PEOPLE_KIN = 2;
+    static final int PEOPLE_BOND = 4;
+    static final int PEOPLE_NEUTRAL = 3;
 
     /** How a gift is taken. */
     public enum Gift {
@@ -172,7 +219,7 @@ public final class Conversation {
         if (band == Band.HOSTILE) {
             return said(pick(random, TALK + "refuse", REFUSE));
         }
-        boolean personal = topic == Topic.FAMILY || topic == Topic.RUMOURS || topic == Topic.FAVOUR;
+        boolean personal = topic == Topic.FAMILY || topic == Topic.RUMOURS || topic == Topic.FAVOUR || topic == Topic.PEOPLE;
         if (band == Band.WARY && personal) {
             return said(pick(random, TALK + "curt", CURT));
         }
@@ -188,7 +235,85 @@ public final class Conversation {
             case FAMILY -> said(family(facts, random));
             case VILLAGE -> said(village(facts, random));
             case FAVOUR -> favour(facts, open, day, random);
+            case PEOPLE -> said(people(person, facts, random));
         };
+    }
+
+    /**
+     * A talk with {@code person}, all of it (decision conversas-e-relacoes, interactions): woken
+     * from sleep they grumble; with something of the player's on their mind they bring it up first;
+     * a friend now and then gives a keepsake of their trade; at their work they are short with those
+     * they hardly know; else they answer the topic ({@link #answer}).
+     */
+    public static Encounter encounter(InhabitantId person, Relation relation, Ties ties, Topic topic, Facts facts,
+                                      Optional<Favour> open, long day) {
+        var band = relation.band();
+        var random = draw(person, day, 500 + topic.ordinal());
+        var temper = Temper.of(person);
+        if (band != Band.HOSTILE && facts.routine() == Routine.ASLEEP) {
+            return Encounter.of(pick(random, TALK + "asleep." + temper.key(), ASLEEP));
+        }
+        var memory = ties.memory().filter(found -> found.fresh(day));
+        if (band != Band.HOSTILE && memory.isPresent()) {
+            var remembered = memory.get();
+            var args = remembered.item().map(item -> new Part[] {Part.of(Kind.ITEM, item.toString())}).orElse(new Part[0]);
+            return new Encounter(pick(random, TALK + "memory." + remembered.kind().key(), MEMORY, args), Optional.empty(),
+                    Optional.empty(), true);
+        }
+        if (band.atLeast(Band.FRIEND) && (ties.keepsakeDay() < 0 || day - ties.keepsakeDay() >= Keepsakes.EVERY_DAYS)
+                && random.nextInt(3) == 0) {
+            var keepsake = Keepsakes.of(facts.job(), facts.child());
+            return new Encounter(pick(random, TALK + "keepsake", KEEPSAKE, Part.number(keepsake.count()),
+                    Part.of(Kind.ITEM, keepsake.item().toString())), Optional.empty(), Optional.of(keepsake), false);
+        }
+        if (facts.routine() == Routine.WORKING && !band.atLeast(Band.FRIEND) && topic != Topic.WORK && random.nextInt(3) == 0) {
+            return Encounter.of(pick(random, TALK + "busy." + temper.key(), BUSY));
+        }
+        var answer = answer(person, relation, topic, facts, open, day);
+        return new Encounter(answer.line(), answer.asked(), Optional.empty(), false);
+    }
+
+    /**
+     * What a talk came to: what was said, a favour asked, a keepsake given, and whether they spoke of
+     * what they remember of the player (the memory is then told).
+     */
+    public record Encounter(Line line, Optional<Favour> asked, Optional<Keepsakes.Keepsake> keepsake, boolean recalled) {
+
+        public Encounter {
+            Objects.requireNonNull(line, "line");
+            Objects.requireNonNull(asked, "asked");
+            Objects.requireNonNull(keepsake, "keepsake");
+        }
+
+        static Encounter of(Line line) {
+            return new Encounter(line, Optional.empty(), Optional.empty(), false);
+        }
+    }
+
+    /** What they say of someone else of the village: family first, then a friend or a rival, else anyone. */
+    private static Line people(InhabitantId person, Facts facts, SimRandom random) {
+        if (facts.others().isEmpty()) {
+            return pick(random, TALK + "people.none", PEOPLE_NONE);
+        }
+        var bonded = new ArrayList<Line>();
+        for (var other : facts.others()) {
+            var name = Part.text(other.name());
+            if (other.kin() != Ambient.Kin.NONE) {
+                bonded.add(pick(random, TALK + "people.kin." + other.kin().name().toLowerCase(java.util.Locale.ROOT), PEOPLE_KIN, name));
+                continue;
+            }
+            switch (Bond.between(person, other.id())) {
+                case FRIENDS -> bonded.add(pick(random, TALK + "people.friend", PEOPLE_BOND, name));
+                case RIVALS -> bonded.add(pick(random, TALK + "people.rival", PEOPLE_BOND, name));
+                case NONE -> {
+                }
+            }
+        }
+        if (!bonded.isEmpty() && random.nextInt(4) != 0) {
+            return bonded.get(random.nextInt(bonded.size()));
+        }
+        var anyone = facts.others().get(random.nextInt(facts.others().size()));
+        return pick(random, TALK + "people.neutral", PEOPLE_NEUTRAL, Part.text(anyone.name()));
     }
 
     /** What {@code person} says taking a gift of {@code item} so ({@code how}) on {@code day}. */

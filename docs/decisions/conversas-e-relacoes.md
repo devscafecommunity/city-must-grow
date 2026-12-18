@@ -129,6 +129,59 @@ mais vezes:
 - a hora do dia;
 - o feitio de quem fala.
 
+### Interações únicas
+
+As quatro mecânicas abaixo vivem no `core` e são deterministas. Ficam guardadas com as relações:
+`SocialSavedData` passa ao formato 2, com campos opcionais, por isso os mundos antigos continuam a
+carregar.
+
+**Gestos no cartão** (`core.social.Gesture`): elogiar, contar uma piada, provocar e consolar. Só
+conta um gesto por dia; os seguintes são recebidos com "já chega por hoje". Os gestos sozinhos só
+sobem a relação até 40.
+
+| Gesto | Como é recebido |
+|---|---|
+| Elogio | tímido +4; alegre e tagarela +3; sensato +2; rabugento +1 |
+| Piada | alegre +4; tagarela +3; tímido e sensato +1; rabugento −3. Em dias de luto, fome ou medo: −3 ("não é altura") |
+| Provocação | só entre amigos; a quem mal conhece o jogador, −4. Entre amigos: alegre +3, rabugento e tagarela +2, sensato +1, tímido −3 |
+| Consolo | só quando a vila está em apuros: +5 (rabugento +3, sensato +4), e fica na memória. Fora disso, não muda nada |
+
+Um desconfiado não se deixa levar por gestos, e um hostil recusa-os.
+
+**Reciprocidade** (`Keepsakes`): um amigo, no máximo uma vez a cada 7 dias e em cerca de uma
+conversa em três, dá ao jogador uma lembrança feita pelas suas mãos:
+
+- profissões vanilla: o lavrador dá pão, o bibliotecário um livro, o pedreiro tijolos;
+- ofícios do mod: o construtor dá tábuas, o mineiro carvão;
+- uma criança dá um dente-de-leão; quem não tem ofício, uma papoila.
+
+**Boca-a-boca:** quando um villager fala bem ou mal do jogador numa conversa ouvida, quem ouve sobe
+ou desce 1 ponto. Acontece no máximo uma vez por dia e só enquanto a relação de quem ouve está entre
+−15 e 15: o boca-a-boca apresenta o jogador, mas não faz amigos.
+
+**Relações entre villagers** (`Bond`): cada par tem uma relação fixa, tirada da identidade dos
+dois. Cerca de 18 % dos pares são amigos e 10 % rivais; a família conta à parte.
+
+- As conversas ouvidas mostram-nas: amigos que se guardam o lugar no banco, rivais que discutem por
+  causa das galinhas.
+- Também falam de terceiros, um amigo ou um rival de quem fala.
+- O novo tema **Pessoas** faz a pessoa falar de outra da vila: primeiro da família, depois de um
+  amigo ou de um rival, às vezes de qualquer um.
+
+**Rotina e memória** (`Conversation.encounter`):
+
+- **A dormir:** quem está a dormir e é acordado resmunga, à sua maneira.
+- **A trabalhar:** em cerca de uma conversa em três, despacha quem mal conhece, exceto se a pergunta
+  for sobre o ofício.
+- **Memória:** cada pessoa lembra-se da última coisa marcante que o jogador lhe fez:
+  - um presente adorado ou detestado;
+  - um favor cumprido;
+  - um golpe nela;
+  - um golpe ou uma morte na sua família;
+  - um consolo.
+- **Quando fala disso:** na primeira conversa a partir do dia seguinte, até 10 dias depois, e uma
+  única vez. Por exemplo: "Ainda guardo o que me deste: pão".
+
 ## Consequências
 
 - O cartão do villager cresce: faixa de relação, temas e presente. O protocolo ganha

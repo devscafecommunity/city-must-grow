@@ -5,11 +5,15 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
+import com.devscafe.citymustgrow.common.social.SocialSavedData;
 import com.devscafe.citymustgrow.common.social.VillagerSocial;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.social.Conversation.Topic;
 import com.devscafe.citymustgrow.core.social.Deed;
 import com.devscafe.citymustgrow.core.social.Favour;
+import com.devscafe.citymustgrow.core.social.Gesture;
+import com.devscafe.citymustgrow.core.social.Memory;
+import com.devscafe.citymustgrow.core.social.Temper;
 import com.devscafe.citymustgrow.core.social.Tastes;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -140,6 +144,74 @@ final class SocialGameTests {
                         + " stocked, relation " + afterFavour);
         helper.assertTrue(afterBlow == afterFavour + Deed.HURT.toPerson() && spouseAfter == Deed.HURT.toKin(),
                 "a blow is remembered by them (" + afterBlow + ") and their spouse (" + spouseAfter + ")");
+        helper.succeed();
+    }
+
+    /**
+     * The interactions beyond talk (decision conversas-e-relacoes, interactions): a gesture is taken
+     * after the person's temper and counts once a day; they speak of the others of the village (their
+     * spouse here); a blow is remembered by them and their family, and what they remember is saved
+     * with the relations.
+     */
+    static void aVillagerTakesGesturesTalksOfOthersAndRemembers(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE));
+        var level = helper.getLevel();
+        var mod = CityMustGrow.running().orElseThrow();
+        var social = mod.social();
+        var villager = helper.spawn(EntityType.VILLAGER, AT.above().east(2));
+        villager.setNoAi(true);
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(AT)), Landscape.PLAINS), "Gestos Largos",
+                level.getSeed(), level.getGameTime());
+        var person = village.census().arrive(village.day());
+        var spouse = village.census().arrive(village.day());
+        village.census().marry(person.id(), spouse.id());
+        village.census().bind(person.id(), villager.getUUID());
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        var player = connect(helper);
+
+        player.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(villager, false, InteractionHand.MAIN_HAND));
+        boolean asked = mod.onVillagerAsk(player, new VillagerAsk(villager.getId(), VillagerAsk.What.COMPLIMENT));
+        var acquaintances = VillagerSocial.acquaintances(level, village);
+        int afterCompliment = acquaintances.of(person.id(), player.getUUID()).value();
+        var again = social.gesture(player, villager, Gesture.JOKE);
+        int afterAgain = acquaintances.of(person.id(), player.getUUID()).value();
+        var people = social.talk(player, villager, Topic.PEOPLE);
+        social.harmed(village, player, villager, false);
+        var remembered = acquaintances.ties(person.id(), player.getUUID()).memory();
+        var spouseRemembers = acquaintances.ties(spouse.id(), player.getUUID()).memory();
+
+        // What they remember is saved with the relations.
+        var saved = SocialSavedData.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,
+                level.getDataStorage().computeIfAbsent(SocialSavedData.TYPE)).getOrThrow();
+        var loaded = SocialSavedData.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved).getOrThrow();
+        var reloaded = loaded.of(village.id()).ties(person.id(), player.getUUID());
+
+        mod.cards().onClose(player);
+        player.connection.disconnect(net.minecraft.network.chat.Component.literal("done"));
+        villages(helper).remove(village.id());
+        villager.discard();
+
+        int expected = switch (Temper.of(person.id())) {
+            case CHEERFUL, CHATTY -> 3;
+            case GRUFF -> 1;
+            case SHY -> 4;
+            case WISE -> 2;
+        };
+        helper.assertTrue(asked && afterCompliment == expected,
+                "a compliment from the card is taken after their temper (" + Temper.of(person.id()) + "): " + afterCompliment);
+        helper.assertTrue(again.filter(says -> says.line().key().startsWith("citymustgrow.act.again.")).isPresent()
+                && afterAgain == afterCompliment, "one gesture a day counts: " + again + ", " + afterAgain);
+        helper.assertTrue(people.filter(says -> says.line().key().startsWith("citymustgrow.talk.people.")
+                && says.line().args().getFirst().value().equals(spouse.given())).isPresent(),
+                "they speak of the others of the village, their spouse here: " + people);
+        helper.assertTrue(remembered.filter(memory -> memory.kind() == Memory.Kind.HURT).isPresent()
+                        && spouseRemembers.filter(memory -> memory.kind() == Memory.Kind.KIN_HURT).isPresent(),
+                "a blow is remembered by them and their family: " + remembered + ", " + spouseRemembers);
+        helper.assertTrue(reloaded.equals(acquaintances.ties(person.id(), player.getUUID())),
+                "what they remember is saved: " + reloaded);
         helper.succeed();
     }
 
