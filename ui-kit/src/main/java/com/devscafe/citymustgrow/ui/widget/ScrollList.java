@@ -173,7 +173,7 @@ public final class ScrollList<T> extends Widget {
         var inside = inside();
         Layout.solve(widget, new Rect(inside.x(), inside.y() + at.getAsInt() * rowHeight - scroll, inside.width(), rowHeight));
         // A button in the row answers before the row.
-        for (var node : Layout.path(widget, x, y).reversed()) {
+        for (var node : Layout.under(widget, x, y)) {
             if (node instanceof Widget inner && inner != widget && inner.click(x, y, button)) {
                 return true;
             }

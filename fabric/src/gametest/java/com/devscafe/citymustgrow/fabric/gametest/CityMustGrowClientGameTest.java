@@ -57,6 +57,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             censusAtTheBoard(context, server);
             garrisonAtTheTable(context, server);
             uiKitGallery(context);
+            aLongListScrollsWithTheWheel(context);
             merchantAtItsDesk(context, server);
             talkOnTheCard(context);
             wallsOfTheVillage(context, server);
@@ -115,6 +116,13 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             throw new AssertionError("the board opens the whole village's market: " + offer);
         }
         context.takeScreenshot("market_at_the_board");
+        if (context.computeOnClient(client -> list(client).maxScroll()) > 0) {
+            int scrolled = scrollTheList(context);
+            context.takeScreenshot("market_scrolled");
+            if (scrolled <= 0) {
+                throw new AssertionError("the market's goods should scroll down with the wheel, they are at " + scrolled);
+            }
+        }
         context.setScreen(() -> null);
     }
 
@@ -165,6 +173,51 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.takeScreenshot("garrison_at_the_table");
         context.setScreen(() -> null);
+    }
+
+    /**
+     * The book's long lists scroll with the mouse wheel, as a player scrolls them: the cursor on the
+     * chronicle of a village with sixty entries, the wheel turned down, the list moves down.
+     */
+    private static void aLongListScrollsWithTheWheel(ClientGameTestContext context) {
+        var events = java.util.stream.IntStream.range(0, 60)
+                .mapToObj(i -> new com.devscafe.citymustgrow.protocol.VillageBook.Event(60 - i, "level_up", i % 6 + 1))
+                .toList();
+        var book = new com.devscafe.citymustgrow.protocol.VillageBook("Rolagem", 60, 3, 6, 50, 10, 10, 0, java.util.List.of(),
+                java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(),
+                java.util.List.of(), "", 0, new com.devscafe.citymustgrow.protocol.VillageBook.Defense(0, 0, false, 0, 0, true),
+                java.util.List.of(), 0, events);
+        context.setScreen(() -> new VillageBookScreen(book));
+        context.waitTicks(2);
+        context.runOnClient(client -> ((VillageBookScreen) client.screen).show(VillageBookScreen.Tab.CHRONICLE));
+        context.waitTicks(2);
+        int scrolled = scrollTheList(context);
+        context.takeScreenshot("village_book_chronicle_scrolled");
+        context.setScreen(() -> null);
+        if (scrolled <= 0) {
+            throw new AssertionError("the chronicle should scroll down with the wheel, it is at " + scrolled);
+        }
+    }
+
+    /** The wheel turned down three notches with the cursor in the middle of the open screen's list; how far it scrolled. */
+    private static int scrollTheList(ClientGameTestContext context) {
+        double[] middle = context.computeOnClient(client -> {
+            var box = list(client).bounds();
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {(box.x() + box.width() / 2.0) * scale, (box.y() + box.height() / 2.0) * scale};
+        });
+        context.getInput().setCursorPos(middle[0], middle[1]);
+        context.getInput().scroll(-3);
+        context.waitTicks(2);
+        return context.computeOnClient(client -> list(client).scroll());
+    }
+
+    /** The scrolled list of the kit screen open on the client. */
+    private static com.devscafe.citymustgrow.ui.widget.ScrollList<?> list(net.minecraft.client.Minecraft client) {
+        return ((com.devscafe.citymustgrow.ui.widget.KitScreen) client.screen).root().all().stream()
+                .filter(com.devscafe.citymustgrow.ui.widget.ScrollList.class::isInstance)
+                .map(node -> (com.devscafe.citymustgrow.ui.widget.ScrollList<?>) node)
+                .findFirst().orElseThrow(() -> new AssertionError("the screen should have a scrolled list"));
     }
 
     /** Every widget of the UI kit together (docs/decisions/ui-kit.md), for a look at the theme. */

@@ -126,7 +126,7 @@ public abstract class KitContainerScreen<M extends AbstractContainerMenu> extend
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         ui.shift(event.hasShiftDown());
         for (var region : regions) {
-            for (var node : Layout.path(region.widget(), event.x(), event.y()).reversed()) {
+            for (var node : Layout.under(region.widget(), event.x(), event.y())) {
                 if (node instanceof Widget widget && widget.click(event.x(), event.y(), event.button())) {
                     captured = widget;
                     return true;
@@ -156,7 +156,7 @@ public abstract class KitContainerScreen<M extends AbstractContainerMenu> extend
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         for (var region : regions) {
-            for (var node : Layout.path(region.widget(), x, y).reversed()) {
+            for (var node : Layout.under(region.widget(), x, y)) {
                 if (node instanceof Widget widget && widget.scroll(x, y, scrollY)) {
                     return true;
                 }
