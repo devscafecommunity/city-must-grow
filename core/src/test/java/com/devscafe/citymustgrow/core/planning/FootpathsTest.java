@@ -315,7 +315,13 @@ class FootpathsTest {
 
     @Test
     void a_path_never_digs_the_way_it_joins() {
-        var ground = new Wild();
+        // Natural ground even where it is a way (a gravel lane is both): the way is still never dug.
+        var ground = new Wild() {
+            @Override
+            public boolean diggable(int x, int z) {
+                return true;
+            }
+        };
         for (int x = -60; x <= 60; x++) {
             ground.heights.put(Flat.key(x, 8), 66);
             ground.paths.add(Flat.key(x, 8));
@@ -336,5 +342,24 @@ class FootpathsTest {
         var path = Footpaths.plan(new Position(0, 64, 12), 64, new Position(0, 64, 0), 2, List.of(), ground);
 
         assertThat(path).isNotEmpty().first().isEqualTo(new Position(0, 64, 12));
+    }
+
+    /**
+     * Out of a dead end only by going back and forth over the door's column at two heights: a
+     * column has one surface, so there is no path to lay.
+     */
+    @Test
+    void a_walk_that_crosses_a_column_twice_is_no_path() {
+        var ground = new Wild() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                if (x == 0 && z == 12 || x == 1 && z == 12) {
+                    return OptionalInt.of(64);
+                }
+                return x == 0 && z <= 11 ? OptionalInt.of(68) : OptionalInt.empty();
+            }
+        };
+
+        assertThat(Footpaths.plan(new Position(0, 64, 12), 64, new Position(0, 68, 0), 2, List.of(), ground)).isEmpty();
     }
 }
