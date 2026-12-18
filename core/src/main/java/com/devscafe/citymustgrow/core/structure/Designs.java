@@ -330,4 +330,82 @@ final class Designs {
             stations(yard, stations, left);
         }
     }
+    /**
+     * The inn: firewood for the baker's oven stacked at the yard's corner, a cloth awning over the
+     * tables beside it; the oven, the innkeeper's cask and the bard's stand under the awning and on
+     * the other side.
+     */
+    static final class Inn implements WorkshopDesign {
+
+        @Override
+        public int rows(int grade) {
+            return 5;
+        }
+
+        @Override
+        public void draw(WorkYard yard, List<Role> stations) {
+            var s = Stretches.of(yard);
+            var main = s.main();
+            var benches = new ArrayList<Integer>();
+            if (!main.isEmpty()) {
+                int pile = main.get(0);
+                yard.set(1, pile, 1, Role.LUMBER, Facing.EAST);
+                yard.set(1, pile, 2, Role.LUMBER, Facing.EAST);
+                yard.set(2, pile, 1, Role.LUMBER, Facing.EAST);
+                yard.spot(3, pile, Facing.NORTH);
+                var awned = new ArrayList<>(take(main, 1, 3));
+                if (awned.size() >= 2) {
+                    for (int along : awned) {
+                        for (int row = 1; row <= 2; row++) {
+                            yard.set(row, along, 3, (along & 1) == 0 ? Role.CANOPY : Role.STRIPE);
+                        }
+                    }
+                    post(yard, 1, awned.getFirst(), 3);
+                    awned.removeFirst();
+                }
+                benches.addAll(awned);
+                benches.addAll(take(main, 4, 2));
+            }
+            benches.addAll(s.side());
+            stations(yard, stations, benches);
+        }
+    }
+
+    /**
+     * The woodland lodge: hides drying on a line between two posts at the yard's corner, the wood
+     * for the kiln stacked beside them; the hunter's rack, the skeps and the kiln along the yard.
+     */
+    static final class Lodge implements WorkshopDesign {
+
+        @Override
+        public int rows(int grade) {
+            return 5;
+        }
+
+        @Override
+        public void draw(WorkYard yard, List<Role> stations) {
+            var s = Stretches.of(yard);
+            var main = s.main();
+            var left = new ArrayList<Integer>();
+            if (main.size() >= 3) {
+                var at = main.subList(0, 3);
+                post(yard, 1, at.get(0), 3);
+                post(yard, 1, at.get(2), 3);
+                for (int along : at) {
+                    yard.set(1, along, 3, Role.BEAM);
+                }
+                yard.set(1, at.get(1), 2, Role.CHAIN);
+                yard.spot(2, at.get(1), Facing.NORTH);
+                if (main.size() > 3) {
+                    yard.set(1, main.get(3), 1, Role.LUMBER, Facing.EAST);
+                    yard.set(1, main.get(3), 2, Role.LUMBER, Facing.EAST);
+                }
+                left.addAll(take(main, 4, main.size()));
+            } else {
+                left.addAll(main);
+            }
+            left.addAll(s.side());
+            stations(yard, stations, left);
+        }
+    }
 }

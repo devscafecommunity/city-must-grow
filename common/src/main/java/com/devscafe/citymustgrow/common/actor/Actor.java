@@ -397,7 +397,25 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     /** The trade's offers of {@code tradeLevel} (two of them, as vanilla picks them). */
     private void addOffers(ServerLevel server, int tradeLevel) {
         var key = getVillagerData().profession().unwrapKey().orElse(null);
-        var byLevel = key == null ? null : VillagerTrades.TRADES.get(key);
+        if (key == null) {
+            return;
+        }
+        // A trade the data packs give offers of its own (the mod's own trades) takes them, two a level.
+        var trade = ResourceId.of(key.identifier().getNamespace(), key.identifier().getPath());
+        if (com.devscafe.citymustgrow.common.profession.OwnTrades.has(trade)) {
+            var own = new java.util.ArrayList<>(com.devscafe.citymustgrow.common.profession.OwnTrades.of(trade, tradeLevel)
+                    .orElse(java.util.List.of()));
+            int added = 0;
+            while (added < 2 && !own.isEmpty()) {
+                var offer = own.remove(getRandom().nextInt(own.size())).make();
+                if (offer.isPresent()) {
+                    trade().offers().add(offer.get());
+                    added++;
+                }
+            }
+            return;
+        }
+        var byLevel = VillagerTrades.TRADES.get(key);
         var listings = byLevel == null ? null : byLevel.get(tradeLevel);
         if (listings == null) {
             return;

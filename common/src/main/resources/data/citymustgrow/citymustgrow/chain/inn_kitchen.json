@@ -1,0 +1,13 @@
+{
+  "job": "citymustgrow:innkeeper",
+  "workshop": "citymustgrow:inn",
+  "inputs": {
+    "minecraft:beef": 2,
+    "minecraft:charcoal": 1
+  },
+  "outputs": {
+    "minecraft:cooked_beef": 2
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 2
+}

@@ -1,0 +1,22 @@
+{
+  "costs": {
+    "citymustgrow:bakers_oven": {
+      "minecraft:cobblestone": 8.0
+    },
+    "citymustgrow:ale_cask": {
+      "#minecraft:logs": 2.0
+    },
+    "citymustgrow:music_stand": {
+      "#minecraft:logs": 1.0
+    },
+    "citymustgrow:hunters_rack": {
+      "#minecraft:logs": 1.0
+    },
+    "citymustgrow:bee_skep": {
+      "#minecraft:logs": 1.0
+    },
+    "citymustgrow:charcoal_kiln": {
+      "minecraft:cobblestone": 8.0
+    }
+  }
+}

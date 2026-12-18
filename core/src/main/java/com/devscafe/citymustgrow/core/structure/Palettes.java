@@ -259,6 +259,17 @@ public final class Palettes {
         blocks.put(Role.TARGET, vanilla("target"));
         blocks.put(Role.ANVIL, vanilla("anvil"));
         blocks.put(Role.CHAIN, vanilla("iron_chain"));
+        // The mod's own trades work at the mod's own blocks: none is a vanilla job site.
+        blocks.put(Role.BAKERS_OVEN, own("bakers_oven"));
+        blocks.put(Role.ALE_CASK, own("ale_cask"));
+        blocks.put(Role.MUSIC_STAND, own("music_stand"));
+        blocks.put(Role.HUNTERS_RACK, own("hunters_rack"));
+        blocks.put(Role.BEE_SKEP, own("bee_skep"));
+        blocks.put(Role.CHARCOAL_KILN, own("charcoal_kiln"));
+    }
+
+    private static ResourceId own(String path) {
+        return ResourceId.of(com.devscafe.citymustgrow.api.CityMustGrowApi.MOD_ID, path);
     }
 
     private static void furnish(EnumMap<Role, ResourceId> blocks) {

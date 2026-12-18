@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:an_inns_baker_at_work_bakes_the_villages_bread",
+  "environment": "citymustgrow:working_hours",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 200
+}

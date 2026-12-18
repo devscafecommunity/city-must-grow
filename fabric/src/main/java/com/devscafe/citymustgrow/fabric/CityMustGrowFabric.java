@@ -90,6 +90,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ITEM_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createItem(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block()));
         net.fabricmc.fabric.api.object.builder.v1.world.poi.PointOfInterestHelper.register(com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.ID, 1, 1, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.block());
         Registry.register(BuiltInRegistries.VILLAGER_PROFESSION, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.PROFESSION_KEY, com.devscafe.citymustgrow.common.trade.TradingDeskBlocks.createProfession());
+        registerOwnProfessions();
         com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bind(Registry.register(BuiltInRegistries.BLOCK,
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.BLOCK_KEY,
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createBlock()));
@@ -112,6 +113,8 @@ public final class CityMustGrowFabric implements ModInitializer {
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(PriceReloadListener.ID, mod.priceReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(RequestReloadListener.ID, mod.requestReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(PersonaReloadListener.ID, mod.personaReloadListener());
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloader(
+                com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID, mod.offersReloadListener());
         // Fabric fires for both interact packets; the positioned one (hit != null) always precedes the plain one.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
@@ -124,6 +127,23 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(VillageChestSearch.TYPE, VillageChestSearch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillageChestSearch.TYPE,
                 (payload, context) -> mod.onVillageChestSearch(context.player(), payload));
+    }
+
+    /**
+     * The mod's own trades (decision oficios-proprios): each one's workstation block and item, its job
+     * site and its profession; the workstations in the functional blocks' tab.
+     */
+    private static void registerOwnProfessions() {
+        var items = new java.util.ArrayList<net.minecraft.world.item.Item>();
+        for (var own : com.devscafe.citymustgrow.common.profession.OwnProfession.values()) {
+            var block = Registry.register(BuiltInRegistries.BLOCK, own.blockKey(), own.createBlock());
+            own.bind(block);
+            items.add(Registry.register(BuiltInRegistries.ITEM, own.itemKey(), own.createItem(block)));
+            net.fabricmc.fabric.api.object.builder.v1.world.poi.PointOfInterestHelper.register(own.stationId(), 1, 1, block);
+            Registry.register(BuiltInRegistries.VILLAGER_PROFESSION, own.professionKey(), own.createProfession());
+        }
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)
+                .register(entries -> items.forEach(entries::accept));
     }
 
     /** The market screen: offers go to the client, orders and the closing come back. */

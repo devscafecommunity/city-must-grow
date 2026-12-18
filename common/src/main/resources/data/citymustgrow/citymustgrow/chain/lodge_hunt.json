@@ -1,0 +1,14 @@
+{
+  "job": "citymustgrow:hunter",
+  "workshop": "citymustgrow:lodge",
+  "inputs": {
+    "minecraft:arrow": 3
+  },
+  "outputs": {
+    "minecraft:rabbit": 2,
+    "minecraft:rabbit_hide": 2,
+    "minecraft:leather": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

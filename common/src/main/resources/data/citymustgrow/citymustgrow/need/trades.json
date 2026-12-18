@@ -1,6 +1,6 @@
 {
   "pressure": 11,
-  "when": "population >= 4 and food_days >= 3 and buildings.citymustgrow:builders_workshop + buildings.citymustgrow:builders_workshop_2 + buildings.citymustgrow:builders_workshop_3 + buildings.citymustgrow:forge + buildings.citymustgrow:forge_2 + buildings.citymustgrow:forge_3 + buildings.citymustgrow:fletcher + buildings.citymustgrow:fletcher_2 + buildings.citymustgrow:fletcher_3 + buildings.citymustgrow:mason + buildings.citymustgrow:mason_2 + buildings.citymustgrow:mason_3 + buildings.citymustgrow:farmstead + buildings.citymustgrow:farmstead_2 + buildings.citymustgrow:farmstead_3 + buildings.citymustgrow:fisher + buildings.citymustgrow:fisher_2 + buildings.citymustgrow:fisher_3 < 18",
+  "when": "population >= 4 and food_days >= 3 and buildings.citymustgrow:builders_workshop + buildings.citymustgrow:builders_workshop_2 + buildings.citymustgrow:builders_workshop_3 + buildings.citymustgrow:forge + buildings.citymustgrow:forge_2 + buildings.citymustgrow:forge_3 + buildings.citymustgrow:fletcher + buildings.citymustgrow:fletcher_2 + buildings.citymustgrow:fletcher_3 + buildings.citymustgrow:mason + buildings.citymustgrow:mason_2 + buildings.citymustgrow:mason_3 + buildings.citymustgrow:farmstead + buildings.citymustgrow:farmstead_2 + buildings.citymustgrow:farmstead_3 + buildings.citymustgrow:fisher + buildings.citymustgrow:fisher_2 + buildings.citymustgrow:fisher_3 + buildings.citymustgrow:inn + buildings.citymustgrow:inn_2 + buildings.citymustgrow:inn_3 + buildings.citymustgrow:lodge + buildings.citymustgrow:lodge_2 + buildings.citymustgrow:lodge_3 < 24",
   "answers": [
     {
       "building": "citymustgrow:builders_workshop",
@@ -27,6 +27,14 @@
       "when": "buildings.citymustgrow:fisher < 1 and population >= 14"
     },
     {
+      "building": "citymustgrow:inn",
+      "when": "buildings.citymustgrow:inn < 1 and population >= 12"
+    },
+    {
+      "building": "citymustgrow:lodge",
+      "when": "buildings.citymustgrow:lodge < 1 and population >= 14"
+    },
+    {
       "building": "citymustgrow:builders_workshop_2",
       "when": "buildings.citymustgrow:builders_workshop_2 < 1 and population >= 14"
     },
@@ -51,6 +59,14 @@
       "when": "buildings.citymustgrow:fisher_2 < 1 and population >= 20"
     },
     {
+      "building": "citymustgrow:inn_2",
+      "when": "buildings.citymustgrow:inn_2 < 1 and population >= 20"
+    },
+    {
+      "building": "citymustgrow:lodge_2",
+      "when": "buildings.citymustgrow:lodge_2 < 1 and population >= 22"
+    },
+    {
       "building": "citymustgrow:builders_workshop_3",
       "when": "buildings.citymustgrow:builders_workshop_3 < 1 and population >= 20"
     },
@@ -73,6 +89,14 @@
     {
       "building": "citymustgrow:fisher_3",
       "when": "buildings.citymustgrow:fisher_3 < 1 and population >= 26"
+    },
+    {
+      "building": "citymustgrow:inn_3",
+      "when": "buildings.citymustgrow:inn_3 < 1 and population >= 26"
+    },
+    {
+      "building": "citymustgrow:lodge_3",
+      "when": "buildings.citymustgrow:lodge_3 < 1 and population >= 28"
     }
   ]
 }

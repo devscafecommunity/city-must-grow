@@ -30,7 +30,7 @@ public final class Townsfolk {
     /** A child is this much of a grown one. */
     public static final float CHILD_SCALE = 0.5F;
 
-    /** The outfit someone of a trade wears; anyone else the townsfolk's. */
+    /** The outfit someone of a vanilla trade wears; anyone else the townsfolk's (the mod's own trades wear their own). */
     private static final Map<ResourceKey<VillagerProfession>, String> OUTFITS = Map.of(
             VillagerProfession.FARMER, "farmer",
             VillagerProfession.CLERIC, "cleric");
@@ -94,6 +94,10 @@ public final class Townsfolk {
 
     /** The outfit someone of {@code profession} wears. */
     public static String outfit(Holder<VillagerProfession> profession) {
+        var own = com.devscafe.citymustgrow.common.profession.OwnProfession.of(profession);
+        if (own.isPresent()) {
+            return own.get().outfit();
+        }
         return profession.unwrapKey().map(OUTFITS::get).orElse(ActorView.DEFAULT_OUTFIT);
     }
 }

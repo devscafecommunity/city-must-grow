@@ -57,7 +57,7 @@ public record Tastes(Kind loved, Kind liked, Kind disliked, Set<ResourceId> trad
     /** A gift of the kind they dislike. */
     public static final int DISLIKED = -4;
 
-    /** The things of each trade, by vanilla profession id. */
+    /** The things of each trade, by profession id (vanilla's and the mod's own). */
     static final Map<ResourceId, Set<ResourceId>> TRADES = Map.ofEntries(
             trade("farmer", "iron_hoe", "diamond_hoe", "bone_meal", "wheat_seeds"),
             trade("fisherman", "fishing_rod", "cod", "salmon"),
@@ -71,10 +71,25 @@ public record Tastes(Kind loved, Kind liked, Kind disliked, Set<ResourceId> trad
             trade("toolsmith", "iron_ingot", "iron_pickaxe", "iron_shovel"),
             trade("butcher", "porkchop", "beef", "mutton", "chicken"),
             trade("leatherworker", "leather", "rabbit_hide"),
-            trade("mason", "clay_ball", "stone_bricks", "quartz_block"));
+            trade("mason", "clay_ball", "stone_bricks", "quartz_block"),
+            // The mod's own trades (decision oficios-proprios).
+            own("baker", "wheat", "bread", "sugar", "egg"),
+            own("innkeeper", "cooked_beef", "potato", "sweet_berries"),
+            own("bard", "note_block", "jukebox", "music_disc_cat"),
+            own("hunter", "bow", "arrow", "rabbit_hide"),
+            own("beekeeper", "honey_bottle", "honeycomb", "glass_bottle"),
+            own("charcoal_burner", "charcoal", "oak_log", "iron_axe"));
 
     private static Map.Entry<ResourceId, Set<ResourceId>> trade(String profession, String... items) {
-        return Map.entry(ResourceId.of(ResourceId.DEFAULT_NAMESPACE, profession),
+        return named(ResourceId.DEFAULT_NAMESPACE, profession, items);
+    }
+
+    private static Map.Entry<ResourceId, Set<ResourceId>> own(String profession, String... items) {
+        return named("citymustgrow", profession, items);
+    }
+
+    private static Map.Entry<ResourceId, Set<ResourceId>> named(String namespace, String profession, String... items) {
+        return Map.entry(ResourceId.of(namespace, profession),
                 Stream.of(items).map(path -> ResourceId.of(ResourceId.DEFAULT_NAMESPACE, path)).collect(Collectors.toUnmodifiableSet()));
     }
 

@@ -15,8 +15,8 @@ import net.minecraft.world.phys.AABB;
 /**
  * Tells the abstract crafting what only the world knows (R1.33, R1.34): the level of the best
  * villager of a job around the village's center, and what the village keeps back for its own
- * buildings. Jobs that are not vanilla professions (the mod's woodcutter and miner) have no real
- * villager to look at and count as level 1, like any abstract worker. Its craftsmen at work in the
+ * buildings. Jobs that are no villager profession (the mod's woodcutter and miner; its own trades,
+ * as the baker, are professions) have no real villager to look at and count as level 1, like any abstract worker. Its craftsmen at work in the
  * village's workshops are seen too ({@link WorkshopLife}): only they make a workshop's goods.
  */
 public final class LevelCrafting {
@@ -51,10 +51,12 @@ public final class LevelCrafting {
         }
     }
 
-    /** The best level among the real villagers of the chain's profession near the center; 1 if none is loaded. */
+    /** The best level among the real villagers of the chain's profession (vanilla's or the mod's) near the center; 1 if none is loaded. */
     private int levelOf(Village village, Chain chain) {
         var center = village.site().center();
-        if (!chain.job().namespace().equals("minecraft") || !level.hasChunk(center.x() >> 4, center.z() >> 4)) {
+        boolean profession = net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.containsKey(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(chain.job().namespace(), chain.job().path()));
+        if (!profession || !level.hasChunk(center.x() >> 4, center.z() >> 4)) {
             return CraftingContext.UNSEEN_LEVEL;
         }
         var area = new AABB(center.x() - RADIUS, center.y() - RADIUS, center.z() - RADIUS,

@@ -118,7 +118,7 @@ class ShippedContentTest {
     private static final ResourceId BUILDERS_WORKSHOP = ResourceId.parse("citymustgrow:builders_workshop");
     /** The families of workshops of the trades, their first grades in the order the trades need raises them. */
     private static final List<ResourceId> WORKSHOPS = java.util.stream.Stream.of("builders_workshop", "fletcher", "forge",
-            "mason", "farmstead", "fisher")
+            "mason", "farmstead", "fisher", "inn", "lodge")
             .map(path -> ResourceId.parse("citymustgrow:" + path)).toList();
 
     private static BuildingType building(WorldContent content, ResourceId id) {
@@ -454,22 +454,26 @@ class ShippedContentTest {
     }
 
     @Test
-    void every_shipped_chain_is_made_at_a_workshop_of_a_known_family_by_a_vanilla_trade() throws URISyntaxException {
+    void every_shipped_chain_is_made_at_a_workshop_of_a_known_family_by_a_vanilla_or_own_trade() throws URISyntaxException {
         var problems = new ArrayList<String>();
         var content = loadShipped(problems);
 
         assertThat(problems).isEmpty();
-        assertThat(content.crafts().chains()).hasSize(11).allSatisfy(chain -> {
-            assertThat(chain.job().namespace()).as(chain.id().toString()).isEqualTo("minecraft");
+        assertThat(content.crafts().chains()).hasSize(16).allSatisfy(chain -> {
+            assertThat(chain.job().namespace().equals("minecraft")
+                    || com.devscafe.citymustgrow.common.profession.OwnProfession.of(chain.job()).isPresent())
+                    .as(chain.id().toString()).isTrue();
             assertThat(chain.workshop()).as(chain.id().toString()).hasValueSatisfying(family ->
                     assertThat(com.devscafe.citymustgrow.core.structure.Workshop.ofType(family.path())).isPresent());
         });
         // The forge makes the tools the gatherers take, the fletcher the watch's arrows, the mason
-        // the cut stone that pays for twice its cobblestone.
+        // the cut stone that pays for twice its cobblestone; the inn's baker the village's bread
+        // and the lodge's charcoal burner the innkeeper's fire (decision oficios-proprios).
         var made = content.crafts().chains().stream().flatMap(chain -> chain.outputs().keySet().stream())
                 .map(ResourceId::path).toList();
         assertThat(made).contains("iron_axe", "iron_pickaxe", "iron_hoe", "iron_sword", "iron_chestplate", "arrow",
-                "stone_bricks", "white_wool", "beef", "leather", "cod");
+                "stone_bricks", "white_wool", "beef", "leather", "cod", "bread", "cooked_beef", "rabbit", "honey_bottle",
+                "charcoal");
     }
 
     /** The buildings the village would answer this shipped need with now; none while it does not press. */

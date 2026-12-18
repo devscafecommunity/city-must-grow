@@ -1,0 +1,186 @@
+{
+  "levels": {
+    "1": [
+      {
+        "wants": {
+          "id": "minecraft:potato",
+          "count": 24
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:baked_potato",
+          "count": 6
+        },
+        "max_uses": 16,
+        "xp": 1
+      },
+      {
+        "wants": {
+          "id": "minecraft:beef",
+          "count": 12
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      }
+    ],
+    "2": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:cooked_beef",
+          "count": 4
+        },
+        "max_uses": 12,
+        "xp": 5
+      },
+      {
+        "wants": {
+          "id": "minecraft:beetroot",
+          "count": 15
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 10
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:mushroom_stew",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 5
+      }
+    ],
+    "3": [
+      {
+        "wants": {
+          "id": "minecraft:sweet_berries",
+          "count": 12
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 20
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 2
+        },
+        "gives": {
+          "id": "minecraft:rabbit_stew",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 10
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:cooked_mutton",
+          "count": 5
+        },
+        "max_uses": 12,
+        "xp": 10
+      }
+    ],
+    "4": [
+      {
+        "wants": {
+          "id": "minecraft:charcoal",
+          "count": 10
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:beetroot_soup",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 15
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 3
+        },
+        "gives": {
+          "id": "minecraft:honey_bottle",
+          "count": 2
+        },
+        "max_uses": 12,
+        "xp": 15
+      }
+    ],
+    "5": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "gives": {
+          "id": "minecraft:suspicious_stew",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 8
+        },
+        "gives": {
+          "id": "minecraft:golden_apple",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 30,
+        "also": {
+          "id": "minecraft:apple",
+          "count": 1
+        }
+      }
+    ]
+  }
+}

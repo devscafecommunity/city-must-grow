@@ -101,12 +101,19 @@ public record Spoken(String key, String fallback, List<Part> args) {
         };
     }
 
-    /** A vanilla profession by its own name, anything else by its path: for the server, which does not know the mod's job names. */
+    /**
+     * A vanilla profession by its own name, the mod's jobs (its own trades, its offices) by their
+     * {@code citymustgrow.job.<name>} words with the path as the fallback: for the server, which does
+     * not know which job names the client has.
+     */
     public static Component plainJob(String id) {
         var parsed = Identifier.tryParse(id);
-        return parsed != null && parsed.getNamespace().equals("minecraft")
+        if (parsed == null) {
+            return Component.literal(pretty(path(id)));
+        }
+        return parsed.getNamespace().equals("minecraft")
                 ? Component.translatableWithFallback("entity.minecraft.villager." + parsed.getPath(), pretty(parsed.getPath()))
-                : Component.literal(pretty(path(id)));
+                : Component.translatableWithFallback("citymustgrow.job." + parsed.getPath(), pretty(parsed.getPath()));
     }
 
     private static String path(String id) {

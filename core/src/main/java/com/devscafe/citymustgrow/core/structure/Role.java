@@ -122,7 +122,21 @@ public enum Role {
     /** A smith's anvil; its facing is the way its long side runs across. */
     ANVIL('V', Matter.FURNITURE),
     /** A chain hanging from what is over it: a crane's hook, a lamp's. */
-    CHAIN('j', Matter.OPEN);
+    CHAIN('j', Matter.OPEN),
+    // The workstations of the mod's own trades (decision oficios-proprios): the mod's blocks, each the
+    // job site of one of its professions. Added last: a grid keeps its roles by their order.
+    /** The baker's oven ({@code citymustgrow:bakers_oven}). */
+    BAKERS_OVEN('E', Matter.FURNITURE),
+    /** The innkeeper's cask ({@code citymustgrow:ale_cask}). */
+    ALE_CASK('Y', Matter.FURNITURE),
+    /** The bard's music stand ({@code citymustgrow:music_stand}). */
+    MUSIC_STAND('N', Matter.FURNITURE),
+    /** The hunter's rack ({@code citymustgrow:hunters_rack}). */
+    HUNTERS_RACK('J', Matter.FURNITURE),
+    /** The beekeeper's skep ({@code citymustgrow:bee_skep}). */
+    BEE_SKEP('K', Matter.FURNITURE),
+    /** The charcoal burner's kiln ({@code citymustgrow:charcoal_kiln}). */
+    CHARCOAL_KILN('Z', Matter.FURNITURE);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {
