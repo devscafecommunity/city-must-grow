@@ -128,8 +128,144 @@ public final class Footpaths {
      */
     public static boolean reachable(Position door, int floor, Position center, int plazaRadius, List<Lot> lots, Ground ground) {
         var first = start(door, floor, lots, ground);
-        return first.isPresent()
-                && (reached(first.get(), center, plazaRadius, ground) || !walk(first.get(), center, plazaRadius, lots, ground).isEmpty());
+        return first.isPresent() && new Reach(first.get(), center, plazaRadius, lots, ground).reaches();
+    }
+
+    /**
+     * Whether a footpath could be made, without making it: a walk by steps (not by cost) over the
+     * same ground and by the same rules as {@link #plan} (grading, felling, climbing a block a step),
+     * in flat arrays over the box a path could reach. The lot planner asks it of many spots per
+     * decision, so it must be cheap: no maps, no paths kept, the first way or plaza found ends it.
+     * A column of bridge counts {@link #MAX_LENGTH} / {@link #MAX_SPAN} steps, so no walk needs a
+     * bridge longer than {@link #MAX_SPAN}.
+     */
+    private static final class Reach {
+
+        private static final int SIDE = 2 * MAX_LENGTH + 1;
+        private static final int HEIGHTS = CUT + FILL + 1;
+        private static final int BRIDGE_STEPS = MAX_LENGTH / MAX_SPAN;
+        private static final byte UNREAD = 0;
+        private static final byte NONE = 1;
+        private static final byte LAND = 2;
+        private static final byte GRADED = 3;
+        private static final byte WATER = 4;
+
+        private final Position first;
+        private final Position center;
+        private final long plaza;
+        private final Ground ground;
+        private final int minX;
+        private final int minZ;
+        private final byte[] kind = new byte[SIDE * SIDE];
+        private final int[] natural = new int[SIDE * SIDE];
+        private final boolean[] goal = new boolean[SIDE * SIDE];
+        private final boolean[] taken = new boolean[SIDE * SIDE];
+        /** The fewest steps a state was pushed with, plus one; 0 for none yet. */
+        private final byte[] best = new byte[SIDE * SIDE * HEIGHTS];
+        /** States by the steps taken to them: {@code column * HEIGHTS + height offset}. */
+        private final int[][] buckets = new int[MAX_LENGTH + 1][];
+        private final int[] counts = new int[MAX_LENGTH + 1];
+
+        Reach(Position first, Position center, int plazaRadius, List<Lot> lots, Ground ground) {
+            this.first = first;
+            this.center = center;
+            this.plaza = (long) plazaRadius * plazaRadius;
+            this.ground = ground;
+            this.minX = first.x() - MAX_LENGTH;
+            this.minZ = first.z() - MAX_LENGTH;
+            for (var lot : lots) {
+                for (int x = Math.max(lot.origin().x(), minX); x <= Math.min(lot.maxX(), minX + SIDE - 1); x++) {
+                    for (int z = Math.max(lot.origin().z(), minZ); z <= Math.min(lot.maxZ(), minZ + SIDE - 1); z++) {
+                        taken[(x - minX) * SIDE + (z - minZ)] = true;
+                    }
+                }
+            }
+        }
+
+        boolean reaches() {
+            int start = column(first.x(), first.z());
+            if (goal[start]) {
+                return true;
+            }
+            push(0, start * HEIGHTS + first.y() - natural[start] + CUT);
+            for (int steps = 0; steps <= MAX_LENGTH; steps++) {
+                for (int i = 0; i < counts[steps]; i++) {
+                    int state = buckets[steps][i];
+                    if (best[state] != steps + 1) {
+                        continue; // reached with fewer steps since, and walked from there
+                    }
+                    int at = state / HEIGHTS;
+                    int y = natural[at] + state % HEIGHTS - CUT;
+                    if (steps > 0 && goal[at]) {
+                        return true;
+                    }
+                    int x = at / SIDE;
+                    int z = at % SIDE;
+                    for (var step : STEPS) {
+                        int nx = x + step[0];
+                        int nz = z + step[1];
+                        if (nx < 0 || nz < 0 || nx >= SIDE || nz >= SIDE) {
+                            continue;
+                        }
+                        int next = column(nx + minX, nz + minZ);
+                        byte what = kind[next];
+                        int cost = what == WATER ? BRIDGE_STEPS : 1;
+                        if (what == NONE || steps + cost > MAX_LENGTH) {
+                            continue;
+                        }
+                        int low = what == GRADED ? Math.max(y - 1, natural[next] - CUT) : natural[next];
+                        int high = what == GRADED ? Math.min(y + 1, natural[next] + FILL) : natural[next];
+                        for (int ny = low; ny <= high; ny++) {
+                            if (Math.abs(ny - y) <= 1) {
+                                push(steps + cost, next * HEIGHTS + ny - natural[next] + CUT);
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        private void push(int steps, int state) {
+            if (best[state] != 0 && best[state] <= steps + 1) {
+                return;
+            }
+            best[state] = (byte) (steps + 1);
+            if (buckets[steps] == null) {
+                buckets[steps] = new int[64];
+            } else if (counts[steps] == buckets[steps].length) {
+                buckets[steps] = java.util.Arrays.copyOf(buckets[steps], counts[steps] * 2);
+            }
+            buckets[steps][counts[steps]++] = state;
+        }
+
+        /** The column's index, read from the ground the first time: what it is, its height, whether it is a way. */
+        private int column(int x, int z) {
+            int index = (x - minX) * SIDE + (z - minZ);
+            if (kind[index] != UNREAD) {
+                return index;
+            }
+            kind[index] = NONE;
+            if (taken[index]) {
+                return index;
+            }
+            var height = natural(x, z, ground);
+            if (height.isPresent()) {
+                natural[index] = height.getAsInt();
+                boolean way = ground.isPath(x, z);
+                kind[index] = !way && ground.diggable(x, z) ? GRADED : LAND;
+                long dx = x - center.x();
+                long dz = z - center.z();
+                goal[index] = way || dx * dx + dz * dz <= plaza;
+                return index;
+            }
+            var water = ground.water(x, z);
+            if (water.isPresent()) {
+                natural[index] = water.getAsInt();
+                kind[index] = WATER;
+            }
+            return index;
+        }
     }
 
     /** The columns of {@code path} where a wild tree stands, to be felled: in walking order. */

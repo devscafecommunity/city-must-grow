@@ -38,7 +38,7 @@ import java.util.stream.IntStream;
  * the bottom of a hole or on top of a pillar is never chosen.
  * A building nobody can walk to is worth nothing (playtest 2026-12-17): of the spots that would do,
  * the best one whose door a footpath can join to a way or the plaza ({@link Footpaths#reachable}:
- * felling trees, digging a ramp) is chosen; at most {@link #ACCESS_TRIES} are walked per plan.
+ * felling trees, digging a ramp) is chosen; at most {@link #ACCESS_TRIES} are walked to per plan.
  * Pure and deterministic; every terrain column is read at most once per call.
  */
 public final class LotPlanner {

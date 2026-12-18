@@ -362,4 +362,69 @@ class FootpathsTest {
 
         assertThat(Footpaths.plan(new Position(0, 64, 12), 64, new Position(0, 68, 0), 2, List.of(), ground)).isEmpty();
     }
+
+    /** What the lot planner asks: whether a path could be made, by the same rules, without making it. */
+    @Test
+    void reachable_answers_as_the_path_would() {
+        var bank = new Wild();
+        var wood = new Wild();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = -60; z <= 8; z++) {
+                bank.heights.put(Flat.key(x, z), 68);
+            }
+            wood.trees.add(Flat.key(x, 8));
+        }
+        var cliff = new Flat() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                return OptionalInt.of(z <= 8 ? 68 : 64);
+            }
+        };
+        var door = new Position(0, 64, 12);
+        var center = new Position(0, 64, 0);
+
+        assertThat(Footpaths.reachable(door, 64, center, 2, List.of(), bank)).as("a ramp is dug").isTrue();
+        assertThat(Footpaths.reachable(door, 64, center, 2, List.of(), wood)).as("the wood is felled").isTrue();
+        assertThat(Footpaths.reachable(door, 64, center, 2, List.of(), cliff)).as("nobody may dig the cliff").isFalse();
+        assertThat(Footpaths.reachable(new Position(0, 64, 60), 64, center, 2, List.of(), new Wild()))
+                .as("the plaza is past the longest walk").isFalse();
+    }
+
+    @Test
+    void reachable_crosses_no_more_water_than_the_longest_bridge() {
+        var river = new Flat();
+        var lake = new Flat();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = 6; z <= 8; z++) {
+                river.water.add(Flat.key(x, z));
+                river.bridgeable.add(Flat.key(x, z));
+            }
+            for (int z = -14; z <= 8; z++) {
+                lake.water.add(Flat.key(x, z));
+                lake.bridgeable.add(Flat.key(x, z));
+            }
+        }
+        var center = new Position(0, 64, -20);
+
+        assertThat(Footpaths.reachable(new Position(0, 64, 12), 64, new Position(0, 64, 0), 2, List.of(), river)).isTrue();
+        assertThat(Footpaths.reachable(new Position(0, 64, 12), 64, center, 2, List.of(), lake)).isFalse();
+    }
+
+    @Test
+    void reachable_never_walks_through_a_lot() {
+        var pond = new Wild();
+        for (int i = -3; i <= 3; i++) {
+            for (var at : new int[][] {{i, 9}, {i, 15}, {-3, 9 + i + 3}, {3, 9 + i + 3}}) {
+                if (!(at[0] == 0 && at[1] == 9)) {
+                    pond.water.add(Flat.key(at[0], at[1]));
+                }
+            }
+        }
+        var door = new Position(0, 64, 12);
+        var center = new Position(0, 64, 0);
+        var shed = new Lot(HOUSE, new Position(-1, 64, 8), 3, 2);
+
+        assertThat(Footpaths.reachable(door, 64, center, 2, List.of(), pond)).as("out by the gap").isTrue();
+        assertThat(Footpaths.reachable(door, 64, center, 2, List.of(shed), pond)).as("the shed stands in the gap").isFalse();
+    }
 }
