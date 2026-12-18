@@ -110,8 +110,9 @@ public final class VillageGrowth {
                 }
                 var outcome = starter.start(village, type, found.get());
                 attempts.add(new Attempt(type.id(), found.get(), outcome));
-                // Started; or saving up for a building that holds the rest back (the town hall).
-                if (outcome == Outcome.STARTED || outcome == Outcome.CANNOT_AFFORD && type.blocking()) {
+                // Started; or saving up for a building that holds the rest back (the town hall, or
+                // what the next level asks once the village has the people for it).
+                if (outcome == Outcome.STARTED || outcome == Outcome.CANNOT_AFFORD && (type.blocking() || ranked.climbs(type.id()))) {
                     return attempts;
                 }
                 if (outcome == Outcome.CANNOT_AFFORD) {

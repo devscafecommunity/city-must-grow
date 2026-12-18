@@ -28,9 +28,10 @@ vila(seed, posição, n) = os primeiros n passos de Crescimento(seed, posição,
 - **É monótona**: `vila(n) ⊂ vila(n + 1)`. Pequena e grande são a mesma função em pontos
   diferentes. Uma aldeia é o início de uma cidade, e a cidade gerada é a que essa aldeia teria
   feito.
-- **Corre sem tempo**: o crescimento é jogado "em seco", com o crescimento rápido de debug
-  (`FastGrowth`: os materiais nunca faltam). A ordem das obras é a que a vila escolheria; só o
-  ritmo deixa de contar.
+- **Corre sem mundo**: o crescimento é jogado "em seco", dia a dia, com a simulação abstrata da
+  vila (a sua gente produz, come, nasce, e paga cada obra). A ordem das obras é a que a vila
+  escolheria. A primeira ideia, o crescimento rápido de debug (`FastGrowth`, materiais que nunca
+  faltam), dava uma vila só de casas: ver §8.
 - **O destino escolhe n**: a cadeia da história (`historia-das-vilas.md` §5) dá o `Fate`, e o
   `Fate` dá o pico de passos e o que aconteceu depois.
 
@@ -101,7 +102,7 @@ O planeador, as receitas e os caminhos já estão no `core` e são puros. O que 
 
 Passos, um PR cada:
 
-1. **`core.app.GrowthProgram`**: o que a vila faz depois de decidir passa para o `core`:
+1. **`core.app.GrowthProgram`** (*feito*, #159): o que a vila faz depois de decidir passa para o `core`:
    - o que a impede de começar (calma, limite de obras, bibliotecário, cartógrafo);
    - erguer num lote novo, melhorar o que está de pé, juntar-se a um vizinho, ou ir para o tamanho
      mais pequeno;
@@ -110,7 +111,8 @@ Passos, um PR cada:
    O mundo entra por portas: desenhos, obras conhecidas e quem pode trabalhar. O `LevelGrowth`
    passa a chamá-lo. *Pronto quando:* todos os GameTests passam sem mudar e há testes unitários de
    cada caminho.
-2. **Ensaio em seco** (`Growth.replay(seed, posição, terreno, n)`): crescimento rápido, sem
+2. **Ensaio em seco** (*feito*: `GrowthReplay.replay`, §8; afinal com a economia simulada, e não com
+   o crescimento rápido): crescimento rápido, sem
    blocos; devolve os passos (lotes, receitas, rotações, caminhos, muralha). *Pronto quando:* a
    mesma seed dá a mesma lista; uma propriedade jqwik confirma que `replay(n)` é prefixo de
    `replay(n + 1)`; e um teste com o conteúdo do mod cresce uma vila do nível 1 ao 6 em terreno
@@ -165,3 +167,105 @@ Passos, um PR cada:
   seed e posição; nada de `HashMap`; o ArchUnit já o garante no `core`).
 - **Custo na geração**: 70 ms por capital é medido em terreno falso. Ler o `SiteProbe` custa mais.
   Mede-se no passo 3 com `/locate` e com o voo por um mundo novo.
+
+## 8. O ensaio em seco (passo 2, feito)
+
+`core.app.GrowthReplay.replay(conteúdo, desenhos, sítio, seed, terreno, vizinhas, objetivo)` devolve
+os passos da vila, por ordem. Cada passo traz:
+
+- o tipo (`BUILT`, `IMPROVED`, `JOINED`, `RETIRED` ou `WALL`), o edifício, o lote, a planta e a
+  rotação;
+- os lotes que substituiu;
+- o dia e o nível da vila nesse passo;
+- os caminhos assentados e a muralha, quando o passo a desenhou.
+
+O objetivo pode ser um número de passos ou um nível, e diz também quantos aliados a vila tem.
+
+**Como corre: a simulação da vila viva, sem mundo.** A cada dia:
+
+1. o dia passa como na simulação abstrata (`StandardSystems`): trabalho, comida, nascimentos e
+   colonos do boom;
+2. a vila reúne-se e decide (`VillageGrowth`), e ergue o que decidiu (`GrowthProgram`).
+
+A vila nasce como nasce uma vila gerada: 10 fundadores e as provisões de fundação. O que se faz sem
+o mundo:
+
+- **Camas**: são as dos edifícios de pé.
+- **Guardas**: a partir do nível 3, um em cada quatro habitantes.
+- **Muralha**: desenhada (`Walls.outline`) quando uma necessidade a pede; desenhada de novo quando a
+  vila cresce para lá dela.
+- **Caminhos**: assentados com cada edifício, desde que a vila já assente caminhos. As colunas
+  assentadas passam a ser caminho para o seguinte.
+- **Aliados**: vêm do objetivo, isto é, do que o mundo à volta diz.
+- **Ritmo**: um edifício por dia, de pé no próprio dia. Um construtor ergue uma casa em menos de um
+  dia de qualquer forma. Com um passo por dia, `replay(n)` é sempre o início de `replay(n + 1)`.
+- **Materiais**: a vila paga cada edifício com o que a sua gente produz, como a vila viva.
+
+**Porque não o crescimento rápido.** A primeira versão usou materiais que nunca faltam, como dizia a
+§2. Medido: a vila só fazia casas e quintas, uma por dia, e ficou no nível 2 (447 edifícios em 511
+dias, 361 pessoas). O que diversifica a vila viva é a escassez: quando a casa não se paga, tenta a
+resposta seguinte. Sem escassez, a necessidade de abrigo ganha sempre. Daí o ensaio pagar os
+materiais.
+
+**O bloqueio que o ensaio revelou, e a correção (também na vila viva).** Mesmo a pagar, a vila não
+saía do nível 2:
+
+- com o boom de fundação (#155) há sempre quatro colonos a acampar, por isso o abrigo pressiona
+  sempre (pontuação de cerca de 70, contra cerca de 3 do armazém e da oficina);
+- a casa (cerca de 105 unidades) é a resposta mais barata, por isso a vila gastava o stock numa casa
+  sempre que chegava a esse valor;
+- e nunca juntava os cerca de 150 da oficina do construtor nem os cerca de 300 do armazém que o
+  nível 3 pede.
+
+Isto acontecia igualmente no jogo, desde o #155.
+
+Decisão do operador (2026-12-18): **uma vila que já tem a população do nível seguinte ergue primeiro
+o que esse nível pede.** Em `GrowthNeeds`:
+
+- `ready` é verdadeiro quando os requisitos de população do nível seguinte estão cumpridos;
+- nesse caso, a necessidade que tem como resposta um edifício pedido pelo nível seguinte
+  (`climbing`) passa à frente de todas as outras;
+- em `VillageGrowth`, a vila junta para esse edifício (como para a câmara) em vez de fazer outra casa
+  entretanto.
+
+Testes: `GrowthNeedsTest`, com três casos novos.
+
+**Medido** (terreno plano, conteúdo do mod, `GrowthReplayTest`):
+
+- **Do nada à capital**: 72 passos e 141 dias, com 51 pessoas.
+- **Sequência**:
+  1. a câmara ao dia 13;
+  2. duas quintas e a oficina do construtor;
+  3. o armazém (nível 3) e a muralha ao dia 33;
+  4. poço, mercado e casas;
+  5. pedreiro e forja (nível 4);
+  6. torre de arqueiros, forja de grau 2 e casas melhoradas;
+  7. flecheiro (nível 5);
+  8. forja de grau 3 (nível 6).
+- **Tamanho**: 65 edifícios de pé, num raio de 56 blocos (o spike previa 76), sem lotes sobrepostos,
+  sem caminho por cima de um edifício, e 690 colunas de caminho.
+- **Colinas com um lago**: chega ao nível 4 com muralha e nada construído na água.
+- **Determinismo**: o mesmo mundo e o mesmo sítio dão a mesma vila. Outro sítio ou outra seed dão
+  outra vila.
+- **Monotonia**: uma propriedade jqwik confirma que `replay(n)` é o início de `replay(30)`.
+
+**Custo, o risco do passo 3.** Uma capital demora 15 a 20 s nesta máquina, contra os cerca de 70 ms
+do spike, que não desenhava os edifícios:
+
+| Parte | Tempo |
+|---|---|
+| Pesar o custo de cada resposta (`units`, que desenha cada tipo com o gerador de estruturas) | ~10 s |
+| Erguer (`LotPlanner` e acesso) | ~3 s |
+| Caminhos | ~3 s |
+| Simulação abstrata | ~1,3 s |
+
+Antes de a `VillageStructure` chamar o ensaio, o passo 3 tem de o tornar barato. Por exemplo:
+
+- um custo por tipo e tamanho em tabela, em vez de desenhar para pesar;
+- ou correr o ensaio fora da thread de geração, guardado por seed e sítio.
+
+Também falta ver se uma vila viva, com os mesmos números, dá a mesma ordem que o ensaio: os
+GameTests da vila viva continuam a passar, mas ninguém os comparou passo a passo.
+
+O teste corre headless: o conteúdo vem do data pack do mod, os edifícios do gerador de estruturas e o
+terreno é inventado. A torre de arqueiros é um template NBT e entra como uma caixa do seu tamanho.

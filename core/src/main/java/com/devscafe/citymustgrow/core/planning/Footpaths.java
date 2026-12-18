@@ -69,6 +69,47 @@ public final class Footpaths {
         }
     }
 
+    /**
+     * The ground as a footpath walks it, read from the terrain: natural ground (bare, or under a
+     * wild tree it fells) may be graded; a way is joined; something built is walked on as it stands;
+     * water is bridged.
+     */
+    public static Ground over(Terrain terrain) {
+        return new Ground() {
+            @Override
+            public OptionalInt height(int x, int z) {
+                var column = terrain.column(x, z);
+                return switch (column.surface()) {
+                    case BUILDABLE, WAY, BLOCKED -> OptionalInt.of(column.groundY());
+                    case TREE, WATER, LAVA -> OptionalInt.empty();
+                };
+            }
+
+            @Override
+            public boolean isPath(int x, int z) {
+                return terrain.column(x, z).surface() == Terrain.Surface.WAY;
+            }
+
+            @Override
+            public OptionalInt water(int x, int z) {
+                var column = terrain.column(x, z);
+                return column.surface() == Terrain.Surface.WATER ? OptionalInt.of(column.groundY()) : OptionalInt.empty();
+            }
+
+            @Override
+            public OptionalInt felled(int x, int z) {
+                var column = terrain.column(x, z);
+                return column.surface() == Terrain.Surface.TREE ? OptionalInt.of(column.groundY()) : OptionalInt.empty();
+            }
+
+            @Override
+            public boolean diggable(int x, int z) {
+                var surface = terrain.column(x, z).surface();
+                return surface == Terrain.Surface.BUILDABLE || surface == Terrain.Surface.TREE;
+            }
+        };
+    }
+
     /** Within this distance of the village's center the plaza counts as a way: a footpath may end there. */
     public static final int PLAZA_RADIUS = 4;
     /** The farthest a footpath reaches, in steps: past that the building waits for the roads to come. */

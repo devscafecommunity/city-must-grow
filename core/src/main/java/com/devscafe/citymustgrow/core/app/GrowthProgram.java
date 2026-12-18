@@ -287,6 +287,23 @@ public final class GrowthProgram {
         return Outcome.NO_ROOM;
     }
 
+    /**
+     * The longest side the generator draws any building {@code kind} is improved into, grade after
+     * grade: a town hall's plot is set aside that wide, so the hall grows where it stands.
+     */
+    public static int grownSide(List<BuildingType> buildings, ResourceId kind) {
+        int side = 0;
+        var seen = new java.util.TreeSet<ResourceId>();
+        var next = Optional.of(kind);
+        while (next.isPresent() && seen.add(next.get())) {
+            var id = next.get();
+            var type = buildings.stream().filter(known -> known.id().equals(id)).findFirst();
+            side = Math.max(side, type.flatMap(BuildingType::generated).map(BuildingType.Generated::maxSize).orElse(0));
+            next = type.flatMap(BuildingType::upgradesTo);
+        }
+        return side;
+    }
+
     private Optional<Built> known(Village village, Lot lot) {
         return works.of(village.id()).stream().filter(built -> built.lot().equals(lot)).findFirst();
     }

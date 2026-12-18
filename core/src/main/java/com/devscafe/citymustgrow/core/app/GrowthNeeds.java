@@ -78,7 +78,7 @@ public final class GrowthNeeds {
      * {@code works}, the open works that are no building.
      */
     public record Ranked(Need need, double pressure, List<Considered> considered, List<BuildingType> answers,
-                         List<VillageWork> works, long cost, boolean committed, double score) {
+                         List<VillageWork> works, long cost, boolean committed, double score, boolean climbing) {
 
         public Ranked {
             considered = List.copyOf(considered);
@@ -89,6 +89,15 @@ public final class GrowthNeeds {
         /** Whether the village builds for it now: it presses and has a building for an answer. */
         public boolean wanted() {
             return pressure > 0 && !answers.isEmpty();
+        }
+
+        /**
+         * Whether a building its next level asks for comes first in its answers, and the village
+         * already has the people for that level ({@link #ready}): it is tried before any other need,
+         * and the village saves for it rather than build anything else.
+         */
+        public boolean climbs(ResourceId building) {
+            return climbing && considered.stream().anyMatch(answer -> answer.forNextLevel() && answer.id().equals(building));
         }
 
         /** Whether the village does anything about it now: a building, or a work that is none. */
@@ -116,6 +125,7 @@ public final class GrowthNeeds {
                                     Optional<ResourceId> committed) {
         var metrics = VillageMetrics.of(village, diet).orElse(world);
         int planner = cartographer.applyAsInt(village);
+        boolean ready = ready(village, progression, metrics);
         return progression.needs().stream()
                 .map(need -> {
                     var considered = new ArrayList<Considered>();
@@ -146,13 +156,36 @@ public final class GrowthNeeds {
                     boolean sticking = committed.filter(building -> answers.stream().anyMatch(type -> type.id().equals(building)))
                             .isPresent();
                     double score = pressure - Math.min(MOST_COST_PENALTY, units * COST_WEIGHT) + (sticking ? COMMITMENT : 0);
-                    return new Ranked(need, pressure, considered, answers, works, units, sticking, score);
+                    boolean climbing = ready && considered.stream().anyMatch(answer -> answer.forNextLevel()
+                            && answer.standing() == Standing.OPEN);
+                    return new Ranked(need, pressure, considered, answers, works, units, sticking, score, climbing);
                 })
+                // A village with the people for its next level raises what that level asks before
+                // anything else (playtest of the dry run: with settlers always camping, shelter
+                // pressed for ever and the cheaper house always won, so no village passed level 2).
                 .sorted(Comparator.comparing((Ranked ranked) -> !ranked.acts())
+                        .thenComparing(ranked -> !(ranked.climbing() && ranked.wanted()))
                         .thenComparingDouble(ranked -> -ranked.score())
                         .thenComparing(ranked -> ranked.need().id()))
                 .toList();
     }
+
+    /**
+     * Whether the village has the people its next level asks for: every requirement of that level
+     * on its population is met. False at the top, or when the next level asks nothing of its people
+     * (the first, which asks only for a town hall, presses hard enough of its own).
+     */
+    public static boolean ready(Village village, Progression progression, Metrics metrics) {
+        return progression.levels().above(village.level()).map(rule -> {
+            var people = rule.requires().stream()
+                    .filter(requirement -> requirement.asks().filter(asked -> asked.metric().equals(POPULATION)).isPresent())
+                    .toList();
+            return !people.isEmpty() && people.stream().allMatch(requirement -> requirement.condition().test(metrics));
+        }).orElse(false);
+    }
+
+    /** The metric of a village's people. */
+    static final String POPULATION = "population";
 
     /**
      * The works that are no building the village does now: every open one of every need that

@@ -456,16 +456,7 @@ public final class LevelGrowth {
 
     /** The longest side the generator draws any building {@code kind} is improved into, grade after grade. */
     public static int grownSide(List<BuildingType> buildings, ResourceId kind) {
-        int side = 0;
-        var seen = new java.util.HashSet<ResourceId>();
-        var next = Optional.of(kind);
-        while (next.isPresent() && seen.add(next.get())) {
-            var id = next.get();
-            var type = buildings.stream().filter(known -> known.id().equals(id)).findFirst();
-            side = Math.max(side, type.flatMap(BuildingType::generated).map(BuildingType.Generated::maxSize).orElse(0));
-            next = type.flatMap(BuildingType::upgradesTo);
-        }
-        return side;
+        return GrowthProgram.grownSide(buildings, kind);
     }
 
     /**

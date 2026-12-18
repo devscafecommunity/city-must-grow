@@ -25,8 +25,6 @@ public final class VillageOutline {
 
     /** Points of interest this far from the center belong to the village. */
     public static final int RADIUS = 48;
-    /** A building's edge is marked every this many blocks. */
-    static final int EDGE_STEP = 3;
     /** A generated piece this far from the center is not part of this village (another, or a stray). */
     static final int PIECE_REACH = 160;
 
@@ -66,20 +64,7 @@ public final class VillageOutline {
                 .map(piece -> piece.getBoundingBox());
     }
 
-    /** Points along the edge of a rectangle, every {@link #EDGE_STEP} blocks, corners included. */
     private static List<Position> edge(int minX, int minZ, int maxX, int maxZ, int y) {
-        var points = new ArrayList<Position>();
-        for (int x = minX; x <= maxX; x += EDGE_STEP) {
-            points.add(new Position(x, y, minZ));
-            points.add(new Position(x, y, maxZ));
-        }
-        for (int z = minZ; z <= maxZ; z += EDGE_STEP) {
-            points.add(new Position(minX, y, z));
-            points.add(new Position(maxX, y, z));
-        }
-        points.add(new Position(maxX, y, minZ));
-        points.add(new Position(minX, y, maxZ));
-        points.add(new Position(maxX, y, maxZ));
-        return points;
+        return com.devscafe.citymustgrow.core.village.Outline.edge(minX, minZ, maxX, maxZ, y);
     }
 }

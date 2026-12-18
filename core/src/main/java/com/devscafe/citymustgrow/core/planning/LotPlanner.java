@@ -504,38 +504,7 @@ public final class LotPlanner {
      * graded; a way is joined; something built is walked on as it stands; water is bridged.
      */
     private static Footpaths.Ground walkOver(Ground ground) {
-        return new Footpaths.Ground() {
-            @Override
-            public OptionalInt height(int x, int z) {
-                var column = ground.column(x, z);
-                return switch (column.surface()) {
-                    case BUILDABLE, WAY, BLOCKED -> OptionalInt.of(column.groundY());
-                    case TREE, WATER, LAVA -> OptionalInt.empty();
-                };
-            }
-
-            @Override
-            public boolean isPath(int x, int z) {
-                return ground.column(x, z).surface() == Surface.WAY;
-            }
-
-            @Override
-            public OptionalInt water(int x, int z) {
-                var column = ground.column(x, z);
-                return column.surface() == Surface.WATER ? OptionalInt.of(column.groundY()) : OptionalInt.empty();
-            }
-
-            @Override
-            public OptionalInt felled(int x, int z) {
-                var column = ground.column(x, z);
-                return column.surface() == Surface.TREE ? OptionalInt.of(column.groundY()) : OptionalInt.empty();
-            }
-
-            @Override
-            public boolean diggable(int x, int z) {
-                return buildable(ground.column(x, z).surface());
-            }
-        };
+        return Footpaths.over(ground::column);
     }
 
     /** Lot-center offsets as far as a land may reach, grouped in rings two steps wide. */
