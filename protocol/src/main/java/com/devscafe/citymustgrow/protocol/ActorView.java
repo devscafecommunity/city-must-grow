@@ -15,7 +15,7 @@ public interface ActorView {
 
     /**
      * The outfits the people wear (decision vida-social-e-gente-propria §4), one per office or trade,
-     * each drawn for {@link #LOOKS} people ({@code client-common/tools/people_skins.py}).
+     * each drawn for {@link #LOOKS} people ({@code tools/skinsmith}).
      */
     List<String> OUTFITS = List.of("townsfolk", "farmer", "woodcutter", "miner", "builder", "guard", "heavy_guard", "archer",
             "spotter", "cleric", "caravaneer", "settler");

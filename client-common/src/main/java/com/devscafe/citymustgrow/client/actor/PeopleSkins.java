@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 /**
  * The skin each of the people wears (decision vida-social-e-gente-propria §4): the one drawn for
  * their outfit and look ({@code textures/entity/people/<outfit>_<look>.png}, made by
- * {@code client-common/tools/people_skins.py}); or, if a resource pack puts skins in
+ * {@code tools/skinsmith}, with relief on the outer layer); or, if a resource pack puts skins in
  * {@code textures/entity/people/custom/}, one of those for everyone, chosen by who they are. The
  * custom skins are looked up again every so often, so a pack turned on shows without a restart.
  */
