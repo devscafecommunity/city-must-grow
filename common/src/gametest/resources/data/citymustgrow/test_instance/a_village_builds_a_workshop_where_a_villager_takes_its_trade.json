@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:a_village_builds_a_workshop_where_a_villager_takes_its_trade",
-  "environment": "citymustgrow:workday",
+  "environment": "citymustgrow:workday_workshop_solo",
   "structure": "citymustgrow:build_area",
   "max_ticks": 1200
 }

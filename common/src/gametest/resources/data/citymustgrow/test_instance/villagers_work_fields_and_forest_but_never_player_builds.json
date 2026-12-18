@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:villagers_work_fields_and_forest_but_never_player_builds",
-  "environment": "citymustgrow:workday",
+  "environment": "citymustgrow:workday_fields_solo",
   "structure": "citymustgrow:work_area",
   "max_ticks": 2400
 }
