@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.social.Ambient;
 import com.devscafe.citymustgrow.core.social.Bond;
+import com.devscafe.citymustgrow.core.social.Conduct;
+import com.devscafe.citymustgrow.core.social.Courtship;
+import com.devscafe.citymustgrow.core.social.Speech;
 import com.devscafe.citymustgrow.core.social.Gesture;
 import com.devscafe.citymustgrow.core.social.Memory;
 import com.devscafe.citymustgrow.core.social.Ties;
@@ -113,6 +116,16 @@ class DialogueWordsTest {
                             said.add(Conversation.encounter(id, relation, ties((person + shape + topic.ordinal()) % 9, day), topic,
                                     facts(person, day, shape), open, day).line());
                         }
+                        said.add(Conversation.encounter(id, relation, Ties.NONE, Topic.FAMILY, facts(person, day, shape), open, day,
+                                true).line());
+                        for (var approach : Speech.Approach.values()) {
+                            var refusing = Ties.NONE.refusing(Topic.RUMOURS, day);
+                            var conduct = new Conduct(0, shape * 30 - 40, 0, shape * 30 - 40);
+                            said.add(Speech.press(approach, id, relation, refusing, conduct, new Speech.Appearance(shape * 6, shape == 3), day).line());
+                            said.add(Speech.press(approach, id, relation, shape == 0 ? Ties.NONE : refusing.pressed(day), conduct,
+                                    Speech.Appearance.PLAIN, day).line());
+                        }
+                        courting(said, id, relation, person, day, shape);
                         for (var gesture : Gesture.values()) {
                             for (var mood : Mood.values()) {
                                 said.add(gesture.taken(id, relation, shape == 3 ? Ties.NONE.gestured(day) : Ties.NONE, mood, day).line());
@@ -125,6 +138,9 @@ class DialogueWordsTest {
                 }
                 said.add(Conversation.favourThanks(id, 3, PLANKS, day));
                 said.add(Conversation.favourDone(id, day));
+                for (var time : Ambient.Time.values()) {
+                    said.add(Ambient.spouseGreeting(id, time, "Steve", day));
+                }
                 for (var band : Band.values()) {
                     for (var time : Ambient.Time.values()) {
                         for (var mood : Mood.values()) {
@@ -151,6 +167,37 @@ class DialogueWordsTest {
             }
         }
         return new LinkedHashSet<>(said);
+    }
+
+    private static final com.devscafe.citymustgrow.core.village.VillageId VILLAGE = new com.devscafe.citymustgrow.core.village.VillageId(
+            new UUID(3, 3));
+
+    /** Courting {@code id}, every way it can go. */
+    private static void courting(List<Line> said, InhabitantId id, Relation relation, int person, long day, int shape) {
+        var conducts = List.of(Conduct.UNKNOWN, new Conduct(-90, -90, -90, -90), new Conduct(90, 90, 90, 90));
+        var conduct = conducts.get((person + shape) % 3);
+        var suitors = List.of(new Courtship.Suitor(true, false, false), new Courtship.Suitor(false, false, false),
+                new Courtship.Suitor(true, true, false), new Courtship.Suitor(true, false, true));
+        var other = new InhabitantId(new UUID(77, 77));
+        var hearts = List.of(Courtship.Heart.FREE,
+                new Courtship.Heart(Optional.of(new Courtship(VILLAGE, id, 10, -1, 0)), Optional.empty()),
+                new Courtship.Heart(Optional.of(new Courtship(VILLAGE, other, 10, -1, 0)), Optional.empty()),
+                new Courtship.Heart(Optional.empty(), Optional.of(new Courtship.Marriage(VILLAGE, other, 0, false))),
+                new Courtship.Heart(Optional.empty(), Optional.of(new Courtship.Marriage(VILLAGE, id, 0, false))));
+        for (var suitor : suitors) {
+            for (var heart : hearts) {
+                said.add(Courtship.begin(VILLAGE, id, suitor, relation, shape == 1 ? Ties.NONE.closedUntil(day + 5) : Ties.NONE, conduct,
+                        heart, day).line());
+            }
+        }
+        var court = new Courtship(VILLAGE, id, shape * 34, shape == 2 ? day : -1, 0);
+        for (var mood : Mood.values()) {
+            said.add(court.scene(relation, conduct, mood, day).line());
+        }
+        said.add(court.propose(relation, shape == 1 ? List.of("Rui") : List.of(), shape != 0, day).line());
+        said.add(new Courtship(VILLAGE, id, Courtship.RIPE, -1, 0).propose(relation, shape == 1 ? List.of("Rui") : List.of(),
+                shape % 2 == 0, day).line());
+        said.add(Courtship.notCourted(id, day));
     }
 
     @Test
@@ -182,7 +229,8 @@ class DialogueWordsTest {
         }
         var unsaid = keys("pt_pt").stream()
                 .filter(key -> key.startsWith("citymustgrow.talk.") || key.startsWith("citymustgrow.gossip.")
-                        || key.startsWith("citymustgrow.act.")
+                        || key.startsWith("citymustgrow.act.") || key.startsWith("citymustgrow.speech.")
+                        || key.startsWith("citymustgrow.court.")
                         || key.startsWith("citymustgrow.greet.") && !key.equals("citymustgrow.greet.said"))
                 .filter(key -> !spoken.contains(key)).toList();
         assertThat(unsaid).as("words nobody says").isEmpty();
@@ -194,7 +242,8 @@ class DialogueWordsTest {
         var english = Files.readString(LANG.resolve("en_us.json"));
         for (var key : keys("pt_pt")) {
             if (key.startsWith("citymustgrow.talk.") || key.startsWith("citymustgrow.gossip.") || key.startsWith("citymustgrow.greet.")
-                    || key.startsWith("citymustgrow.act.")) {
+                    || key.startsWith("citymustgrow.act.") || key.startsWith("citymustgrow.speech.")
+                    || key.startsWith("citymustgrow.court.")) {
                 assertThat(arguments(english, key)).as(key).isEqualTo(arguments(portuguese, key));
             }
         }

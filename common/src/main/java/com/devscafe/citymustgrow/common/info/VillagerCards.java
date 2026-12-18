@@ -100,6 +100,10 @@ public final class VillagerCards {
             case JOKE -> social.gesture(player, target, com.devscafe.citymustgrow.core.social.Gesture.JOKE);
             case TEASE -> social.gesture(player, target, com.devscafe.citymustgrow.core.social.Gesture.TEASE);
             case COMFORT -> social.gesture(player, target, com.devscafe.citymustgrow.core.social.Gesture.COMFORT);
+            case COURT -> social.court(player, target);
+            case PROPOSE -> social.propose(player, target);
+            case PERSUADE -> social.press(player, target, com.devscafe.citymustgrow.core.social.Speech.Approach.PERSUADE);
+            case INTIMIDATE -> social.press(player, target, com.devscafe.citymustgrow.core.social.Speech.Approach.INTIMIDATE);
         };
         if (ask.what() == VillagerAsk.What.REQUESTS) {
             return target instanceof Villager villager && requests.openFor(player, villager);

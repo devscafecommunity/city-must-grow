@@ -14,6 +14,9 @@ import com.devscafe.citymustgrow.core.social.Conversation.Topic;
 import com.devscafe.citymustgrow.core.social.Deed;
 import com.devscafe.citymustgrow.core.social.Line;
 import com.devscafe.citymustgrow.core.social.Mood;
+import com.devscafe.citymustgrow.core.social.Conduct;
+import com.devscafe.citymustgrow.core.social.Courtship;
+import com.devscafe.citymustgrow.core.social.Speech;
 import com.devscafe.citymustgrow.core.social.Gesture;
 import com.devscafe.citymustgrow.core.social.Memory;
 import com.devscafe.citymustgrow.core.social.Bond;
@@ -117,11 +120,16 @@ public final class VillagerSocial {
         var data = social(level);
         var acquaintances = data.of(village.id());
         long day = village.day();
-        var relation = acquaintances.talk(id, player.getUUID(), day);
+        var temper = com.devscafe.citymustgrow.core.social.Temper.of(id);
+        var relation = acquaintances.talk(id, player.getUUID(), day, data.conduct(player.getUUID()).firstImpression(temper));
         var facts = facts(dimension.get(), person.get(), body);
         var encounter = Conversation.encounter(id, relation, acquaintances.ties(id, player.getUUID()), topic, facts,
-                acquaintances.favour(id, player.getUUID()), day);
+                acquaintances.favour(id, player.getUUID()), day, wed(data, player.getUUID(), village, id));
         encounter.asked().ifPresent(favour -> acquaintances.ask(id, player.getUUID(), favour));
+        if (encounter.refused()) {
+            // What they would not tell, the player may press them on today.
+            acquaintances.refused(id, player.getUUID(), topic, day);
+        }
         if (encounter.recalled()) {
             acquaintances.recalled(id, player.getUUID());
         }
@@ -158,6 +166,7 @@ public final class VillagerSocial {
         if (reaction.counted()) {
             relation = acquaintances.gesture(id, player.getUUID(), reaction.delta(), day);
             if (gesture == Gesture.COMFORT && reaction.delta() > 0) {
+                data.showed(player.getUUID(), Conduct.Event.COMFORTED);
                 acquaintances.remember(id, player.getUUID(), Memory.of(Memory.Kind.COMFORTED, day));
             }
             data.setDirty();
@@ -196,6 +205,9 @@ public final class VillagerSocial {
             dimension(level).ifPresent(dimension -> dimension.villages().save(village));
             data.setDirty();
             var left = acquaintances.favour(id, player.getUUID());
+            if (left.isEmpty() && taken > 0) {
+                data.showed(player.getUUID(), Conduct.Event.FAVOUR_DONE);
+            }
             var line = left.isPresent()
                     ? Conversation.favourThanks(id, left.get().remaining(), item, day)
                     : Conversation.favourDone(id, day);
@@ -209,6 +221,11 @@ public final class VillagerSocial {
         }
         held.consume(1, player);
         var relation = acquaintances.gift(id, player.getUUID(), worth, day, Optional.of(item));
+        data.showed(player.getUUID(), Conduct.Event.GIFT);
+        // A gift they loved warms a courtship; one they disliked cools it.
+        courting(data, player.getUUID(), village, id).ifPresent(court -> data.setHeart(player.getUUID(),
+                new Courtship.Heart(Optional.of(court.moved(worth >= Tastes.LOVED ? GIFT_WARMS : worth < 0 ? -GIFT_WARMS : 0)),
+                        data.heart(player.getUUID()).married())));
         data.setDirty();
         var how = worth >= Tastes.LOVED ? Conversation.Gift.LOVED : worth >= Tastes.LIKED ? Conversation.Gift.LIKED
                 : worth > 0 ? Conversation.Gift.PLAIN : Conversation.Gift.DISLIKED;
@@ -225,9 +242,216 @@ public final class VillagerSocial {
             return;
         }
         var data = social(player.level());
-        data.of(village.id()).deed(village.census(), person.get().id(), player.getUUID(), killed ? Deed.KILLED : Deed.HURT,
-                village.day());
+        var deed = killed ? Deed.KILLED : Deed.HURT;
+        boolean known = data.of(village.id()).deed(village.census(), person.get().id(), player.getUUID(), deed, village.day(),
+                witnesses(village, player, creature));
+        if (known) {
+            // What is known tells of the player: the villages come to know it.
+            data.showed(player.getUUID(), killed ? Conduct.Event.KILLED : Conduct.Event.HURT);
+            courting(data, player.getUUID(), village, person.get().id()).ifPresent(court -> data.setHeart(player.getUUID(),
+                    new Courtship.Heart(Optional.of(court.moved(-BLOW_COOLS)), data.heart(player.getUUID()).married())));
+        }
         data.setDirty();
+    }
+
+    /** A spouse who died leaves the player widowed; the family remembers. */
+    private static void widowed(SocialSavedData data, Village village) {
+        for (var entry : List.copyOf(data.hearts().entrySet())) {
+            var marriage = entry.getValue().married().filter(wed -> !wed.widowed() && wed.village().equals(village.id()));
+            if (marriage.isPresent() && village.census().find(marriage.get().spouse()).filter(Inhabitant::living).isEmpty()) {
+                var gone = marriage.get();
+                data.setHeart(entry.getKey(), new Courtship.Heart(entry.getValue().courting(),
+                        Optional.of(new Courtship.Marriage(gone.village(), gone.spouse(), gone.since(), true))));
+            }
+        }
+    }
+
+    /**
+     * {@code player} presses {@code body} on what they would not tell today ({@link Speech}): if they
+     * give in, their answer to it; else what they say. The relation after.
+     */
+    public Optional<VillagerSays> press(ServerPlayer player, Entity body, Speech.Approach approach) {
+        var level = player.level();
+        var person = who(body);
+        var dimension = dimension(level);
+        if (person.isEmpty() || dimension.isEmpty()) {
+            return Optional.empty();
+        }
+        var village = person.get().village();
+        var id = person.get().inhabitant().id();
+        var data = social(level);
+        var acquaintances = data.of(village.id());
+        long day = village.day();
+        var ties = acquaintances.ties(id, player.getUUID());
+        var outcome = Speech.press(approach, id, acquaintances.of(id, player.getUUID()), ties, data.conduct(player.getUUID()),
+                appearance(player), day);
+        var relation = acquaintances.of(id, player.getUUID());
+        var line = outcome.line();
+        boolean counted = ties.speechDay() != day && ties.refused().filter(refusal -> refusal.day() == day).isPresent()
+                && relation.band() != com.devscafe.citymustgrow.core.social.Band.HOSTILE;
+        if (counted) {
+            relation = acquaintances.pressed(id, player.getUUID(), outcome.delta(), day);
+            if (outcome.success()) {
+                // They give in: how they do it shows above the hotbar, and what they tell on the card.
+                player.displayClientMessage(Component.translatable("citymustgrow.greet.said",
+                        Component.literal(person.get().inhabitant().given()), spoken(line).component(Spoken::plainJob)), true);
+                var topic = ties.refused().orElseThrow().topic();
+                var answer = Conversation.yielded(id, relation, topic, facts(dimension.get(), person.get(), body),
+                        acquaintances.favour(id, player.getUUID()), day);
+                answer.asked().ifPresent(favour -> acquaintances.ask(id, player.getUUID(), favour));
+                line = answer.line();
+            }
+            data.setDirty();
+        }
+        return Optional.of(says(body, line, relation));
+    }
+
+    /** What the player looks like to the village: the armour worn, and gold on them. */
+    static Speech.Appearance appearance(ServerPlayer player) {
+        boolean finery = false;
+        for (var slot : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.FEET}) {
+            finery |= BuiltInRegistries.ITEM.getKey(player.getItemBySlot(slot).getItem()).getPath().startsWith("golden_");
+        }
+        return new Speech.Appearance(player.getArmorValue(), finery);
+    }
+
+    /** {@code player} courts {@code body}: begins it, or a scene of it. What they say, and the relation after. */
+    public Optional<VillagerSays> court(ServerPlayer player, Entity body) {
+        var level = player.level();
+        var person = who(body);
+        var dimension = dimension(level);
+        if (person.isEmpty() || dimension.isEmpty()) {
+            return Optional.empty();
+        }
+        var village = person.get().village();
+        var inhabitant = person.get().inhabitant();
+        var id = inhabitant.id();
+        var data = social(level);
+        var acquaintances = data.of(village.id());
+        long day = village.day();
+        var heart = data.heart(player.getUUID());
+        var relation = acquaintances.of(id, player.getUUID());
+        var current = courting(data, player.getUUID(), village, id);
+        Courtship.Step step;
+        if (current.isPresent()) {
+            step = current.get().scene(relation, data.conduct(player.getUUID()), mood(dimension.get(), village), day);
+        } else {
+            boolean child = body instanceof Villager villager && villager.isBaby();
+            boolean married = inhabitant.spouse().filter(spouse -> !spouse.value().equals(player.getUUID())).isPresent()
+                    && inhabitant.spouse().flatMap(village.census()::find).filter(Inhabitant::living).isPresent();
+            step = Courtship.begin(village.id(), id, new Courtship.Suitor(!child && inhabitant.adult(day), inhabitant.soldier(), married),
+                    relation, acquaintances.ties(id, player.getUUID()), data.conduct(player.getUUID()), heart, day);
+            if (step.refusedForGood()) {
+                acquaintances.closeCourting(id, player.getUUID(), day + Courtship.CLOSED_DAYS);
+            }
+            // Courting another while married: the spouse hears of it.
+            heart.married().filter(wed -> !wed.widowed() && !wed.spouse().equals(id)).ifPresent(wed -> data.of(wed.village())
+                    .moved(wed.spouse(), player.getUUID(), Courtship.JEALOUSY));
+        }
+        relation = acquaintances.moved(id, player.getUUID(), step.delta());
+        if (step.courtship().isPresent() || current.isPresent()) {
+            data.setHeart(player.getUUID(), new Courtship.Heart(step.courtship().or(() -> current), heart.married()));
+        }
+        data.setDirty();
+        return Optional.of(says(body, step.line(), relation));
+    }
+
+    /**
+     * {@code player} asks {@code body} to marry them: ripe, a confidant, the family not against it, and
+     * the dowry ({@link Courtship#DOWRY} emeralds from the player's pack, for the village's stock).
+     */
+    public Optional<VillagerSays> propose(ServerPlayer player, Entity body) {
+        var level = player.level();
+        var person = who(body);
+        var dimension = dimension(level);
+        if (person.isEmpty() || dimension.isEmpty()) {
+            return Optional.empty();
+        }
+        var village = person.get().village();
+        var inhabitant = person.get().inhabitant();
+        var id = inhabitant.id();
+        var data = social(level);
+        var acquaintances = data.of(village.id());
+        long day = village.day();
+        var current = courting(data, player.getUUID(), village, id);
+        var relation = acquaintances.of(id, player.getUUID());
+        if (current.isEmpty()) {
+            return Optional.of(says(body, Courtship.notCourted(id, day), relation));
+        }
+        var census = village.census();
+        var against = census.livingPeople().stream()
+                .filter(other -> inhabitant.parents().contains(other.id()) || census.kin(inhabitant, other)
+                        && !other.parents().contains(id))
+                .filter(other -> !acquaintances.of(other.id(), player.getUUID()).band()
+                        .atLeast(com.devscafe.citymustgrow.core.social.Band.NEUTRAL))
+                .map(Inhabitant::given).toList();
+        int emeralds = player.getInventory().countItem(net.minecraft.world.item.Items.EMERALD);
+        var step = current.get().propose(relation, against, emeralds >= Courtship.DOWRY, day);
+        relation = acquaintances.moved(id, player.getUUID(), step.delta());
+        if (step.wed()) {
+            takeEmeralds(player, Courtship.DOWRY);
+            village.stockpile().deposit(com.devscafe.citymustgrow.api.ResourceId.parse("minecraft:emerald"), Courtship.DOWRY);
+            census.wedOutsider(id, new com.devscafe.citymustgrow.core.village.InhabitantId(player.getUUID()));
+            dimension.get().villages().save(village);
+            // The family takes the player in.
+            census.livingPeople().stream().filter(other -> !other.id().equals(id) && census.kin(inhabitant, other))
+                    .forEach(other -> acquaintances.moved(other.id(), player.getUUID(), Courtship.WEDDING_TO_FAMILY));
+            data.setHeart(player.getUUID(), new Courtship.Heart(Optional.empty(),
+                    Optional.of(new Courtship.Marriage(village.id(), id, day, false))));
+            village.life().chronicle().record(day, "wedding", 1);
+        } else {
+            data.setHeart(player.getUUID(), new Courtship.Heart(step.courtship(), data.heart(player.getUUID()).married()));
+        }
+        data.setDirty();
+        return Optional.of(says(body, step.line(), relation));
+    }
+
+    private static void takeEmeralds(ServerPlayer player, int count) {
+        int left = count;
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize() && left > 0; slot++) {
+            var stack = inventory.getItem(slot);
+            if (stack.is(net.minecraft.world.item.Items.EMERALD)) {
+                int taken = Math.min(left, stack.getCount());
+                stack.shrink(taken);
+                left -= taken;
+            }
+        }
+    }
+
+    /** People of the village who see a blow: this near the one struck, with the player in sight. */
+    static final double WITNESS_REACH = 16;
+
+    /** Who of {@code village} saw {@code player} strike {@code creature}: living people near it, who can see the player. */
+    private static java.util.Set<com.devscafe.citymustgrow.core.village.InhabitantId> witnesses(Village village, ServerPlayer player,
+                                                                                            LivingEntity creature) {
+        var seen = new java.util.TreeSet<com.devscafe.citymustgrow.core.village.InhabitantId>();
+        var level = player.level();
+        for (var body : level.getEntitiesOfClass(LivingEntity.class, creature.getBoundingBox().inflate(WITNESS_REACH),
+                body -> body != creature && body.isAlive() && (body instanceof Villager || body instanceof Actor))) {
+            if (body.hasLineOfSight(player)) {
+                village.census().byBody(body.getUUID()).filter(Inhabitant::living).ifPresent(witness -> seen.add(witness.id()));
+            }
+        }
+        return seen;
+    }
+
+    /** What a loved gift adds to a courtship, a disliked one takes; what a blow to the one courted takes. */
+    static final int GIFT_WARMS = 5;
+    static final int BLOW_COOLS = 30;
+
+    /** The courtship {@code player} has with {@code person} of {@code village}, if any. */
+    private static Optional<Courtship> courting(SocialSavedData data, UUID player, Village village,
+                                                com.devscafe.citymustgrow.core.village.InhabitantId person) {
+        return data.heart(player).courting().filter(court -> court.village().equals(village.id()) && court.person().equals(person));
+    }
+
+    /** Whether {@code player} is married to {@code person} of {@code village}. */
+    private static boolean wed(SocialSavedData data, UUID player, Village village, com.devscafe.citymustgrow.core.village.InhabitantId person) {
+        return data.heart(player).married().filter(marriage -> !marriage.widowed() && marriage.village().equals(village.id())
+                && marriage.spouse().equals(person)).isPresent();
     }
 
     /**
@@ -250,15 +474,42 @@ public final class VillagerSocial {
                 continue;
             }
             var mood = mood(dimension, village.get());
+            valor(level, player, now);
             greet(level, village.get(), player, mood, now);
             overhear(dimension, village.get(), player, mood, now);
         }
         if (now % com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY < STEP_TICKS) {
             var data = social(level);
-            dimension.villages().all().forEach(village -> data.of(village.id()).expire(village.day()));
+            for (var village : dimension.villages().all()) {
+                var acquaintances = data.of(village.id());
+                // Favours left undone tell of the player; what was done yesterday reaches the rest of the village.
+                acquaintances.expire(village.day()).forEach(player -> data.showed(player, Conduct.Event.FAVOUR_ABANDONED));
+                acquaintances.spread(village.census(), village.day());
+                widowed(data, village);
+            }
             data.setDirty();
         }
     }
+
+    /** Monsters already counted to a player's valour, by their id (they lie dying for a second). */
+    private final java.util.Set<UUID> slain = new java.util.HashSet<>();
+    /** A monster killed this near a player inside a village counts to their valour. */
+    static final double VALOR_REACH = 24;
+
+    /** Monsters {@code player} killed inside a village show their valour (Mount &amp; Blade's trait). */
+    private void valor(ServerLevel level, ServerPlayer player, long now) {
+        for (var dying : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class,
+                player.getBoundingBox().inflate(VALOR_REACH), monster -> monster.isDeadOrDying() && monster.getKillCredit() == player)) {
+            if (slain.add(dying.getUUID())) {
+                social(level).showed(player.getUUID(), Conduct.Event.HOSTILE_KILLED);
+            }
+        }
+        if (slain.size() > SLAIN_KEPT) {
+            slain.clear();
+        }
+    }
+
+    static final int SLAIN_KEPT = 4096;
 
     /** Shows the next line of a talk {@code player} overhears, when its time comes; whether one is still to come. */
     private boolean answering(ServerPlayer player, long now) {
@@ -296,8 +547,10 @@ public final class VillagerSocial {
             }
             last.put(player.getUUID(), now);
             var band = relation(level, new Person(village, person.get()), player.getUUID()).band();
-            var line = Ambient.greeting(person.get().id(), band, Ambient.Time.of(level.getDayTime()), mood,
-                    player.getName().getString(), village.day());
+            var time = Ambient.Time.of(level.getDayTime());
+            var line = wed(social(level), player.getUUID(), village, person.get().id())
+                    ? Ambient.spouseGreeting(person.get().id(), time, player.getName().getString(), village.day())
+                    : Ambient.greeting(person.get().id(), band, time, mood, player.getName().getString(), village.day());
             player.displayClientMessage(Component.translatable("citymustgrow.greet.said", Component.literal(person.get().given()),
                     spoken(line).component(Spoken::plainJob)), true);
             body.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, player.getEyePosition());
