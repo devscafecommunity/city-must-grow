@@ -1,0 +1,32 @@
+{
+  "name": "citymustgrow.troop.snowy.hunter",
+  "tier": 3,
+  "line": "archer",
+  "role": "ranged",
+  "upgrades_to": [
+    "citymustgrow:troop/snowy/archer"
+  ],
+  "xp": 150,
+  "cost": [
+    {
+      "item": "minecraft:bow",
+      "amount": 1
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#DCE4EC",
+  "insignia": "#3E6A9A",
+  "equipment": {
+    "mainhand": "minecraft:bow",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.03,
+  "max_health": 32,
+  "attack_damage": 1,
+  "combatant": true
+}

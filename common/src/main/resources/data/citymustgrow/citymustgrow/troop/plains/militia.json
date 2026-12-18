@@ -1,0 +1,31 @@
+{
+  "name": "citymustgrow.troop.plains.militia",
+  "tier": 2,
+  "line": "militia",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/plains/footman",
+    "citymustgrow:troop/plains/spearman",
+    "citymustgrow:troop/plains/hunter",
+    "citymustgrow:troop/plains/crossbowman",
+    "citymustgrow:troop/plains/scout"
+  ],
+  "xp": 80,
+  "cost": [
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#3C5A8C",
+  "insignia": "#D8B040",
+  "equipment": {
+    "mainhand": "minecraft:stone_sword",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate"
+  },
+  "scale": 1.0,
+  "max_health": 22,
+  "attack_damage": 1.5,
+  "combatant": true
+}

@@ -23,6 +23,16 @@ public interface ActorView {
     int LOOKS = 8;
     /** Worn by someone of no outfit of their own. */
     String DEFAULT_OUTFIT = "townsfolk";
+    /**
+     * A troop's outfit is its persona id's path, {@code troop/<culture>/<name>} (decision
+     * arvores-de-tropas §6): one for every troop of the data pack, each drawn for {@link #TROOP_LOOKS}
+     * people. The data pack, not this interface, says which troops there are.
+     */
+    String TROOP_PREFIX = "troop/";
+    /** People drawn in each troop's outfit: two men, two women. */
+    int TROOP_LOOKS = 4;
+    /** What a troop's outfit looks like: {@code troop/<culture>/<name>}, lower case. */
+    java.util.regex.Pattern TROOP_OUTFIT = java.util.regex.Pattern.compile("troop/[a-z0-9_]+/[a-z0-9_]+");
 
     /** RGB the actor's clothes are dyed with, from its persona. */
     int clothesColor();
@@ -37,8 +47,23 @@ public interface ActorView {
         return (int) Math.floorMod(mixed, (long) LOOKS);
     }
 
-    /** The outfit someone of {@code persona} (a persona id's path) wears. */
+    /** The outfit someone of {@code persona} (a persona id's path) wears: a troop wears its own. */
     static String outfitOf(String persona) {
-        return OUTFITS.contains(persona) ? persona : DEFAULT_OUTFIT;
+        return OUTFITS.contains(persona) || troop(persona) ? persona : DEFAULT_OUTFIT;
+    }
+
+    /** Whether {@code outfit} is a troop's. */
+    static boolean troop(String outfit) {
+        return TROOP_OUTFIT.matcher(outfit).matches();
+    }
+
+    /** How many people are drawn in {@code outfit}. */
+    static int looks(String outfit) {
+        return troop(outfit) ? TROOP_LOOKS : LOOKS;
+    }
+
+    /** Which of the people of {@code outfit} {@code someone} is: the same for them always. */
+    static int look(UUID someone, String outfit) {
+        return Math.floorMod(look(someone), looks(outfit));
     }
 }

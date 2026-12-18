@@ -82,7 +82,8 @@ public final class CityMustGrowClient {
 
     /** The player used a strategist's table: its village's garrison. */
     public void onGarrisonPanel(com.devscafe.citymustgrow.protocol.GarrisonPanel panel) {
-        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.defense.GarrisonScreen(panel, highlight::show));
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.defense.GarrisonScreen(panel, highlight::show,
+                CityMustGrowClient::send));
     }
 
     /** Who the census or the garrison points out in the world now. */

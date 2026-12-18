@@ -1,0 +1,32 @@
+{
+  "name": "citymustgrow.troop.taiga.huscarl",
+  "tier": 6,
+  "line": "infantry",
+  "role": "melee",
+  "upgrades_to": [],
+  "xp": 0,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 8
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 5
+    }
+  ],
+  "clothes_color": "#2F4A32",
+  "insignia": "#7A5230",
+  "equipment": {
+    "mainhand": "minecraft:diamond_axe",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:diamond_helmet",
+    "chest": "minecraft:iron_chestplate",
+    "legs": "minecraft:iron_leggings",
+    "feet": "minecraft:iron_boots"
+  },
+  "scale": 1.12,
+  "max_health": 44,
+  "attack_damage": 4,
+  "combatant": true
+}

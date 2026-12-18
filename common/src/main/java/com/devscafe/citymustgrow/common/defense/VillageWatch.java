@@ -52,8 +52,6 @@ record VillageWatch(Village village, BlockPos center, List<com.devscafe.citymust
     }
 
     static final ResourceId WATCHTOWER = ResourceId.parse("citymustgrow:watchtower");
-    /** Guards of this persona take the posts on the archer towers (RP.1). */
-    static final ResourceId ARCHER = ResourceId.parse("citymustgrow:archer");
 
     /** Creepers are never a melee target for guards, even though they are watched and reported. */
     Situation situation(long now) {
@@ -66,11 +64,14 @@ record VillageWatch(Village village, BlockPos center, List<com.devscafe.citymust
                 meleeUnsafe, lookouts, shelters, raid, night, now, perimeter, inner, posts, archers(), indoors, bunks);
     }
 
-    /** The guards that are archers (hired actors of the archer persona), whoever lent them. */
+    /**
+     * The guards that are archers, whoever lent them: those holding a bow or a crossbow (the archer
+     * persona of old, and every archer and crossbow troop). They take the posts on the archer towers (RP.1).
+     */
     private Set<UUID> archers() {
         return guards.stream()
                 .filter(guard -> guard instanceof com.devscafe.citymustgrow.common.actor.Actor actor
-                        && actor.persona().filter(ARCHER::equals).isPresent())
+                        && actor.holdsRangedWeapon())
                 .map(Entity::getUUID)
                 .collect(Collectors.toCollection(TreeSet::new));
     }

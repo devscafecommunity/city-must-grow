@@ -1,0 +1,31 @@
+{
+  "name": "citymustgrow.troop.plains.veteran_spearman",
+  "tier": 5,
+  "line": "polearm",
+  "role": "melee",
+  "upgrades_to": [],
+  "xp": 0,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 6
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#3C5A8C",
+  "insignia": "#D8B040",
+  "equipment": {
+    "mainhand": "minecraft:iron_spear",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:iron_chestplate",
+    "legs": "minecraft:chainmail_leggings",
+    "feet": "minecraft:iron_boots"
+  },
+  "scale": 1.08,
+  "max_health": 34,
+  "attack_damage": 3,
+  "combatant": true
+}

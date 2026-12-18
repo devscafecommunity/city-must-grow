@@ -2,7 +2,7 @@ import random
 
 from PIL import Image
 
-from skinsmith import layout, lift, relief, render3d, townsfolk
+from skinsmith import layout, lift, relief, render3d, townsfolk, troops
 from skinsmith.sheet import Sheet
 
 
@@ -83,3 +83,50 @@ def test_the_3d_view_shows_the_outer_layer():
     background = data[:4]
     painted = sum(1 for i in range(0, len(data), 4) if data[i:i + 4] != background)
     assert painted > full.size[0] * full.size[1] * 0.1
+
+
+def _troops():
+    cultures, all_troops = troops.load()
+    return cultures, {(c, n): t for c, n, t in all_troops}
+
+
+def test_every_troop_of_the_data_pack_is_drawn_whole_with_relief():
+    cultures, all_troops = _troops()
+    assert len(cultures) >= 8 and len(all_troops) > 100
+    for (culture, name), troop in all_troops.items():
+        for look in (0, troops.MEN):
+            sheet = Sheet(troops.draw(culture, cultures[culture], name, troop, look))
+            flat = Sheet(troops.draw(culture, cultures[culture], name, troop, look, relief_too=False))
+            for base in layout.BASE:
+                assert sheet.coverage(base) == 1.0, (culture, name, look, base)
+            raised = sum(sheet.coverage(layout.overlay_of(b)) for b in layout.BASE)
+            before = sum(flat.coverage(layout.overlay_of(b)) for b in layout.BASE)
+            assert raised > before, (culture, name, look)
+
+
+def test_a_troop_is_the_same_every_time_and_its_people_differ():
+    cultures, all_troops = _troops()
+    troop = all_troops[("desert", "spearman")]
+    one = troops.draw("desert", cultures["desert"], "spearman", troop, 1)
+    assert one.tobytes() == troops.draw("desert", cultures["desert"], "spearman", troop, 1).tobytes()
+    assert one.tobytes() != troops.draw("desert", cultures["desert"], "spearman", troop, 2).tobytes()
+
+
+def test_the_rank_shows_on_the_sleeve_and_soldiers_wear_no_dress():
+    cultures, all_troops = _troops()
+    for (culture, name), troop in all_troops.items():
+        o = troops.outfit(culture, cultures[culture], troop)
+        assert o["soldier"]
+        assert o.get("chevrons", (0, None))[0] == max(0, troop["tier"] - 2), (culture, name)
+    # Women under arms wear hose: their legs are apart below the knee, no skirt over them.
+    sheet = Sheet(troops.draw("plains", cultures["plains"], "militia", all_troops[("plains", "militia")], troops.MEN))
+    assert not sheet.opaque("rpants", "front", 1, 3)
+
+
+def test_the_cultures_wear_their_own_colours():
+    cultures, all_troops = _troops()
+    plains = troops.outfit("plains", cultures["plains"], all_troops[("plains", "footman")])
+    desert = troops.outfit("desert", cultures["desert"], all_troops[("desert", "footman")])
+    assert plains["surcoat"] == [troops.rgb(cultures["plains"]["primary"])]
+    assert plains["trim"] == troops.rgb(cultures["plains"]["secondary"])
+    assert plains["surcoat"] != desert.get("surcoat", desert["tunic"])

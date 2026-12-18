@@ -145,8 +145,10 @@ final class DefenseGameTests {
                             ? actor.persona() + " alive " + actor.isAlive() + " combatant " + actor.combatant() + " at "
                             + helper.relativePos(actor.blockPosition()) : String.valueOf(guard))));
             var archetypes = guards.stream().map(guard -> ((Actor) guard).persona().orElseThrow()).sorted().toList();
-            helper.assertTrue(archetypes.equals(List.of(GuardRecruitment.ARCHER_PERSONA, GuardRecruitment.GUARD_PERSONA,
-                    GuardRecruitment.GUARD_PERSONA)), "the garrison is two soldiers and an archer: " + archetypes);
+            // The founding garrison of a plains village: its culture's footmen and a hunter (decision arvores-de-tropas).
+            helper.assertTrue(archetypes.equals(List.of(ResourceId.parse("citymustgrow:troop/plains/footman"),
+                            ResourceId.parse("citymustgrow:troop/plains/footman"), ResourceId.parse("citymustgrow:troop/plains/hunter"))),
+                    "the garrison is two soldiers and an archer of the plains: " + archetypes);
             helper.assertTrue(village.stockpile().amount(ResourceId.parse("bow")) == 0,
                     "the archer's bow comes from the village's stock");
             helper.assertTrue(guards.getFirst().getCustomName() != null

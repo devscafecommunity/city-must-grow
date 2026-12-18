@@ -1,0 +1,32 @@
+{
+  "name": "citymustgrow.troop.swamp.hunter",
+  "tier": 3,
+  "line": "archer",
+  "role": "ranged",
+  "upgrades_to": [
+    "citymustgrow:troop/swamp/archer"
+  ],
+  "xp": 150,
+  "cost": [
+    {
+      "item": "minecraft:bow",
+      "amount": 1
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#4A5A3A",
+  "insignia": "#6A3E6E",
+  "equipment": {
+    "mainhand": "minecraft:bow",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.03,
+  "max_health": 28,
+  "attack_damage": 1,
+  "combatant": true
+}

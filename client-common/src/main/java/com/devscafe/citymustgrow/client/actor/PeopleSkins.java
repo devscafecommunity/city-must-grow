@@ -9,7 +9,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The skin each of the people wears (decision vida-social-e-gente-propria §4): the one drawn for
- * their outfit and look ({@code textures/entity/people/<outfit>_<look>.png}, made by
+ * their outfit and look ({@code textures/entity/people/<outfit>_<look>.png}; a troop's
+ * {@code people/troop/<culture>/<name>_<look>.png}, decision arvores-de-tropas §6; made by
  * {@code tools/skinsmith}, with relief on the outer layer); or, if a resource pack puts skins in
  * {@code textures/entity/people/custom/}, one of those for everyone, chosen by who they are. The
  * custom skins are looked up again every so often, so a pack turned on shows without a restart.
@@ -33,13 +34,32 @@ public final class PeopleSkins {
         if (!custom.isEmpty()) {
             return custom.get(Math.floorMod(who.hashCode(), custom.size()));
         }
+        if (ActorView.troop(outfit)) {
+            var skin = generated(outfit, ActorView.look(who, outfit));
+            // A troop a data pack added without skins of its own wears the guard's.
+            return drawn(skin) ? skin : generated(FALLBACK_TROOP, ActorView.look(who));
+        }
         return generated(outfit, ActorView.look(who));
     }
 
-    /** The generated skin of {@code outfit}, look {@code look}. */
+    /** Worn by a troop whose skins are not in any resource pack. */
+    static final String FALLBACK_TROOP = "guard";
+
+    /** The generated skin of {@code outfit}, look {@code look}: a troop's under {@code people/troop/<culture>/}. */
     static Identifier generated(String outfit, int look) {
-        String worn = ActorView.OUTFITS.contains(outfit) ? outfit : ActorView.DEFAULT_OUTFIT;
+        String worn = ActorView.OUTFITS.contains(outfit) || ActorView.troop(outfit) ? outfit : ActorView.DEFAULT_OUTFIT;
         return Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, "textures/entity/people/" + worn + "_" + look + ".png");
+    }
+
+    private static final java.util.Map<Identifier, Boolean> DRAWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether a resource pack has {@code skin} (asked once per skin). */
+    private static boolean drawn(Identifier skin) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft == null) {
+            return true;
+        }
+        return DRAWN.computeIfAbsent(skin, id -> minecraft.getResourceManager().getResource(id).isPresent());
     }
 
     private static synchronized List<Identifier> custom() {

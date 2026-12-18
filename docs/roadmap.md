@@ -29,6 +29,10 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > carvoeiro), nas oficinas Estalagem e Cabana do mato. Ver
 > [`docs/decisions/oficios-proprios.md`](decisions/oficios-proprios.md).
 
+> **Árvores de tropas (Fase 11)**: soldados por cultura em árvores de níveis com ramos, experiência e
+> promoções pagas pela vila, como no Mount & Blade; revê o R3.26 (arquétipos em rotação). Ver
+> [`docs/decisions/arvores-de-tropas.md`](decisions/arvores-de-tropas.md).
+
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
 > gradualmente. Ver [`docs/decisions/procedural-structure-generator-v2.md`](decisions/procedural-structure-generator-v2.md).
@@ -418,6 +422,27 @@ determinístico (seed e posição) que decide o seu estado e alimenta a lore.
       ruínas, spike do Markov de palavras
 - [ ] Regiões e reinos: história de região, plano de região, capitais por bairros
 
+## Fase 11 — Árvores de tropas
+Ver [`docs/decisions/arvores-de-tropas.md`](decisions/arvores-de-tropas.md). Como no Mount & Blade:
+cada cultura (uma por paisagem) tem a sua árvore de tropas em níveis 1–6, com ramos; os soldados
+ganham experiência e a aldeia promove-os quando paga o equipamento. Substitui a rotação fixa
+guarda/arqueiro/pesado (R3.26), que fica só para data packs sem tropas.
+- [x] Dados (`feat/arvores-de-tropas`): 8 culturas (`culture/*.json`), 129 tropas
+      (`troop/<cultura>/*.json`, 15–18 por cultura), cada tropa uma persona para o resto do mod; as
+      personas antigas (`guard`, `archer`, `heavy_guard`) são aliases de tropas das planícies
+- [x] Núcleo puro (`core.defense.troop`): árvore, validação, ramo pelo que falta à guarnição ou pela
+      escolha do jogador, experiência (mortes por ameaça, dias de serviço, treino na mesa do
+      estratega), promoção paga do stock (tudo ou nada)
+- [x] Recrutamento por cultura: recrutas de nível 1; a guarnição fundadora entra no nível 3
+- [x] Painel da guarnição: nível, experiência e ramo escolhido por soldado (`GarrisonBranch`, protocolo 25)
+- [x] Skins geradas por tropa (`tools/skinsmith troops`): cores da cultura, cota, tabardo, placas,
+      riscas de patente na manga, capacetes; 4 pessoas por tropa
+- [x] Bestas: os besteiros disparam (mais devagar, mais forte); os arqueiros nas torres são quem traz arco ou besta
+- [ ] Tropas a cavalo (cavalaria, arqueiros montados): desenhadas, por fazer
+- [ ] Mercenários sem cultura, contratados a esmeraldas
+- [ ] Linha de apoio: o vigia e o clérigo como tropas com níveis (hoje ofícios à parte)
+- [ ] Alvos de treino na vila; experiência por defender vizinhos
+
 ---
 
 # Roadmap: refinamentos por fase
@@ -701,7 +726,7 @@ Ordem sugerida: linhagem e estado, cartógrafo, pesquisa de sítios, caravana de
 - [x] **R3.23 (P1)** Decisão de plataforma (revista com a transição para cliente): guardas comuns são **atores** (`citymustgrow:actor`, entidade própria com modelo derivado do villager/illager), os iron golems passam a super infantaria (elite, poucos e caros) e as caravanas usam o Wandering Trader (ver R5.14). Nenhum disfarce.
 - [x] **R3.24 (P1)** Spike (pré-requisito) do ator próprio, na versão alvo: (a) tipo de entidade registado nos dois loaders, (b) modelo derivado do vanilla com armadura e itens nas mãos visíveis, (c) animação de golpe, (d) goals próprios leves em vez do `Brain`, (e) persona por data pack, (f) custo de tick com 100 atores. Feito: ver `docs/decisions/server-client-transition.md` §12.
 - [x] **R3.25 (P1)** Exclusões por tipo de entidade (feito pelo tipo: a defesa conta civis por `Villager`, a deteção e o trabalho físico também; R1.23 terá de filtrar da mesma forma): o ator não é `Villager`, por isso não conta como população, não reclama camas nem postos, não procria, não negoceia e não conta como mestre de ofício (R1.23), sem hooks. Os trabalhadores continuam villagers.
-- [x] **R3.26 (P1)** Identidade visual vanilla pela persona: arquétipo (arqueiro, soldado, pesado) e patente por equipamento, escala, cor e insígnia no item de cabeça; nome visível "Guarda de <vila>". Sem profissão nem distintivo de nível vanilla. *Feito em parte:* arquétipos por persona (soldado, arqueiro `archer`, pesado `heavy_guard`, em rotação), patente pelo equipamento e escala, insígnia que tinge o capacete de couro (`insignia`), nome "<persona> de <vila>"; sem distintivo vanilla. Falta uma patente que suba com o tempo de serviço.
+- [x] **R3.26 (P1)** Identidade visual vanilla pela persona: arquétipo (arqueiro, soldado, pesado) e patente por equipamento, escala, cor e insígnia no item de cabeça; nome visível "Guarda de <vila>". Sem profissão nem distintivo de nível vanilla. *Feito em parte:* arquétipos por persona (soldado, arqueiro `archer`, pesado `heavy_guard`, em rotação), patente pelo equipamento e escala, insígnia que tinge o capacete de couro (`insignia`), nome "<persona> de <vila>"; sem distintivo vanilla. Falta uma patente que suba com o tempo de serviço. *Revisto pela Fase 11:* as tropas sobem de nível pela experiência (árvores de tropas).
 - [x] **R3.27 (P1)** Equipamento real do stock: espada, arco, escudo e armadura vêm do `Stockpile` (ofícios, R1.32). Arma e escudo nas mãos e armadura nos slots, todos visíveis e com proteção real. Drops suprimidos. Desgaste opcional que consome stock. *Feito em parte:* ao contratar, cada peça do kit que o stock tenha sai dele; a que falta vem paga pela contratação; drops a 0; armadura nos slots com proteção vanilla. Sem desgaste.
 - [x] **R3.28 (P1)** Combate com atributos vanilla: o ator tem `attack_damage` e usa o golpe normal de mob (dano e encantamentos do item, knockback, animação de golpe do modelo). Sem partículas a camuflar.
 - [x] **R3.29 (P2)** À distância: seta vanilla lançada com o arco do ator (força e encantamentos do item), pickup desativado, munição do stock ou configurável, com a pose de arco do modelo. *Feito em parte:* `ActorBowGoal` e `performRangedAttack`: seta vanilla com o arco do ator, apanha desativada, estado de uso do arco (pose). A munição é infinita, ainda não sai do stock.

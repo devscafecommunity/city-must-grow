@@ -1,0 +1,32 @@
+{
+  "name": "citymustgrow.troop.savanna.outrider",
+  "tier": 4,
+  "line": "skirmisher",
+  "role": "melee",
+  "upgrades_to": [],
+  "xp": 0,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 4
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#A8803A",
+  "insignia": "#4E6B2A",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.05,
+  "max_health": 30,
+  "attack_damage": 2.5,
+  "combatant": true,
+  "movement_speed": 0.33
+}

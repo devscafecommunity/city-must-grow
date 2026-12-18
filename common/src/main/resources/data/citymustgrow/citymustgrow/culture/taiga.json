@@ -1,0 +1,23 @@
+{
+  "name": "citymustgrow.culture.taiga",
+  "landscapes": [
+    "taiga",
+    "mountain"
+  ],
+  "recruit": "citymustgrow:troop/taiga/recruit",
+  "founding": [
+    "citymustgrow:troop/taiga/footman",
+    "citymustgrow:troop/taiga/hunter",
+    "citymustgrow:troop/taiga/footman",
+    "citymustgrow:troop/taiga/footman"
+  ],
+  "signature": "citymustgrow:troop/taiga/huscarl",
+  "mix": {
+    "infantry": 4,
+    "polearm": 1,
+    "archer": 2,
+    "skirmisher": 1
+  },
+  "primary": "#2F4A32",
+  "secondary": "#7A5230"
+}

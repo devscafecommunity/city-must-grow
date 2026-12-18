@@ -237,6 +237,20 @@ public final class CityMustGrow {
                 .orElseGet(() -> net.minecraft.network.chat.Component.translatable("citymustgrow.builders_table.unnamed", works)), true);
     }
 
+    /**
+     * Loader hook: at the garrison panel the player chose the branch a soldier is upgraded into
+     * (decision arvores-de-tropas §4). Taken or not, the panel is sent again as it is now.
+     */
+    public void onGarrisonBranch(ServerPlayer player, com.devscafe.citymustgrow.protocol.GarrisonBranch choice) {
+        var defense = runtime().flatMap(server -> server.dimension(player.level().dimension())).map(dimension -> dimension.defense());
+        if (defense.isEmpty()) {
+            return;
+        }
+        defense.get().choose(player, choice.entity(), choice.branch());
+        defense.get().garrison(player.blockPosition())
+                .ifPresent(panel -> com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, panel));
+    }
+
     /** A strategist's table was used: the garrison panel of the village it stands in. */
     public void onStrategistTableUse(ServerPlayer player, BlockPos pos) {
         var panel = runtime().flatMap(server -> server.dimension(player.level().dimension()))

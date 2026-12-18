@@ -1,0 +1,32 @@
+{
+  "name": "citymustgrow.troop.swamp.bog_stalker",
+  "tier": 5,
+  "line": "skirmisher",
+  "role": "melee",
+  "upgrades_to": [],
+  "xp": 0,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 6
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#4A5A3A",
+  "insignia": "#6A3E6E",
+  "equipment": {
+    "mainhand": "minecraft:iron_axe",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.08,
+  "max_health": 34,
+  "attack_damage": 3,
+  "combatant": true,
+  "movement_speed": 0.35
+}

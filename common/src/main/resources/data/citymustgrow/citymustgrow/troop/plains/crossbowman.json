@@ -1,0 +1,32 @@
+{
+  "name": "citymustgrow.troop.plains.crossbowman",
+  "tier": 3,
+  "line": "crossbow",
+  "role": "ranged",
+  "upgrades_to": [
+    "citymustgrow:troop/plains/arbalester"
+  ],
+  "xp": 150,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 3
+    },
+    {
+      "item": "minecraft:string",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#3C5A8C",
+  "insignia": "#D8B040",
+  "equipment": {
+    "mainhand": "minecraft:crossbow",
+    "head": "minecraft:copper_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.03,
+  "max_health": 28,
+  "attack_damage": 1,
+  "combatant": true
+}

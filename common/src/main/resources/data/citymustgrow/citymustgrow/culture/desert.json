@@ -1,0 +1,23 @@
+{
+  "name": "citymustgrow.culture.desert",
+  "landscapes": [
+    "desert"
+  ],
+  "recruit": "citymustgrow:troop/desert/recruit",
+  "founding": [
+    "citymustgrow:troop/desert/spearman",
+    "citymustgrow:troop/desert/crossbowman",
+    "citymustgrow:troop/desert/spearman",
+    "citymustgrow:troop/desert/scout"
+  ],
+  "signature": "citymustgrow:troop/desert/sun_guard",
+  "mix": {
+    "infantry": 1,
+    "polearm": 3,
+    "archer": 1,
+    "crossbow": 2,
+    "skirmisher": 2
+  },
+  "primary": "#C8A050",
+  "secondary": "#8E2A1E"
+}

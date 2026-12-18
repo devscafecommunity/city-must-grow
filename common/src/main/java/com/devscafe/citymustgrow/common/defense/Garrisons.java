@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.defense;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.core.defense.GuardOrder;
 import com.devscafe.citymustgrow.core.defense.Threat;
+import com.devscafe.citymustgrow.core.defense.troop.TroopTree;
 import com.devscafe.citymustgrow.core.village.Incidents;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.Village;
@@ -43,6 +44,12 @@ final class Garrisons {
 
     static GarrisonPanel of(ServerLevel level, Village village, int cap, Optional<LevelDefense.Report> report,
                             List<UUID> lent, MarketOffer.Anchor anchor) {
+        return of(level, village, cap, report, lent, anchor, TroopTree.EMPTY, new TroopsSavedData());
+    }
+
+    /** With each soldier's troop: tier, experience, and the branches the player may choose among. */
+    static GarrisonPanel of(ServerLevel level, Village village, int cap, Optional<LevelDefense.Report> report,
+                            List<UUID> lent, MarketOffer.Anchor anchor, TroopTree tree, TroopsSavedData troops) {
         Map<UUID, GuardOrder> orders = report.map(found -> found.guards().stream()
                         .collect(Collectors.toMap(GuardOrder::guard, Function.identity(), (first, second) -> first)))
                 .orElse(Map.of());
@@ -50,8 +57,8 @@ final class Garrisons {
         village.census().livingPeople().stream()
                 .filter(Inhabitant::inDefense)
                 .sorted(Comparator.comparing(Inhabitant::fullName).thenComparing(person -> person.id().toString()))
-                .forEach(person -> guards.add(guard(level, person.body(), person.fullName(),
-                        person.office().map(Object::toString).orElse(""), false, orders)));
+                .forEach(person -> guards.add(troop(guard(level, person.body(), person.fullName(),
+                        person.office().map(Object::toString).orElse(""), false, orders), person, tree, troops)));
         lent.forEach(id -> {
             var body = level.getEntity(id);
             if (body instanceof Actor actor) {
@@ -91,6 +98,19 @@ final class Garrisons {
             return new GarrisonPanel.Guard(living.getId(), name, office, lent, order, weapon, living.getArmorValue(), health);
         }
         return new GarrisonPanel.Guard(-1, name, office, lent, order, "", 0, 100);
+    }
+
+    /** The guard with their troop's tier, experience and branches, if their office is a troop's. */
+    private static GarrisonPanel.Guard troop(GarrisonPanel.Guard guard, Inhabitant person, TroopTree tree, TroopsSavedData troops) {
+        var troop = person.office().flatMap(tree::troop);
+        if (troop.isEmpty() || person.body().isEmpty()) {
+            return guard;
+        }
+        var soldier = person.body().get();
+        return new GarrisonPanel.Guard(guard.entity(), guard.name(), guard.office(), guard.lent(), guard.order(), guard.weapon(),
+                guard.armor(), guard.health(), troop.get().tier(), (int) Math.min(Integer.MAX_VALUE, troops.xp(soldier)),
+                (int) troop.get().xp(), troop.get().upgradesTo().stream().map(Object::toString).toList(),
+                troops.choice(soldier).map(Object::toString).orElse(""));
     }
 
     /** {@code HoldRally} → {@code hold_rally}. */

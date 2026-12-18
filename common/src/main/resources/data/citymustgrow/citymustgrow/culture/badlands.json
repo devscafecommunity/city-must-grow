@@ -1,0 +1,23 @@
+{
+  "name": "citymustgrow.culture.badlands",
+  "landscapes": [
+    "badlands"
+  ],
+  "recruit": "citymustgrow:troop/badlands/recruit",
+  "founding": [
+    "citymustgrow:troop/badlands/footman",
+    "citymustgrow:troop/badlands/crossbowman",
+    "citymustgrow:troop/badlands/footman",
+    "citymustgrow:troop/badlands/crossbowman"
+  ],
+  "signature": "citymustgrow:troop/badlands/mesa_arbalest",
+  "mix": {
+    "infantry": 2,
+    "polearm": 1,
+    "archer": 1,
+    "crossbow": 3,
+    "skirmisher": 1
+  },
+  "primary": "#B5562A",
+  "secondary": "#3A2A22"
+}

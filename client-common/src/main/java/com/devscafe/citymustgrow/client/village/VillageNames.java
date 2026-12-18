@@ -55,13 +55,21 @@ public final class VillageNames {
         return Component.translatableWithFallback("citymustgrow.chronicle." + key, pretty(key) + " (%s)", amount);
     }
 
-    /** Vanilla professions by their own name; the mod's jobs by {@code citymustgrow.job.<name>}. */
+    /**
+     * Vanilla professions by their own name; the mod's jobs by {@code citymustgrow.job.<name>}; troops by
+     * {@code citymustgrow.troop.<culture>.<name>}.
+     */
     public static Component job(String id) {
         var parsed = Identifier.tryParse(id);
         if (parsed != null && parsed.getNamespace().equals("minecraft")) {
             return Component.translatableWithFallback("entity.minecraft.villager." + parsed.getPath(), pretty(parsed.getPath()));
         }
         var path = path(id);
+        if (path.startsWith("troop/")) {
+            // A troop (decision arvores-de-tropas): citymustgrow:troop/desert/spearman → citymustgrow.troop.desert.spearman.
+            return Component.translatableWithFallback("citymustgrow." + path.replace('/', '.'),
+                    pretty(path.substring(path.lastIndexOf('/') + 1)));
+        }
         var language = net.minecraft.locale.Language.getInstance();
         if (!language.has("citymustgrow.job." + path) && language.has("citymustgrow.persona." + path)) {
             return Component.translatable("citymustgrow.persona." + path);

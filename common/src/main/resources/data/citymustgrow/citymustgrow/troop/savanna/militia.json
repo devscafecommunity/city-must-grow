@@ -1,0 +1,30 @@
+{
+  "name": "citymustgrow.troop.savanna.militia",
+  "tier": 2,
+  "line": "militia",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/savanna/footman",
+    "citymustgrow:troop/savanna/spearman",
+    "citymustgrow:troop/savanna/hunter",
+    "citymustgrow:troop/savanna/scout"
+  ],
+  "xp": 80,
+  "cost": [
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#A8803A",
+  "insignia": "#4E6B2A",
+  "equipment": {
+    "mainhand": "minecraft:stone_spear",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate"
+  },
+  "scale": 1.0,
+  "max_health": 22,
+  "attack_damage": 1.5,
+  "combatant": true
+}

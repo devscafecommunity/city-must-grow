@@ -1,0 +1,34 @@
+{
+  "name": "citymustgrow.troop.savanna.veteran_spearman",
+  "tier": 5,
+  "line": "polearm",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/savanna/thorn_wall"
+  ],
+  "xp": 400,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 6
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#A8803A",
+  "insignia": "#4E6B2A",
+  "equipment": {
+    "mainhand": "minecraft:iron_spear",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.08,
+  "max_health": 34,
+  "attack_damage": 3,
+  "combatant": true
+}

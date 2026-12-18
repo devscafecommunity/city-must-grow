@@ -1,0 +1,30 @@
+{
+  "name": "citymustgrow.troop.taiga.militia",
+  "tier": 2,
+  "line": "militia",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/taiga/footman",
+    "citymustgrow:troop/taiga/spearman",
+    "citymustgrow:troop/taiga/hunter",
+    "citymustgrow:troop/taiga/scout"
+  ],
+  "xp": 80,
+  "cost": [
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#2F4A32",
+  "insignia": "#7A5230",
+  "equipment": {
+    "mainhand": "minecraft:stone_sword",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate"
+  },
+  "scale": 1.0,
+  "max_health": 22,
+  "attack_damage": 1.5,
+  "combatant": true
+}

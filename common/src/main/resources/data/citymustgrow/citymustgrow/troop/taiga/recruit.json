@@ -1,0 +1,21 @@
+{
+  "name": "citymustgrow.troop.taiga.recruit",
+  "tier": 1,
+  "line": "recruit",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/taiga/militia"
+  ],
+  "xp": 40,
+  "cost": [],
+  "clothes_color": "#2F4A32",
+  "insignia": "#7A5230",
+  "equipment": {
+    "mainhand": "minecraft:wooden_sword",
+    "head": "minecraft:leather_helmet"
+  },
+  "scale": 1.0,
+  "max_health": 20,
+  "attack_damage": 1,
+  "combatant": true
+}

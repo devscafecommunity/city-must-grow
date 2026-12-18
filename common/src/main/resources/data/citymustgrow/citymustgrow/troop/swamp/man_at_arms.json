@@ -1,0 +1,34 @@
+{
+  "name": "citymustgrow.troop.swamp.man_at_arms",
+  "tier": 4,
+  "line": "infantry",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/swamp/sergeant"
+  ],
+  "xp": 250,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 4
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#4A5A3A",
+  "insignia": "#6A3E6E",
+  "equipment": {
+    "mainhand": "minecraft:iron_axe",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.05,
+  "max_health": 30,
+  "attack_damage": 2.5,
+  "combatant": true
+}

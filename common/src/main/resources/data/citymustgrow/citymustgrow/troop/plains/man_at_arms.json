@@ -1,0 +1,34 @@
+{
+  "name": "citymustgrow.troop.plains.man_at_arms",
+  "tier": 4,
+  "line": "infantry",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/plains/sergeant"
+  ],
+  "xp": 250,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 4
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#3C5A8C",
+  "insignia": "#D8B040",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:chainmail_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.05,
+  "max_health": 30,
+  "attack_damage": 2.5,
+  "combatant": true
+}
