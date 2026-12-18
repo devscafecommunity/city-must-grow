@@ -77,6 +77,58 @@ relação sobe 12. A vila não espera pelo favor: compra, recolhe e constrói co
 - **Conversas ouvidas**: dois villagers juntos (no sino ou à vontade) conversam entre si sobre as
   novidades e o que o jogador fez. Quem passa perto ouve uma linha, como em KCD.
 
+### Diálogos mais ricos
+
+As linhas deixaram de ser uma por situação. Cada coisa pode ser dita de 2 a 6 maneiras (chave
+`<base>.<n>`). A escolha continua determinística: pela pessoa, pelo dia e pelo tema; nas conversas
+ouvidas, também pelo momento. Todas as linhas existem em pt_pt e en_us, e o `DialogueWordsTest`
+garante três coisas:
+
+- toda a linha dita tem palavras nas duas línguas;
+- toda a linha traduzida é dita por alguém;
+- as duas línguas usam os mesmos argumentos.
+
+**Feitio** (`core.social.Temper`), tirado da identidade e igual para a vida toda:
+
+| Feitio | Como é |
+|---|---|
+| alegre | caloroso, ri-se com facilidade |
+| rabugento | resmunga por tudo, mas quer bem |
+| tímido | poucas palavras, desvia o olhar |
+| tagarela | sabe da vida de todos e conta |
+| sensato | fala devagar, por provérbios |
+
+O feitio dá o cumprimento de quem não é amigo, a resposta "nada de novo" e uma parte da conversa
+ouvida.
+
+**Estado de espírito da vila** (`core.social.Mood`):
+
+- valores: calma, próspera, com medo (ameaças), com fome (racionamento), de luto (mortes);
+- prioridade: luto, depois fome, depois medo;
+- efeito: um cumprimento em cada três fala disso enquanto a vila está em apuros; as respostas sobre
+  a vila também falam de luto e de medo.
+
+**Conversa com o jogador.**
+
+- **Ofício:** cada uma das 13 profissões vanilla e cada um dos 11 ofícios do mod (guarda, arqueiro,
+  construtor, lenhador...) tem linhas próprias. Um mestre (nível 5) ou um novato (nível 1) às vezes
+  fala como tal.
+- **Confidências:** um confidente conta às vezes um segredo ou uma confidência sobre a vila.
+- **Presentes e favores:** são agradecidos de várias maneiras.
+
+**Conversas ouvidas: duas pessoas, duas falas.** Quem passa ouve um diz e, 3 s depois, o outro
+responde, na barra de ação. O assunto é sorteado entre o que há para dizer, e o que pesa mais sai
+mais vezes:
+
+- a novidade da crónica;
+- o que pensam do jogador (amigo ou hostil);
+- o parentesco entre os dois: casal, pai ou mãe e filho, irmãos;
+- o estado de espírito da vila;
+- a obra que a vila quer;
+- o ofício de quem fala;
+- a hora do dia;
+- o feitio de quem fala.
+
 ## Consequências
 
 - O cartão do villager cresce: faixa de relação, temas e presente. O protocolo ganha
@@ -90,4 +142,7 @@ relação sobe 12. A vila não espera pelo favor: compra, recolhe e constrói co
   é a única fonte para o mercado).
 - Opiniões sobre o líder e decretos (Fase 8, decretos), fações e eleições.
 - Gostos e linhas por data pack.
+- pt_br: o jogo cai para en_us num cliente em português do Brasil; as linhas estão só em pt_pt e
+  en_us.
+- O tempo do mundo (chuva, trovoada) nas conversas: o `core` não o sabe hoje.
 - Vozes e animações próprias.

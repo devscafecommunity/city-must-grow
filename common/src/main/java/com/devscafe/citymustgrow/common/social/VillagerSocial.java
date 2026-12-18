@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.core.social.Conversation;
 import com.devscafe.citymustgrow.core.social.Conversation.Topic;
 import com.devscafe.citymustgrow.core.social.Deed;
 import com.devscafe.citymustgrow.core.social.Line;
+import com.devscafe.citymustgrow.core.social.Mood;
 import com.devscafe.citymustgrow.core.social.Relation;
 import com.devscafe.citymustgrow.core.social.Tastes;
 import com.devscafe.citymustgrow.core.village.Incidents;
@@ -69,6 +70,15 @@ public final class VillagerSocial {
     private final Map<UUID, Map<UUID, Long>> greeted = new HashMap<>();
     /** When each player last overheard anyone (game time). */
     private final Map<UUID, Long> overheard = new HashMap<>();
+    /** The answer each player is still to hear of a talk they overheard. */
+    private final Map<UUID, Answering> answers = new HashMap<>();
+
+    /** An answer still to be heard: shown from {@code next} (game time); {@code since}, when the talk began. */
+    private record Answering(Component line, long since, long next) {
+    }
+
+    /** The answer of a talk overheard comes this long after what was said (ticks): time to read it. */
+    static final long ANSWER_TICKS = 60;
 
     public VillagerSocial(Supplier<Optional<ServerRuntime>> runtime) {
         this.runtime = runtime;
@@ -129,7 +139,8 @@ public final class VillagerSocial {
         var acquaintances = data.of(village.id());
         long day = village.day();
         if (held.isEmpty()) {
-            return Optional.of(says(body, Line.of("citymustgrow.talk.gift.nothing"), acquaintances.of(id, player.getUUID())));
+            return Optional.of(says(body, Conversation.gift(id, Conversation.Gift.NOTHING, Optional.empty(), day),
+                    acquaintances.of(id, player.getUUID())));
         }
         var item = Goods.id(held.getItem());
         var favour = acquaintances.favour(id, player.getUUID()).filter(open -> open.item().equals(item));
@@ -142,23 +153,22 @@ public final class VillagerSocial {
             data.setDirty();
             var left = acquaintances.favour(id, player.getUUID());
             var line = left.isPresent()
-                    ? Line.of("citymustgrow.talk.favour.thanks", Line.Part.number(left.get().remaining()),
-                            Line.Part.of(Line.Kind.ITEM, item.toString()))
-                    : Line.of("citymustgrow.talk.favour.done");
+                    ? Conversation.favourThanks(id, left.get().remaining(), item, day)
+                    : Conversation.favourDone(id, day);
             return Optional.of(says(body, line, acquaintances.of(id, player.getUUID())));
         }
         var tastes = Tastes.of(id, profession(body, person.get().inhabitant()));
         int worth = tastes.worth(item);
         if (worth == 0) {
-            return Optional.of(says(body, Line.of("citymustgrow.talk.gift.refused", Line.Part.of(Line.Kind.ITEM, item.toString())),
+            return Optional.of(says(body, Conversation.gift(id, Conversation.Gift.REFUSED, Optional.of(item), day),
                     acquaintances.of(id, player.getUUID())));
         }
         held.consume(1, player);
         var relation = acquaintances.gift(id, player.getUUID(), worth, day);
         data.setDirty();
-        String how = worth >= Tastes.LOVED ? "loved" : worth >= Tastes.LIKED ? "liked" : worth > 0 ? "plain" : "disliked";
-        return Optional.of(says(body, Line.of("citymustgrow.talk.gift." + how, Line.Part.of(Line.Kind.ITEM, item.toString())),
-                relation));
+        var how = worth >= Tastes.LOVED ? Conversation.Gift.LOVED : worth >= Tastes.LIKED ? Conversation.Gift.LIKED
+                : worth > 0 ? Conversation.Gift.PLAIN : Conversation.Gift.DISLIKED;
+        return Optional.of(says(body, Conversation.gift(id, how, Optional.of(item), day), relation));
     }
 
     /**
@@ -186,12 +196,17 @@ public final class VillagerSocial {
             if (player.isSpectator() || !player.isAlive()) {
                 continue;
             }
+            if (answering(player, now)) {
+                // A talk overheard is still going on: its answer comes before anything else.
+                continue;
+            }
             var village = dimension.villageAt(player.blockPosition());
             if (village.isEmpty()) {
                 continue;
             }
-            greet(level, village.get(), player, now);
-            overhear(level, village.get(), player, now);
+            var mood = mood(dimension, village.get());
+            greet(level, village.get(), player, mood, now);
+            overhear(dimension, village.get(), player, mood, now);
         }
         if (now % com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY < STEP_TICKS) {
             var data = social(level);
@@ -200,7 +215,26 @@ public final class VillagerSocial {
         }
     }
 
-    private void greet(ServerLevel level, Village village, ServerPlayer player, long now) {
+    /** Shows the next line of a talk {@code player} overhears, when its time comes; whether one is still to come. */
+    private boolean answering(ServerPlayer player, long now) {
+        var talk = answers.get(player.getUUID());
+        if (talk == null) {
+            return false;
+        }
+        if (now >= talk.next() || now < talk.since()) {
+            player.displayClientMessage(talk.line(), true);
+            answers.remove(player.getUUID());
+        }
+        return true;
+    }
+
+    /** What weighs on {@code village} these days. */
+    static Mood mood(DimensionRuntime dimension, Village village) {
+        return Mood.of(village.life().rationing(), village.lately(Incidents.Kind.HOSTILES_SEEN),
+                village.lately(Incidents.Kind.VILLAGERS_KILLED), dimension.growth().prosperity(village));
+    }
+
+    private void greet(ServerLevel level, Village village, ServerPlayer player, Mood mood, long now) {
         var near = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(GREET_REACH),
                         body -> (body instanceof Villager villager && !villager.isBaby() || body instanceof Actor)
                                 && body.hasLineOfSight(player))
@@ -217,7 +251,7 @@ public final class VillagerSocial {
             }
             last.put(player.getUUID(), now);
             var band = relation(level, new Person(village, person.get()), player.getUUID()).band();
-            var line = Ambient.greeting(person.get().id(), band, Ambient.Time.of(level.getDayTime()),
+            var line = Ambient.greeting(person.get().id(), band, Ambient.Time.of(level.getDayTime()), mood,
                     player.getName().getString(), village.day());
             player.displayClientMessage(Component.translatable("citymustgrow.greet.said", Component.literal(person.get().given()),
                     spoken(line).component(Spoken::plainJob)), true);
@@ -226,7 +260,8 @@ public final class VillagerSocial {
         }
     }
 
-    private void overhear(ServerLevel level, Village village, ServerPlayer player, long now) {
+    private void overhear(DimensionRuntime dimension, Village village, ServerPlayer player, Mood mood, long now) {
+        var level = dimension.level();
         Long last = overheard.get(player.getUUID());
         if (last != null && now - last < Ambient.OVERHEAR_TICKS && now >= last) {
             return;
@@ -243,12 +278,50 @@ public final class VillagerSocial {
             }
             overheard.put(player.getUUID(), now);
             var band = relation(level, new Person(village, who.get()), player.getUUID()).band();
-            var line = Ambient.overheard(who.get().id(), who.get().given(), to.get().given(), band, player.getName().getString(),
-                    village.life().chronicle().entries(), village.day());
-            player.displayClientMessage(spoken(line).component(Spoken::plainJob).copy()
-                    .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC), true);
+            var scene = new Ambient.Scene(voice(speaker, who.get()), voice(listener.get(), to.get()), kin(who.get(), to.get()), band,
+                    player.getName().getString(), village.life().chronicle().entries(), mood, wanted(dimension, village),
+                    Ambient.Time.of(level.getDayTime()), village.day(), now / Ambient.OVERHEAR_TICKS);
+            var talk = Ambient.exchange(scene);
+            player.displayClientMessage(overheardLine(talk.getFirst()), true);
+            // The other answers a moment later, when the first has been read.
+            answers.put(player.getUUID(), new Answering(overheardLine(talk.getLast()), now, now + ANSWER_TICKS));
             return;
         }
+    }
+
+    private static Component overheardLine(Line line) {
+        return spoken(line).component(Spoken::plainJob).copy()
+                .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC);
+    }
+
+    /** One of two who talk, as the talk knows them. */
+    private static Ambient.Voice voice(Entity body, Inhabitant inhabitant) {
+        var job = inhabitant.serving() ? inhabitant.office() : profession(body, inhabitant);
+        return new Ambient.Voice(inhabitant.id(), inhabitant.given(), job);
+    }
+
+    /** What {@code listener} is to {@code speaker}. */
+    static Ambient.Kin kin(Inhabitant speaker, Inhabitant listener) {
+        if (speaker.spouse().filter(listener.id()::equals).isPresent()) {
+            return Ambient.Kin.SPOUSES;
+        }
+        if (listener.parents().contains(speaker.id())) {
+            return Ambient.Kin.PARENT;
+        }
+        if (speaker.parents().contains(listener.id())) {
+            return Ambient.Kin.CHILD;
+        }
+        if (speaker.parents().stream().anyMatch(listener.parents()::contains)) {
+            return Ambient.Kin.SIBLINGS;
+        }
+        return Ambient.Kin.NONE;
+    }
+
+    /** What the village builds or wants built next, if anything. */
+    private static Optional<ResourceId> wanted(DimensionRuntime dimension, Village village) {
+        return village.construction().map(construction -> construction.lot().building())
+                .or(() -> dimension.growth().lastDecision(village.id()).stream()
+                        .filter(attempt -> attempt.outcome() != Outcome.STARTED).map(attempt -> attempt.building()).findFirst());
     }
 
     /** What {@code person} knows, as the conversation reads it. */
@@ -272,9 +345,7 @@ public final class VillagerSocial {
                         book.capitalOf(other.id()).filter(other.id()::equals).isPresent()))
                 .toList();
         var growth = dimension.growth();
-        var wanted = village.construction().map(construction -> construction.lot().building())
-                .or(() -> growth.lastDecision(village.id()).stream()
-                        .filter(attempt -> attempt.outcome() != Outcome.STARTED).map(attempt -> attempt.building()).findFirst());
+        var wanted = wanted(dimension, village);
         return new Conversation.Facts(village.name(), job, serving, level, child, spouse, children, parents,
                 village.life().chronicle().entries(), rumours, village.lately(Incidents.Kind.HOSTILES_SEEN),
                 village.lately(Incidents.Kind.VILLAGERS_KILLED), growth.prosperity(village), village.life().rationing(), wanted,
@@ -337,6 +408,7 @@ public final class VillagerSocial {
     public void forgetAmbient() {
         greeted.clear();
         overheard.clear();
+        answers.clear();
     }
 
     /** The acquaintances of {@code village} in {@code level} (GameTests and commands). */

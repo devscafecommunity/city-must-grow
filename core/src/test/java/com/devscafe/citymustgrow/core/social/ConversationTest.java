@@ -60,21 +60,23 @@ class ConversationTest {
     void rumours_are_for_friends() {
         var known = new Facts("Ribeira", Optional.empty(), false, 0, false, Optional.empty(), 0, List.of(), List.of(),
                 List.of(new Rumour("Vila Nova", 6, true)), 0, 0, 50, false, Optional.empty(), Optional.empty());
-        assertThat(say(0, Topic.RUMOURS, known).key()).isEqualTo("citymustgrow.talk.rumours.stranger");
+        assertThat(say(0, Topic.RUMOURS, known).key()).startsWith("citymustgrow.talk.rumours.stranger.");
         var told = say(20, Topic.RUMOURS, known);
-        assertThat(told.key()).isEqualTo("citymustgrow.talk.rumours.capital");
+        assertThat(told.key()).startsWith("citymustgrow.talk.rumours.capital.");
         assertThat(told.args()).containsExactly(Line.Part.text("Vila Nova"));
-        assertThat(say(20, Topic.RUMOURS, facts()).key()).isEqualTo("citymustgrow.talk.rumours.none");
+        assertThat(say(20, Topic.RUMOURS, facts()).key()).startsWith("citymustgrow.talk.rumours.none.");
     }
 
     @Test
     void work_has_words_for_each_trade_and_a_generic_line() {
         var line = say(0, Topic.WORK, facts());
-        assertThat(line.key()).isEqualTo("citymustgrow.talk.work.minecraft.farmer");
-        assertThat(line.fallback()).isEqualTo("citymustgrow.talk.work.generic");
+        assertThat(line.key()).startsWith("citymustgrow.talk.work.minecraft.farmer.");
+        assertThat(line.fallback()).startsWith("citymustgrow.talk.work.generic.");
         var guard = new Facts("Ribeira", Optional.of(ResourceId.parse("citymustgrow:guard")), true, 0, false, Optional.empty(),
                 0, List.of(), List.of(), List.of(), 0, 0, 50, false, Optional.empty(), Optional.empty());
-        assertThat(say(0, Topic.WORK, guard).key()).isEqualTo("citymustgrow.talk.work.serving");
+        var serving = say(0, Topic.WORK, guard);
+        assertThat(serving.key()).startsWith("citymustgrow.talk.work.office.citymustgrow.guard.");
+        assertThat(serving.fallback()).startsWith("citymustgrow.talk.work.serving.");
     }
 
     @Test
@@ -82,17 +84,17 @@ class ConversationTest {
         var married = new Facts("Ribeira", Optional.empty(), false, 0, false, Optional.of("Ana Silva"), 2, List.of(), List.of(),
                 List.of(), 0, 0, 50, false, Optional.empty(), Optional.empty());
         var line = say(0, Topic.FAMILY, married);
-        assertThat(line.key()).isEqualTo("citymustgrow.talk.family.married_children");
+        assertThat(line.key()).startsWith("citymustgrow.talk.family.married_children.");
         assertThat(line.args()).containsExactly(Line.Part.text("Ana Silva"), Line.Part.number(2));
-        assertThat(say(0, Topic.FAMILY, facts()).key()).isEqualTo("citymustgrow.talk.family.alone");
+        assertThat(say(0, Topic.FAMILY, facts()).key()).startsWith("citymustgrow.talk.family.alone.");
     }
 
     @Test
     void the_village_is_hungry_or_doing_well() {
         var hungry = new Facts("Ribeira", Optional.empty(), false, 0, false, Optional.empty(), 0, List.of(), List.of(),
                 List.of(), 0, 0, 20, true, Optional.empty(), Optional.empty());
-        assertThat(say(0, Topic.VILLAGE, hungry).key()).isEqualTo("citymustgrow.talk.village.hungry");
-        assertThat(say(0, Topic.VILLAGE, facts()).key()).isEqualTo("citymustgrow.talk.village.good");
+        assertThat(say(0, Topic.VILLAGE, hungry).key()).startsWith("citymustgrow.talk.village.hungry.");
+        assertThat(say(0, Topic.VILLAGE, facts()).key()).startsWith("citymustgrow.talk.village.good.");
     }
 
     @Test
@@ -100,35 +102,103 @@ class ConversationTest {
         var lacking = new Facts("Ribeira", Optional.empty(), false, 0, false, Optional.empty(), 0, List.of(), List.of(),
                 List.of(), 0, 0, 50, false, Optional.empty(), Optional.of(new Need(PLANKS, 200)));
         var answer = Conversation.answer(PERSON, at(0), Topic.FAVOUR, lacking, Optional.empty(), 10);
-        assertThat(answer.line().key()).isEqualTo("citymustgrow.talk.favour.ask");
+        assertThat(answer.line().key()).startsWith("citymustgrow.talk.favour.ask.");
         var favour = answer.asked().orElseThrow();
         assertThat(favour.wanted()).isEqualTo(Conversation.MOST_ASKED);
 
         var reminded = Conversation.answer(PERSON, at(0), Topic.FAVOUR, lacking, Optional.of(favour.bringing(2)), 11);
-        assertThat(reminded.line().key()).isEqualTo("citymustgrow.talk.favour.open");
+        assertThat(reminded.line().key()).startsWith("citymustgrow.talk.favour.open.");
         assertThat(reminded.line().args().getFirst().amount()).isEqualTo(Conversation.MOST_ASKED - 2L);
         assertThat(reminded.asked()).isEmpty();
-        assertThat(say(0, Topic.FAVOUR, facts()).key()).isEqualTo("citymustgrow.talk.favour.none");
+        assertThat(say(0, Topic.FAVOUR, facts()).key()).startsWith("citymustgrow.talk.favour.none.");
     }
 
     @Test
-    void greetings_and_talk_overheard_follow_the_relation() {
-        assertThat(Ambient.greeting(PERSON, Band.FRIEND, Ambient.Time.MORNING, "Steve", 3))
-                .isEqualTo(Line.of("citymustgrow.greet.friend.morning", Line.Part.text("Steve")));
-        assertThat(Ambient.greeting(PERSON, Band.NEUTRAL, Ambient.Time.NIGHT, "Steve", 3).key())
-                .isEqualTo("citymustgrow.greet.neutral.night");
-        assertThat(Ambient.greeting(PERSON, Band.HOSTILE, Ambient.Time.DAY, "Steve", 3).key()).startsWith("citymustgrow.greet.hostile.");
+    void greetings_follow_the_relation_the_temper_and_the_mood() {
+        var temper = Temper.of(PERSON).key();
+        assertThat(Ambient.greeting(PERSON, Band.FRIEND, Ambient.Time.MORNING, Mood.CALM, "Steve", 3).key())
+                .startsWith("citymustgrow.greet.friend.morning.");
+        assertThat(Ambient.greeting(PERSON, Band.FRIEND, Ambient.Time.MORNING, Mood.CALM, "Steve", 3).args())
+                .containsExactly(Line.Part.text("Steve"));
+        assertThat(Ambient.greeting(PERSON, Band.NEUTRAL, Ambient.Time.NIGHT, Mood.CALM, "Steve", 3).key())
+                .isEqualTo("citymustgrow.greet." + temper + ".night");
+        assertThat(Ambient.greeting(PERSON, Band.HOSTILE, Ambient.Time.DAY, Mood.CALM, "Steve", 3).key())
+                .startsWith("citymustgrow.greet.hostile.");
+        var mourning = new java.util.TreeSet<String>();
+        for (long day = 0; day < 30; day++) {
+            mourning.add(Ambient.greeting(PERSON, Band.NEUTRAL, Ambient.Time.DAY, Mood.MOURNING, "Steve", day).key());
+        }
+        assertThat(mourning).anyMatch(key -> key.startsWith("citymustgrow.greet.mood.mourning."))
+                .anyMatch(key -> key.equals("citymustgrow.greet." + temper + ".day"));
         assertThat(Ambient.Time.of(0)).isEqualTo(Ambient.Time.MORNING);
         assertThat(Ambient.Time.of(6_000)).isEqualTo(Ambient.Time.DAY);
         assertThat(Ambient.Time.of(12_000)).isEqualTo(Ambient.Time.EVENING);
         assertThat(Ambient.Time.of(18_000)).isEqualTo(Ambient.Time.NIGHT);
+    }
 
-        var keys = new java.util.TreeSet<String>();
-        for (long day = 0; day < 40; day++) {
-            keys.add(Ambient.overheard(PERSON, "Ana", "Rui", Band.HOSTILE, "Steve",
-                    List.of(new Chronicle.Entry(day, "born", 1)), day).key());
+    @Test
+    void a_temper_is_for_life_and_the_village_has_all_of_them() {
+        assertThat(Temper.of(PERSON)).isEqualTo(Temper.of(new InhabitantId(new UUID(5, 6))));
+        var tempers = java.util.EnumSet.noneOf(Temper.class);
+        for (int i = 0; i < 200; i++) {
+            tempers.add(Temper.of(new InhabitantId(new UUID(i * 7919L, i * 104729L))));
         }
-        assertThat(keys).contains("citymustgrow.gossip.news", "citymustgrow.gossip.player.bad")
-                .noneMatch(key -> key.equals("citymustgrow.gossip.player.good"));
+        assertThat(tempers).containsExactlyInAnyOrder(Temper.values());
+    }
+
+    @Test
+    void the_mood_puts_grief_before_hunger_and_hunger_before_fear() {
+        assertThat(Mood.of(true, 3, 1, 90)).isEqualTo(Mood.MOURNING);
+        assertThat(Mood.of(true, 3, 0, 90)).isEqualTo(Mood.HUNGRY);
+        assertThat(Mood.of(false, 3, 0, 90)).isEqualTo(Mood.AFRAID);
+        assertThat(Mood.of(false, 0, 0, 90)).isEqualTo(Mood.THRIVING);
+        assertThat(Mood.of(false, 0, 0, 30)).isEqualTo(Mood.CALM);
+    }
+
+    private static Ambient.Scene scene(Band band, Ambient.Kin kin, Mood mood, long moment) {
+        return new Ambient.Scene(new Ambient.Voice(PERSON, "Ana", Optional.of(FARMER)),
+                new Ambient.Voice(new InhabitantId(new UUID(7, 8)), "Rui", Optional.empty()), kin, band, "Steve",
+                List.of(new Chronicle.Entry(9, "born", 1)), mood, Optional.empty(), Ambient.Time.DAY, 10, moment);
+    }
+
+    @Test
+    void two_people_overheard_say_something_and_answer_it() {
+        var talk = Ambient.exchange(scene(Band.NEUTRAL, Ambient.Kin.NONE, Mood.CALM, 0));
+        assertThat(talk).hasSize(2);
+        assertThat(talk.getFirst().key()).startsWith("citymustgrow.gossip.").endsWith(".a");
+        assertThat(talk.getLast().key()).isEqualTo(talk.getFirst().key().replaceAll("\\.a$", ".b"));
+        assertThat(talk.getFirst().args().subList(0, 2)).containsExactly(Line.Part.text("Ana"), Line.Part.text("Rui"));
+        assertThat(talk.getLast().args().subList(0, 2)).containsExactly(Line.Part.text("Rui"), Line.Part.text("Ana"));
+        assertThat(Ambient.exchange(scene(Band.NEUTRAL, Ambient.Kin.NONE, Mood.CALM, 0))).isEqualTo(talk);
+    }
+
+    @Test
+    void what_is_overheard_follows_the_player_the_family_and_the_mood() {
+        var hostile = subjects(Band.HOSTILE, Ambient.Kin.SPOUSES, Mood.HUNGRY);
+        assertThat(hostile).contains("news", "player.bad", "kin.spouses", "mood.hungry", "work", "time.day")
+                .doesNotContain("player.good", "kin.parent", "mood.afraid");
+        assertThat(subjects(Band.FRIEND, Ambient.Kin.PARENT, Mood.CALM)).contains("player.good", "kin.parent")
+                .doesNotContain("player.bad", "kin.spouses", "mood.hungry");
+    }
+
+    /** What the two talk about over many moments: the key without its prefix and its variant. */
+    private static java.util.Set<String> subjects(Band band, Ambient.Kin kin, Mood mood) {
+        var subjects = new java.util.TreeSet<String>();
+        for (long moment = 0; moment < 300; moment++) {
+            var key = Ambient.exchange(scene(band, kin, mood, moment)).getFirst().key();
+            subjects.add(key.substring("citymustgrow.gossip.".length()).replaceAll("\\.\\d+\\.a$", ""));
+        }
+        return subjects;
+    }
+
+    @Test
+    void a_confidant_tells_secrets_and_gifts_are_thanked_in_many_ways() {
+        var keys = new java.util.TreeSet<String>();
+        for (long day = 0; day < 60; day++) {
+            keys.add(Conversation.answer(PERSON, at(90), Topic.VILLAGE, facts(), Optional.empty(), day).line().key());
+            keys.add(Conversation.gift(PERSON, Conversation.Gift.LOVED, Optional.of(PLANKS), day).key());
+        }
+        assertThat(keys).anyMatch(key -> key.startsWith("citymustgrow.talk.confide."));
+        assertThat(keys.stream().filter(key -> key.startsWith("citymustgrow.talk.gift.loved.")).count()).isGreaterThan(1);
     }
 }

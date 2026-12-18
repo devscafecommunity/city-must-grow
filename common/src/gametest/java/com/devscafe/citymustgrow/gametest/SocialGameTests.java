@@ -119,19 +119,22 @@ final class SocialGameTests {
         helper.assertTrue(card.filter(VillagerCard::known).isPresent() && card.get().relation() == 0
                 && card.get().band().equals("neutral"), "the card of someone of the census tells how they stand: " + card);
         helper.assertTrue(talked, "asking about the news from the card is answered");
-        helper.assertTrue(rumours.map(VillagerSays::line).filter(line -> line.key().equals("citymustgrow.talk.rumours.stranger"))
+        helper.assertTrue(rumours.map(VillagerSays::line).filter(line -> line.key().startsWith("citymustgrow.talk.rumours.stranger."))
                 .isPresent(), "a stranger hears no rumours: " + rumours);
-        helper.assertTrue(family.filter(says -> says.line().key().equals("citymustgrow.talk.family.married")
+        helper.assertTrue(family.filter(says -> says.line().key().startsWith("citymustgrow.talk.family.married.")
                         && says.line().args().getFirst().value().equals(spouse.fullName())).isPresent(),
                 "they tell of their spouse: " + family);
-        helper.assertTrue(work.filter(says -> says.line().key().equals("citymustgrow.talk.work.minecraft.toolsmith")).isPresent(),
+        // The trade's own words, or a novice's or master's words that name it.
+        helper.assertTrue(work.filter(says -> says.line().key().startsWith("citymustgrow.talk.work.minecraft.toolsmith.")
+                || (says.line().key().startsWith("citymustgrow.talk.work.novice.") || says.line().key().startsWith("citymustgrow.talk.work.master."))
+                && says.line().args().getFirst().value().equals("minecraft:toolsmith")).isPresent(),
                 "they tell of their trade: " + work);
-        helper.assertTrue(refused.filter(says -> says.line().key().equals("citymustgrow.talk.gift.refused")).isPresent()
+        helper.assertTrue(refused.filter(says -> says.line().key().startsWith("citymustgrow.talk.gift.refused.")).isPresent()
                 && dirt == 5, "dirt is no gift, and is not taken: " + refused + ", " + dirt + " left");
-        helper.assertTrue(thanked.filter(says -> says.line().key().equals("citymustgrow.talk.gift.loved")
+        helper.assertTrue(thanked.filter(says -> says.line().key().startsWith("citymustgrow.talk.gift.loved.")
                 && says.relation() == 1 + Tastes.LOVED).isPresent() && left == 2,
                 "what they love is taken one at a time and raises the relation: " + thanked + ", " + left + " left");
-        helper.assertTrue(done.filter(says -> says.line().key().equals("citymustgrow.talk.favour.done")).isPresent()
+        helper.assertTrue(done.filter(says -> says.line().key().startsWith("citymustgrow.talk.favour.done.")).isPresent()
                 && planks == 54 && stocked == 10 && afterFavour == 1 + Tastes.LOVED + Deed.FAVOUR,
                 "the favour takes the ten planks it asked into the stock: " + done + ", " + planks + " left, " + stocked
                         + " stocked, relation " + afterFavour);
