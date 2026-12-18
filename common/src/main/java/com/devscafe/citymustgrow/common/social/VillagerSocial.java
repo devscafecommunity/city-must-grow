@@ -14,6 +14,9 @@ import com.devscafe.citymustgrow.core.social.Conversation.Topic;
 import com.devscafe.citymustgrow.core.social.Deed;
 import com.devscafe.citymustgrow.core.social.Line;
 import com.devscafe.citymustgrow.core.social.Mood;
+import com.devscafe.citymustgrow.core.social.Gesture;
+import com.devscafe.citymustgrow.core.social.Memory;
+import com.devscafe.citymustgrow.core.social.Bond;
 import com.devscafe.citymustgrow.core.social.Relation;
 import com.devscafe.citymustgrow.core.social.Tastes;
 import com.devscafe.citymustgrow.core.village.Incidents;
@@ -23,6 +26,7 @@ import com.devscafe.citymustgrow.protocol.Spoken;
 import com.devscafe.citymustgrow.protocol.VillagerSays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -115,10 +119,50 @@ public final class VillagerSocial {
         long day = village.day();
         var relation = acquaintances.talk(id, player.getUUID(), day);
         var facts = facts(dimension.get(), person.get(), body);
-        var answer = Conversation.answer(id, relation, topic, facts, acquaintances.favour(id, player.getUUID()), day);
-        answer.asked().ifPresent(favour -> acquaintances.ask(id, player.getUUID(), favour));
+        var encounter = Conversation.encounter(id, relation, acquaintances.ties(id, player.getUUID()), topic, facts,
+                acquaintances.favour(id, player.getUUID()), day);
+        encounter.asked().ifPresent(favour -> acquaintances.ask(id, player.getUUID(), favour));
+        if (encounter.recalled()) {
+            acquaintances.recalled(id, player.getUUID());
+        }
+        encounter.keepsake().ifPresent(keepsake -> {
+            // A friend's keepsake, made by their hands: into the player's pack, or at their feet if it is full.
+            BuiltInRegistries.ITEM.getOptional(Identifier.parse(keepsake.item().toString())).ifPresent(item -> {
+                var stack = new net.minecraft.world.item.ItemStack(item, keepsake.count());
+                if (!player.getInventory().add(stack)) {
+                    player.drop(stack, false);
+                }
+            });
+            acquaintances.keepsake(id, player.getUUID(), day);
+        });
         data.setDirty();
-        return Optional.of(says(body, answer.line(), relation));
+        return Optional.of(says(body, encounter.line(), relation));
+    }
+
+    /** {@code player} makes {@code gesture} to {@code body}: how it is taken, and the relation after. */
+    public Optional<VillagerSays> gesture(ServerPlayer player, Entity body, Gesture gesture) {
+        var level = player.level();
+        var person = who(body);
+        var dimension = dimension(level);
+        if (person.isEmpty() || dimension.isEmpty()) {
+            return Optional.empty();
+        }
+        var village = person.get().village();
+        var id = person.get().inhabitant().id();
+        var data = social(level);
+        var acquaintances = data.of(village.id());
+        long day = village.day();
+        var mood = mood(dimension.get(), village);
+        var reaction = gesture.taken(id, acquaintances.of(id, player.getUUID()), acquaintances.ties(id, player.getUUID()), mood, day);
+        var relation = acquaintances.of(id, player.getUUID());
+        if (reaction.counted()) {
+            relation = acquaintances.gesture(id, player.getUUID(), reaction.delta(), day);
+            if (gesture == Gesture.COMFORT && reaction.delta() > 0) {
+                acquaintances.remember(id, player.getUUID(), Memory.of(Memory.Kind.COMFORTED, day));
+            }
+            data.setDirty();
+        }
+        return Optional.of(says(body, reaction.line(), relation));
     }
 
     /**
@@ -164,7 +208,7 @@ public final class VillagerSocial {
                     acquaintances.of(id, player.getUUID())));
         }
         held.consume(1, player);
-        var relation = acquaintances.gift(id, player.getUUID(), worth, day);
+        var relation = acquaintances.gift(id, player.getUUID(), worth, day, Optional.of(item));
         data.setDirty();
         var how = worth >= Tastes.LOVED ? Conversation.Gift.LOVED : worth >= Tastes.LIKED ? Conversation.Gift.LIKED
                 : worth > 0 ? Conversation.Gift.PLAIN : Conversation.Gift.DISLIKED;
@@ -181,7 +225,8 @@ public final class VillagerSocial {
             return;
         }
         var data = social(player.level());
-        data.of(village.id()).deed(village.census(), person.get().id(), player.getUUID(), killed ? Deed.KILLED : Deed.HURT);
+        data.of(village.id()).deed(village.census(), person.get().id(), player.getUUID(), killed ? Deed.KILLED : Deed.HURT,
+                village.day());
         data.setDirty();
     }
 
@@ -278,13 +323,18 @@ public final class VillagerSocial {
             }
             overheard.put(player.getUUID(), now);
             var band = relation(level, new Person(village, who.get()), player.getUUID()).band();
+            long moment = now / Ambient.OVERHEAR_TICKS;
             var scene = new Ambient.Scene(voice(speaker, who.get()), voice(listener.get(), to.get()), kin(who.get(), to.get()), band,
                     player.getName().getString(), village.life().chronicle().entries(), mood, wanted(dimension, village),
-                    Ambient.Time.of(level.getDayTime()), village.day(), now / Ambient.OVERHEAR_TICKS);
+                    Ambient.Time.of(level.getDayTime()), village.day(), moment, third(village, who.get(), to.get(), moment));
             var talk = Ambient.exchange(scene);
-            player.displayClientMessage(overheardLine(talk.getFirst()), true);
+            player.displayClientMessage(overheardLine(talk.lines().getFirst()), true);
             // The other answers a moment later, when the first has been read.
-            answers.put(player.getUUID(), new Answering(overheardLine(talk.getLast()), now, now + ANSWER_TICKS));
+            answers.put(player.getUUID(), new Answering(overheardLine(talk.lines().getLast()), now, now + ANSWER_TICKS));
+            // Word of mouth: what the listener heard of the player moves them a little.
+            if (social(level).of(village.id()).hearsay(to.get().id(), player.getUUID(), talk.hearsay(), village.day())) {
+                social(level).setDirty();
+            }
             return;
         }
     }
@@ -292,6 +342,41 @@ public final class VillagerSocial {
     private static Component overheardLine(Line line) {
         return spoken(line).component(Spoken::plainJob).copy()
                 .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC);
+    }
+
+    /**
+     * Someone the speaker has on their mind, besides the one they talk with: a friend or a rival of
+     * theirs, a different one now and then.
+     */
+    private static Optional<Ambient.Third> third(Village village, Inhabitant speaker, Inhabitant listener, long moment) {
+        var bonded = village.census().livingPeople().stream()
+                .filter(other -> !other.id().equals(speaker.id()) && !other.id().equals(listener.id()))
+                .filter(other -> Bond.between(speaker.id(), other.id()) != Bond.NONE)
+                .toList();
+        if (bonded.isEmpty()) {
+            return Optional.empty();
+        }
+        var other = bonded.get((int) Math.floorMod(moment, (long) bonded.size()));
+        return Optional.of(new Ambient.Third(other.given(), Bond.between(speaker.id(), other.id())));
+    }
+
+    /** Everyone else of the village, as {@code inhabitant} knows them: what they are to them, if kin. */
+    static List<Conversation.Other> others(Village village, Inhabitant inhabitant) {
+        return village.census().livingPeople().stream().filter(other -> !other.id().equals(inhabitant.id()))
+                .map(other -> new Conversation.Other(other.id(), other.given(), kin(inhabitant, other)))
+                .toList();
+    }
+
+    /** What {@code body} is doing, as a talk with them knows it. */
+    static Conversation.Routine routine(Entity body) {
+        if (body instanceof LivingEntity living && living.isSleeping()) {
+            return Conversation.Routine.ASLEEP;
+        }
+        if (body instanceof Villager villager && villager.getBrain().getActiveNonCoreActivity()
+                .filter(activity -> activity == Activity.WORK).isPresent()) {
+            return Conversation.Routine.WORKING;
+        }
+        return Conversation.Routine.FREE;
     }
 
     /** One of two who talk, as the talk knows them. */
@@ -349,7 +434,7 @@ public final class VillagerSocial {
         return new Conversation.Facts(village.name(), job, serving, level, child, spouse, children, parents,
                 village.life().chronicle().entries(), rumours, village.lately(Incidents.Kind.HOSTILES_SEEN),
                 village.lately(Incidents.Kind.VILLAGERS_KILLED), growth.prosperity(village), village.life().rationing(), wanted,
-                need(dimension, village));
+                need(dimension, village), others(village, inhabitant), routine(body));
     }
 
     /** What a favour may ask for: food when the village rations, else what its next building lacks most. */

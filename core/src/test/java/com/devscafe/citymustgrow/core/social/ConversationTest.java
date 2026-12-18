@@ -163,13 +163,13 @@ class ConversationTest {
 
     @Test
     void two_people_overheard_say_something_and_answer_it() {
-        var talk = Ambient.exchange(scene(Band.NEUTRAL, Ambient.Kin.NONE, Mood.CALM, 0));
+        var talk = Ambient.exchange(scene(Band.NEUTRAL, Ambient.Kin.NONE, Mood.CALM, 0)).lines();
         assertThat(talk).hasSize(2);
         assertThat(talk.getFirst().key()).startsWith("citymustgrow.gossip.").endsWith(".a");
         assertThat(talk.getLast().key()).isEqualTo(talk.getFirst().key().replaceAll("\\.a$", ".b"));
         assertThat(talk.getFirst().args().subList(0, 2)).containsExactly(Line.Part.text("Ana"), Line.Part.text("Rui"));
         assertThat(talk.getLast().args().subList(0, 2)).containsExactly(Line.Part.text("Rui"), Line.Part.text("Ana"));
-        assertThat(Ambient.exchange(scene(Band.NEUTRAL, Ambient.Kin.NONE, Mood.CALM, 0))).isEqualTo(talk);
+        assertThat(Ambient.exchange(scene(Band.NEUTRAL, Ambient.Kin.NONE, Mood.CALM, 0)).lines()).isEqualTo(talk);
     }
 
     @Test
@@ -185,7 +185,7 @@ class ConversationTest {
     private static java.util.Set<String> subjects(Band band, Ambient.Kin kin, Mood mood) {
         var subjects = new java.util.TreeSet<String>();
         for (long moment = 0; moment < 300; moment++) {
-            var key = Ambient.exchange(scene(band, kin, mood, moment)).getFirst().key();
+            var key = Ambient.exchange(scene(band, kin, mood, moment)).lines().getFirst().key();
             subjects.add(key.substring("citymustgrow.gossip.".length()).replaceAll("\\.\\d+\\.a$", ""));
         }
         return subjects;

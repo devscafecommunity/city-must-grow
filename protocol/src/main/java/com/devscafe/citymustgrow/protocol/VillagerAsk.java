@@ -31,7 +31,17 @@ public record VillagerAsk(int entity, What what) implements CustomPacketPayload 
         /** A favour they ask of the player. */
         FAVOUR,
         /** The player gives them one of what they hold in their main hand. */
-        GIFT
+        GIFT,
+        /** Someone else of the village: a friend, a rival, family. */
+        PEOPLE,
+        /** A gesture ({@code core.social.Gesture}): a compliment. */
+        COMPLIMENT,
+        /** A joke. */
+        JOKE,
+        /** A tease: for friends. */
+        TEASE,
+        /** A word of comfort: for a bad hour. */
+        COMFORT
     }
 
     public static final Type<VillagerAsk> TYPE = new Type<>(ProtocolVersion.channel("villager_ask"));
