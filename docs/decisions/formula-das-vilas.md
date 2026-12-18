@@ -324,3 +324,53 @@ vez, com o custo guardado em `GrowthCosts`. A vila viva usa a mesma regra.
 - Nível 3 dá uma vila pequena (só 4 edifícios além da câmara, sem casas novas). Para se parecer com
   uma vila vanilla de 10 a 20 edifícios, talvez seja melhor crescer por passos e não por nível.
 
+## 10. Pendente (para depois)
+
+Estado em 2026-12-18. As PRs #160 (ensaio em seco) e #161 (passo 3, empilhada sobre a #160) estão
+abertas.
+
+**Decisão em aberto: quanto cresce uma vila gerada.** Com `grown_to_level: 3`, o ensaio só
+acrescenta 4 edifícios à câmara (2 quintas, a oficina do construtor e o armazém) e nenhuma casa
+nova: 10 pessoas e 5 camas. Uma vila vanilla tem 10 a 20 edifícios. Há três opções:
+
+- crescer por número de passos (por exemplo `grown_steps`), em vez de por nível;
+- subir o nível: o 4 ou o 5 dão uma vila com casas, mas custam segundos por vila;
+- variar por seed: aldeias pequenas e vilas grandes no mesmo mundo.
+
+**Por verificar.**
+
+- Uma vila gerada num mundo real com relevo: o mundo do GameTest é plano.
+  - Ver se a adaptação do terreno (`beard_thin`) e o enchimento até 12 blocos sob o chão chegam em
+    encosta.
+  - Ver se os caminhos assentam bem no terreno final: são lidos do heightmap `WORLD_SURFACE_WG`.
+- NeoForge: as duas peças novas estão registadas, mas os GameTests nunca correram no NeoForge.
+- O tempo de geração com muitos jogadores a explorar: o ensaio corre na thread de geração.
+  - Nível 3: cerca de 0,5–0,7 s por vila.
+  - Capital: cerca de 4 s.
+  - Se pesar, correr o ensaio fora da thread de geração, guardado por seed e sítio.
+- Se a vila viva, com os mesmos números, constrói pela mesma ordem que o ensaio: ninguém os comparou
+  passo a passo.
+
+**Possível bug na vila viva (não confirmado).** Uma vila gerada com `grown_to_level: 1`, ou uma das
+gravações anteriores a esta mudança, tem o centro (o sino) dentro da câmara. A praça fica lá dentro,
+onde nenhum caminho entra, e no ensaio isso dava `NO_ROOM` a tudo. O ensaio resolve-o com o pátio da
+câmara, que a estrutura assenta como caminho. Falta ver se uma vila viva nascida só com a câmara
+cresce no jogo. Se não crescer, o `LevelGrowth` deve assentar o mesmo pátio ao adotar a câmara.
+
+**Desempenho que sobra.** Depois da cache de custos (`GrowthCosts`), o que mais pesa numa capital é:
+
+1. erguer (`LotPlanner` e o acesso);
+2. os caminhos;
+3. a simulação abstrata.
+
+Medir com JFR antes de otimizar.
+
+**Flakes conhecidos dos GameTests (R0.18).** Passam na corrida seguinte:
+
+- `a_debug_command_raises_the_wall_at_once_in_the_style_of_any_level`;
+- `a_piece_of_the_wall_taken_down_leaves_the_ground_whole_and_nothing_lying_about`;
+- `the_cartographer_walls_the_village_and_leaves_its_ways_open`;
+- `bell_with_beds_becomes_named_village`;
+- `a_caravaneer_*`;
+- `a_villages_first_days_are_a_truce_from_the_monsters_of_the_night` (visto uma vez nesta série).
+
