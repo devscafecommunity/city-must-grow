@@ -47,9 +47,15 @@ public final class CityMustGrowNeoForgeClient {
             event.register(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, (payload, context) -> client.onCensusPanel(payload));
             event.register(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, (payload, context) -> client.onGarrisonPanel(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
+            event.register(com.devscafe.citymustgrow.protocol.KingdomMap.TYPE, (payload, context) -> client.onKingdomMap(payload));
         });
-        modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(VillageHud.ID, client.hud()::render));
+        modBus.addListener(RegisterGuiLayersEvent.class, event -> {
+            event.registerAboveAll(VillageHud.ID, client.hud()::render);
+            event.registerAboveAll(com.devscafe.citymustgrow.client.map.MinimapHud.ID, client.maps().hud()::render);
+        });
+        com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
+            event.register(com.devscafe.citymustgrow.client.map.KingdomMaps.OPEN);
             event.register(VillageKeys.SUMMARY);
             event.register(VillageKeys.BUILD_ZONES);
         });

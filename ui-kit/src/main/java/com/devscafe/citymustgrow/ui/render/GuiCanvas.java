@@ -18,6 +18,11 @@ public final class GuiCanvas implements Canvas {
     private final Font font;
     private final Theme theme;
 
+    /** The game's drawing surface, for a widget that draws what the kit does not (a map). */
+    public GuiGraphics graphics() {
+        return graphics;
+    }
+
     public GuiCanvas(GuiGraphics graphics, Font font, Theme theme) {
         this.graphics = graphics;
         this.font = font;

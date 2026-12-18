@@ -33,6 +33,7 @@ public final class CityMustGrowClient {
     private volatile VillageStatus status = VillageStatus.OUTSIDE;
     private final VillageHud hud = new VillageHud(() -> status);
     private final BuildZoneOutline zones = new BuildZoneOutline();
+    private final com.devscafe.citymustgrow.client.map.KingdomMaps maps = new com.devscafe.citymustgrow.client.map.KingdomMaps();
     private final com.devscafe.citymustgrow.client.village.Highlight highlight = new com.devscafe.citymustgrow.client.village.Highlight();
 
     public void onHandshake(Handshake handshake) {
@@ -44,6 +45,17 @@ public final class CityMustGrowClient {
         session.onDisconnect();
         status = VillageStatus.OUTSIDE;
         zones.off();
+        maps.leave();
+    }
+
+    /** What the kingdom's map shows, as the server last said. */
+    public void onKingdomMap(com.devscafe.citymustgrow.protocol.KingdomMap received) {
+        maps.received(received);
+    }
+
+    /** The kingdom's map: the minimap, the map screen, the explored land. */
+    public com.devscafe.citymustgrow.client.map.KingdomMaps maps() {
+        return maps;
     }
 
     /** The village the player stands in, as the server last said (the HUD). */
@@ -149,6 +161,7 @@ public final class CityMustGrowClient {
         }
         zones.tick(minecraft);
         highlight.tick(minecraft);
+        maps.tick(minecraft);
     }
 
     public BuildZoneOutline zones() {
