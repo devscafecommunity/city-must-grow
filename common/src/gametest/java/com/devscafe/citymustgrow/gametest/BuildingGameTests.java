@@ -43,6 +43,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.BedBlock;
@@ -643,6 +644,65 @@ final class BuildingGameTests {
         var plaza = lot(helper, ResourceId.parse("stall"), new BlockPos(9, 0, 12), 2, 2);
         helper.assertTrue(new LevelFootpaths(helper.getLevel()).connect(village, plaza, Optional.empty()) == 0,
                 "a stall on the plaza needs no footpath");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
+
+    /**
+     * Playtest 2026-12-17: a house in a pit, its doorway shut by a tree, had no way out. The builder
+     * fells the tree, grades a ramp up the pit's side, and the house can then be walked out of to
+     * the plaza without digging anything more.
+     */
+    static void aFootpathFellsTheTreeAndRampsOutOfThePit(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 3, 23)).forEach(pos -> {
+            boolean pit = pos.getX() >= 1 && pos.getX() <= 9 && pos.getZ() >= 1 && pos.getZ() <= 10;
+            var block = pos.getY() == 0 ? Blocks.GRASS_BLOCK : pit ? Blocks.AIR : pos.getY() == 3 ? Blocks.GRASS_BLOCK : Blocks.DIRT;
+            helper.setBlock(pos.immutable(), block);
+        });
+        var village = foundVillage(helper);
+        var house = lot(helper, ResourceId.parse("house"), new BlockPos(2, 0, 2), 5, 5);
+        village.plan().add(house);
+        helper.setBlock(new BlockPos(4, 1, 6), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        helper.setBlock(new BlockPos(4, 2, 6), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        // A wild oak right outside the door.
+        for (int y = 1; y <= 4; y++) {
+            helper.setBlock(new BlockPos(4, y, 7), Blocks.OAK_LOG);
+        }
+        BlockPos.betweenClosed(new BlockPos(3, 4, 7), new BlockPos(5, 5, 9)).forEach(pos -> {
+            if (helper.getBlockState(pos).isAir()) {
+                helper.setBlock(pos.immutable(), Blocks.OAK_LEAVES);
+            }
+        });
+        var footpaths = new LevelFootpaths(helper.getLevel());
+
+        int laid = footpaths.connect(village, house, Optional.empty());
+
+        helper.assertTrue(laid > 0, "the house in the pit should get a footpath");
+        for (int y = 1; y <= 4; y++) {
+            helper.assertTrue(!helper.getBlockState(new BlockPos(4, y, 7)).is(BlockTags.LOGS), "the tree in the doorway should be felled");
+        }
+        // Walked as it now is, digging nothing and felling nothing, the door reaches the plaza itself.
+        var asItIs = footpaths.ground();
+        var walkOnly = new com.devscafe.citymustgrow.core.planning.Footpaths.Ground() {
+            @Override
+            public java.util.OptionalInt height(int x, int z) {
+                return asItIs.height(x, z);
+            }
+
+            @Override
+            public boolean isPath(int x, int z) {
+                return false;
+            }
+        };
+        var door = position(helper.absolutePos(new BlockPos(4, 0, 7)));
+        var walk = com.devscafe.citymustgrow.core.planning.Footpaths.plan(door, door.y(), village.site().center(),
+                LevelFootpaths.PLAZA_RADIUS, List.of(house), walkOnly);
+        helper.assertTrue(!walk.isEmpty(), "the house should be walked out of, up the ramp, to the plaza");
+        helper.assertTrue(walk.getFirst().y() == door.y(), "the walk should leave the door at its floor: " + walk.getFirst());
         villages(helper).remove(village.id());
         helper.succeed();
     }

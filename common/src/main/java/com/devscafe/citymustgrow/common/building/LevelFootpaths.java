@@ -1,16 +1,20 @@
 package com.devscafe.citymustgrow.common.building;
 
 import com.devscafe.citymustgrow.common.network.LevelRoadWorks;
+import com.devscafe.citymustgrow.common.planning.LevelTerrain;
 import com.devscafe.citymustgrow.common.work.StreetsSavedData;
 import com.devscafe.citymustgrow.core.building.Facing;
 import com.devscafe.citymustgrow.core.planning.Crossings;
 import com.devscafe.citymustgrow.core.planning.Footpaths;
+import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.village.Lot;
 import com.devscafe.citymustgrow.core.village.Plots;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -20,9 +24,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -33,11 +40,16 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * open air or short grass is turned into path, like {@code LevelRoads}; sand, stone and planks are
  * walked on as they are. Every finished building gets one, and each village's older buildings
  * once per server run (a house built before footpaths had none: a zombie trap at night).
+ *
+ * <p>The builder grades the path where it must (playtest 2026-12-17: a house in a pit, another
+ * shut in by trunks): a wild tree on it is felled, natural ground is dug down or made up with dirt
+ * to the path's height, and what nobody built is cleared from the two blocks one walks through
+ * (low leaves, plants). Anything someone built is left as it is.
  */
 public final class LevelFootpaths {
 
     /** Within this distance of the center the plaza counts as a way: the footpath may end there. */
-    public static final int PLAZA_RADIUS = 4;
+    public static final int PLAZA_RADIUS = Footpaths.PLAZA_RADIUS;
     /** The village's ways this far from its center are joined across water ({@link Crossings}). */
     public static final int CROSSING_REACH = 64;
     private static final Set<Block> SOIL = Set.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT,
@@ -47,6 +59,11 @@ public final class LevelFootpaths {
     private static final Set<Block> WAYS = Set.of(Blocks.DIRT_PATH, Blocks.GRAVEL);
     /** A door this far above the lot's ground still counts (a step, a porch). */
     private static final int DOOR_RISE = 3;
+    /** The blocks above the path one walks through, cleared of what nobody built. */
+    private static final int HEADROOM = 2;
+    /** What the builder digs away for a path: natural ground, as the builder of houses does. */
+    private static final List<TagKey<Block>> DIGGABLE = List.of(BlockTags.DIRT, BlockTags.SAND,
+            BlockTags.BASE_STONE_OVERWORLD, BlockTags.SNOW, BlockTags.TERRACOTTA);
 
     private final ServerLevel level;
     private final StreetsSavedData streets;
@@ -69,8 +86,9 @@ public final class LevelFootpaths {
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING) || Plots.isPlot(lot)) {
             return 0;
         }
-        var path = Footpaths.smooth(path(village, lot, front));
-        int laid = (int) path.stream().filter(this::pave).count();
+        var ground = new Ground();
+        var path = Footpaths.smooth(path(village, lot, front, ground));
+        int laid = (int) path.stream().filter(at -> lay(at, ground)).count();
         var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
         Footpaths.railings(path, others, new Ground()).forEach(this::rail);
         return laid;
@@ -99,18 +117,21 @@ public final class LevelFootpaths {
         var footpaths = village.plan().lots().stream()
                 .filter(lot -> !Plots.isPlot(lot))
                 .filter(lot -> !village.isUnderway(lot))
-                .flatMap(lot -> Footpaths.bridges(path(village, lot, Optional.empty()), ground).stream());
+                .flatMap(lot -> Footpaths.bridges(path(village, lot, Optional.empty(), ground), ground).stream());
         var crossings = Crossings.plan(village.site().center(), CROSSING_REACH, others, ground).stream()
                 .flatMap(crossing -> Footpaths.bridges(crossing, ground).stream());
         return Stream.concat(footpaths, crossings).distinct().toList();
     }
 
-    private List<Position> path(Village village, Lot lot, Optional<Facing> front) {
+    /** The building's footpath, leaving its door at its floor: under the door block, or the lot's level without one. */
+    private List<Position> path(Village village, Lot lot, Optional<Facing> front, Ground ground) {
         var center = village.site().center();
         var facing = front.orElseGet(() -> towards(lot, center));
-        var door = Footpaths.outside(lot, doorOf(lot, center), facing.dx(), facing.dz());
+        var doorway = doorOf(lot, center);
+        var door = Footpaths.outside(lot, doorway, facing.dx(), facing.dz());
+        int floor = doorway.map(block -> block.y() - 1).orElse(lot.origin().y());
         var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
-        return Footpaths.plan(door, center, PLAZA_RADIUS, others, new Ground());
+        return Footpaths.plan(door, floor, center, PLAZA_RADIUS, others, ground);
     }
 
     /** Whether a bridge's deck goes at {@code at}: still open water at the surface. */
@@ -163,34 +184,89 @@ public final class LevelFootpaths {
     }
 
     /**
-     * Lays the path's column as {@code dirt_path}; a filled dip ({@link Footpaths#smooth}) is first
-     * raised with dirt to the path's height.
+     * Grades the path's column to the path's height and lays it as {@code dirt_path}: a wild tree on
+     * it is felled, natural ground above the path is dug away and a hollow under it made up with
+     * dirt, the headroom is cleared of what nobody built. Water (a bridge's column) and anything
+     * someone built are left as they are: false then, and when there is no soil to tread into path.
      */
-    private boolean pave(Position at) {
+    private boolean lay(Position at, Ground ground) {
+        var column = ground.terrain(at.x(), at.z());
+        if (column.surface() == Terrain.Surface.TREE) {
+            fell(new BlockPos(at.x(), column.groundY() + 1, at.z()));
+        }
         var top = surface(at.x(), at.z());
-        if (top.isEmpty()) {
+        if (top.isEmpty() || !level.getFluidState(top.get()).isEmpty()) {
             return false;
         }
-        var ground = top.get();
-        if (at.y() > ground.getY() && at.y() - ground.getY() <= 2 && SOIL.contains(level.getBlockState(ground).getBlock())) {
-            for (int y = ground.getY() + 1; y <= at.y(); y++) {
-                var fill = new BlockPos(at.x(), y, at.z());
-                var state = level.getBlockState(fill);
-                if (!(state.isAir() || (state.canBeReplaced() && state.getFluidState().isEmpty()))) {
-                    return false;
-                }
-                level.setBlockAndUpdate(fill, Blocks.DIRT.defaultBlockState());
+        for (int y = top.get().getY(); y > at.y(); y--) {
+            if (!dig(new BlockPos(at.x(), y, at.z()))) {
+                return false;
             }
-            ground = new BlockPos(at.x(), at.y(), at.z());
         }
-        var cover = level.getBlockState(ground.above());
-        if (!SOIL.contains(level.getBlockState(ground).getBlock()) || !TRAMPLED.contains(cover.getBlock())) {
+        // Soil is made up only over natural ground, never on someone's floor.
+        if (at.y() > top.get().getY() && !isNatural(level.getBlockState(top.get()))) {
             return false;
         }
-        if (!cover.isAir()) {
-            level.removeBlock(ground.above(), false);
+        for (int y = top.get().getY() + 1; y <= at.y(); y++) {
+            if (!makeUp(new BlockPos(at.x(), y, at.z()))) {
+                return false;
+            }
         }
-        return level.setBlockAndUpdate(ground, Blocks.DIRT_PATH.defaultBlockState());
+        var floor = new BlockPos(at.x(), at.y(), at.z());
+        for (int up = 1; up <= HEADROOM; up++) {
+            clearHead(floor.above(up));
+        }
+        if (!SOIL.contains(level.getBlockState(floor).getBlock()) || !TRAMPLED.contains(level.getBlockState(floor.above()).getBlock())) {
+            return false;
+        }
+        return level.setBlockAndUpdate(floor, Blocks.DIRT_PATH.defaultBlockState());
+    }
+
+    /** Fells the trunk standing from {@code foot} up: its logs go; its leaves, with no log left, wither. */
+    private void fell(BlockPos foot) {
+        var wood = level.getBlockState(foot);
+        if (!wood.is(BlockTags.LOGS)) {
+            return;
+        }
+        for (var log = foot; level.getBlockState(log).is(wood.getBlock()); log = log.above()) {
+            level.setBlock(log, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
+    /** Digs a block of natural ground (or a plant) away; false for anything someone built. */
+    private boolean dig(BlockPos pos) {
+        var state = level.getBlockState(pos);
+        if (state.isAir()) {
+            return true;
+        }
+        if (!state.getFluidState().isEmpty() || !(state.canBeReplaced() || isNatural(state))) {
+            return false;
+        }
+        return level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+    }
+
+    private static boolean isNatural(BlockState state) {
+        return DIGGABLE.stream().anyMatch(state::is);
+    }
+
+    /** Makes the ground up with a block of dirt where there is air or a plant; false where something stands. */
+    private boolean makeUp(BlockPos pos) {
+        var state = level.getBlockState(pos);
+        if (!(state.isAir() || (state.canBeReplaced() && state.getFluidState().isEmpty()))) {
+            return false;
+        }
+        return level.setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState());
+    }
+
+    /** Clears a block one walks through of what nobody built: plants, snow, leaves that grew there. */
+    private void clearHead(BlockPos pos) {
+        var state = level.getBlockState(pos);
+        boolean wildLeaves = state.is(BlockTags.LEAVES) && state.hasProperty(LeavesBlock.PERSISTENT)
+                && !state.getValue(LeavesBlock.PERSISTENT);
+        boolean plant = !state.isAir() && state.canBeReplaced() && state.getFluidState().isEmpty();
+        if (wildLeaves || plant) {
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
     }
 
     /** The block people walk on in the column, if it is loaded. */
@@ -202,11 +278,37 @@ public final class LevelFootpaths {
         return Optional.of(level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column).below());
     }
 
-    /** The ground as people walk it: firm tops (and dirt paths), not water or lava, not fences or walls. */
+    /**
+     * The ground as people walk it: firm tops (and dirt paths), not water or lava, not fences or
+     * walls, not the trunk of a wild tree (it is {@link #felled}). Natural ground may be graded.
+     */
     private final class Ground implements Footpaths.Ground {
+
+        private final LevelTerrain terrain = new LevelTerrain(level);
+        /** Each column as the lot planner sees it, read once: telling a wild tree or natural ground costs. */
+        private final Map<Long, Terrain.Column> columns = new HashMap<>();
+
+        Terrain.Column terrain(int x, int z) {
+            return columns.computeIfAbsent(((long) x << 32) ^ (z & 0xFFFFFFFFL), key -> terrain.column(x, z));
+        }
+
+        @Override
+        public OptionalInt felled(int x, int z) {
+            var column = terrain(x, z);
+            return column.surface() == Terrain.Surface.TREE ? OptionalInt.of(column.groundY()) : OptionalInt.empty();
+        }
+
+        @Override
+        public boolean diggable(int x, int z) {
+            var surface = terrain(x, z).surface();
+            return surface == Terrain.Surface.BUILDABLE || surface == Terrain.Surface.TREE;
+        }
 
         @Override
         public OptionalInt height(int x, int z) {
+            if (terrain(x, z).surface() == Terrain.Surface.TREE) {
+                return OptionalInt.empty();
+            }
             var street = surface(x, z).filter(top -> streets.isStreet(top) && LevelRoadWorks.isHalfStep(level.getBlockState(top)));
             if (street.isPresent()) {
                 // The street's half step is walked as the block under it: a street planned again keeps its height.
