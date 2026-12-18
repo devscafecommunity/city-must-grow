@@ -37,12 +37,15 @@ public final class VillageStructure extends Structure {
 
     /** The most people a data pack may have a village born with. */
     static final int MOST_FOUNDERS = 64;
+    /** The highest level a data pack may have its villages grown to. */
+    static final int MOST_LEVEL = 6;
 
     public static final MapCodec<VillageStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             settingsCodec(instance),
             LANDSCAPE.fieldOf("landscape").forGetter(VillageStructure::landscape),
             Codec.intRange(1, MOST_FOUNDERS).optionalFieldOf("founders", FoundingHall.FOUNDERS)
-                    .forGetter(VillageStructure::founders)
+                    .forGetter(VillageStructure::founders),
+            Codec.intRange(1, MOST_LEVEL).optionalFieldOf("grown_to_level", 1).forGetter(VillageStructure::grownToLevel)
     ).apply(instance, VillageStructure::new));
 
     /** Salt of the chunk's draw, so the hall does not follow any other draw of the chunk. */
@@ -50,11 +53,26 @@ public final class VillageStructure extends Structure {
 
     private final Landscape landscape;
     private final int founders;
+    private final int grownToLevel;
 
     public VillageStructure(StructureSettings settings, Landscape landscape, int founders) {
+        this(settings, landscape, founders, 1);
+    }
+
+    public VillageStructure(StructureSettings settings, Landscape landscape, int founders, int grownToLevel) {
         super(settings);
         this.landscape = landscape;
         this.founders = founders;
+        this.grownToLevel = grownToLevel;
+    }
+
+    /**
+     * The level the village has grown to by the time it is found (docs/decisions/formula-das-vilas.md,
+     * step 3): 1, its founding hall alone; above, what its growth raised to reach that level
+     * ({@link GrownVillage}).
+     */
+    public int grownToLevel() {
+        return grownToLevel;
     }
 
     public Landscape landscape() {
@@ -68,9 +86,15 @@ public final class VillageStructure extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+        // Where the village stands is cheap to tell (the game asks it of hundreds of chunks for a map or
+        // /locate); what it grew into is worked out only when the chunk really makes it.
         return plan(context.seed(), context.chunkPos(), context.chunkGenerator(), context.randomState(), context.heightAccessor())
                 .map(piece -> new GenerationStub(piece.getBoundingBox().getCenter().atY(piece.getBoundingBox().minY() + 1),
-                        pieces -> pieces.addPiece(piece)));
+                        pieces -> {
+                            pieces.addPiece(piece);
+                            GrownVillage.pieces(piece, landscape, grownToLevel, context.seed(), context.chunkGenerator(),
+                                    context.randomState(), context.heightAccessor()).forEach(pieces::addPiece);
+                        }));
     }
 
     /**

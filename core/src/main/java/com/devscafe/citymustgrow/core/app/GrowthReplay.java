@@ -159,11 +159,16 @@ public final class GrowthReplay {
     }
 
     /** The village as the steps left it, the steps, why it stopped, and every column of way laid. */
-    public record Result(Village village, List<Step> steps, Stop stop, List<Position> ways) {
+    public record Result(Village village, List<Step> steps, Stop stop, List<Position> ways, List<VillageGrowth.Attempt> lastTried) {
 
         public Result {
             steps = List.copyOf(steps);
             ways = List.copyOf(ways);
+            lastTried = List.copyOf(lastTried);
+        }
+
+        public Result(Village village, List<Step> steps, Stop stop, List<Position> ways) {
+            this(village, steps, stop, ways, List.of());
         }
 
         /** The wall as the steps left it: the last one drawn; none if the village never walled itself. */
@@ -192,6 +197,11 @@ public final class GrowthReplay {
     private final List<Step> steps = new ArrayList<>();
     private List<Position> wall = List.of();
     private int day;
+    /** Whether the wall stood round the lots it was last looked at with. */
+    private List<Position> closedWall = List.of();
+    private List<Lot> closedLots = List.of();
+    private boolean closed;
+    private java.util.function.BiPredicate<Integer, Integer> inside = (x, z) -> false;
     /** The lots the wall's line was last drawn round, and that line. */
     private List<Lot> outlined = List.of();
     private List<Position> outline = List.of();
@@ -200,8 +210,11 @@ public final class GrowthReplay {
     /** The founders are grown people. */
     static final long FOUNDERS_AGE_DAYS = 20;
 
+    private final Optional<GrowthProgram.Built> hall;
+
     private GrowthReplay(Content content, GrowthProgram.Designs designs, VillageSite site, long worldSeed, Terrain terrain,
-                         Collection<Position> neighbours, Goal goal) {
+                         Collection<Position> neighbours, Goal goal, Optional<GrowthProgram.Built> hall) {
+        this.hall = hall;
         this.content = content;
         this.designs = designs;
         this.terrain = terrain;
@@ -217,7 +230,17 @@ public final class GrowthReplay {
      */
     public static Result replay(Content content, GrowthProgram.Designs designs, VillageSite site, long worldSeed,
                                 Terrain terrain, Collection<Position> neighbours, Goal goal) {
-        return new GrowthReplay(content, designs, site, worldSeed, terrain, neighbours, goal).run();
+        return new GrowthReplay(content, designs, site, worldSeed, terrain, neighbours, goal, Optional.empty()).run();
+    }
+
+    /**
+     * As {@link #replay}, for a village born with its town hall ({@code hall}: a village the world
+     * generates stands as its founding hall first, its bell, the site's center, inside it). The hall
+     * is no step: the steps are what the village raised after.
+     */
+    public static Result replay(Content content, GrowthProgram.Designs designs, VillageSite site, long worldSeed,
+                                Terrain terrain, Collection<Position> neighbours, Goal goal, GrowthProgram.Built hall) {
+        return new GrowthReplay(content, designs, site, worldSeed, terrain, neighbours, goal, Optional.of(hall)).run();
     }
 
     /** The village's id: the world's seed and the site, so the same village is grown wherever it is asked for. */
@@ -233,9 +256,14 @@ public final class GrowthReplay {
         var service = new ConstructionService(repository, planner, content.costs(), content.groups(),
                 target -> Land.of(target.site().center(), Outline.of(target), neighbours));
         var program = new GrowthProgram(content.progression(), service, designs, new Kept(), GrowthProgram.Hands.ALWAYS);
-        new LotPlanning(repository, planner).reserve(village, Plots.of(VillageLevel.TOWN_HALL), hallPlot(), hallPlot(), ground)
-                .or(() -> new LotPlanning(repository, planner).reserve(village, Plots.of(VillageLevel.TOWN_HALL), hallSide(),
-                        hallSide(), ground));
+        hall.ifPresentOrElse(born -> {
+            // Taken as the village's own at once, as a generated village takes its founding hall.
+            village.plan().add(born.lot());
+            built.add(born);
+            forecourt(born).forEach(this::pave);
+        }, () -> new LotPlanning(repository, planner).reserve(village, Plots.of(VillageLevel.TOWN_HALL), hallPlot(), hallPlot(),
+                ground).or(() -> new LotPlanning(repository, planner).reserve(village, Plots.of(VillageLevel.TOWN_HALL), hallSide(),
+                hallSide(), ground)));
         var days = new VillageSimulator(StandardSystems.of(content.economy(), content.rules()), Integer.MAX_VALUE);
         // Born as a generated village is: its founders, and the provisions they bring.
         content.founding().forEach(village.stockpile()::deposit);
@@ -264,8 +292,11 @@ public final class GrowthReplay {
     }
 
     private Result result(Stop stop) {
-        return new Result(village, steps, stop, ways);
+        return new Result(village, steps, stop, ways, lastTried);
     }
+
+    /** What the village tried on the last day it decided, and how each went: why a village that stopped stopped. */
+    private List<VillageGrowth.Attempt> lastTried = List.of();
 
     /** One step: an old hall down, the wall, or the building the village decides on. False if nothing was done. */
     private boolean step(GrowthProgram program, ConstructionService service, Terrain ground) {
@@ -299,6 +330,7 @@ public final class GrowthReplay {
         };
         var attempts = VillageGrowth.grow(village, content.progression(), content.diet(), VillageGrowth.ANY_LEVEL, weighing(),
                 starter);
+        lastTried = attempts;
         // R2.12: while it saves for a building it cannot afford, the village stays set on it.
         committed = started.isEmpty() ? attempts.stream().filter(attempt -> attempt.outcome() == Outcome.CANNOT_AFFORD)
                 .map(VillageGrowth.Attempt::building).findFirst().or(() -> committed) : Optional.empty();
@@ -371,6 +403,33 @@ public final class GrowthReplay {
         return laid;
     }
 
+    /**
+     * The forecourt of a hall born on the village's center (a generated village's: its bell hangs in
+     * it): a strip of way before its door, {@link #FORECOURT_DEPTH} deep and as wide as the plaza.
+     * The plaza round the bell is inside the hall, where no footpath goes; the forecourt is the
+     * square the village's footpaths join instead. The generated village lays it as its first ways.
+     */
+    private List<Position> forecourt(GrowthProgram.Built hall) {
+        var facing = designs.find(hall.blueprint()).map(found -> found.front().rotated(hall.rotation()))
+                .orElse(com.devscafe.citymustgrow.core.building.Facing.NORTH);
+        var door = Footpaths.outside(hall.lot(), Optional.empty(), facing.dx(), facing.dz());
+        var columns = new ArrayList<Position>();
+        for (int out = 0; out < FORECOURT_DEPTH; out++) {
+            for (int along = -Footpaths.PLAZA_RADIUS; along <= Footpaths.PLAZA_RADIUS; along++) {
+                int x = door.x() + out * facing.dx() + along * Math.abs(facing.dz());
+                int z = door.z() + out * facing.dz() + along * Math.abs(facing.dx());
+                var ground = terrain.column(x, z);
+                if (ground.surface() == Terrain.Surface.BUILDABLE) {
+                    columns.add(new Position(x, ground.groundY(), z));
+                }
+            }
+        }
+        return columns;
+    }
+
+    /** How many columns deep a born hall's forecourt is. */
+    static final int FORECOURT_DEPTH = 2;
+
     private void pave(Position column) {
         if (paved.put(key(column.x(), column.z()), column.y()) == null) {
             ways.add(column);
@@ -398,12 +457,21 @@ public final class GrowthReplay {
         if (wall.isEmpty()) {
             return false;
         }
-        var inside = Walls.interior(wall);
-        return village.plan().lots().stream().allMatch(lot -> inside.test(lot.origin().x(), lot.origin().z())
-                && inside.test(lot.maxX(), lot.maxZ()) && inside.test(lot.origin().x(), lot.maxZ())
-                && inside.test(lot.maxX(), lot.origin().z()))
-                // A lot the line runs through all the same (its margin is the outline's): drawn anew, it stays so.
-                || wall.equals(outline());
+        var lots = village.plan().lots();
+        if (!wall.equals(closedWall) || !lots.equals(closedLots)) {
+            // Read many times a day (every need asks): worked out again only when the wall or the lots change.
+            if (!wall.equals(closedWall)) {
+                inside = Walls.interior(wall);
+            }
+            closedWall = wall;
+            closedLots = List.copyOf(lots);
+            closed = lots.stream().allMatch(lot -> inside.test(lot.origin().x(), lot.origin().z())
+                    && inside.test(lot.maxX(), lot.maxZ()) && inside.test(lot.origin().x(), lot.maxZ())
+                    && inside.test(lot.maxX(), lot.origin().z()))
+                    // A lot the line runs through all the same (its margin is the outline's): drawn anew, it stays so.
+                    || wall.equals(outline());
+        }
+        return closed;
     }
 
     /** The wall's line round the village's lots now; drawn again only when its lots change. */
@@ -449,10 +517,7 @@ public final class GrowthReplay {
 
     /** What the building would cost the village, in units of material: it still weighs that as it chooses. */
     private long units(BuildingType type) {
-        return VillageGrowth.templateFor(village, type)
-                .flatMap(template -> designs.dressed(template, village))
-                .map(found -> content.costs().costOf(found.bill()).values().stream().mapToLong(Long::longValue).sum())
-                .orElse(0L);
+        return GrowthCosts.units(village, type, designs::dressed, content.costs());
     }
 
     /** The side of the town hall's plot: room for the castle it may grow into. */

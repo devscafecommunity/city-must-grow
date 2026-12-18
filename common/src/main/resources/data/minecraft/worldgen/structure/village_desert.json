@@ -2,6 +2,7 @@
   "type": "citymustgrow:village",
   "biomes": "#minecraft:has_structure/village_desert",
   "landscape": "desert",
+  "grown_to_level": 3,
   "spawn_overrides": {},
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin"

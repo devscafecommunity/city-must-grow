@@ -402,6 +402,12 @@ public final class LevelGrowth {
             var found = generated.get();
             works.finished(village.id(), found.lot(), found.blueprint(), found.rotation());
             faces(found.lot(), found.front());
+            // What it grew into before it was found is its own work too (formula das vilas, step 3).
+            found.grown().forEach(building -> works.finished(village.id(), building.lot(), building.blueprint(), building.rotation()));
+            if (!found.grown().isEmpty()) {
+                CityMustGrow.LOG.info("{} grew to level {} before it was found: {} buildings", village.name(), found.level(),
+                        found.grown().size());
+            }
             TownHall.furnish(level, village, found.lot());
             villages.save(village);
             CityMustGrow.LOG.info("{} was born with its town hall at {}", village.name(), found.lot().origin());
@@ -539,11 +545,9 @@ public final class LevelGrowth {
 
     /** Units of material the building would cost the village now, in its style; 0 without a template. */
     private long units(Village village, BuildingType type, WorldContent loaded) {
-        return VillageGrowth.templateFor(village, type)
-                .flatMap(template -> blueprints.find(blueprints.styles().dress(template, village)))
-                .map(found -> loaded.materials().costOf(found.blueprint().bill()).values().stream()
-                        .mapToLong(Long::longValue).sum())
-                .orElse(0L);
+        return com.devscafe.citymustgrow.core.app.GrowthCosts.units(village, type,
+                (template, target) -> blueprints.find(blueprints.styles().dress(template, target)).map(TemplateBlueprints.Loaded::blueprint),
+                loaded.materials());
     }
 
     /**

@@ -52,16 +52,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 public final class FoundingHallPiece extends StructurePiece {
 
     /** How far under the floor the ground is filled at most, where the land falls away. */
-    private static final int FOUNDATION = 12;
-    /** Recipes whose block states have been read, the most recent kept: worldgen asks from many threads. */
-    private static final int READ_KEPT = 32;
-    private static final Map<ResourceId, List<BlockState>> READ = Collections.synchronizedMap(
-            new LinkedHashMap<ResourceId, List<BlockState>>(READ_KEPT, 0.75F, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<ResourceId, List<BlockState>> eldest) {
-                    return size() > READ_KEPT;
-                }
-            });
+    private static final int FOUNDATION = BlueprintBlocks.FOUNDATION;
 
     private final ResourceId recipe;
     private final BlockPos origin;
@@ -160,29 +151,7 @@ public final class FoundingHallPiece extends StructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
                             BoundingBox chunk, ChunkPos chunkPos, BlockPos pivot) {
-        var emission = emission();
-        var states = states(emission);
-        var blueprint = emission.blueprint();
-        var lot = lot();
-        var floor = new ArrayList<BlockPos>();
-        for (var placement : blueprint.placements()) {
-            var at = Orientation.place(lot, blueprint, rotation, placement);
-            var pos = new BlockPos(at.x(), at.y(), at.z());
-            if (!chunk.isInside(pos)) {
-                continue;
-            }
-            var state = switch (placement.kind()) {
-                case AIR -> Blocks.AIR.defaultBlockState();
-                case FILL -> Blocks.DIRT.defaultBlockState();
-                case FOUNDATION -> Blocks.COBBLESTONE.defaultBlockState();
-                case SOLID, DETAIL -> LevelConstruction.turned(states.get(placement.state()), rotation);
-            };
-            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
-            if (placement.y() == 0 && placement.kind().builds()) {
-                floor.add(pos);
-            }
-        }
-        floor.forEach(pos -> fillDown(level, pos.below(), chunk));
+        BlueprintBlocks.place(level, chunk, emission(), lot(), rotation);
         plan().ifPresent(plan -> {
             bell().ifPresent(pos -> {
                 if (chunk.isInside(pos) && !level.getBlockState(pos).is(Blocks.BELL)) {
@@ -198,19 +167,6 @@ public final class FoundingHallPiece extends StructurePiece {
         });
     }
 
-    /** Fills the ground under a floor block down to the land, so the hall does not stand on air. */
-    private static void fillDown(WorldGenLevel level, BlockPos from, BoundingBox chunk) {
-        var pos = from.mutable();
-        for (int i = 0; i < FOUNDATION && chunk.isInside(pos); i++) {
-            var state = level.getBlockState(pos);
-            if (!state.canBeReplaced() && state.getFluidState().isEmpty()) {
-                return;
-            }
-            level.setBlock(pos, Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
-            pos.move(0, -1, 0);
-        }
-    }
-
     /** One of the village's first people, by a bed of the hall, kept by the world like the game's own villagers. */
     private static void founder(WorldGenLevel level, BlockPos bed, BoundingBox chunk, RandomSource random) {
         if (!chunk.isInside(bed)) {
@@ -224,16 +180,5 @@ public final class FoundingHallPiece extends StructurePiece {
         villager.finalizeSpawn(level, level.getCurrentDifficultyAt(bed), EntitySpawnReason.STRUCTURE, null);
         villager.setPersistenceRequired();
         level.addFreshEntityWithPassengers(villager);
-    }
-
-    /** The recipe's block states, read as the game writes them (no server needed: the blocks are built in). */
-    private static List<BlockState> states(Emission emission) {
-        return READ.computeIfAbsent(emission.blueprint().id(), id -> emission.states().stream().map(written -> {
-            try {
-                return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, written, false).blockState();
-            } catch (CommandSyntaxException e) {
-                throw new IllegalStateException("the founding hall " + id + " asks for " + written, e);
-            }
-        }).toList());
     }
 }

@@ -269,3 +269,58 @@ GameTests da vila viva continuam a passar, mas ninguém os comparou passo a pass
 
 O teste corre headless: o conteúdo vem do data pack do mod, os edifícios do gerador de estruturas e o
 terreno é inventado. A torre de arqueiros é um template NBT e entra como uma caixa do seu tamanho.
+
+## 9. Ligado à geração do mundo (passo 3, feito)
+
+**O que gera o mundo agora.** A `VillageStructure` do mod lê `grown_to_level` do JSON da estrutura
+(1 a 6; as cinco vilas do mod vêm com 3). Quando o chunk faz mesmo a vila, e não quando o jogo só
+pergunta onde ela fica (mapas, `/locate`), corre o ensaio com:
+
+- a câmara de fundação já de pé, com o sino lá dentro;
+- o terreno que o gerador do mundo dá ali (`NoiseTerrain`, lido de 4 em 4 blocos e interpolado);
+- o conteúdo carregado.
+
+Daí saem as peças da estrutura:
+
+- `GrownBuildingPiece`: um edifício por cada lote que fica de pé no fim, com a sua receita e a sua
+  rotação;
+- `VillageWayPiece`: os caminhos, em terra batida, e tábuas onde a coluna é água.
+
+Cada chunk coloca a sua parte. A colocação dos blocos (`BlueprintBlocks`) é a mesma da câmara.
+
+**Adoção.** A vila que nasce no sino lê as peças da sua estrutura (`GeneratedHall.adopt`). Fica com
+cada edifício como obra sua (lote, receita, rotação), para os reparar e melhorar, e começa no nível
+a que o ensaio chegou.
+
+**Pátio da câmara.** Uma vila que nasce com a câmara no centro tem a praça dentro da câmara, onde
+nenhum caminho entra, e o planeador de lotes respondia `NO_ROOM` a tudo. Por isso a vila nasce com
+um pátio: uma faixa de caminho com 2 de fundo e a largura da praça, à frente da porta. Esse pátio é
+o primeiro caminho que a estrutura assenta.
+
+**Custo.** Pesar as necessidades usava o desenho exato do próximo lote, com uma seed nova de cada
+vez. Passou a usar o desenho típico do tipo para a paleta (`VillageDesigns.typical`), desenhado uma
+vez, com o custo guardado em `GrowthCosts`. A vila viva usa a mesma regra.
+
+| Medida | Antes | Agora |
+|---|---|---|
+| Capital do zero (terreno plano) | 15–20 s | ~4 s |
+| Vila de nível 3 no mundo do GameTest | — | ~0,7 s, 4 edifícios + câmara |
+
+**Verificado (headless).**
+
+- `GrowthReplayTest`: uma vila nascida com a câmara cresce até ao nível 3 sem refazer a câmara.
+- GameTest `a_generated_village_grows_to_the_level_of_its_data_pack_and_is_taken_as_it`:
+  - num sítio longe, a vila cresce até ao nível 3 com armazém e oficina do construtor;
+  - nenhum edifício se sobrepõe a outro, e cada chunk coloca a sua parte;
+  - a vila adotada fica no nível 3, com todos os edifícios no seu plano.
+
+**Por ver.**
+
+- Num mundo real: o mundo do GameTest é plano.
+- No NeoForge.
+- Se a adaptação do terreno da estrutura (`beard_thin`) chega para os edifícios em encosta.
+- Se a geração fica lenta em níveis altos: 3 é o valor seguro; uma capital ainda leva segundos por
+  vila.
+- Nível 3 dá uma vila pequena (só 4 edifícios além da câmara, sem casas novas). Para se parecer com
+  uma vila vanilla de 10 a 20 edifícios, talvez seja melhor crescer por passos e não por nível.
+

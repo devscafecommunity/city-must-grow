@@ -117,6 +117,12 @@ public final class CityMustGrowNeoForge {
                 var piece = GeneratedVillages.createHallPiece();
                 helper.register(GeneratedVillages.HALL_KEY, piece);
                 GeneratedVillages.bind(piece);
+                var building = GeneratedVillages.createBuildingPiece();
+                helper.register(GeneratedVillages.BUILDING_KEY, building);
+                GeneratedVillages.bindBuilding(building);
+                var way = GeneratedVillages.createWayPiece();
+                helper.register(GeneratedVillages.WAY_KEY, way);
+                GeneratedVillages.bindWay(way);
             });
         });
     }
