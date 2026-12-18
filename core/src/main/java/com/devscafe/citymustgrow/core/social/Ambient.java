@@ -1,15 +1,21 @@
 package com.devscafe.citymustgrow.core.social;
 
+import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import com.devscafe.citymustgrow.core.social.Line.Kind;
 import com.devscafe.citymustgrow.core.social.Line.Part;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
  * The village's life the player only passes by (decision conversas-e-relacoes): a greeting from
- * someone they walk past, and a few words overheard between two of its people.
+ * someone they walk past, and a few words overheard between two of its people, one saying and the
+ * other answering. What they say follows from who they are ({@link Temper}), what weighs on the
+ * village ({@link Mood}), what they are to each other and what they think of the player.
  */
 public final class Ambient {
 
@@ -34,6 +40,60 @@ public final class Ambient {
         }
     }
 
+    /** What the listener of an overheard talk is to the speaker. */
+    public enum Kin {
+        NONE,
+        /** They are married. */
+        SPOUSES,
+        /** The speaker is the listener's parent. */
+        PARENT,
+        /** The speaker is the listener's child. */
+        CHILD,
+        /** They share a parent. */
+        SIBLINGS
+    }
+
+    /** One of the two who talk: who they are, their name, their trade or office if any. */
+    public record Voice(InhabitantId id, String name, Optional<ResourceId> job) {
+
+        public Voice {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(job, "job");
+        }
+    }
+
+    /**
+     * Two of the village's people talking where a player hears them.
+     *
+     * @param speaker  who speaks first
+     * @param listener who answers
+     * @param kin      what the listener is to the speaker
+     * @param band     how the speaker stands with the player who hears them
+     * @param player   the player's name
+     * @param news     the village's chronicle, oldest first
+     * @param mood     what weighs on the village
+     * @param wanted   what the village wants built next, if anything
+     * @param time     the part of the day
+     * @param day      the village's day
+     * @param moment   which talk of the day this is: talks a moment apart are not the same talk
+     */
+    public record Scene(Voice speaker, Voice listener, Kin kin, Band band, String player, List<Chronicle.Entry> news, Mood mood,
+                        Optional<ResourceId> wanted, Time time, long day, long moment) {
+
+        public Scene {
+            Objects.requireNonNull(speaker, "speaker");
+            Objects.requireNonNull(listener, "listener");
+            Objects.requireNonNull(kin, "kin");
+            Objects.requireNonNull(band, "band");
+            Objects.requireNonNull(player, "player");
+            news = List.copyOf(news);
+            Objects.requireNonNull(mood, "mood");
+            Objects.requireNonNull(wanted, "wanted");
+            Objects.requireNonNull(time, "time");
+        }
+    }
+
     /** A person greets the same player at most this often (ticks): half a day. */
     public static final long GREET_TICKS = 12_000;
     /** A player overhears a conversation at most this often (ticks). */
@@ -42,41 +102,140 @@ public final class Ambient {
     static final String GREET = "citymustgrow.greet.";
     static final String GOSSIP = "citymustgrow.gossip.";
 
+    /** How many ways each greeting can be said (see {@link Conversation#pick}). */
+    static final int GREET_HOSTILE = 4;
+    static final int GREET_WARY = 4;
+    static final int GREET_FRIEND = 2;
+    static final int GREET_MOOD = 2;
+
+    /** What can be talked about overheard, and in how many ways (each a saying and its answer). */
+    enum Subject {
+        NEWS("news", 3),
+        PLAYER_GOOD("player.good", 3),
+        PLAYER_BAD("player.bad", 3),
+        SPOUSES("kin.spouses", 4),
+        PARENT("kin.parent", 3),
+        CHILD("kin.child", 3),
+        SIBLINGS("kin.siblings", 2),
+        HUNGRY("mood.hungry", 3),
+        AFRAID("mood.afraid", 3),
+        MOURNING("mood.mourning", 2),
+        THRIVING("mood.thriving", 2),
+        WANTED("wanted", 3),
+        WORK("work", 3),
+        TIME("time", 2),
+        TEMPER("temper", 2);
+
+        final String key;
+        final int ways;
+
+        Subject(String key, int ways) {
+            this.key = key;
+            this.ways = ways;
+        }
+    }
+
     private Ambient() {
     }
 
-    /** What {@code person}, standing so with the player ({@code band}), says passing them by at {@code time}. */
-    public static Line greeting(InhabitantId person, Band band, Time time, String player, long day) {
+    /**
+     * What {@code person}, standing so with the player ({@code band}), says passing them by at
+     * {@code time}, while {@code mood} weighs on the village.
+     */
+    public static Line greeting(InhabitantId person, Band band, Time time, Mood mood, String player, long day) {
         var random = Conversation.draw(person, day, 101);
         return switch (band) {
-            case HOSTILE -> Line.of(GREET + "hostile." + random.nextInt(2));
-            case WARY -> Line.of(GREET + "wary." + random.nextInt(2));
-            case NEUTRAL, FRIENDLY -> Line.of(GREET + "neutral." + time.key());
-            case FRIEND, CONFIDANT -> Line.of(GREET + "friend." + time.key(), Part.text(player));
+            case HOSTILE -> Conversation.pick(random, GREET + "hostile", GREET_HOSTILE);
+            case WARY -> Conversation.pick(random, GREET + "wary", GREET_WARY);
+            case NEUTRAL, FRIENDLY -> mood.troubled() && random.nextInt(3) == 0
+                    ? Conversation.pick(random, GREET + "mood." + mood.key(), GREET_MOOD)
+                    : Line.of(GREET + Temper.of(person).key() + "." + time.key());
+            case FRIEND, CONFIDANT -> mood.troubled() && random.nextInt(3) == 0
+                    ? Conversation.pick(random, GREET + "mood." + mood.key(), GREET_MOOD)
+                    : Conversation.pick(random, GREET + "friend." + time.key(), GREET_FRIEND, Part.text(player));
         };
     }
 
     /**
-     * What a player overhears {@code speaker} say to {@code listener} on {@code day}: the village's
-     * latest news, what the speaker thinks of the player ({@code band}), or small talk.
+     * What a player overhears: the speaker says something and the listener answers, as two lines
+     * (the speaker's, then the listener's). The same scene says the same.
      */
-    public static Line overheard(InhabitantId speaker, String speakerName, String listenerName, Band band, String player,
-                                 List<Chronicle.Entry> news, long day) {
-        var random = Conversation.draw(speaker, day, 202);
-        var who = Part.text(speakerName);
-        var to = Part.text(listenerName);
-        Optional<Chronicle.Entry> latest = news.stream().filter(entry -> day - entry.day() <= Conversation.NEWS_DAYS)
+    public static List<Line> exchange(Scene scene) {
+        var random = Conversation.draw(scene.speaker().id(), scene.day(), 202 + 7 * scene.moment());
+        var subject = subject(scene, random);
+        int which = random.nextInt(subject.ways);
+        String key = GOSSIP + switch (subject) {
+            case TIME -> "time." + scene.time().key();
+            case TEMPER -> "temper." + Temper.of(scene.speaker().id()).key();
+            default -> subject.key;
+        } + "." + which;
+        var extra = extra(scene, subject);
+        var said = new ArrayList<Part>(List.of(Part.text(scene.speaker().name()), Part.text(scene.listener().name())));
+        var answered = new ArrayList<Part>(List.of(Part.text(scene.listener().name()), Part.text(scene.speaker().name())));
+        extra.ifPresent(part -> {
+            said.add(part);
+            answered.add(part);
+        });
+        return List.of(new Line(key + ".a", "", said), new Line(key + ".b", "", answered));
+    }
+
+    /** What the two talk about: drawn among what there is to say, the weightier more often. */
+    private static Subject subject(Scene scene, SimRandom random) {
+        var weighed = new ArrayList<Subject>();
+        if (latest(scene).isPresent()) {
+            add(weighed, Subject.NEWS, 2);
+        }
+        if (scene.band().atLeast(Band.FRIEND)) {
+            add(weighed, Subject.PLAYER_GOOD, 2);
+        } else if (!scene.band().atLeast(Band.NEUTRAL)) {
+            add(weighed, Subject.PLAYER_BAD, 3);
+        }
+        switch (scene.kin()) {
+            case SPOUSES -> add(weighed, Subject.SPOUSES, 3);
+            case PARENT -> add(weighed, Subject.PARENT, 3);
+            case CHILD -> add(weighed, Subject.CHILD, 3);
+            case SIBLINGS -> add(weighed, Subject.SIBLINGS, 2);
+            case NONE -> {
+            }
+        }
+        switch (scene.mood()) {
+            case HUNGRY -> add(weighed, Subject.HUNGRY, 3);
+            case AFRAID -> add(weighed, Subject.AFRAID, 3);
+            case MOURNING -> add(weighed, Subject.MOURNING, 3);
+            case THRIVING -> add(weighed, Subject.THRIVING, 1);
+            case CALM -> {
+            }
+        }
+        if (scene.wanted().isPresent()) {
+            add(weighed, Subject.WANTED, 1);
+        }
+        if (scene.speaker().job().isPresent()) {
+            add(weighed, Subject.WORK, 1);
+        }
+        add(weighed, Subject.TIME, 1);
+        add(weighed, Subject.TEMPER, 2);
+        return weighed.get(random.nextInt(weighed.size()));
+    }
+
+    private static void add(List<Subject> weighed, Subject subject, int weight) {
+        for (int i = 0; i < weight; i++) {
+            weighed.add(subject);
+        }
+    }
+
+    /** What goes into the talk besides the two names. */
+    private static Optional<Part> extra(Scene scene, Subject subject) {
+        return switch (subject) {
+            case NEWS -> latest(scene).map(entry -> new Part(Kind.CHRONICLE, entry.key(), entry.amount()));
+            case PLAYER_GOOD, PLAYER_BAD -> Optional.of(Part.text(scene.player()));
+            case WANTED -> scene.wanted().map(building -> Part.of(Kind.BUILDING, building.toString()));
+            case WORK -> scene.speaker().job().map(job -> Part.of(Kind.JOB, job.toString()));
+            default -> Optional.empty();
+        };
+    }
+
+    private static Optional<Chronicle.Entry> latest(Scene scene) {
+        return scene.news().stream().filter(entry -> scene.day() - entry.day() <= Conversation.NEWS_DAYS)
                 .reduce((first, second) -> second);
-        int pick = random.nextInt(3);
-        if (pick == 0 && latest.isPresent()) {
-            return Line.of(GOSSIP + "news", who, to, new Part(Kind.CHRONICLE, latest.get().key(), latest.get().amount()));
-        }
-        if (pick == 1 && band.atLeast(Band.FRIEND)) {
-            return Line.of(GOSSIP + "player.good", who, to, Part.text(player));
-        }
-        if (pick == 1 && !band.atLeast(Band.NEUTRAL)) {
-            return Line.of(GOSSIP + "player.bad", who, to, Part.text(player));
-        }
-        return Line.of(GOSSIP + "small." + random.nextInt(4), who, to);
     }
 }

@@ -96,8 +96,67 @@ public final class Conversation {
     public static final long NEWS_DAYS = 7;
     /** A favour asks for at most this many of a thing. */
     public static final int MOST_ASKED = 32;
+    /** A trade this skilled speaks as a master of it; this new to it, as a novice. */
+    static final int MASTER = 5;
+    static final int NOVICE = 1;
 
     static final String TALK = "citymustgrow.talk.";
+
+    /**
+     * How many ways each thing can be said: a line's key is its key here, a dot and which one. The
+     * languages word every one of them (a test sweeps the answers and checks).
+     */
+    static final int REFUSE = 5;
+    static final int CURT = 4;
+    static final int NEWS = 6;
+    static final int NEWS_NONE = 2;
+    static final int RUMOURS_STRANGER = 3;
+    static final int RUMOURS_THREATS = 2;
+    static final int RUMOURS_DEATHS = 2;
+    static final int RUMOURS_CAPITAL = 2;
+    static final int RUMOURS_VILLAGE = 3;
+    static final int RUMOURS_NONE = 3;
+    static final int WORK_CHILD = 4;
+    static final int WORK_NONE = 3;
+    static final int WORK_TRADE = 3;
+    static final int WORK_GENERIC = 2;
+    static final int WORK_OFFICE = 2;
+    static final int WORK_SERVING = 2;
+    static final int WORK_MASTER = 2;
+    static final int WORK_NOVICE = 2;
+    static final int FAMILY = 3;
+    static final int FAMILY_PARENTS = 2;
+    static final int CONFIDE = 5;
+    static final int VILLAGE_MOOD = 3;
+    static final int VILLAGE_WANTS = 3;
+    static final int VILLAGE_STANDING = 3;
+    static final int FAVOUR_OPEN = 2;
+    static final int FAVOUR_NONE = 3;
+    static final int FAVOUR_ASK = 3;
+    static final int FAVOUR_THANKS = 2;
+    static final int FAVOUR_DONE = 3;
+
+    /** How a gift is taken. */
+    public enum Gift {
+        /** Nothing in hand. */
+        NOTHING(2),
+        /** Nothing they want. */
+        REFUSED(3),
+        LOVED(3),
+        LIKED(3),
+        PLAIN(2),
+        DISLIKED(2);
+
+        final int ways;
+
+        Gift(int ways) {
+            this.ways = ways;
+        }
+
+        public String key() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
 
     private Conversation() {
     }
@@ -111,109 +170,156 @@ public final class Conversation {
         var band = relation.band();
         var random = draw(person, day, topic.ordinal());
         if (band == Band.HOSTILE) {
-            return said(Line.of(TALK + "refuse." + random.nextInt(3)));
+            return said(pick(random, TALK + "refuse", REFUSE));
         }
         boolean personal = topic == Topic.FAMILY || topic == Topic.RUMOURS || topic == Topic.FAVOUR;
         if (band == Band.WARY && personal) {
-            return said(Line.of(TALK + "curt." + random.nextInt(2)));
+            return said(pick(random, TALK + "curt", CURT));
+        }
+        // A confidant, now and then, tells what they would tell nobody else.
+        if (band == Band.CONFIDANT && (topic == Topic.FAMILY || topic == Topic.VILLAGE) && random.nextInt(3) == 0) {
+            return said(pick(random, TALK + "confide", CONFIDE, Part.text(facts.village())));
         }
         return switch (topic) {
-            case NEWS -> said(news(facts, day, random));
-            case RUMOURS -> said(band.atLeast(Band.FRIENDLY) ? rumours(facts, random) : Line.of(TALK + "rumours.stranger"));
-            case WORK -> said(work(facts));
-            case FAMILY -> said(family(facts));
+            case NEWS -> said(news(person, facts, day, random));
+            case RUMOURS -> said(band.atLeast(Band.FRIENDLY) ? rumours(facts, random)
+                    : pick(random, TALK + "rumours.stranger", RUMOURS_STRANGER));
+            case WORK -> said(work(facts, random));
+            case FAMILY -> said(family(facts, random));
             case VILLAGE -> said(village(facts, random));
-            case FAVOUR -> favour(facts, open, day);
+            case FAVOUR -> favour(facts, open, day, random);
         };
+    }
+
+    /** What {@code person} says taking a gift of {@code item} so ({@code how}) on {@code day}. */
+    public static Line gift(InhabitantId person, Gift how, Optional<ResourceId> item, long day) {
+        var random = draw(person, day, 300 + how.ordinal());
+        return pick(random, TALK + "gift." + how.key(), how.ways,
+                item.map(found -> new Part[] {Part.of(Kind.ITEM, found.toString())}).orElse(new Part[0]));
+    }
+
+    /** What {@code person} says taking part of a favour: {@code remaining} of {@code item} still to bring. */
+    public static Line favourThanks(InhabitantId person, long remaining, ResourceId item, long day) {
+        return pick(draw(person, day, 310), TALK + "favour.thanks", FAVOUR_THANKS, Part.number(remaining),
+                Part.of(Kind.ITEM, item.toString()));
+    }
+
+    /** What {@code person} says when the favour is done. */
+    public static Line favourDone(InhabitantId person, long day) {
+        return pick(draw(person, day, 311), TALK + "favour.done", FAVOUR_DONE);
     }
 
     private static Answer said(Line line) {
         return new Answer(line, Optional.empty());
     }
 
-    private static Line news(Facts facts, long day, SimRandom random) {
+    /** One of the {@code ways} of saying {@code key}. */
+    static Line pick(SimRandom random, String key, int ways, Part... args) {
+        return Line.of(key + "." + random.nextInt(ways), args);
+    }
+
+    private static Line news(InhabitantId person, Facts facts, long day, SimRandom random) {
         var recent = facts.news().stream().filter(entry -> day - entry.day() <= NEWS_DAYS).toList();
         if (recent.isEmpty()) {
-            return Line.of(TALK + "news.none." + random.nextInt(2));
+            // Nothing to tell: how they say so is theirs.
+            return pick(random, TALK + "news.none." + Temper.of(person).key(), NEWS_NONE);
         }
         // The newest is the talk of the village; now and then something a little older.
         var entry = recent.get(Math.max(0, recent.size() - 1 - random.nextInt(Math.min(2, recent.size()))));
-        return Line.of(TALK + "news." + random.nextInt(3), new Part(Kind.CHRONICLE, entry.key(), entry.amount()));
+        return pick(random, TALK + "news", NEWS, new Part(Kind.CHRONICLE, entry.key(), entry.amount()));
     }
 
     private static Line rumours(Facts facts, SimRandom random) {
         var things = new ArrayList<Line>();
         if (facts.threats() > 0) {
-            things.add(Line.of(TALK + "rumours.threats", Part.number(facts.threats())));
+            things.add(pick(random, TALK + "rumours.threats", RUMOURS_THREATS, Part.number(facts.threats())));
         }
         if (facts.deaths() > 0) {
-            things.add(Line.of(TALK + "rumours.deaths", Part.number(facts.deaths())));
+            things.add(pick(random, TALK + "rumours.deaths", RUMOURS_DEATHS, Part.number(facts.deaths())));
         }
         for (var rumour : facts.rumours()) {
             things.add(rumour.capital()
-                    ? Line.of(TALK + "rumours.capital", Part.text(rumour.village()))
-                    : Line.of(TALK + "rumours.village", Part.text(rumour.village()), Part.number(rumour.level())));
+                    ? pick(random, TALK + "rumours.capital", RUMOURS_CAPITAL, Part.text(rumour.village()))
+                    : pick(random, TALK + "rumours.village", RUMOURS_VILLAGE, Part.text(rumour.village()),
+                            Part.number(rumour.level())));
         }
-        return things.isEmpty() ? Line.of(TALK + "rumours.none") : things.get(random.nextInt(things.size()));
+        return things.isEmpty() ? pick(random, TALK + "rumours.none", RUMOURS_NONE) : things.get(random.nextInt(things.size()));
     }
 
-    private static Line work(Facts facts) {
+    private static Line work(Facts facts, SimRandom random) {
         if (facts.child()) {
-            return Line.of(TALK + "work.child");
+            return pick(random, TALK + "work.child", WORK_CHILD);
         }
         if (facts.job().isEmpty()) {
-            return Line.of(TALK + "work.none");
+            return pick(random, TALK + "work.none", WORK_NONE);
         }
         var job = facts.job().get();
+        var named = Part.of(Kind.JOB, job.toString());
         if (facts.serving()) {
-            return Line.of(TALK + "work.serving", Part.of(Kind.JOB, job.toString()));
+            // Each office has words of its own where the front end knows them; else the generic line.
+            return new Line(TALK + "work.office." + job.namespace() + "." + job.path() + "." + random.nextInt(WORK_OFFICE),
+                    TALK + "work.serving." + random.nextInt(WORK_SERVING), List.of(named));
         }
-        // Each trade has words of its own where the front end knows them; else the generic line.
-        return new Line(TALK + "work." + job.namespace() + "." + job.path(), TALK + "work.generic",
-                List.of(Part.of(Kind.JOB, job.toString()), Part.number(facts.level())));
+        var level = Part.number(facts.level());
+        if (facts.level() >= MASTER && random.nextInt(3) == 0) {
+            return pick(random, TALK + "work.master", WORK_MASTER, named, level);
+        }
+        if (facts.level() <= NOVICE && random.nextInt(3) == 0) {
+            return pick(random, TALK + "work.novice", WORK_NOVICE, named, level);
+        }
+        return new Line(TALK + "work." + job.namespace() + "." + job.path() + "." + random.nextInt(WORK_TRADE),
+                TALK + "work.generic." + random.nextInt(WORK_GENERIC), List.of(named, level));
     }
 
-    private static Line family(Facts facts) {
+    private static Line family(Facts facts, SimRandom random) {
         if (facts.spouse().isPresent() && facts.children() > 0) {
-            return Line.of(TALK + "family.married_children", Part.text(facts.spouse().get()), Part.number(facts.children()));
+            return pick(random, TALK + "family.married_children", FAMILY, Part.text(facts.spouse().get()),
+                    Part.number(facts.children()));
         }
         if (facts.spouse().isPresent()) {
-            return Line.of(TALK + "family.married", Part.text(facts.spouse().get()));
+            return pick(random, TALK + "family.married", FAMILY, Part.text(facts.spouse().get()));
         }
         if (facts.children() > 0) {
-            return Line.of(TALK + "family.children", Part.number(facts.children()));
+            return pick(random, TALK + "family.children", FAMILY, Part.number(facts.children()));
         }
         if (!facts.parents().isEmpty()) {
-            return Line.of(TALK + "family.parents", Part.text(String.join(" & ", facts.parents())));
+            return pick(random, TALK + "family.parents", FAMILY_PARENTS, Part.text(String.join(" & ", facts.parents())));
         }
-        return Line.of(TALK + "family.alone");
+        return pick(random, TALK + "family.alone", FAMILY);
     }
 
     private static Line village(Facts facts, SimRandom random) {
         var name = Part.text(facts.village());
         if (facts.rationing()) {
-            return Line.of(TALK + "village.hungry", name);
+            return pick(random, TALK + "village.hungry", VILLAGE_MOOD, name);
+        }
+        if (facts.deaths() > 0) {
+            return pick(random, TALK + "village.mourning", VILLAGE_MOOD, name, Part.number(facts.deaths()));
+        }
+        if (facts.threats() > 0 && random.nextInt(2) == 0) {
+            return pick(random, TALK + "village.afraid", VILLAGE_MOOD, name, Part.number(facts.threats()));
         }
         if (facts.wanted().isPresent() && random.nextInt(2) == 0) {
-            return Line.of(TALK + "village.wants", name, Part.of(Kind.BUILDING, facts.wanted().get().toString()));
+            return pick(random, TALK + "village.wants", VILLAGE_WANTS, name, Part.of(Kind.BUILDING, facts.wanted().get().toString()));
         }
-        String mood = facts.prosperity() >= 70 ? "good" : facts.prosperity() >= 40 ? "fair" : "poor";
-        return Line.of(TALK + "village." + mood, name);
+        String standing = facts.prosperity() >= Mood.THRIVING_AT ? "good" : facts.prosperity() >= 40 ? "fair" : "poor";
+        return pick(random, TALK + "village." + standing, VILLAGE_STANDING, name);
     }
 
-    private static Answer favour(Facts facts, Optional<Favour> open, long day) {
+    private static Answer favour(Facts facts, Optional<Favour> open, long day, SimRandom random) {
         var still = open.filter(favour -> !favour.stale(day) && !favour.done());
         if (still.isPresent()) {
             var favour = still.get();
-            return said(Line.of(TALK + "favour.open", Part.number(favour.remaining()), Part.of(Kind.ITEM, favour.item().toString())));
+            return said(pick(random, TALK + "favour.open", FAVOUR_OPEN, Part.number(favour.remaining()),
+                    Part.of(Kind.ITEM, favour.item().toString())));
         }
         if (facts.need().isEmpty() || facts.child()) {
-            return said(Line.of(TALK + "favour.none"));
+            return said(pick(random, TALK + "favour.none", FAVOUR_NONE));
         }
         var need = facts.need().get();
         var asked = new Favour(need.item(), Math.clamp(need.count(), 1, MOST_ASKED), 0, day);
-        return new Answer(Line.of(TALK + "favour.ask", Part.number(asked.wanted()), Part.of(Kind.ITEM, need.item().toString())),
-                Optional.of(asked));
+        return new Answer(pick(random, TALK + "favour.ask", FAVOUR_ASK, Part.number(asked.wanted()),
+                Part.of(Kind.ITEM, need.item().toString())), Optional.of(asked));
     }
 
     /** The draw of {@code person} on {@code day} for {@code salt}: the same for the same three. */
