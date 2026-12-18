@@ -136,8 +136,14 @@ O que ainda não está feito:
 
 - O agente usa o modelo do jogador (`ModelLayers.PLAYER`, braços largos para toda a gente, por
   agora) e a armadura do jogador.
-- `client-common/tools/people_skins.py` gera 96 skins: 12 trajes, com 8 pessoas em cada, 4 homens e
-  4 mulheres. A pré-visualização está em `img/gente-skins.png`.
+- O `tools/skinsmith` (ferramenta à parte, só Python e Pillow; ver o README) gera 96 skins: 12
+  trajes, com 8 pessoas em cada, 4 homens e 4 mulheres. A pré-visualização 3D, de frente e de costas,
+  está em `img/gente-skins.png`.
+- As skins não são planas: a camada de fora leva o que se destaca (madeixas com falhas, franja,
+  barba, chapéus, cinto com fivela, punhos, bordas das botas, sobrevestes, capas, placas e
+  correias), e a base leva a sombra logo abaixo. É vanilla, sem mods. O mesmo
+  `skinsmith lift` dá relevo a uma skin plana de outra pessoa, e o `skinsmith render` mostra
+  qualquer skin em 3D sem o jogo.
 - `PeopleSkins` escolhe a skin pelo traje e pela pessoa. Se um resource pack tiver
   `textures/entity/people/custom/*.png`, essas substituem as geradas, para toda a gente.
 - Nada disto foi visto no jogo: só foi verificado headless e numa pré-visualização desenhada a partir

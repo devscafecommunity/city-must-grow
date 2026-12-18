@@ -1,0 +1,19 @@
+[project]
+name = "skinsmith"
+version = "0.1.0"
+description = "Draws Minecraft player skins with relief on the outer layer, adds relief to flat skins, shows skins in 3D without the game"
+requires-python = ">=3.11"
+dependencies = ["pillow"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+skinsmith = "skinsmith.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["skinsmith"]

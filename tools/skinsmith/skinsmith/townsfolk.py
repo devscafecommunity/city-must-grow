@@ -1,37 +1,19 @@
-"""Draws the people's skins (docs/decisions/vida-social-e-gente-propria.md §4): medieval townsfolk on
+"""The people of our villages (docs/decisions/vida-social-e-gente-propria.md §4): medieval townsfolk on
 the player's model (64x64, classic arms), from a few palettes and a seeded grain, so the same every
 run. One outfit per office or trade, eight people in each (four men, four women). Nothing here is
 copied: the look is after the "Medieval History Skins" collection, drawn anew.
 
-Run from the repo root:
-
-    minetest/.venv/bin/python client-common/tools/people_skins.py [--preview out.png]
+The base layer carries the body and the clothes; the outer layer what stands out from them (hats,
+hair, beards, belts, cuffs, boots' rims, surcoats, cloaks, plates), with shadows cast on the base
+beneath (see relief).
 """
-import argparse
 import random
-from pathlib import Path
 
-from PIL import Image
+from . import relief
+from .sheet import Sheet, shade
 
-OUT = Path("client-common/src/main/resources/assets/citymustgrow/textures/entity/people")
 VARIANTS = 8
 WOMEN_FROM = 4
-
-# Faces of each part on the 64x64 sheet: (x, y) of the part's net; w, h, d its size.
-PARTS = {
-    "head": (0, 0, 8, 8, 8),
-    "hat": (32, 0, 8, 8, 8),
-    "body": (16, 16, 8, 12, 4),
-    "jacket": (16, 32, 8, 12, 4),
-    "rarm": (40, 16, 4, 12, 4),
-    "rsleeve": (40, 32, 4, 12, 4),
-    "larm": (32, 48, 4, 12, 4),
-    "lsleeve": (48, 48, 4, 12, 4),
-    "rleg": (0, 16, 4, 12, 4),
-    "rpants": (0, 32, 4, 12, 4),
-    "lleg": (16, 48, 4, 12, 4),
-    "lpants": (0, 48, 4, 12, 4),
-}
 
 SKIN_TONES = [(236, 196, 160), (224, 178, 140), (204, 152, 112), (176, 124, 88), (140, 96, 66), (108, 72, 50)]
 HAIR = [(40, 28, 20), (72, 46, 26), (112, 72, 38), (150, 104, 56), (196, 156, 92), (120, 46, 24), (150, 150, 150), (60, 60, 64)]
@@ -84,44 +66,6 @@ OUTFITS = {
 }
 
 
-def shade(color, amount):
-    return tuple(max(0, min(255, int(c + amount))) for c in color)
-
-
-class Sheet:
-    def __init__(self):
-        self.img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-
-    def put(self, x, y, color, alpha=255):
-        self.img.putpixel((x, y), (*color, alpha))
-
-    def faces(self, part):
-        """The faces of a part: name -> (x0, y0, w, h)."""
-        x, y, w, h, d = PARTS[part]
-        return {
-            "top": (x + d, y, w, d),
-            "bottom": (x + d + w, y, w, d),
-            "right": (x, y + d, d, h),
-            "front": (x + d, y + d, w, h),
-            "left": (x + d + w, y + d, d, h),
-            "back": (x + d + w + d, y + d, w, h),
-        }
-
-    def paint(self, part, fn, rng, sides=("top", "bottom", "right", "front", "left", "back")):
-        """Paints a part: fn(face, u, v, w, h) -> colour or None (transparent), with grain and shading."""
-        for face, (x0, y0, w, h) in self.faces(part).items():
-            if face not in sides:
-                continue
-            for v in range(h):
-                for u in range(w):
-                    color = fn(face, u, v, w, h)
-                    if color is None:
-                        continue
-                    light = {"top": 10, "front": 0, "right": -14, "left": -14, "back": -20, "bottom": -26}[face]
-                    grain = rng.randint(-6, 6)
-                    self.put(x0 + u, y0 + v, shade(color, light + grain))
-
-
 def person(outfit_name, variant):
     rng = random.Random(f"{outfit_name}/{variant}")
     outfit = OUTFITS[outfit_name]
@@ -142,7 +86,7 @@ def person(outfit_name, variant):
     )
 
 
-def draw(outfit_name, variant):
+def draw(outfit_name, variant, relief_too=True):
     p = person(outfit_name, variant)
     o = p["outfit"]
     rng = p["rng"]
@@ -350,48 +294,39 @@ def draw(outfit_name, variant):
 
     s.paint("rpants", pants, rng)
     s.paint("lpants", pants, rng)
+    if relief_too:
+        _relief(s, p, o, dress, kind, rng)
     return s.img
 
 
-def front(img, scale=4):
-    """The person seen from the front: head, body, arms, legs, overlays on top."""
-    view = Image.new("RGBA", (16, 32), (0, 0, 0, 0))
+def _relief(s, p, o, dress, kind, rng):
+    """What stands out from the clothes, on the outer layer, where the outfit left it clear."""
+    covered = kind in ("straw", "cap", "hat")
+    if kind in ("none", "straw", "cap", "hat"):
+        relief.hair(s, p["hair"], rng, long=p["long_hair"], covered=covered, fringe=kind != "straw")
+    if p["beard"] and kind != "helm":
+        relief.beard(s, shade(p["hair"], -4), rng)
+    if not dress and not o.get("robe"):
+        relief.band(s, "jacket", 7, o["belt"])
+        relief.buckle(s, 7, GOLD if p["surcoat"] is not None else IRON)
+    elif o.get("robe"):
+        relief.band(s, "jacket", 7, o["belt"])
+    if o["sleeve"] < 12 and not o.get("mail"):
+        for sleeve in ("rsleeve", "lsleeve"):
+            relief.band(s, sleeve, o["sleeve"] - 1, shade(p["tunic"], -14))
+    if not o.get("plate"):
+        for pants in ("rpants", "lpants"):
+            relief.band(s, pants, 9, o["boots"], lift=14)
+    if o.get("mail"):
+        for sleeve in ("rsleeve", "lsleeve"):
+            relief.band(s, sleeve, 9, LEATHER_DARK, lift=10)  # the gloves' cuffs
+    if o.get("quiver") or o.get("purse"):
+        relief.strap(s, LEATHER_DARK, rng)
+    relief.shadows(s)
 
-    def crop(x, y, w, h):
-        return img.crop((x, y, x + w, y + h))
 
-    view.alpha_composite(crop(8, 8, 8, 8), (4, 0))
-    view.alpha_composite(crop(40, 8, 8, 8), (4, 0))
-    view.alpha_composite(crop(20, 20, 8, 12), (4, 8))
-    view.alpha_composite(crop(20, 36, 8, 12), (4, 8))
-    view.alpha_composite(crop(44, 20, 4, 12), (0, 8))
-    view.alpha_composite(crop(44, 36, 4, 12), (0, 8))
-    view.alpha_composite(crop(36, 52, 4, 12), (12, 8))
-    view.alpha_composite(crop(52, 52, 4, 12), (12, 8))
-    view.alpha_composite(crop(4, 20, 4, 12), (4, 20))
-    view.alpha_composite(crop(4, 36, 4, 12), (4, 20))
-    view.alpha_composite(crop(20, 52, 4, 12), (8, 20))
-    view.alpha_composite(crop(4, 52, 4, 12), (8, 20))
-    return view.resize((16 * scale, 32 * scale), Image.NEAREST)
-
-
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--preview")
-    parser.add_argument("--out", default=str(OUT))
-    args = parser.parse_args()
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    sheet = Image.new("RGBA", (VARIANTS * 72, len(OUTFITS) * 136), (60, 56, 50, 255))
-    for row, name in enumerate(OUTFITS):
+def everyone(relief_too=True):
+    """Every skin: (outfit, look, image)."""
+    for name in OUTFITS:
         for variant in range(VARIANTS):
-            img = draw(name, variant)
-            img.save(out / f"{name}_{variant}.png")
-            sheet.alpha_composite(front(img), (variant * 72 + 4, row * 136 + 4))
-    if args.preview:
-        sheet.save(args.preview)
-    print(f"{len(OUTFITS) * VARIANTS} skins in {out}")
-
-
-if __name__ == "__main__":
-    main()
+            yield name, variant, draw(name, variant, relief_too)
