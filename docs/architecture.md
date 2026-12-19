@@ -889,3 +889,25 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
 - **Rede.** `QuestAct` (cliente → servidor: aceitar, perguntar, resolver, desistir, abrir o diário
   ou o quadro), `QuestList` (o quadro ou o diário) e a lista `quests` do `VillagerCard`.
 
+
+## Ficha do jogador (`core.progression`, decisão [`ficha-do-jogador.md`](decisions/ficha-do-jogador.md))
+
+- **Núcleo (`core.progression`, puro, sem dependências noutros pacotes do core).** `Skill` (sete
+  perícias), `XpCurve` (`50 × L × (L + 3)`, máximo 20), `Practice` (cada ação → perícia e
+  centésimos de XP por unidade), `Effect` (o que um perk muda, com a sua unidade), `Perk` e
+  `PerkTree` (a tabela da decisão: dois pares e um perk de mestre por perícia), `Sheet` (registo
+  imutável: XP em centésimos, perks por ordem, contagens; `practise`, `verdict`/`take` com as regras
+  numa tabela — já escolhido, par escolhido, nível de perícia, nível principal —, `modifier`,
+  `points`) e `Pace` (percentagem de rapidez → passos extra).
+- **Mundo (`common.sheet`).** `SheetSavedData` (as fichas por UUID e o comandante de cada vila, com
+  o overworld), `Sheets` (a fachada: `practise`, `modifier`, `leadership`, `supervise`,
+  `relationBonus`, `take`; tudo a zero com o sistema `PROGRESSION` desligado), `SheetBody`
+  (modificadores transitórios de atributo no jogador e na montada, distância a cavalo; flechas mais
+  rápidas ao entrar no mundo), `SheetPractice` (dano e mortes de monstros pelos eventos dos
+  loaders), `SheetViews` (a vista para o ecrã), `IdentityTagItem`.
+- **Ganchos nos sistemas.** `Markets` (XP por esmeralda negociada; os pontos de preço somados à
+  reputação, dentro do teto), `LevelDefense` (o comandante soma guardas ao teto: `GuardRecruitment`
+  com `extra`), `PhysicalWork` (supervisão dos construtores), `VillagerSocial` (relação ganha ensina
+  Lábia e sobe a percentagem dos perks), `Quests` (missão cumprida).
+- **Rede.** `SheetAct` (cliente → servidor: abrir, escolher perk) e `PlayerSheetView` (a ficha toda,
+  com o diário); o ecrã `client.sheet.SheetScreen` usa o kit (separadores).

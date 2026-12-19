@@ -80,6 +80,15 @@ class SheetTest {
     }
 
     @Test
+    void the_masters_point_waits_for_main_level_six() {
+        var ten = at(Sheet.NEW, Skill.COMBAT, 10).take(tree, "strong_arm").sheet().take(tree, "thick_skin").sheet();
+        assertThat(ten.mainLevel()).isLessThan(6);
+        assertThat(ten.points(tree, Skill.COMBAT)).isZero();
+        var wide = at(at(ten, Skill.TRADE, 5), Skill.SPEECH, 5);
+        assertThat(wide.points(tree, Skill.COMBAT)).isEqualTo(1);
+    }
+
+    @Test
     void a_perk_is_taken_once_its_tier_is_reached_and_spends_the_point() {
         var sheet = at(Sheet.NEW, Skill.COMBAT, 2);
         assertThat(sheet.verdict(tree, "strong_arm")).isEqualTo(Sheet.Verdict.OK);
