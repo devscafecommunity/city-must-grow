@@ -100,6 +100,7 @@ public final class VillagerCards {
             case COMFORT -> social.gesture(player, target, com.devscafe.citymustgrow.core.social.Gesture.COMFORT);
             case COURT -> social.court(player, target);
             case PROPOSE -> social.propose(player, target);
+            case ELOPE -> social.elope(player, target);
             case PERSUADE -> social.press(player, target, com.devscafe.citymustgrow.core.social.Speech.Approach.PERSUADE);
             case INTIMIDATE -> social.press(player, target, com.devscafe.citymustgrow.core.social.Speech.Approach.INTIMIDATE);
         };

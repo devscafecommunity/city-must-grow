@@ -37,9 +37,10 @@ public final class SocialSavedData extends SavedData {
 
     /**
      * 1: relations and favours per village; 2: and ties, a memory; 3: and pressing, refusals,
-     * courting closed, the players' conduct and hearts, and the words to spread.
+     * courting closed, the players' conduct and hearts, and the words to spread; 4: and the kind of
+     * each player's marriage (read as noble when absent).
      */
-    public static final int FORMAT = 3;
+    public static final int FORMAT = 4;
 
     private static final Codec<Memory> MEMORY = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.xmap(name -> Memory.Kind.valueOf(name.toUpperCase(Locale.ROOT)), Memory.Kind::key)
@@ -113,7 +114,9 @@ public final class SocialSavedData extends SavedData {
             VillageCodecs.VILLAGE_ID.fieldOf("village").forGetter(Courtship.Marriage::village),
             UUIDUtil.CODEC.xmap(InhabitantId::new, InhabitantId::value).fieldOf("spouse").forGetter(Courtship.Marriage::spouse),
             Codec.LONG.fieldOf("since").forGetter(Courtship.Marriage::since),
-            Codec.BOOL.optionalFieldOf("widowed", false).forGetter(Courtship.Marriage::widowed)
+            Codec.BOOL.optionalFieldOf("widowed", false).forGetter(Courtship.Marriage::widowed),
+            VillageCodecs.WEDDING_KIND.lenientOptionalFieldOf("kind", com.devscafe.citymustgrow.core.village.Wedding.Kind.NOBLE)
+                    .forGetter(Courtship.Marriage::kind)
     ).apply(instance, Courtship.Marriage::new));
 
     /** A player's heart, as saved. */

@@ -260,7 +260,7 @@ public final class VillagerSocial {
             if (marriage.isPresent() && village.census().find(marriage.get().spouse()).filter(Inhabitant::living).isEmpty()) {
                 var gone = marriage.get();
                 data.setHeart(entry.getKey(), new Courtship.Heart(entry.getValue().courting(),
-                        Optional.of(new Courtship.Marriage(gone.village(), gone.spouse(), gone.since(), true))));
+                        Optional.of(new Courtship.Marriage(gone.village(), gone.spouse(), gone.since(), true, gone.kind()))));
             }
         }
     }
@@ -358,8 +358,11 @@ public final class VillagerSocial {
     }
 
     /**
-     * {@code player} asks {@code body} to marry them: ripe, a confidant, the family not against it, and
-     * the dowry ({@link Courtship#DOWRY} emeralds from the player's pack, for the village's stock).
+     * {@code player} asks {@code body} to marry them (decision vida-social-e-gente-propria §3 and §8).
+     * Courted: ripe for the family, a confidant, the family not against it, and the dowry
+     * ({@link Courtship#DOWRY} emeralds) or, for a humble family, the feast ({@link Courtship#FEAST}
+     * loaves), for the village's stock. Not courted: a family may give the hand to a player of good
+     * name, and a widow or someone of a hungry village may take a brave player's protection.
      */
     public Optional<VillagerSays> propose(ServerPlayer player, Entity body) {
         var level = player.level();
@@ -372,47 +375,137 @@ public final class VillagerSocial {
         var inhabitant = person.get().inhabitant();
         var id = inhabitant.id();
         var data = social(level);
-        var acquaintances = data.of(village.id());
         long day = village.day();
         var current = courting(data, player.getUUID(), village, id);
-        var relation = acquaintances.of(id, player.getUUID());
-        if (current.isEmpty()) {
-            return Optional.of(says(body, Courtship.notCourted(id, day), relation));
+        var proposal = proposal(data, player, village, inhabitant);
+        Courtship.Step step;
+        if (current.isPresent()) {
+            step = current.get().propose(proposal, day);
+        } else {
+            step = Courtship.offer(id, suitor(body, village, inhabitant, day), data.heart(player.getUUID()), proposal, day);
         }
+        return Optional.of(says(body, step.line(), settle(player, data, dimension.get(), village, inhabitant, current, step, proposal)));
+    }
+
+    /**
+     * {@code player} runs off with {@code body}, whom they court, against the family's will (decision
+     * §8): ripe as for a humble family and a confidant. The family turns against the player, the
+     * village talks, and the player's honesty suffers.
+     */
+    public Optional<VillagerSays> elope(ServerPlayer player, Entity body) {
+        var level = player.level();
+        var person = who(body);
+        var dimension = dimension(level);
+        if (person.isEmpty() || dimension.isEmpty()) {
+            return Optional.empty();
+        }
+        var village = person.get().village();
+        var inhabitant = person.get().inhabitant();
+        var data = social(level);
+        var current = courting(data, player.getUUID(), village, inhabitant.id());
+        if (current.isEmpty()) {
+            return Optional.of(says(body, Courtship.notCourted(inhabitant.id(), village.day()),
+                    data.of(village.id()).of(inhabitant.id(), player.getUUID())));
+        }
+        var proposal = proposal(data, player, village, inhabitant);
+        var step = current.get().elope(proposal, village.day());
+        return Optional.of(says(body, step.line(), settle(player, data, dimension.get(), village, inhabitant, current, step, proposal)));
+    }
+
+    /** Who {@code inhabitant} is, as courting and offers ask it. */
+    private static Courtship.Suitor suitor(Entity body, Village village, Inhabitant inhabitant, long day) {
+        boolean child = body instanceof Actor villager && villager.child();
+        boolean married = inhabitant.spouse().filter(spouse -> !village.census().widowed(inhabitant)).isPresent();
+        return new Courtship.Suitor(!child && inhabitant.adult(day), inhabitant.soldier(), married);
+    }
+
+    /** What a proposal to {@code inhabitant} meets: the family, the player's name and what they carry. */
+    private static Courtship.Proposal proposal(SocialSavedData data, ServerPlayer player, Village village, Inhabitant inhabitant) {
         var census = village.census();
-        var against = census.livingPeople().stream()
-                .filter(other -> inhabitant.parents().contains(other.id()) || census.kin(inhabitant, other)
-                        && !other.parents().contains(id))
+        var acquaintances = data.of(village.id());
+        long day = village.day();
+        var id = inhabitant.id();
+        var family = census.livingPeople().stream()
+                .filter(other -> inhabitant.parents().contains(other.id()) || census.kin(inhabitant, other) && !other.parents().contains(id))
+                .toList();
+        var against = family.stream()
                 .filter(other -> !acquaintances.of(other.id(), player.getUUID()).band()
                         .atLeast(com.devscafe.citymustgrow.core.social.Band.NEUTRAL))
                 .map(Inhabitant::given).toList();
-        int emeralds = player.getInventory().countItem(net.minecraft.world.item.Items.EMERALD);
-        var step = current.get().propose(relation, against, emeralds >= Courtship.DOWRY, day);
-        relation = acquaintances.moved(id, player.getUUID(), step.delta());
+        // The family speaks for them; with none, the village's elder does.
+        var speaking = family.isEmpty()
+                ? census.livingPeople().stream().filter(other -> !other.id().equals(id) && other.adult(day))
+                        .min(Comparator.comparingLong(Inhabitant::born).thenComparing(Inhabitant::id)).stream().toList()
+                : family;
+        boolean fond = !speaking.isEmpty() && speaking.stream().allMatch(other -> acquaintances.of(other.id(), player.getUUID()).band()
+                .atLeast(com.devscafe.citymustgrow.core.social.Band.FRIEND));
+        var heart = data.heart(player.getUUID());
+        return new Courtship.Proposal(acquaintances.of(id, player.getUUID()), against, !census.standing(inhabitant),
+                census.widowed(inhabitant) && census.mourned(inhabitant, day), heart.married().filter(Courtship.Marriage::widowed).isPresent(),
+                village.life().rationing(), player.getInventory().countItem(net.minecraft.world.item.Items.EMERALD),
+                player.getInventory().countItem(net.minecraft.world.item.Items.BREAD), data.conduct(player.getUUID()), fond);
+    }
+
+    /**
+     * What a proposal or an elopement leaves behind: the relation moved, and if they are wed, the
+     * marriage's terms paid and felt by the family and the village, the census's register and the
+     * chronicle. The relation after.
+     */
+    private static Relation settle(ServerPlayer player, SocialSavedData data, DimensionRuntime dimension, Village village,
+                                   Inhabitant inhabitant, Optional<Courtship> current, Courtship.Step step, Courtship.Proposal proposal) {
+        var acquaintances = data.of(village.id());
+        var id = inhabitant.id();
+        long day = village.day();
+        var relation = acquaintances.moved(id, player.getUUID(), step.delta());
         if (step.wed()) {
-            takeEmeralds(player, Courtship.DOWRY);
-            village.stockpile().deposit(com.devscafe.citymustgrow.api.ResourceId.parse("minecraft:emerald"), Courtship.DOWRY);
-            census.wedOutsider(id, new com.devscafe.citymustgrow.core.village.InhabitantId(player.getUUID()));
-            dimension.get().villages().save(village);
-            // The family takes the player in.
-            census.livingPeople().stream().filter(other -> !other.id().equals(id) && census.kin(inhabitant, other))
-                    .forEach(other -> acquaintances.moved(other.id(), player.getUUID(), Courtship.WEDDING_TO_FAMILY));
+            var census = village.census();
+            var kind = step.kind();
+            var terms = Courtship.terms(kind, proposal.hungry());
+            take(player, net.minecraft.world.item.Items.EMERALD, terms.emeralds());
+            take(player, net.minecraft.world.item.Items.BREAD, terms.bread());
+            if (terms.emeralds() > 0) {
+                village.stockpile().deposit(ResourceId.parse("minecraft:emerald"), terms.emeralds());
+            }
+            if (terms.bread() > 0) {
+                village.stockpile().deposit(BREAD_ID, terms.bread());
+            }
+            census.wedOutsider(id, new com.devscafe.citymustgrow.core.village.InhabitantId(player.getUUID()), player.getName().getString(),
+                    kind, day, terms.affection());
+            // The family takes the player in (or, run off with, turns against them); a feast warms the village.
+            for (var other : census.livingPeople()) {
+                if (other.id().equals(id)) {
+                    continue;
+                }
+                int by = census.kin(inhabitant, other) ? terms.family() : terms.village();
+                if (by != 0) {
+                    acquaintances.moved(other.id(), player.getUUID(), by);
+                }
+            }
+            if (kind == com.devscafe.citymustgrow.core.village.Wedding.Kind.ELOPEMENT) {
+                data.showed(player.getUUID(), Conduct.Event.ELOPED);
+            }
             data.setHeart(player.getUUID(), new Courtship.Heart(Optional.empty(),
-                    Optional.of(new Courtship.Marriage(village.id(), id, day, false))));
-            village.life().chronicle().record(day, "wedding", 1);
-        } else {
+                    Optional.of(new Courtship.Marriage(village.id(), id, day, false, kind))));
+            village.life().chronicle().record(day, kind == com.devscafe.citymustgrow.core.village.Wedding.Kind.ELOPEMENT
+                    ? WEDDING_ELOPED : WEDDING, 1);
+            dimension.villages().save(village);
+        } else if (current.isPresent()) {
             data.setHeart(player.getUUID(), new Courtship.Heart(step.courtship(), data.heart(player.getUUID()).married()));
         }
         data.setDirty();
-        return Optional.of(says(body, step.line(), relation));
+        return relation;
     }
 
-    private static void takeEmeralds(ServerPlayer player, int count) {
+    /** Chronicle keys: one of the village married a player; ran off with one. */
+    public static final String WEDDING = "wedding";
+    public static final String WEDDING_ELOPED = "wedding_outsider_eloped";
+
+    private static void take(ServerPlayer player, net.minecraft.world.item.Item item, int count) {
         int left = count;
         var inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize() && left > 0; slot++) {
             var stack = inventory.getItem(slot);
-            if (stack.is(net.minecraft.world.item.Items.EMERALD)) {
+            if (stack.is(item)) {
                 int taken = Math.min(left, stack.getCount());
                 stack.shrink(taken);
                 left -= taken;
@@ -577,7 +670,8 @@ public final class VillagerSocial {
             long moment = now / Ambient.OVERHEAR_TICKS;
             var scene = new Ambient.Scene(voice(speaker, who.get()), voice(listener.get(), to.get()), kin(who.get(), to.get()), band,
                     player.getName().getString(), village.life().chronicle().entries(), mood, wanted(dimension, village),
-                    Ambient.Time.of(level.getDayTime()), village.day(), moment, third(village, who.get(), to.get(), moment));
+                    Ambient.Time.of(level.getDayTime()), village.day(), moment, third(village, who.get(), to.get(), moment),
+                    wedding(village, moment));
             var talk = Ambient.exchange(scene);
             player.displayClientMessage(overheardLine(talk.lines().getFirst()), true);
             // The other answers a moment later, when the first has been read.
@@ -609,6 +703,12 @@ public final class VillagerSocial {
         }
         var other = bonded.get((int) Math.floorMod(moment, (long) bonded.size()));
         return Optional.of(new Ambient.Third(other.given(), Bond.between(speaker.id(), other.id())));
+    }
+
+    /** A marriage the village talks of, a different one now and then, if there is any. */
+    private static Optional<com.devscafe.citymustgrow.core.village.Wedding.Told> wedding(Village village, long moment) {
+        var told = village.census().talkOfWeddings(village.day());
+        return told.isEmpty() ? Optional.empty() : Optional.of(told.get((int) Math.floorMod(moment, (long) Math.min(told.size(), TOLD_WEDDINGS))));
     }
 
     /** Everyone else of the village, as {@code inhabitant} knows them: what they are to them, if kin. */
@@ -681,11 +781,17 @@ public final class VillagerSocial {
                 .toList();
         var growth = dimension.growth();
         var wanted = wanted(dimension, village);
+        long day = village.day();
+        var weddings = census.talkOfWeddings(day).stream().limit(TOLD_WEDDINGS).toList();
+        var own = census.weddingOf(inhabitant.id()).map(wedding -> wedding.told(day));
         return new Conversation.Facts(village.name(), job, serving, level, child, spouse, children, parents,
                 village.life().chronicle().entries(), rumours, village.lately(Incidents.Kind.HOSTILES_SEEN),
                 village.lately(Incidents.Kind.VILLAGERS_KILLED), growth.prosperity(village), village.life().rationing(), wanted,
-                need(dimension, village), others(village, inhabitant), routine(body));
+                need(dimension, village), others(village, inhabitant), routine(body), weddings, own);
     }
+
+    /** At most this many of the village's marriages are on a person's mind when they talk. */
+    static final int TOLD_WEDDINGS = 6;
 
     /** What a favour may ask for: food when the village rations, else what its next building lacks most. */
     private static Optional<Conversation.Need> need(DimensionRuntime dimension, Village village) {

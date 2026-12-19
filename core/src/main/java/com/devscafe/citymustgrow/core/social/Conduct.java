@@ -28,7 +28,9 @@ public record Conduct(int generosity, int honesty, int mercy, int valor) {
         /** A monster killed inside a village. */
         HOSTILE_KILLED(0, 0, 0, 1),
         /** A word of comfort in a bad hour. */
-        COMFORTED(0, 0, 2, 0);
+        COMFORTED(0, 0, 2, 0),
+        /** Ran off with one of a village's people against their family's will. */
+        ELOPED(0, -4, 0, 0);
 
         final int generosity;
         final int honesty;

@@ -23,6 +23,7 @@ import com.devscafe.citymustgrow.core.social.Mood;
 import com.devscafe.citymustgrow.core.social.Relation;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
+import com.devscafe.citymustgrow.core.village.Wedding;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -101,6 +102,40 @@ class DialogueWordsTest {
         return which == kinds.length ? Ties.NONE.gave(day - 30) : Ties.NONE;
     }
 
+    /** Every way a marriage can be told: each kind as news (and with a player), each tale of an older one. */
+    private static List<Wedding.Told> told() {
+        var told = new ArrayList<Wedding.Told>();
+        for (var kind : Wedding.Kind.values()) {
+            told.add(new Wedding.Told("Ana", "Rui", kind, Optional.empty(), true, false));
+            told.add(new Wedding.Told("Ana", "Steve", kind, Optional.empty(), true, true));
+            for (var tale : Wedding.Tale.values()) {
+                told.add(new Wedding.Told("Ana", "Rui", kind, Optional.of(tale), false, false));
+            }
+        }
+        return told;
+    }
+
+    /** What is said of the village's marriages: as news, of others, of their own, and overheard. */
+    private static void weddings(List<Line> said, InhabitantId id, int person, long day) {
+        var friend = new Relation(50, -1, -1, 0);
+        for (var told : told()) {
+            var base = facts(person, day, 1);
+            var facts = new Facts(base.village(), base.job(), base.serving(), base.level(), false, Optional.of("Rui"), 0, List.of(),
+                    List.of(), List.of(), 0, 0, 50, false, Optional.empty(), Optional.empty(), base.others(), Conversation.Routine.FREE,
+                    List.of(told), Optional.of(told));
+            for (var topic : new Topic[] {Topic.NEWS, Topic.PEOPLE, Topic.FAMILY}) {
+                said.add(Conversation.answer(id, friend, topic, facts, Optional.empty(), day).line());
+            }
+            for (long moment = 0; moment < 4; moment++) {
+                var scene = new Ambient.Scene(new Ambient.Voice(id, "Eva", Optional.empty()),
+                        new Ambient.Voice(new InhabitantId(new UUID(day, person + 1)), "Rita", Optional.empty()), Ambient.Kin.NONE, Band.NEUTRAL,
+                        "Steve", List.of(), Mood.CALM, Optional.empty(), Ambient.Time.DAY, day, moment + 4 * day, Optional.empty(),
+                        Optional.of(told));
+                said.addAll(Ambient.exchange(scene).lines());
+            }
+        }
+    }
+
     /** Everything said over the sweep. */
     private static Set<Line> said() {
         var said = new ArrayList<Line>();
@@ -136,6 +171,7 @@ class DialogueWordsTest {
                 for (var how : Conversation.Gift.values()) {
                     said.add(Conversation.gift(id, how, how == Conversation.Gift.NOTHING ? Optional.empty() : Optional.of(PLANKS), day));
                 }
+                weddings(said, id, person, day);
                 said.add(Conversation.favourThanks(id, 3, PLANKS, day));
                 said.add(Conversation.favourDone(id, day));
                 for (var time : Ambient.Time.values()) {
@@ -198,6 +234,27 @@ class DialogueWordsTest {
         said.add(new Courtship(VILLAGE, id, Courtship.RIPE, -1, 0).propose(relation, shape == 1 ? List.of("Rui") : List.of(),
                 shape % 2 == 0, day).line());
         said.add(Courtship.notCourted(id, day));
+        // The other kinds of marriage: a humble family, a widowed player, run off, offered a hand or protection.
+        var ripe = new Courtship(VILLAGE, id, Courtship.VILLAGE_RIPE + shape * 15, -1, 0);
+        var brave = new Conduct(40, 40, 40, 40);
+        for (boolean humble : new boolean[] {true, false}) {
+            for (boolean widowedPlayer : new boolean[] {true, false}) {
+                for (int bread : new int[] {0, Courtship.FEAST}) {
+                    var proposal = new Courtship.Proposal(relation, shape == 1 ? List.of("Rui") : List.of(), humble, false, widowedPlayer,
+                            false, shape == 2 ? Courtship.DOWRY : 0, bread, conduct, false);
+                    said.add(ripe.propose(proposal, day).line());
+                    said.add(ripe.elope(proposal, day).line());
+                }
+            }
+        }
+        var free = new Courtship.Suitor(true, false, false);
+        for (boolean widowed : new boolean[] {true, false}) {
+            for (int bread : new int[] {0, Courtship.FEAST}) {
+                var proposal = new Courtship.Proposal(relation, List.of(), false, widowed, false, !widowed, 0, bread,
+                        shape % 2 == 0 ? brave : conduct, shape != 3);
+                said.add(Courtship.offer(id, free, Courtship.Heart.FREE, proposal, day).line());
+            }
+        }
     }
 
     @Test

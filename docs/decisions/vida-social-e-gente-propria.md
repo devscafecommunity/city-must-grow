@@ -67,6 +67,8 @@ clique.
    
    Se o cônjuge morrer, o jogador fica viúvo, e a família lembra-se.
 
+Este é o casamento **nobre**. Há outros tipos, para o jogador e para os aldeões entre si: ver §8.
+
 ## 4. Gente própria
 
 1. **Corpo.** Modelo de jogador (Steve ou Alex, braços largos ou finos), sem nariz nem cabeça de
@@ -110,6 +112,9 @@ clique.
 | Dote | 8 esmeraldas para o stock da vila |
 | Cônjuge vem viver para a casa do jogador? | Não nesta fase. Fica na vila; a casa do jogador não é coisa da vila |
 | Filhos com o jogador | Não (para não ser um Comes Alive) |
+| Separação ou divórcio | Não. Um casamento infeliz fica infeliz e dá falatório (§8) |
+| Quem foge sai da vila? | Não. Foge e volta casado; a população não muda por isso (a simulação fica determinística) |
+| Casamento entre vilas aliadas | Fica para depois: o censo só conhece a sua vila (§8, por fazer) |
 
 ## 7. Feito nesta leva
 
@@ -209,3 +214,111 @@ O que ainda não está feito:
 
 ![As 96 skins geradas, de frente](img/gente-skins.png)
 
+## 8. Tipos de casamento, para todos, e a lore que deixam
+
+> Pedido (2026-12-18): "o sistema de casamento atual funciona bem para casamentos nobres mas não
+> existem só casamentos nobres". Tipos: "quantos mais melhor (...) plebeu/de aldeia, fuga,
+> arranjado, conveniência etc. Além disso isto não se aplica apenas ao player: é um sistema que gera
+> lore para o jogo, então é player, villager etc."
+
+### 8.1 Os tipos (`core.village.Wedding.Kind`)
+
+| Tipo | Quando | Custo para o jogador | Consequências | Crónica |
+|---|---|---|---|---|
+| **Nobre** | Casas de posses, com afeto | Corte a 100 e 8 esmeraldas de dote | Família +10 | Sim |
+| **De aldeia** | Gente simples que se gosta | Corte a 60 e 6 pães para a festa no sino | Família +10, vila +3 (a festa) | Não, só falatório |
+| **Fuga** | As famílias opõem-se e há amor | Corte a 60, confidente, botão "Fugir" | Família −30, vila −2, honestidade −4 | Sim |
+| **Arranjado** | As famílias (ou o ancião) decidem por interesse | Nada: a família oferece a mão a quem tem boa fama (≥ 25) e é amigo dela | Família +15; o cônjuge começa frio | Sim |
+| **Conveniência** | Proteção ou pão: viúva e guarda, aldeia com fome | Valentia ≥ 20; pão se a vila racionar | Família +5; pouco afeto | Sim |
+| **Segundas núpcias** | Viúvo(a) depois do luto (7 dias) | 3 pães, sem dote | Família +10 | Não |
+| **Dispensa** | Primos (partilham um avô), só com clérigo na vila | Não se aplica ao jogador | — | Sim |
+
+Parentes próximos (pais, filhos, irmãos) nunca casam. Não há separação: um casamento pode ser
+feliz ou infeliz, e é disso que se fala.
+
+### 8.2 Aldeões entre si (`core.village.Matchmaking`)
+
+Substitui o emparelhamento ao acaso do censo. Corre quando os nascimentos precisam de casais, e só
+faz os casais que faltam.
+
+1. **Afeto do par** (−100 a 100): amigos +45, rivais −35, nada +10 (`Bond`), mais o quanto os
+   feitios combinam (`Temper`: alegre com tímido +8, dois rabugentos −10...) e um pouco que é só
+   deles (−15 a 15).
+2. **Casas.** A casa é o apelido. Uma casa é *de posses* se alguém dela, ou um dos pais, tem um
+   ofício. Duas casas podem estar de **rixa**, tiradas do nome, como as amizades.
+3. **Tipo** (`Matchmaking.kind`), por esta ordem:
+   - parentes próximos: não;
+   - primos: só com clérigo e afeto ≥ 0 (dispensa);
+   - viúvo(a): só depois do luto; afeto ≥ 25 é segundas núpcias, abaixo é conveniência;
+   - casas em rixa: afeto ≥ 35 foge, abaixo desistem;
+   - um defensor (guarda, vigia, clérigo) com afeto < 15: conveniência (proteção);
+   - duas casas de posses: afeto ≥ 25 nobre, abaixo arranjado;
+   - uma de posses: afeto ≥ 15 de aldeia, abaixo arranjado;
+   - gente simples: afeto ≥ 5 de aldeia, até −25 o ancião arranja, abaixo não.
+4. **Escolha.** Cada par tem um peso, mais um pouco de sorte (0 a 25):
+   - por amor: o afeto + 10;
+   - arranjado: 30 (interesse), mais 15 se juntar duas casas de posses (aliança);
+   - conveniência: 35 (necessidade).
+   
+   Os grandes amores vêm primeiro, mas o interesse e a necessidade também puxam: nem todos casam
+   por amor. Ninguém casa duas vezes no mesmo dia.
+5. **Determinístico.** Só usa o stream do próprio censo (um sorteio por emparelhamento, como
+   antes) e baralha no máximo 40 solteiros por vez. A simulação e os goldens não mudaram.
+
+### 8.3 Como corre depois (`Wedding.harmony`, `fate`, `tale`)
+
+Não se guarda estado: calcula-se. O afeto do dia do casamento muda a cada 5 dias:
+
+- arranjado +3, conveniência +2, de aldeia/dispensa +1, segundas +2, nobre e fuga 0;
+- mais a deriva do próprio casal (−3 a 3).
+
+Fica **feliz** a partir de 40 e **infeliz** abaixo de 0. Daí sai a história que se conta:
+
+| História | Quando |
+|---|---|
+| Ganharam carinho | Por interesse, e agora felizes |
+| Frio | Por interesse, e infelizes |
+| Azedou | Por amor, e infelizes |
+| Família ainda zangada | Fuga, até 20 dias, ou fuga infeliz |
+| Perdoados | Fuga, passados 20 dias e não infeliz |
+| Luto | Um dos dois morreu (fala-se durante 14 dias) |
+
+### 8.4 A lore (o registo de casamentos)
+
+- **Registo no censo** (`Census.weddings()`): quem, nomes do dia, tipo, dia, afeto, se foi com um
+  jogador, e quando acabou. Fica guardado com o censo (`VillageCodecs.WEDDING`, campos lenientes;
+  saves antigos carregam com o registo vazio). Guarda os casamentos de quem o censo lembra e os
+  16 mais recentes dos outros.
+- **Crónica da vila:** os tipos de nota (nobre, fuga, arranjado, conveniência, dispensa) entram
+  como `wedding_<tipo>`. Os de aldeia e as segundas núpcias ficam só no falatório, para não encher
+  a crónica (tem 30 entradas). O casamento com um jogador continua a ser `wedding`, e a fuga com
+  um jogador é `wedding_outsider_eloped`.
+- **Conversa no cartão** (`Conversation`):
+  - Notícias: um casamento dos últimos 7 dias, com nomes e tipo (`talk.wedding.<tipo>`, ou
+    `talk.wedding.outsider` se foi com um jogador);
+  - Pessoas: a história de um casamento antigo (`talk.tale.<história>`);
+  - Família: o próprio casamento, pelo tipo ou pela história (`talk.family.match.<tipo>`,
+    `talk.family.tale.<história>`).
+- **Conversas ouvidas** (`Ambient`): dois aldeões falam de um casamento recente
+  (`gossip.wedding.<tipo>`) ou da história de um antigo (`gossip.tale.<história>`).
+
+### 8.5 O jogador
+
+- **Pedir em casamento** escolhe o tipo pelo contexto:
+  - viúvo: segundas núpcias;
+  - com dote e corte a 100, ou família de posses: nobre;
+  - família humilde: de aldeia (corte a 60 e festa).
+  
+  Sem corte, o mesmo botão tenta a conveniência (viúva ou fome, jogador valente) e depois o
+  arranjo (família amiga, boa fama). Se nada servir, a resposta é a de antes ("não estamos a
+  namorar").
+- **Fugir** é um botão novo no cartão (`VillagerAsk.What.ELOPE`, protocolo v23). Só serve contra a
+  vontade da família; sem oposição, a pessoa diz para pedir como deve ser.
+- `Courtship.Marriage` guarda o tipo (campo leniente; saves antigos ficam "nobre").
+
+### 8.6 Por fazer
+
+- Casamentos entre vilas e reinos aliados (o censo só conhece a sua vila).
+- Quem foge podia sair da vila e voltar mais tarde. Por agora fica, para a população não mudar.
+- Falas próprias do cônjuge do jogador conforme o tipo e a história do casamento.
+- Ver tudo isto num mundo real (só foi verificado com testes headless).

@@ -49,7 +49,9 @@ public record VillagerAsk(int entity, What what) implements CustomPacketPayload 
         /** Persuade them to tell what they would not today. */
         PERSUADE,
         /** Intimidate them into it. */
-        INTIMIDATE
+        INTIMIDATE,
+        /** Run off with the one courted, against their family's will. */
+        ELOPE
     }
 
     public static final Type<VillagerAsk> TYPE = new Type<>(ProtocolVersion.channel("villager_ask"));

@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.core.social.Line.Kind;
 import com.devscafe.citymustgrow.core.social.Line.Part;
 import com.devscafe.citymustgrow.core.village.Chronicle;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
+import com.devscafe.citymustgrow.core.village.Wedding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -77,9 +78,18 @@ public final class Ambient {
      * @param time     the part of the day
      * @param day      the village's day
      * @param moment   which talk of the day this is: talks a moment apart are not the same talk
+     * @param third    someone else the speaker has on their mind, if anyone
+     * @param wedding  a marriage the village talks of (news, or a tale of an older one), if any
      */
     public record Scene(Voice speaker, Voice listener, Kin kin, Band band, String player, List<Chronicle.Entry> news, Mood mood,
-                        Optional<ResourceId> wanted, Time time, long day, long moment, Optional<Third> third) {
+                        Optional<ResourceId> wanted, Time time, long day, long moment, Optional<Third> third,
+                        Optional<Wedding.Told> wedding) {
+
+        /** A scene with no marriage to talk of. */
+        public Scene(Voice speaker, Voice listener, Kin kin, Band band, String player, List<Chronicle.Entry> news, Mood mood,
+                     Optional<ResourceId> wanted, Time time, long day, long moment, Optional<Third> third) {
+            this(speaker, listener, kin, band, player, news, mood, wanted, time, day, moment, third, Optional.empty());
+        }
 
         /** A scene with nobody else on the speaker's mind. */
         public Scene(Voice speaker, Voice listener, Kin kin, Band band, String player, List<Chronicle.Entry> news, Mood mood,
@@ -103,6 +113,7 @@ public final class Ambient {
             Objects.requireNonNull(wanted, "wanted");
             Objects.requireNonNull(time, "time");
             Objects.requireNonNull(third, "third");
+            Objects.requireNonNull(wedding, "wedding");
         }
     }
 
@@ -163,7 +174,11 @@ public final class Ambient {
         FRIENDS("bond.friends", 3),
         RIVALS("bond.rivals", 3),
         ABOUT_FRIEND("about.friend", 3),
-        ABOUT_RIVAL("about.rival", 3);
+        ABOUT_RIVAL("about.rival", 3),
+        /** A wedding that is news, by its kind. */
+        WEDDING("wedding", 2),
+        /** A tale of an older marriage. */
+        TALE("tale", 2);
 
         final String key;
         final int ways;
@@ -211,15 +226,16 @@ public final class Ambient {
         String key = GOSSIP + switch (subject) {
             case TIME -> "time." + scene.time().key();
             case TEMPER -> "temper." + Temper.of(scene.speaker().id()).key();
+            case WEDDING -> scene.wedding().filter(Wedding.Told::outsider).isPresent() ? "wedding.outsider"
+                    : "wedding." + scene.wedding().orElseThrow().kind().key();
+            case TALE -> "tale." + scene.wedding().flatMap(Wedding.Told::tale).orElseThrow().key();
             default -> subject.key;
         } + "." + which;
         var extra = extra(scene, subject);
         var said = new ArrayList<Part>(List.of(Part.text(scene.speaker().name()), Part.text(scene.listener().name())));
         var answered = new ArrayList<Part>(List.of(Part.text(scene.listener().name()), Part.text(scene.speaker().name())));
-        extra.ifPresent(part -> {
-            said.add(part);
-            answered.add(part);
-        });
+        said.addAll(extra);
+        answered.addAll(extra);
         int hearsay = subject == Subject.PLAYER_GOOD ? 1 : subject == Subject.PLAYER_BAD ? -1 : 0;
         return new Exchange(List.of(new Line(key + ".a", "", said), new Line(key + ".b", "", answered)), hearsay);
     }
@@ -258,6 +274,13 @@ public final class Ambient {
             }
         }
         scene.third().ifPresent(third -> add(weighed, third.bond() == Bond.FRIENDS ? Subject.ABOUT_FRIEND : Subject.ABOUT_RIVAL, 2));
+        scene.wedding().ifPresent(told -> {
+            if (told.recent()) {
+                add(weighed, Subject.WEDDING, 3);
+            } else if (told.tale().isPresent()) {
+                add(weighed, Subject.TALE, 2);
+            }
+        });
         if (scene.wanted().isPresent()) {
             add(weighed, Subject.WANTED, 1);
         }
@@ -276,14 +299,15 @@ public final class Ambient {
     }
 
     /** What goes into the talk besides the two names. */
-    private static Optional<Part> extra(Scene scene, Subject subject) {
+    private static List<Part> extra(Scene scene, Subject subject) {
         return switch (subject) {
-            case NEWS -> latest(scene).map(entry -> new Part(Kind.CHRONICLE, entry.key(), entry.amount()));
-            case PLAYER_GOOD, PLAYER_BAD -> Optional.of(Part.text(scene.player()));
-            case WANTED -> scene.wanted().map(building -> Part.of(Kind.BUILDING, building.toString()));
-            case WORK -> scene.speaker().job().map(job -> Part.of(Kind.JOB, job.toString()));
-            case ABOUT_FRIEND, ABOUT_RIVAL -> scene.third().map(third -> Part.text(third.name()));
-            default -> Optional.empty();
+            case NEWS -> latest(scene).map(entry -> new Part(Kind.CHRONICLE, entry.key(), entry.amount())).stream().toList();
+            case PLAYER_GOOD, PLAYER_BAD -> List.of(Part.text(scene.player()));
+            case WANTED -> scene.wanted().map(building -> Part.of(Kind.BUILDING, building.toString())).stream().toList();
+            case WORK -> scene.speaker().job().map(job -> Part.of(Kind.JOB, job.toString())).stream().toList();
+            case ABOUT_FRIEND, ABOUT_RIVAL -> scene.third().map(third -> Part.text(third.name())).stream().toList();
+            case WEDDING, TALE -> scene.wedding().map(told -> List.of(Part.text(told.first()), Part.text(told.second()))).orElse(List.of());
+            default -> List.of();
         };
     }
 

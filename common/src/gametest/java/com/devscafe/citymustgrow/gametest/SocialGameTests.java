@@ -263,6 +263,7 @@ final class SocialGameTests {
         int emeraldsLeft = player.getInventory().countItem(Items.EMERALD);
         long stocked = village.stockpile().amount(ResourceId.parse("minecraft:emerald")) - stockBefore;
         var heart = data.heart(player.getUUID());
+        var registered = village.census().weddingOf(bride.id());
 
         player.connection.disconnect(net.minecraft.network.chat.Component.literal("done"));
         villages(helper).remove(village.id());
@@ -270,15 +271,20 @@ final class SocialGameTests {
 
         helper.assertTrue(early.filter(says -> says.line().key().startsWith("citymustgrow.court.propose.early.")).isPresent(),
                 "a courtship not ripe is not a wedding: " + early);
-        helper.assertTrue(noDowry.filter(says -> says.line().key().startsWith("citymustgrow.court.propose.dowry.")).isPresent(),
+        // A bride of a humble house (no office in it) asks for the feast instead; with the dowry it is noble either way.
+        helper.assertTrue(noDowry.filter(says -> says.line().key().startsWith("citymustgrow.court.propose.dowry.")
+                        || says.line().key().startsWith("citymustgrow.court.propose.feast.")).isPresent(),
                 "no dowry, no wedding: " + noDowry);
         helper.assertTrue(wedding.filter(says -> says.line().key().startsWith("citymustgrow.court.propose.yes.")).isPresent()
                         && spouse.filter(id -> id.value().equals(player.getUUID())).isPresent(),
                 "ripe, a confidant, the dowry: they are wed: " + wedding + ", spouse " + spouse);
         helper.assertTrue(emeraldsLeft == 2 && stocked == Courtship.DOWRY, "the dowry goes to the village's stock: " + emeraldsLeft
                 + " left, " + stocked + " stocked");
-        helper.assertTrue(heart.courting().isEmpty() && heart.married().filter(wed -> wed.spouse().equals(bride.id())).isPresent(),
-                "the player is married now: " + heart);
+        helper.assertTrue(heart.courting().isEmpty() && heart.married().filter(wed -> wed.spouse().equals(bride.id())
+                        && wed.kind() == com.devscafe.citymustgrow.core.village.Wedding.Kind.NOBLE).isPresent(),
+                "the player is married now, a noble marriage: " + heart);
+        helper.assertTrue(registered.filter(wed -> wed.outsider() && wed.kind() == com.devscafe.citymustgrow.core.village.Wedding.Kind.NOBLE)
+                .isPresent(), "the village's register has the marriage: " + registered);
         helper.succeed();
     }
 
