@@ -38,8 +38,11 @@ public final class KingdomMapScreen extends KitScreen {
         }
     }
 
-    static final int SIDEBAR = 120;
-    static final int CARD = 172;
+    static final int SIDEBAR = 136;
+    static final int CARD = 196;
+    /** Pixels the zoom bar and the status line take over the top and the bottom of the map. */
+    static final int OVER_TOP = 26;
+    static final int OVER_BOTTOM = 28;
     /** The section open the last time the map was open. */
     private static Section lastOpen = Section.LAYERS;
 
@@ -117,16 +120,24 @@ public final class KingdomMapScreen extends KitScreen {
         openSection(section);
     }
 
+    /** How close the map is (pixels a block; client tests). */
+    public double scale() {
+        return map == null ? 0 : map.scale();
+    }
+
     /** The key of the marker picked, if any (client tests). */
     public Optional<String> selected() {
         return map == null ? Optional.empty() : map.selected();
     }
 
-    /** Picks the marker of {@code key} and brings it to the middle; a mission being done is followed on the minimap. */
+    /** Picks the marker of {@code key} and brings it into sight; a mission being done is followed on the minimap. */
     public void find(String key) {
         map.select(Optional.of(key));
+        // Close enough to read, in the upper part of the map, clear of the card at the bottom.
+        map.atLeast(1);
+        double lift = map.bounds().height() / 5.0 / map.scale();
         map.markers().stream().filter(marker -> marker.key().equals(key)).findFirst()
-                .ifPresent(marker -> map.centre(marker.x(), marker.z()));
+                .ifPresent(marker -> map.centre(marker.x(), marker.z() + lift));
         if (key.startsWith("quest:")) {
             maps.state().track(Optional.of(key));
         }
@@ -168,7 +179,7 @@ public final class KingdomMapScreen extends KitScreen {
             points.add(new double[] {player.getX(), player.getZ()});
         }
         map.markers().forEach(marker -> points.add(new double[] {marker.x(), marker.z()}));
-        map.frame(points);
+        map.frame(points, OVER_TOP, OVER_BOTTOM);
     }
 
     /** What is picked: its name and lines, and what can be done with it. */
@@ -181,7 +192,8 @@ public final class KingdomMapScreen extends KitScreen {
                 ui.button(Component.literal("\u00d7"), () -> map.select(Optional.empty()))
                         .<Widget>tooltip(Component.translatable("citymustgrow.map.card.close")).width(Sizing.fixed(14)))
                 .width(Sizing.fill()));
-        for (int line = 0; line < 3; line++) {
+        int lines = Math.min(3, marker.get().map(found -> found.details().size()).orElse(0));
+        for (int line = 0; line < lines; line++) {
             int index = line;
             card.add(ui.text(() -> marker.get().map(MapMarker::details).filter(details -> details.size() > index)
                     .map(details -> details.get(index)).orElse(Component.empty()), Tone.INK).width(Sizing.fill()));

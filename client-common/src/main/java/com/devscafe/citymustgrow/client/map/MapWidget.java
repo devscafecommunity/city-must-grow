@@ -65,18 +65,26 @@ final class MapWidget extends Widget {
         centerZ = z;
     }
 
+    /** At least {@code closeness} pixels a block (a step of the zoom). */
+    void atLeast(double closeness) {
+        scale = Math.max(scale, MapZoom.by(closeness, 0));
+    }
+
     /** One step closer ({@code steps} above 0) or farther, about the middle. */
     void zoom(int steps) {
         scale = MapZoom.by(scale, steps);
     }
 
-    /** Frames {@code points} ({@code [x, z]}). */
-    void frame(List<double[]> points) {
+    /**
+     * Frames {@code points} ({@code [x, z]}) in the part of the map left clear between {@code top}
+     * and {@code bottom} pixels taken by what lies over it (the zoom bar, the status line).
+     */
+    void frame(List<double[]> points, int top, int bottom) {
         var box = bounds();
-        var frame = MapFraming.fit(points, box.width(), box.height());
-        centerX = frame.centerX();
-        centerZ = frame.centerZ();
+        var frame = MapFraming.fit(points, box.width(), Math.max(1, box.height() - top - bottom));
         scale = frame.scale();
+        centerX = frame.centerX();
+        centerZ = frame.centerZ() - (top - bottom) / 2.0 / scale;
     }
 
     Optional<String> selected() {

@@ -100,8 +100,16 @@ public final class KingdomMaps {
         }
     }
 
-    /** Leaving the world: the land explored is written, the rest forgotten. */
+    /**
+     * Leaving the world: the land explored is written, the rest forgotten. On the render thread,
+     * where the land's textures live (a disconnection is told on the network's thread).
+     */
     public void leave() {
+        var minecraft = Minecraft.getInstance();
+        if (!minecraft.isSameThread()) {
+            minecraft.execute(this::leave);
+            return;
+        }
         terrain.close();
         waypoints.close();
         state.clear();

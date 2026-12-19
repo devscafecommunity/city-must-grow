@@ -101,7 +101,7 @@ public final class MapPainter {
         }
         var markers = markers(scene.dimension(), scene.death());
         questLines(graphics, scene, markers);
-        PixelSink sink = graphics::fill;
+        PixelSink sink = (x, y, width, height, argb) -> graphics.fill(x, y, x + width, y + height, argb);
         var view = scene.view();
         var tracked = state.tracked().map(MapMarkers::questKey);
         for (var marker : markers) {
