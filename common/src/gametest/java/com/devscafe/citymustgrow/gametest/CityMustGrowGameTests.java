@@ -314,7 +314,12 @@ public final class CityMustGrowGameTests {
                     StructureToolsGameTests::aGalleryASurveyAndAnInspectionOfGeneratedHouses),
             new Entry("debug_commands_shape_a_village_and_its_works", VillageDebugGameTests::debugCommandsShapeAVillageAndItsWorks),
             new Entry("debug_commands_found_a_colony_befriend_and_crown",
-                    VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown));
+                    VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown),
+            new Entry("a_village_with_no_stone_about_orders_it_with_its_emeralds_and_builds",
+                    OrderGameTests::aVillageWithNoStoneAboutOrdersItWithItsEmeraldsAndBuilds),
+            new Entry("debug_commands_place_and_bring_a_villages_order", OrderGameTests::debugCommandsPlaceAndBringAVillagesOrder),
+            new Entry("a_merchants_caravan_walks_in_and_delivers_ahead_of_its_day",
+                    OrderGameTests::aMerchantsCaravanWalksInAndDeliversAheadOfItsDay));
 
     private CityMustGrowGameTests() {
     }

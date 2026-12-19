@@ -66,7 +66,7 @@ final class GrowthDebug {
             dimension.growth().countHomes(village);
             var reasons = dimension.growth().why(village);
             var lines = reasons.stream().map(reason -> describe(reason, dimension.growth())).collect(Collectors.joining("\n"));
-            reply(context, "%s pop=%d homes=%d building=%s\n%s\n%s\nlast decision: %s".formatted(village.name(),
+            reply(context, "%s pop=%d homes=%d building=%s\n%s\n%s\nlast decision: %s\norders: %s".formatted(village.name(),
                     village.population(), village.homes(), village.construction()
                             .map(work -> work.replaces().map(old -> (work.absorbs().isEmpty() ? "improving " : "joining a neighbour to ")
                                     + old.lot().building().path() + " into " + work.lot().building().path())
@@ -74,9 +74,17 @@ final class GrowthDebug {
                                             : work.repair() ? "repairing" : "yes"))
                             .orElse("no"),
                     describe(dimension.growth().progress(village)), lines,
-                    describe(dimension.growth().lastDecision(village.id()))));
+                    describe(dimension.growth().lastDecision(village.id())), orders(dimension, village)));
             return (int) reasons.stream().filter(reason -> reason.ranked().wanted()).count();
         });
+    }
+
+    /** What the village ordered from merchants and when it arrives (decision village-progression §19). */
+    private static String orders(DimensionRuntime dimension, Village village) {
+        var open = dimension.orders().open(village.id());
+        return open.isEmpty() ? "none on the road" : open.stream()
+                .map(order -> "ordered " + com.devscafe.citymustgrow.common.order.LevelOrders.describe(order))
+                .collect(Collectors.joining("; "));
     }
 
     private static String describe(LevelGrowth.Reason reason, LevelGrowth growth) {
