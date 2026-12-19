@@ -69,6 +69,7 @@ final class PeopleInThreeD {
     private static void aKnightOnHisCardOnHisHorse(ClientGameTestContext context) {
         open(context, card("Duarte Pereira", "citymustgrow:troop/plains/knight", true, KNIGHT_FACE, KNIGHT));
         assertShowing(context, "the knight's card");
+        assertMounted(context, -1, KNIGHT_FACE, KNIGHT, "minecraft:iron_horse_armor", "the knight far away");
         context.takeScreenshot("figure_card_knight_mounted");
         float before = context.computeOnClient(client -> figure(client).yaw());
         drag(context, 24);
@@ -146,6 +147,8 @@ final class PeopleInThreeD {
         open(context, card(entity, "Duarte Pereira", "citymustgrow:troop/plains/knight", true,
                 new Face("troop/plains/knight", who, ActorView.Sex.MAN), Gear.NONE));
         assertShowing(context, "the card of a knight riding near");
+        assertMounted(context, entity, new Face("troop/plains/knight", who, ActorView.Sex.MAN), Gear.NONE,
+                "minecraft:golden_horse_armor", "the knight riding near");
         context.takeScreenshot("figure_card_knight_riding_near");
         context.setScreen(() -> null);
         server.runCommand("kill @e[type=citymustgrow:actor]");
@@ -180,6 +183,29 @@ final class PeopleInThreeD {
     private static void assertShowing(ClientGameTestContext context, String where) {
         if (!context.computeOnClient(client -> figure(client).showing())) {
             throw new AssertionError(where + " should show someone whole on its stage");
+        }
+    }
+
+    /**
+     * The figure of someone is the rider on the beast in one picture: its body's state carries the
+     * horse, in {@code armor}, and a seat above its hooves; the rider sits as a passenger.
+     */
+    private static void assertMounted(ClientGameTestContext context, int entity, Face face, Gear gear, String armor, String who) {
+        String found = context.computeOnClient(client -> com.devscafe.citymustgrow.client.figure.Figures.of(entity, face, gear)
+                .map(model -> {
+                    if (!(model.state() instanceof com.devscafe.citymustgrow.client.actor.ActorRenderState rider)) {
+                        return "not one of the people: " + model.state();
+                    }
+                    if (!(rider.mount instanceof net.minecraft.client.renderer.entity.state.EquineRenderState horse)) {
+                        return "on no horse: " + rider.mount;
+                    }
+                    var worn = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(horse.bodyArmorItem.getItem()).toString();
+                    return worn.equals(armor) && rider.isPassenger && rider.seat > 0.5f && rider.seat < 1.5f
+                            && model.height() > rider.seat + 1.5f ? "" : "horse in " + worn + ", seat " + rider.seat
+                            + ", passenger " + rider.isPassenger + ", height " + model.height();
+                }).orElse("no figure"));
+        if (!found.isEmpty()) {
+            throw new AssertionError(who + " should be drawn on his horse in " + armor + ": " + found);
         }
     }
 

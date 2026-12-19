@@ -76,5 +76,7 @@ class StageTest {
         assertThat(turn.yaw(0)).isCloseTo(0, within(0.01f));
         turn.drag(-90 / Turn.DEGREES_PER_PIXEL);
         assertThat(turn.yaw(0)).isCloseTo(-90, within(0.01f));
+        turn.drag(1090 / Turn.DEGREES_PER_PIXEL);
+        assertThat(turn.yaw(0)).as("three turns and 280 degrees on: 80 short of where it was").isCloseTo(-80, within(0.01f));
     }
 }
