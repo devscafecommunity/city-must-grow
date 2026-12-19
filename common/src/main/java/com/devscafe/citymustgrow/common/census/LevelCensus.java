@@ -121,6 +121,7 @@ public final class LevelCensus {
         sendAwayTheDeparted(census, owners, report);
         takeIn(village, census, owners, day, report);
         giveBodies(village, census, report);
+        dress(census);
         if (report.changed()) {
             if (report.died > 0) {
                 village.life().chronicle().record(day, DIED, report.died);
@@ -402,6 +403,24 @@ public final class LevelCensus {
     private boolean watched(BlockPos center) {
         return level.players().stream().anyMatch(player -> !player.isSpectator()
                 && player.blockPosition().distSqr(center) <= (double) WATCH_RADIUS * WATCH_RADIUS);
+    }
+
+    /**
+     * Each of the people with a body in the world wears a face of their sex, as their given name
+     * says (playtest 2026-12-19: women's names on men's faces). Their outfit is their office's or
+     * trade's; this only picks which of its people they look like.
+     */
+    private void dress(Census census) {
+        for (var person : census.livingPeople()) {
+            person.body().map(level::getEntity).filter(Actor.class::isInstance).map(Actor.class::cast)
+                    .ifPresent(actor -> actor.sex(sexOf(person)));
+        }
+    }
+
+    /** How {@code person} is drawn: by their given name. */
+    public static com.devscafe.citymustgrow.protocol.ActorView.Sex sexOf(Inhabitant person) {
+        return person.feminine() ? com.devscafe.citymustgrow.protocol.ActorView.Sex.WOMAN
+                : com.devscafe.citymustgrow.protocol.ActorView.Sex.MAN;
     }
 
     private static void wearName(Actor villager, Inhabitant person) {

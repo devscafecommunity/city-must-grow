@@ -863,3 +863,29 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   dentro de cada faixa, primeiro do menor id para o maior.
 - **Desempenho**: o grafo é O(n²) por dia, com n vilas da dimensão; o planeamento de estradas é
   limitado a 20 000 nós e a uma estrada a cada 10 s; o pavimento a 32 colunas por segundo.
+
+## Missões (`core.quest`, decisão [`missoes.md`](decisions/missoes.md))
+
+- **Fontes (`QuestSource`).** Cada origem lê a vila (`QuestContext`: a gente crescida e o dia) e
+  propõe uma missão por problema que encontra (`QuestOffer`: fonte, origem, papéis, reviravolta).
+  Dá também o plano de uma missão (`QuestPlan`: título, o que o pedinte diz, os passos — falar com
+  alguém de um papel — e as maneiras de acabar, cada uma com a resposta do pedinte e os
+  `Effect`s). O plano não se guarda: faz-se outra vez da oferta, sempre igual.
+  - `RivalsSource`: dois rivais (`Bond.RIVALS`); testemunha amiga do rival; reviravolta: mente o
+    pedinte, mente o rival, ou um terceiro (rival de um deles) atiça os dois.
+  - `RumourSource`: falam nas costas do pedinte; suspeitos são os seus rivais e os faladores
+    (`Temper.CHATTY`); cada um tem quem o abone, e só o abonador do culpado o desmente.
+- **Quadro (`QuestBoard`).** De todas as ofertas, `OFFERS` por vila, sorteadas de novo a cada
+  `EPOCH_DAYS` dias do fluxo da própria vila; nunca duas com a mesma pessoa, nenhuma de um problema
+  a descansar ou com alguém ocupado noutra missão.
+- **Registo (`QuestLog`).** Aceitar (no máximo `MOST_ACTIVE` por jogador, uma missão por problema),
+  perguntar a quem um passo espera, resolver com o pedinte quando os passos obrigatórios estão
+  feitos, desistir, e falhar por prazo ou por já não ser possível. Resolvido, o problema descansa
+  `REST_DAYS` dias (para sempre com `Effect.Settled`).
+- **Mundo (`common.quest.Quests`).** Guarda o registo com o overworld (`QuestSavedData`), monta as
+  vistas para o cartão, o quadro e o diário (`QuestView`, `QuestList`), e aplica os efeitos:
+  relação com cada papel (`Acquaintances.moved`), conduta (`Conduct.Event`), esmeraldas do tesouro
+  da vila (só as que há). O interruptor é o sistema `QUESTS` dos `switches`.
+- **Rede.** `QuestAct` (cliente → servidor: aceitar, perguntar, resolver, desistir, abrir o diário
+  ou o quadro), `QuestList` (o quadro ou o diário) e a lista `quests` do `VillagerCard`.
+

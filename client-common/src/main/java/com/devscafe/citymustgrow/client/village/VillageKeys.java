@@ -13,6 +13,9 @@ public final class VillageKeys {
             KeyMapping.Category.MISC);
     public static final KeyMapping BUILD_ZONES = new KeyMapping("key.citymustgrow.build_zones", GLFW.GLFW_KEY_N,
             KeyMapping.Category.MISC);
+    /** Opens the journal of missions (decision missoes §6). */
+    public static final KeyMapping JOURNAL = new KeyMapping("key.citymustgrow.journal", GLFW.GLFW_KEY_J,
+            KeyMapping.Category.MISC);
 
     private VillageKeys() {
     }

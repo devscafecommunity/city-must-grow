@@ -95,7 +95,8 @@ final class Garrisons {
             ItemStack held = living.getMainHandItem();
             String weapon = held.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
             int health = Math.round(100 * living.getHealth() / Math.max(1, living.getMaxHealth()));
-            return new GarrisonPanel.Guard(living.getId(), name, office, lent, order, weapon, living.getArmorValue(), health);
+            var guard = new GarrisonPanel.Guard(living.getId(), name, office, lent, order, weapon, living.getArmorValue(), health);
+            return living instanceof Actor actor ? guard.withFace(actor.face()) : guard;
         }
         return new GarrisonPanel.Guard(-1, name, office, lent, order, "", 0, 100);
     }
@@ -110,7 +111,7 @@ final class Garrisons {
         return new GarrisonPanel.Guard(guard.entity(), guard.name(), guard.office(), guard.lent(), guard.order(), guard.weapon(),
                 guard.armor(), guard.health(), troop.get().tier(), (int) Math.min(Integer.MAX_VALUE, troops.xp(soldier)),
                 (int) troop.get().xp(), troop.get().upgradesTo().stream().map(Object::toString).toList(),
-                troops.choice(soldier).map(Object::toString).orElse(""));
+                troops.choice(soldier).map(Object::toString).orElse("")).withFace(guard.face());
     }
 
     /** {@code HoldRally} → {@code hold_rally}. */

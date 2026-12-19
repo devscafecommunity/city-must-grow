@@ -34,6 +34,23 @@ public interface ActorView {
     /** What a troop's outfit looks like: {@code troop/<culture>/<name>}, lower case. */
     java.util.regex.Pattern TROOP_OUTFIT = java.util.regex.Pattern.compile("troop/[a-z0-9_]+/[a-z0-9_]+");
 
+    /**
+     * Whether someone is drawn as a man or a woman: by their given name (the census's), so a woman's
+     * name never wears a man's face. Unknown for an actor no census names: then any look of the
+     * outfit, as before.
+     */
+    enum Sex {
+        UNKNOWN, MAN, WOMAN;
+
+        /** Of a byte as synced and saved; unknown for anything else. */
+        public static Sex of(int ordinal) {
+            return ordinal > 0 && ordinal < values().length ? values()[ordinal] : UNKNOWN;
+        }
+    }
+
+    /** Whether the actor is drawn as a man or a woman. */
+    Sex sex();
+
     /** RGB the actor's clothes are dyed with, from its persona. */
     int clothesColor();
 
@@ -65,5 +82,17 @@ public interface ActorView {
     /** Which of the people of {@code outfit} {@code someone} is: the same for them always. */
     static int look(UUID someone, String outfit) {
         return Math.floorMod(look(someone), looks(outfit));
+    }
+
+    /**
+     * Which of the people of {@code outfit} {@code someone} of {@code sex} is: one of the men (the
+     * first half of the looks) or of the women (the rest); any of them when the sex is unknown.
+     */
+    static int look(UUID someone, Sex sex, String outfit) {
+        if (sex == Sex.UNKNOWN) {
+            return look(someone, outfit);
+        }
+        int half = looks(outfit) / 2;
+        return (sex == Sex.WOMAN ? half : 0) + Math.floorMod(look(someone), half);
     }
 }

@@ -35,9 +35,10 @@ public record CensusPanel(String village, int beds, int foodDays, int jobSites, 
      * @param activity  what they are at ({@code work}, {@code rest}, {@code serve}...), empty when not loaded
      * @param home      whether they have a bed of their own
      * @param health    health in percent, 100 when not loaded
+     * @param face      their face, as they look in the world
      */
     public record Person(int entity, String name, String job, boolean serving, int level, boolean child, String activity,
-                         boolean home, int health) {
+                         boolean home, int health, Face face) {
 
         static final StreamCodec<FriendlyByteBuf, Person> CODEC = StreamCodec.of(
                 (buffer, person) -> {
@@ -50,15 +51,23 @@ public record CensusPanel(String village, int beds, int foodDays, int jobSites, 
                     buffer.writeUtf(person.activity(), Wire.MAX_STRING);
                     buffer.writeBoolean(person.home());
                     buffer.writeVarInt(person.health());
+                    Face.CODEC.encode(buffer, person.face());
                 },
                 buffer -> new Person(buffer.readVarInt(), Wire.readString(buffer), Wire.readString(buffer), buffer.readBoolean(),
                         buffer.readVarInt(), buffer.readBoolean(), Wire.readString(buffer), buffer.readBoolean(),
-                        buffer.readVarInt()));
+                        buffer.readVarInt(), Face.CODEC.decode(buffer)));
 
         public Person {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(job, "job");
             Objects.requireNonNull(activity, "activity");
+            Objects.requireNonNull(face, "face");
+        }
+
+        /** One with no face to draw. */
+        public Person(int entity, String name, String job, boolean serving, int level, boolean child, String activity,
+                      boolean home, int health) {
+            this(entity, name, job, serving, level, child, activity, home, health, Face.NONE);
         }
 
         /** Whether the body is loaded, so the client can point it out. */

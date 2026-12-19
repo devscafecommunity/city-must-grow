@@ -862,7 +862,8 @@ public final class VillagerSocial {
         return runtime.get().flatMap(server -> server.dimension(level.dimension()));
     }
 
-    private static SocialSavedData social(ServerLevel level) {
+    /** What the people of {@code level}'s villages keep of the players (GameTests and commands). */
+    public static SocialSavedData social(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(SocialSavedData.TYPE);
     }
 

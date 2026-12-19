@@ -46,6 +46,6 @@ public final class ActorRenderer<T extends Mob & ActorView> extends HumanoidMobR
     public void extractRenderState(T actor, ActorRenderState state, float partialTick) {
         super.extractRenderState(actor, state, partialTick);
         state.clothesColor = actor.clothesColor();
-        state.skin = PeopleSkins.of(actor.outfit(), actor.getUUID());
+        state.skin = PeopleSkins.of(actor.outfit(), actor.getUUID(), actor.sex());
     }
 }

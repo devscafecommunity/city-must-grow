@@ -69,6 +69,11 @@ final class CensusGameTests {
             helper.assertTrue(villager.getCustomName() != null
                     && villager.getCustomName().getString().equals(person.get().fullName()),
                     "a villager wears its inhabitant's name, got " + villager.getCustomName());
+            // Playtest 2026-12-19: a woman's name on a man's face. The face agrees with the name.
+            var drawn = person.get().feminine() ? com.devscafe.citymustgrow.protocol.ActorView.Sex.WOMAN
+                    : com.devscafe.citymustgrow.protocol.ActorView.Sex.MAN;
+            helper.assertTrue(villager.sex() == drawn, person.get().given() + " should be drawn as " + drawn + ", not "
+                    + villager.sex());
         }
 
         var couple = village.census().livingPeople();
