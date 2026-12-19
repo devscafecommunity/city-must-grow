@@ -181,7 +181,15 @@ public final class TavernScreen extends KitScreen {
         Widget stage = Stages.of(ui, () -> hero().flatMap(shown -> Figures.of(-1, shown.face(), shown.gear())),
                 () -> hero().map(shown -> Component.literal(shown.name())).orElse(Component.empty()),
                 () -> hero().map(shown -> VillageNames.job(shown.troop())).orElse(Component.empty()));
-        return ui.row(list, card(ui).width(Sizing.fill()).height(Sizing.fill()), stage.width(Sizing.fixed(STAGE))).gap(4)
+        // What they ask and the invitation sit under their figure, as the band's hire does.
+        var shown = hero().orElseThrow();
+        Widget terms = ui.column(ui.text(Component.translatable("citymustgrow.tavern.asks", shown.price(), shown.wage()),
+                        affordable(shown.verdict())),
+                ui.muted(Component.translatable("citymustgrow.tavern.asks.level", shown.minLevel()))).gap(0);
+        Widget invite = hire(ui, Component.translatable("citymustgrow.tavern.recruit"), shown.verdict(),
+                () -> server.accept(TavernAct.recruit(tavern.tavern(), shown.id()))).width(Sizing.fill());
+        var side = ui.column(stage, terms, invite).gap(2).width(Sizing.fixed(STAGE)).height(Sizing.fill());
+        return ui.row(list, card(ui).width(Sizing.fill()).height(Sizing.fill()), side).gap(4)
                 .alignAcross(Align.STRETCH);
     }
 
@@ -193,18 +201,12 @@ public final class TavernScreen extends KitScreen {
         for (int line = 1; line <= shown.story(); line++) {
             story.add(ui.paragraph(Component.translatable("citymustgrow.companion." + id + ".story." + line)).width(Sizing.fill()));
         }
-        var ask = ui.row(ui.text(Component.translatable("citymustgrow.tavern.asks", shown.price(), shown.wage(), shown.minLevel()),
-                                affordable(shown.verdict())).width(Sizing.fill()),
-                        hire(ui, Component.translatable("citymustgrow.tavern.recruit"), shown.verdict(),
-                                () -> server.accept(TavernAct.recruit(tavern.tavern(), id))))
-                .gap(4).width(Sizing.fill()).alignAcross(Align.CENTER);
         return ui.framed(Frame.PAPER,
                 ui.text(Component.translatable("citymustgrow.companion." + id + ".origin"), Tone.MUTED).width(Sizing.fill()),
                 story,
                 ui.rule(),
                 ui.text(TavernWords.skills(shown.skills()), Tone.INK).width(Sizing.fill()),
-                ui.text(TavernWords.ways(shown), Tone.MUTED).width(Sizing.fill()),
-                ask).gap(2);
+                ui.paragraph(TavernWords.ways(shown)).width(Sizing.fill())).gap(2);
     }
 
     // ---- Both -----------------------------------------------------------------------------------

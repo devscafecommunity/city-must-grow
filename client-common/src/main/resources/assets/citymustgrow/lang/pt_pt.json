@@ -1831,7 +1831,7 @@
   "citymustgrow.tavern.hire": "Contratar",
   "citymustgrow.tavern.recruit": "Convidar",
   "citymustgrow.tavern.no_companions": "Ninguém de nome se senta aqui esta semana. Volta noutra semana, ou procura noutras tabernas.",
-  "citymustgrow.tavern.asks": "Pede %s esm · %s/dia · nível %s",
+  "citymustgrow.tavern.asks": "Pede %s esm · %s/dia",
   "citymustgrow.tavern.skill": "%s %s",
   "citymustgrow.tavern.likes": "gosta de %s",
   "citymustgrow.tavern.dislikes": "não suporta %s",
@@ -1899,5 +1899,6 @@
   "citymustgrow.companion.trait.fierce": "Feroz",
   "citymustgrow.companion.trait.loyal": "Leal",
   "citymustgrow.tavern.hire.price": "Contratar · %s esm",
-  "citymustgrow.tavern.gone": "Contratado"
+  "citymustgrow.tavern.gone": "Contratado",
+  "citymustgrow.tavern.asks.level": "A partir do nível %s"
 }

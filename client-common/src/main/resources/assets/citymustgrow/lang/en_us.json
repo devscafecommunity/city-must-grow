@@ -1831,7 +1831,7 @@
   "citymustgrow.tavern.hire": "Hire",
   "citymustgrow.tavern.recruit": "Ask to join",
   "citymustgrow.tavern.no_companions": "No one of name sits here this week. Come back another week, or try other taverns.",
-  "citymustgrow.tavern.asks": "Asks %s em · %s/day · level %s",
+  "citymustgrow.tavern.asks": "Asks %s em · %s/day",
   "citymustgrow.tavern.skill": "%s %s",
   "citymustgrow.tavern.likes": "likes %s",
   "citymustgrow.tavern.dislikes": "can't stand %s",
@@ -1899,5 +1899,6 @@
   "citymustgrow.companion.trait.fierce": "Fierce",
   "citymustgrow.companion.trait.loyal": "Loyal",
   "citymustgrow.tavern.hire.price": "Hire · %s em",
-  "citymustgrow.tavern.gone": "Hired"
+  "citymustgrow.tavern.gone": "Hired",
+  "citymustgrow.tavern.asks.level": "From level %s"
 }
