@@ -213,7 +213,11 @@ public final class SheetScreen extends KitScreen {
         lines.stream().mapToInt(PlayerSheetView.PerkLine::tier).distinct().sorted().forEach(tier -> {
             Box row = ui.row().gap(2).width(Sizing.fill()).alignAcross(Align.CENTER);
             var first = lines.stream().filter(line -> line.tier() == tier).findFirst().orElseThrow();
-            row.add(ui.text(tierLabel(first), Tone.MUTED).width(Sizing.fixed(TIER_LABEL)));
+            var label = ui.text(Component.translatable("citymustgrow.sheet.tier", first.skillLevel()), Tone.MUTED);
+            if (first.mainLevel() > 0) {
+                label.tooltip(Component.translatable("citymustgrow.sheet.tier.master", first.mainLevel()));
+            }
+            row.add(label.width(Sizing.fixed(TIER_LABEL)));
             lines.stream().filter(line -> line.tier() == tier).forEach(line -> row.add(perkButton(ui, line)));
             column.add(row);
         });
@@ -265,11 +269,6 @@ public final class SheetScreen extends KitScreen {
     private static List<Component> effects(PlayerSheetView.PerkLine line) {
         return line.bonuses().stream().map(bonus -> (Component) Component.translatable("citymustgrow.sheet.effect." + bonus.effect(),
                 SheetWords.amount(bonus.unit(), bonus.value()), skillName(line.skill()))).toList();
-    }
-
-    private static Component tierLabel(PlayerSheetView.PerkLine line) {
-        return line.mainLevel() > 0 ? Component.translatable("citymustgrow.sheet.tier.master", line.skillLevel(), line.mainLevel())
-                : Component.translatable("citymustgrow.sheet.tier", line.skillLevel());
     }
 
     // ---- Missions (the journal) ----------------------------------------------------------------

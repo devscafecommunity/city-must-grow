@@ -450,6 +450,8 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
      */
     private static void characterSheetFromTheIdentityTag(ClientGameTestContext context, TestDedicatedServerContext server) {
         server.runCommand("item replace entity @a weapon.mainhand with citymustgrow:identity_tag");
+        // Looking at the sky: a use on the table or board in front would open those instead.
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 -90");
         server.runOnServer(minecraft -> minecraft.getPlayerList().getPlayers().forEach(player -> {
             var xp = new java.util.EnumMap<com.devscafe.citymustgrow.core.progression.Skill, Long>(
                     com.devscafe.citymustgrow.core.progression.Skill.class);
@@ -470,6 +472,8 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         context.getInput().pressKey(options -> options.keyUse);
         context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen, STATUS_TIMEOUT_TICKS);
+        // The cursor out of the way, or a tooltip covers the page.
+        context.getInput().setCursorPos(0, 0);
         context.waitTicks(3);
         context.takeScreenshot("sheet_character");
         context.runOnClient(client -> {
@@ -496,6 +500,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen
                 && screen.picked().map(line -> line.state() == com.devscafe.citymustgrow.protocol.PlayerSheetView.State.TAKEN)
                 .orElse(false), STATUS_TIMEOUT_TICKS);
+        context.getInput().setCursorPos(0, 0);
         context.waitTicks(2);
         context.takeScreenshot("sheet_perk_taken");
         context.runOnClient(client -> {
