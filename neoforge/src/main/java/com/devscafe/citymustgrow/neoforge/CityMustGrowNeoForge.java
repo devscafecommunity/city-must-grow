@@ -34,6 +34,7 @@ import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -280,6 +281,9 @@ public final class CityMustGrowNeoForge {
                 var menu = new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET);
                 helper.register(VillageChestMenu.KEY, menu);
                 VillageChestMenu.bind(menu);
+                var trade = new MenuType<>(TradeMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(TradeMenu.KEY, trade);
+                TradeMenu.bind(trade);
             });
         });
     }
@@ -368,7 +372,14 @@ public final class CityMustGrowNeoForge {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onVillagerAsk(player, payload);
                     }
-                }));
+                })
+                .playToClient(com.devscafe.citymustgrow.protocol.QuestList.TYPE, com.devscafe.citymustgrow.protocol.QuestList.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.QuestAct.TYPE, com.devscafe.citymustgrow.protocol.QuestAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onQuestAct(player, payload);
+                            }
+                        }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));
     }
 }

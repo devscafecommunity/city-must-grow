@@ -8,6 +8,7 @@ import com.devscafe.citymustgrow.common.config.ServerConfig;
 import com.devscafe.citymustgrow.common.trade.LevelMerchants;
 import com.devscafe.citymustgrow.common.trade.Markets;
 import com.devscafe.citymustgrow.common.trade.TradingDeskBlocks;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.app.MarketService;
 import com.devscafe.citymustgrow.core.trade.OrderLimiter;
@@ -114,37 +115,52 @@ final class MarketGameTests {
     }
 
     /**
-     * Villagers trade on their own only with the server's {@code trading.vanilla} on; then sneaking
-     * opens their card instead. The switch is put back in the same tick.
+     * A use on one of the people opens their card, always (decision missoes §1); their trades open
+     * from it, in the kit's trade screen ({@link TradeMenu}), only with the server's
+     * {@code trading.vanilla} on. The switch is put back in the same tick.
      */
-    static void villagersTradeOnTheirOwnOnlyWithTheSwitchOn(GameTestHelper helper) {
+    static void villagersTradeFromTheirCardOnlyWithTheSwitchOn(GameTestHelper helper) {
         var fixture = Fixture.create(helper, "Feira Antiga");
         fixture.farmer();
-        var file = CityMustGrow.running().orElseThrow().configFile();
+        var mod = CityMustGrow.running().orElseThrow();
+        var file = mod.configFile();
         var kept = file.config();
+        var ask = new com.devscafe.citymustgrow.protocol.VillagerAsk(fixture.villager.getId(),
+                com.devscafe.citymustgrow.protocol.VillagerAsk.What.TRADE);
 
+        fixture.player.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(fixture.villager, false,
+                InteractionHand.OFF_HAND));
+        boolean offHand = fixture.player.containerMenu instanceof MerchantMenu;
+        fixture.player.closeContainer();
         fixture.use(false);
-        boolean tradedOff = fixture.player.containerMenu instanceof MerchantMenu;
+        boolean cardOff = !(fixture.player.containerMenu instanceof MerchantMenu) && mod.cards().showing(fixture.player).isPresent();
+        boolean offersOff = mod.cards().showing(fixture.player).map(com.devscafe.citymustgrow.protocol.VillagerCard::trades)
+                .orElse(true);
+        boolean tradedOff = mod.cards().onAsk(fixture.player, ask);
+        boolean cardOn;
+        boolean offersOn;
         boolean tradedOn;
-        boolean cardSneaking;
+        boolean kitMenu;
         try {
             file.use(new ServerConfig(kept.switches(), kept.detection(), kept.maxConcurrentWorks(), kept.lifecycle(),
                     kept.mergeWithinBlocks(), kept.colonization(), kept.cartographerRequired(), true));
             fixture.use(false);
-            tradedOn = fixture.player.containerMenu instanceof MerchantMenu;
-            fixture.player.closeContainer();
-            CityMustGrow.running().orElseThrow().cards().onClose(fixture.player);
-            fixture.use(true);
-            cardSneaking = !(fixture.player.containerMenu instanceof MerchantMenu)
-                    && CityMustGrow.running().orElseThrow().cards().showing(fixture.player).isPresent();
+            cardOn = !(fixture.player.containerMenu instanceof MerchantMenu) && mod.cards().showing(fixture.player).isPresent();
+            offersOn = mod.cards().showing(fixture.player).map(com.devscafe.citymustgrow.protocol.VillagerCard::trades).orElse(false);
+            tradedOn = mod.cards().onAsk(fixture.player, ask);
+            kitMenu = fixture.player.containerMenu instanceof TradeMenu menu && !menu.getOffers().isEmpty()
+                    && menu.getType() == TradeMenu.type();
         } finally {
             file.use(kept);
         }
         fixture.player.closeContainer();
+        mod.cards().onClose(fixture.player);
         fixture.close();
-        helper.assertTrue(!tradedOff, "with the switch off a plain use opens no vanilla trade");
-        helper.assertTrue(tradedOn, "with the switch on a plain use is the vanilla trade");
-        helper.assertTrue(cardSneaking, "with the switch on, sneaking opens the card");
+        helper.assertTrue(!offHand, "a use with the off hand opens no trades (playtest 2026-12-19)");
+        helper.assertTrue(cardOff && cardOn, "a plain use opens the card, with the switch off and on");
+        helper.assertTrue(!offersOff && !tradedOff, "with the switch off the card offers no trades and none open");
+        helper.assertTrue(offersOn && tradedOn, "with the switch on the card offers the trades and they open");
+        helper.assertTrue(kitMenu, "the trades open in the kit's trade menu, with the farmer's offers");
         helper.succeed();
     }
 

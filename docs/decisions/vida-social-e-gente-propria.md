@@ -161,7 +161,8 @@ O que ainda não está feito:
   `VillagerLife`: profissão, nível, experiência e trocas. Implementa `Merchant` e
   `VillagerDataHolder`: troca como um villager, sobe de nível pela experiência das trocas e recebe
   as trocas do nível seguinte da tabela vanilla (`VillagerTrades.TRADES`). As trocas só abrem com o
-  `vanillaTrading` ligado, como antes; desligado, o uso abre o cartão.
+  `vanillaTrading` ligado. O uso abre sempre o cartão, e as trocas abrem a partir dele (botão
+  «Trocas», no ecrã de trocas do kit, decisão [`missoes.md`](missoes.md) §1).
 - **Lugares (`Lodgings`).** Os mesmos POI que um villager usa, para partilhar camas, postos e sinos
   com villagers de outros mods ou mundos antigos:
   - uma cama (`HOME`);
