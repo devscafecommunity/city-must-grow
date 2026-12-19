@@ -299,6 +299,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_caravaneer_killed_on_the_road_robs_the_caravan", CaravanGameTests::aCaravaneerKilledOnTheRoadRobsTheCaravan),
             new Entry("a_guard_wears_its_persona", ActorGameTests::aGuardWearsItsPersona),
             new Entry("a_guard_kills_a_husk", ActorGameTests::aGuardKillsAHusk),
+            new Entry("one_of_the_people_walks_out_of_a_pen_by_its_gate_and_shuts_it",
+                    ActorGameTests::oneOfThePeopleWalksOutOfAPenByItsGateAndShutsIt),
             new Entry("a_guard_under_orders_fights_beyond_its_home", ActorGameTests::aGuardUnderOrdersFightsBeyondItsHome),
             new Entry("a_settler_never_picks_a_fight", ActorGameTests::aSettlerNeverPicksAFight),
             new Entry("a_hundred_actors_tick_within_budget", ActorGameTests::aHundredActorsTickWithinBudget),
