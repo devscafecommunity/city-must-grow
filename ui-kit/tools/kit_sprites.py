@@ -260,6 +260,28 @@ def slot():
     save("slot", img, 2)
 
 
+STONE = [(58, 50, 43), (52, 45, 39), (63, 55, 47), (48, 41, 36)]
+
+
+def stage():
+    """Where someone stands whole in 3D (a Figure): a dark room of stone in a pressed-in wooden rim,
+    so the figure stands out of the parchment as on Mount & Blade's party screen. The light on its
+    floor is drawn over it by the widget (a tiled middle cannot fade)."""
+    img = blank(32, 32)
+    rng = random.Random(14)
+    for y in range(32):
+        for x in range(32):
+            img.putpixel((x, y), STONE[0] if rng.random() < 0.5 else rng.choice(STONE))
+    rect(img, (0, 0, 32, 32), WOOD_DARK[1])
+    rect(img, (1, 1, 31, 31), OUTLINE)
+    # Pressed in: the shade along the top and left inside the rim.
+    for x in range(2, 30):
+        img.putpixel((x, 2), (30, 24, 19))
+    for y in range(2, 30):
+        img.putpixel((2, y), (34, 27, 21))
+    save("stage", img, 3)
+
+
 if __name__ == "__main__":
     window()
     sheet()
@@ -273,4 +295,5 @@ if __name__ == "__main__":
     board()
     nodes()
     slot()
+    stage()
     print("\n".join(sorted(p.name for p in OUT.iterdir())))

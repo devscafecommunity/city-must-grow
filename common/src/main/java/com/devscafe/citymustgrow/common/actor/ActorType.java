@@ -23,11 +23,15 @@ public final class ActorType {
     private ActorType() {
     }
 
-    /** Villager-sized; {@code MISC} like villagers, so it never counts against natural spawn caps. */
+    /**
+     * Villager-sized; {@code MISC} like villagers, so it never counts against natural spawn caps.
+     * Seated on a horse as a player is (the player's body: hips on the saddle, not feet).
+     */
     public static EntityType<Actor> create() {
         return EntityType.Builder.of(Actor::new, MobCategory.MISC)
                 .sized(0.6f, 1.95f)
                 .eyeHeight(1.62f)
+                .vehicleAttachment(net.minecraft.world.entity.Avatar.DEFAULT_VEHICLE_ATTACHMENT)
                 .clientTrackingRange(10)
                 .build(KEY);
     }

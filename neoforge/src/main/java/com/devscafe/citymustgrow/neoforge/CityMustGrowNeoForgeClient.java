@@ -10,7 +10,9 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.client.storehouse.VillageChestScreen;
+import com.devscafe.citymustgrow.client.villager.TradeScreen;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
@@ -44,6 +46,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(RequestState.TYPE, (payload, context) -> client.onRequestState(payload));
             event.register(com.devscafe.citymustgrow.protocol.VillagerCard.TYPE, (payload, context) -> client.onVillagerCard(payload));
             event.register(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE, (payload, context) -> client.onVillagerSays(payload));
+            event.register(com.devscafe.citymustgrow.protocol.QuestList.TYPE, (payload, context) -> client.onQuestList(payload));
             event.register(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, (payload, context) -> client.onCensusPanel(payload));
             event.register(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, (payload, context) -> client.onGarrisonPanel(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
@@ -58,12 +61,14 @@ public final class CityMustGrowNeoForgeClient {
             event.register(com.devscafe.citymustgrow.client.map.KingdomMaps.OPEN);
             event.register(VillageKeys.SUMMARY);
             event.register(VillageKeys.BUILD_ZONES);
+            event.register(VillageKeys.JOURNAL);
         });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> client.onDisconnect());
         modBus.addListener(RegisterMenuScreensEvent.class, event -> {
             event.register(ContractMenu.type(), ContractScreen::new);
             event.register(VillageChestMenu.type(), VillageChestScreen::new);
+            event.register(TradeMenu.type(), TradeScreen::new);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new));

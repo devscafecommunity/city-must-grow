@@ -61,8 +61,12 @@ public final class CityMustGrow {
     private final Requests requests = new Requests(requestTable, prices);
     private final com.devscafe.citymustgrow.common.social.VillagerSocial social =
             new com.devscafe.citymustgrow.common.social.VillagerSocial(this::runtime);
+    private final com.devscafe.citymustgrow.common.quest.Quests quests = new com.devscafe.citymustgrow.common.quest.Quests(
+            (level, village) -> config.config().switches().enabled(com.devscafe.citymustgrow.core.app.Switches.System.QUESTS,
+                    level.dimension().identifier().toString(), village.id()));
     private final com.devscafe.citymustgrow.common.info.VillagerCards cards =
-            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading());
+            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading(), quests,
+                    id -> this.personas.get(id));
     private final com.devscafe.citymustgrow.common.info.VillageBoards boards = new com.devscafe.citymustgrow.common.info.VillageBoards();
     private final Personas personas = new Personas();
     private final com.devscafe.citymustgrow.common.edit.EditSessions edits = new com.devscafe.citymustgrow.common.edit.EditSessions();
@@ -306,6 +310,45 @@ public final class CityMustGrow {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Loader hook: what the player does with a mission (decision missoes): on a card, at the board
+     * they used, or from the journal. Each answer is the screen sent again as it now is.
+     */
+    public void onQuestAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.QuestAct act) {
+        var level = player.level();
+        boolean atBoard = act.entity() == com.devscafe.citymustgrow.protocol.QuestAct.BOARD_ENTITY;
+        switch (act.action()) {
+            case JOURNAL -> ClientPayloads.send(player, quests.journal(player, level));
+            case ABANDON -> {
+                quests.abandon(player, level, act.quest());
+                ClientPayloads.send(player, quests.journal(player, level));
+            }
+            case BOARD -> boardVillage(player).ifPresent(village -> ClientPayloads.send(player, quests.boardList(level, village)));
+            case ACCEPT -> {
+                if (!atBoard) {
+                    cards.onQuestAct(player, act);
+                    return;
+                }
+                boardVillage(player).ifPresent(village -> {
+                    quests.accept(player, level, village, act.key(), java.util.Optional.empty());
+                    ClientPayloads.send(player, quests.boardList(level, village));
+                });
+            }
+            case ASK, CHOOSE -> cards.onQuestAct(player, act);
+        }
+    }
+
+    /** The village of the board the player used last, if it still stands within reach. */
+    private java.util.Optional<com.devscafe.citymustgrow.core.village.Village> boardVillage(ServerPlayer player) {
+        return boards.by(player).flatMap(pos -> runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.boardVillage(pos)));
+    }
+
+    /** The missions of the world (GameTests and commands). */
+    public com.devscafe.citymustgrow.common.quest.Quests quests() {
+        return quests;
     }
 
     /** Loader hook: from a villager's card, the player asks them something. */

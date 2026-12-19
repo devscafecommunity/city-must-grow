@@ -46,4 +46,18 @@ public interface Canvas {
 
     /** A straight line of a tone, one pixel wide, between two points on one axis (a link between nodes). */
     void line(int x0, int y0, int x1, int y1, int argb);
+
+    /** The face of a player-shaped skin (its head, with the hat layer over it), {@code size} pixels a side. */
+    void face(net.minecraft.resources.Identifier skin, int x, int y, int size);
+
+    /** A colour fading into another from the box's top to its bottom (ARGB): light on a stage's floor. */
+    void gradient(Rect box, int topArgb, int bottomArgb);
+
+    /**
+     * Someone whole, in 3D, in the box (a {@code Figure}): their body as the game draws it, {@code fit}
+     * to the box, turned {@code yaw} degrees about its upright axis and looked down on from
+     * {@code pitch} degrees, lit as the game lights an entity in a screen.
+     */
+    void figure(net.minecraft.client.renderer.entity.state.EntityRenderState state, Rect box,
+                com.devscafe.citymustgrow.ui.layout.Stage.Fit fit, float yaw, float pitch);
 }

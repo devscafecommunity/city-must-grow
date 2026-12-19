@@ -25,14 +25,24 @@ import net.minecraft.world.item.Item;
  * @param ambientParticle shown around the actor now and then, if any
  * @param insignia        RGB a dyeable head item (leather helmet) is dyed with: rank and archetype at a glance (R3.26)
  * @param movementSpeed   vanilla {@code movement_speed}, if not the actor's own (light troops are quicker)
+ * @param steed           the beast it is shown riding ({@link Steed}), if any
  */
 public record Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
                       float scale, double maxHealth, double attackDamage, boolean combatant,
                       Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
-                      Optional<Double> movementSpeed) {
+                      Optional<Double> movementSpeed, Optional<Steed> steed) {
 
     public Persona {
         equipment = Map.copyOf(equipment);
+    }
+
+    /** On foot. */
+    public Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
+                   float scale, double maxHealth, double attackDamage, boolean combatant,
+                   Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
+                   Optional<Double> movementSpeed) {
+        this(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle, insignia,
+                movementSpeed, Optional.empty());
     }
 
     /** At the actor's own pace. */
