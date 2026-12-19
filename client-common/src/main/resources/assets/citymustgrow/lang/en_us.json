@@ -1897,5 +1897,7 @@
   "citymustgrow.companion.trait.methodical": "Methodical",
   "citymustgrow.companion.trait.proud": "Proud",
   "citymustgrow.companion.trait.fierce": "Fierce",
-  "citymustgrow.companion.trait.loyal": "Loyal"
+  "citymustgrow.companion.trait.loyal": "Loyal",
+  "citymustgrow.tavern.hire.price": "Hire · %s em",
+  "citymustgrow.tavern.gone": "Hired"
 }

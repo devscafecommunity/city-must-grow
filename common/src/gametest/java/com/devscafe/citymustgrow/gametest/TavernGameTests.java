@@ -288,6 +288,11 @@ final class TavernGameTests {
         var seated = mod.taverns().seated(level).getOrDefault(town.village().id(), List.of());
         helper.assertTrue(!seated.isEmpty(), "companions sit in the tavern this week: " + mod.taverns().seated(level));
         var companion = seated.getFirst();
+        var keeperAt = keeperSpot(helper, town);
+        helper.assertTrue(mod.taverns().parties(level).stream().anyMatch(party -> party.kind().equals(Taverns.TAVERN_PARTY)
+                        && party.x() == keeperAt.getX() && party.z() == keeperAt.getZ() && party.name().contains(companion.name())
+                        && party.detail().equals("Companheira")),
+                "the map shows the tavern with its companions: " + mod.taverns().parties(level));
         var ana = player(helper, "companion-ana", spot, 128);
         var rui = player(helper, "companion-rui", spot, 128);
         for (var player : List.of(ana, rui)) {
@@ -307,6 +312,10 @@ final class TavernGameTests {
         helper.assertTrue(mod.taverns().seated(level).values().stream().noneMatch(sitting -> sitting.contains(companion)),
                 "they sit in no tavern any more");
         helper.assertTrue(Taverns.data(level).taken().equals(java.util.Set.of(companion.id())), "one companion taken in the world");
+        mod.taverns().follow(ana);
+        helper.assertTrue(mod.taverns().parties(level).stream().anyMatch(party -> party.kind().equals(Taverns.RETINUE_PARTY)
+                        && party.name().equals("companion-ana") && party.detail().equals("1")),
+                "and Ana's retinue: " + mod.taverns().parties(level));
         var body = mod.taverns().bodies().body(ana.getUUID(), companion.id());
         helper.assertTrue(body.isPresent() && body.get().getUUID().equals(Taverns.companionBody(companion.id()))
                         && body.get().getCustomName() != null && body.get().getCustomName().getString().equals(companion.name()),

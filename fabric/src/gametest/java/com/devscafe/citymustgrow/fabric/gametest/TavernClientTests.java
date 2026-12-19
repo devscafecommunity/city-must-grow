@@ -97,7 +97,11 @@ final class TavernClientTests {
         var before = context.computeOnClient(client -> ((TavernScreen) client.screen).tavern());
         var band = before.bands().stream().filter(shown -> shown.verdict() == TavernView.Verdict.OK).findFirst()
                 .orElseThrow(() -> new AssertionError("a band the player may hire: " + before.bands()));
-        clickButton(context, Component.translatable("citymustgrow.tavern.hire").getString(), before.bands().indexOf(band));
+        // Pick its row with the mouse, then the button under its figure.
+        clickRow(context, before.bands().indexOf(band));
+        context.waitFor(client -> client.screen instanceof TavernScreen screen
+                && screen.band().filter(band::equals).isPresent(), TIMEOUT_TICKS);
+        clickButton(context, Component.translatable("citymustgrow.tavern.hire.price", band.price()).getString(), 0);
         context.waitFor(client -> client.screen instanceof TavernScreen screen && screen.tavern().retinue() == band.count(),
                 TIMEOUT_TICKS);
         var after = context.computeOnClient(client -> ((TavernScreen) client.screen).tavern());
@@ -141,6 +145,22 @@ final class TavernClientTests {
         });
         server.runCommand("clear @a");
         context.waitTicks(5);
+    }
+
+    /** Clicks the row {@code index} of the open screen's first list. */
+    private static void clickRow(ClientGameTestContext context, int index) {
+        double[] at = context.computeOnClient(client -> {
+            var list = ((KitScreen) client.screen).root().all().stream()
+                    .filter(com.devscafe.citymustgrow.ui.widget.ScrollList.class::isInstance)
+                    .map(node -> (com.devscafe.citymustgrow.ui.widget.ScrollList<?>) node).findFirst()
+                    .orElseThrow(() -> new AssertionError("the bands should be a list"));
+            var box = list.bounds();
+            int row = list.rowHeight().getAsInt();
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {(box.x() + 30) * scale, (box.y() + 4 + row * index + row / 2.0) * scale};
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
     }
 
     /** Clicks, as a player does, the {@code nth} button labelled {@code label} of the open kit screen. */

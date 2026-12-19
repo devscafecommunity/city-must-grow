@@ -42,7 +42,7 @@ public final class TavernScreen extends KitScreen {
 
     private static final int PAGE = 150;
     private static final int ROW = 22;
-    private static final int PRICE = 30;
+    private static final int PRICE = 44;
     private static final int HIRE = 58;
     private static final int NAMES = 74;
     /** The stage beside the lists, pixels wide. */
@@ -140,21 +140,31 @@ public final class TavernScreen extends KitScreen {
                 () -> band().map(shown -> Component.translatable("citymustgrow.tavern.band", shown.count(),
                         VillageNames.job(shown.troop()))).orElse(Component.empty()),
                 () -> band().map(shown -> Component.translatable("citymustgrow.tavern.tier", shown.tier())).orElse(Component.empty()));
-        return ui.row(list, stage.width(Sizing.fixed(STAGE))).gap(4).alignAcross(Align.STRETCH);
+        // As Mount & Blade's tavern: the band picked is hired from under its figure.
+        Button hire = ui.button(() -> band().map(shown -> Component.translatable("citymustgrow.tavern.hire.price", shown.price()))
+                        .orElse(Component.translatable("citymustgrow.tavern.hire")),
+                () -> band().filter(shown -> shown.verdict() == TavernView.Verdict.OK)
+                        .ifPresent(shown -> server.accept(TavernAct.hire(tavern.tavern(), shown.index()))))
+                .enabled(() -> band().filter(shown -> shown.verdict() == TavernView.Verdict.OK).isPresent());
+        Widget hiring = hire.width(Sizing.fill());
+        hiring.tooltip(() -> band().filter(shown -> shown.verdict() != TavernView.Verdict.OK)
+                .map(shown -> TavernWords.why(shown.verdict())).orElse(null));
+        var side = ui.column(stage, hiring).gap(2).width(Sizing.fixed(STAGE)).height(Sizing.fill());
+        return ui.row(list, side).gap(4).alignAcross(Align.STRETCH);
     }
 
     private Widget bandRow(Ui ui, TavernView.Band shown) {
         var weapon = weapon(shown.gear());
         var tone = shown.verdict() == TavernView.Verdict.GONE ? Tone.MUTED : Tone.INK;
         Text name = ui.text(Component.translatable("citymustgrow.tavern.band", shown.count(), VillageNames.job(shown.troop())), tone);
-        return ui.listRow(CensusScreen.face(ui, shown.face(), ItemIcon.SIZE),
+        Widget row = ui.listRow(CensusScreen.face(ui, shown.face(), ItemIcon.SIZE),
                 ui.item(weapon == Items.AIR ? ItemStack.EMPTY : new ItemStack(weapon)),
                 ui.column(name, ui.muted(Component.translatable("citymustgrow.tavern.band.wage", shown.tier(), shown.wage())))
                         .gap(0).width(Sizing.fill()),
-                ui.text(Component.translatable("citymustgrow.tavern.price", shown.price()), affordable(shown.verdict()))
-                        .width(Sizing.fixed(PRICE)),
-                hire(ui, Component.translatable("citymustgrow.tavern.hire"), shown.verdict(),
-                        () -> server.accept(TavernAct.hire(tavern.tavern(), shown.index()))));
+                ui.text(shown.verdict() == TavernView.Verdict.GONE ? Component.translatable("citymustgrow.tavern.gone")
+                                : Component.translatable("citymustgrow.tavern.price", shown.price()), affordable(shown.verdict()))
+                        .width(Sizing.fixed(PRICE)));
+        return shown.verdict() == TavernView.Verdict.OK ? row : row.tooltip(TavernWords.why(shown.verdict()));
     }
 
     // ---- Companions -----------------------------------------------------------------------------
