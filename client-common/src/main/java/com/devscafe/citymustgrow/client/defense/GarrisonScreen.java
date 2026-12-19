@@ -80,7 +80,7 @@ public final class GarrisonScreen extends KitScreen {
                         : Component.translatable("citymustgrow.garrison.lately", lately.hostilesSeen(), lately.hostilesKilled(),
                                 lately.villagersKilled(), lately.buildingsDamaged()), lately.quiet() ? Tone.MUTED : Tone.INK)
                         .width(Sizing.fill()));
-        var header = ui.listHeader(ui.gap(ItemIcon.SIZE),
+        var header = ui.listHeader(ui.gap(ItemIcon.SIZE), ui.gap(ItemIcon.SIZE),
                 ui.muted(Component.translatable("citymustgrow.census.column.name")).width(Sizing.fill()),
                 ui.muted(Component.translatable("citymustgrow.garrison.column.order")).width(Sizing.fixed(ORDER)),
                 ui.muted(Component.translatable("citymustgrow.garrison.column.branch")).width(Sizing.fixed(BRANCH)),
@@ -106,7 +106,8 @@ public final class GarrisonScreen extends KitScreen {
                 : VillageNames.job(guard.office());
         var tone = guard.loaded() ? Tone.INK : Tone.MUTED;
         var described = guard.armor() > 0 ? Component.translatable("citymustgrow.garrison.office_armor", office, guard.armor()) : office;
-        var row = ui.listRow(ui.item(weapon == Items.AIR ? ItemStack.EMPTY : new ItemStack(weapon)),
+        var row = ui.listRow(com.devscafe.citymustgrow.client.census.CensusScreen.face(ui, guard.face(), ItemIcon.SIZE),
+                ui.item(weapon == Items.AIR ? ItemStack.EMPTY : new ItemStack(weapon)),
                 ui.column(ui.text(Component.literal(guard.name()), tone),
                         ui.muted(guard.tier() > 0 ? Component.translatable("citymustgrow.garrison.troop", described, guard.tier(),
                                 experience(guard)) : described)).gap(0).width(Sizing.fill()),

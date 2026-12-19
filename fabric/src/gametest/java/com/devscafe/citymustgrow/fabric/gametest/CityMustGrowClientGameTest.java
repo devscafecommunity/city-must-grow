@@ -341,7 +341,9 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     private static void talkOnTheCard(ClientGameTestContext context) {
         var card = new com.devscafe.citymustgrow.protocol.VillagerCard(-1, "Violante Reis", "Pedra Alta", "minecraft:farmer", 3,
                 false, false, "", "Duarte Pereira", java.util.List.of("Ana Reis", "Rui Reis"), 2, "work", true, false,
-                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly", true, "cheerful", java.util.List.of());
+                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly", true, "cheerful", java.util.List.of(),
+                new com.devscafe.citymustgrow.protocol.Face("farmer", new java.util.UUID(5, 9),
+                        com.devscafe.citymustgrow.protocol.ActorView.Sex.WOMAN));
         var says = new com.devscafe.citymustgrow.protocol.VillagerSays(-1, new com.devscafe.citymustgrow.protocol.Spoken(
                 "citymustgrow.talk.family.married_children.0", "", java.util.List.of(
                         new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.TEXT,
@@ -397,7 +399,8 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         var card = new com.devscafe.citymustgrow.protocol.VillagerCard(-1, "Ana Reis", "Pedra Alta", "minecraft:farmer", 2, false, false,
                 "", "", java.util.List.of(), 0, "work", true, false,
                 new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 12, "friendly", true, "chatty",
-                java.util.List.of(offered, ripe));
+                java.util.List.of(offered, ripe), new com.devscafe.citymustgrow.protocol.Face("farmer", new java.util.UUID(5, 9),
+                        com.devscafe.citymustgrow.protocol.ActorView.Sex.WOMAN));
         context.setScreen(() -> new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, payload -> { }));
         context.waitTicks(3);
         context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.VillagerScreen) client.screen)

@@ -3,7 +3,9 @@ package com.devscafe.citymustgrow.common.census;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.protocol.ActorView;
 import com.devscafe.citymustgrow.protocol.CensusPanel;
+import com.devscafe.citymustgrow.protocol.Face;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
 import java.util.Comparator;
 import java.util.Optional;
@@ -53,14 +55,22 @@ public final class CensusPanels {
             String activity = villager.activity();
             return new CensusPanel.Person(villager.getId(), person.fullName(), job, false,
                     job.isEmpty() ? 0 : villager.getVillagerData().level(), villager.child(), activity,
-                    villager.home().isPresent(), health(villager));
+                    villager.home().isPresent(), health(villager), face(villager, person));
         }
         if (body.isPresent() && body.get() instanceof Actor actor) {
             return new CensusPanel.Person(actor.getId(), person.fullName(), actor.persona().map(Object::toString).orElse(""),
-                    true, 0, false, "serve", actor.hasHome(), health(actor));
+                    true, 0, false, "serve", actor.hasHome(), health(actor), face(actor, person));
         }
         String job = person.office().or(person::trade).map(Object::toString).orElse("");
-        return new CensusPanel.Person(-1, person.fullName(), job, person.serving(), 0, !person.adult(day), "", false, 100);
+        // Not in the world: the face they would wear, of their office's outfit, or the people's.
+        var outfit = person.office().map(office -> ActorView.outfitOf(office.path())).orElse(ActorView.DEFAULT_OUTFIT);
+        var face = new Face(outfit, person.body().orElse(person.id().value()), LevelCensus.sexOf(person));
+        return new CensusPanel.Person(-1, person.fullName(), job, person.serving(), 0, !person.adult(day), "", false, 100, face);
+    }
+
+    /** The face of {@code body}, of the sex {@code person}'s name says (the census may not have dressed them yet). */
+    private static Face face(Actor body, Inhabitant person) {
+        return new Face(body.outfit(), body.getUUID(), LevelCensus.sexOf(person));
     }
 
     private static int health(LivingEntity body) {

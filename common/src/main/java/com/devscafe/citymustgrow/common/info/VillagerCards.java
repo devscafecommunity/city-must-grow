@@ -216,13 +216,19 @@ public final class VillagerCards {
             return Optional.of(new VillagerCard(villager.getId(), name, villageName, profession,
                     villager.getVillagerData().level(), villager.child(), false, "", spouse, parents, children, activity,
                     home, requests.makes(villager), anchor, talks, value, band, trades(villager), temper,
-                    missions));
+                    missions, face(villager, person)));
         }
         var actor = (Actor) target;
         String office = actor.persona().map(Object::toString).orElse("");
         String trade = person.flatMap(Inhabitant::trade).map(Object::toString).orElse("");
         return Optional.of(new VillagerCard(actor.getId(), name, villageName, office, 0, false, true, trade, spouse, parents,
-                children, "serve", false, false, anchor, talks, value, band, false, temper, missions));
+                children, "serve", false, false, anchor, talks, value, band, false, temper, missions, face(actor, person)));
+    }
+
+    /** The face of {@code body}: of the sex the census's name for them says, if it knows them. */
+    private static com.devscafe.citymustgrow.protocol.Face face(Actor body, Optional<Inhabitant> person) {
+        return new com.devscafe.citymustgrow.protocol.Face(body.outfit(), body.getUUID(),
+                person.map(com.devscafe.citymustgrow.common.census.LevelCensus::sexOf).orElse(body.sex()));
     }
 
     /** Whether {@code target} trades with a player now: one of the people with offers, and trading on. */

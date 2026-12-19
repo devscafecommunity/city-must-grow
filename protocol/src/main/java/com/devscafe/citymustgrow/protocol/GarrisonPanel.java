@@ -41,9 +41,10 @@ public record GarrisonPanel(String village, int cap, int population, boolean ala
      * @param next     the experience the next troop asks for, {@code 0} at the top of their line
      * @param branches the troops they may become next (persona ids)
      * @param chosen   the branch the player chose for them, empty: the village chooses
+     * @param face     their face, as they look in the world; none for a golem
      */
     public record Guard(int entity, String name, String office, boolean lent, String order, String weapon, int armor,
-                        int health, int tier, int xp, int next, List<String> branches, String chosen) {
+                        int health, int tier, int xp, int next, List<String> branches, String chosen, Face face) {
 
         static final StreamCodec<FriendlyByteBuf, Guard> CODEC = StreamCodec.of(
                 (buffer, guard) -> {
@@ -60,11 +61,12 @@ public record GarrisonPanel(String village, int cap, int population, boolean ala
                     buffer.writeVarInt(guard.next());
                     Wire.writeList(buffer, guard.branches(), Wire.STRING);
                     buffer.writeUtf(guard.chosen(), Wire.MAX_STRING);
+                    Face.CODEC.encode(buffer, guard.face());
                 },
                 buffer -> new Guard(buffer.readVarInt(), Wire.readString(buffer), Wire.readString(buffer), buffer.readBoolean(),
                         Wire.readString(buffer), Wire.readString(buffer), buffer.readVarInt(), buffer.readVarInt(),
                         buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), Wire.readList(buffer, Wire.STRING),
-                        Wire.readString(buffer)));
+                        Wire.readString(buffer), Face.CODEC.decode(buffer)));
 
         public Guard {
             Objects.requireNonNull(name, "name");
@@ -72,13 +74,25 @@ public record GarrisonPanel(String village, int cap, int population, boolean ala
             Objects.requireNonNull(order, "order");
             Objects.requireNonNull(weapon, "weapon");
             Objects.requireNonNull(chosen, "chosen");
+            Objects.requireNonNull(face, "face");
             branches = List.copyOf(branches);
+        }
+
+        /** One with no face to draw. */
+        public Guard(int entity, String name, String office, boolean lent, String order, String weapon, int armor,
+                     int health, int tier, int xp, int next, List<String> branches, String chosen) {
+            this(entity, name, office, lent, order, weapon, armor, health, tier, xp, next, branches, chosen, Face.NONE);
         }
 
         /** One of no troop (a golem's place, an old persona the trees do not know). */
         public Guard(int entity, String name, String office, boolean lent, String order, String weapon, int armor,
                      int health) {
             this(entity, name, office, lent, order, weapon, armor, health, 0, 0, 0, List.of(), "");
+        }
+
+        /** The same guard with {@code shown} for a face. */
+        public Guard withFace(Face shown) {
+            return new Guard(entity, name, office, lent, order, weapon, armor, health, tier, xp, next, branches, chosen, shown);
         }
 
         public boolean loaded() {

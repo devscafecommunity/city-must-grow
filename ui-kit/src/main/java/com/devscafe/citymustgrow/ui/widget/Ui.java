@@ -200,6 +200,11 @@ public final class Ui {
         return new ItemIcon(this, stack);
     }
 
+    /** Someone's face, {@code size} pixels a side, from their skin; nothing when there is none. */
+    public Portrait portrait(Supplier<java.util.Optional<net.minecraft.resources.Identifier>> skin, int size) {
+        return new Portrait(this, skin, size);
+    }
+
     public ItemIcon item(ItemStack stack) {
         return new ItemIcon(this, () -> stack);
     }

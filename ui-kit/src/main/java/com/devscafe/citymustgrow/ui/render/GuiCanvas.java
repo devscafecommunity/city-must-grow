@@ -76,4 +76,9 @@ public final class GuiCanvas implements Canvas {
     public void line(int x0, int y0, int x1, int y1, int argb) {
         graphics.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1) + 1, Math.max(y0, y1) + 1, argb);
     }
+
+    @Override
+    public void face(net.minecraft.resources.Identifier skin, int x, int y, int size) {
+        net.minecraft.client.gui.components.PlayerFaceRenderer.draw(graphics, skin, x, y, size, true, false, -1);
+    }
 }

@@ -46,4 +46,7 @@ public interface Canvas {
 
     /** A straight line of a tone, one pixel wide, between two points on one axis (a link between nodes). */
     void line(int x0, int y0, int x1, int y1, int argb);
+
+    /** The face of a player-shaped skin (its head, with the hat layer over it), {@code size} pixels a side. */
+    void face(net.minecraft.resources.Identifier skin, int x, int y, int size);
 }
