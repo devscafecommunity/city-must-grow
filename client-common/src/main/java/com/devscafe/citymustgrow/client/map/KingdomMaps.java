@@ -110,9 +110,14 @@ public final class KingdomMaps {
 
     /** Opens the map screen (the item used, or the key). */
     public void open() {
+        openAt(java.util.Optional.empty());
+    }
+
+    /** Opens the map screen with {@code focus} (a marker's key: a mission's from the journal) picked and in the middle. */
+    public void openAt(java.util.Optional<String> focus) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.level != null) {
-            minecraft.setScreen(new KingdomMapScreen(this));
+            minecraft.setScreen(new KingdomMapScreen(this, focus));
         }
     }
 
