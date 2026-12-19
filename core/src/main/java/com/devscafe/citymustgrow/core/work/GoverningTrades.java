@@ -27,9 +27,18 @@ public final class GoverningTrades {
      * but the last of a governing trade, who stays. The order is kept.
      */
     public static <P> List<P> mayLeave(List<P> people, Function<P, Optional<ResourceId>> trade) {
+        return mayLeave(people, people, trade);
+    }
+
+    /**
+     * Of {@code candidates}, those who may leave their trade, counting the trades among everyone of the
+     * village ({@code everyone}, the candidates among them): a librarian a player trades with still
+     * keeps the post, so a second, novice librarian may go.
+     */
+    public static <P> List<P> mayLeave(List<P> candidates, List<P> everyone, Function<P, Optional<ResourceId>> trade) {
         var held = new LinkedHashMap<ResourceId, Integer>();
-        people.forEach(person -> trade.apply(person).ifPresent(id -> held.merge(id, 1, Integer::sum)));
-        return people.stream().filter(person -> trade.apply(person).filter(id -> isLast(id, held)).isEmpty()).toList();
+        everyone.forEach(person -> trade.apply(person).ifPresent(id -> held.merge(id, 1, Integer::sum)));
+        return candidates.stream().filter(person -> trade.apply(person).filter(id -> isLast(id, held)).isEmpty()).toList();
     }
 
     private static boolean isLast(ResourceId trade, Map<ResourceId, Integer> held) {

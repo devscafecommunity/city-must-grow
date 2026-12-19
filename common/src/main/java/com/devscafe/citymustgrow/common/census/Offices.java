@@ -57,13 +57,14 @@ public final class Offices {
      * cartographer ({@link GoverningTrades}): without them the village builds nothing.
      */
     public static List<Recruit> recruits(ServerLevel level, Village village) {
-        var all = village.census().enlistable(village.day()).stream()
+        var grown = village.census().enlistable(village.day()).stream()
                 .flatMap(person -> person.body().map(level::getEntity).stream()
-                        .filter(entity -> Townsfolk.grown(entity) && !VillagerLife.traded((Actor) entity))
+                        .filter(Townsfolk::grown)
                         .map(entity -> new Recruit(person, (Actor) entity)))
                 .sorted(Comparator.comparingInt(recruit -> tradeRank(recruit.body())))
                 .toList();
-        return GoverningTrades.mayLeave(all, recruit -> Townsfolk.tradeId(recruit.body().getVillagerData().profession()));
+        var askable = grown.stream().filter(recruit -> !VillagerLife.traded(recruit.body())).toList();
+        return GoverningTrades.mayLeave(askable, grown, recruit -> Townsfolk.tradeId(recruit.body().getVillagerData().profession()));
     }
 
     /**

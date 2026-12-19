@@ -37,6 +37,14 @@ class GoverningTradesTest {
     }
 
     @Test
+    void one_who_keeps_the_post_elsewhere_lets_a_second_go() {
+        // rui is a cartographer who cannot be asked (a player trades with him): maria may still go.
+        assertThat(GoverningTrades.mayLeave(List.of("maria"), List.of("maria", "rui"), GoverningTradesTest::tradeOf))
+                .containsExactly("maria");
+        assertThat(GoverningTrades.mayLeave(List.of("maria"), List.of("maria"), GoverningTradesTest::tradeOf)).isEmpty();
+    }
+
+    @Test
     void the_governing_trades_are_the_librarian_and_the_cartographer() {
         assertThat(GoverningTrades.TRADES).containsExactlyInAnyOrder(ResourceId.parse("librarian"), ResourceId.parse("cartographer"));
     }

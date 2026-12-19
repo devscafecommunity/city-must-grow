@@ -177,6 +177,10 @@ final class CensusGameTests {
         var librarian = villager(helper, new BlockPos(5, 1, 4));
         librarian.setVillagerData(librarian.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.LIBRARIAN)
                 .withLevel(2));
+        // A second librarian, one a player trades with: the village keeps its librarian, so the first may be asked.
+        var keeper = villager(helper, new BlockPos(4, 1, 4));
+        keeper.setVillagerData(keeper.getVillagerData().withProfession(level.registryAccess(), VillagerProfession.LIBRARIAN));
+        keeper.overrideXp(5);
         var offers = librarian.getOffers().copy();
         helper.assertTrue(!offers.isEmpty(), "a librarian has trades to keep");
         var traded = villager(helper, new BlockPos(6, 1, 4));
@@ -216,6 +220,7 @@ final class CensusGameTests {
 
         back.discard();
         traded.discard();
+        keeper.discard();
         villages(helper).remove(village.id());
         helper.succeed();
     }
