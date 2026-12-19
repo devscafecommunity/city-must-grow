@@ -41,6 +41,14 @@ class DefenseReportTest {
     }
 
     @Test
+    void a_threat_off_the_villages_land_does_not_stop_the_works() {
+        var report = report(false, List.of(SLIME, ZOMBIE), Set.of());
+
+        assertThat(report.calm(position -> position.equals(ZOMBIE.position()))).isFalse();
+        assertThat(report(false, List.of(SLIME), Set.of()).calm(position -> !position.equals(SLIME.position()))).isTrue();
+    }
+
+    @Test
     void the_alarm_holds_it_whatever_the_threats() {
         assertThat(report(true, List.of(), Set.of()).calm()).isFalse();
     }

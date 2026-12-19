@@ -145,7 +145,16 @@ public final class LevelDefense {
 
         /** No alarm and nothing pressing: the village may go on with its works. */
         public boolean calm() {
-            return !alarm && pressing().isEmpty();
+            return calm(position -> true);
+        }
+
+        /**
+         * No alarm and nothing pressing on the village's own land ({@code onLand}): a slime in the
+         * fields beyond, that the guards hold back from, does not stop the masons (playtest
+         * 2026-12-19, a superflat world, where slimes are always somewhere round).
+         */
+        public boolean calm(java.util.function.Predicate<Position> onLand) {
+            return !alarm && pressing().stream().map(Threat::position).noneMatch(onLand);
         }
     }
 
@@ -336,7 +345,13 @@ public final class LevelDefense {
      * resting after a raid (R3.11).
      */
     public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village) {
-        return calm(village.id()) && recoverUntil.getOrDefault(village.id(), Long.MIN_VALUE) <= level.getGameTime();
+        return calmFor(village, position -> true);
+    }
+
+    /** Whether the village may build: no alarm nor threat on its land ({@code onLand}), and not resting from a raid. */
+    public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village, java.util.function.Predicate<Position> onLand) {
+        return report(village.id()).map(last -> last.calm(onLand)).orElse(true)
+                && recoverUntil.getOrDefault(village.id(), Long.MIN_VALUE) <= level.getGameTime();
     }
 
     /** Whether the village is under attack: alarm, threats known or a raid on (R3.12 waits for it to end). */
