@@ -40,6 +40,8 @@ public final class CityMustGrowGameTests {
                     WorkGameTests::villagersWorkFieldsAndForestButNeverPlayerBuilds),
             new Entry("an_inhabitant_given_a_tool_trade_works_as_an_actor",
                     WorkGameTests::anInhabitantGivenAToolTradeWorksAsAnActor),
+            new Entry("a_village_of_craftsmen_sends_someone_to_the_land",
+                    WorkGameTests::aVillageOfCraftsmenSendsSomeoneToTheLand),
             new Entry("at_night_a_gatherer_goes_home_to_a_bed_through_the_door",
                     WorkGameTests::atNightAGathererGoesHomeToABedThroughTheDoor),
             new Entry("a_piece_taken_down_half_raised_gives_back_all_the_village_paid_for_it",
