@@ -137,18 +137,29 @@ final class PeopleInThreeD {
      * horse he rides (what he holds and wears now), not what the server would dress one far away in.
      */
     private static void aKnightNearOnTheHorseHeRides(ClientGameTestContext context, TestDedicatedServerContext server) {
-        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 10");
+        // Out on the open flat, away from the village the earlier steps left the player in.
+        server.runCommand("tp @a 400 -60 400 0 10");
+        context.waitTicks(60);
         server.runCommand("execute as @a at @s positioned ~ ~ ~6 run citymustgrow debug actor citymustgrow:troop/plains/knight");
         context.waitFor(client -> rider(client) >= 0, TIMEOUT_TICKS);
         // Held still for the picture: the knight and his horse with no mind of their own for now.
         server.runCommand("execute as @e[type=citymustgrow:actor] run data merge entity @s {NoAI:1b}");
         server.runCommand("execute as @e[type=minecraft:horse] run data merge entity @s {NoAI:1b}");
+        context.waitTicks(10);
+        int entity = context.computeOnClient(PeopleInThreeD::rider);
+        // From his side, six blocks off, as the horse's body is turned: the horse under him whole.
+        String side = context.computeOnClient(client -> {
+            var horse = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(entity).getVehicle();
+            double across = Math.toRadians(horse.yBodyRot);
+            return String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", horse.getX() + 6 * Math.cos(across), horse.getY(),
+                    horse.getZ() + 6 * Math.sin(across));
+        });
+        server.runCommand("tp @a " + side);
         server.runCommand("execute as @a at @s anchored eyes run tp @s ~ ~ ~ facing entity "
                 + "@e[type=minecraft:horse,sort=nearest,limit=1] feet");
         context.waitTicks(20);
         context.getInput().setCursorPos(0, 0);
         context.takeScreenshot("knight_riding_in_the_world");
-        int entity = context.computeOnClient(PeopleInThreeD::rider);
         var who = context.computeOnClient(client -> client.level.getEntity(entity).getUUID());
         String horse = context.computeOnClient(client -> {
             var vehicle = client.level.getEntity(entity).getVehicle();

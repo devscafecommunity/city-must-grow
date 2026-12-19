@@ -302,5 +302,8 @@ como um despawn). Se o cavalo estiver num pedaço por carregar, fica numa lista 
 cada um no seu pedaço; o soldado só dá o cavalo por perdido quando o pedaço onde o viu pela última vez
 tem as entidades carregadas e o cavalo não está lá — nunca há dois cavalos depois de recarregar.
 
+![O cavaleiro no mundo, no seu cavalo em ferro](img/cavaleiro-montado-no-mundo.png)
+![O cartão do mesmo cavaleiro: o mesmo cavalo](img/cavaleiro-montado-no-cartao.png)
+
 Por fazer: estábulos construídos (o cavalo preso a uma vedação do estábulo da aldeia), arqueiros a
 cavalo a disparar em movimento, a linha `cavalry` na árvore (§10.1).
