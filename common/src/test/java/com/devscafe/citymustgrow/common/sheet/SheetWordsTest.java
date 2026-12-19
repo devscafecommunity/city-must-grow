@@ -28,7 +28,7 @@ class SheetWordsTest {
     private static final String PREFIX = "citymustgrow.sheet.";
     /** The screen's own words, besides the tables'. */
     private static final Set<String> SCREEN = Set.of("title", "tab.character", "tab.perks", "tab.quests", "tab.stats", "main_level",
-            "main_level.tip", "points", "skills", "level", "xp", "xp.max", "figure", "off", "tier", "tier.master", "pick", "take",
+            "main_level.tip", "points", "skills", "level", "xp", "xp.max", "off", "tier", "tier.master", "pick", "take",
             "state.taken", "state.open", "state.excluded", "needs", "needs_main", "raised");
 
     private static Map<String, String> words(String language) throws IOException {

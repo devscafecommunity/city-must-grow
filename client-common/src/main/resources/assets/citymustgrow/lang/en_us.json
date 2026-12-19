@@ -1680,7 +1680,6 @@
   "citymustgrow.sheet.level": "Level",
   "citymustgrow.sheet.xp": "%s / %s XP",
   "citymustgrow.sheet.xp.max": "%s XP (top level)",
-  "citymustgrow.sheet.figure": "Figure",
   "citymustgrow.sheet.off": "Progression is off on this server",
   "citymustgrow.sheet.tier": "Level %s",
   "citymustgrow.sheet.tier.master": "Also needs main level %s",

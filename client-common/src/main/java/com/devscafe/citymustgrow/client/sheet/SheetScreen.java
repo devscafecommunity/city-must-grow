@@ -23,7 +23,6 @@ import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 
 /**
  * The player's character sheet, opened with the identity tag (decision ficha-do-jogador §7): a mix
@@ -37,8 +36,6 @@ public final class SheetScreen extends KitScreen {
     /** The sheet's tabs, in order. */
     public enum Tab { CHARACTER, PERKS, QUESTS, STATS }
 
-    /** The figure's box: the 2D face now, the 3D figure (feat/pessoas-em-3d) later. */
-    static final int FIGURE = 48;
     private static final int PAGE = 150;
     private static final int GAUGE = 56;
     private static final int TIER_LABEL = 52;
@@ -148,19 +145,16 @@ public final class SheetScreen extends KitScreen {
     // ---- Character (Kingdom Come) -------------------------------------------------------------
 
     private Box character(Ui ui) {
-        // FIGURE: the place of the player's 3D figure (branch feat/pessoas-em-3d); until it lands, their face.
-        Box figure = ui.framed(Frame.INSET, ui.column(ui.portrait(SheetScreen::ownSkin, FIGURE),
-                ui.text(Component.translatable("citymustgrow.sheet.figure"), Tone.MUTED).centered().width(Sizing.fill()))
-                .gap(2).alignAcross(Align.CENTER).width(Sizing.fill())).width(Sizing.fill());
-        Box left = ui.column(figure,
-                ui.text(Component.literal(sheet.name()), Tone.INK).centered().width(Sizing.fill()),
-                ui.text(Component.translatable("citymustgrow.sheet.main_level", sheet.mainLevel()), Tone.TITLE).centered()
-                        .width(Sizing.fill()),
+        // The player whole, in 3D, as the people are drawn on their cards (decision ui-kit, figures).
+        Widget stage = com.devscafe.citymustgrow.client.figure.Stages.of(ui, SheetScreen::ownFigure,
+                () -> Component.literal(sheet.name()),
+                () -> Component.translatable("citymustgrow.sheet.main_level", sheet.mainLevel()));
+        Box left = ui.column(stage,
                 ui.gauge(() -> sheet.mainProgress() / 1000.0, () -> Tone.ACCENT)
                         .tooltip(Component.translatable("citymustgrow.sheet.main_level.tip")).width(Sizing.fill()),
                 ui.text(Component.translatable("citymustgrow.sheet.points", sheet.points()),
                         sheet.points() > 0 ? Tone.GOOD : Tone.MUTED).centered().width(Sizing.fill()))
-                .gap(2).width(Sizing.fill(2));
+                .gap(2).width(Sizing.fill(2)).height(Sizing.fill());
         Box skills = ui.column().gap(3).width(Sizing.fill());
         skills.add(ui.listHeader(ui.text(Component.translatable("citymustgrow.sheet.skills"), Tone.MUTED).width(Sizing.fill()),
                 ui.text(Component.translatable("citymustgrow.sheet.level"), Tone.MUTED)));
@@ -185,9 +179,13 @@ public final class SheetScreen extends KitScreen {
         return row;
     }
 
-    private static Optional<Identifier> ownSkin() {
-        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.getSkin().body().texturePath());
+    /** The player's own body, as the figures of the people are drawn. */
+    private static Optional<com.devscafe.citymustgrow.ui.widget.Figure.Model> ownFigure() {
+        return Optional.ofNullable(Minecraft.getInstance().player)
+                .flatMap(player -> com.devscafe.citymustgrow.client.figure.Figures.of(player.getId(),
+                        com.devscafe.citymustgrow.protocol.Face.NONE, com.devscafe.citymustgrow.protocol.Gear.NONE));
     }
+
 
     // ---- Perks (Bannerlord pairs, Warband points) -----------------------------------------------
 

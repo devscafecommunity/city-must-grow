@@ -1680,7 +1680,6 @@
   "citymustgrow.sheet.level": "Nível",
   "citymustgrow.sheet.xp": "%s / %s XP",
   "citymustgrow.sheet.xp.max": "%s XP (nível máximo)",
-  "citymustgrow.sheet.figure": "Figura",
   "citymustgrow.sheet.off": "A progressão está desligada neste servidor",
   "citymustgrow.sheet.tier": "Nível %s",
   "citymustgrow.sheet.tier.master": "Também precisa de nível principal %s",
