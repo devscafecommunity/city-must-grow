@@ -128,3 +128,28 @@ Esmeraldas só como parte, nunca a recompensa toda.
 6. **Vila a morrer**, **Cerco**, cadeias entre vilas, recompensas grandes (casa, títulos).
 
 Cada fatia: testes no core, GameTest, defeitos injetados, docs.
+
+## 9. Estado
+
+**Fatia 1 (cartão e trocas):** feita. Ver [`ui-kit.md`](ui-kit.md), «Cartão e trocas».
+
+**Fatia 2 (núcleo, diário, mural, Rivais e Boato):** feita.
+
+- Núcleo puro em `core.quest` (ver [`../architecture.md`](../architecture.md), «Missões»).
+- **Rivais**: o pedinte quer razão contra o rival. Ouve-se o rival e uma testemunha; a reviravolta
+  é quem mente, ou um terceiro que atiça os dois (e então é preciso confrontá-lo). Acaba a dar razão
+  a um (justa ou injustamente: honestidade ±5), a reconciliá-los (misericórdia; o problema acaba de
+  vez) ou a desmascarar quem atiçou.
+- **Boato**: alguém fala nas costas do pedinte. Dois ou três suspeitos (rivais e faladores), cada um
+  com um álibi e alguém que o abone; confirmar os álibis é opcional, e só o do culpado cai. Acusar
+  o certo é justo; um inocente, injusto (e fica magoado); deixar estar é misericórdia.
+- Recebem-se no separador **Missões** do cartão (ouvir, aceitar, perguntar sobre ela, decidir) e no
+  botão **Missões** do livro do quadro; seguem-se no **diário** (tecla J): passos feitos e por fazer,
+  dias, como acabou, desistir (custa honestidade e a estima de quem pediu).
+- Recompensas desta fatia: relação, conduta e esmeraldas do tesouro da vila (só as que tem).
+- Interruptor: sistema `quests` em `systems` da configuração do servidor.
+- Ainda sem marcador no mapa do reino, títulos nem itens com história (fatias seguintes).
+
+![Missões no cartão](img/missoes-cartao.png)
+![Diário de missões](img/missoes-diario.png)
+

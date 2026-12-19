@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.protocol.QuestAct;
 import com.devscafe.citymustgrow.protocol.QuestList;
 import com.devscafe.citymustgrow.protocol.QuestView;
 import com.devscafe.citymustgrow.protocol.Spoken;
+import com.devscafe.citymustgrow.ui.layout.Align;
 import com.devscafe.citymustgrow.ui.layout.Sizing;
 import com.devscafe.citymustgrow.ui.theme.Frame;
 import com.devscafe.citymustgrow.ui.theme.Tone;
@@ -86,11 +87,12 @@ public final class QuestScreen extends KitScreen {
                     .width(Sizing.fill()).grow();
         } else {
             var quests = ui.list(list::quests, ui.lineHeight() + 3, (quest, index) -> ui.listRow(
-                    ui.text(words(quest.title()), tone(quest)).width(Sizing.fill())))
+                    ui.text(words(quest.title()), tone(quest)).width(Sizing.fill())).tooltip(words(quest.title())))
                     .selected(quest -> list.quests().indexOf(quest) == picked)
                     .onPick(quest -> pick(list.quests().indexOf(quest)));
             quests.width(Sizing.fill(2)).grow();
-            body = ui.row(quests, details(ui).width(Sizing.fill(3))).gap(4).width(Sizing.fill()).grow();
+            body = ui.row(quests, details(ui).width(Sizing.fill(3)).height(Sizing.fill())).gap(4).width(Sizing.fill()).grow()
+                    .alignAcross(Align.STRETCH);
         }
         var footer = ui.footer();
         chosen().ifPresent(quest -> footer.add(action(ui, quest)));
