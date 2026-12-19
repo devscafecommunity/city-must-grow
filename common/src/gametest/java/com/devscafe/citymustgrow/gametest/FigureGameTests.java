@@ -47,6 +47,16 @@ final class FigureGameTests {
 
     static void aKnightIsToldArmedAndMountedNearOnHisOwnHorseAndFarAway(GameTestHelper helper) {
         var village = found(helper);
+        try {
+            tellTheKnight(helper, village);
+        } finally {
+            // A failure must not leave the village to shadow the detection tests (MIN_SPACING).
+            cleanUp(helper, village);
+        }
+        helper.succeed();
+    }
+
+    private static void tellTheKnight(GameTestHelper helper, Village village) {
         var knight = enlist(helper, village);
         var runtime = runtime(helper);
         var table = helper.absolutePos(CENTER);
@@ -81,8 +91,6 @@ final class FigureGameTests {
                 "far away, dressed as his troop dresses him, on its warhorse: " + away.gear());
         var awayCensused = person(runtime, village);
         helper.assertTrue(!awayCensused.loaded() && awayCensused.gear().mounted(), "the census too: " + awayCensused.gear());
-        cleanUp(helper, village);
-        helper.succeed();
     }
 
     private static GarrisonPanel.Guard guard(DimensionRuntime runtime, BlockPos table, Village village) {
