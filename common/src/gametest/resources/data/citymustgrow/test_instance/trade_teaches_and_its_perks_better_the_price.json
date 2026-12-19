@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:trade_teaches_and_its_perks_better_the_price",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

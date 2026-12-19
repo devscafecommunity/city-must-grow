@@ -150,6 +150,10 @@ public final class PhysicalWork {
     private Predicate<Village> sheltering = village -> false;
     private final Personas personas;
     private int speed = 1;
+    /** The jobs that build: their workers can be supervised. */
+    private static final java.util.Set<ResourceId> BUILDS = java.util.Set.of(BUILDER, EXTRA_BUILDER);
+    /** Each supervised builder's carried share of an extra step. */
+    private final Map<UUID, com.devscafe.citymustgrow.core.progression.Pace> paces = new HashMap<>();
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                         Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas) {
@@ -303,6 +307,25 @@ public final class PhysicalWork {
             assignments.values().stream().filter(assignment -> !assignment.task().finished())
                     .forEach(assignment -> assignment.task().step());
         }
+        supervise();
+    }
+
+    /**
+     * Builders with a player close by are supervised (decision ficha-do-jogador §4): the player
+     * learns engineering, and the best supervisor's work-speed bonus adds up into extra steps.
+     */
+    private void supervise() {
+        paces.keySet().retainAll(assignments.keySet());
+        assignments.forEach((id, assignment) -> {
+            if (!BUILDS.contains(assignment.job()) || assignment.task().finished() || level.getEntity(id) == null) {
+                return;
+            }
+            int bonus = com.devscafe.citymustgrow.common.sheet.Sheets.supervise(level, level.getEntity(id).position());
+            int extra = paces.computeIfAbsent(id, worker -> new com.devscafe.citymustgrow.core.progression.Pace()).extra(bonus);
+            for (int i = 0; i < extra && !assignment.task().finished(); i++) {
+                assignment.task().step();
+            }
+        });
     }
 
     /**

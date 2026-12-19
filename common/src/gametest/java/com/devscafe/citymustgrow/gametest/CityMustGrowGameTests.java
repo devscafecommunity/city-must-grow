@@ -320,7 +320,16 @@ public final class CityMustGrowGameTests {
             new Entry("debug_commands_found_a_colony_befriend_and_crown",
                     VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown),
             new Entry("a_knight_is_told_armed_and_mounted_near_on_his_own_horse_and_far_away",
-                    FigureGameTests::aKnightIsToldArmedAndMountedNearOnHisOwnHorseAndFarAway));
+                    FigureGameTests::aKnightIsToldArmedAndMountedNearOnHisOwnHorseAndFarAway),
+            new Entry("fighting_monsters_teaches_combat_archery_and_leadership", SheetGameTests::fightingMonstersTeachesCombatArcheryAndLeadership),
+            new Entry("perks_set_the_players_attributes_and_go_with_the_switch", SheetGameTests::perksSetThePlayersAttributesAndGoWithTheSwitch),
+            new Entry("a_mount_runs_faster_and_riding_teaches", SheetGameTests::aMountRunsFasterAndRidingTeaches),
+            new Entry("an_arrow_flies_faster_by_the_archers_perks", SheetGameTests::anArrowFliesFasterByTheArchersPerks),
+            new Entry("a_commanders_leadership_raises_the_guard_cap", SheetGameTests::aCommandersLeadershipRaisesTheGuardCap),
+            new Entry("trade_teaches_and_its_perks_better_the_price", SheetGameTests::tradeTeachesAndItsPerksBetterThePrice),
+            new Entry("supervising_a_builder_teaches_engineering_and_speeds_it", SheetGameTests::supervisingABuilderTeachesEngineeringAndSpeedsIt),
+            new Entry("the_eloquent_win_more_relation", SheetGameTests::theEloquentWinMoreRelation),
+            new Entry("the_sheet_takes_only_the_perks_the_rules_allow", SheetGameTests::theSheetTakesOnlyThePerksTheRulesAllow));
 
     private CityMustGrowGameTests() {
     }

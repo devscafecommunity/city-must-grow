@@ -70,6 +70,16 @@ public final class CityMustGrowNeoForge {
                 mod.onEntityLoad(event.getEntity());
             }
         });
+        bus.addListener(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post.class, event -> {
+            if (!event.getEntity().level().isClientSide()) {
+                mod.onLivingHurt(event.getEntity(), event.getSource(), event.getNewDamage());
+            }
+        });
+        bus.addListener(net.neoforged.neoforge.event.entity.living.LivingDeathEvent.class, event -> {
+            if (!event.getEntity().level().isClientSide()) {
+                mod.onLivingDeath(event.getEntity(), event.getSource());
+            }
+        });
         bus.addListener(RegisterCommandsEvent.class, event -> mod.registerCommands(event.getDispatcher(),
                 event.getBuildContext()));
         bus.addListener(AddServerReloadListenersEvent.class,
@@ -109,6 +119,7 @@ public final class CityMustGrowNeoForge {
         registerGeneratedVillages(modBus);
         registerVillageChest(modBus);
         registerKingdomMap(modBus);
+        registerIdentityTag(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
@@ -268,6 +279,19 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    private static void registerIdentityTag(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var item = com.devscafe.citymustgrow.common.sheet.IdentityTagItem.create();
+            helper.register(com.devscafe.citymustgrow.common.sheet.IdentityTagItem.KEY, item);
+            com.devscafe.citymustgrow.common.sheet.IdentityTagItem.bind(item);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.sheet.IdentityTagItem.get());
+            }
+        });
+    }
+
     private static void registerVillageChest(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.BLOCK, helper -> {
@@ -378,6 +402,13 @@ public final class CityMustGrowNeoForge {
                         (payload, context) -> {
                             if (context.player() instanceof ServerPlayer player) {
                                 mod.onQuestAct(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE, com.devscafe.citymustgrow.protocol.PlayerSheetView.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.SheetAct.TYPE, com.devscafe.citymustgrow.protocol.SheetAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onSheetAct(player, payload);
                             }
                         }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));

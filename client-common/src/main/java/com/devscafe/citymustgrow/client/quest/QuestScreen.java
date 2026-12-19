@@ -91,7 +91,8 @@ public final class QuestScreen extends KitScreen {
                     .selected(quest -> list.quests().indexOf(quest) == picked)
                     .onPick(quest -> pick(list.quests().indexOf(quest)));
             quests.width(Sizing.fill(2)).grow();
-            body = ui.row(quests, details(ui).width(Sizing.fill(3)).height(Sizing.fill())).gap(4).width(Sizing.fill()).grow()
+            body = ui.row(quests, details(ui, chosen().orElseThrow()).width(Sizing.fill(3)).height(Sizing.fill())).gap(4)
+                    .width(Sizing.fill()).grow()
                     .alignAcross(Align.STRETCH);
         }
         var footer = ui.footer();
@@ -100,9 +101,11 @@ public final class QuestScreen extends KitScreen {
         return ui.window(title, body, footer);
     }
 
-    /** The mission picked: who asks and where, the days, what the giver said, the people to talk to, how it ended. */
-    private Box details(Ui ui) {
-        var quest = chosen().orElseThrow();
+    /**
+     * A mission's page: who asks and where, the days, what the giver said, the people to talk to,
+     * how it ended. Also the identity tag's missions tab (decision ficha-do-jogador).
+     */
+    public static Box details(Ui ui, QuestView quest) {
         var lines = new ArrayList<Widget>();
         lines.add(ui.heading(words(quest.title())));
         lines.add(ui.text(Component.translatable("citymustgrow.quest.asked_by", quest.giver(), quest.village()), Tone.MUTED));
@@ -154,7 +157,7 @@ public final class QuestScreen extends KitScreen {
         };
     }
 
-    static Component words(Spoken line) {
+    public static Component words(Spoken line) {
         return line.key().isEmpty() ? Component.empty() : line.component(VillageNames::job, Language.getInstance().has(line.key()));
     }
 

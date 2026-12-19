@@ -161,6 +161,7 @@ public final class Quests {
         settled.ifPresent(done -> {
             apply(player, level, village, done.quest(), done.choice().effects());
             data(level).setDirty();
+            com.devscafe.citymustgrow.common.sheet.Sheets.practise(player, com.devscafe.citymustgrow.core.progression.Practice.QUEST_DONE, 1);
         });
         return settled.map(done -> done.choice().reply());
     }
