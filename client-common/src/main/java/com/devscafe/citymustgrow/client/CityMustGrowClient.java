@@ -116,6 +116,17 @@ public final class CityMustGrowClient {
                 CityMustGrowClient::send));
     }
 
+    /** The server sent a tavern (its keeper was used, or a hire was answered): refreshed in place if it is open. */
+    public void onTavern(com.devscafe.citymustgrow.protocol.TavernView tavern) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.tavern.TavernScreen screen
+                && screen.tavern().tavern().equals(tavern.tavern())) {
+            screen.update(tavern);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.tavern.TavernScreen(tavern, CityMustGrowClient::send));
+        }
+    }
+
     /** Who the census or the garrison points out in the world now. */
     public com.devscafe.citymustgrow.client.village.Highlight highlight() {
         return highlight;

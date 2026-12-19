@@ -1,0 +1,24 @@
+{
+  "name": "Osk",
+  "culture": "citymustgrow:taiga",
+  "woman": false,
+  "troop": "citymustgrow:troop/taiga/man_at_arms",
+  "story": 3,
+  "skills": {
+    "combat": 10,
+    "riding": 3
+  },
+  "traits": [
+    "gruff",
+    "brave"
+  ],
+  "price": 60,
+  "wage": 4,
+  "min_level": 3,
+  "likes": [
+    "zarifa"
+  ],
+  "dislikes": [
+    "mirela"
+  ]
+}

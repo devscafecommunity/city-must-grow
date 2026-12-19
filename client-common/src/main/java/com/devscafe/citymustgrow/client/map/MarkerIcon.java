@@ -136,7 +136,16 @@ public enum MarkerIcon {
             "...ww",
             "w.ww.",
             "www..",
-            ".w...");
+            ".w..."),
+    /** A tankard with its head of foam: a tavern (decision tavernas-e-mercenarios). */
+    TANKARD(false,
+            "#####..",
+            "#www###",
+            "#ooo#.#",
+            "#ooo#.#",
+            "#ooo###",
+            "#ooo#..",
+            "#####..");
 
     /** The side of a seal, glyph and border. */
     public static final int TOKEN = 9;

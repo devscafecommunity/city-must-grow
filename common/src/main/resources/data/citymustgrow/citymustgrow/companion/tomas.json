@@ -1,0 +1,24 @@
+{
+  "name": "Tomás de Valcorvo",
+  "culture": "citymustgrow:plains",
+  "woman": false,
+  "troop": "citymustgrow:troop/plains/man_at_arms",
+  "story": 3,
+  "skills": {
+    "combat": 8,
+    "leadership": 5
+  },
+  "traits": [
+    "honourable",
+    "stern"
+  ],
+  "price": 40,
+  "wage": 3,
+  "min_level": 2,
+  "likes": [
+    "ilka"
+  ],
+  "dislikes": [
+    "zarifa"
+  ]
+}
