@@ -262,11 +262,15 @@ public final class CityMustGrowGameTests {
             new Entry("several_players_at_one_market_lose_nothing", MarketGameTests::severalPlayersAtOneMarketLoseNothing),
             new Entry("a_market_has_a_trading_desk_and_its_merchant_opens_the_market", MarketGameTests::aMarketHasATradingDeskAndItsMerchantOpensTheMarket),
             new Entry("the_book_at_the_board_gives_the_villages_census", MarketGameTests::theBookAtTheBoardGivesTheVillagesCensus),
-            new Entry("villagers_trade_on_their_own_only_with_the_switch_on", MarketGameTests::villagersTradeOnTheirOwnOnlyWithTheSwitchOn),
+            new Entry("villagers_trade_from_their_card_only_with_the_switch_on", MarketGameTests::villagersTradeFromTheirCardOnlyWithTheSwitchOn),
             new Entry("the_board_opens_the_market_of_a_village_without_a_merchant",
                     MarketGameTests::theBoardOpensTheMarketOfAVillageWithoutAMerchant),
             new Entry("a_villagers_card_opens_its_requests", RequestGameTests::aVillagersCardOpensItsRequests),
             new Entry("a_villager_talks_takes_gifts_and_remembers", SocialGameTests::aVillagerTalksTakesGiftsAndRemembers),
+            new Entry("a_mission_is_taken_asked_about_and_settled_at_the_cards",
+                    QuestGameTests::aMissionIsTakenAskedAboutAndSettledAtTheCards),
+            new Entry("a_mission_is_taken_at_the_board_and_given_up_from_the_journal",
+                    QuestGameTests::aMissionIsTakenAtTheBoardAndGivenUpFromTheJournal),
             new Entry("a_villager_takes_gestures_talks_of_others_and_remembers",
                     SocialGameTests::aVillagerTakesGesturesTalksOfOthersAndRemembers),
             new Entry("a_player_who_courted_long_enough_marries_with_the_dowry",
@@ -314,7 +318,18 @@ public final class CityMustGrowGameTests {
                     StructureToolsGameTests::aGalleryASurveyAndAnInspectionOfGeneratedHouses),
             new Entry("debug_commands_shape_a_village_and_its_works", VillageDebugGameTests::debugCommandsShapeAVillageAndItsWorks),
             new Entry("debug_commands_found_a_colony_befriend_and_crown",
-                    VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown));
+                    VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown),
+            new Entry("a_knight_is_told_armed_and_mounted_near_on_his_own_horse_and_far_away",
+                    FigureGameTests::aKnightIsToldArmedAndMountedNearOnHisOwnHorseAndFarAway),
+            new Entry("fighting_monsters_teaches_combat_archery_and_leadership", SheetGameTests::fightingMonstersTeachesCombatArcheryAndLeadership),
+            new Entry("perks_set_the_players_attributes_and_go_with_the_switch", SheetGameTests::perksSetThePlayersAttributesAndGoWithTheSwitch),
+            new Entry("a_mount_runs_faster_and_riding_teaches", SheetGameTests::aMountRunsFasterAndRidingTeaches),
+            new Entry("an_arrow_flies_faster_by_the_archers_perks", SheetGameTests::anArrowFliesFasterByTheArchersPerks),
+            new Entry("a_commanders_leadership_raises_the_guard_cap", SheetGameTests::aCommandersLeadershipRaisesTheGuardCap),
+            new Entry("trade_teaches_and_its_perks_better_the_price", SheetGameTests::tradeTeachesAndItsPerksBetterThePrice),
+            new Entry("supervising_a_builder_teaches_engineering_and_speeds_it", SheetGameTests::supervisingABuilderTeachesEngineeringAndSpeedsIt),
+            new Entry("the_eloquent_win_more_relation", SheetGameTests::theEloquentWinMoreRelation),
+            new Entry("the_sheet_takes_only_the_perks_the_rules_allow", SheetGameTests::theSheetTakesOnlyThePerksTheRulesAllow));
 
     private CityMustGrowGameTests() {
     }

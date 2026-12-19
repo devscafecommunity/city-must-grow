@@ -61,8 +61,12 @@ public final class CityMustGrow {
     private final Requests requests = new Requests(requestTable, prices);
     private final com.devscafe.citymustgrow.common.social.VillagerSocial social =
             new com.devscafe.citymustgrow.common.social.VillagerSocial(this::runtime);
+    private final com.devscafe.citymustgrow.common.quest.Quests quests = new com.devscafe.citymustgrow.common.quest.Quests(
+            (level, village) -> config.config().switches().enabled(com.devscafe.citymustgrow.core.app.Switches.System.QUESTS,
+                    level.dimension().identifier().toString(), village.id()));
     private final com.devscafe.citymustgrow.common.info.VillagerCards cards =
-            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading());
+            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading(), quests,
+                    id -> this.personas.get(id));
     private final com.devscafe.citymustgrow.common.info.VillageBoards boards = new com.devscafe.citymustgrow.common.info.VillageBoards();
     private final Personas personas = new Personas();
     private final com.devscafe.citymustgrow.common.edit.EditSessions edits = new com.devscafe.citymustgrow.common.edit.EditSessions();
@@ -73,6 +77,8 @@ public final class CityMustGrow {
     /** Every vanilla villager entering the world becomes one of our people. */
     private final com.devscafe.citymustgrow.common.actor.VillagerSwap villagerSwap =
             new com.devscafe.citymustgrow.common.actor.VillagerSwap(com.devscafe.citymustgrow.common.actor.Townsfolk::persona);
+    /** The players' sheets in their bodies: perks as attribute modifiers, riding taught (decision ficha-do-jogador). */
+    private final com.devscafe.citymustgrow.common.sheet.SheetBody sheetBody = new com.devscafe.citymustgrow.common.sheet.SheetBody();
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -83,6 +89,8 @@ public final class CityMustGrow {
         content.buyingWith(prices::market);
         com.devscafe.citymustgrow.common.contract.ContractHub.install(markets);
         running = this;
+        com.devscafe.citymustgrow.common.sheet.Sheets.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.PROGRESSION, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.actor.Townsfolk.use(() -> personas.get(com.devscafe.citymustgrow.common.actor.Townsfolk.ID)
                 .orElse(com.devscafe.citymustgrow.common.actor.Townsfolk.PERSONA));
     }
@@ -251,13 +259,20 @@ public final class CityMustGrow {
         if (defense.isEmpty()) {
             return;
         }
-        defense.get().choose(player, choice.entity(), choice.branch());
+        if (defense.get().choose(player, choice.entity(), choice.branch())) {
+            com.devscafe.citymustgrow.common.sheet.Sheets.practise(player,
+                    com.devscafe.citymustgrow.core.progression.Practice.GARRISON_ORDER, 1);
+        }
         defense.get().garrison(player.blockPosition())
                 .ifPresent(panel -> com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, panel));
     }
 
     /** A strategist's table was used: the garrison panel of the village it stands in. */
     public void onStrategistTableUse(ServerPlayer player, BlockPos pos) {
+        // Who uses the table commands the village: their leadership raises its guard cap (decision ficha-do-jogador).
+        runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.defense().tableVillage(pos))
+                .ifPresent(village -> com.devscafe.citymustgrow.common.sheet.Sheets.command(player, village.id()));
         var panel = runtime().flatMap(server -> server.dimension(player.level().dimension()))
                 .flatMap(dimension -> dimension.defense().garrison(pos));
         if (panel.isEmpty()) {
@@ -308,6 +323,45 @@ public final class CityMustGrow {
         return true;
     }
 
+    /**
+     * Loader hook: what the player does with a mission (decision missoes): on a card, at the board
+     * they used, or from the journal. Each answer is the screen sent again as it now is.
+     */
+    public void onQuestAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.QuestAct act) {
+        var level = player.level();
+        boolean atBoard = act.entity() == com.devscafe.citymustgrow.protocol.QuestAct.BOARD_ENTITY;
+        switch (act.action()) {
+            case JOURNAL -> ClientPayloads.send(player, quests.journal(player, level));
+            case ABANDON -> {
+                quests.abandon(player, level, act.quest());
+                ClientPayloads.send(player, quests.journal(player, level));
+            }
+            case BOARD -> boardVillage(player).ifPresent(village -> ClientPayloads.send(player, quests.boardList(level, village)));
+            case ACCEPT -> {
+                if (!atBoard) {
+                    cards.onQuestAct(player, act);
+                    return;
+                }
+                boardVillage(player).ifPresent(village -> {
+                    quests.accept(player, level, village, act.key(), java.util.Optional.empty());
+                    ClientPayloads.send(player, quests.boardList(level, village));
+                });
+            }
+            case ASK, CHOOSE -> cards.onQuestAct(player, act);
+        }
+    }
+
+    /** The village of the board the player used last, if it still stands within reach. */
+    private java.util.Optional<com.devscafe.citymustgrow.core.village.Village> boardVillage(ServerPlayer player) {
+        return boards.by(player).flatMap(pos -> runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.boardVillage(pos)));
+    }
+
+    /** The missions of the world (GameTests and commands). */
+    public com.devscafe.citymustgrow.common.quest.Quests quests() {
+        return quests;
+    }
+
     /** Loader hook: from a villager's card, the player asks them something. */
     public boolean onVillagerAsk(ServerPlayer player, com.devscafe.citymustgrow.protocol.VillagerAsk ask) {
         return cards.onAsk(player, ask);
@@ -351,10 +405,49 @@ public final class CityMustGrow {
     /** Loader hook: an entity entered a server level (spawned, generated or loaded with its chunk). */
     public void onEntityLoad(Entity entity) {
         villagerSwap.entered(entity);
+        com.devscafe.citymustgrow.common.sheet.SheetBody.loaded(entity);
+    }
+
+    /** Loader hook: a living entity took {@code damage} (fighting teaches: decision ficha-do-jogador). */
+    public void onLivingHurt(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source,
+                             float damage) {
+        com.devscafe.citymustgrow.common.sheet.SheetPractice.hurt(victim, source, damage);
+    }
+
+    /** Loader hook: a living entity died. */
+    public void onLivingDeath(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
+        com.devscafe.citymustgrow.common.sheet.SheetPractice.died(victim, source);
+    }
+
+    /**
+     * Loader hook: the player opened their character sheet (the identity tag) or asked for a perk
+     * on it (decision ficha-do-jogador). Taken or not, the sheet is sent again as it is now.
+     */
+    public void onSheetAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.SheetAct act) {
+        if (act.action() == com.devscafe.citymustgrow.protocol.SheetAct.Action.TAKE) {
+            com.devscafe.citymustgrow.common.sheet.Sheets.take(player, act.perk());
+            sheetBody.follow(player);
+        }
+        ClientPayloads.send(player, sheetView(player));
+    }
+
+    /** {@code player}'s character sheet as the identity tag shows it, with their journal of missions. */
+    public com.devscafe.citymustgrow.protocol.PlayerSheetView sheetView(ServerPlayer player) {
+        var level = player.level();
+        return com.devscafe.citymustgrow.common.sheet.SheetViews.of(player.getName().getString(),
+                com.devscafe.citymustgrow.common.sheet.Sheets.on(level),
+                com.devscafe.citymustgrow.common.sheet.Sheets.of(level, player.getUUID()),
+                com.devscafe.citymustgrow.core.progression.PerkTree.DEFAULT, quests.journal(player, level).quests());
+    }
+
+    /** The players' sheets in their bodies (GameTests). */
+    public com.devscafe.citymustgrow.common.sheet.SheetBody sheetBody() {
+        return sheetBody;
     }
 
     public void onServerTick(MinecraftServer server) {
         villagerSwap.tick();
+        sheetBody.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));

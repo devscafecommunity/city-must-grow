@@ -72,7 +72,35 @@ public final class CityMustGrowClient {
     public void onVillageBook(VillageBook book) {
         Minecraft.getInstance().setScreen(new VillageBookScreen(book,
                 () -> send(com.devscafe.citymustgrow.protocol.BoardMarketRequest.INSTANCE),
-                () -> send(com.devscafe.citymustgrow.protocol.CensusRequest.INSTANCE)));
+                () -> send(com.devscafe.citymustgrow.protocol.CensusRequest.INSTANCE),
+                () -> send(com.devscafe.citymustgrow.protocol.QuestAct.board())));
+    }
+
+    /** The server sent a list of missions: the board's or the journal; refreshed in place if it is open. */
+    public void onQuestList(com.devscafe.citymustgrow.protocol.QuestList list) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.quest.QuestScreen screen && screen.kind() == list.kind()) {
+            screen.update(list);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.quest.QuestScreen(list, CityMustGrowClient::send));
+        }
+    }
+
+    /** The identity tag was used: ask the server for the player's character sheet (decision ficha-do-jogador). */
+    public void openSheet() {
+        if (Minecraft.getInstance().getConnection() != null && session.connectedToCityMustGrow()) {
+            send(com.devscafe.citymustgrow.protocol.SheetAct.open());
+        }
+    }
+
+    /** The server sent the player's character sheet: refreshed in place if it is open. */
+    public void onPlayerSheet(com.devscafe.citymustgrow.protocol.PlayerSheetView sheet) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen) {
+            screen.update(sheet);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.sheet.SheetScreen(sheet, CityMustGrowClient::send));
+        }
     }
 
     /** The server sent the census asked for from the book. */
@@ -93,6 +121,10 @@ public final class CityMustGrowClient {
 
     /** The server sent the card of a villager the player used. */
     public void onVillagerCard(com.devscafe.citymustgrow.protocol.VillagerCard card) {
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.villager.VillagerScreen screen
+                && screen.refresh(card)) {
+            return;
+        }
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, CityMustGrowClient::send));
     }
 
@@ -158,6 +190,11 @@ public final class CityMustGrowClient {
                 send(new BuildZonesWatch(on));
                 minecraft.player.displayClientMessage(
                         Component.translatable(on ? "citymustgrow.zones.on" : "citymustgrow.zones.off"), true);
+            }
+        }
+        while (VillageKeys.JOURNAL.consumeClick()) {
+            if (minecraft.getConnection() != null && minecraft.screen == null && session.connectedToCityMustGrow()) {
+                send(com.devscafe.citymustgrow.protocol.QuestAct.journal());
             }
         }
         zones.tick(minecraft);

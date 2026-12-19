@@ -102,6 +102,11 @@ public record Inhabitant(InhabitantId id, String given, String family, List<Inha
         return state == State.LIVING || state == State.AWAY;
     }
 
+    /** Whether a woman, by her given name ({@link PersonNamer#feminine}). */
+    public boolean feminine() {
+        return PersonNamer.feminine(given);
+    }
+
     /** Grown up by {@code day} (a vanilla baby grows up in a day). */
     public boolean adult(long day) {
         return day - born >= Census.ADULT_DAYS;

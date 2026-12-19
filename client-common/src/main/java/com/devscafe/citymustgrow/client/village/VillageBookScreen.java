@@ -36,21 +36,24 @@ public final class VillageBookScreen extends KitScreen {
     private final VillageBook book;
     private final Runnable askMarket;
     private final Runnable askCensus;
+    private final Runnable askQuests;
     private Tab tab = Tab.OVERVIEW;
 
     public VillageBookScreen(VillageBook book) {
-        this(book, () -> { }, () -> { });
+        this(book, () -> { }, () -> { }, () -> { });
     }
 
     /**
      * {@code askMarket}: asks the server for the market at the board the book was opened at;
-     * {@code askCensus}: for the census of the village, from there.
+     * {@code askCensus}: for the census of the village, from there; {@code askQuests}: for what the
+     * village offers to do, its board's missions (decision missoes).
      */
-    public VillageBookScreen(VillageBook book, Runnable askMarket, Runnable askCensus) {
+    public VillageBookScreen(VillageBook book, Runnable askMarket, Runnable askCensus, Runnable askQuests) {
         super(Component.literal(book.name()));
         this.book = book;
         this.askMarket = askMarket;
         this.askCensus = askCensus;
+        this.askQuests = askQuests;
     }
 
     /** Asks the server for the village's census (the Census button). */
@@ -90,7 +93,8 @@ public final class VillageBookScreen extends KitScreen {
     protected Widget build(Ui ui) {
         var title = ui.framed(Frame.PLANK, ui.text(Component.translatable("citymustgrow.book.title", book.name(), book.day()),
                 Tone.ON_WOOD).width(Sizing.fill())).width(Sizing.fill());
-        var top = ui.row(title, ui.button(Component.translatable("citymustgrow.book.census"), this::askCensus)).width(Sizing.fill());
+        var top = ui.row(title, ui.button(Component.translatable("citymustgrow.book.quests"), askQuests::run),
+                ui.button(Component.translatable("citymustgrow.book.census"), this::askCensus)).width(Sizing.fill());
         if (book.market()) {
             top.add(ui.button(Component.translatable("citymustgrow.book.market"), this::askMarket));
         }
