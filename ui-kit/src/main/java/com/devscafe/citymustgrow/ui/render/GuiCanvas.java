@@ -1,15 +1,20 @@
 package com.devscafe.citymustgrow.ui.render;
 
 import com.devscafe.citymustgrow.ui.layout.Rect;
+import com.devscafe.citymustgrow.ui.layout.Stage;
 import com.devscafe.citymustgrow.ui.theme.Frame;
 import com.devscafe.citymustgrow.ui.theme.Theme;
 import com.devscafe.citymustgrow.ui.theme.Tone;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /** A {@link Canvas} on the game's GUI, in a theme. */
 public final class GuiCanvas implements Canvas {
@@ -75,5 +80,28 @@ public final class GuiCanvas implements Canvas {
     @Override
     public void line(int x0, int y0, int x1, int y1, int argb) {
         graphics.fill(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1) + 1, Math.max(y0, y1) + 1, argb);
+    }
+
+    @Override
+    public void face(net.minecraft.resources.Identifier skin, int x, int y, int size) {
+        net.minecraft.client.gui.components.PlayerFaceRenderer.draw(graphics, skin, x, y, size, true, false, -1);
+    }
+
+    @Override
+    public void gradient(Rect box, int topArgb, int bottomArgb) {
+        graphics.fillGradient(box.x(), box.y(), box.right(), box.bottom(), topArgb, bottomArgb);
+    }
+
+    /**
+     * As the inventory draws the player ({@code InventoryScreen.renderEntityInInventory}): the state
+     * goes to the GUI's picture-in-picture entity renderer, drawn to a texture of the box's size
+     * (clipped as the box is), upside down by the GUI's y axis, hence the half turn about z.
+     */
+    @Override
+    public void figure(EntityRenderState state, Rect box, Stage.Fit fit, float yaw, float pitch) {
+        var tilt = new Quaternionf().rotateX(pitch * Mth.DEG_TO_RAD);
+        var rotation = new Quaternionf().rotateZ(Mth.PI).mul(tilt).rotateY(yaw * Mth.DEG_TO_RAD);
+        graphics.submitEntityRenderState(state, fit.scale(), new Vector3f(0, fit.lift(), 0), rotation, tilt,
+                box.x(), box.y(), box.right(), box.bottom());
     }
 }

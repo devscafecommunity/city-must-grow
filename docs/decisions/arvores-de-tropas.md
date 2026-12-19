@@ -184,7 +184,7 @@ tropa) e o painel volta atualizado. `GarrisonPanel.Guard` ganhou `tier`, `xp`, `
 | Uma cultura por paisagem (planícies, deserto, savana, taiga, neve, + pântano, selva, desfiladeiro) | 8 culturas; floresta, cerejeiras e costa são das planícies, montanha da taiga | As 12 paisagens existem; 8 chegam para sabores distintos sem árvores repetidas |
 | ~15–20 tropas por cultura, 100+ no total | 15–18, **129** | Linhas comuns + extras por sabor |
 | Linha de apoio (batedor/vigia, médico/clérigo) | Escaramuça (batedor, explorador) na árvore; vigia e clérigo ficam ofícios à parte | O vigia e o clérigo são reconhecidos pelo id da persona (`ClericWard`, `Census.hasCleric`, `LevelDefense.SPOTTER`); um clérigo que sobe e deixa de curar seria um erro. Ver §10 |
-| Tropas a cavalo se der | Desenhadas, por fazer | Não há cavalos nos atores; montar, pathfinding e combate montado são trabalho à parte |
+| Tropas a cavalo se der | Mostradas a cavalo nos ecrãs (campo `mount`); no mundo a pé | O Cavaleiro (ferro) e os Exploradores das Planícies e da Savana (couro) aparecem montados no cartão, Censo e Guarnição (decisão ui-kit, «Figuras»); montar, pathfinding e combate montado são trabalho à parte |
 | Árvore de mercenários a esmeraldas | Por fazer | Opcional; precisa de quem os contrate (taberna?) |
 | Experiência por `InhabitantId` | Por UUID do corpo | O corpo é o mesmo toda a vida; serve também soldados fora do censo |
 | Escolha de ramo no painel | Feito, `GarrisonBranch` | — |
@@ -215,7 +215,9 @@ tropa) e o painel volta atualizado. `GarrisonPanel.Guard` ganhou `tier`, `xp`, `
 ## 10. Decisões em aberto (com predefinição)
 
 1. **Cavalaria.** Predefinição: linha `cavalry` (e arqueiros montados nas planícies e na savana) quando
-   os atores souberem montar cavalos da vila; até lá nada nos dados.
+   os atores souberem montar cavalos da vila. Já nos dados: o campo `mount` de uma persona ou tropa
+   (`{"entity": "minecraft:horse", "armor": "minecraft:iron_horse_armor"}`, `Steed`) diz em que vai;
+   por agora só os ecrãs o mostram (Cavaleiro, Exploradores das Planícies e da Savana).
 2. **Mercenários.** Predefinição: uma árvore sem cultura (`troop/mercenary/*`) contratada a esmeraldas
    numa taberna/mesa, que não conta como população da vila (vêm de fora) — contra a regra "atores são
    população"; por isso fica à espera de decisão do jogador sobre gente de fora.

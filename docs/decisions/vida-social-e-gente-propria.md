@@ -149,6 +149,13 @@ O que ainda não está feito:
   correias), e a base leva a sombra logo abaixo. É vanilla, sem mods. O mesmo
   `skinsmith lift` dá relevo a uma skin plana de outra pessoa, e o `skinsmith render` mostra
   qualquer skin em 3D sem o jogo.
+- **A cara segue o nome** (playtest 2026-12-19: nomes de mulher com caras de homem). O nome próprio
+  diz se é homem ou mulher (`PersonNamer.feminine`: a lista das mulheres; um nome de fora, pelo
+  «a» final). O censo veste cada corpo do seu sexo (`Actor.sex`, sincronizado e guardado), e
+  `ActorView.look(quem, sexo, traje)` escolhe entre os homens do traje (a primeira metade) ou as
+  mulheres (a segunda). Um ator que nenhum censo nomeia fica com qualquer uma, como antes.
+- **Caras nos ecrãs.** O cartão, o Censo e a Guarnição desenham a cara de cada pessoa ao lado do
+  nome (`Face`: traje, quem é e sexo; o widget `Portrait` do kit), a mesma skin que veste no mundo.
 - `PeopleSkins` escolhe a skin pelo traje e pela pessoa. Se um resource pack tiver
   `textures/entity/people/custom/*.png`, essas substituem as geradas, para toda a gente.
 - Nada disto foi visto no jogo: só foi verificado headless e numa pré-visualização desenhada a partir
@@ -161,7 +168,8 @@ O que ainda não está feito:
   `VillagerLife`: profissão, nível, experiência e trocas. Implementa `Merchant` e
   `VillagerDataHolder`: troca como um villager, sobe de nível pela experiência das trocas e recebe
   as trocas do nível seguinte da tabela vanilla (`VillagerTrades.TRADES`). As trocas só abrem com o
-  `vanillaTrading` ligado, como antes; desligado, o uso abre o cartão.
+  `vanillaTrading` ligado. O uso abre sempre o cartão, e as trocas abrem a partir dele (botão
+  «Trocas», no ecrã de trocas do kit, decisão [`missoes.md`](missoes.md) §1).
 - **Lugares (`Lodgings`).** Os mesmos POI que um villager usa, para partilhar camas, postos e sinos
   com villagers de outros mods ou mundos antigos:
   - uma cama (`HOME`);

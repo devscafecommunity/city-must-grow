@@ -100,8 +100,16 @@ public final class KingdomMaps {
         }
     }
 
-    /** Leaving the world: the land explored is written, the rest forgotten. */
+    /**
+     * Leaving the world: the land explored is written, the rest forgotten. On the render thread,
+     * where the land's textures live (a disconnection is told on the network's thread).
+     */
     public void leave() {
+        var minecraft = Minecraft.getInstance();
+        if (!minecraft.isSameThread()) {
+            minecraft.execute(this::leave);
+            return;
+        }
         terrain.close();
         waypoints.close();
         state.clear();
@@ -110,9 +118,14 @@ public final class KingdomMaps {
 
     /** Opens the map screen (the item used, or the key). */
     public void open() {
+        openAt(java.util.Optional.empty());
+    }
+
+    /** Opens the map screen with {@code focus} (a marker's key: a mission's from the journal) picked and in the middle. */
+    public void openAt(java.util.Optional<String> focus) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.level != null) {
-            minecraft.setScreen(new KingdomMapScreen(this));
+            minecraft.setScreen(new KingdomMapScreen(this, focus));
         }
     }
 
