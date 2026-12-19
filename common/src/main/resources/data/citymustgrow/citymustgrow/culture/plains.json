@@ -1,0 +1,31 @@
+{
+  "name": "citymustgrow.culture.plains",
+  "landscapes": [
+    "plains",
+    "forest",
+    "cherry",
+    "coast"
+  ],
+  "recruit": "citymustgrow:troop/plains/recruit",
+  "founding": [
+    "citymustgrow:troop/plains/footman",
+    "citymustgrow:troop/plains/hunter",
+    "citymustgrow:troop/plains/footman",
+    "citymustgrow:troop/plains/spearman"
+  ],
+  "signature": "citymustgrow:troop/plains/knight",
+  "mix": {
+    "infantry": 3,
+    "polearm": 2,
+    "archer": 2,
+    "crossbow": 2,
+    "skirmisher": 1
+  },
+  "primary": "#3C5A8C",
+  "secondary": "#D8B040",
+  "aliases": {
+    "citymustgrow:guard": "citymustgrow:troop/plains/footman",
+    "citymustgrow:archer": "citymustgrow:troop/plains/archer",
+    "citymustgrow:heavy_guard": "citymustgrow:troop/plains/man_at_arms"
+  }
+}

@@ -13,6 +13,10 @@ final class Wire {
     /** Lists on the wire are capped so a bad packet cannot ask for a huge allocation. */
     static final int MAX_LIST = 256;
 
+    /** A capped string, as an element of a list. */
+    static final StreamCodec<FriendlyByteBuf, String> STRING = StreamCodec.of(
+            (buffer, text) -> buffer.writeUtf(text, MAX_STRING), Wire::readString);
+
     private Wire() {
     }
 

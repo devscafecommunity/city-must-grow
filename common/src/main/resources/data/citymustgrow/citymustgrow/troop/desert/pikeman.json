@@ -1,0 +1,33 @@
+{
+  "name": "citymustgrow.troop.desert.pikeman",
+  "tier": 4,
+  "line": "polearm",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/desert/veteran_spearman"
+  ],
+  "xp": 250,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 4
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#C8A050",
+  "insignia": "#8E2A1E",
+  "equipment": {
+    "mainhand": "minecraft:iron_spear",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.05,
+  "max_health": 30,
+  "attack_damage": 2.5,
+  "combatant": true
+}

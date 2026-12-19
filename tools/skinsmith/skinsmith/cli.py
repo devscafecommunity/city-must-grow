@@ -2,6 +2,8 @@
 
     python -m skinsmith townsfolk OUT_DIR [--preview FILE] [--flat]
         draws our people (one PNG per outfit and look) and, with --preview, a sheet of them in 3D
+    python -m skinsmith troops OUT_DIR [--data DIR] [--preview FILE] [--flat]
+        draws the troops of the mod's data pack (OUT_DIR/troop/<culture>/<name>_<look>.png)
     python -m skinsmith lift IN.png OUT.png [--seed N]
         adds relief to a skin drawn flat
     python -m skinsmith render IN.png OUT.png [--yaw 30 150 -60] [--flat-too] [--scale 6]
@@ -13,7 +15,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from . import lift as lifting
-from . import render3d, townsfolk
+from . import render3d, townsfolk, troops
 
 
 def _townsfolk(args):
@@ -27,6 +29,23 @@ def _townsfolk(args):
     if args.preview:
         _preview(tiles, args.preview)
     print(f"{len(townsfolk.OUTFITS) * townsfolk.VARIANTS} skins in {out}")
+
+
+def _troops(args):
+    out = Path(args.out)
+    data = Path(args.data) if args.data else troops.DATA
+    tiles = []
+    count = 0
+    for name, look, img in troops.everyone(data, relief_too=not args.flat):
+        target = out / f"{name}_{look}.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        img.save(target, optimize=True)
+        count += 1
+        if args.preview and (not args.only or args.only in name):
+            tiles.append((name.removeprefix("troop/"), look, img))
+    if args.preview:
+        _preview(tiles, args.preview, scale=3, yaws=(25,))
+    print(f"{count} troop skins in {out}")
 
 
 def _preview(tiles, target, scale=4, yaws=(25, 155)):
@@ -62,6 +81,13 @@ def main(argv=None):
     t.add_argument("--preview")
     t.add_argument("--flat", action="store_true", help="no relief: everything on the base layer as before")
     t.set_defaults(run=_townsfolk)
+    tr = commands.add_parser("troops")
+    tr.add_argument("out")
+    tr.add_argument("--data", help="the data pack's citymustgrow/ folder (culture/ and troop/)")
+    tr.add_argument("--preview")
+    tr.add_argument("--only", help="in the preview, only the troops whose path holds this (e.g. desert/)")
+    tr.add_argument("--flat", action="store_true")
+    tr.set_defaults(run=_troops)
     li = commands.add_parser("lift")
     li.add_argument("source")
     li.add_argument("target")

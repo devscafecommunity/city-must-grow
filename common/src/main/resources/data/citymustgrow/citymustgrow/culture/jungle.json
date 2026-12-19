@@ -1,0 +1,22 @@
+{
+  "name": "citymustgrow.culture.jungle",
+  "landscapes": [
+    "jungle"
+  ],
+  "recruit": "citymustgrow:troop/jungle/recruit",
+  "founding": [
+    "citymustgrow:troop/jungle/scout",
+    "citymustgrow:troop/jungle/hunter",
+    "citymustgrow:troop/jungle/footman",
+    "citymustgrow:troop/jungle/hunter"
+  ],
+  "signature": "citymustgrow:troop/jungle/canopy_shadow",
+  "mix": {
+    "infantry": 2,
+    "polearm": 1,
+    "archer": 2,
+    "skirmisher": 3
+  },
+  "primary": "#2E7A4A",
+  "secondary": "#D0A030"
+}

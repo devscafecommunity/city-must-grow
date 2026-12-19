@@ -1,0 +1,37 @@
+{
+  "name": "citymustgrow.troop.desert.archer",
+  "tier": 4,
+  "line": "archer",
+  "role": "ranged",
+  "upgrades_to": [
+    "citymustgrow:troop/desert/longbowman"
+  ],
+  "xp": 250,
+  "cost": [
+    {
+      "item": "minecraft:bow",
+      "amount": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 1
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#C8A050",
+  "insignia": "#8E2A1E",
+  "equipment": {
+    "mainhand": "minecraft:bow",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.05,
+  "max_health": 30,
+  "attack_damage": 1,
+  "combatant": true
+}

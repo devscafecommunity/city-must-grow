@@ -1,0 +1,22 @@
+{
+  "name": "citymustgrow.culture.savanna",
+  "landscapes": [
+    "savanna"
+  ],
+  "recruit": "citymustgrow:troop/savanna/recruit",
+  "founding": [
+    "citymustgrow:troop/savanna/spearman",
+    "citymustgrow:troop/savanna/hunter",
+    "citymustgrow:troop/savanna/spearman",
+    "citymustgrow:troop/savanna/spearman"
+  ],
+  "signature": "citymustgrow:troop/savanna/thorn_wall",
+  "mix": {
+    "infantry": 1,
+    "polearm": 4,
+    "archer": 2,
+    "skirmisher": 1
+  },
+  "primary": "#A8803A",
+  "secondary": "#4E6B2A"
+}

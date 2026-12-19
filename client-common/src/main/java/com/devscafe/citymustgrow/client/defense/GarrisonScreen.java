@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.client.defense;
 
 import com.devscafe.citymustgrow.client.village.VillageNames;
+import com.devscafe.citymustgrow.protocol.GarrisonBranch;
 import com.devscafe.citymustgrow.protocol.GarrisonPanel;
 import com.devscafe.citymustgrow.ui.layout.Sizing;
 import com.devscafe.citymustgrow.ui.theme.Tone;
@@ -9,6 +10,7 @@ import com.devscafe.citymustgrow.ui.widget.ItemIcon;
 import com.devscafe.citymustgrow.ui.widget.KitScreen;
 import com.devscafe.citymustgrow.ui.widget.Ui;
 import com.devscafe.citymustgrow.ui.widget.Widget;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -17,8 +19,9 @@ import net.minecraft.world.item.Items;
 /**
  * The garrison of a village, at its strategist's table (decision villagers-oficios-e-governacao §5):
  * how many defend it of how many it may field, how ready they are, each one with their weapon,
- * armor, health and what they were last told, and what threatens the village now and lately.
- * Read-only; clicking one near points them out in the world. Built with the UI kit
+ * armor, health and what they were last told, their troop's tier and experience and the branch they
+ * are to be upgraded into (decision arvores-de-tropas), and what threatens the village now and lately.
+ * The player may choose a soldier's branch; clicking one near points them out in the world. Built with the UI kit
  * (docs/decisions/ui-kit.md).
  */
 public final class GarrisonScreen extends KitScreen {
@@ -26,14 +29,22 @@ public final class GarrisonScreen extends KitScreen {
     private static final int ROW = 20;
     private static final int ORDER = 80;
     private static final int HEALTH = 56;
+    private static final int BRANCH = 96;
 
     private final GarrisonPanel panel;
     private final IntConsumer pointOut;
+    private final Consumer<GarrisonBranch> choose;
 
     public GarrisonScreen(GarrisonPanel panel, IntConsumer pointOut) {
+        this(panel, pointOut, choice -> { });
+    }
+
+    /** {@code choose} sends the branch the player chose for a soldier (decision arvores-de-tropas §4). */
+    public GarrisonScreen(GarrisonPanel panel, IntConsumer pointOut, Consumer<GarrisonBranch> choose) {
         super(Component.translatable("citymustgrow.garrison.title", panel.village()));
         this.panel = panel;
         this.pointOut = pointOut;
+        this.choose = choose;
     }
 
     public GarrisonPanel panel() {
@@ -42,7 +53,7 @@ public final class GarrisonScreen extends KitScreen {
 
     @Override
     protected int maxWidth() {
-        return 360;
+        return 440;
     }
 
     @Override
@@ -72,6 +83,7 @@ public final class GarrisonScreen extends KitScreen {
         var header = ui.listHeader(ui.gap(ItemIcon.SIZE),
                 ui.muted(Component.translatable("citymustgrow.census.column.name")).width(Sizing.fill()),
                 ui.muted(Component.translatable("citymustgrow.garrison.column.order")).width(Sizing.fixed(ORDER)),
+                ui.muted(Component.translatable("citymustgrow.garrison.column.branch")).width(Sizing.fixed(BRANCH)),
                 ui.muted(Component.translatable("citymustgrow.census.column.health")).width(Sizing.fixed(HEALTH)))
                 .width(Sizing.fill());
         Widget guards = panel.guards().isEmpty()
@@ -93,14 +105,50 @@ public final class GarrisonScreen extends KitScreen {
         var office = guard.lent() ? Component.translatable("citymustgrow.garrison.lent", VillageNames.job(guard.office()))
                 : VillageNames.job(guard.office());
         var tone = guard.loaded() ? Tone.INK : Tone.MUTED;
+        var described = guard.armor() > 0 ? Component.translatable("citymustgrow.garrison.office_armor", office, guard.armor()) : office;
         var row = ui.listRow(ui.item(weapon == Items.AIR ? ItemStack.EMPTY : new ItemStack(weapon)),
                 ui.column(ui.text(Component.literal(guard.name()), tone),
-                        ui.muted(guard.armor() > 0 ? Component.translatable("citymustgrow.garrison.office_armor", office, guard.armor())
-                                : office)).gap(0).width(Sizing.fill()),
+                        ui.muted(guard.tier() > 0 ? Component.translatable("citymustgrow.garrison.troop", described, guard.tier(),
+                                experience(guard)) : described)).gap(0).width(Sizing.fill()),
                 ui.text(order(guard), tone).width(Sizing.fixed(ORDER)),
+                branch(ui, guard),
                 ui.gauge(() -> Math.max(0, Math.min(100, guard.health())) / 100.0,
                         () -> guard.health() < 40 ? Tone.ALARM : Tone.GOOD).width(Sizing.fixed(HEALTH)));
         return guard.loaded() ? row.tooltip(Component.translatable("citymustgrow.census.point_out")) : row;
+    }
+
+    /** "40/150 xp", "ready", or "top" at the top of their line. */
+    static Component experience(GarrisonPanel.Guard guard) {
+        if (guard.next() <= 0) {
+            return Component.translatable("citymustgrow.garrison.xp.top");
+        }
+        return guard.ready() ? Component.translatable("citymustgrow.garrison.xp.ready")
+                : Component.translatable("citymustgrow.garrison.xp", guard.xp(), guard.next());
+    }
+
+    /**
+     * What the soldier becomes next: with several branches a button that goes round them and back to
+     * the village's choice; with one, its name; at the top of their line, nothing.
+     */
+    private Widget branch(Ui ui, GarrisonPanel.Guard guard) {
+        var branches = guard.branches();
+        if (guard.lent() || branches.isEmpty()) {
+            return ui.gap(BRANCH);
+        }
+        if (branches.size() == 1) {
+            return ui.muted(VillageNames.job(branches.getFirst())).width(Sizing.fixed(BRANCH));
+        }
+        var label = guard.chosen().isEmpty() ? Component.translatable("citymustgrow.garrison.branch.auto")
+                : VillageNames.job(guard.chosen());
+        Widget button = ui.button(label, () -> choose.accept(new GarrisonBranch(guard.entity(), nextChoice(guard))))
+                .width(Sizing.fixed(BRANCH));
+        return button.tooltip(Component.translatable("citymustgrow.garrison.branch.tooltip"));
+    }
+
+    /** The choice after the soldier's current one: the village's, then each branch in turn, then the village's again. */
+    static String nextChoice(GarrisonPanel.Guard guard) {
+        int at = guard.branches().indexOf(guard.chosen());
+        return at + 1 < guard.branches().size() ? guard.branches().get(at + 1) : "";
     }
 
     /** The hostiles the village knows of now: "3 Zombie, 1 Skeleton", or none. */

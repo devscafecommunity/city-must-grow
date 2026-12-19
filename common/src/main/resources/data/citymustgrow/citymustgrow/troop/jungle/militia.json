@@ -1,0 +1,30 @@
+{
+  "name": "citymustgrow.troop.jungle.militia",
+  "tier": 2,
+  "line": "militia",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/jungle/footman",
+    "citymustgrow:troop/jungle/spearman",
+    "citymustgrow:troop/jungle/hunter",
+    "citymustgrow:troop/jungle/scout"
+  ],
+  "xp": 80,
+  "cost": [
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#2E7A4A",
+  "insignia": "#D0A030",
+  "equipment": {
+    "mainhand": "minecraft:stone_sword",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate"
+  },
+  "scale": 1.0,
+  "max_health": 22,
+  "attack_damage": 1.5,
+  "combatant": true
+}

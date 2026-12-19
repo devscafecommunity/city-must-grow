@@ -1,0 +1,22 @@
+{
+  "name": "citymustgrow.culture.swamp",
+  "landscapes": [
+    "swamp"
+  ],
+  "recruit": "citymustgrow:troop/swamp/recruit",
+  "founding": [
+    "citymustgrow:troop/swamp/footman",
+    "citymustgrow:troop/swamp/hunter",
+    "citymustgrow:troop/swamp/scout",
+    "citymustgrow:troop/swamp/footman"
+  ],
+  "signature": "citymustgrow:troop/swamp/bog_stalker",
+  "mix": {
+    "infantry": 2,
+    "polearm": 1,
+    "archer": 2,
+    "skirmisher": 3
+  },
+  "primary": "#4A5A3A",
+  "secondary": "#6A3E6E"
+}

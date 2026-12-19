@@ -41,4 +41,21 @@ class PeopleSkinsTest {
         assertThat(ActorView.outfitOf("guard")).isEqualTo("guard");
         assertThat(ActorView.outfitOf("envoy")).isEqualTo(ActorView.DEFAULT_OUTFIT);
     }
+
+    @Test
+    void a_troop_wears_its_own_skins_four_people_of_them() throws Exception {
+        assertThat(ActorView.outfitOf("troop/desert/spearman")).isEqualTo("troop/desert/spearman");
+        assertThat(ActorView.outfitOf("troop/Desert/../x")).isEqualTo(ActorView.DEFAULT_OUTFIT);
+        var looks = new TreeSet<Integer>();
+        for (int i = 0; i < 200; i++) {
+            looks.add(ActorView.look(new UUID(i * 31L, i * 7_919L), "troop/desert/spearman"));
+        }
+        assertThat(looks).containsExactly(0, 1, 2, 3);
+        for (int look = 0; look < ActorView.TROOP_LOOKS; look++) {
+            var id = PeopleSkins.generated("troop/desert/spearman", look);
+            assertThat(id.getPath()).isEqualTo("textures/entity/people/troop/desert/spearman_" + look + ".png");
+            var image = javax.imageio.ImageIO.read(Files.newInputStream(ASSETS.resolve(id.getPath())));
+            assertThat(image.getWidth()).isEqualTo(64);
+        }
+    }
 }

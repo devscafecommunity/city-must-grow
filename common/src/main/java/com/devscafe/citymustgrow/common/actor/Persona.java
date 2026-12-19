@@ -24,13 +24,23 @@ import net.minecraft.world.item.Item;
  * @param combatant       whether it picks fights with hostiles (guards) or keeps out of them
  * @param ambientParticle shown around the actor now and then, if any
  * @param insignia        RGB a dyeable head item (leather helmet) is dyed with: rank and archetype at a glance (R3.26)
+ * @param movementSpeed   vanilla {@code movement_speed}, if not the actor's own (light troops are quicker)
  */
 public record Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
                       float scale, double maxHealth, double attackDamage, boolean combatant,
-                      Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia) {
+                      Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
+                      Optional<Double> movementSpeed) {
 
     public Persona {
         equipment = Map.copyOf(equipment);
+    }
+
+    /** At the actor's own pace. */
+    public Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
+                   float scale, double maxHealth, double attackDamage, boolean combatant,
+                   Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia) {
+        this(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle, insignia,
+                Optional.empty());
     }
 
     /** Without an insignia. */

@@ -131,11 +131,14 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         mob.setPathfindingMalus(PathType.WATER_BORDER, WATER_BORDER_MALUS);
     }
 
+    /** An actor's own pace; a persona may set another ({@link Persona#movementSpeed}). */
+    public static final double MOVEMENT_SPEED = 0.3;
+
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, PersonaFiles.DEFAULT_MAX_HEALTH)
                 .add(Attributes.ATTACK_DAMAGE, PersonaFiles.DEFAULT_ATTACK_DAMAGE)
-                .add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED)
                 .add(Attributes.FOLLOW_RANGE, 24);
     }
 
@@ -172,6 +175,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         setBase(Attributes.SCALE, persona.scale() * (child ? Townsfolk.CHILD_SCALE : 1));
         setBase(Attributes.MAX_HEALTH, persona.maxHealth());
         setBase(Attributes.ATTACK_DAMAGE, persona.attackDamage());
+        setBase(Attributes.MOVEMENT_SPEED, persona.movementSpeed().orElse(MOVEMENT_SPEED));
         setHealth(getMaxHealth());
     }
 
@@ -604,7 +608,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.0, true) {
             @Override
             public boolean canUse() {
-                return !isHolding(Items.BOW) && super.canUse();
+                return !holdsRangedWeapon() && super.canUse();
             }
         });
         // Strolls only off duty: under orders the defense decides where it walks.
@@ -636,8 +640,21 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     /** The hand holding the bow: the main hand unless only the off hand has one. */
     InteractionHand bowHand() {
-        return getMainHandItem().is(Items.BOW) || !getOffhandItem().is(Items.BOW)
-                ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        return ranged(getMainHandItem()) || !ranged(getOffhandItem()) ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+    }
+
+    /** Whether it holds a bow or a crossbow: it shoots instead of fighting hand to hand (archers, crossbowmen). */
+    public boolean holdsRangedWeapon() {
+        return ranged(getMainHandItem()) || ranged(getOffhandItem());
+    }
+
+    /** Whether its ranged weapon is a crossbow: slower to load, harder hitting. */
+    boolean holdsCrossbow() {
+        return getItemInHand(bowHand()).is(Items.CROSSBOW);
+    }
+
+    private static boolean ranged(ItemStack stack) {
+        return stack.is(Items.BOW) || stack.is(Items.CROSSBOW);
     }
 
     /** Arrows a village's fletcher made: an archer that draws its arrows from them looses twice as often. */
@@ -659,6 +676,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         }).orElse(false);
     }
 
+    /** A crossbow's bolt flies faster and flatter than an arrow from a bow. */
+    static final float CROSSBOW_VELOCITY = 2.4f;
+
     /** A vanilla arrow loosed with the actor's own bow (power and enchantments of the item); never picked up. */
     @Override
     public void performRangedAttack(LivingEntity target, float power) {
@@ -673,8 +693,11 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         double dy = target.getY(1.0 / 3.0) - arrow.getY();
         double dz = target.getZ() - getZ();
         double flat = Math.sqrt(dx * dx + dz * dz);
-        Projectile.spawnProjectileUsingShoot(arrow, server, ammo, dx, dy + flat * 0.2, dz, 1.6f, ARROW_SPREAD);
-        playSound(SoundEvents.SKELETON_SHOOT, 1.0f, 1.0f / (getRandom().nextFloat() * 0.4f + 0.8f));
+        boolean crossbow = holdsCrossbow();
+        Projectile.spawnProjectileUsingShoot(arrow, server, ammo, dx, dy + flat * (crossbow ? 0.12 : 0.2), dz,
+                crossbow ? CROSSBOW_VELOCITY : 1.6f, ARROW_SPREAD);
+        playSound(crossbow ? SoundEvents.CROSSBOW_SHOOT : SoundEvents.SKELETON_SHOOT, 1.0f,
+                1.0f / (getRandom().nextFloat() * 0.4f + 0.8f));
     }
 
     /**

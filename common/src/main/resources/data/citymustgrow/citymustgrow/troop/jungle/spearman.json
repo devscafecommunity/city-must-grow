@@ -1,0 +1,32 @@
+{
+  "name": "citymustgrow.troop.jungle.spearman",
+  "tier": 3,
+  "line": "polearm",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/jungle/pikeman"
+  ],
+  "xp": 150,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 2
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 1
+    }
+  ],
+  "clothes_color": "#2E7A4A",
+  "insignia": "#D0A030",
+  "equipment": {
+    "mainhand": "minecraft:copper_spear",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.03,
+  "max_health": 28,
+  "attack_damage": 2,
+  "combatant": true
+}

@@ -1,0 +1,33 @@
+{
+  "name": "citymustgrow.troop.plains.footman",
+  "tier": 3,
+  "line": "infantry",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/plains/man_at_arms"
+  ],
+  "xp": 150,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 2
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 1
+    }
+  ],
+  "clothes_color": "#3C5A8C",
+  "insignia": "#D8B040",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.03,
+  "max_health": 28,
+  "attack_damage": 2,
+  "combatant": true
+}

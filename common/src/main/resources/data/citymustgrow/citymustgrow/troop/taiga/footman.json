@@ -1,0 +1,34 @@
+{
+  "name": "citymustgrow.troop.taiga.footman",
+  "tier": 3,
+  "line": "infantry",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/taiga/man_at_arms"
+  ],
+  "xp": 150,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 2
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 1
+    }
+  ],
+  "clothes_color": "#2F4A32",
+  "insignia": "#7A5230",
+  "equipment": {
+    "mainhand": "minecraft:copper_axe",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.03,
+  "max_health": 32,
+  "attack_damage": 2,
+  "combatant": true
+}

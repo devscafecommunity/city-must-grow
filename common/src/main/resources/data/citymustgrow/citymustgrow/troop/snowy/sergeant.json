@@ -1,0 +1,34 @@
+{
+  "name": "citymustgrow.troop.snowy.sergeant",
+  "tier": 5,
+  "line": "infantry",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/snowy/frost_warden"
+  ],
+  "xp": 400,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 6
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#DCE4EC",
+  "insignia": "#3E6A9A",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:iron_chestplate",
+    "legs": "minecraft:chainmail_leggings",
+    "feet": "minecraft:iron_boots"
+  },
+  "scale": 1.08,
+  "max_health": 34,
+  "attack_damage": 3,
+  "combatant": true
+}

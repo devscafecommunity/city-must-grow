@@ -2,10 +2,9 @@ package com.devscafe.citymustgrow.common.actor;
 
 import java.util.EnumSet;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.item.Items;
 
 /**
- * An archer actor's fight (R3.29): with a bow in hand it keeps its distance, draws (the vanilla
+ * An archer actor's fight (R3.29): with a bow (or a crossbow: slower, harder hitting) in hand it keeps its distance, draws (the vanilla
  * "using item" state, which the model shows as the bow pose) and looses a vanilla arrow, like a
  * skeleton. Out of range or sight it closes in, unless the defense posted it (on a tower, on the
  * wall): then it stays where it was put and waits for the target to come within range. With
@@ -18,6 +17,9 @@ final class ActorBowGoal extends Goal {
     /** A full draw, as a player's bow. */
     private static final int DRAW_TICKS = 20;
     private static final int COOLDOWN_TICKS = 20;
+    /** A crossbow is spanned slower, and loaded again slower, than a bow is drawn. */
+    private static final int CROSSBOW_DRAW_TICKS = 25;
+    private static final int CROSSBOW_COOLDOWN_TICKS = 35;
     private static final double SPEED = 1.0;
 
     private final Actor actor;
@@ -31,7 +33,7 @@ final class ActorBowGoal extends Goal {
     @Override
     public boolean canUse() {
         var target = actor.getTarget();
-        return actor.combatant() && actor.isHolding(Items.BOW) && target != null && target.isAlive();
+        return actor.combatant() && actor.holdsRangedWeapon() && target != null && target.isAlive();
     }
 
     @Override
@@ -66,13 +68,15 @@ final class ActorBowGoal extends Goal {
             cooldown--;
             return;
         }
+        boolean crossbow = actor.holdsCrossbow();
         if (!actor.isUsingItem()) {
             actor.startUsingItem(actor.bowHand());
-        } else if (actor.getTicksUsingItem() >= DRAW_TICKS) {
+        } else if (actor.getTicksUsingItem() >= (crossbow ? CROSSBOW_DRAW_TICKS : DRAW_TICKS)) {
             actor.stopUsingItem();
             actor.performRangedAttack(target, 1.0f);
             // The village's own arrows, from its fletcher's: a full quiver, and no time lost cutting a shaft.
-            cooldown = actor.drawVillageArrow() ? COOLDOWN_TICKS / 2 : COOLDOWN_TICKS;
+            int rest = crossbow ? CROSSBOW_COOLDOWN_TICKS : COOLDOWN_TICKS;
+            cooldown = actor.drawVillageArrow() ? rest / 2 : rest;
         }
     }
 }

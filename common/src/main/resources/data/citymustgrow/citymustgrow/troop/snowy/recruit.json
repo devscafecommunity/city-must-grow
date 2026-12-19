@@ -1,0 +1,21 @@
+{
+  "name": "citymustgrow.troop.snowy.recruit",
+  "tier": 1,
+  "line": "recruit",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/snowy/militia"
+  ],
+  "xp": 40,
+  "cost": [],
+  "clothes_color": "#DCE4EC",
+  "insignia": "#3E6A9A",
+  "equipment": {
+    "mainhand": "minecraft:wooden_sword",
+    "head": "minecraft:leather_helmet"
+  },
+  "scale": 1.0,
+  "max_health": 20,
+  "attack_damage": 1,
+  "combatant": true
+}

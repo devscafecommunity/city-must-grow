@@ -1,0 +1,31 @@
+{
+  "name": "citymustgrow.troop.badlands.mesa_arbalest",
+  "tier": 6,
+  "line": "crossbow",
+  "role": "ranged",
+  "upgrades_to": [],
+  "xp": 0,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 9
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 5
+    }
+  ],
+  "clothes_color": "#B5562A",
+  "insignia": "#3A2A22",
+  "equipment": {
+    "mainhand": "minecraft:crossbow",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:iron_chestplate",
+    "legs": "minecraft:iron_leggings",
+    "feet": "minecraft:iron_boots"
+  },
+  "scale": 1.12,
+  "max_health": 40,
+  "attack_damage": 1,
+  "combatant": true
+}

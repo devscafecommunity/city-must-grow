@@ -213,21 +213,31 @@ class VillagePayloadsTest {
                 new CensusPanel.Person(-1, "Duarte Pereira", "citymustgrow:guard", true, 0, false, "", false, 100)), anchor);
         var garrison = new GarrisonPanel("Ribeira Alegre", 4, 9, true, List.of(
                 new GarrisonPanel.Guard(43, "Rui Reis", "citymustgrow:archer", false, "post", "minecraft:bow", 5, 60),
-                new GarrisonPanel.Guard(-1, "Ana Lopes", "citymustgrow:guard", true, "", "", 0, 100)),
+                new GarrisonPanel.Guard(-1, "Ana Lopes", "citymustgrow:guard", true, "", "", 0, 100),
+                new GarrisonPanel.Guard(44, "Brás Lopes", "citymustgrow:troop/desert/militia", false, "round", "minecraft:stone_spear",
+                        3, 100, 2, 85, 80, List.of("citymustgrow:troop/desert/footman", "citymustgrow:troop/desert/spearman"),
+                        "citymustgrow:troop/desert/spearman")),
                 1, List.of(new VillageBook.Count("minecraft:zombie", 3)), new VillageBook.Lately(4, 2, 0, 1), anchor);
         var buffer = buffer();
 
         CensusRequest.CODEC.encode(buffer, CensusRequest.INSTANCE);
         CensusPanel.CODEC.encode(buffer, census);
         GarrisonPanel.CODEC.encode(buffer, garrison);
+        var choice = new GarrisonBranch(44, "citymustgrow:troop/desert/footman");
+        GarrisonBranch.CODEC.encode(buffer, choice);
+        GarrisonBranch.CODEC.encode(buffer, new GarrisonBranch(44, ""));
 
         assertThat(CensusRequest.CODEC.decode(buffer)).isEqualTo(CensusRequest.INSTANCE);
         assertThat(CensusPanel.CODEC.decode(buffer)).isEqualTo(census);
         assertThat(GarrisonPanel.CODEC.decode(buffer)).isEqualTo(garrison);
+        assertThat(GarrisonBranch.CODEC.decode(buffer)).isEqualTo(choice);
+        assertThat(GarrisonBranch.CODEC.decode(buffer).branch()).as("the village chooses").isEmpty();
         assertThat(buffer.readableBytes()).isZero();
         assertThat(census.freeBeds()).isEqualTo(7);
-        assertThat(garrison.serving()).isEqualTo(1);
-        assertThat(garrison.readiness()).as("one of four, at 60%%").isEqualTo(15);
+        assertThat(garrison.serving()).isEqualTo(2);
+        assertThat(garrison.readiness()).as("two of four, at 60%% and 100%%").isEqualTo(40);
+        assertThat(garrison.guards().get(2).ready()).as("85 of 80 xp").isTrue();
+        assertThat(garrison.guards().get(0).ready()).as("of no troop").isFalse();
     }
 
     @Test

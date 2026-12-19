@@ -81,9 +81,12 @@ OUTFITS = {
 
 
 def person(outfit_name, variant):
-    rng = random.Random(f"{outfit_name}/{variant}")
-    outfit = OUTFITS[outfit_name]
-    woman = variant >= WOMEN_FROM
+    return person_in(OUTFITS[outfit_name], f"{outfit_name}/{variant}", variant >= WOMEN_FROM)
+
+
+def person_in(outfit, seed, woman):
+    """Someone wearing `outfit` (a dict like those of OUTFITS), drawn from `seed`."""
+    rng = random.Random(seed)
     return dict(
         outfit=outfit,
         woman=woman,
@@ -101,13 +104,20 @@ def person(outfit_name, variant):
 
 
 def draw(outfit_name, variant, relief_too=True):
-    p = person(outfit_name, variant)
+    return draw_person(person(outfit_name, variant), relief_too)
+
+
+def draw_person(p, relief_too=True):
+    """The skin of a person (see person_in). Outfits may also say (troops, see troops.py): soldier (no
+    dress, women under arms wear hose), head_color (cap, wrap, fur, kettle, crest), emblem (the tabard's
+    middle stripe), trim (the tabard's edges), chevrons (count, colour) on the left sleeve, mail_legs,
+    plate_legs."""
     o = p["outfit"]
     rng = p["rng"]
     s = Sheet()
     skin, hair = p["skin"], p["hair"]
     # Women of the town wear a dress; women under arms wear hose like the men.
-    dress = (p["woman"] and not o.get("mail") and not o.get("quiver")) or o.get("robe")
+    dress = (p["woman"] and not o.get("mail") and not o.get("quiver") and not o.get("soldier")) or o.get("robe")
     tunic = p["tunic"]
 
     # Head: skin, hair round the top and the back, a face on the front.
@@ -198,6 +208,52 @@ def draw(outfit_name, variant, relief_too=True):
             if face == "bottom":
                 return None
             return IRON if (u + v) % 2 else IRON_DARK
+        hc = o.get("head_color", (110, 72, 40))
+        if kind == "leather_cap":
+            if face == "top":
+                return hc
+            if face in ("front", "back", "left", "right"):
+                return hc if v < 2 else (shade(hc, -22) if v == 2 else None)
+            return None
+        if kind == "wrap":
+            if face == "top":
+                return hc if (u + v) % 4 else shade(hc, -18)
+            if face == "front":
+                return (hc if v % 2 else shade(hc, -14)) if v < 2 else None
+            if face == "back":
+                return (hc if v % 2 else shade(hc, -14)) if v < 3 or (u in (3, 4) and v < 7) else None
+            if face in ("left", "right"):
+                return (hc if v % 2 else shade(hc, -14)) if v < 3 else None
+            return None
+        if kind == "fur":
+            fur = shade(hc, 0)
+            if face == "front":
+                return (fur if (u + v) % 3 else shade(fur, -16)) if (v < 2 or u in (0, 7)) else None
+            if face == "bottom":
+                return None
+            return fur if (u * 3 + v) % 4 else shade(fur, -16)
+        if kind == "kettle":
+            if face == "top":
+                return hc
+            if face in ("front", "back", "left", "right"):
+                if v < 2:
+                    return hc
+                if v == 2:
+                    return shade(hc, 18)  # the brim
+            return None
+        if kind == "great_helm":
+            metal = o.get("helm_color", IRON)
+            if face == "top":
+                return o.get("crest", hc) if u in (3, 4) else metal
+            if face == "front":
+                if v == 3 and u not in (0, 7):
+                    return BLACK  # the eye slit
+                if v == 5 and u in (2, 5):
+                    return BLACK  # breaths
+                return metal if (u + v) % 5 else shade(metal, -16)
+            if face == "bottom":
+                return None
+            return metal if v < 7 else shade(metal, -20)
         if kind == "helm":
             if face == "front":
                 if v < 3 or u in (0, 7):
@@ -241,7 +297,9 @@ def draw(outfit_name, variant, relief_too=True):
         if p["surcoat"] is not None and face in ("front", "back") and v >= 1:
             if o.get("plate") and face == "front" and v < 6:
                 return IRON
-            return p["surcoat"] if not (u in (3, 4) and face == "front" and 2 <= v <= 6) else WHITE
+            if o.get("trim") and u in (0, 7):
+                return o["trim"]
+            return p["surcoat"] if not (u in (3, 4) and face == "front" and 2 <= v <= 6) else o.get("emblem", WHITE)
         if o.get("apron") and face == "front" and v >= 2:
             return o["apron"]
         if o.get("lute") and face == "back" and 2 <= u <= 5 and 4 <= v <= 10:
@@ -293,6 +351,12 @@ def draw(outfit_name, variant, relief_too=True):
 
     s.paint("rsleeve", sleeve, rng)
     s.paint("lsleeve", sleeve, rng)
+    chevrons, chevron_color = o.get("chevrons", (0, None))
+    if chevrons:
+        # The rank on the left sleeve: one stripe for each tier above the militia's.
+        rows = [3 + 2 * i for i in range(chevrons) if 3 + 2 * i < 11]
+        s.paint("lsleeve", lambda face, u, v, w, h: chevron_color if face in ("left", "front", "back") and v in rows else None,
+                rng, grain=0)
 
     # Legs: hose and boots, or a skirt/robe for women and clerics.
     legs = p["legs"] or tunic
@@ -306,8 +370,10 @@ def draw(outfit_name, variant, relief_too=True):
             return o["boots"]
         if dress:
             return shade(tunic, -8) if v % 4 == 3 else tunic
-        if o.get("plate") and v < 9:
+        if o.get("plate_legs", o.get("plate")) and v < 9:
             return IRON if v % 3 else IRON_DARK
+        if o.get("mail_legs") and v < 10:
+            return IRON if (u + v) % 2 else IRON_DARK
         return legs
 
     s.paint("rleg", leg, rng)
@@ -331,10 +397,10 @@ def draw(outfit_name, variant, relief_too=True):
 
 def _relief(s, p, o, dress, kind, rng):
     """What stands out from the clothes, on the outer layer, where the outfit left it clear."""
-    covered = kind in ("straw", "cap", "hat")
-    if kind in ("none", "straw", "cap", "hat"):
+    covered = kind in ("straw", "cap", "hat", "leather_cap", "wrap", "kettle")
+    if kind in ("none", "straw", "cap", "hat", "leather_cap", "wrap", "kettle"):
         relief.hair(s, p["hair"], rng, long=p["long_hair"], covered=covered, fringe=kind != "straw")
-    if p["beard"] and kind != "helm":
+    if p["beard"] and kind not in ("helm", "great_helm"):
         relief.beard(s, shade(p["hair"], -4), rng)
     if not dress and not o.get("robe"):
         relief.band(s, "jacket", 7, o["belt"])
@@ -344,7 +410,7 @@ def _relief(s, p, o, dress, kind, rng):
     if o["sleeve"] < 12 and not o.get("mail"):
         for sleeve in ("rsleeve", "lsleeve"):
             relief.band(s, sleeve, o["sleeve"] - 1, shade(p["tunic"], -14))
-    if not o.get("plate"):
+    if not o.get("plate_legs", o.get("plate")):
         for pants in ("rpants", "lpants"):
             relief.band(s, pants, 9, o["boots"], lift=14)
     if o.get("mail"):

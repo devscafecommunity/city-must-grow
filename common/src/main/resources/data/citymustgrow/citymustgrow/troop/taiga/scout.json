@@ -1,0 +1,33 @@
+{
+  "name": "citymustgrow.troop.taiga.scout",
+  "tier": 3,
+  "line": "skirmisher",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/taiga/outrider"
+  ],
+  "xp": 150,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 2
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 1
+    }
+  ],
+  "clothes_color": "#2F4A32",
+  "insignia": "#7A5230",
+  "equipment": {
+    "mainhand": "minecraft:stone_axe",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.03,
+  "max_health": 28,
+  "attack_damage": 2,
+  "combatant": true,
+  "movement_speed": 0.33
+}

@@ -1,0 +1,30 @@
+{
+  "name": "citymustgrow.troop.swamp.militia",
+  "tier": 2,
+  "line": "militia",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/swamp/footman",
+    "citymustgrow:troop/swamp/spearman",
+    "citymustgrow:troop/swamp/hunter",
+    "citymustgrow:troop/swamp/scout"
+  ],
+  "xp": 80,
+  "cost": [
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#4A5A3A",
+  "insignia": "#6A3E6E",
+  "equipment": {
+    "mainhand": "minecraft:stone_sword",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate"
+  },
+  "scale": 1.0,
+  "max_health": 22,
+  "attack_damage": 1.5,
+  "combatant": true
+}

@@ -1,0 +1,35 @@
+{
+  "name": "citymustgrow.troop.taiga.master_huntsman",
+  "tier": 6,
+  "line": "archer",
+  "role": "ranged",
+  "upgrades_to": [],
+  "xp": 0,
+  "cost": [
+    {
+      "item": "minecraft:bow",
+      "amount": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 4
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 5
+    }
+  ],
+  "clothes_color": "#2F4A32",
+  "insignia": "#7A5230",
+  "equipment": {
+    "mainhand": "minecraft:bow",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:chainmail_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.12,
+  "max_health": 40,
+  "attack_damage": 1,
+  "combatant": true
+}

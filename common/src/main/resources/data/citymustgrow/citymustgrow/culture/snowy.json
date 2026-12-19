@@ -1,0 +1,22 @@
+{
+  "name": "citymustgrow.culture.snowy",
+  "landscapes": [
+    "snowy"
+  ],
+  "recruit": "citymustgrow:troop/snowy/recruit",
+  "founding": [
+    "citymustgrow:troop/snowy/hunter",
+    "citymustgrow:troop/snowy/footman",
+    "citymustgrow:troop/snowy/hunter",
+    "citymustgrow:troop/snowy/footman"
+  ],
+  "signature": "citymustgrow:troop/snowy/frostbow",
+  "mix": {
+    "infantry": 2,
+    "polearm": 1,
+    "archer": 4,
+    "skirmisher": 1
+  },
+  "primary": "#DCE4EC",
+  "secondary": "#3E6A9A"
+}

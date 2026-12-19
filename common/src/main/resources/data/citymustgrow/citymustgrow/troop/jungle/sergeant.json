@@ -1,0 +1,34 @@
+{
+  "name": "citymustgrow.troop.jungle.sergeant",
+  "tier": 5,
+  "line": "infantry",
+  "role": "melee",
+  "upgrades_to": [
+    "citymustgrow:troop/jungle/jaguar_warrior"
+  ],
+  "xp": 400,
+  "cost": [
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 6
+    },
+    {
+      "item": "minecraft:emerald",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#2E7A4A",
+  "insignia": "#D0A030",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.08,
+  "max_health": 34,
+  "attack_damage": 3,
+  "combatant": true
+}

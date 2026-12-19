@@ -18,6 +18,9 @@ import com.devscafe.citymustgrow.core.defense.Routes;
 import com.devscafe.citymustgrow.core.defense.Squad;
 import com.devscafe.citymustgrow.core.defense.Threat;
 import com.devscafe.citymustgrow.core.defense.VillageDefense;
+import com.devscafe.citymustgrow.core.defense.troop.Experience;
+import com.devscafe.citymustgrow.core.defense.troop.TroopLine;
+import com.devscafe.citymustgrow.core.defense.troop.Upgrades;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
 import com.devscafe.citymustgrow.core.rules.VillageWork;
 import com.devscafe.citymustgrow.core.village.Incidents;
@@ -140,6 +143,7 @@ public final class LevelDefense {
     private final Personas personas;
     private final StrategistTables tables;
     private final Allies allies;
+    private final TroopsSavedData troops;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
     /** When each village was first watched since the server started: its garrison comes half a minute later. */
@@ -190,6 +194,7 @@ public final class LevelDefense {
         this.content = content;
         this.personas = personas;
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
+        this.troops = level.getDataStorage().computeIfAbsent(TroopsSavedData.TYPE);
         this.scan = new DefenseScan(level, rosters, content);
         this.lighting = new LevelLighting(level);
         this.ward = new ClericWard(level);
@@ -394,6 +399,7 @@ public final class LevelDefense {
             villages.save(watch.village());
         }
         recruit(watch, now);
+        serve(watch);
     }
 
     /**
@@ -595,6 +601,8 @@ public final class LevelDefense {
                         .withStyle(ChatFormatting.GREEN), true);
             } else if (killer != null && watch.guards().contains(killer)) {
                 killedByGuards++;
+                // A soldier learns from every hostile it kills, more from a stronger one (arvores-de-tropas §4).
+                troops.earn(killer.getUUID(), Experience.forKill(hostile.getMaxHealth()));
             }
         }
         watched.put(village.id(), List.copyOf(watch.hostiles()));
@@ -705,7 +713,7 @@ public final class LevelDefense {
         if (paid.isEmpty()) {
             return;
         }
-        raiseGuard(watch, recruitment, watch.guards().size())
+        raiseGuard(watch, recruitment, watch.guards().size(), false)
                 .ifPresentOrElse(guard -> {
                     rosters.hire(village.id(), guard.getUUID(), now);
                     if (replacing) {
@@ -728,7 +736,7 @@ public final class LevelDefense {
         int missing = Math.max(0, recruitment.garrison(village.population()) - watch.guards().size());
         int raised = 0;
         for (int i = 0; i < missing; i++) {
-            var guard = raiseGuard(watch, recruitment, watch.guards().size() + i);
+            var guard = raiseGuard(watch, recruitment, watch.guards().size() + i, true);
             if (guard.isEmpty()) {
                 break;
             }
@@ -752,11 +760,11 @@ public final class LevelDefense {
     }
 
     /**
-     * The next guard: a grown villager of the village takes up the office of the archetype's
-     * persona. An iron golem only when no guard persona is loaded (a data pack without them).
+     * The next guard: a grown villager of the village takes up the office of its troop ({@link #guardPersona}).
+     * An iron golem only when no guard persona is loaded (a data pack without them).
      */
-    private Optional<PathfinderMob> raiseGuard(VillageWatch watch, GuardRecruitment recruitment, int guards) {
-        var persona = guardPersona(recruitment, guards);
+    private Optional<PathfinderMob> raiseGuard(VillageWatch watch, GuardRecruitment recruitment, int guards, boolean founding) {
+        var persona = guardPersona(watch.village(), recruitment, guards, founding);
         if (persona.isEmpty()) {
             return spawnNear(EntityType.IRON_GOLEM, watch).map(PathfinderMob.class::cast);
         }
@@ -765,7 +773,7 @@ public final class LevelDefense {
 
     /** Whether a guard can be raised now: a grown villager is free to enlist, or guards are golems. */
     private boolean canRaise(VillageWatch watch, GuardRecruitment recruitment) {
-        return guardPersona(recruitment, watch.guards().size()).isEmpty()
+        return guardPersona(watch.village(), recruitment, watch.guards().size(), false).isEmpty()
                 || !Offices.recruits(level, watch.village()).isEmpty();
     }
 
@@ -859,7 +867,8 @@ public final class LevelDefense {
                     tables.forget(village.id());
                     var anchor = new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(pos.getX() + 0.5, pos.getY() + 0.5,
                             pos.getZ() + 0.5, StrategistTables.REACH);
-                    return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor);
+                    return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor,
+                            personas.tree(), troops);
                 });
     }
 
@@ -899,9 +908,149 @@ public final class LevelDefense {
                 .ifPresent(spotter -> rosters.setSpotter(watch.village().id(), Optional.of(spotter.getUUID())));
     }
 
-    /** The archetype of the next guard (R3.26); the plain guard persona if that archetype is not loaded. */
-    private Optional<Persona> guardPersona(GuardRecruitment recruitment, int guards) {
+    /**
+     * The troop of the village's next guard (decision arvores-de-tropas §5): a recruit of its culture
+     * (by its landscape), or for its founding garrison ({@code founding}) the troops its culture fields
+     * first, so a new village is not defenceless. A data pack without troops, or one that names its
+     * own guard persona, gets the archetypes of old (R3.26); the plain guard persona if that archetype
+     * is not loaded.
+     */
+    private Optional<Persona> guardPersona(Village village, GuardRecruitment recruitment, int guards, boolean founding) {
+        if (recruitment.persona().equals(GuardRecruitment.GUARD_PERSONA)) {
+            var troop = personas.tree().cultureOf(village.site().landscape())
+                    .map(culture -> founding ? culture.founding(guards) : culture.recruit())
+                    .flatMap(personas::get);
+            if (troop.isPresent()) {
+                return troop;
+            }
+        }
         return personas.get(recruitment.personaFor(guards)).or(() -> personas.get(recruitment.persona()));
+    }
+
+    /** The persona of the village's next guard when it has {@code guards} ({@link #guardPersona}), for debug and tests. */
+    public Optional<Persona> nextTroop(Village village, int guards, boolean founding) {
+        return guardPersona(village, content.get().recruitment(), guards, founding);
+    }
+
+    /** What the village's soldiers have learned and the branches chosen for them. */
+    public TroopsSavedData troops() {
+        return troops;
+    }
+
+    /**
+     * Once a day each soldier of the village (its own, not those lent to it) earns a day's service,
+     * and a day's drill if the village has a strategist's table; then those with enough experience
+     * are upgraded ({@link #upgrade}). The first day a village is watched only starts the count.
+     */
+    private void serve(VillageWatch watch) {
+        var village = watch.village();
+        long day = village.day();
+        var counted = troops.countedDay(village.id());
+        if (counted.isPresent() && day <= counted.getAsLong()) {
+            return;
+        }
+        troops.counted(village.id(), day);
+        if (counted.isEmpty()) {
+            return;
+        }
+        long xp = Experience.forDays(day - counted.getAsLong(), tables.has(village));
+        rosters.hired(village.id()).forEach(soldier -> troops.earn(soldier, xp));
+        upgrade(village);
+    }
+
+    /**
+     * The village makes its soldiers with enough experience into the next troop of their line, each
+     * paid from its stock, all or nothing (decision arvores-de-tropas §4): into the branch the player
+     * chose for them at the strategist's table, else the one its garrison lacks most. Out of danger
+     * only. The same body takes the new troop's persona, kit and name; the census office follows.
+     * Returns the upgrades made.
+     */
+    public List<Upgrades.Upgrade> upgrade(Village village) {
+        var tree = personas.tree();
+        if (tree.isEmpty() || underAttack(village.id())) {
+            return List.of();
+        }
+        var soldiers = rosters.hired(village.id()).stream()
+                .map(level::getEntity)
+                .filter(entity -> entity instanceof com.devscafe.citymustgrow.common.actor.Actor actor && actor.isAlive()
+                        && actor.persona().isPresent())
+                .map(com.devscafe.citymustgrow.common.actor.Actor.class::cast)
+                .toList();
+        var lines = new java.util.EnumMap<TroopLine, Integer>(TroopLine.class);
+        lines.putAll(tree.lines(soldiers.stream().map(actor -> actor.persona().orElseThrow()).toList()));
+        var made = new ArrayList<Upgrades.Upgrade>();
+        for (var soldier : soldiers) {
+            var troop = tree.troop(soldier.persona().orElseThrow());
+            if (troop.isEmpty()) {
+                continue;
+            }
+            var upgrade = Upgrades.upgrade(tree, troop.get(), troops.xp(soldier.getUUID()), lines,
+                    troops.choice(soldier.getUUID()), village.stockpile());
+            if (upgrade.isEmpty()) {
+                continue;
+            }
+            var persona = personas.get(upgrade.get().to().id());
+            if (persona.isEmpty()) {
+                upgrade.get().to().cost().forEach(price -> village.stockpile().deposit(price.item(), price.amount()));
+                continue;
+            }
+            promote(village, soldier, persona.get());
+            troops.upgraded(soldier.getUUID(), upgrade.get().xpLeft());
+            lines.merge(upgrade.get().from().line(), -1, Integer::sum);
+            lines.merge(upgrade.get().to().line(), 1, Integer::sum);
+            made.add(upgrade.get());
+            CityMustGrow.LOG.info("{} makes {} a {} (was {})", village.name(), soldier.getName().getString(),
+                    upgrade.get().to().id(), upgrade.get().from().id());
+        }
+        if (!made.isEmpty()) {
+            villages.save(village);
+        }
+        return made;
+    }
+
+    /** The same body takes up the new troop: its persona and kit, its name, and the office in the census. */
+    private void promote(Village village, com.devscafe.citymustgrow.common.actor.Actor soldier, Persona persona) {
+        soldier.applyPersona(persona);
+        soldier.serve(village.id(), village.name(), persona);
+        var census = village.census();
+        census.byBody(soldier.getUUID()).filter(person -> person.serving()).ifPresent(person -> {
+            var now = census.changeOffice(person.id(), persona.id());
+            soldier.setCustomName(Offices.name(now, soldier.getCustomName()));
+        });
+        soldier.setHomeTo(DefenseScan.blockPos(village.site().center()), ACTOR_HOME_RADIUS);
+    }
+
+    /**
+     * From the garrison panel, a player at the village's strategist's table chooses the branch a
+     * soldier is upgraded into ({@code branch}; empty: the village chooses). Only one of the soldier's
+     * branches, only for a soldier of a village whose table the player stands by. Whether it was taken.
+     */
+    public boolean choose(net.minecraft.server.level.ServerPlayer player, int entity, String branch) {
+        if (!(level.getEntity(entity) instanceof com.devscafe.citymustgrow.common.actor.Actor soldier)
+                || soldier.village().isEmpty() || soldier.persona().isEmpty()) {
+            return false;
+        }
+        var village = soldier.village().flatMap(villages::find);
+        var here = SettlementScanner.position(player.blockPosition());
+        if (village.isEmpty() || !rosters.hired(village.get().id()).contains(soldier.getUUID())
+                || village.get().site().center().horizontalDistanceSquared(here) > (long) StrategistTables.RADIUS * StrategistTables.RADIUS
+                || !tables.has(village.get())) {
+            return false;
+        }
+        var troop = personas.tree().troop(soldier.persona().get());
+        if (troop.isEmpty()) {
+            return false;
+        }
+        if (branch.isEmpty()) {
+            troops.choose(soldier.getUUID(), Optional.empty());
+            return true;
+        }
+        var chosen = ResourceId.parse(branch);
+        if (!troop.get().upgradesTo().contains(chosen)) {
+            return false;
+        }
+        troops.choose(soldier.getUUID(), Optional.of(chosen));
+        return true;
     }
 
     /**

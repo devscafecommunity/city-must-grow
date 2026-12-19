@@ -22,6 +22,9 @@ Correr a partir de `tools/skinsmith`, num ambiente com Pillow (por exemplo `../.
 
     python -m skinsmith townsfolk OUT_DIR [--preview sheet.png] [--flat]
         gera a nossa gente: 18 trajes x 8 pessoas (4 homens, 4 mulheres)
+    python -m skinsmith troops OUT_DIR [--data PASTA] [--preview folha.png] [--only cultura/] [--flat]
+        gera as tropas do data pack do mod (uma roupa por tropa, 4 pessoas: 2 homens, 2 mulheres) em
+        OUT_DIR/troop/<cultura>/<tropa>_<n>.png; a lista é o data pack (culture/ e troop/)
     python -m skinsmith lift entrada.png saida.png [--seed N]
         dá relevo a uma skin plana feita por outra pessoa: cabelo e faixas estreitas, como cintos,
         punhos, golas e bordas das botas
@@ -32,6 +35,11 @@ Para as skins do mod:
 
     python -m skinsmith townsfolk ../../client-common/src/main/resources/assets/citymustgrow/textures/entity/people \
         --preview ../../docs/decisions/img/gente-skins.png
+    python -m skinsmith troops ../../client-common/src/main/resources/assets/citymustgrow/textures/entity/people \
+        --preview ../../docs/decisions/img/tropas-planicies.png --only plains/
+
+Depois de mudar as tropas no data pack, gerar outra vez: o `ShippedTroopsTest` do mod falha se as skins
+e as tropas não baterem certo.
 
 ## Estrutura
 
@@ -41,6 +49,7 @@ Para as skins do mod:
 | `sheet.py` | pintar uma parte face a face |
 | `relief.py` | o relevo: `hair`, `beard`, `band`, `buckle`, `strap` e `shadows` |
 | `townsfolk.py` | os trajes e as pessoas do mod |
+| `troops.py` | as tropas das culturas (docs/decisions/arvores-de-tropas.md), lidas do data pack |
 | `lift.py` | relevo automático para skins planas |
 | `render3d.py` | vista 3D por software, com rotação e ordem do pintor |
 

@@ -1,0 +1,37 @@
+{
+  "name": "citymustgrow.troop.savanna.archer",
+  "tier": 4,
+  "line": "archer",
+  "role": "ranged",
+  "upgrades_to": [
+    "citymustgrow:troop/savanna/longbowman"
+  ],
+  "xp": 250,
+  "cost": [
+    {
+      "item": "minecraft:bow",
+      "amount": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "amount": 1
+    },
+    {
+      "item": "minecraft:leather",
+      "amount": 2
+    }
+  ],
+  "clothes_color": "#A8803A",
+  "insignia": "#4E6B2A",
+  "equipment": {
+    "mainhand": "minecraft:bow",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "legs": "minecraft:leather_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "scale": 1.05,
+  "max_health": 30,
+  "attack_damage": 1,
+  "combatant": true
+}
