@@ -404,6 +404,8 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         }
         var pool = new java.util.ArrayList<>(java.util.List.of(listings));
         var offers = trade().offers();
+        // The mod's own wares join the trade's (the kingdom's map, sold by cartographers).
+        com.devscafe.citymustgrow.common.map.KingdomMapTrade.offerFor(key, tradeLevel).ifPresent(offers::add);
         int added = 0;
         while (added < 2 && !pool.isEmpty()) {
             var offer = pool.remove(getRandom().nextInt(pool.size())).getOffer(server, this, getRandom());

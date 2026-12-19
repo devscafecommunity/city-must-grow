@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PIP",
+    "PCP",
+    "PMP"
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "I": "minecraft:ink_sac",
+    "C": "minecraft:compass",
+    "M": "minecraft:map"
+  },
+  "result": {
+    "id": "citymustgrow:kingdom_map",
+    "count": 1
+  }
+}

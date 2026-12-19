@@ -104,6 +104,7 @@ public final class CityMustGrowNeoForge {
         registerContract(modBus);
         registerGeneratedVillages(modBus);
         registerVillageChest(modBus);
+        registerKingdomMap(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
@@ -209,6 +210,19 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    private static void registerKingdomMap(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var item = com.devscafe.citymustgrow.common.map.KingdomMapItem.create();
+            helper.register(com.devscafe.citymustgrow.common.map.KingdomMapItem.KEY, item);
+            com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(item);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.map.KingdomMapItem.get());
+            }
+        });
+    }
+
     private static void registerVillageChest(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.BLOCK, helper -> {
@@ -247,6 +261,7 @@ public final class CityMustGrowNeoForge {
                 .versioned(Integer.toString(ProtocolVersion.CURRENT))
                 .configurationToClient(Handshake.TYPE, Handshake.CODEC)
                 .playToClient(VillageStatus.TYPE, VillageStatus.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.KingdomMap.TYPE, com.devscafe.citymustgrow.protocol.KingdomMap.CODEC)
                 .playToClient(VillageBook.TYPE, VillageBook.CODEC)
                 .playToServer(VillageSummaryRequest.TYPE, VillageSummaryRequest.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {

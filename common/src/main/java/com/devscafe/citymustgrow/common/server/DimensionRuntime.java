@@ -374,6 +374,17 @@ public final class DimensionRuntime {
         return truce;
     }
 
+    private com.devscafe.citymustgrow.common.map.KingdomMapFeed mapFeed;
+
+    /** What the kingdom's maps carried in this dimension are told. */
+    com.devscafe.citymustgrow.common.map.KingdomMapFeed mapFeed() {
+        if (mapFeed == null) {
+            mapFeed = new com.devscafe.citymustgrow.common.map.KingdomMapFeed(level, villages(),
+                    () -> Optional.ofNullable(network).map(NetworkRuntime::network));
+        }
+        return mapFeed;
+    }
+
     /** Relations, caravans and roads between the villages of this dimension. */
     public NetworkRuntime network() {
         return network;
@@ -587,6 +598,7 @@ public final class DimensionRuntime {
         }
         statusSent.keySet().retainAll(present);
         sendBuildZones();
+        mapFeed().beat();
     }
 
     /** The player shows build zones (sent from the next status broadcast on) or hides them. */

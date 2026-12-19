@@ -60,6 +60,11 @@ public final class CityMustGrowFabric implements ModInitializer {
     public void onInitialize() {
         var mod = new CityMustGrow(new FabricPlatform());
         ActorType.bind(Registry.register(BuiltInRegistries.ENTITY_TYPE, ActorType.KEY, ActorType.create()));
+        var kingdomMap = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.map.KingdomMapItem.KEY,
+                com.devscafe.citymustgrow.common.map.KingdomMapItem.create());
+        com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(kingdomMap);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(kingdomMap));
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
@@ -156,6 +161,8 @@ public final class CityMustGrowFabric implements ModInitializer {
     /** The village HUD and book: status and book go to the client, the book request comes back. */
     private static void registerVillageInfo(CityMustGrow mod) {
         PayloadTypeRegistry.playS2C().register(VillageStatus.TYPE, VillageStatus.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.KingdomMap.TYPE,
+                com.devscafe.citymustgrow.protocol.KingdomMap.CODEC);
         PayloadTypeRegistry.playS2C().register(VillageBook.TYPE, VillageBook.CODEC);
         PayloadTypeRegistry.playC2S().register(VillageSummaryRequest.TYPE, VillageSummaryRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillageSummaryRequest.TYPE,

@@ -68,7 +68,12 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
                 (payload, context) -> client.onGarrisonPanel(payload));
         ClientPlayNetworking.registerGlobalReceiver(BuildZones.TYPE,
                 (payload, context) -> client.onBuildZones(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.KingdomMap.TYPE,
+                (payload, context) -> client.onKingdomMap(payload));
         HudElementRegistry.addLast(VillageHud.ID, client.hud()::render);
+        HudElementRegistry.addLast(com.devscafe.citymustgrow.client.map.MinimapHud.ID, client.maps().hud()::render);
+        KeyBindingHelper.registerKeyBinding(com.devscafe.citymustgrow.client.map.KingdomMaps.OPEN);
+        com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
         KeyBindingHelper.registerKeyBinding(VillageKeys.SUMMARY);
         KeyBindingHelper.registerKeyBinding(VillageKeys.BUILD_ZONES);
         ClientTickEvents.END_CLIENT_TICK.register(client::onClientTick);
