@@ -153,6 +153,8 @@ public final class Ambient {
     static final int GREET_FRIEND = 2;
     static final int GREET_MOOD = 2;
     static final int GREET_SPOUSE = 2;
+    /** A spouse whose marriage is unhappy greets the player coolly, in this many ways. */
+    static final int GREET_SPOUSE_COLD = 3;
 
     /** What can be talked about overheard, and in how many ways (each a saying and its answer). */
     enum Subject {
@@ -175,7 +177,7 @@ public final class Ambient {
         RIVALS("bond.rivals", 3),
         ABOUT_FRIEND("about.friend", 3),
         ABOUT_RIVAL("about.rival", 3),
-        /** A wedding that is news, by its kind. */
+        /** A wedding that is news, by its kind (or a couple still away, or one married to another village). */
         WEDDING("wedding", 2),
         /** A tale of an older marriage. */
         TALE("tale", 2);
@@ -216,6 +218,18 @@ public final class Ambient {
     }
 
     /**
+     * As {@link #spouseGreeting(InhabitantId, Time, String, long)}, the marriage faring {@code fate}: an
+     * unhappy spouse greets the player coolly now and then (§8.8).
+     */
+    public static Line spouseGreeting(InhabitantId person, Time time, String player, long day, Wedding.Fate fate) {
+        var random = Conversation.draw(person, day, 103);
+        if (fate == Wedding.Fate.UNHAPPY && random.nextInt(2) == 0) {
+            return Conversation.pick(random, GREET + "spouse.cold", GREET_SPOUSE_COLD, Part.text(player));
+        }
+        return spouseGreeting(person, time, player, day);
+    }
+
+    /**
      * What a player overhears: the speaker says something and the listener answers, as two lines
      * (the speaker's, then the listener's). The same scene says the same.
      */
@@ -226,8 +240,7 @@ public final class Ambient {
         String key = GOSSIP + switch (subject) {
             case TIME -> "time." + scene.time().key();
             case TEMPER -> "temper." + Temper.of(scene.speaker().id()).key();
-            case WEDDING -> scene.wedding().filter(Wedding.Told::outsider).isPresent() ? "wedding.outsider"
-                    : "wedding." + scene.wedding().orElseThrow().kind().key();
+            case WEDDING -> "wedding." + weddingKey(scene.wedding().orElseThrow());
             case TALE -> "tale." + scene.wedding().flatMap(Wedding.Told::tale).orElseThrow().key();
             default -> subject.key;
         } + "." + which;
@@ -238,6 +251,17 @@ public final class Ambient {
         answered.addAll(extra);
         int hearsay = subject == Subject.PLAYER_GOOD ? 1 : subject == Subject.PLAYER_BAD ? -1 : 0;
         return new Exchange(List.of(new Line(key + ".a", "", said), new Line(key + ".b", "", answered)), hearsay);
+    }
+
+    /** The pool a wedding that is news is talked of in: run off and away, with a player, with another village, else its kind. */
+    private static String weddingKey(Wedding.Told told) {
+        if (told.away()) {
+            return "away";
+        }
+        if (told.outsider()) {
+            return "outsider";
+        }
+        return told.abroad().isEmpty() ? told.kind().key() : "abroad";
     }
 
     /** What the two talk about: drawn among what there is to say, the weightier more often. */
@@ -275,7 +299,7 @@ public final class Ambient {
         }
         scene.third().ifPresent(third -> add(weighed, third.bond() == Bond.FRIENDS ? Subject.ABOUT_FRIEND : Subject.ABOUT_RIVAL, 2));
         scene.wedding().ifPresent(told -> {
-            if (told.recent()) {
+            if (told.recent() || told.away()) {
                 add(weighed, Subject.WEDDING, 3);
             } else if (told.tale().isPresent()) {
                 add(weighed, Subject.TALE, 2);
@@ -306,7 +330,10 @@ public final class Ambient {
             case WANTED -> scene.wanted().map(building -> Part.of(Kind.BUILDING, building.toString())).stream().toList();
             case WORK -> scene.speaker().job().map(job -> Part.of(Kind.JOB, job.toString())).stream().toList();
             case ABOUT_FRIEND, ABOUT_RIVAL -> scene.third().map(third -> Part.text(third.name())).stream().toList();
-            case WEDDING, TALE -> scene.wedding().map(told -> List.of(Part.text(told.first()), Part.text(told.second()))).orElse(List.of());
+            case WEDDING -> scene.wedding().map(told -> told.away() || told.outsider() || told.abroad().isEmpty()
+                    ? List.of(Part.text(told.first()), Part.text(told.second()))
+                    : List.of(Part.text(told.first()), Part.text(told.second()), Part.text(told.abroad()))).orElse(List.of());
+            case TALE -> scene.wedding().map(told -> List.of(Part.text(told.first()), Part.text(told.second()))).orElse(List.of());
             default -> List.of();
         };
     }

@@ -319,16 +319,25 @@ public final class Village {
     /**
      * {@code amount} children are born today to the village's couples. The weddings of note it took
      * to have them (an elopement, an arranged match...) go into the chronicle; plain ones are only
-     * talked about.
+     * talked about. Before that, a couple that ran off and whose days away are over comes back
+     * ({@link Census#comeBack}); the simulation calls this every day.
      */
     public void bear(int amount) {
         requireNonNegative(amount);
+        // First, those who ran off and whose days away are over come back wed (§8.7).
+        int back = census.comeBack(day()).size();
+        if (back > 0) {
+            life.chronicle().record(day(), ELOPED_BACK, (back + 1) / 2);
+        }
         census.bear(amount, day());
         var noted = new java.util.TreeMap<String, Long>();
         census.lastMatched().stream().filter(wedding -> wedding.kind().noted())
                 .forEach(wedding -> noted.merge(wedding.kind().chronicleKey(), 1L, Long::sum));
         noted.forEach((key, count) -> life.chronicle().record(day(), key, count));
     }
+
+    /** Chronicle key: couples that had run off came back wed (the amount is how many couples). */
+    public static final String ELOPED_BACK = "eloped_back";
 
     /** Up to {@code amount} villagers leave; population never drops below zero. Returns who left. */
     public List<Inhabitant> shrinkPopulation(int amount) {

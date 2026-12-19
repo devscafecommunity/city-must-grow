@@ -39,7 +39,8 @@ import net.minecraft.world.phys.AABB;
  *   <li>an inhabitant whose villager is gone for good is dead;</li>
  *   <li>an inhabitant with no villager (born or come in the abstract simulation) gets one, a baby
  *       or grown, by a bed of the village;</li>
- *   <li>a departed inhabitant's villager goes away;</li>
+ *   <li>a departed inhabitant's villager goes away, and so does the villager of one away for some days
+ *       (a couple that ran off), who gets a new one by a bed on coming back;</li>
  *   <li>a guard, spotter, cleric or builder actor serving the village that is no inhabitant yet
  *       (sent for before offices came from the people, or a builder sent for by a village with no
  *       one to spare) is taken in as one serving in its office.</li>
@@ -210,6 +211,17 @@ public final class LevelCensus {
 
     private void sendAwayTheDeparted(Census census, Map<UUID, Village> owners, Report report) {
         for (var person : census.people()) {
+            if (person.away() && person.body().isPresent()) {
+                // Run off for some days (decision vida-social-e-gente-propria §8.7): the body goes, and a
+                // new one is given by a bed when they come back. One out of reach goes when it is seen.
+                Entity body = level.getEntity(person.body().get());
+                if (body != null) {
+                    body.discard();
+                    census.unbind(person.id());
+                    report.sentAway++;
+                }
+                continue;
+            }
             if (person.state() != Inhabitant.State.LEFT || person.body().isEmpty()) {
                 continue;
             }
@@ -314,7 +326,7 @@ public final class LevelCensus {
         }
         String worn = name.getString();
         return census.people().stream()
-                .filter(person -> !person.living() && person.fullName().equals(worn))
+                .filter(person -> !person.living() && !person.away() && person.fullName().equals(worn))
                 .findFirst();
     }
 

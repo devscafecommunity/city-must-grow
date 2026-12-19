@@ -288,6 +288,52 @@ final class SocialGameTests {
         helper.succeed();
     }
 
+    /**
+     * The player's spouse (decision vida-social-e-gente-propria §8.8) speaks of the marriage by its
+     * kind and how it fares: married by arrangement, fond enough of the player for it to have grown
+     * into love, they say so when asked of the family.
+     */
+    static void aPlayersSpouseSpeaksOfTheMarriageByItsKindAndTale(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE));
+        var level = helper.getLevel();
+        var social = CityMustGrow.running().orElseThrow().social();
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
+        villager.setNoAi(true);
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(AT)), Landscape.PLAINS), "Boda Arranjada",
+                level.getSeed(), level.getGameTime());
+        var spouse = village.census().arrive(village.day() - 9_000);
+        village.census().bind(spouse.id(), villager.getUUID());
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        var player = connect(helper);
+        var data = level.getDataStorage().computeIfAbsent(SocialSavedData.TYPE);
+        long day = village.day();
+        village.census().wedOutsider(spouse.id(), new com.devscafe.citymustgrow.core.village.InhabitantId(player.getUUID()),
+                player.getName().getString(), com.devscafe.citymustgrow.core.village.Wedding.Kind.ARRANGED, day - 30, 60);
+        data.setHeart(player.getUUID(), new Courtship.Heart(Optional.empty(), Optional.of(new Courtship.Marriage(village.id(), spouse.id(),
+                day - 30, false, com.devscafe.citymustgrow.core.village.Wedding.Kind.ARRANGED))));
+        var said = new java.util.ArrayList<String>();
+        for (int i = 0; i < 12; i++) {
+            village.markSimulatedUntil(village.simulatedUntil() + com.devscafe.citymustgrow.core.kernel.GameTime.TICKS_PER_DAY);
+            social.talk(player, villager, Topic.FAMILY).ifPresent(says -> said.add(says.line().key()));
+        }
+
+        player.connection.disconnect(net.minecraft.network.chat.Component.literal("done"));
+        villages(helper).remove(village.id());
+        villager.discard();
+
+        helper.assertTrue(said.size() == 12, "every talk is answered: " + said);
+        helper.assertTrue(said.stream().allMatch(key -> key.startsWith("citymustgrow.talk.spouse.arranged.grew_fond.")
+                        || key.startsWith("citymustgrow.talk.family.wed.") || key.startsWith("citymustgrow.talk.keepsake.")
+                        || key.startsWith("citymustgrow.talk.busy.")),
+                "an arranged spouse grown fond speaks of it, or of the family as before: " + said);
+        helper.assertTrue(said.stream().anyMatch(key -> key.startsWith("citymustgrow.talk.spouse.arranged.grew_fond.")),
+                "and mostly of how the love came: " + said);
+        helper.succeed();
+    }
+
     private static ServerPlayer connect(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "social-tester"), false);

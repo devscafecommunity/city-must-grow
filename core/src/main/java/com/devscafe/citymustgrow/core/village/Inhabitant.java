@@ -18,7 +18,7 @@ import java.util.UUID;
  * @param parents zero, one or two inhabitants (possibly pruned from the census, or of another village)
  * @param spouse  the inhabitant they are married to, if any
  * @param born    the day they were born (newcomers: an estimate of it)
- * @param state   living, gone from the village, or dead
+ * @param state   living, away for a while (run off to marry, coming back), gone from the village, or dead
  * @param since   the day the state last changed (for the living: the day they came)
  * @param body    the UUID of the entity in the world standing for them, once there is one
  * @param office  the actor office (persona) they hold, if they serve as an actor; none for a villager
@@ -28,7 +28,12 @@ public record Inhabitant(InhabitantId id, String given, String family, List<Inha
                          Optional<InhabitantId> spouse, long born, State state, long since, Optional<UUID> body,
                          Optional<ResourceId> office, Optional<ResourceId> trade) {
 
-    public enum State { LIVING, LEFT, DEAD }
+    /**
+     * Where the person is: living in the village; {@code AWAY} for some days and coming back (a couple
+     * that ran off to marry, decision vida-social-e-gente-propria §8.7), still the village's people
+     * but with no body in the world; gone for good; dead.
+     */
+    public enum State { LIVING, LEFT, DEAD, AWAY }
 
     /** The village's spotter (it watches; it does not fight). */
     public static final ResourceId SPOTTER = ResourceId.parse("citymustgrow:spotter");
@@ -85,6 +90,16 @@ public record Inhabitant(InhabitantId id, String given, String family, List<Inha
 
     public boolean living() {
         return state == State.LIVING;
+    }
+
+    /** Away for a while and coming back (eloped): of the village, but not in it. */
+    public boolean away() {
+        return state == State.AWAY;
+    }
+
+    /** One of the village's people: living in it, or away and coming back. The village's population counts these. */
+    public boolean ofTheVillage() {
+        return state == State.LIVING || state == State.AWAY;
     }
 
     /** Grown up by {@code day} (a vanilla baby grows up in a day). */

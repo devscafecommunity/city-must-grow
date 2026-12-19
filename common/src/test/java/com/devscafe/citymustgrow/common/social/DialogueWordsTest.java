@@ -102,12 +102,17 @@ class DialogueWordsTest {
         return which == kinds.length ? Ties.NONE.gave(day - 30) : Ties.NONE;
     }
 
-    /** Every way a marriage can be told: each kind as news (and with a player), each tale of an older one. */
+    /**
+     * Every way a marriage can be told: each kind as news (and with a player, with someone of another
+     * village, run off and still away), each tale of an older one.
+     */
     private static List<Wedding.Told> told() {
         var told = new ArrayList<Wedding.Told>();
         for (var kind : Wedding.Kind.values()) {
             told.add(new Wedding.Told("Ana", "Rui", kind, Optional.empty(), true, false));
             told.add(new Wedding.Told("Ana", "Steve", kind, Optional.empty(), true, true));
+            told.add(new Wedding.Told("Ana", "Rui", kind, Optional.empty(), true, false, false, "Sé"));
+            told.add(new Wedding.Told("Ana", "Rui", kind, Optional.of(Wedding.Tale.ESTRANGED), false, false, true, ""));
             for (var tale : Wedding.Tale.values()) {
                 told.add(new Wedding.Told("Ana", "Rui", kind, Optional.of(tale), false, false));
             }
@@ -132,6 +137,34 @@ class DialogueWordsTest {
                         "Steve", List.of(), Mood.CALM, Optional.empty(), Ambient.Time.DAY, day, moment + 4 * day, Optional.empty(),
                         Optional.of(told));
                 said.addAll(Ambient.exchange(scene).lines());
+            }
+        }
+    }
+
+    private static Relation relation(long day) {
+        return new Relation(90, -1, -1, 0);
+    }
+
+    /**
+     * What the player's spouse says of the marriage (§8.8): every kind, every fate, run off and
+     * estranged or forgiven, remarried with and without the one lost; and how an unhappy one greets.
+     */
+    private static void spouses(List<Line> said, InhabitantId id, Relation relation, long day) {
+        for (var kind : Wedding.Kind.values()) {
+            for (var fate : Wedding.Fate.values()) {
+                for (var tale : new Wedding.Tale[] {Wedding.Tale.ESTRANGED, Wedding.Tale.FORGIVEN}) {
+                    for (var former : List.of(Optional.<String>empty(), Optional.of("Inês"))) {
+                        var wedded = new Conversation.Wedded(kind, fate, Optional.of(tale), former);
+                        said.add(Conversation.spouse(id, wedded, day));
+                        said.add(Conversation.encounter(id, relation, Ties.NONE, Topic.FAMILY, facts(0, day, 3), Optional.empty(), day, true,
+                                Optional.of(wedded)).line());
+                    }
+                }
+            }
+        }
+        for (var fate : Wedding.Fate.values()) {
+            for (var time : Ambient.Time.values()) {
+                said.add(Ambient.spouseGreeting(id, time, "Steve", day, fate));
             }
         }
     }
@@ -172,6 +205,7 @@ class DialogueWordsTest {
                     said.add(Conversation.gift(id, how, how == Conversation.Gift.NOTHING ? Optional.empty() : Optional.of(PLANKS), day));
                 }
                 weddings(said, id, person, day);
+                spouses(said, id, relation(day), day);
                 said.add(Conversation.favourThanks(id, 3, PLANKS, day));
                 said.add(Conversation.favourDone(id, day));
                 for (var time : Ambient.Time.values()) {

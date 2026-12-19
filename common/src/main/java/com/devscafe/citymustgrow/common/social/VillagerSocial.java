@@ -122,8 +122,10 @@ public final class VillagerSocial {
         var temper = com.devscafe.citymustgrow.core.social.Temper.of(id);
         var relation = acquaintances.talk(id, player.getUUID(), day, data.conduct(player.getUUID()).firstImpression(temper));
         var facts = facts(dimension.get(), person.get(), body);
+        boolean wed = wed(data, player.getUUID(), village, id);
         var encounter = Conversation.encounter(id, relation, acquaintances.ties(id, player.getUUID()), topic, facts,
-                acquaintances.favour(id, player.getUUID()), day, wed(data, player.getUUID(), village, id));
+                acquaintances.favour(id, player.getUUID()), day, wed,
+                wed ? wedded(village, person.get().inhabitant(), player.getUUID()) : Optional.empty());
         encounter.asked().ifPresent(favour -> acquaintances.ask(id, player.getUUID(), favour));
         if (encounter.refused()) {
             // What they would not tell, the player may press them on today.
@@ -540,6 +542,23 @@ public final class VillagerSocial {
         return data.heart(player).courting().filter(court -> court.village().equals(village.id()) && court.person().equals(person));
     }
 
+    /**
+     * {@code player}'s marriage with {@code inhabitant} as the village's register has it, as it fares
+     * today (decision vida-social-e-gente-propria §8.8), with the name of a spouse they lost before, if
+     * any. Empty if the register does not have it (a marriage older than the register).
+     */
+    static Optional<Conversation.Wedded> wedded(Village village, Inhabitant inhabitant, UUID player) {
+        var census = village.census();
+        var outsider = new com.devscafe.citymustgrow.core.village.InhabitantId(player);
+        return census.weddingOf(inhabitant.id()).filter(wedding -> wedding.outsider() && wedding.of(outsider)).map(wedding -> {
+            var former = census.weddings().reversed().stream()
+                    .filter(other -> !other.lasting() && other.of(inhabitant.id()) && !other.of(outsider))
+                    .findFirst()
+                    .map(other -> other.first().equals(inhabitant.id()) ? other.secondName() : other.firstName());
+            return Conversation.Wedded.of(wedding, village.day(), former);
+        });
+    }
+
     /** Whether {@code player} is married to {@code person} of {@code village}. */
     private static boolean wed(SocialSavedData data, UUID player, Village village, com.devscafe.citymustgrow.core.village.InhabitantId person) {
         return data.heart(player).married().filter(marriage -> !marriage.widowed() && marriage.village().equals(village.id())
@@ -641,7 +660,9 @@ public final class VillagerSocial {
             var band = relation(level, new Person(village, person.get()), player.getUUID()).band();
             var time = Ambient.Time.of(level.getDayTime());
             var line = wed(social(level), player.getUUID(), village, person.get().id())
-                    ? Ambient.spouseGreeting(person.get().id(), time, player.getName().getString(), village.day())
+                    ? Ambient.spouseGreeting(person.get().id(), time, player.getName().getString(), village.day(),
+                            wedded(village, person.get(), player.getUUID()).map(Conversation.Wedded::fate)
+                                    .orElse(com.devscafe.citymustgrow.core.village.Wedding.Fate.CONTENT))
                     : Ambient.greeting(person.get().id(), band, time, mood, player.getName().getString(), village.day());
             player.displayClientMessage(Component.translatable("citymustgrow.greet.said", Component.literal(person.get().given()),
                     spoken(line).component(Spoken::plainJob)), true);
