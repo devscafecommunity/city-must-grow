@@ -244,7 +244,7 @@ class VillagePayloadsTest {
     void a_villagers_card_and_what_is_asked_of_them_survive_the_wire() {
         var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "citymustgrow:guard", 0, false, true,
                 "minecraft:farmer", "Duarte Pereira", List.of("Ana Reis", "Rui Reis"), 2, "serve", true, false,
-                new MarketOffer.Anchor(1.5, 64, -3.5, 8), true, -23, "wary");
+                new MarketOffer.Anchor(1.5, 64, -3.5, 8), true, -23, "wary", true, "gruff");
         var ask = new VillagerAsk(42, VillagerAsk.What.REQUESTS);
         var gift = new VillagerAsk(42, VillagerAsk.What.GIFT);
         var buffer = buffer();

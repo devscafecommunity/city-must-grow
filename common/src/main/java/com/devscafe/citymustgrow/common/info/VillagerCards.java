@@ -65,7 +65,7 @@ public final class VillagerCards {
             return InteractionResult.PASS;
         }
         boolean person = Townsfolk.is(target) || target instanceof Actor actor && actor.village().isPresent();
-        if (!person || vanillaTrading.getAsBoolean() && target instanceof Actor trader && trader.trades() && !reader.isShiftKeyDown()) {
+        if (!person) {
             return InteractionResult.PASS;
         }
         var card = card(reader, target);
@@ -85,7 +85,6 @@ public final class VillagerCards {
             return false;
         }
         var answer = switch (ask.what()) {
-            case REQUESTS -> Optional.<com.devscafe.citymustgrow.protocol.VillagerSays>empty();
             case GIFT -> social.give(player, target);
             case NEWS -> social.talk(player, target, Topic.NEWS);
             case RUMOURS -> social.talk(player, target, Topic.RUMOURS);
@@ -103,9 +102,13 @@ public final class VillagerCards {
             case ELOPE -> social.elope(player, target);
             case PERSUADE -> social.press(player, target, com.devscafe.citymustgrow.core.social.Speech.Approach.PERSUADE);
             case INTIMIDATE -> social.press(player, target, com.devscafe.citymustgrow.core.social.Speech.Approach.INTIMIDATE);
+            case REQUESTS, TRADE -> Optional.<com.devscafe.citymustgrow.protocol.VillagerSays>empty();
         };
         if (ask.what() == VillagerAsk.What.REQUESTS) {
             return target instanceof Actor villager && villager.townsfolk() && requests.openFor(player, villager);
+        }
+        if (ask.what() == VillagerAsk.What.TRADE) {
+            return trades(target) && ((Actor) target).openTrades(player);
         }
         answer.ifPresent(says -> ClientPayloads.send(player, says));
         return answer.isPresent();
@@ -153,6 +156,7 @@ public final class VillagerCards {
         int value = relation.map(com.devscafe.citymustgrow.core.social.Relation::value).orElse(0);
         String band = relation.map(found -> found.band().key()).orElse("");
         String villageName = village.map(Village::name).orElse("");
+        String temper = person.map(found -> com.devscafe.citymustgrow.core.social.Temper.of(found.id()).key()).orElse("");
         if (target instanceof Actor villager && villager.townsfolk()) {
             String profession = villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.identifier().getPath().equals("none"))
@@ -161,13 +165,18 @@ public final class VillagerCards {
             boolean home = villager.home().isPresent();
             return Optional.of(new VillagerCard(villager.getId(), name, villageName, profession,
                     villager.getVillagerData().level(), villager.child(), false, "", spouse, parents, children, activity,
-                    home, requests.makes(villager), anchor, talks, value, band));
+                    home, requests.makes(villager), anchor, talks, value, band, trades(villager), temper));
         }
         var actor = (Actor) target;
         String office = actor.persona().map(Object::toString).orElse("");
         String trade = person.flatMap(Inhabitant::trade).map(Object::toString).orElse("");
         return Optional.of(new VillagerCard(actor.getId(), name, villageName, office, 0, false, true, trade, spouse, parents,
-                children, "serve", false, false, anchor, talks, value, band));
+                children, "serve", false, false, anchor, talks, value, band, false, temper));
+    }
+
+    /** Whether {@code target} trades with a player now: one of the people with offers, and trading on. */
+    private boolean trades(Entity target) {
+        return vanillaTrading.getAsBoolean() && target instanceof Actor trader && trader.townsfolk() && trader.trades();
     }
 
     private static Optional<Village> nearest(VillagesSavedData villages, Entity target) {

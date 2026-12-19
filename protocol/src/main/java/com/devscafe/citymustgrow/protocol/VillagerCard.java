@@ -8,7 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /**
  * Server to client, when the player uses one of a village's people: who they are. Villagers no
  * longer trade on their own (decision villagers-oficios-e-governacao §6); this is what a use on
- * them opens. Ids and names, not sentences: the client words them in the player's language.
+ * them opens, always, and their trades open from it (decision missoes §1). Ids and names, not sentences: the client words them in the player's language.
  * Read-only, but for what the player may ask ({@link VillagerAsk}).
  *
  * @param entity     the entity id, to ask by
@@ -32,11 +32,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *                   and give them gifts (decision conversas-e-relacoes)
  * @param relation   how they stand with the player, −100 to 100
  * @param band       its band ({@code friendly})
+ * @param trades     whether they trade with the player now ({@link VillagerAsk.What#TRADE}): a trade,
+ *                   offers, awake, and the server's {@code trading.vanilla} on
+ * @param temper     their temper ({@code core.social.Temper}: {@code cheerful}...), empty for one the
+ *                   census does not know
  */
 public record VillagerCard(int entity, String name, String village, String profession, int level, boolean baby,
                            boolean serving, String trade, String spouse, List<String> parents, int children,
                            String activity, boolean home, boolean requests, MarketOffer.Anchor anchor, boolean known,
-                           int relation, String band)
+                           int relation, String band, boolean trades, String temper)
         implements CustomPacketPayload {
 
     public static final Type<VillagerCard> TYPE = new Type<>(ProtocolVersion.channel("villager_card"));
@@ -64,12 +68,15 @@ public record VillagerCard(int entity, String name, String village, String profe
                 buffer.writeBoolean(card.known());
                 buffer.writeVarInt(card.relation());
                 buffer.writeUtf(card.band(), Wire.MAX_STRING);
+                buffer.writeBoolean(card.trades());
+                buffer.writeUtf(card.temper(), Wire.MAX_STRING);
             },
             buffer -> new VillagerCard(buffer.readVarInt(), Wire.readString(buffer), Wire.readString(buffer),
                     Wire.readString(buffer), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(),
                     Wire.readString(buffer), Wire.readString(buffer), Wire.readList(buffer, TEXT), buffer.readVarInt(),
                     Wire.readString(buffer), buffer.readBoolean(), buffer.readBoolean(), MarketOffer.Anchor.CODEC.decode(buffer),
-                    buffer.readBoolean(), buffer.readVarInt(), Wire.readString(buffer)));
+                    buffer.readBoolean(), buffer.readVarInt(), Wire.readString(buffer), buffer.readBoolean(),
+                    Wire.readString(buffer)));
 
     public VillagerCard {
         java.util.Objects.requireNonNull(name, "name");
@@ -80,6 +87,7 @@ public record VillagerCard(int entity, String name, String village, String profe
         java.util.Objects.requireNonNull(activity, "activity");
         java.util.Objects.requireNonNull(anchor, "anchor");
         java.util.Objects.requireNonNull(band, "band");
+        java.util.Objects.requireNonNull(temper, "temper");
         parents = List.copyOf(parents);
     }
 

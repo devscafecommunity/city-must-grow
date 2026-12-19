@@ -10,7 +10,9 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.client.storehouse.VillageChestScreen;
+import com.devscafe.citymustgrow.client.villager.TradeScreen;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
@@ -64,6 +66,7 @@ public final class CityMustGrowNeoForgeClient {
         modBus.addListener(RegisterMenuScreensEvent.class, event -> {
             event.register(ContractMenu.type(), ContractScreen::new);
             event.register(VillageChestMenu.type(), VillageChestScreen::new);
+            event.register(TradeMenu.type(), TradeScreen::new);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new));
