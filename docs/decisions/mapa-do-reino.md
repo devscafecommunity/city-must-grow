@@ -34,7 +34,7 @@ quem leva o mapa. Leva:
 | `realms` | reinos: o nome da capital e uma cor estável, tirada do id da capital |
 | `roads` | estradas da rede, com no máximo 200 pontos cada |
 | `trade` | caravanas a caminho: o percurso (pela estrada, se a houver), de onde, para onde e quanto já andaram (0..1) |
-| `players` | os outros jogadores da dimensão |
+| `players` | os outros jogadores da dimensão (nenhum se o servidor tiver `map.show_players` a `false`) |
 | `bed` | a cama do jogador, se for nesta dimensão |
 | `home` | a aldeia onde o jogador casou |
 
@@ -84,4 +84,5 @@ exceção: o cliente desenha-a do que o próprio jogador viu.
 - Falta a nuvem sobre a terra por explorar além do cinzento liso; também não há ícones por tipo de
   aldeia.
 - A marcha não tem em conta rios nem montanhas fora das estradas.
-- Em multijogador os outros jogadores aparecem sempre; falta uma opção do servidor para os esconder.
+- Feito: um servidor pode esconder os outros jogadores do mapa com `"map": {"show_players": false}` em
+  `serverconfig/citymustgrow.json` (por omissão aparecem).

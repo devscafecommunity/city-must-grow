@@ -282,7 +282,7 @@ public final class DimensionRuntime {
                 ? new ColonyMaterializer(villages, network.store(), clock, () -> config.get().colonization(),
                         new LevelSiteGround(level)).withNetwork(() -> content.content().network())
                 : null;
-        return new DimensionRuntime(level, villages,
+        var runtime = new DimensionRuntime(level, villages,
                 new VillageFounder(villages, clock, seed),
                 new SimulationService(villages, clock, content::simulator, storehouses::keep)
                         .skipping(village -> config.get().switches().enabled(Switches.System.ECONOMY,
@@ -303,6 +303,8 @@ public final class DimensionRuntime {
                         defense::underAttack)),
                 new com.devscafe.citymustgrow.common.defense.FoundingTruce(level, villages, growth.lands()::of,
                         () -> config.get().boom()));
+        runtime.mapShowsPlayers = () -> config.get().mapShowsPlayers();
+        return runtime;
     }
 
     private static <T> T remember(java.util.concurrent.atomic.AtomicReference<T> holder, T value) {
@@ -375,12 +377,14 @@ public final class DimensionRuntime {
     }
 
     private com.devscafe.citymustgrow.common.map.KingdomMapFeed mapFeed;
+    /** Whether the kingdom's map shows the other players (server config {@code map.show_players}). */
+    private java.util.function.BooleanSupplier mapShowsPlayers = () -> true;
 
     /** What the kingdom's maps carried in this dimension are told. */
     com.devscafe.citymustgrow.common.map.KingdomMapFeed mapFeed() {
         if (mapFeed == null) {
             mapFeed = new com.devscafe.citymustgrow.common.map.KingdomMapFeed(level, villages(),
-                    () -> Optional.ofNullable(network).map(NetworkRuntime::network));
+                    () -> Optional.ofNullable(network).map(NetworkRuntime::network)).showingPlayers(mapShowsPlayers);
         }
         return mapFeed;
     }

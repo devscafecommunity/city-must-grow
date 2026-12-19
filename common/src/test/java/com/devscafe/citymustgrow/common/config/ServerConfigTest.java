@@ -28,6 +28,19 @@ class ServerConfigTest {
     }
 
     @Test
+    void a_server_may_hide_the_players_from_the_kingdoms_map() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{}"), problems::add).mapShowsPlayers()).isTrue();
+        var hidden = ServerConfig.parse(json("""
+                {"map": {"show_players": false}}"""), problems::add);
+
+        assertThat(hidden.mapShowsPlayers()).isFalse();
+        assertThat(ServerConfig.parse(hidden.toJson(), problems::add)).isEqualTo(hidden);
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
     void switches_and_minimums_are_read() {
         var problems = new ArrayList<String>();
 

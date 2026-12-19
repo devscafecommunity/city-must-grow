@@ -21,12 +21,21 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}, off: a village trades at its merchant or its board), how villages decline and how young ones boom. Read
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}, off: a village trades at its merchant or its board), how villages decline and how young ones boom, and whether the kingdom's map shows the other players. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                            Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
-                           boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom) {
+                           boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom,
+                           boolean mapShowsPlayers) {
+
+    /** The kingdom's map shows the other players (decision mapa-do-reino §6). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                        boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired,
+                vanillaTrading, decline, boom, true);
+    }
 
     /** Young villages boom as the mod ships it ({@link Boom#DEFAULT}). */
     public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
@@ -64,7 +73,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT);
+            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT, true);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -127,7 +136,8 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 flag(object(json, "cartography") == null ? null : object(json, "cartography").get("required"), true),
                 flag(object(json, "trading") == null ? null : object(json, "trading").get("vanilla"), false),
                 decline(object(json, "decline"), problems),
-                boom(object(json, "boom"), problems));
+                boom(object(json, "boom"), problems),
+                flag(object(json, "map") == null ? null : object(json, "map").get("show_players"), true));
     }
 
     /** The boom section (decision geracao-de-vilas §10): the switch and its numbers. */
@@ -245,6 +255,9 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         boomJson.addProperty("most_per_day", boom.mostPerDay());
         boomJson.addProperty("truce_days", boom.truceDays());
         json.add("boom", boomJson);
+        var mapJson = new JsonObject();
+        mapJson.addProperty("show_players", mapShowsPlayers);
+        json.add("map", mapJson);
         return json;
     }
 
