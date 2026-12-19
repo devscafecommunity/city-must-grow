@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.trade;
 import com.devscafe.citymustgrow.api.ResourceId;
 import java.util.Objects;
 import java.util.function.LongPredicate;
+import java.util.function.LongUnaryOperator;
 
 /**
  * The pricing engine: turns a {@link PriceCurve} and the {@link MarketTerms} into whole emeralds.
@@ -52,6 +53,27 @@ public final class Market {
     /** Stock the village keeps for itself and never sells. */
     public long reserve(PriceCurve curve) {
         return curve.target() * terms.reserveBasisPoints() / MarketTerms.WHOLE;
+    }
+
+    /**
+     * Emeralds a travelling merchant charges the village for {@code quantity} units brought to
+     * {@code stock}: their value on the curve plus {@code markupBasisPoints}, rounded up, at least one.
+     * With no markup it is already above {@link #saleValue} (what a player is paid), so a player always
+     * sells the village cheaper than the merchant: the merchant is its last resort (village-progression §19).
+     */
+    public long orderCost(PriceCurve curve, long stock, long quantity, long markupBasisPoints) {
+        if (quantity <= 0) {
+            return 0;
+        }
+        return Math.max(1, scaleUp(curve.valueMicros(stock, stock + quantity), MarketTerms.WHOLE + Math.max(0, markupBasisPoints)));
+    }
+
+    /**
+     * The most of {@code max} units {@code budget} orders from a merchant ({@link #orderCost}), the markup
+     * of each quantity told by {@code markupFor}, which must never fall as the quantity grows.
+     */
+    public long orderable(PriceCurve curve, long stock, long max, long budget, LongUnaryOperator markupFor) {
+        return largest(max, quantity -> orderCost(curve, stock, quantity, markupFor.applyAsLong(quantity)) <= budget);
     }
 
     /** The most units of {@code offered} the village can pay for out of {@code treasury}. */
