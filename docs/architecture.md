@@ -883,9 +883,10 @@ common.command OrdersDebug (/citymustgrow debug orders [place|arrive])
 
 - **Camadas**: `core.order` só vê `kernel`, `village`, `economy` e `trade`; nada abaixo de `app`
   depende dele (ArchUnit).
-- **Entradas**: o que a vila quer é o `materialsWanted` da última decisão do `LevelGrowth`
-  (vazio até decidir desde o arranque: nada se observa nem se esquece antes disso); o que vem a
-  caminho são as caravanas da rede para ela; o mercado é o do data pack (`ContentHolder.market`).
+- **Entradas**: o que a vila quer é a conta do edifício que mais quer (`LevelGrowth.nextBill`,
+  calculada no dia, seja o que for que trava a obra); o que vem a caminho são as caravanas da rede
+  para ela; o mercado é o do data pack (`ContentHolder.market`). Só se calcula quando a vila ainda
+  não olhou hoje.
 - **Abstrato vs físico**: a encomenda é o único registo dos bens. Chega no seu dia com a vila
   carregada ou não; com ela carregada, o caravaneiro do último dia entrega-a mais cedo ao chegar.
 - **Config**: secção `orders` (`enabled`, paciência, alcance, viagem, reserva, limites, margens),

@@ -668,9 +668,13 @@ para sempre com as esmeraldas no baú (que, acima do teto do tesouro, ainda se g
 
 ### A regra (`core.order.MaterialOrders`)
 
-Uma vez por dia, cada vila que já decidiu o que construir olha para o que o próximo edifício
-ainda lhe falta (o `materialsWanted` do `LevelGrowth`, contado como o `Payment` paga: itens
-específicos primeiro, pedra cortada pelo pedregulho, um item nunca conta duas vezes).
+Uma vez por dia, cada vila olha para o que lhe falta para o edifício que mais quer
+(`LevelGrowth.nextBill`: aquele para que está a juntar, senão a primeira resposta da necessidade
+que mais aperta), contado como o `Payment` paga: itens específicos primeiro, pedra cortada pelo
+pedregulho, um item nunca conta duas vezes. Não se usa o `materialsWanted` da última decisão: no
+e2e do mundo do jogador a vila quase nunca chegava a decidir "não consigo pagar", porque antes
+disso a obra era travada pelas ameaças da noite (`not_now`) ou pela falta de cartógrafo, e o
+`materialsWanted` ficava vazio; a primeira versão não observava nada.
 
 1. **Observa antes de comprar.** Cada material em falta fica em observação (`Account.Watch`: desde
    que dia e quanto faltava então). Durante `patience_days` (3) não compra nada.
@@ -711,7 +715,7 @@ ao jogador). As figuras nunca se gravam com o mundo.
 
 ### Onde se vê
 
-- `debug grow why` acaba com `orders: ordered 76 cobblestone, 3 coal, arriving day 15 (24 emeralds)`.
+- `debug grow why` acaba com `orders: ordered 3 coal, 76 cobblestone, arriving day 15 (24 emeralds)` (o dia contado como no `debug villages`).
 - `/citymustgrow debug orders` mostra as encomendas a caminho, o que a vila observa e o gasto da
   semana; `debug orders place` encomenda já (sem a paciência; decide primeiro se a vila ainda não
   decidiu desde o arranque); `debug orders arrive` traz as encomendas já.
@@ -724,9 +728,8 @@ Sem payloads novos: o protocolo não muda.
 ### Guardado
 
 `data/citymustgrow_orders.dat` por dimensão (`OrdersSavedData`, formato 1): as encomendas a
-caminho e a conta de cada vila (observações, semana, último dia). O que a vila quer só se sabe
-depois de decidir; até lá não se observa nem se esquece nada, por isso reiniciar o servidor não
-apaga a paciência já cumprida.
+caminho e a conta de cada vila (observações, semana, último dia), por isso reiniciar o servidor
+não apaga a paciência já cumprida.
 
 ### Testes
 
@@ -740,7 +743,8 @@ apaga a paciência já cumprida.
 - `OrdersSavedDataTest`, `ServerConfigTest` (secção `orders`), `ArchitectureTest` (o pacote
   `core.order` só vê o domínio, a economia e o mercado; nada abaixo de `app` o usa).
 - GameTests (`OrderGameTests`): uma vila do deserto num chão de erva, com toros e esmeraldas mas
-  sem pedra nem carvão, não começa nada; ao fim da paciência encomenda a pedra, paga-a, recebe-a no
-  dia e começa a construir. Os comandos `debug orders place/arrive` e o `debug grow why` na vila
+  sem pedra nem carvão, e com as obras travadas (como pelas ameaças da noite) enquanto espera, não
+  começa nada; ao fim da paciência encomenda a pedra, paga-a, recebe-a no dia e, calma outra vez,
+  começa a construir. Os comandos `debug orders place/arrive` e o `debug grow why` na vila
   verdadeira do servidor. A caravana do mercador aparece a 20 blocos, caminha e entrega antes do
   dia.

@@ -50,7 +50,7 @@ public final class OrdersDebug {
         var open = dimension.orders().open(village.id());
         var account = dimension.orders().book().account(village.id());
         var watching = account.watches().entrySet().stream()
-                .map(watch -> "%s since day %d (%d lacking then)".formatted(watch.getKey(), watch.getValue().sinceDay() + 1,
+                .map(watch -> "%s since day %d (%d lacking then)".formatted(watch.getKey(), watch.getValue().sinceDay(),
                         watch.getValue().missingThen()))
                 .collect(Collectors.joining(", "));
         reply(context, "%s: %s; watching %s; this week %d units for %d emeralds".formatted(village.name(),

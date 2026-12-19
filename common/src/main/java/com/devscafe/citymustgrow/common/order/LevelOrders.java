@@ -145,11 +145,14 @@ public final class LevelOrders {
         return data.book();
     }
 
-    /** How an order reads in the debug and the log: {@code 76 cobblestone, 3 coal, arriving day 15 (24 emeralds)}. */
+    /**
+     * How an order reads in the debug and the log, its day counted as {@code debug villages} counts
+     * them: {@code 3 coal, 76 cobblestone, arriving day 15 (24 emeralds)}.
+     */
     public static String describe(MaterialOrder order) {
         return order.goods().entrySet().stream()
                 .map(good -> good.getValue() + " " + good.getKey().path())
-                .collect(Collectors.joining(", ", "", ", arriving day %d (%d emeralds)".formatted(order.arrivalDay() + 1,
+                .collect(Collectors.joining(", ", "", ", arriving day %d (%d emeralds)".formatted(order.arrivalDay(),
                         order.emeralds())));
     }
 
