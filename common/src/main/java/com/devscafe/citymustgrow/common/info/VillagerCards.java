@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.info;
 
 import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.actor.Gears;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.quest.Quests;
@@ -53,12 +54,22 @@ public final class VillagerCards {
     private final VillagerSocial social;
     private final BooleanSupplier vanillaTrading;
     private final Quests quests;
+    private final java.util.function.Function<com.devscafe.citymustgrow.api.ResourceId,
+            Optional<com.devscafe.citymustgrow.common.actor.Persona>> personas;
 
     public VillagerCards(Requests requests, VillagerSocial social, BooleanSupplier vanillaTrading, Quests quests) {
+        this(requests, social, vanillaTrading, quests, id -> Optional.empty());
+    }
+
+    /** {@code personas}: the persona of an id, for what it rides, to show them whole on the card (decision ui-kit §figuras). */
+    public VillagerCards(Requests requests, VillagerSocial social, BooleanSupplier vanillaTrading, Quests quests,
+                         java.util.function.Function<com.devscafe.citymustgrow.api.ResourceId,
+                                 Optional<com.devscafe.citymustgrow.common.actor.Persona>> personas) {
         this.requests = requests;
         this.social = social;
         this.vanillaTrading = vanillaTrading;
         this.quests = quests;
+        this.personas = personas;
     }
 
     /** Loader hook: {@code PASS} unless this use opened a card (then vanilla, and its trade, must not act). */
@@ -216,13 +227,14 @@ public final class VillagerCards {
             return Optional.of(new VillagerCard(villager.getId(), name, villageName, profession,
                     villager.getVillagerData().level(), villager.child(), false, "", spouse, parents, children, activity,
                     home, requests.makes(villager), anchor, talks, value, band, trades(villager), temper,
-                    missions, face(villager, person)));
+                    missions, face(villager, person)).withGear(Gears.of(villager, Optional.empty())));
         }
         var actor = (Actor) target;
         String office = actor.persona().map(Object::toString).orElse("");
         String trade = person.flatMap(Inhabitant::trade).map(Object::toString).orElse("");
         return Optional.of(new VillagerCard(actor.getId(), name, villageName, office, 0, false, true, trade, spouse, parents,
-                children, "serve", false, false, anchor, talks, value, band, false, temper, missions, face(actor, person)));
+                children, "serve", false, false, anchor, talks, value, band, false, temper, missions, face(actor, person))
+                .withGear(Gears.of(actor, actor.persona().flatMap(personas))));
     }
 
     /** The face of {@code body}: of the sex the census's name for them says, if it knows them. */

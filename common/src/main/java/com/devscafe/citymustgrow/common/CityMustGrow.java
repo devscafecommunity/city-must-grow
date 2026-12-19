@@ -65,7 +65,8 @@ public final class CityMustGrow {
             (level, village) -> config.config().switches().enabled(com.devscafe.citymustgrow.core.app.Switches.System.QUESTS,
                     level.dimension().identifier().toString(), village.id()));
     private final com.devscafe.citymustgrow.common.info.VillagerCards cards =
-            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading(), quests);
+            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading(), quests,
+                    id -> this.personas.get(id));
     private final com.devscafe.citymustgrow.common.info.VillageBoards boards = new com.devscafe.citymustgrow.common.info.VillageBoards();
     private final Personas personas = new Personas();
     private final com.devscafe.citymustgrow.common.edit.EditSessions edits = new com.devscafe.citymustgrow.common.edit.EditSessions();
