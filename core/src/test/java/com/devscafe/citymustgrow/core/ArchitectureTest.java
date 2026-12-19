@@ -39,6 +39,7 @@ class ArchitectureTest {
     private static final String TRADE = "com.devscafe.citymustgrow.core.trade..";
     private static final String NETWORK = "com.devscafe.citymustgrow.core.network..";
     private static final String STRUCTURE = "com.devscafe.citymustgrow.core.structure..";
+    private static final String PROGRESSION = "com.devscafe.citymustgrow.core.progression..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -173,4 +174,12 @@ class ArchitectureTest {
     static final ArchRule only_the_application_layer_trades = noClasses()
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE)
             .should().dependOnClassesThat().resideInAPackage(TRADE);
+
+    // The player's sheet: pure rules over its own records; the villages and the systems it changes ask it.
+
+    @ArchTest
+    static final ArchRule the_players_sheet_stands_alone = noClasses()
+            .that().resideInAPackage(PROGRESSION)
+            .should().dependOnClassesThat().resideInAnyPackage(KERNEL, VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK,
+                    PLANNING, BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE);
 }
