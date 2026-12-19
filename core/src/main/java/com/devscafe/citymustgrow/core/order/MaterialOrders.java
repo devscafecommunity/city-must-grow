@@ -19,7 +19,7 @@ import java.util.TreeMap;
 import java.util.function.Predicate;
 
 /**
- * The rule of material orders (decision village-progression §19): a village whose next building
+ * The rule of material orders (decision village-progression §15): a village whose next building
  * lacks a material it cannot gather buys it with its emeralds from a travelling merchant.
  *
  * <p>Once a day the village looks at what its next building still lacks ({@code wanted}, counting

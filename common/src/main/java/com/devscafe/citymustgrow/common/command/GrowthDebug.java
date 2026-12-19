@@ -79,7 +79,7 @@ final class GrowthDebug {
         });
     }
 
-    /** What the village ordered from merchants and when it arrives (decision village-progression §19). */
+    /** What the village ordered from merchants and when it arrives (decision village-progression §15). */
     private static String orders(DimensionRuntime dimension, Village village) {
         var open = dimension.orders().open(village.id());
         return open.isEmpty() ? "none on the road" : open.stream()

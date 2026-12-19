@@ -30,7 +30,7 @@ import net.minecraft.world.entity.animal.equine.Llama;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * The merchant's caravan, seen (decision village-progression §19): on the last day of an order's
+ * The merchant's caravan, seen (decision village-progression §15): on the last day of an order's
  * journey, while its village is loaded, a caravaneer (an actor) leading a llama with chests comes in
  * from the edge of the loaded land, along one of the village's roads when it has one, and walks to the
  * village. The order stays the only record of the goods, so nothing is duplicated:

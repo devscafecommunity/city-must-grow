@@ -121,7 +121,7 @@ public final class VillageInfo {
                         network.network().road(lane.link()).isPresent()))
                 .sorted(Comparator.comparingInt(VillageBook.Neighbour::distance))
                 .toList();
-        // A merchant's caravan on its way with the village's order is a caravan too (village-progression §19).
+        // A merchant's caravan on its way with the village's order is a caravan too (village-progression §15).
         int caravans = (int) network.network().caravans().stream().filter(caravan -> caravan.involves(village.id())).count()
                 + dimension.orders().open(village.id()).size();
         return new VillageBook(village.name(), GameTime.day(gameTime) + 1, village.level(), growth.topLevel(),

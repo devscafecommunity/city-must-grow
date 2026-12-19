@@ -9,7 +9,7 @@ import net.jqwik.api.constraints.IntRange;
 import net.jqwik.api.constraints.LongRange;
 import org.junit.jupiter.api.Test;
 
-/** What a travelling merchant charges a village for goods brought to its stock (decision village-progression §19). */
+/** What a travelling merchant charges a village for goods brought to its stock (decision village-progression §15). */
 class MarketOrderCostTest {
 
     private final Market market = new Market(new PriceList(List.of()), MarketTerms.DEFAULT);

@@ -59,7 +59,7 @@ public final class Market {
      * Emeralds a travelling merchant charges the village for {@code quantity} units brought to
      * {@code stock}: their value on the curve plus {@code markupBasisPoints}, rounded up, at least one.
      * With no markup it is already above {@link #saleValue} (what a player is paid), so a player always
-     * sells the village cheaper than the merchant: the merchant is its last resort (village-progression §19).
+     * sells the village cheaper than the merchant: the merchant is its last resort (village-progression §15).
      */
     public long orderCost(PriceCurve curve, long stock, long quantity, long markupBasisPoints) {
         if (quantity <= 0) {

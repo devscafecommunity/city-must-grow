@@ -16,7 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * {@code /citymustgrow debug orders [place|arrive]} (decision village-progression §19): the nearest
+ * {@code /citymustgrow debug orders [place|arrive]} (decision village-progression §15): the nearest
  * village's orders on the road and what it is watching; {@code place} makes it order now what its
  * next building lacks, without its days of patience; {@code arrive} brings its orders at once.
  */

@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * Material orders in one dimension (decision village-progression §19): once a day every village
+ * Material orders in one dimension (decision village-progression §15): once a day every village
  * that has weighed its next building looks at what it lacks and may order it from a travelling
  * merchant ({@link MaterialOrders}); orders whose day has come reach the village's stock, or
  * earlier, when the merchant's caravan is walked in ({@link MerchantWalkers}).

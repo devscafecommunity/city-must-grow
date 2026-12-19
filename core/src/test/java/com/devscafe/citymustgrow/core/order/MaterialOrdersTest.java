@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A village that cannot gather a material its next building needs orders it with its emeralds
- * (decision village-progression §19): after watching for a few days, only what it cannot gather in
+ * (decision village-progression §15): after watching for a few days, only what it cannot gather in
  * reach, priced on the market's curve with the merchant's markup, within a reserve and a week's caps.
  */
 class MaterialOrdersTest {

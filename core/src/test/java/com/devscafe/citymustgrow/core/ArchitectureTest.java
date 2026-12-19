@@ -174,7 +174,7 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE)
             .should().dependOnClassesThat().resideInAPackage(TRADE);
 
-    // Material orders (village-progression §19): rules over the domain, the economy's payment and the market's prices.
+    // Material orders (village-progression §15): rules over the domain, the economy's payment and the market's prices.
 
     private static final String ORDER = "com.devscafe.citymustgrow.core.order..";
 

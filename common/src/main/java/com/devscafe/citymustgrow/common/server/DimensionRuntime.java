@@ -393,7 +393,7 @@ public final class DimensionRuntime {
 
     private com.devscafe.citymustgrow.common.order.LevelOrders orders;
 
-    /** What this dimension's villages order from travelling merchants (decision village-progression §19). */
+    /** What this dimension's villages order from travelling merchants (decision village-progression §15). */
     public com.devscafe.citymustgrow.common.order.LevelOrders orders() {
         return orders;
     }

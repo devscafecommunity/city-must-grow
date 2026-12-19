@@ -151,7 +151,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 orders(object(json, "orders"), problems));
     }
 
-    /** The orders section (decision village-progression §19): the switch and its numbers. */
+    /** The orders section (decision village-progression §15): the switch and its numbers. */
     private static OrderSettings orders(JsonObject json, Consumer<String> problems) {
         var d = OrderSettings.DEFAULT;
         return new OrderSettings(json == null || flag(json.get("enabled"), d.enabled()),

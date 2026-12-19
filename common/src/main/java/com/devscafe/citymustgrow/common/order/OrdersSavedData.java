@@ -20,7 +20,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * The material orders of a dimension ({@code data/citymustgrow_orders.dat}; decision
- * village-progression §19): the orders on the road and each village's account with the merchants.
+ * village-progression §15): the orders on the road and each village's account with the merchants.
  */
 public final class OrdersSavedData extends SavedData {
 

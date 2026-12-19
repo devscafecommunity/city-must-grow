@@ -44,7 +44,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Material orders (decision village-progression §19). The playtest's village had 486 emeralds and
+ * Material orders (decision village-progression §15). The playtest's village had 486 emeralds and
  * stood still for good: every building wanted stone and coal, and on a superflat world there is
  * none to gather. Here a desert town on a floor of grass, with logs and emeralds but no stone nor
  * coal, cannot start anything; it watches for its days of patience, orders the stone with its
@@ -74,7 +74,9 @@ final class OrderGameTests {
         var growth = growth(helper);
         growth.countHomes(village);
         var day = new AtomicLong(GameTime.day(helper.getLevel().getGameTime()));
-        var orders = new LevelOrders(villages(helper), new OrdersSavedData(), id -> Optional.of(growth.materialsWanted(id)),
+        // Only this town: the other tests' villages share the repository.
+        var orders = new LevelOrders(villages(helper), new OrdersSavedData(),
+                id -> id.equals(village.id()) ? Optional.of(growth.materialsWanted(id)) : Optional.empty(),
                 id -> Map.of(), () -> MARKET, () -> OrderSettings.DEFAULT, new LevelItemGroups(), day::get);
         long emeralds = village.stockpile().amount(EMERALD);
 
@@ -133,6 +135,9 @@ final class OrderGameTests {
     static void aMerchantsCaravanWalksInAndDeliversAheadOfItsDay(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 0, 47))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        // The box's barrier roof is ground to a heightmap: open it, or the merchant comes in over it.
+        BlockPos.betweenClosed(new BlockPos(0, 8, 0), new BlockPos(47, 8, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
         var level = helper.getLevel();
         var center = new BlockPos(24, 1, 24);
         var village = Village.found(new VillageId(UUID.nameUUIDFromBytes("Vale Da Caravana".getBytes(StandardCharsets.UTF_8))),
@@ -146,11 +151,13 @@ final class OrderGameTests {
         var data = new OrdersSavedData();
         var wanted = Map.of(MaterialKey.parse("minecraft:cobblestone"), 100L);
         var walkers = new MerchantWalkers(level, villages(helper), CityMustGrow.running().orElseThrow().personas(),
-                id -> List.of(), 18);
-        var orders = new LevelOrders(villages(helper), data, id -> Optional.of(wanted), id -> Map.of(), () -> MARKET,
+                id -> List.of(), 20);
+        var orders = new LevelOrders(villages(helper), data, id -> id.equals(village.id()) ? Optional.of(wanted) : Optional.empty(),
+                id -> Map.of(), () -> MARKET,
                 () -> new OrderSettings(true, 0, 10, 1, 32, 512, 128, 5_000, 10_000), new LevelItemGroups(), () -> today)
                 .walkedBy(walkers);
         var ticks = new AtomicLong();
+        var seenFrom = new AtomicLong(-1);
         helper.onEachTick(() -> {
             if (ticks.incrementAndGet() % 20 == 0) {
                 orders.step();
@@ -159,12 +166,20 @@ final class OrderGameTests {
 
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(!orders.open(village.id()).isEmpty(), "the village orders its stone"))
-                .thenWaitUntil(() -> helper.assertTrue(caravaneer(helper).isPresent(), "a merchant's caravan comes in"))
+                .thenWaitUntil(() -> {
+                    var merchant = caravaneer(helper);
+                    helper.assertTrue(merchant.isPresent(), "a merchant's caravan comes in");
+                    var from = merchant.orElseThrow().blockPosition();
+                    var to = helper.absolutePos(center);
+                    seenFrom.set(Math.round(Math.sqrt(Math.pow(from.getX() - to.getX(), 2) + Math.pow(from.getZ() - to.getZ(), 2))));
+                })
                 .thenWaitUntil(() -> {
                     helper.assertTrue(village.stockpile().amount(COBBLE) == 100, "the stone reaches the village");
                     helper.assertTrue(orders.open(village.id()).isEmpty(), "the order is off the road");
                     helper.assertTrue(GameTime.day(level.getGameTime()) == today, "walked for real, it arrives before its day");
                     helper.assertTrue(caravaneer(helper).isEmpty() && walkers.walking() == 0, "the merchant goes into the village");
+                    helper.assertTrue(seenFrom.get() >= 15, "it came in from the edge, walking: first seen "
+                            + seenFrom.get() + " blocks out");
                 })
                 .thenExecute(() -> {
                     villages(helper).remove(village.id());
