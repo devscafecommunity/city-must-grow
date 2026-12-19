@@ -32,8 +32,8 @@ public final class CensusScreen extends KitScreen {
     /** A person's face in their row, pixels a side. */
     static final int FACE = 10;
     private static final int JOB = 72;
-    private static final int DOING = 62;
-    private static final int HEALTH = 30;
+    private static final int DOING = 58;
+    private static final int HEALTH = 34;
     /** The stage beside the list, pixels wide. */
     static final int STAGE = 100;
     /** The job filter's "everyone". */
