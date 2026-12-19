@@ -271,7 +271,17 @@ avaliado a cada 10 ticks por soldado montável:
 | Cavalo num pedaço do mundo por carregar | espera, nunca faz outro |
 
 "Chegar" é o caminho vanilla dar `canReach()`: o do cavalo (1,4 de largo) não passa portas nem
-buracos de 1, o do soldado a pé sim. Há 3 s de assentamento entre apear e voltar a montar (e vice-versa),
+buracos de 1, o do soldado a pé sim. Um caminho do cavalo que fica curto só conta como "só a pé" quando
+o cavalo já chegou ao fim dele e ficou entre 3 e 8 blocos do destino (uma parede ou porta pelo meio);
+mais longe, o cavalo só não planeou tão longe (vê um número limitado de passos) e segue, a planear de
+novo pelo caminho; mais perto, chegou (como as ordens da defesa contam, 2,5).
+
+**Um soldado alto passa portas.** Achado pelo teste da porta: o corpo de um ator é o do aldeão (1,95)
+vezes a escala da persona, e qualquer escala acima de 1,025 dava mais de 2 blocos — o pathfinding
+conta então 3 blocos de altura livre e **nenhum soldado** (1,03 a 1,15) passava uma porta, nem a pé; e
+um cavaleiro de 0,67 de largo ficava encostado à folha aberta da porta (3/16 do bloco). O corpo para agora
+em 1,99 de altura e 0,6 de largo, o de um jogador (`Actor.DOORWAY`, `Actor.SHOULDERS`); o desenho continua
+do tamanho da persona. Há 3 s de assentamento entre apear e voltar a montar (e vice-versa),
 para não andar a subir e descer à porta. O cavalo deixado fica preso num raio de 4 blocos de onde ficou
 (`setHomeTo`) e não foge.
 

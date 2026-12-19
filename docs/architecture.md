@@ -911,3 +911,18 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   Lábia e sobe a percentagem dos perks), `Quests` (missão cumprida).
 - **Rede.** `SheetAct` (cliente → servidor: abrir, escolher perk) e `PlayerSheetView` (a ficha toda,
   com o diário); o ecrã `client.sheet.SheetScreen` usa o kit (separadores).
+## Cavalaria montada (decisão arvores-de-tropas §11)
+
+- **Regras (`core.defense.cavalry`).** `Saddle`: tabela de regras (a primeira que serve decide) que,
+  dada a situação de um soldado montável (quer montada, onde está o cavalo, se vai montado, quem
+  chega aonde vai, porquê, se descansa, se já assentou), diz ficar, devolver o cavalo, receber um,
+  substituí-lo, apear, largar o passeio, montar ou ir buscar o cavalo. `SteedLink`: o livro do
+  cavalo (qual, onde visto, quando perdido, quando mudou; substituição um dia depois, 3 esmeraldas e
+  16 de trigo, tudo ou nada). `Charge`: +2 a trote, +4 a galope.
+- **Mundo (`common.cavalry`).** `Cavalry` (um por `Actor`, gravado com ele): a cada 10 ticks procura o
+  cavalo, vê o caminho (o do cavalo pelo vanilla, que deixa o passageiro guiar; o dos pés pela
+  `footNavigation`) e cumpre a decisão. `Steeds`: cavalo vanilla domado, selado, com a armadura da
+  tropa, dono = soldado, etiqueta `citymustgrow.troop_steed`; recusa a interação de jogadores (gancho
+  `onEntityUse` dos dois loaders). `SteedsSavedData` (`citymustgrow_steeds.dat`): cavalos a tirar do
+  mundo quando carregarem.
+

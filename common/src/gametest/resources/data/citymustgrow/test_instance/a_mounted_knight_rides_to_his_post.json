@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_mounted_knight_rides_to_his_post",
+  "environment": "citymustgrow:cavalry",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 400
+}
