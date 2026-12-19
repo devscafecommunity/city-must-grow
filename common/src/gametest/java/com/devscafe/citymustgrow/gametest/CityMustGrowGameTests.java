@@ -329,7 +329,8 @@ public final class CityMustGrowGameTests {
             new Entry("trade_teaches_and_its_perks_better_the_price", SheetGameTests::tradeTeachesAndItsPerksBetterThePrice),
             new Entry("supervising_a_builder_teaches_engineering_and_speeds_it", SheetGameTests::supervisingABuilderTeachesEngineeringAndSpeedsIt),
             new Entry("the_eloquent_win_more_relation", SheetGameTests::theEloquentWinMoreRelation),
-            new Entry("the_sheet_takes_only_the_perks_the_rules_allow", SheetGameTests::theSheetTakesOnlyThePerksTheRulesAllow));
+            new Entry("the_sheet_takes_only_the_perks_the_rules_allow", SheetGameTests::theSheetTakesOnlyThePerksTheRulesAllow),
+            new Entry("the_map_shows_where_a_mission_sends_the_player", MapQuestGameTests::theMapShowsWhereAMissionSendsThePlayer));
 
     private CityMustGrowGameTests() {
     }
