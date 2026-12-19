@@ -282,6 +282,13 @@ final class SheetGameTests {
         var trader = player(helper, "sheet-trader", AT.above());
         var haggler = player(helper, "sheet-haggler", AT.above().east());
         give(helper, haggler, Map.of(Skill.TRADE, 2), List.of("haggler"));
+        var service = mod.markets().service(helper.getLevel());
+        var iron = ResourceId.parse("iron_ingot");
+        long plainValue = service.quote(village, new com.devscafe.citymustgrow.core.trade.TraderId(trader.getUUID()), iron, 64)
+                .orElseThrow().sellValue();
+        long haggledValue = service.quote(village, new com.devscafe.citymustgrow.core.trade.TraderId(haggler.getUUID()), iron, 64)
+                .orElseThrow().sellValue();
+        helper.assertTrue(haggledValue > plainValue, "the haggler is paid more for the same iron: " + haggledValue + " vs " + plainValue);
         int[] bonuses = new int[2];
         var players = List.of(trader, haggler);
         for (int i = 0; i < 2; i++) {
@@ -297,7 +304,6 @@ final class SheetGameTests {
         helper.assertTrue(paid > 0 && sheet(helper, trader).tally(Practice.TRADED_EMERALD) == paid
                         && sheet(helper, trader).xp(Skill.TRADE) == 2 * paid,
                 "each emerald traded teaches two points: paid " + paid + ", " + sheet(helper, trader));
-        helper.assertTrue(haggler.getInventory().countItem(Items.EMERALD) >= paid, "the haggler is paid no less");
         players.forEach(player -> mod.markets().onClose(player));
         leave(helper, trader, haggler);
         villages(helper).remove(village.id());
