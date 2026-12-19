@@ -71,17 +71,20 @@ final class OrderGameTests {
     static void aVillageWithNoStoneAboutOrdersItWithItsEmeraldsAndBuilds(GameTestHelper helper) {
         prepareGround(helper);
         var village = foundTown(helper, "Vale Sem Pedra");
-        var growth = growth(helper);
+        // As in the playtest, the nights' threats hold its works back while it waits: its decisions then
+        // never say it cannot pay, and still it knows what it wants and orders it.
+        var calm = new java.util.concurrent.atomic.AtomicBoolean(false);
+        var growth = growth(helper).limitedBy(target -> calm.get(), () -> 0, () -> 8);
         growth.countHomes(village);
         var day = new AtomicLong(GameTime.day(helper.getLevel().getGameTime()));
         // Only this town: the other tests' villages share the repository.
         var orders = new LevelOrders(villages(helper), new OrdersSavedData(),
-                id -> id.equals(village.id()) ? Optional.of(growth.materialsWanted(id)) : Optional.empty(),
+                target -> target.id().equals(village.id()) ? growth.nextBill(target) : Map.of(),
                 id -> Map.of(), () -> MARKET, () -> OrderSettings.DEFAULT, new LevelItemGroups(), day::get);
         long emeralds = village.stockpile().amount(EMERALD);
 
         var stalled = growth.decide(village);
-        boolean wantsStone = growth.materialsWanted(village.id()).getOrDefault(MaterialKey.parse("minecraft:cobblestone"), 0L) > 0;
+        boolean wantsStone = growth.nextBill(village).getOrDefault(MaterialKey.parse("minecraft:cobblestone"), 0L) > 0;
         orders.step(); // the first day it lacks the stone: it watches
         day.addAndGet(OrderSettings.DEFAULT.patienceDays());
         orders.step();
@@ -90,13 +93,14 @@ final class OrderGameTests {
         day.set(placed.stream().mapToLong(MaterialOrder::arrivalDay).max().orElse(day.get()));
         orders.step();
         long cobble = village.stockpile().amount(COBBLE);
+        calm.set(true);
         var after = growth.decide(village);
 
         village.construction().ifPresent(started -> village.finishConstruction());
         villages(helper).remove(village.id());
         helper.assertTrue(stalled.stream().noneMatch(attempt -> attempt.outcome() == Outcome.STARTED) && wantsStone,
                 "with no stone the town should start nothing and want stone, got " + stalled + " wanting "
-                        + growth.materialsWanted(village.id()));
+                        + growth.nextBill(village));
         helper.assertTrue(placed.size() == 1 && placed.getFirst().goods().getOrDefault(COBBLE, 0L) > 0,
                 "after its days of patience the town should order stone, got " + placed);
         helper.assertTrue(paid == placed.getFirst().emeralds() && paid > 0 && village.stockpile().amount(EMERALD)
@@ -152,7 +156,7 @@ final class OrderGameTests {
         var wanted = Map.of(MaterialKey.parse("minecraft:cobblestone"), 100L);
         var walkers = new MerchantWalkers(level, villages(helper), CityMustGrow.running().orElseThrow().personas(),
                 id -> List.of(), 20);
-        var orders = new LevelOrders(villages(helper), data, id -> id.equals(village.id()) ? Optional.of(wanted) : Optional.empty(),
+        var orders = new LevelOrders(villages(helper), data, target -> target.id().equals(village.id()) ? wanted : Map.of(),
                 id -> Map.of(), () -> MARKET,
                 () -> new OrderSettings(true, 0, 10, 1, 32, 512, 128, 5_000, 10_000), new LevelItemGroups(), () -> today)
                 .walkedBy(walkers);

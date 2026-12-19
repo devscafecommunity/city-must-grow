@@ -863,3 +863,30 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   dentro de cada faixa, primeiro do menor id para o maior.
 - **Desempenho**: o grafo é O(n²) por dia, com n vilas da dimensão; o planeamento de estradas é
   limitado a 20 000 nós e a uma estrada a cada 10 s; o pavimento a 32 colunas por segundo.
+
+## Encomendas a mercadores (`core.order`)
+
+Decisão: [village-progression §15](decisions/village-progression.md). Uma vila cujo próximo
+edifício pede um material que ela não consegue juntar (sem pedra nem carvão à volta: superplano,
+deserto, neve) compra-o com as esmeraldas a um mercador, e a caravana dele traz-lho.
+
+```
+core.order    MaterialOrders (a regra: observar, só o que não junta, preço, limites, entrega),
+              OrderBook (aggregate por dimensão: encomendas a caminho e a Account de cada vila),
+              Account (+ Watch), MaterialOrder, OrderSettings (config orders)
+core.economy  Payment.missing (o que falta, chave a chave, contado como se paga)
+core.trade    Market.orderCost / orderable (curva + margem do mercador, arredondado para cima)
+common.order  LevelOrders (job do scheduler, a cada segundo), MerchantWalkers (a caravana a pé),
+              OrdersSavedData (citymustgrow_orders.dat, formato próprio)
+common.command OrdersDebug (/citymustgrow debug orders [place|arrive])
+```
+
+- **Camadas**: `core.order` só vê `kernel`, `village`, `economy` e `trade`; nada abaixo de `app`
+  depende dele (ArchUnit).
+- **Entradas**: o que a vila quer é o `materialsWanted` da última decisão do `LevelGrowth`
+  (vazio até decidir desde o arranque: nada se observa nem se esquece antes disso); o que vem a
+  caminho são as caravanas da rede para ela; o mercado é o do data pack (`ContentHolder.market`).
+- **Abstrato vs físico**: a encomenda é o único registo dos bens. Chega no seu dia com a vila
+  carregada ou não; com ela carregada, o caravaneiro do último dia entrega-a mais cedo ao chegar.
+- **Config**: secção `orders` (`enabled`, paciência, alcance, viagem, reserva, limites, margens),
+  lida todos os dias; desligada é o comportamento antigo. O job corre sob o sistema `trade`.

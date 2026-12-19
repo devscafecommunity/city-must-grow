@@ -37,9 +37,9 @@ import net.minecraft.server.level.ServerLevel;
  * merchant ({@link MaterialOrders}); orders whose day has come reach the village's stock, or
  * earlier, when the merchant's caravan is walked in ({@link MerchantWalkers}).
  *
- * <p>What a village wants is known only once it has decided since the server started
- * ({@code wanted} answers empty before that), so a restart never makes it forget what it was
- * watching.
+ * <p>What a village wants is the bill of the building it wants most, worked out each day whatever
+ * holds the building back (the playtest's village was mostly held by the night's threats or by
+ * having no cartographer, so its decisions seldom said it could not pay).
  */
 public final class LevelOrders {
 
@@ -48,7 +48,7 @@ public final class LevelOrders {
 
     private final VillageRepository villages;
     private final OrdersSavedData data;
-    private final Function<VillageId, Optional<Map<MaterialKey, Long>>> wanted;
+    private final Function<Village, Map<MaterialKey, Long>> wanted;
     private final Function<VillageId, Map<ResourceId, Long>> onTheWay;
     private final Supplier<Market> market;
     private final Supplier<OrderSettings> settings;
@@ -57,14 +57,14 @@ public final class LevelOrders {
     private Optional<MerchantWalkers> walkers = Optional.empty();
 
     /**
-     * @param wanted   the cost of each village's next building, empty while it has not decided since the server started
+     * @param wanted   what the building each village wants most costs it ({@link LevelGrowth#nextBill})
      * @param onTheWay goods the network's caravans already bring the village
      * @param market   the market in force (null until the prices load)
      * @param settings the server config's {@code orders}, asked every day
      * @param today    the game day
      */
     public LevelOrders(VillageRepository villages, OrdersSavedData data,
-                       Function<VillageId, Optional<Map<MaterialKey, Long>>> wanted,
+                       Function<Village, Map<MaterialKey, Long>> wanted,
                        Function<VillageId, Map<ResourceId, Long>> onTheWay, Supplier<Market> market,
                        Supplier<OrderSettings> settings, ItemGroups groups, LongSupplier today) {
         this.villages = Objects.requireNonNull(villages, "villages");
@@ -84,14 +84,12 @@ public final class LevelOrders {
     }
 
     /**
-     * Orders as a server runs them: what each village wants is its last growth decision's
-     * ({@link LevelGrowth#materialsWanted}), what the network's caravans bring is on the way, the
+     * Orders as a server runs them: what each village wants is the bill of the building it wants most
+     * ({@link LevelGrowth#nextBill}), what the network's caravans bring is on the way, the
      * market is the data pack's, and the merchants come along the village's roads.
      */
     public static LevelOrders create(ServerLevel level, VillageRepository villages, LevelGrowth growth, NetworkRuntime network,
                                      ContentHolder content, Supplier<OrderSettings> settings, Personas personas) {
-        Function<VillageId, Optional<Map<MaterialKey, Long>>> wanted = village -> growth.lastDecision(village).isEmpty()
-                ? Optional.empty() : Optional.of(growth.materialsWanted(village));
         Function<VillageId, Map<ResourceId, Long>> onTheWay = village -> {
             var goods = new TreeMap<ResourceId, Long>();
             network.network().caravans().stream()
@@ -104,7 +102,7 @@ public final class LevelOrders {
                 .flatMap(road -> road.getValue().columns().stream())
                 .map(column -> new Position(column.x(), 0, column.z()))
                 .toList();
-        return new LevelOrders(villages, level.getDataStorage().computeIfAbsent(OrdersSavedData.TYPE), wanted, onTheWay,
+        return new LevelOrders(villages, level.getDataStorage().computeIfAbsent(OrdersSavedData.TYPE), growth::nextBill, onTheWay,
                 content.market(), settings, new LevelItemGroups(), () -> GameTime.day(level.getGameTime()))
                 .walkedBy(new MerchantWalkers(level, villages, personas, roads, MerchantWalkers.SPAWN_DISTANCE));
     }
@@ -156,15 +154,16 @@ public final class LevelOrders {
     }
 
     private Optional<MaterialOrder> weigh(Village village, long day, boolean forced) {
-        var cost = wanted.apply(village.id());
         var prices = market.get();
-        if (cost.isEmpty() || prices == null) {
+        // Weighed once a day: what it wants is only worked out when the day's look is due.
+        if (prices == null || !settings.get().enabled() || (!forced && book().account(village.id()).lastDay() >= day)) {
             return Optional.empty();
         }
+        var cost = wanted.apply(village);
         var rule = new MaterialOrders(prices, groups, settings.get());
         var before = book().account(village.id());
-        var order = forced ? rule.force(book(), village, cost.get(), onTheWay.apply(village.id()), day)
-                : rule.run(book(), village, cost.get(), onTheWay.apply(village.id()), day);
+        var order = forced ? rule.force(book(), village, cost, onTheWay.apply(village.id()), day)
+                : rule.run(book(), village, cost, onTheWay.apply(village.id()), day);
         order.ifPresent(placed -> {
             villages.save(village);
             CityMustGrow.LOG.info("{} orders {} from a travelling merchant", village.name(), describe(placed));

@@ -60,11 +60,8 @@ public final class OrdersDebug {
         return open.size();
     }
 
-    /** The village orders now what its next building lacks (deciding first if it has not since the server started). */
+    /** The village orders now what the building it wants most lacks. */
     private static int place(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
-        if (dimension.growth().lastDecision(village.id()).isEmpty()) {
-            dimension.growth().decide(village);
-        }
         return dimension.orders().force(village)
                 .map(order -> reply(context, "%s ordered %s".formatted(village.name(), LevelOrders.describe(order))))
                 .orElseGet(() -> fail(context, "%s orders nothing: its next building lacks nothing it can buy, or it cannot pay"
