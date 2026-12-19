@@ -182,4 +182,20 @@ class ArchitectureTest {
             .that().resideInAPackage(PROGRESSION)
             .should().dependOnClassesThat().resideInAnyPackage(KERNEL, VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK,
                     PLANNING, BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE);
+
+    // Taverns: who is for hire and what it costs, over the troop trees, the villages' ids and the sheet.
+
+    private static final String TAVERN = "com.devscafe.citymustgrow.core.tavern..";
+
+    @ArchTest
+    static final ArchRule the_taverns_see_only_the_troops_the_villages_and_the_sheet = noClasses()
+            .that().resideInAPackage(TAVERN)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    TRADE, NETWORK, STRUCTURE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_hires = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION)
+            .should().dependOnClassesThat().resideInAPackage(TAVERN);
 }
