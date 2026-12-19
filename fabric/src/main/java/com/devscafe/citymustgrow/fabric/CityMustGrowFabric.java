@@ -31,6 +31,7 @@ import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -98,6 +99,8 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createItem(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()));
         VillageChestMenu.bind(Registry.register(BuiltInRegistries.MENU, VillageChestMenu.KEY,
                 new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET)));
+        TradeMenu.bind(Registry.register(BuiltInRegistries.MENU, TradeMenu.KEY,
+                new MenuType<>(TradeMenu::new, FeatureFlags.VANILLA_SET)));
         // The villages the world generates: ours, under vanilla's names (decision geracao-de-vilas).
         GeneratedVillages.bind(Registry.register(BuiltInRegistries.STRUCTURE_TYPE, GeneratedVillages.TYPE_KEY,
                 GeneratedVillages.createType()));
