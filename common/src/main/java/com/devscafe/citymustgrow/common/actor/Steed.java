@@ -9,10 +9,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 
 /**
- * The beast a persona rides (decision arvores-de-tropas §11): a knight's warhorse in its armor. For
- * now only how they are shown whole on the screens (the card, the census, the garrison, decision
- * ui-kit §figuras); riding in the world, with its pathfinding and mounted combat, is a slice of its
- * own. In a persona or troop file:
+ * The beast a persona rides (decision arvores-de-tropas §11): a knight's warhorse in its armor. Shown
+ * whole on the screens (the card, the census, the garrison, decision ui-kit §figuras), and ridden in
+ * the world: the troop comes with its own horse of this type in this armor and rides it
+ * ({@link com.devscafe.citymustgrow.common.cavalry.Cavalry}). In a persona or troop file:
  * <pre>{@code "mount": {"entity": "minecraft:horse", "armor": "minecraft:iron_horse_armor"}}</pre>
  *
  * @param entity the beast's entity type

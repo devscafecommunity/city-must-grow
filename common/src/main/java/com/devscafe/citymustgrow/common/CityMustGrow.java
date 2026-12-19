@@ -163,6 +163,10 @@ public final class CityMustGrow {
      * sneak + use with a book on a villager opens its requests.
      */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
+        var steed = com.devscafe.citymustgrow.common.cavalry.Steeds.onEntityUse(player, target);
+        if (steed != InteractionResult.PASS) {
+            return steed;
+        }
         var asked = requests.onEntityUse(player, hand, target);
         if (asked != InteractionResult.PASS) {
             return asked;
@@ -405,6 +409,7 @@ public final class CityMustGrow {
     /** Loader hook: an entity entered a server level (spawned, generated or loaded with its chunk). */
     public void onEntityLoad(Entity entity) {
         villagerSwap.entered(entity);
+        com.devscafe.citymustgrow.common.cavalry.Steeds.entered(entity);
         com.devscafe.citymustgrow.common.sheet.SheetBody.loaded(entity);
     }
 

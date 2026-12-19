@@ -119,6 +119,8 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     private Player tradingPlayer;
     /** The day it last restocked its offers at its workstation. */
     private long restockedDay = Long.MIN_VALUE;
+    /** Its horse, for a troop that rides (made lazily, as the lodgings). */
+    private com.devscafe.citymustgrow.common.cavalry.Cavalry cavalry;
 
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
@@ -135,6 +137,19 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         mob.setPathfindingMalus(PathType.WATER, -1.0F);
         mob.setPathfindingMalus(PathType.WATER_BORDER, WATER_BORDER_MALUS);
     }
+
+    /**
+     * However tall a persona draws one (a knight at 1.12, a captain at 1.15), its body is never
+     * taller than this: it still goes through a door two blocks high. The villager's 1.95 at any
+     * scale above 1.025 was taller than two, and path finding then counts three blocks of headroom:
+     * every soldier stood outside every door (found by the mounted knights' door GameTest).
+     */
+    static final float DOORWAY = 1.99f;
+    /**
+     * Nor wider than a player: an open door's leaf takes 3/16 of its block, and a knight 0.67 wide
+     * stood pressed against it, the door open, his path through it.
+     */
+    static final float SHOULDERS = 0.6f;
 
     /** An actor's own pace; a persona may set another ({@link Persona#movementSpeed}). */
     public static final double MOVEMENT_SPEED = 0.3;
@@ -306,6 +321,28 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         if (townsfolk()) {
             entityData.set(OUTFIT, Townsfolk.outfit(data.profession()));
         }
+    }
+
+    /** It and its horse, if its troop rides (decision arvores-de-tropas §11). */
+    public com.devscafe.citymustgrow.common.cavalry.Cavalry cavalry() {
+        if (cavalry == null) {
+            cavalry = new com.devscafe.citymustgrow.common.cavalry.Cavalry();
+        }
+        return cavalry;
+    }
+
+    /**
+     * Its own feet's navigation, whoever steers: riding, {@link #getNavigation} is its horse's
+     * (vanilla: the rider steers), and the saddle asks how it would go on foot.
+     */
+    public net.minecraft.world.entity.ai.navigation.PathNavigation footNavigation() {
+        return navigation;
+    }
+
+    /** A blow from a galloping horse hits harder (a charge). */
+    @Override
+    public boolean doHurtTarget(ServerLevel level, net.minecraft.world.entity.Entity target) {
+        return cavalry().strike(this, () -> super.doHurtTarget(level, target));
     }
 
     Lodgings lodgings() {
@@ -756,6 +793,25 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         }
     }
 
+    /**
+     * Drawn as big as its persona says; its body fits through a door: under its lintel
+     * ({@link #DOORWAY}) and past its open leaf ({@link #SHOULDERS}).
+     */
+    @Override
+    protected net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose) {
+        var dimensions = super.getDefaultDimensions(pose);
+        float scale = Math.max(getScale(), MIN_SCALE);
+        float height = Math.min(dimensions.height(), DOORWAY / scale);
+        float width = Math.min(dimensions.width(), SHOULDERS / scale);
+        return height == dimensions.height() && width == dimensions.width() ? dimensions
+                : new net.minecraft.world.entity.EntityDimensions(width, height,
+                        Math.min(dimensions.eyeHeight(), height * EYE_SHARE), dimensions.attachments(), dimensions.fixed());
+    }
+
+    private static final float MIN_SCALE = 0.0625f;
+    /** The eyes stay where they are on the body (1.62 of 1.95). */
+    private static final float EYE_SHARE = 1.62f / 1.95f;
+
     /** Asleep, it lies still: no goal runs. */
     @Override
     protected boolean isImmobile() {
@@ -767,6 +823,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         // Dead or gone for good (not a chunk unloading): the bed, workstation and bell are free.
         if (reason.shouldDestroy() && level() instanceof ServerLevel server) {
             lodgings().release(server);
+            cavalry().removed(this, server, reason);
         }
         super.remove(reason);
     }
@@ -776,6 +833,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         super.aiStep();
         if (!level().isClientSide()) {
             guardWithShield();
+        }
+        if (level() instanceof ServerLevel server) {
+            cavalry().tick(this, server);
         }
         if (level() instanceof ServerLevel server && townsfolk()) {
             lodgings().tick(this, server);
@@ -810,6 +870,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         output.putBoolean("child", child);
         output.putLong("restocked_day", restockedDay);
         lodgings().save(output);
+        cavalry().save(output);
     }
 
     @Override
@@ -826,6 +887,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         child = input.getBooleanOr("child", false);
         restockedDay = input.getLongOr("restocked_day", Long.MIN_VALUE);
         lodgings().load(input);
+        cavalry().load(input);
         if (townsfolk()) {
             entityData.set(OUTFIT, Townsfolk.outfit(getVillagerData().profession()));
         }

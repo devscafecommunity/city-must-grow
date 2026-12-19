@@ -1813,5 +1813,6 @@
   "citymustgrow.sheet.stat.traded": "Emeralds traded",
   "citymustgrow.sheet.stat.supervised": "Builder steps supervised",
   "citymustgrow.sheet.stat.relation": "Relation won",
-  "citymustgrow.sheet.stat.quests": "Missions settled"
+  "citymustgrow.sheet.stat.quests": "Missions settled",
+  "citymustgrow.steed.not_yours": "This is a soldier's horse: it lets nobody else ride it"
 }
