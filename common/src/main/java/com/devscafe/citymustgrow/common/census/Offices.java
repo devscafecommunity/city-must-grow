@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.Persona;
 import com.devscafe.citymustgrow.common.actor.VillagerLife;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
+import com.devscafe.citymustgrow.core.work.GoverningTrades;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.Comparator;
 import java.util.List;
@@ -52,15 +53,17 @@ public final class Offices {
     /**
      * The grown people of {@code village} in the world who could take up an office: those with no
      * trade first (unemployed, then nitwits), then the others, each group in the order they came.
-     * Never one a player has traded with ({@link VillagerLife#traded}).
+     * Never one a player has traded with ({@link VillagerLife#traded}), nor the last librarian or
+     * cartographer ({@link GoverningTrades}): without them the village builds nothing.
      */
     public static List<Recruit> recruits(ServerLevel level, Village village) {
-        return village.census().enlistable(village.day()).stream()
+        var all = village.census().enlistable(village.day()).stream()
                 .flatMap(person -> person.body().map(level::getEntity).stream()
                         .filter(entity -> Townsfolk.grown(entity) && !VillagerLife.traded((Actor) entity))
                         .map(entity -> new Recruit(person, (Actor) entity)))
                 .sorted(Comparator.comparingInt(recruit -> tradeRank(recruit.body())))
                 .toList();
+        return GoverningTrades.mayLeave(all, recruit -> Townsfolk.tradeId(recruit.body().getVillagerData().profession()));
     }
 
     /**
