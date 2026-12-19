@@ -133,6 +133,20 @@ public final class LevelDefense {
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
                          List<CivilianOrder> civilians, List<UUID> borrowed, int shelters, int indoors,
                          List<Position> noWay, Set<UUID> outOfReach) {
+
+        /**
+         * The threats that hold the village: those its guards can get to. One they found no way to
+         * (a slime beyond the moat, a spider on a cliff) cannot get to the village either; it is
+         * left alone, and must not keep the village from ever building (playtest 2026-12-19).
+         */
+        public List<Threat> pressing() {
+            return threats.stream().filter(threat -> !outOfReach.contains(threat.id())).toList();
+        }
+
+        /** No alarm and nothing pressing: the village may go on with its works. */
+        public boolean calm() {
+            return !alarm && pressing().isEmpty();
+        }
     }
 
     private final ServerLevel level;
@@ -336,7 +350,7 @@ public final class LevelDefense {
     }
 
     public boolean calm(VillageId village) {
-        return report(village).map(last -> !last.alarm() && last.threats().isEmpty()).orElse(true);
+        return report(village).map(Report::calm).orElse(true);
     }
 
     public Optional<Report> report(VillageId village) {
