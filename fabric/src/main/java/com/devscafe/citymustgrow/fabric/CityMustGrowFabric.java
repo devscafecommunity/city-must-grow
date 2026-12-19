@@ -176,6 +176,12 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(VillagerCard.TYPE, VillagerCard.CODEC);
         PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE,
                 com.devscafe.citymustgrow.protocol.VillagerSays.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.QuestList.TYPE,
+                com.devscafe.citymustgrow.protocol.QuestList.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.QuestAct.TYPE,
+                com.devscafe.citymustgrow.protocol.QuestAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.QuestAct.TYPE,
+                (payload, context) -> mod.onQuestAct(context.player(), payload));
         PayloadTypeRegistry.playC2S().register(VillagerAsk.TYPE, VillagerAsk.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillagerAsk.TYPE,
                 (payload, context) -> mod.onVillagerAsk(context.player(), payload));

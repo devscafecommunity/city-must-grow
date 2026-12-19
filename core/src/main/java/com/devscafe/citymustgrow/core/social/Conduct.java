@@ -30,7 +30,21 @@ public record Conduct(int generosity, int honesty, int mercy, int valor) {
         /** A word of comfort in a bad hour. */
         COMFORTED(0, 0, 2, 0),
         /** Ran off with one of a village's people against their family's will. */
-        ELOPED(0, -4, 0, 0);
+        ELOPED(0, -4, 0, 0),
+        /** Settled a quarrel or a wrong for the one who was right (decision missoes). */
+        JUDGED_FAIRLY(0, 5, 0, 0),
+        /** Sided with the one who lied. */
+        JUDGED_FALSELY(0, -5, 0, 0),
+        /** Sided with one of two set at odds by a third, and never saw it. */
+        TAKEN_IN(0, -1, 0, 0),
+        /** Made two rivals shake hands. */
+        RECONCILED(0, 2, 4, 0),
+        /** Accused someone of what they did not do. */
+        ACCUSED_WRONGLY(0, -4, -2, 0),
+        /** Let a wrong go unpunished. */
+        SPARED(0, 0, 3, 0),
+        /** Gave up a mission taken. */
+        QUEST_ABANDONED(0, -3, 0, 0);
 
         final int generosity;
         final int honesty;
