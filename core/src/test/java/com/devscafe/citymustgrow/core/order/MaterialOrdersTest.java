@@ -125,6 +125,16 @@ class MaterialOrdersTest {
     }
 
     @Test
+    void what_neighbours_keep_sending_counts_as_within_reach() {
+        orders.run(book, village, CHAPEL, Map.of(), DAY);
+
+        // By day 13 a neighbour's caravan is bringing 50 of the 76 stones: the network reaches it, no merchant needed.
+        var order = orders.run(book, village, CHAPEL, Map.of(COBBLE, 50L), DAY + 3).orElseThrow();
+
+        assertThat(order.goods()).containsOnlyKeys(COAL);
+    }
+
+    @Test
     void a_tag_is_bought_as_its_cheapest_priced_member() {
         var order = watchedThenOrdered(village(5, Map.of(EMERALD, 200L)), Map.of(LOGS, 40L));
 
