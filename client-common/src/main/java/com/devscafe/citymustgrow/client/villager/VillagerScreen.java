@@ -33,8 +33,8 @@ public final class VillagerScreen extends KitScreen {
 
     /** The answer is wrapped to at most this many lines. */
     private static final int SPEECH_LINES = 2;
-    /** The face by the name, pixels a side. */
-    static final int FACE = 12;
+    /** The stage the person stands on, at the card's left, pixels wide. */
+    static final int STAGE = 116;
     /** The rows of buttons a tab's page has room for, so the window keeps its size from tab to tab. */
     static final int PAGE_ROWS = 2;
 
@@ -150,7 +150,7 @@ public final class VillagerScreen extends KitScreen {
 
     @Override
     protected int maxWidth() {
-        return 300;
+        return 420;
     }
 
     @Override
@@ -160,8 +160,7 @@ public final class VillagerScreen extends KitScreen {
 
     @Override
     protected Widget build(Ui ui) {
-        var title = ui.row(com.devscafe.citymustgrow.client.census.CensusScreen.face(ui, card.face(), FACE),
-                ui.text(Component.literal(card.name()), Tone.ON_WOOD).width(Sizing.fill())).gap(4).width(Sizing.fill());
+        var title = ui.row(ui.text(Component.literal(card.name()), Tone.ON_WOOD).width(Sizing.fill())).gap(4).width(Sizing.fill());
         var standing = standing(band, relation);
         if (card.known()) {
             title.add(ui.badge(standing.text(), standing.tone()));
@@ -183,8 +182,9 @@ public final class VillagerScreen extends KitScreen {
         var said = ui.text(() -> speech != null ? speech : Component.translatable(card.known() ? "citymustgrow.villager.talk_hint"
                 : "citymustgrow.villager.stranger"), Tone.INK).tone(() -> speech != null ? Tone.INK : Tone.MUTED)
                 .wrap().maxLines(SPEECH_LINES).width(Sizing.fill());
-        var window = ui.window(top, about, ui.framed(Frame.INSET, said).width(Sizing.fill())
-                .height(Sizing.fixed(SPEECH_LINES * ui.lineHeight() + ui.theme().inside(Frame.INSET).vertical())));
+        var window = ui.column(top, about, ui.framed(Frame.INSET, said).width(Sizing.fill())
+                .height(Sizing.fixed(SPEECH_LINES * ui.lineHeight() + ui.theme().inside(Frame.INSET).vertical())))
+                .gap(ui.theme().spacing().medium()).grow();
         if (card.known()) {
             var names = java.util.Arrays.stream(Tab.values())
                     .map(each -> (Component) Component.translatable("citymustgrow.villager.tab." + each.name().toLowerCase(Locale.ROOT),
@@ -194,7 +194,20 @@ public final class VillagerScreen extends KitScreen {
             window.add(tab == Tab.QUESTS ? quests(ui) : page(ui));
         }
         window.add(footer(ui));
-        return window;
+        return ui.window(ui.row(stage(ui), window).alignAcross(com.devscafe.citymustgrow.ui.layout.Align.STRETCH).grow());
+    }
+
+    /**
+     * The person whole, in 3D, at the card's left (decision ui-kit §figuras, after Mount &amp; Blade's
+     * character screen): with what they wear and hold, on their horse if they ride; their trade or
+     * office and village written over them.
+     */
+    private Widget stage(Ui ui) {
+        var what = card.profession().isEmpty() ? Component.empty() : VillageNames.job(card.profession());
+        return ui.column(com.devscafe.citymustgrow.client.figure.Stages.of(ui,
+                        () -> com.devscafe.citymustgrow.client.figure.Figures.of(card.entity(), card.face(), card.gear()),
+                        () -> what, () -> Component.literal(card.village())))
+                .width(Sizing.fixed(STAGE)).height(Sizing.fill());
     }
 
     /** The chosen tab's buttons, a row at a time; as tall as the tallest tab. */

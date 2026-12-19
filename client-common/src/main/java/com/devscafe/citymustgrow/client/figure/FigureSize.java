@@ -16,9 +16,10 @@ public record FigureSize(float height, float width, float rest) {
     /** A person with arms out and a sword in hand, turned any way. */
     static final float PERSON_WIDTH = 1.3f;
     /** A beast is longer than its hitbox is wide: head and tail stick out. */
-    static final float LENGTH_PER_WIDTH = 1.6f;
-    static final float PERSON_REST = -20;
-    static final float RIDER_REST = -50;
+    static final float LENGTH_PER_WIDTH = 1.7f;
+    /** Turned to show the weapon hand: a shield on the other arm would hide the face. */
+    static final float PERSON_REST = 20;
+    static final float RIDER_REST = 50;
 
     /** Someone standing, {@code height} blocks tall. */
     public static FigureSize standing(float height) {

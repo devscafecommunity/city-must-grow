@@ -47,6 +47,7 @@ public final class Figure extends Widget {
     private final int height;
     private Object shown;
     private Turn turn = new Turn(0, 0);
+    private int headroom;
 
     Figure(Ui ui, Supplier<Optional<Model>> model, int width, int height) {
         super(ui);
@@ -58,6 +59,12 @@ public final class Figure extends Widget {
     @Override
     protected Size content(int maxWidth) {
         return new Size(Math.min(width, maxWidth), height);
+    }
+
+    /** Keeps {@code pixels} at the stage's top clear of the figure: room for words written over it. */
+    public Figure headroom(int pixels) {
+        headroom = Math.max(0, pixels);
+        return this;
     }
 
     /** Which way the figure faces now (client tests). */
@@ -84,9 +91,11 @@ public final class Figure extends Widget {
                 shown = found.who();
                 turn = new Turn(found.rest(), net.minecraft.util.Util.getMillis());
             }
-            var fit = Stage.fit(inside.width(), inside.height(), found.height(), found.width());
+            int top = Math.min(headroom, inside.height());
+            var room = new com.devscafe.citymustgrow.ui.layout.Rect(inside.x(), inside.y() + top, inside.width(), inside.height() - top);
+            var fit = Stage.fit(room.width(), room.height(), found.height(), found.width());
             if (fit.shown()) {
-                canvas.figure(found.state(), inside, fit, turn.yaw(net.minecraft.util.Util.getMillis()), PITCH);
+                canvas.figure(found.state(), room, fit, turn.yaw(net.minecraft.util.Util.getMillis()), PITCH);
             }
         });
     }

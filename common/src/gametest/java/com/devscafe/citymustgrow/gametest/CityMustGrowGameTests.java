@@ -318,7 +318,9 @@ public final class CityMustGrowGameTests {
                     StructureToolsGameTests::aGalleryASurveyAndAnInspectionOfGeneratedHouses),
             new Entry("debug_commands_shape_a_village_and_its_works", VillageDebugGameTests::debugCommandsShapeAVillageAndItsWorks),
             new Entry("debug_commands_found_a_colony_befriend_and_crown",
-                    VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown));
+                    VillageDebugGameTests::debugCommandsFoundAColonyBefriendAndCrown),
+            new Entry("a_knight_is_told_armed_and_mounted_near_on_his_own_horse_and_far_away",
+                    FigureGameTests::aKnightIsToldArmedAndMountedNearOnHisOwnHorseAndFarAway));
 
     private CityMustGrowGameTests() {
     }

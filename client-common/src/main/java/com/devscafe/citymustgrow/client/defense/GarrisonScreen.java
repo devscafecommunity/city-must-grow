@@ -1,8 +1,12 @@
 package com.devscafe.citymustgrow.client.defense;
 
+import com.devscafe.citymustgrow.client.figure.Figures;
+import com.devscafe.citymustgrow.client.figure.Picked;
+import com.devscafe.citymustgrow.client.figure.Stages;
 import com.devscafe.citymustgrow.client.village.VillageNames;
 import com.devscafe.citymustgrow.protocol.GarrisonBranch;
 import com.devscafe.citymustgrow.protocol.GarrisonPanel;
+import com.devscafe.citymustgrow.ui.layout.Align;
 import com.devscafe.citymustgrow.ui.layout.Sizing;
 import com.devscafe.citymustgrow.ui.theme.Tone;
 import com.devscafe.citymustgrow.ui.theme.Frame;
@@ -21,19 +25,24 @@ import net.minecraft.world.item.Items;
  * how many defend it of how many it may field, how ready they are, each one with their weapon,
  * armor, health and what they were last told, their troop's tier and experience and the branch they
  * are to be upgraded into (decision arvores-de-tropas), and what threatens the village now and lately.
- * The player may choose a soldier's branch; clicking one near points them out in the world. Built with the UI kit
+ * The player may choose a soldier's branch. Clicking a soldier puts them on the stage beside the list,
+ * whole and in 3D with their arms, armor and horse, and what they were last told (decision ui-kit
+ * §figuras); one near may be pointed out in the world from there. Built with the UI kit
  * (docs/decisions/ui-kit.md).
  */
 public final class GarrisonScreen extends KitScreen {
 
     private static final int ROW = 20;
-    private static final int ORDER = 80;
-    private static final int HEALTH = 56;
-    private static final int BRANCH = 96;
+    private static final int HEALTH = 36;
+    private static final int BRANCH = 84;
+    /** The stage beside the list, pixels wide. */
+    static final int STAGE = 104;
 
     private final GarrisonPanel panel;
     private final IntConsumer pointOut;
     private final Consumer<GarrisonBranch> choose;
+    /** Who is on the stage: known by their face's body and name. */
+    private final Picked<GarrisonPanel.Guard> picked = new Picked<>(guard -> java.util.List.of(guard.face().who(), guard.name()));
 
     public GarrisonScreen(GarrisonPanel panel, IntConsumer pointOut) {
         this(panel, pointOut, choice -> { });
@@ -49,6 +58,16 @@ public final class GarrisonScreen extends KitScreen {
 
     public GarrisonPanel panel() {
         return panel;
+    }
+
+    /** Who is on the stage now, if the garrison has anyone. */
+    public java.util.Optional<GarrisonPanel.Guard> onStage() {
+        return picked.in(panel.guards());
+    }
+
+    /** Puts {@code guard} on the stage, as a click on their row does. */
+    public void pick(GarrisonPanel.Guard guard) {
+        picked.pick(guard);
     }
 
     @Override
@@ -82,22 +101,44 @@ public final class GarrisonScreen extends KitScreen {
                         .width(Sizing.fill()));
         var header = ui.listHeader(ui.gap(ItemIcon.SIZE), ui.gap(ItemIcon.SIZE),
                 ui.muted(Component.translatable("citymustgrow.census.column.name")).width(Sizing.fill()),
-                ui.muted(Component.translatable("citymustgrow.garrison.column.order")).width(Sizing.fixed(ORDER)),
                 ui.muted(Component.translatable("citymustgrow.garrison.column.branch")).width(Sizing.fixed(BRANCH)),
                 ui.muted(Component.translatable("citymustgrow.census.column.health")).width(Sizing.fixed(HEALTH)))
                 .width(Sizing.fill());
         Widget guards = panel.guards().isEmpty()
                 ? ui.framed(Frame.INSET, ui.muted(Component.translatable("citymustgrow.garrison.none"))).grow()
                 : ui.list(panel::guards, ROW, (guard, index) -> row(ui, guard))
-                        .onPick(guard -> {
-                            if (guard.loaded()) {
-                                pointOut.accept(guard.entity());
-                                onClose();
-                            }
-                        })
+                        .selected(guard -> picked.is(guard, panel.guards()))
+                        .onPick(picked::pick)
                         .grow();
-        return ui.window(ui.header(title), summary, ui.column(header, guards).grow(),
-                ui.footer(ui.button(Component.translatable("gui.done"), this::onClose).width(Sizing.fixed(64))));
+        var left = ui.column(summary, ui.column(header, guards).grow()).gap(ui.theme().spacing().medium()).grow();
+        return ui.window(ui.header(title), ui.row(left, stage(ui)).alignAcross(Align.STRETCH).grow(),
+                ui.footer(pointOut(ui), ui.button(Component.translatable("gui.done"), this::onClose).width(Sizing.fixed(64))));
+    }
+
+    /** The soldier picked, whole on the stage with their troop over them; what they were last told by the pointer. */
+    private Widget stage(Ui ui) {
+        Widget stage = Stages.of(ui, () -> onStage().flatMap(guard -> Figures.of(guard.entity(), guard.face(), guard.gear())),
+                () -> onStage().map(guard -> Component.literal(guard.name())).orElse(Component.empty()),
+                () -> onStage().map(GarrisonScreen::troop).orElse(Component.empty()),
+                () -> onStage().map(guard -> java.util.List.<Component>of(
+                        Component.translatable("citymustgrow.garrison.stage.order", order(guard)))).orElse(java.util.List.of()));
+        return stage.width(Sizing.fixed(STAGE));
+    }
+
+    /** The button that points the soldier on the stage out, when they are near. */
+    private Widget pointOut(Ui ui) {
+        return ui.button(Component.translatable("citymustgrow.census.point_out.button"), () -> onStage()
+                        .filter(GarrisonPanel.Guard::loaded).ifPresent(guard -> {
+                            pointOut.accept(guard.entity());
+                            onClose();
+                        }))
+                .enabled(() -> onStage().filter(GarrisonPanel.Guard::loaded).isPresent());
+    }
+
+    /** Their troop and its tier, or their office. */
+    static Component troop(GarrisonPanel.Guard guard) {
+        var office = VillageNames.job(guard.office());
+        return guard.tier() > 0 ? Component.translatable("citymustgrow.garrison.stage.tier", office, guard.tier()) : office;
     }
 
     private Widget row(Ui ui, GarrisonPanel.Guard guard) {
@@ -111,11 +152,10 @@ public final class GarrisonScreen extends KitScreen {
                 ui.column(ui.text(Component.literal(guard.name()), tone),
                         ui.muted(guard.tier() > 0 ? Component.translatable("citymustgrow.garrison.troop", described, guard.tier(),
                                 experience(guard)) : described)).gap(0).width(Sizing.fill()),
-                ui.text(order(guard), tone).width(Sizing.fixed(ORDER)),
                 branch(ui, guard),
                 ui.gauge(() -> Math.max(0, Math.min(100, guard.health())) / 100.0,
                         () -> guard.health() < 40 ? Tone.ALARM : Tone.GOOD).width(Sizing.fixed(HEALTH)));
-        return guard.loaded() ? row.tooltip(Component.translatable("citymustgrow.census.point_out")) : row;
+        return row.tooltip(() -> order(guard));
     }
 
     /** "40/150 xp", "ready", or "top" at the top of their line. */
