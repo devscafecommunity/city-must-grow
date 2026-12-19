@@ -129,6 +129,9 @@ Para pôr **bandidos, um exército ou uma caravana militar** no mapa:
    duas línguas. Um tipo sem aspeto registado aparece com o do grupo genérico (escudo cinzento).
 3. A legenda, a camada «Grupos», o tooltip, o cartão e «marchar até lá» vêm sozinhos.
 
+Os primeiros a usá-lo: as tabernas com companheiros (`party/tavern`) e os séquitos dos jogadores
+(`party/retinue`), decisão [`tavernas-e-mercenarios.md`](tavernas-e-mercenarios.md) §9.
+
 Uma nova origem de missões é o mesmo: `quest/<origem>` em `MarkerKinds`. Um ícone novo é mais uma
 linha de `MarkerIcon` (linhas de caracteres: `#` contorno, `o` cor, `w` branco, `k` madeira; um
 *token* é um glifo branco num selo da cor do tipo).
