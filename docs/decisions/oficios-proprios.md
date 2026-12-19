@@ -94,6 +94,20 @@ falas de trabalho em pt_pt e en_us, nomes nas duas línguas, receita do posto, l
 | As ofertas dos ofícios vanilla passam também a ficheiros? | Não por omissão. O mecanismo já aceita `offers/<profissão vanilla>.json` num data pack |
 | Mais ofícios por data pack, sem Java? | Não: o registo das profissões é no arranque, antes dos data packs. Cada ofício novo é uma linha no `OwnProfession` mais os seus dados |
 
+## 5.1 A terra antes das bancas
+
+Playtest de 2026-12-19, numa vila vanilla tomada: os seis adultos vinham todos com ofício e posto
+(pescador, pescador, bibliotecário, cartógrafo, clérigo, agricultor). Ninguém estava desempregado,
+por isso ninguém foi lenhador nem mineiro. Sem pedra nem carvão nada se pagava, e sem casas novas a
+população não crescia: a vila ficava parada para sempre, com a gente à volta dos postos no centro.
+
+Regra (`LandFirst`, chamada em `PhysicalWork.staff`): cada ofício da terra (agricultor, lenhador,
+mineiro) que a vila quer e ninguém tem leva **um** artesão. Escolhe-se primeiro alguém do próprio
+ofício (o agricultor vai para os campos), depois alguém cujo ofício outro ainda guarda (o segundo
+pescador) e, por fim, o primeiro que houver. É só um por ofício vazio. Os que nascerem depois ficam
+com o resto, e quem foi chamado volta à banca um dia depois de a terra deixar de precisar dele
+(`Offices.discharge`, com o ofício guardado no censo).
+
 ## 6. Por fazer
 
 - **Herbanário** (posto: mesa de secar ervas): remédios que a cura gaste (o clérigo cura com eles e
