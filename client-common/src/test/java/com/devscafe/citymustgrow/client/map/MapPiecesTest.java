@@ -65,6 +65,8 @@ class MapPiecesTest {
         assertThat(frame.centerZ()).isEqualTo(50);
         assertThat(frame.scale()).isEqualTo(0.5);
         assertThat(400 * frame.scale()).isLessThanOrEqualTo(300 - MapFraming.MARGIN * 2);
+        assertThat(MapFraming.fit(List.of(new double[] {0, 0}, new double[] {140, 0}), 300, 200).scale())
+                .as("140 blocks at 2 pixels a block would leave no margin in 300").isEqualTo(1);
         assertThat(MapFraming.fit(List.of(new double[] {7, 9}), 300, 200)).isEqualTo(new MapFraming.Frame(7, 9, MapFraming.CLOSEST));
         assertThat(MapFraming.fit(List.of(), 300, 200)).isEqualTo(new MapFraming.Frame(0, 0, 1));
     }

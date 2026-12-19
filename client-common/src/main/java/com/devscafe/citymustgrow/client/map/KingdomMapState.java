@@ -47,7 +47,6 @@ public final class KingdomMapState {
         map = received;
         replan |= roadsChanged;
         destination.filter(place -> !place.follows().isEmpty()).ifPresent(this::follow);
-        tracked.filter(key -> quest(key).isEmpty()).ifPresent(gone -> tracked = Optional.empty());
     }
 
     /** A march to a mission heads where it sends the player now; once it is gone, the march ends. */
@@ -68,7 +67,7 @@ public final class KingdomMapState {
         return map.quests().stream().filter(pin -> MapMarkers.questKey(pin).equals(key)).findFirst();
     }
 
-    /** The mission followed on the minimap, while it is on the map. */
+    /** The mission followed on the minimap, while it is on the map (a mission over is followed no more). */
     public Optional<KingdomMap.QuestPin> tracked() {
         return tracked.flatMap(this::quest);
     }
