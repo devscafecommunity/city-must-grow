@@ -30,7 +30,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public final class VillagerScreen extends KitScreen {
 
     /** The answer is wrapped to at most this many lines. */
-    private static final int SPEECH_LINES = 3;
+    private static final int SPEECH_LINES = 2;
     /** The rows of buttons a tab's page has room for, so the window keeps its size from tab to tab. */
     static final int PAGE_ROWS = 2;
 
@@ -129,7 +129,7 @@ public final class VillagerScreen extends KitScreen {
 
     @Override
     protected int maxHeight() {
-        return 250;
+        return 300;
     }
 
     @Override

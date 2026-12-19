@@ -100,6 +100,7 @@ nine-slice em `assets/citymustgrow/textures/gui/sprites/kit/`.
 ![Livro da vila: a árvore](img/ui-kit-arvore.png)
 ![Mercado](img/ui-kit-mercado.png)
 ![Cartão do villager](img/ui-kit-cartao.png)
+![Trocas](img/ui-kit-trocas.png)
 ![Baú da vila](img/ui-kit-bau.png)
 
 ## Testes
@@ -113,7 +114,21 @@ nine-slice em `assets/citymustgrow/textures/gui/sprites/kit/`.
 - `VillageBookScreenTest`: os níveis em colunas, o estado de cada edifício, a ligação ao edifício de
   onde é melhorado, o ícone de cada tipo.
 - GameTest de cliente (Fabric): captura `ui_kit_gallery` (`GalleryScreen`, todos os widgets juntos),
-  o livro (resumo, árvore, armazém), o mercado, o baú da vila, o Censo, a Guarnição e o cartão.
+  o livro (resumo, árvore, armazém), o mercado, o baú da vila, o Censo, a Guarnição, o cartão (um
+  separador de cada vez) e as trocas (`TradeScreen`, uma oferta esgotada escolhida).
+
+## Cartão e trocas
+
+- Qualquer uso numa pessoa abre o cartão (`VillagerCards`); o `Actor` nunca abre trocas sozinho. O
+  cliente não sabe quem é das pessoas, por isso o ator aceita todos os usos do lado do cliente e a
+  mão secundária não é tentada a seguir (antes, era ela que abria as trocas vanilla por cima do
+  cartão).
+- O cartão: nome, relação (selo e barra), quem é (com o feitio), a última fala, e três separadores
+  (Conversa, Gestos, Relação). Em baixo, o que sai do cartão: Trocas, Pedidos, Dar o que tenho;
+  um botão que não se pode usar diz porquê na dica.
+- As trocas abrem no `TradeScreen` sobre um `TradeMenu`: o `MerchantMenu` vanilla com um tipo de menu
+  nosso, para o cliente escolher o ecrã do kit. Ofertas, escolha e troca são as do vanilla; só abrem
+  com o `trading.vanilla` do servidor ligado.
 
 ## Por fazer
 

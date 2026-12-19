@@ -342,7 +342,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
                 false, false, "", "Duarte Pereira", java.util.List.of("Ana Reis", "Rui Reis"), 2, "work", true, false,
                 new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly", true, "cheerful");
         var says = new com.devscafe.citymustgrow.protocol.VillagerSays(-1, new com.devscafe.citymustgrow.protocol.Spoken(
-                "citymustgrow.talk.family.married_children", "", java.util.List.of(
+                "citymustgrow.talk.family.married_children.0", "", java.util.List.of(
                         new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.TEXT,
                                 "Duarte Pereira", 0),
                         new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.NUMBER, "", 2))),
