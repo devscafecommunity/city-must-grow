@@ -37,7 +37,8 @@ GOLD = (210, 168, 64)
 TAN = (176, 146, 102)
 
 # What each office or trade wears. tunic: body; sleeve: arm cover (rows from shoulder); legs, boots;
-# belt; apron; head: none/hood/straw/coif/helm/cap/hat/veil; surcoat: a coloured tabard over mail.
+# belt; apron; head: none/hood/straw/coif/helm/cap/hat/veil (cap_color: the cap's own colour; feather: one in the
+# hat); surcoat: a coloured tabard over mail; gloves: the hands' colour; lute: one slung on the back.
 OUTFITS = {
     "townsfolk": dict(tunic=[WOOL_BROWN, WOOL_GREEN, LINEN, WOOL_BLUE], sleeve=10, legs=[WOOL_DARK, WOOL_BROWN], boots=LEATHER_DARK,
                       belt=LEATHER, head=["none", "none", "cap", "hood"]),
@@ -63,6 +64,19 @@ OUTFITS = {
                        head=["hat"], cloak=(128, 96, 60), purse=GOLD),
     "settler": dict(tunic=[WOOL_BROWN, LINEN], sleeve=10, legs=[WOOL_DARK], boots=LEATHER_DARK, belt=LEATHER, head=["hood", "hat"],
                     cloak=(100, 84, 60)),
+    # The mod's own trades (docs/decisions/oficios-proprios.md).
+    "baker": dict(tunic=[LINEN, WHITE], sleeve=6, legs=[WOOL_BROWN], boots=LEATHER_DARK, belt=(170, 150, 110), head=["cap"],
+                  cap_color=WHITE, apron=WHITE),
+    "innkeeper": dict(tunic=[WOOL_RED, WOOL_BROWN], sleeve=8, legs=[WOOL_DARK], boots=LEATHER_DARK, belt=LEATHER_DARK,
+                      head=["none", "cap"], apron=LINEN, purse=GOLD),
+    "bard": dict(tunic=[WOOL_BLUE, (120, 60, 140)], sleeve=12, legs=[WOOL_RED, WOOL_GREEN], boots=LEATHER, belt=LEATHER,
+                 head=["hat"], feather=(200, 40, 40), cloak=WOOL_RED, lute=(160, 104, 52)),
+    "hunter": dict(tunic=[(96, 70, 44), WOOL_GREEN], sleeve=12, legs=[WOOL_DARK, (70, 90, 50)], boots=LEATHER_DARK, belt=LEATHER_DARK,
+                   head=["hat", "hood"], vest=LEATHER, quiver=True),
+    "beekeeper": dict(tunic=[LINEN, TAN], sleeve=10, legs=[WOOL_BROWN], boots=LEATHER_DARK, belt=LEATHER, head=["veil"],
+                      gloves=LEATHER),
+    "charcoal_burner": dict(tunic=[WOOL_DARK, WOOL_GREY], sleeve=6, legs=[WOOL_DARK], boots=BLACK, belt=LEATHER_DARK,
+                            head=["cap", "none"], apron=LEATHER_DARK, dirt=True),
 }
 
 
@@ -153,7 +167,7 @@ def draw(outfit_name, variant, relief_too=True):
                 return (STRAW if (u + v) % 3 else shade(STRAW, -20)) if v < 2 else (shade(STRAW, -30) if v == 2 else None)
             return None
         if kind == "cap":
-            color = shade(tunic, -30)
+            color = o.get("cap_color") or shade(tunic, -30)
             if face == "top":
                 return color
             if face in ("front", "back", "left", "right"):
@@ -161,6 +175,8 @@ def draw(outfit_name, variant, relief_too=True):
             return None
         if kind == "hat":
             color = (90, 60, 40)
+            if o.get("feather") and face == "left" and u in (2, 3) and v <= 2:
+                return o["feather"]  # a feather in the hat
             if face == "top":
                 return color
             if face in ("front", "back", "left", "right"):
@@ -169,6 +185,13 @@ def draw(outfit_name, variant, relief_too=True):
                 if v == 2:
                     return shade(color, -25)
             return None
+        if kind == "veil":
+            # A straw brim, and a net hanging from it that the face shows through.
+            if face == "bottom":
+                return None
+            if face == "top" or v < 2:
+                return STRAW if (u + v) % 3 else shade(STRAW, -20)
+            return (58, 56, 50) if (u + v) % 2 == 0 else None
         if kind == "coif":
             if face == "front":
                 return (IRON if (u + v) % 2 else IRON_DARK) if (v < 2 or u in (0, 7) or v == 7) else None
@@ -221,6 +244,11 @@ def draw(outfit_name, variant, relief_too=True):
             return p["surcoat"] if not (u in (3, 4) and face == "front" and 2 <= v <= 6) else WHITE
         if o.get("apron") and face == "front" and v >= 2:
             return o["apron"]
+        if o.get("lute") and face == "back" and 2 <= u <= 5 and 4 <= v <= 10:
+            # The lute slung on the back: its body below, its neck up to the shoulder.
+            if v >= 7:
+                return BLACK if (u, v) in ((3, 8), (4, 8)) else o["lute"]
+            return shade(o["lute"], -30) if u in (3, 4) else None
         if o.get("cloak") and face == "back":
             return o["cloak"]
         if o.get("cloak") and face in ("left", "right") and v < 10:
@@ -247,6 +275,8 @@ def draw(outfit_name, variant, relief_too=True):
             return tunic
         if o.get("plate") or (o.get("mail") and v >= 10):
             return LEATHER_DARK  # gloves
+        if o.get("gloves") and v >= 9:
+            return o["gloves"]
         return skin
 
     s.paint("rarm", arm, rng)
@@ -320,7 +350,7 @@ def _relief(s, p, o, dress, kind, rng):
     if o.get("mail"):
         for sleeve in ("rsleeve", "lsleeve"):
             relief.band(s, sleeve, 9, LEATHER_DARK, lift=10)  # the gloves' cuffs
-    if o.get("quiver") or o.get("purse"):
+    if o.get("quiver") or o.get("purse") or o.get("lute"):
         relief.strap(s, LEATHER_DARK, rng)
     relief.shadows(s)
 

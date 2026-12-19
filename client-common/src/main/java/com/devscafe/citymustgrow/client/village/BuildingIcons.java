@@ -31,6 +31,8 @@ public final class BuildingIcons {
             Map.entry("builders_workshop", "crafting_table"),
             Map.entry("farmstead", "loom"),
             Map.entry("fisher", "fishing_rod"),
+            Map.entry("inn", "bread"),
+            Map.entry("lodge", "rabbit_hide"),
             Map.entry("fletcher", "arrow"),
             Map.entry("forge", "anvil"),
             Map.entry("mason", "stonecutter"));

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:furnace",
+    "minecraft:mud_bricks"
+  ],
+  "result": {
+    "id": "citymustgrow:charcoal_kiln",
+    "count": 1
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:note_block",
+    "minecraft:stick",
+    "minecraft:paper"
+  ],
+  "result": {
+    "id": "citymustgrow:music_stand",
+    "count": 1
+  }
+}

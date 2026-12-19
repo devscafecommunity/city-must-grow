@@ -1,0 +1,13 @@
+{
+  "job": "citymustgrow:beekeeper",
+  "workshop": "citymustgrow:lodge",
+  "inputs": {
+    "minecraft:oak_log": 1
+  },
+  "outputs": {
+    "minecraft:honeycomb": 3,
+    "minecraft:honey_bottle": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

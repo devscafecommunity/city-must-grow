@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:furnace",
+    "minecraft:bricks",
+    "minecraft:wheat"
+  ],
+  "result": {
+    "id": "citymustgrow:bakers_oven",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "job": "citymustgrow:baker",
+  "workshop": "citymustgrow:inn",
+  "inputs": {
+    "minecraft:wheat": 3
+  },
+  "outputs": {
+    "minecraft:bread": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 4
+}

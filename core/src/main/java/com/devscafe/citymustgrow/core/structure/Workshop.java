@@ -8,8 +8,8 @@ import java.util.List;
  * workstations: a family is not held to a number). A workshop is a house of
  * the village's (its craftsman lives where it works) and a work yard before its door, drawn by the
  * kind's {@link WorkshopDesign}. Each grade has one workstation more: the higher the grade, the
- * more craftsmen work there (each workstation is a job site), and in the forge and the farmstead a
- * trade more.
+ * more craftsmen work there (each workstation is a job site), and in the forge, the farmstead, the
+ * inn and the lodge a trade more.
  *
  * <p>Its generator's type is the kind's; a recipe's {@code floors} is the grade.
  */
@@ -26,7 +26,11 @@ public enum Workshop {
     /** The farmstead: the shepherd, then the butcher, then the tanner. */
     FARMSTEAD("farmstead", List.of(Role.LOOM, Role.SMOKER, Role.CAULDRON), new Designs.Farmstead()),
     /** The fisher's: a barrel more at each grade. */
-    FISHER("fisher", List.of(Role.BARREL, Role.BARREL, Role.BARREL), new Designs.FishingHut());
+    FISHER("fisher", List.of(Role.BARREL, Role.BARREL, Role.BARREL), new Designs.FishingHut()),
+    /** The inn (the mod's own trades): the baker, then the innkeeper, then the bard. */
+    INN("inn", List.of(Role.BAKERS_OVEN, Role.ALE_CASK, Role.MUSIC_STAND), new Designs.Inn()),
+    /** The woodland lodge (the mod's own trades): the hunter, then the beekeeper, then the charcoal burner. */
+    LODGE("lodge", List.of(Role.HUNTERS_RACK, Role.BEE_SKEP, Role.CHARCOAL_KILN), new Designs.Lodge());
 
     private final String type;
     private final List<Role> stations;

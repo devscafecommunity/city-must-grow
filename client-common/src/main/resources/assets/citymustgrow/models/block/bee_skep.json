@@ -1,0 +1,307 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/hay_block_side",
+    "straw": "minecraft:block/hay_block_side",
+    "crown": "minecraft:block/hay_block_top",
+    "board": "minecraft:block/oak_planks",
+    "door": "minecraft:block/black_terracotta"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        1,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            15,
+            15,
+            16
+          ],
+          "texture": "#board"
+        },
+        "south": {
+          "uv": [
+            1,
+            15,
+            15,
+            16
+          ],
+          "texture": "#board"
+        },
+        "east": {
+          "uv": [
+            1,
+            15,
+            15,
+            16
+          ],
+          "texture": "#board"
+        },
+        "west": {
+          "uv": [
+            1,
+            15,
+            15,
+            16
+          ],
+          "texture": "#board"
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#board"
+        },
+        "down": {
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "texture": "#board"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        1,
+        2
+      ],
+      "to": [
+        14,
+        8,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            8,
+            14,
+            15
+          ],
+          "texture": "#straw"
+        },
+        "south": {
+          "uv": [
+            2,
+            8,
+            14,
+            15
+          ],
+          "texture": "#straw"
+        },
+        "east": {
+          "uv": [
+            2,
+            8,
+            14,
+            15
+          ],
+          "texture": "#straw"
+        },
+        "west": {
+          "uv": [
+            2,
+            8,
+            14,
+            15
+          ],
+          "texture": "#straw"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#crown"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#board"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        8,
+        3
+      ],
+      "to": [
+        13,
+        12,
+        13
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            4,
+            13,
+            8
+          ],
+          "texture": "#straw"
+        },
+        "south": {
+          "uv": [
+            3,
+            4,
+            13,
+            8
+          ],
+          "texture": "#straw"
+        },
+        "east": {
+          "uv": [
+            3,
+            4,
+            13,
+            8
+          ],
+          "texture": "#straw"
+        },
+        "west": {
+          "uv": [
+            3,
+            4,
+            13,
+            8
+          ],
+          "texture": "#straw"
+        },
+        "up": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#crown"
+        },
+        "down": {
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ],
+          "texture": "#crown"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        12,
+        5
+      ],
+      "to": [
+        11,
+        14.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            1.5,
+            11,
+            4
+          ],
+          "texture": "#straw"
+        },
+        "south": {
+          "uv": [
+            5,
+            1.5,
+            11,
+            4
+          ],
+          "texture": "#straw"
+        },
+        "east": {
+          "uv": [
+            5,
+            1.5,
+            11,
+            4
+          ],
+          "texture": "#straw"
+        },
+        "west": {
+          "uv": [
+            5,
+            1.5,
+            11,
+            4
+          ],
+          "texture": "#straw"
+        },
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#crown"
+        },
+        "down": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#crown"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        1,
+        1.9
+      ],
+      "to": [
+        9,
+        3,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            13,
+            9,
+            15
+          ],
+          "texture": "#door"
+        }
+      }
+    }
+  ]
+}

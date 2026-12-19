@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:hay_block",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "citymustgrow:bee_skep",
+    "count": 1
+  }
+}

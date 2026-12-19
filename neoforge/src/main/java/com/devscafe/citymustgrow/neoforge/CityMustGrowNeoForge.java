@@ -79,6 +79,9 @@ public final class CityMustGrowNeoForge {
                 event -> event.addListener(RequestReloadListener.ID, mod.requestReloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(PersonaReloadListener.ID, mod.personaReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID,
+                        mod.offersReloadListener()));
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
             var result = mod.onEntityUse(event.getEntity(), event.getHand(), event.getTarget());
             if (result != InteractionResult.PASS) {
@@ -109,6 +112,47 @@ public final class CityMustGrowNeoForge {
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
         registerTradingDesk(modBus);
+        registerOwnProfessions(modBus);
+    }
+
+    /**
+     * The mod's own trades (decision oficios-proprios): each one's workstation block and item, its job
+     * site and its profession, in the order the registries open; the workstations in the functional
+     * blocks' tab.
+     */
+    private static void registerOwnProfessions(IEventBus modBus) {
+        var professions = com.devscafe.citymustgrow.common.profession.OwnProfession.values();
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.BLOCK, helper -> {
+                for (var own : professions) {
+                    var block = own.createBlock();
+                    helper.register(own.blockKey(), block);
+                    own.bind(block);
+                }
+            });
+            event.register(Registries.ITEM, helper -> {
+                for (var own : professions) {
+                    helper.register(own.itemKey(), own.createItem(own.block()));
+                }
+            });
+            event.register(Registries.POINT_OF_INTEREST_TYPE, helper -> {
+                for (var own : professions) {
+                    helper.register(own.poiKey(), own.createPoi(own.block()));
+                }
+            });
+            event.register(Registries.VILLAGER_PROFESSION, helper -> {
+                for (var own : professions) {
+                    helper.register(own.professionKey(), own.createProfession());
+                }
+            });
+        });
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
+                for (var own : professions) {
+                    event.accept(own.block().asItem());
+                }
+            }
+        });
     }
 
     /** The villages the world generates: ours, under vanilla's names (decision geracao-de-vilas). */

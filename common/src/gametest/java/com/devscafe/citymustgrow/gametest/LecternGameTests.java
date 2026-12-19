@@ -252,7 +252,7 @@ final class LecternGameTests {
         boolean lowestFirst = java.util.stream.IntStream.range(1, tree.size())
                 .allMatch(at -> tree.get(at - 1).level() <= tree.get(at).level());
         // Every building, each grade of a workshop its own branch, grown from the grade before.
-        helper.assertTrue(tree.size() == 34 && tree.stream().anyMatch(branch -> branch.building().equals("citymustgrow:forge_2")
+        helper.assertTrue(tree.size() == 40 && tree.stream().anyMatch(branch -> branch.building().equals("citymustgrow:forge_2")
                         && branch.from().equals("citymustgrow:forge")) && tree.getFirst().building().equals("citymustgrow:town_hall") && lowestFirst
                 && tree.getLast().level() == 6
                 && tree.stream().anyMatch(branch -> branch.building().equals("citymustgrow:two_storey_house")

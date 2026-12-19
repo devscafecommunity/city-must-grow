@@ -1,0 +1,12 @@
+{
+  "job": "citymustgrow:charcoal_burner",
+  "workshop": "citymustgrow:lodge",
+  "inputs": {
+    "minecraft:oak_log": 5
+  },
+  "outputs": {
+    "minecraft:charcoal": 4
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 2
+}

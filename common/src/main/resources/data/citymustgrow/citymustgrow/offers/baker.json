@@ -1,0 +1,178 @@
+{
+  "levels": {
+    "1": [
+      {
+        "wants": {
+          "id": "minecraft:wheat",
+          "count": 20
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:bread",
+          "count": 6
+        },
+        "max_uses": 16,
+        "xp": 1
+      },
+      {
+        "wants": {
+          "id": "minecraft:sugar",
+          "count": 14
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      }
+    ],
+    "2": [
+      {
+        "wants": {
+          "id": "minecraft:egg",
+          "count": 16
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 10
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:cookie",
+          "count": 12
+        },
+        "max_uses": 12,
+        "xp": 5
+      },
+      {
+        "wants": {
+          "id": "minecraft:pumpkin",
+          "count": 6
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 10
+      }
+    ],
+    "3": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:pumpkin_pie",
+          "count": 4
+        },
+        "max_uses": 12,
+        "xp": 10
+      },
+      {
+        "wants": {
+          "id": "minecraft:sweet_berries",
+          "count": 16
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 20
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 3
+        },
+        "gives": {
+          "id": "minecraft:cake",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 10
+      }
+    ],
+    "4": [
+      {
+        "wants": {
+          "id": "minecraft:milk_bucket",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:bread",
+          "count": 12
+        },
+        "max_uses": 12,
+        "xp": 15,
+        "also": {
+          "id": "minecraft:wheat",
+          "count": 3
+        }
+      }
+    ],
+    "5": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 4
+        },
+        "gives": {
+          "id": "minecraft:cake",
+          "count": 2
+        },
+        "max_uses": 12,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "gives": {
+          "id": "minecraft:golden_carrot",
+          "count": 6
+        },
+        "max_uses": 12,
+        "xp": 30,
+        "also": {
+          "id": "minecraft:carrot",
+          "count": 6
+        }
+      }
+    ]
+  }
+}

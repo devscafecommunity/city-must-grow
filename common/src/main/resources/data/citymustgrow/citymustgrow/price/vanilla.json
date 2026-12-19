@@ -1,6 +1,6 @@
 {
   "prices": {
-    "minecraft:bread": {"base": 0.17, "target": 64, "per_villager": 8, "stalls": ["minecraft:farmer", "citymustgrow:merchant"]},
+    "minecraft:bread": {"base": 0.17, "target": 64, "per_villager": 8, "stalls": ["minecraft:farmer", "citymustgrow:merchant", "citymustgrow:baker"]},
     "minecraft:wheat": {"base": 0.05, "target": 128, "per_villager": 8, "stalls": ["minecraft:farmer"]},
     "minecraft:carrot": {"base": 0.045, "target": 128, "per_villager": 8, "stalls": ["minecraft:farmer"]},
     "minecraft:potato": {"base": 0.04, "target": 128, "per_villager": 8, "stalls": ["minecraft:farmer"]},
@@ -19,7 +19,7 @@
     "minecraft:diamond": {"base": 1.0, "target": 16, "stalls": ["minecraft:armorer", "minecraft:weaponsmith", "minecraft:toolsmith"], "rarity": 3},
     "minecraft:leather": {"base": 0.17, "target": 64, "stalls": ["minecraft:leatherworker"]},
     "minecraft:white_wool": {"base": 0.055, "target": 64, "stalls": ["minecraft:shepherd"]},
-    "minecraft:string": {"base": 0.05, "target": 64, "stalls": ["minecraft:fisherman", "minecraft:fletcher"]},
+    "minecraft:string": {"base": 0.05, "target": 64, "stalls": ["minecraft:fisherman", "minecraft:fletcher", "citymustgrow:bard"]},
     "minecraft:torch": {"base": 0.04, "target": 64, "per_villager": 4, "stalls": ["citymustgrow:merchant"]},
     "minecraft:glass": {"base": 0.05, "target": 128, "stalls": ["citymustgrow:merchant"]},
     "minecraft:pumpkin": {"base": 0.17, "target": 64, "stalls": ["minecraft:farmer"]},
@@ -28,7 +28,7 @@
     "minecraft:porkchop": {"base": 0.14, "target": 64, "stalls": ["minecraft:butcher"]},
     "minecraft:chicken": {"base": 0.07, "target": 64, "stalls": ["minecraft:butcher"]},
     "minecraft:mutton": {"base": 0.14, "target": 64, "stalls": ["minecraft:butcher"]},
-    "minecraft:rabbit": {"base": 0.25, "target": 64, "stalls": ["minecraft:butcher"]},
+    "minecraft:rabbit": {"base": 0.25, "target": 64, "stalls": ["minecraft:butcher", "citymustgrow:hunter"]},
     "minecraft:cod": {"base": 0.067, "target": 64, "stalls": ["minecraft:fisherman"]},
     "minecraft:salmon": {"base": 0.077, "target": 64, "stalls": ["minecraft:fisherman"]},
     "minecraft:stick": {"base": 0.03, "target": 128, "stalls": ["minecraft:fletcher"]},
@@ -41,9 +41,13 @@
     "minecraft:glass_pane": {"base": 0.03, "target": 64, "stalls": ["minecraft:cartographer"]},
     "minecraft:compass": {"base": 0.5, "target": 16, "stalls": ["minecraft:cartographer"]},
     "minecraft:rotten_flesh": {"base": 0.031, "target": 64, "stalls": ["minecraft:cleric"]},
-    "minecraft:rabbit_hide": {"base": 0.11, "target": 64, "stalls": ["minecraft:leatherworker"]},
+    "minecraft:rabbit_hide": {"base": 0.11, "target": 64, "stalls": ["minecraft:leatherworker", "citymustgrow:hunter"]},
     "minecraft:clay_ball": {"base": 0.1, "target": 64, "stalls": ["minecraft:mason"]},
     "minecraft:stone": {"base": 0.05, "target": 128, "stalls": ["minecraft:mason"]},
-    "minecraft:shears": {"base": 0.5, "target": 8, "stalls": ["minecraft:shepherd"]}
+    "minecraft:shears": {"base": 0.5, "target": 8, "stalls": ["minecraft:shepherd"]},
+    "minecraft:charcoal": {"base": 0.06, "target": 128, "per_villager": 8, "stalls": ["citymustgrow:charcoal_burner"]},
+    "minecraft:cooked_beef": {"base": 0.15, "target": 64, "stalls": ["citymustgrow:innkeeper"]},
+    "minecraft:honey_bottle": {"base": 0.2, "target": 32, "stalls": ["citymustgrow:beekeeper"]},
+    "minecraft:honeycomb": {"base": 0.1, "target": 64, "stalls": ["citymustgrow:beekeeper"]}
   }
 }

@@ -23,6 +23,11 @@ Cada fase tem de ser jogável sozinha. Testes de multiplayer entram em cada fase
 > **Ofícios, painéis e o jogador na vila (Fase 8)**: todo o ofício com ferramentas passa a ator e conta como população,
 > militares alistados da população, painéis presos a sítios da vila e um papel conquistado para o
 > jogador (cidadania, casas, liderança). Ver [`docs/decisions/villagers-oficios-e-governacao.md`](decisions/villagers-oficios-e-governacao.md).
+>
+> **Ofícios próprios (Fase 8)**: profissões nossas registadas a sério, com posto, ofertas, traje,
+> falas e produção na economia da vila (padeiro, estalajadeiro, jogral, caçador, apicultor,
+> carvoeiro), nas oficinas Estalagem e Cabana do mato. Ver
+> [`docs/decisions/oficios-proprios.md`](decisions/oficios-proprios.md).
 
 > **Gerador procedural de estruturas (Fase 6)**: a Fase 2 constrói com templates NBT vanilla
 > inteiros; a Fase 6 introduz um gerador simbólico-depois-voxel próprio que os substitui
@@ -324,6 +329,11 @@ fazem: o mercado da Fase 4 continua, e a troca vanilla fica atrás de um interru
       (`feat/paineis-guarnicao-censo`)
 - [ ] Ofícios de mercador (Mesa de Negócios, villager) e construtor (Mesa do Construtor, ator).
       *Feito o mercador* (`feat/mercador-villager`); falta a Mesa do Construtor
+- [ ] Ofícios próprios além dos vanilla (decisão [`oficios-proprios.md`](decisions/oficios-proprios.md)).
+      *Feitos seis* (`feat/oficios-proprios`): padeiro, estalajadeiro e jogral na Estalagem; caçador,
+      apicultor e carvoeiro na Cabana do mato; profissões e postos registados nos dois loaders,
+      ofertas por data pack, trajes, falas e cadeias de produção. Faltam o herbanário, a parteira, o
+      efeito social do jogral e do estalajadeiro e os outros da lista (§6)
 - [x] Quadro da Vila na praça e no salão (o livro da vila, e o mercado enquanto não há mercador);
       usar um villager abre o seu cartão (quem é, família, atividade, e os Pedidos), já não a troca
       (`feat/troca-nas-mesas`)

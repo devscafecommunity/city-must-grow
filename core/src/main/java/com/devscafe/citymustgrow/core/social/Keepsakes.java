@@ -51,7 +51,14 @@ public final class Keepsakes {
             entry("citymustgrow:farmer", "minecraft:wheat", 6),
             entry("citymustgrow:miner", "minecraft:coal", 4),
             entry("citymustgrow:caravaneer", "minecraft:apple", 3),
-            entry("citymustgrow:settler", "minecraft:oak_sapling", 2));
+            entry("citymustgrow:settler", "minecraft:oak_sapling", 2),
+            // The mod's own trades (decision oficios-proprios).
+            entry("citymustgrow:baker", "minecraft:bread", 2),
+            entry("citymustgrow:innkeeper", "minecraft:cooked_beef", 2),
+            entry("citymustgrow:bard", "minecraft:paper", 1),
+            entry("citymustgrow:hunter", "minecraft:rabbit_hide", 2),
+            entry("citymustgrow:beekeeper", "minecraft:honey_bottle", 1),
+            entry("citymustgrow:charcoal_burner", "minecraft:charcoal", 4));
 
     private static final Keepsake FLOWER = new Keepsake(ResourceId.parse("minecraft:poppy"), 1);
     private static final Keepsake CHILDS = new Keepsake(ResourceId.parse("minecraft:dandelion"), 1);

@@ -1,0 +1,190 @@
+{
+  "levels": {
+    "1": [
+      {
+        "wants": {
+          "id": "minecraft:string",
+          "count": 12
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:note_block",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 1
+      },
+      {
+        "wants": {
+          "id": "minecraft:white_wool",
+          "count": 16
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      }
+    ],
+    "2": [
+      {
+        "wants": {
+          "id": "minecraft:feather",
+          "count": 20
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 10
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 2
+        },
+        "gives": {
+          "id": "minecraft:writable_book",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 5
+      },
+      {
+        "wants": {
+          "id": "minecraft:paper",
+          "count": 24
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 10
+      }
+    ],
+    "3": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "gives": {
+          "id": "minecraft:jukebox",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 10,
+        "also": {
+          "id": "minecraft:diamond",
+          "count": 1
+        }
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 2
+        },
+        "gives": {
+          "id": "minecraft:bell",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 20,
+        "also": {
+          "id": "minecraft:gold_ingot",
+          "count": 1
+        }
+      },
+      {
+        "wants": {
+          "id": "minecraft:goat_horn",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "max_uses": 4,
+        "xp": 20
+      }
+    ],
+    "4": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 12
+        },
+        "gives": {
+          "id": "minecraft:music_disc_cat",
+          "count": 1
+        },
+        "max_uses": 3,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 12
+        },
+        "gives": {
+          "id": "minecraft:music_disc_blocks",
+          "count": 1
+        },
+        "max_uses": 3,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 3
+        },
+        "gives": {
+          "id": "minecraft:name_tag",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 15
+      }
+    ],
+    "5": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 16
+        },
+        "gives": {
+          "id": "minecraft:music_disc_otherside",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 16
+        },
+        "gives": {
+          "id": "minecraft:music_disc_pigstep",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 30
+      }
+    ]
+  }
+}

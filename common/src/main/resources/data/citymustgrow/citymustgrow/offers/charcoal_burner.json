@@ -1,0 +1,182 @@
+{
+  "levels": {
+    "1": [
+      {
+        "wants": {
+          "id": "minecraft:oak_log",
+          "count": 14
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:charcoal",
+          "count": 8
+        },
+        "max_uses": 16,
+        "xp": 1
+      },
+      {
+        "wants": {
+          "id": "minecraft:spruce_log",
+          "count": 14
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 2
+      }
+    ],
+    "2": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:torch",
+          "count": 16
+        },
+        "max_uses": 16,
+        "xp": 5
+      },
+      {
+        "wants": {
+          "id": "minecraft:birch_log",
+          "count": 14
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 10
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:campfire",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 5
+      }
+    ],
+    "3": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 2
+        },
+        "gives": {
+          "id": "minecraft:coal_block",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 10
+      },
+      {
+        "wants": {
+          "id": "minecraft:dark_oak_log",
+          "count": 12
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "max_uses": 16,
+        "xp": 20
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:lantern",
+          "count": 1
+        },
+        "max_uses": 12,
+        "xp": 10
+      }
+    ],
+    "4": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 3
+        },
+        "gives": {
+          "id": "minecraft:soul_campfire",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 15
+      },
+      {
+        "wants": {
+          "id": "minecraft:iron_axe",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:emerald",
+          "count": 2
+        },
+        "max_uses": 8,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:black_dye",
+          "count": 4
+        },
+        "max_uses": 12,
+        "xp": 15
+      }
+    ],
+    "5": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "gives": {
+          "id": "minecraft:blast_furnace",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 30
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 8
+        },
+        "gives": {
+          "id": "minecraft:smoker",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 30
+      }
+    ]
+  }
+}

@@ -50,7 +50,13 @@ class DialogueWordsTest {
     private static final Pattern KEY = Pattern.compile("^\\s*\"([^\"]+)\"\\s*:", Pattern.MULTILINE);
     private static final List<ResourceId> TRADES = List.of("farmer", "fisherman", "shepherd", "fletcher", "librarian",
             "cartographer", "cleric", "armorer", "weaponsmith", "toolsmith", "butcher", "leatherworker", "mason").stream()
-            .map(path -> ResourceId.of("minecraft", path)).toList();
+            .map(path -> ResourceId.of("minecraft", path)).collect(java.util.stream.Collectors.collectingAndThen(
+                    java.util.stream.Collectors.toCollection(ArrayList::new), trades -> {
+                        // The mod's own trades speak of their work too.
+                        java.util.Arrays.stream(com.devscafe.citymustgrow.common.profession.OwnProfession.values())
+                                .map(com.devscafe.citymustgrow.common.profession.OwnProfession::id).forEach(trades::add);
+                        return List.copyOf(trades);
+                    }));
     private static final List<ResourceId> OFFICES = List.of("guard", "archer", "heavy_guard", "spotter", "cleric", "builder",
             "woodcutter", "farmer", "miner", "caravaneer", "settler").stream().map(path -> ResourceId.of("citymustgrow", path)).toList();
     private static final ResourceId PLANKS = ResourceId.parse("minecraft:oak_planks");
@@ -234,6 +240,16 @@ class DialogueWordsTest {
                         }
                     }
                 }
+            }
+        }
+        // Every trade speaks of its work, over enough days to say it every way it has.
+        var friend = new Relation(50, -1, -1, 0);
+        for (var trade : TRADES) {
+            for (long day = 0; day < 40; day++) {
+                var id = new InhabitantId(new UUID(trade.hashCode(), day));
+                var facts = new Facts("Ribeira", Optional.of(trade), false, 3, false, Optional.empty(), 0, List.of(), List.of(),
+                        List.of(), 0, 0, 50, false, Optional.empty(), Optional.empty());
+                said.add(Conversation.answer(id, friend, Topic.WORK, facts, Optional.empty(), day).line());
             }
         }
         return new LinkedHashSet<>(said);

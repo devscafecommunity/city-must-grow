@@ -95,7 +95,8 @@ class WorkshopGeneratorTest {
         var known = java.util.Map.of(Workshop.FORGE, List.of(Role.CHIMNEY, Role.ANVIL, Role.FURNACE, Role.AWNING),
                 Workshop.FLETCHER, List.of(Role.TARGET, Role.HAY), Workshop.MASON, List.of(Role.MASONRY, Role.DRESSED),
                 Workshop.BUILDERS, List.of(Role.LUMBER, Role.MASONRY), Workshop.FARMSTEAD, List.of(Role.GATE, Role.HAY),
-                Workshop.FISHER, List.of(Role.CHAIN, Role.BEAM));
+                Workshop.FISHER, List.of(Role.CHAIN, Role.BEAM), Workshop.INN, List.of(Role.LUMBER, Role.CANOPY),
+                Workshop.LODGE, List.of(Role.CHAIN, Role.BEAM));
         for (var kind : Workshop.values()) {
             var plan = ((Outcome.Built) generate(kind, 1, 10, 8 + yard(kind), "oak", 1)).plan();
             for (var role : known.get(kind)) {

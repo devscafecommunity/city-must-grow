@@ -21,7 +21,7 @@ Isto funciona em servidores vanilla. A profundidade está limitada à espessura 
 Correr a partir de `tools/skinsmith`, num ambiente com Pillow (por exemplo `../../minetest/.venv`):
 
     python -m skinsmith townsfolk OUT_DIR [--preview sheet.png] [--flat]
-        gera a nossa gente: 12 trajes x 8 pessoas (4 homens, 4 mulheres)
+        gera a nossa gente: 18 trajes x 8 pessoas (4 homens, 4 mulheres)
     python -m skinsmith lift entrada.png saida.png [--seed N]
         dá relevo a uma skin plana feita por outra pessoa: cabelo e faixas estreitas, como cintos,
         punhos, golas e bordas das botas
