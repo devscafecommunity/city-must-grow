@@ -58,6 +58,8 @@ final class SheetGameTests {
     private static final BlockPos AT = new BlockPos(8, 1, 5);
     private static final int PEOPLE = 24;
     private static final ResourceId EMERALD = ResourceId.parse("emerald");
+    /** A lot big enough for 1.5% of its price to be a whole emerald or more. */
+    private static final long LOT = 640;
 
     private SheetGameTests() {
     }
@@ -284,9 +286,9 @@ final class SheetGameTests {
         give(helper, haggler, Map.of(Skill.TRADE, 2), List.of("haggler"));
         var service = mod.markets().service(helper.getLevel());
         var iron = ResourceId.parse("iron_ingot");
-        long plainValue = service.quote(village, new com.devscafe.citymustgrow.core.trade.TraderId(trader.getUUID()), iron, 64)
+        long plainValue = service.quote(village, new com.devscafe.citymustgrow.core.trade.TraderId(trader.getUUID()), iron, LOT)
                 .orElseThrow().sellValue();
-        long haggledValue = service.quote(village, new com.devscafe.citymustgrow.core.trade.TraderId(haggler.getUUID()), iron, 64)
+        long haggledValue = service.quote(village, new com.devscafe.citymustgrow.core.trade.TraderId(haggler.getUUID()), iron, LOT)
                 .orElseThrow().sellValue();
         helper.assertTrue(haggledValue > plainValue, "the haggler is paid more for the same iron: " + haggledValue + " vs " + plainValue);
         int[] bonuses = new int[2];
