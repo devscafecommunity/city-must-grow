@@ -148,8 +148,26 @@ Cada fatia: testes no core, GameTest, defeitos injetados, docs.
   dias, como acabou, desistir (custa honestidade e a estima de quem pediu).
 - Recompensas desta fatia: relação, conduta e esmeraldas do tesouro da vila (só as que tem).
 - Interruptor: sistema `quests` em `systems` da configuração do servidor.
-- Ainda sem marcador no mapa do reino, títulos nem itens com história (fatias seguintes).
+- Ainda sem títulos nem itens com história (fatias seguintes).
 
 ![Missões no cartão](img/missoes-cartao.png)
 ![Diário de missões](img/missoes-diario.png)
 
+## 10. No mapa
+
+> Pedido (2026-12-19): «as missões têm de interagir com o mapa».
+
+Cada missão tem um sítio no mapa do reino (ver [`mapa-do-reino.md`](mapa-do-reino.md), §8):
+
+- **Onde manda a seguir** vem do plano, que a origem refaz da oferta (por isso é determinístico, como o
+  resto): `core.quest.QuestTargets` dá, por ordem, quem falta ouvir e é preciso, depois quem se pode
+  ouvir; quando a missão já se pode resolver, quem pediu vem à frente. Uma missão acabada não manda a
+  lado nenhum.
+- O servidor põe cada pessoa onde está o seu corpo; fora de vista, no centro da aldeia.
+- Uma **oferta** (de uma aldeia que está no mapa) é um «!» sobre a aldeia, para o jogador saber onde
+  há trabalho, como no Bannerlord.
+- No mapa, a lista de missões encontra-as; o cartão marcha até lá (a marcha segue a pessoa e acaba com
+  a missão) e segue a missão no **minimapa**, com uma seta na borda e a distância e o rumo por baixo.
+- No **diário**, o botão **No mapa** abre o mapa na missão.
+
+![Mapa aberto do diário](img/mapa-aberto-do-diario.png)
