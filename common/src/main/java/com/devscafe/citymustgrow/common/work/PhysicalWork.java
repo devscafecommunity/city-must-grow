@@ -99,6 +99,8 @@ public final class PhysicalWork {
             FARMER, ResourceId.parse("citymustgrow:farmer"),
             WOODCUTTER, ResourceId.parse("citymustgrow:woodcutter"),
             MINER, ResourceId.parse("citymustgrow:miner"));
+    /** The trades a village cannot grow without: its librarian decides what to build, its cartographer sites it. */
+    private static final Set<ResourceId> GOVERNING = Set.of(ResourceId.parse("librarian"), ResourceId.parse("cartographer"));
     /** Off work, a gatherer strolls this close to the center. */
     private static final int WORKER_HOME_RADIUS = 32;
     /** The village's beds are looked up again this often (ten seconds). */
@@ -781,7 +783,7 @@ public final class PhysicalWork {
                 .flatMap(actor -> Townsfolk.tradeId(actor.getVillagerData().profession()).stream()
                         .map(trade -> new LandFirst.Craftsman<>(actor, trade)))
                 .toList();
-        LandFirst.draft(land, held, craftsmen).forEach((actor, job) -> {
+        LandFirst.draft(land, held, craftsmen, GOVERNING).forEach((actor, job) -> {
             candidates.put(actor.getUUID(), actor);
             jobs.put(actor.getUUID(), job);
         });

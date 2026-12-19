@@ -104,9 +104,16 @@ população não crescia: a vila ficava parada para sempre, com a gente à volta
 Regra (`LandFirst`, chamada em `PhysicalWork.staff`): cada ofício da terra (agricultor, lenhador,
 mineiro) que a vila quer e ninguém tem leva **um** artesão. Escolhe-se primeiro alguém do próprio
 ofício (o agricultor vai para os campos), depois alguém cujo ofício outro ainda guarda (o segundo
-pescador) e, por fim, o primeiro que houver. É só um por ofício vazio. Os que nascerem depois ficam
+pescador) e, por fim, o primeiro que houver. O último bibliotecário e o último cartógrafo nunca
+vão: sem eles a vila não decide nem implanta obra nenhuma (`GrowthProgram.held`: `no_cartographer`;
+foi o que a cartógrafa Maria, mandada para a mina, fez à vila no e2e). É só um por ofício vazio. Os que nascerem depois ficam
 com o resto, e quem foi chamado volta à banca um dia depois de a terra deixar de precisar dele
 (`Offices.discharge`, com o ofício guardado no censo).
+
+A mesma vila não ficava calma: um slime além do fosso, a que nenhum guarda chegava, ficava na lista
+das ameaças e as obras esperavam (`not_now`) para sempre. Uma ameaça a que os guardas não acham
+caminho (`outOfReach`) também não chega à vila: deixa de segurar as obras e de contar no livro
+(`LevelDefense.Report.pressing`/`calm`).
 
 ## 6. Por fazer
 

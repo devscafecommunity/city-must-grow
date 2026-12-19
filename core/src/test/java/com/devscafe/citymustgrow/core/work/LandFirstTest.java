@@ -17,6 +17,7 @@ class LandFirstTest {
     private static final ResourceId FISHERMAN = ResourceId.parse("fisherman");
     private static final ResourceId CLERIC = ResourceId.parse("cleric");
     private static final ResourceId LIBRARIAN = ResourceId.parse("librarian");
+    private static final ResourceId CARTOGRAPHER = ResourceId.parse("cartographer");
 
     private static Map<ResourceId, Integer> wanted(int farmers, int woodcutters, int miners) {
         var wanted = new LinkedHashMap<ResourceId, Integer>();
@@ -32,13 +33,14 @@ class LandFirstTest {
 
     @Test
     void a_village_of_craftsmen_sends_one_to_each_land_trade_nobody_holds() {
-        // Vale do Sol, as found in a playtest: six grown-ups, every one at a stall, nobody at the land.
-        var craftsmen = List.of(at("francisco", FISHERMAN), at("andre", FISHERMAN), at("alice", LIBRARIAN),
-                at("maria", ResourceId.parse("cartographer")), at("leonor", CLERIC), at("artur", FARMER));
+        // Vale do Sol, as found in a playtest: six grown-ups, every one at a stall, nobody at the land,
+        // nearest the center first. Its cartographer and librarian stay: without them it builds nothing.
+        var craftsmen = List.of(at("maria", CARTOGRAPHER), at("alice", LIBRARIAN), at("leonor", CLERIC),
+                at("artur", FARMER), at("francisco", FISHERMAN), at("andre", FISHERMAN));
 
-        var drafted = LandFirst.draft(wanted(6, 4, 2), Map.of(), craftsmen);
+        var drafted = LandFirst.draft(wanted(6, 4, 2), Map.of(), craftsmen, java.util.Set.of(LIBRARIAN, CARTOGRAPHER));
 
-        assertThat(drafted).containsOnlyKeys("francisco", "andre", "artur");
+        assertThat(drafted).containsOnlyKeys("artur", "francisco", "leonor");
         assertThat(drafted.values()).containsExactlyInAnyOrder(FARMER, WOODCUTTER, MINER);
     }
 
@@ -86,6 +88,24 @@ class LandFirstTest {
         var drafted = LandFirst.draft(wanted(1, 1, 1), Map.of(), List.of(at("leonor", CLERIC)));
 
         assertThat(drafted).containsExactly(Map.entry("leonor", FARMER));
+    }
+
+    @Test
+    void the_last_librarian_and_cartographer_keep_their_posts_the_village_needs_them_to_build() {
+        // Playtest: Maria, the only cartographer, went to the mine, and the village could site nothing.
+        var kept = java.util.Set.of(LIBRARIAN, CARTOGRAPHER);
+        var drafted = LandFirst.draft(wanted(0, 1, 1), Map.of(),
+                List.of(at("maria", CARTOGRAPHER), at("alice", LIBRARIAN), at("leonor", CLERIC)), kept);
+
+        assertThat(drafted).containsExactly(Map.entry("leonor", WOODCUTTER));
+    }
+
+    @Test
+    void a_second_cartographer_may_still_go() {
+        var drafted = LandFirst.draft(wanted(0, 1, 0), Map.of(),
+                List.of(at("maria", CARTOGRAPHER), at("rui", CARTOGRAPHER)), java.util.Set.of(CARTOGRAPHER));
+
+        assertThat(drafted).containsExactly(Map.entry("maria", WOODCUTTER));
     }
 
     @Test
