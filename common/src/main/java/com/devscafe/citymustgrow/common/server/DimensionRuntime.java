@@ -270,7 +270,9 @@ public final class DimensionRuntime {
                 personas);
         var defense = new LevelDefense(level, villages, content::content, personas, network)
                 .mannedOn(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.wallWalk(village))
-                        .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE));
+                        .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE))
+                .gatedBy(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.gatesOf(village))
+                        .orElse(java.util.List.of()));
         growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
         var dimensionName = level.dimension().identifier().toString();
         var colony = level.dimension() == Level.OVERWORLD
@@ -297,7 +299,8 @@ public final class DimensionRuntime {
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
                 remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
                         java.util.Optional.of(() -> content.content().materials()))
-                        .shelteringWhen(village -> defense.underAttack(village.id()))),
+                        .shelteringWhen(village -> defense.underAttack(village.id()))
+                        .guardedBy(defense::guardCap)),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),

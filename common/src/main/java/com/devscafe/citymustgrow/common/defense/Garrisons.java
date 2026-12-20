@@ -66,13 +66,35 @@ final class Garrisons {
      */
     static GarrisonPanel of(ServerLevel level, Village village, int cap, Optional<LevelDefense.Report> report,
                             List<UUID> lent, MarketOffer.Anchor anchor, Personas personas, TroopsSavedData troops) {
+        return of(level, village, cap, report, lent, anchor, personas, troops, com.devscafe.citymustgrow.core.defense.GuardRecruitment.defaults());
+    }
+
+    /** As above, with {@code recruitment} to price the troops the player may hire outright for emeralds. */
+    static GarrisonPanel of(ServerLevel level, Village village, int cap, Optional<LevelDefense.Report> report,
+                            List<UUID> lent, MarketOffer.Anchor anchor, Personas personas, TroopsSavedData troops,
+                            com.devscafe.citymustgrow.core.defense.GuardRecruitment recruitment) {
         return of(level, village, cap, report, lent, anchor, personas.tree(), troops,
-                office -> office.isEmpty() ? Optional.empty() : personas.get(ResourceId.parse(office)));
+                office -> office.isEmpty() ? Optional.empty() : personas.get(ResourceId.parse(office)), recruitable(recruitment));
+    }
+
+    /** One the village could hire outright for each archetype it fields, cheapest first, no two alike. */
+    private static List<GarrisonPanel.Recruit> recruitable(com.devscafe.citymustgrow.core.defense.GuardRecruitment recruitment) {
+        return recruitment.archetypes().stream().distinct()
+                .map(archetype -> new GarrisonPanel.Recruit(archetype.toString(),
+                        com.devscafe.citymustgrow.core.defense.GuardRecruitment.emeraldPrice(archetype)))
+                .sorted(Comparator.comparingLong(GarrisonPanel.Recruit::price))
+                .toList();
     }
 
     private static GarrisonPanel of(ServerLevel level, Village village, int cap, Optional<LevelDefense.Report> report,
                                     List<UUID> lent, MarketOffer.Anchor anchor, TroopTree tree, TroopsSavedData troops,
                                     Function<String, Optional<Persona>> personas) {
+        return of(level, village, cap, report, lent, anchor, tree, troops, personas, List.of());
+    }
+
+    private static GarrisonPanel of(ServerLevel level, Village village, int cap, Optional<LevelDefense.Report> report,
+                                    List<UUID> lent, MarketOffer.Anchor anchor, TroopTree tree, TroopsSavedData troops,
+                                    Function<String, Optional<Persona>> personas, List<GarrisonPanel.Recruit> recruits) {
         Map<UUID, GuardOrder> orders = report.map(found -> found.guards().stream()
                         .collect(Collectors.toMap(GuardOrder::guard, Function.identity(), (first, second) -> first)))
                 .orElse(Map.of());
@@ -107,7 +129,7 @@ final class Garrisons {
                 (int) village.lately(Incidents.Kind.HOSTILES_KILLED), (int) village.lately(Incidents.Kind.VILLAGERS_KILLED),
                 (int) village.lately(Incidents.Kind.BUILDINGS_DAMAGED));
         return new GarrisonPanel(village.name(), cap, village.population(), report.map(LevelDefense.Report::alarm).orElse(false),
-                guards, golems, threats, lately, anchor);
+                guards, golems, threats, lately, anchor, recruits);
     }
 
     private static GarrisonPanel.Guard guard(ServerLevel level, Optional<UUID> id, String name, String office, boolean lent,

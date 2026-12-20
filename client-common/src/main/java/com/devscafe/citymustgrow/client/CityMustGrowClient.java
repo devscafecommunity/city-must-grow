@@ -218,7 +218,7 @@ public final class CityMustGrowClient {
     /** The player used a strategist's table: its village's garrison. */
     public void onGarrisonPanel(com.devscafe.citymustgrow.protocol.GarrisonPanel panel) {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.defense.GarrisonScreen(panel, highlight::show,
-                CityMustGrowClient::send));
+                CityMustGrowClient::send, archetype -> send(new com.devscafe.citymustgrow.protocol.GarrisonHire(archetype))));
     }
 
     /** The server sent a talk in a tavern (someone there was used, or an act answered): refreshed in place if it is open. */

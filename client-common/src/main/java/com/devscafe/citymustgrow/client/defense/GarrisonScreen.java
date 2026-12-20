@@ -41,6 +41,7 @@ public final class GarrisonScreen extends KitScreen {
     private final GarrisonPanel panel;
     private final IntConsumer pointOut;
     private final Consumer<GarrisonBranch> choose;
+    private final Consumer<String> hire;
     /** Who is on the stage: known by their face's body and name. */
     private final Picked<GarrisonPanel.Guard> picked = new Picked<>(guard -> java.util.List.of(guard.face().who(), guard.name()));
 
@@ -50,10 +51,16 @@ public final class GarrisonScreen extends KitScreen {
 
     /** {@code choose} sends the branch the player chose for a soldier (decision arvores-de-tropas §4). */
     public GarrisonScreen(GarrisonPanel panel, IntConsumer pointOut, Consumer<GarrisonBranch> choose) {
+        this(panel, pointOut, choose, archetype -> { });
+    }
+
+    /** {@code hire} sends the archetype the player pays emeralds to hire outright (decision muralhas-e-guardas). */
+    public GarrisonScreen(GarrisonPanel panel, IntConsumer pointOut, Consumer<GarrisonBranch> choose, Consumer<String> hire) {
         super(Component.translatable("citymustgrow.garrison.title", panel.village()));
         this.panel = panel;
         this.pointOut = pointOut;
         this.choose = choose;
+        this.hire = hire;
     }
 
     public GarrisonPanel panel() {
@@ -110,9 +117,38 @@ public final class GarrisonScreen extends KitScreen {
                         .selected(guard -> picked.is(guard, panel.guards()))
                         .onPick(picked::pick)
                         .grow();
-        var left = ui.column(summary, ui.column(header, guards).grow()).gap(ui.theme().spacing().medium()).grow();
+        var left = ui.column(summary, hireRow(ui), ui.column(header, guards).grow()).gap(ui.theme().spacing().medium()).grow();
         return ui.window(ui.header(title), ui.row(left, stage(ui)).alignAcross(Align.STRETCH).grow(),
                 ui.footer(pointOut(ui), ui.button(Component.translatable("gui.done"), this::onClose).width(Sizing.fixed(64))));
+    }
+
+    /**
+     * The troops the player may hire outright for emeralds (decision muralhas-e-guardas): a button
+     * per archetype, enabled only while the garrison has room and the player's own purse can pay.
+     * Nothing shown when the village offers none (no table wired to it, an old server).
+     */
+    private Widget hireRow(Ui ui) {
+        if (panel.recruits().isEmpty()) {
+            return ui.gap(0);
+        }
+        return ui.row(panel.recruits().stream().map(recruit -> hireButton(ui, recruit)).toArray(Widget[]::new));
+    }
+
+    private Widget hireButton(Ui ui, GarrisonPanel.Recruit recruit) {
+        var label = Component.translatable("citymustgrow.garrison.hire.button", VillageNames.job(recruit.archetype()), recruit.price());
+        return ui.button(label, () -> hire.accept(recruit.archetype()))
+                .enabled(() -> hasRoom() && canAfford(recruit.price()))
+                .tooltip(Component.translatable("citymustgrow.garrison.hire.tooltip"));
+    }
+
+    private boolean hasRoom() {
+        return panel.serving() < panel.cap();
+    }
+
+    /** Whether the player themself carries enough emeralds: their own purse, never the village's stock. */
+    private boolean canAfford(long price) {
+        return minecraft != null && minecraft.player != null
+                && minecraft.player.getInventory().countItem(net.minecraft.world.item.Items.EMERALD) >= price;
     }
 
     /** The soldier picked, whole on the stage with their troop over them; what they were last told by the pointer. */
