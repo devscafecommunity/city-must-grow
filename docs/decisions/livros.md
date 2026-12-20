@@ -109,7 +109,8 @@ cada vez que esta se abre e depois de cada uso de um livro.
 ![Separador Leitura](img/livros-separador.png)
 ![Livro guardado no baú de ender: a leitura espera](img/livros-longe.png)
 ![A citação ao fechar o livro](img/livros-citacao.png)
-![Perk aprendido num livro](img/livros-perk.png)
+![Depois de fechar: livros lidos e o perk aprendido](img/livros-depois.png)
+![Perk aprendido num livro, ao lado do escolhido](img/livros-perk.png)
 
 ## 8. Onde arranjar livros (por agora)
 
