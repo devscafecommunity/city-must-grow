@@ -742,8 +742,19 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
                 return !underOrders() && super.canContinueToUse();
             }
         });
-        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
-        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        // Eyes front at a post in formation (decision formacoes): no looking about.
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8) {
+            @Override
+            public boolean canUse() {
+                return !drill.eyesFront(level().getGameTime()) && super.canUse();
+            }
+        });
+        goalSelector.addGoal(8, new RandomLookAroundGoal(this) {
+            @Override
+            public boolean canUse() {
+                return !drill.eyesFront(level().getGameTime()) && super.canUse();
+            }
+        });
         // Only combatants pick fights; the others keep out of them, even when hit.
         targetSelector.addGoal(1, new HurtByTargetGoal(this) {
             @Override
@@ -754,7 +765,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             }
         });
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Mob.class, 5, true, false,
-                (target, level) -> combatant && (target instanceof Enemy && !(target instanceof Creeper) || Foes.foe(this, target))));
+                (target, level) -> combatant && (target instanceof Enemy && !(target instanceof Creeper) || Foes.foe(this, target))
+                        // Holding a post in formation (decision formacoes), only foes near it.
+                        && drill.mayEngage(target.getX(), target.getZ(), level.getGameTime())));
     }
 
     /** The hand holding the bow: the main hand unless only the off hand has one. */

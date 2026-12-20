@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 /**
  * The formations on the HUD (decision formacoes §4): the orders' menu open on the left, numbered as
  * the keys that pick each line; and, while the player commands anyone, a line per class of troops
- * in the bottom-right corner with how many men and their standing orders.
+ * on the right, below the middle, with how many men and their standing orders.
  */
 public final class FormationHud {
 
@@ -53,7 +53,7 @@ public final class FormationHud {
     private void menu(GuiGraphics graphics, Font font) {
         var title = menu.title().stream().map(Component::translatable).toList();
         var entries = menu.entries();
-        var hint = Component.translatable(FormationWords.PREFIX + "hint", FormationKeys.MENU.getTranslatedKeyMessage());
+        var hint = Component.translatable(menu.hint(), FormationKeys.MENU.getTranslatedKeyMessage());
         int width = Math.max(font.width(hint), Math.max(title.stream().mapToInt(font::width).max().orElse(0),
                 entries.stream().mapToInt(entry -> font.width(entry.key() + "  ") + font.width(Component.translatable(entry.words())))
                         .max().orElse(0))) + 2 * PADDING;
@@ -78,10 +78,12 @@ public final class FormationHud {
 
     private static void standing(GuiGraphics graphics, Font font, FormationState state) {
         var lines = state.lines().stream().map(FormationHud::line).toList();
+        // On the right, a little below the middle: clear of the hotbar, the minimap and the toasts.
+        int top = graphics.guiHeight() / 2 + LINE;
         for (int i = 0; i < lines.size(); i++) {
-            var line = lines.get(lines.size() - 1 - i);
+            var line = lines.get(i);
             int width = font.width(line);
-            int y = graphics.guiHeight() - MARGIN - (i + 1) * LINE;
+            int y = top + i * LINE;
             graphics.fill(graphics.guiWidth() - MARGIN - width - 2 * PADDING, y - 2, graphics.guiWidth() - MARGIN, y + LINE - 2, BACKGROUND);
             graphics.drawString(font, line, graphics.guiWidth() - MARGIN - PADDING - width, y, TEXT);
         }

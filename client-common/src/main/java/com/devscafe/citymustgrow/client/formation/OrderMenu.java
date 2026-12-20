@@ -101,6 +101,11 @@ public final class OrderMenu {
         };
     }
 
+    /** What the formations key does now: close the menu from the groups, else go back a page. */
+    public String hint() {
+        return FormationWords.PREFIX + (page == Page.GROUPS ? "hint_close" : "hint");
+    }
+
     /** The lines of the page open, numbered from 1. */
     public List<Entry> entries() {
         List<String> words = switch (page) {

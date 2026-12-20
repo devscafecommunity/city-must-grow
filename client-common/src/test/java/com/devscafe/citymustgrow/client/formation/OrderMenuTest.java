@@ -118,10 +118,12 @@ class OrderMenuTest {
         assertThat(menu.title()).isEmpty();
         menu.key();
         assertThat(menu.title()).containsExactly("citymustgrow.formation.menu");
+        assertThat(menu.hint()).isEqualTo("citymustgrow.formation.hint_close");
         assertThat(menu.entries()).containsExactly(new OrderMenu.Entry(1, "citymustgrow.formation.group.all"),
                 new OrderMenu.Entry(2, "citymustgrow.formation.group.infantry"), new OrderMenu.Entry(3, "citymustgrow.formation.group.ranged"),
                 new OrderMenu.Entry(4, "citymustgrow.formation.group.cavalry"));
         menu.press(2);
+        assertThat(menu.hint()).isEqualTo("citymustgrow.formation.hint");
         assertThat(menu.title()).containsExactly("citymustgrow.formation.group.infantry");
         assertThat(menu.entries()).extracting(OrderMenu.Entry::words).containsExactly("citymustgrow.formation.category.movement",
                 "citymustgrow.formation.category.formation", "citymustgrow.formation.category.fire", "citymustgrow.formation.category.riding");
@@ -143,6 +145,7 @@ class OrderMenuTest {
     @Test
     void every_word_of_the_menu_and_the_hud_is_in_both_languages() throws IOException {
         var keys = new ArrayList<String>(List.of("key.citymustgrow.formations", "citymustgrow.formation.menu", "citymustgrow.formation.hint",
+                "citymustgrow.formation.hint_close",
                 "citymustgrow.formation.line", "citymustgrow.formation.shout", "citymustgrow.formation.nobody"));
         Stream.of(Group.values()).map(FormationWords::group).forEach(keys::add);
         Stream.of(Category.values()).map(FormationWords::category).forEach(keys::add);

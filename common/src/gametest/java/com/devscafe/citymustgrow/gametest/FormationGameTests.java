@@ -22,7 +22,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Husk;
 
 /**
  * The formations in the world (decision formacoes): a retinue ordered to hold forms its line where
@@ -35,8 +36,8 @@ final class FormationGameTests {
     static final ResourceId FOOTMAN = ResourceId.parse("citymustgrow:troop/plains/footman");
     static final ResourceId ARCHER = ResourceId.parse("citymustgrow:troop/plains/archer");
     static final ResourceId KNIGHT = ResourceId.parse("citymustgrow:troop/plains/knight");
-    /** Closer than this to his post a man stands at it. */
-    private static final double AT_POST = 1.3;
+    /** Closer than this to his post a man stands at it (a walk ends at the middle of a block). */
+    private static final double AT_POST = 1.6;
 
     private FormationGameTests() {
     }
@@ -91,15 +92,24 @@ final class FormationGameTests {
         return posts(player, retinue).stream().allMatch(post -> fromPost(body(player, post.id()), post) < within);
     }
 
-    private static Zombie dummy(GameTestHelper helper, BlockPos at) {
-        var zombie = EntityType.ZOMBIE.create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED);
-        zombie.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180, 0);
-        zombie.setNoAi(true);
-        zombie.setInvulnerable(true);
-        zombie.setPersistenceRequired();
-        helper.getLevel().addFreshEntity(zombie);
-        return zombie;
+    /**
+     * A husk that stands still and takes a long time to kill: a foe the troops see as one (an
+     * invulnerable mob is no one's target), that does not burn at noon.
+     */
+    private static Husk dummy(GameTestHelper helper, BlockPos at) {
+        var husk = EntityType.HUSK.create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED);
+        husk.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180, 0);
+        husk.setNoAi(true);
+        husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(DUMMY_HEALTH);
+        husk.setHealth(DUMMY_HEALTH);
+        husk.setPersistenceRequired();
+        helper.getLevel().addFreshEntity(husk);
+        return husk;
     }
+
+    private static final float DUMMY_HEALTH = 1000;
+    /** A man holding may step a little after a foe between two drills; a chase would take him to it. */
+    private static final double STRAY = 4;
 
     /**
      * Four footmen told to hold where the player stands form a line there, facing his way, a step and a
@@ -145,7 +155,7 @@ final class FormationGameTests {
         order(player, Group.RANGED, Order.HOLD_FIRE);
         player.snapTo(middle.getX() + 7.5, middle.getY(), middle.getZ() - 6.5, 0, 0);
         var footmen = List.of("m0", "m1");
-        var zombie = new Zombie[1];
+        var zombie = new Husk[1];
         var drew = new AtomicBoolean();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(allAtPosts(player, retinue, AT_POST), "they form up: " + report(player, retinue)))
@@ -180,11 +190,13 @@ final class FormationGameTests {
         order(player, Group.ALL, Order.HOLD);
         player.snapTo(middle.getX() + 7.5, middle.getY(), middle.getZ() - 7.5, 0, 0);
         var zombie = dummy(helper, stand.offset(0, 0, 14));
+        var strayed = new double[1];
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(allAtPosts(player, retinue, AT_POST), "they form up: " + report(player, retinue)))
-                .thenIdle(60)
+                .thenExecuteFor(80, () -> posts(player, retinue).forEach(post ->
+                        strayed[0] = Math.max(strayed[0], fromPost(body(player, post.id()), post))))
                 .thenExecute(() -> {
-                    helper.assertTrue(allAtPosts(player, retinue, 2.5), "they keep their places, the zombie far: " + report(player, retinue));
+                    helper.assertTrue(strayed[0] < STRAY, "they keep their places, the foe far: strayed " + strayed[0]);
                     order(player, Group.ALL, Order.CHARGE);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(bodies(player).stream().allMatch(body -> body.distanceTo(zombie) < 3),

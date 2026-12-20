@@ -2540,6 +2540,7 @@
   "key.citymustgrow.formations": "Ordens às tropas (formações)",
   "citymustgrow.formation.menu": "Ordens — a quem?",
   "citymustgrow.formation.hint": "%s: voltar",
+  "citymustgrow.formation.hint_close": "%s: fechar",
   "citymustgrow.formation.line": "%s (%s):",
   "citymustgrow.formation.shout": "%s: %s!",
   "citymustgrow.formation.nobody": "Ninguém sob o teu comando",

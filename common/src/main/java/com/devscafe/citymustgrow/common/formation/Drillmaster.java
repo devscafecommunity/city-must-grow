@@ -26,10 +26,13 @@ import net.minecraft.world.phys.Vec3;
  */
 final class Drillmaster {
 
-    /** Closer than this to his place he stands there. */
-    static final double THERE = 1.0;
+    /**
+     * Closer than this to his place he stands there: a walk ends at the middle of the block his place
+     * is in, up to ~0.7 off a place between blocks.
+     */
+    static final double THERE = 1.5;
     /** A foe this close to his place is fought from it; farther, he lets it be and keeps his place. */
-    static final double ENGAGE = 10;
+    static final double ENGAGE = Drill.REACH;
     /** On a charge he looks this far for a foe. */
     static final double CHARGE_SIGHT = 24;
     /** On a charge he never runs farther than this from his player. */
@@ -77,6 +80,7 @@ final class Drillmaster {
     /** Holds his place: fights what comes near it, from it if he shoots; else goes back and faces the front. */
     private static void keep(Actor body, Post post, long until) {
         var place = new Vec3(post.at().x(), post.at().y(), post.at().z());
+        body.drill().postUntil(place.x, place.z, until);
         if (body.holdsRangedWeapon()) {
             // A shooter in formation shoots from where he stands and chases nothing.
             body.holdGroundUntil(until);
@@ -102,6 +106,7 @@ final class Drillmaster {
             return;
         }
         body.getNavigation().stop();
+        body.drill().eyesFrontUntil(until);
         face(body, (float) post.facing());
     }
 
