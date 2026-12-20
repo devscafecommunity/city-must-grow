@@ -2,7 +2,6 @@ package com.devscafe.citymustgrow.core.quest;
 
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import com.devscafe.citymustgrow.core.social.Line;
-import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,10 +79,5 @@ public final class ErrandSource implements QuestSource {
         int pitch = Math.floorMod(offer.origin().hashCode(), PITCHES);
         return new QuestPlan(Line.of(key + "title", giver), new Line(key + "pitch." + pitch, "", words), List.of(step), choices,
                 errand.days(offer), errand.given(offer));
-    }
-
-    /** Whether {@code person} is one the errand falls to. */
-    boolean asks(Inhabitant person) {
-        return errand.asks().test(person);
     }
 }

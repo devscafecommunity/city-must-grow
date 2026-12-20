@@ -93,12 +93,12 @@ final class ErrandClientTests {
         context.runOnClient(client -> ((KingdomMapScreen) client.screen).show(KingdomMapScreen.Section.LEGEND));
         context.waitTicks(5);
         context.takeScreenshot("errands_on_the_map_legend");
-        // The legend scrolled with the wheel to its end: the errands' seals.
+        // The legend scrolled with the wheel down to the errands' seals.
         context.getInput().setCursorPos(680, 250);
-        context.getInput().scroll(-30);
+        context.getInput().scroll(-4);
         context.waitTicks(3);
         context.getInput().setCursorPos(0, 0);
-        context.takeScreenshot("errands_on_the_map_legend_end");
+        context.takeScreenshot("errands_on_the_map_legend_seals");
         context.setScreen(() -> null);
         quiet(context);
         context.waitTicks(3);
