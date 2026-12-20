@@ -143,7 +143,7 @@ public final class SheetScreen extends KitScreen {
                 .width(Sizing.fill());
         var names = List.<Component>of(Component.translatable("citymustgrow.sheet.tab.character"),
                 Component.translatable("citymustgrow.sheet.tab.perks", sheet.points()),
-                Component.translatable("citymustgrow.sheet.tab.arms"),
+                Component.translatable("citymustgrow.arms.tab"),
                 Component.translatable("citymustgrow.sheet.tab.quests", sheet.quests().size()),
                 Component.translatable("citymustgrow.sheet.tab.stats"),
                 Component.translatable("citymustgrow.reading.tab"));

@@ -2030,7 +2030,7 @@
   "item.citymustgrow.longbow": "Longbow",
   "item.citymustgrow.javelin": "Javelin",
   "entity.citymustgrow.javelin": "Javelin",
-  "citymustgrow.sheet.tab.arms": "Arms",
+  "citymustgrow.arms.tab": "Arms",
   "citymustgrow.arms.raised": "%s proficiency rose to level %s",
   "citymustgrow.arms.proficiency.one_handed": "One-handed",
   "citymustgrow.arms.proficiency.two_handed": "Two-handed",

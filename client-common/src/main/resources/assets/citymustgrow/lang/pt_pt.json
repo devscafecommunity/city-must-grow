@@ -2030,7 +2030,7 @@
   "item.citymustgrow.longbow": "Arco Longo",
   "item.citymustgrow.javelin": "Dardo",
   "entity.citymustgrow.javelin": "Dardo",
-  "citymustgrow.sheet.tab.arms": "Armas",
+  "citymustgrow.arms.tab": "Armas",
   "citymustgrow.arms.raised": "A proficiência %s subiu para o nível %s",
   "citymustgrow.arms.proficiency.one_handed": "Uma mão",
   "citymustgrow.arms.proficiency.two_handed": "Duas mãos",
