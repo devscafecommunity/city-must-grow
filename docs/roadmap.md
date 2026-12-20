@@ -878,6 +878,15 @@ aba nova do cartão de identidade.
 - [ ] Fatia 2: tropas com as armas novas, aço e armas de aço, escudos com as cores das culturas,
       perks de armas.
 - [ ] Fatia 3: golpes dirigidos, aparar, lança de cavaleiro (`kinetic_weapon`).
+## Bandidos e a desvantagem
+Decisão em [`decisions/bandidos-e-desvantagem.md`](decisions/bandidos-e-desvantagem.md): encontros com
+bandidos na estrada decididos pelo grupo e pelos valores do jogador, sobre uma conta de poder agnóstica
+(a **desvantagem**, `core.power`), e o esconderijo de bandidos no mapa, que atrai encontros e ataca as
+vilas à volta.
+- [x] Fatia 1: desvantagem, tentação e postura; encontros com pausa, orçamento e poupados; bandos por
+      paisagem que exigem, atacam ou fogem; esconderijo gerado com chefe; ataques às vilas; mapa; config.
+- [ ] Fatia 2: pagar a exigência, render-se, prisioneiros.
+- [ ] Fatia 3: missões de limpar esconderijos, bandos que se movem no mapa.
 
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.

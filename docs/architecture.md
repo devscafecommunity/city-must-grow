@@ -980,4 +980,20 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   `ArmsViews`.
 - **Rede.** `ArmsView` (servidor → cliente, antes de cada ficha), protocolo 33; a aba
   `client.arms.ArmsTab` no `SheetScreen`.
+## Bandidos e a desvantagem (`core.power`, `core.bandit`, decisão [`bandidos-e-desvantagem.md`](decisions/bandidos-e-desvantagem.md))
+
+- **Poder (`core.power`, puro; não vê nada além de si e de `java`).** `Fighter` (vida, armadura, dano,
+  perícia → poder), `Strength` (lei quadrática de Lanchester), `Disadvantage` (log₂ da razão das
+  forças, antissimétrica e monótona, provada com jqwik), `Valuables` (valor e tentação) e `Stance`
+  (exigir, atacar, fugir; aguentar ou debandar).
+- **Bandidos (`core.bandit`, puro; vê `kernel`, `village` e `power`).** `BanditSettings` (secção
+  `bandits` da config), `EncounterOdds` (regras que poupam numa tabela, fatores da probabilidade,
+  sorteio por mundo/jogador/verificação), `Ledger`, `Traveller`, `BanditKind`/`BanditBand` (tropas e
+  bandos por paisagem), `HutSites` (um sítio por região de 768 blocos, pela semente), `HutPlan` (o
+  gerador da cabana) e `HutRaids`.
+- **Mundo (`common.bandit`).** `Bandits` (fachada: verificação de 30 em 30 s, bandos, mapa; sistema
+  `BANDITS`), `BandSteering` (o que um bando faz a cada segundo), `Hideouts` (erguer, guardar,
+  limpar, ataques), `BanditSavedData` (`citymustgrow_bandits`), `FighterOf`, `PlayerValuables`,
+  `HutBuilder`, `Ground`, `BanditDebug`; `common.actor.Foes` (a marca `citymustgrow.outlaw`, que os
+  combatentes atacam, as pessoas evitam e a defesa conta como ameaça).
 

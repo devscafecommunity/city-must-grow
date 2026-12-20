@@ -115,6 +115,9 @@ class BanditRulesTest {
                     t.hutDistance(), t.villageDistance(), false);
             assertThat(EncounterOdds.of(newcomer, Ledger.NONE, ON).spared()).contains(EncounterOdds.Spared.NEW_PLAYER);
         }
+        var seasoned = new Traveller(t.tick(), t.day(), 2, true, false, t.party(), t.valuables(), false, t.hutDistance(),
+                t.villageDistance(), false);
+        assertThat(EncounterOdds.of(seasoned, Ledger.NONE, ON).spared()).isEmpty();
         var home = new Traveller(t.tick(), t.day(), 10, true, true, t.party(), t.valuables(), false, t.hutDistance(),
                 t.villageDistance(), false);
         assertThat(EncounterOdds.of(home, Ledger.NONE, ON).spared()).contains(EncounterOdds.Spared.VILLAGE_LAND);
@@ -265,6 +268,7 @@ class BanditRulesTest {
         assertThat(near).isBetween(620L, 820L);
         assertThat(far).isBetween(20L, 120L);
         assertThat(IntStream.range(0, 2000).filter(day -> HutRaids.raids(1, 2, 3, day, 0, 4, ON)).count()).isZero();
+        assertThat(IntStream.range(0, 2000).filter(day -> HutRaids.raids(1, 2, 3, day, 0, 5, ON)).count()).isPositive();
         var off = new BanditSettings(false, 2, 12_000, 2, 25, 300, 160, 192, 400, 5);
         assertThat(IntStream.range(0, 200).filter(day -> HutRaids.raids(1, 2, 3, day, 0, 30, off)).count()).isZero();
         assertThat(HutRaids.raids(1, 2, 3, 7, 50, 30, ON)).isEqualTo(HutRaids.raids(1, 2, 3, 7, 50, 30, ON));

@@ -188,7 +188,12 @@ public final class Hideouts {
         double length = Math.max(1, Math.hypot(dx, dz));
         int x = (int) Math.round(center.getX() + dx / length * RAID_FROM);
         int z = (int) Math.round(center.getZ() + dz / length * RAID_FROM);
-        var spot = Ground.stand(level, x, center.getY(), z).orElse(center);
+        return raid(level, hut, village, Ground.stand(level, x, center.getY(), z).orElse(center));
+    }
+
+    /** {@code hut} sends a raiding party at {@code village} now, from {@code spot}. */
+    public Optional<Band> raid(ServerLevel level, BanditSavedData.Hut hut, Village village, BlockPos spot) {
+        var center = center(village);
         var random = SimRandom.seeded(level.getSeed()).fork(hut.key()).fork(villageKey(village)).fork(level.getGameTime());
         var band = bandits.spawn(level, Band.Purpose.RAID, Optional.empty(), hut.key(), Optional.of(village.id()), center, spot,
                 BanditBand.raiders(landscape(hut), random), false);

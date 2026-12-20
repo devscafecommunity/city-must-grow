@@ -153,14 +153,17 @@ p = base × fraqueza × noite × esconderijo × ermo × engodo,  no máximo max_
 | ermo | 1,25 longe (> 256 blocos) de qualquer vila |
 | engodo | `1 + tentação / 2` |
 
-Exemplos de um dia (20 min) inteiro no ermo:
+Exemplos de um dia (20 min) inteiro no ermo (números do `BanditRulesTest`):
 
 | Quem | p por verificação | Encontros esperados por dia |
 |---|---|---|
-| sozinho, de ferro | 6,3 % | ~2 (o máximo), um a cada ~8 min depois da pausa |
-| com um companheiro | 4,0 % | ~1–2 |
-| com quatro mercenários | 0,6 % | ~0,2 (um a cada 5 dias) |
-| sozinho ao pé de um esconderijo, à noite | 28 % | o máximo, logo depois da pausa |
+| sozinho, de ferro | 6,3 % | ~1,1 (um a cada ~8 min depois da pausa de meio dia) |
+| com um companheiro de ferro | 3,5 % | ~0,8 |
+| com quatro mercenários | 0,55 % | ~0,2 (um a cada 5 dias) |
+| sozinho ao pé de um esconderijo, à noite | 28 % | ~1,7 (quase o máximo de 2) |
+
+Numa semana simulada de um jogador sozinho (verificado a cada 30 s, como o servidor faz) há entre 4 e 14
+encontros, nunca mais de 2 num dia e nunca dois a menos de meio dia um do outro.
 
 ### 3.3 O bando (`BanditBand.compose`)
 
@@ -169,7 +172,7 @@ Exemplos de um dia (20 min) inteiro no ermo:
 
 | Tropa | Nível | Onde | Equipamento |
 |---|---|---|---|
-| `bandit/looter` salteador | 1 | todo o lado | machado de pedra, capuz de couro |
+| `bandit/looter` salteador | 1 | todo o lado | espada de pau, capuz e gibão de couro |
 | `bandit/forest_bandit` bandido da floresta | 2 | floresta, taiga, selva, cerejeiras, pântano, planícies | arco, couro |
 | `bandit/desert_raider` salteador do deserto | 2 | deserto, savana, badlands | espada de ferro, couro |
 | `bandit/mountain_bandit` bandido da montanha | 3 | montanha, neve, taiga, badlands | machado de ferro, malha |

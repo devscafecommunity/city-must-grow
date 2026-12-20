@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_odds_spare_a_new_player_and_keep_a_cooldown",
+  "environment": "citymustgrow:bandits",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}
