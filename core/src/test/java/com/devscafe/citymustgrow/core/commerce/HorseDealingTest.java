@@ -47,7 +47,6 @@ class HorseDealingTest {
             for (var lot : HorseDealing.today(SEED, day, 20, 0)) {
                 assertThat(lot.stats().within(lot.grade())).as(lot.toString()).isTrue();
                 assertThat(lot.coat()).isBetween(0, HorseDealing.COATS - 1);
-                assertThat(lot.markings()).isBetween(0, HorseDealing.MARKINGS - 1);
                 assertThat(lot.stats().health()).isEqualTo(Math.rint(lot.stats().health()));
             }
         }
@@ -98,6 +97,15 @@ class HorseDealingTest {
             assertThat(HorseDealing.buyBack(grade, horse, perks)).as("perks " + perks)
                     .isLessThan(HorseDealing.price(grade, horse, 99, perks));
         }
+    }
+
+    @Test
+    void a_horse_brought_in_reads_as_the_best_grade_it_reaches_in_speed_and_health() {
+        assertThat(HorseDealing.gradeOf(new HorseStats(0.30, 0.7, 28))).isEqualTo(HorseGrade.DESTRIER);
+        // Fast but frail: a courser, not a warhorse.
+        assertThat(HorseDealing.gradeOf(new HorseStats(0.30, 0.7, 22))).isEqualTo(HorseGrade.COURSER);
+        assertThat(HorseDealing.gradeOf(new HorseStats(0.22, 0.7, 30))).isEqualTo(HorseGrade.HACKNEY);
+        assertThat(HorseDealing.gradeOf(new HorseStats(0.12, 0.4, 15))).isEqualTo(HorseGrade.NAG);
     }
 
     @Test

@@ -30,9 +30,8 @@ public final class HorseDealing {
     /** A horse's worth runs from this share of its grade's base price (its worst) to that plus {@link #QUALITY_SPAN}. */
     static final double WORST_SHARE = 0.75;
     static final double QUALITY_SPAN = 0.5;
-    /** Vanilla's horse coats and markings. */
+    /** Vanilla's horse coats. */
     public static final int COATS = 7;
-    public static final int MARKINGS = 5;
     /** Blocks a second for one unit of vanilla's movement speed attribute, on a horse. */
     static final double BLOCKS_PER_SECOND_PER_SPEED = 42.16;
     private static final long WHOLE = 10_000;
@@ -63,10 +62,23 @@ public final class HorseDealing {
             var grade = pick(grades, random);
             var stats = new HorseStats(grade.speed().at(best(random, looks)), grade.jump().at(best(random, looks)),
                     Math.round(grade.health().at(best(random, looks))));
-            lots.add(new HorseLot(i, grade, stats, random.nextInt(COATS), random.nextInt(MARKINGS),
-                    price(grade, stats, riding, perkBasisPoints)));
+            lots.add(new HorseLot(i, grade, stats, random.nextInt(COATS), price(grade, stats, riding, perkBasisPoints)));
         }
         return List.copyOf(lots);
+    }
+
+    /**
+     * The grade a horse brought in reads as (a deed's, or one tamed in the wild): the best grade it
+     * reaches in speed and in health; a nag below them all.
+     */
+    public static HorseGrade gradeOf(HorseStats stats) {
+        var grades = HorseGrade.values();
+        for (int i = grades.length - 1; i > 0; i--) {
+            if (stats.speed() >= grades[i].speed().low() && stats.health() >= grades[i].health().low()) {
+                return grades[i];
+            }
+        }
+        return HorseGrade.NAG;
     }
 
     /** Emeralds a horse is worth to the dealer, before anyone haggles. */
