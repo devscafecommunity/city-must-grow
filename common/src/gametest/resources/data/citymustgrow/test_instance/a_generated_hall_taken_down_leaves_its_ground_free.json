@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_generated_hall_taken_down_leaves_its_ground_free",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 100
+}
