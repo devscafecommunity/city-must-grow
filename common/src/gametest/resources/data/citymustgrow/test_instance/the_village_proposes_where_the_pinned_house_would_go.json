@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_village_proposes_where_the_pinned_house_would_go",
+  "environment": "citymustgrow:hand",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}

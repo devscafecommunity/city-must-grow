@@ -81,13 +81,16 @@ final class HandGameTests {
         var hands = mod.hands();
         var book = dimension.growth().governed();
         try {
+            boolean standsIn = dimension.villageAt(player.blockPosition()).filter(found -> found.id().equals(village.id())).isPresent();
             boolean survivalRefused = hands.open(player).isEmpty()
                     && hands.act(player, HandAct.markZone(HandView.ZoneKind.KEEP_CLEAR, center.x() + 5, center.z() + 5,
                             center.x() + 12, center.z() + 12)).isEmpty();
             player.setGameMode(GameType.CREATIVE);
             boolean creativeRefused = hands.open(player).isEmpty();
             player.setGameMode(GameType.SURVIVAL);
-            server.getPlayerList().op(player.nameAndId());
+            // The test server gives its operators no level of their own: a gamemaster, as a real server gives them.
+            server.getPlayerList().op(player.nameAndId(), Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER),
+                    Optional.empty());
             boolean opRefused = hands.open(player).isEmpty();
             player.setGameMode(GameType.CREATIVE);
             var opened = hands.open(player);
@@ -103,6 +106,7 @@ final class HandGameTests {
             var demoted = hands.act(player, HandAct.clearZone(center.x() + 6, center.z() + 6));
             var still = book.of(village.id());
 
+            helper.assertTrue(standsIn, "the player stands in the village: " + player.blockPosition());
             helper.assertTrue(survivalRefused, "a survival player neither opens the plan nor gives orders");
             helper.assertTrue(creativeRefused, "a creative player who is no operator does not open the plan");
             helper.assertTrue(opRefused, "an operator out of creative does not open the plan");
@@ -151,6 +155,31 @@ final class HandGameTests {
                 "the pinned " + other.get() + " is tried first: " + attempts);
         helper.assertTrue(attempts.getFirst().outcome() != Outcome.STARTED || left.pin().isEmpty(),
                 "a pinned building that started is done with: " + left);
+        helper.succeed();
+    }
+
+    /**
+     * The village proposes where its pinned house would go, inside the zone its governor keeps for
+     * houses; a proposal builds nothing and keeps nothing.
+     */
+    static void theVillageProposesWhereThePinnedHouseWouldGo(GameTestHelper helper) {
+        prepareGround(helper);
+        var village = settled(helper, "Lote Proposto");
+        var center = village.site().center();
+        var houses = new Zone(ZoneKind.RESIDENTIAL, center.x() - 11, center.z() - 11, center.x() + 11, center.z() - 4);
+        var book = new HandOrdersSavedData();
+        book.put(village.id(), Orders.NONE.withZones(list -> {
+            list.add(houses);
+            return list;
+        }).withPin(Optional.of(Pin.of(HOUSE))));
+        var growth = growth(helper).governedBy(book);
+
+        var proposed = growth.propose(village, HOUSE);
+
+        villages(helper).remove(village.id());
+        helper.assertTrue(proposed.filter(lot -> houses.contains(lot.origin().x() + lot.width() / 2, lot.origin().z() + lot.depth() / 2))
+                .isPresent(), "the pinned house would go in the zone for houses " + houses + ": " + proposed);
+        helper.assertTrue(village.construction().isEmpty() && village.plan().lots().size() == 1, "a proposal builds nothing and keeps nothing");
         helper.succeed();
     }
 

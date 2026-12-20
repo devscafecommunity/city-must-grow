@@ -202,8 +202,11 @@ public final class HandScreen extends KitScreen {
         column.add(ui.text(buildingName(lot.building()), Tone.TITLE).width(Sizing.fill()));
         column.add(ui.muted(Component.translatable("citymustgrow.hand.lot." + lot.kind().name().toLowerCase(Locale.ROOT))));
         column.add(ui.muted(Component.translatable("citymustgrow.hand.lot.size", lot.width(), lot.depth(), lot.x(), lot.z())));
-        column.add(ui.button(lot.upgrade().isEmpty() ? Component.translatable("citymustgrow.hand.upgrade.none")
-                        : Component.translatable("citymustgrow.hand.upgrade", buildingName(lot.upgrade())),
+        if (!lot.upgrade().isEmpty()) {
+            column.add(ui.muted(Component.translatable("citymustgrow.hand.upgrade.into", buildingName(lot.upgrade()))).wrap()
+                    .width(Sizing.fill()));
+        }
+        column.add(ui.button(Component.translatable(lot.upgrade().isEmpty() ? "citymustgrow.hand.upgrade.none" : "citymustgrow.hand.upgrade"),
                 () -> send.accept(HandAct.upgrade(lot.x(), lot.z()))).enabled(() -> !lot.upgrade().isEmpty()).width(Sizing.fill()));
         column.add(ui.button(Component.translatable(lot.ordered() ? "citymustgrow.hand.demolish.cancel" : "citymustgrow.hand.demolish"),
                 () -> send.accept(HandAct.demolish(lot.x(), lot.z()))).enabled(() -> lot.demolish() || lot.ordered())
@@ -215,8 +218,10 @@ public final class HandScreen extends KitScreen {
         Box column = ui.column().gap(1);
         column.add(ui.list(view::needs, ROW + 2, (need, index) -> ui.listRow(
                 ui.text(VillageNames.need(need.need()), need.wanted() ? Tone.INK : Tone.MUTED).width(Sizing.fill()),
-                ui.button(Component.literal("\u25b2"), () -> send.accept(HandAct.prioritise(need.need(), -1))).width(Sizing.fixed(12)),
-                ui.button(Component.literal("\u25bc"), () -> send.accept(HandAct.prioritise(need.need(), 1))).width(Sizing.fixed(12)))
+                ui.button(Component.literal("+"), () -> send.accept(HandAct.prioritise(need.need(), -1)))
+                        .<Widget>tooltip(Component.translatable("citymustgrow.hand.need.up")).width(Sizing.fixed(12)),
+                ui.button(Component.literal("-"), () -> send.accept(HandAct.prioritise(need.need(), 1)))
+                        .<Widget>tooltip(Component.translatable("citymustgrow.hand.need.down")).width(Sizing.fixed(12)))
                 .tooltipLines(() -> need.answer().isEmpty() ? List.of(Component.translatable("citymustgrow.hand.need.no_answer"))
                         : List.of(Component.translatable("citymustgrow.hand.need.answer", buildingName(need.answer()))))).grow());
         column.add(ui.button(Component.translatable("citymustgrow.hand.needs.reset"), () -> send.accept(HandAct.resetPriorities()))

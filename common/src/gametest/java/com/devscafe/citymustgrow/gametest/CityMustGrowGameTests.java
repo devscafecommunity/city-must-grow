@@ -402,7 +402,8 @@ public final class CityMustGrowGameTests {
             new Entry("land_kept_clear_leaves_the_village_no_room_there", HandGameTests::landKeptClearLeavesTheVillageNoRoomThere),
             new Entry("a_building_ordered_down_comes_down_first", HandGameTests::aBuildingOrderedDownComesDownFirst),
             new Entry("a_road_ordered_is_trodden_into_the_ground", HandGameTests::aRoadOrderedIsTroddenIntoTheGround),
-            new Entry("the_cartographers_hand_is_crafted_from_a_compass_a_map_and_gold", HandGameTests::theCartographersHandIsCraftedFromACompassAMapAndGold));
+            new Entry("the_cartographers_hand_is_crafted_from_a_compass_a_map_and_gold", HandGameTests::theCartographersHandIsCraftedFromACompassAMapAndGold),
+            new Entry("the_village_proposes_where_the_pinned_house_would_go", HandGameTests::theVillageProposesWhereThePinnedHouseWouldGo));
 
     private CityMustGrowGameTests() {
     }

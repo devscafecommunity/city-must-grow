@@ -50,7 +50,7 @@ class HandWordsTest {
                 assertThat(words.has(key)).as(language + " " + key).isTrue();
             }
             assertThat(words.keySet().stream().filter(key -> key.startsWith("citymustgrow.hand.")).count())
-                    .as(language).isEqualTo(64);
+                    .as(language).isEqualTo(67);
         }
     }
 }
