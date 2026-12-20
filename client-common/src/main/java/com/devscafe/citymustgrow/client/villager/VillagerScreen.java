@@ -1,6 +1,8 @@
 package com.devscafe.citymustgrow.client.villager;
 
 import com.devscafe.citymustgrow.client.village.VillageNames;
+import com.devscafe.citymustgrow.protocol.QuestAct;
+import com.devscafe.citymustgrow.protocol.QuestView;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
 import com.devscafe.citymustgrow.protocol.VillagerSays;
@@ -44,11 +46,15 @@ public final class VillagerScreen extends KitScreen {
     static final List<VillagerAsk.What> DEEDS = List.of(VillagerAsk.What.PERSUADE, VillagerAsk.What.INTIMIDATE,
             VillagerAsk.What.COURT, VillagerAsk.What.PROPOSE, VillagerAsk.What.ELOPE);
 
-    /** The card's tabs: what each asks, how many a row, and whether its buttons are acts with a tip. */
+    /**
+     * The card's tabs: what each asks, how many a row, and whether its buttons are acts with a tip.
+     * The missions' tab asks nothing of its own: it shows the missions about the person.
+     */
     public enum Tab {
         TALK(TOPICS, 4, "citymustgrow.villager.topic."),
         GESTURES(VillagerScreen.GESTURES, 2, "citymustgrow.villager.act."),
-        BOND(DEEDS, 3, "citymustgrow.villager.act.");
+        BOND(DEEDS, 3, "citymustgrow.villager.act."),
+        QUESTS(List.of(), 1, "");
 
         final List<VillagerAsk.What> asks;
         final int perRow;
@@ -74,8 +80,11 @@ public final class VillagerScreen extends KitScreen {
         }
     }
 
-    private final VillagerCard card;
+    private VillagerCard card;
     private final Consumer<CustomPacketPayload> server;
+    /** The mission shown on the missions' tab, and the way to end it picked. */
+    private int quest;
+    private int choice;
     /** What they said last; none yet. */
     private Component speech;
     private int relation;
@@ -105,6 +114,21 @@ public final class VillagerScreen extends KitScreen {
     /** What they said last, if anything (client tests). */
     public java.util.Optional<Component> speech() {
         return java.util.Optional.ofNullable(speech);
+    }
+
+    /**
+     * The server sent the card again (after a mission was taken, asked about or settled): shown in
+     * place if it is this person's, keeping the tab. Whether it was.
+     */
+    public boolean refresh(VillagerCard fresh) {
+        if (fresh.entity() != card.entity()) {
+            return false;
+        }
+        card = fresh;
+        quest = Math.min(quest, Math.max(0, card.quests().size() - 1));
+        choice = 0;
+        rebuild();
+        return true;
     }
 
     /** The tab shown (client tests). */
@@ -160,10 +184,11 @@ public final class VillagerScreen extends KitScreen {
                 .height(Sizing.fixed(SPEECH_LINES * ui.lineHeight() + ui.theme().inside(Frame.INSET).vertical())));
         if (card.known()) {
             var names = java.util.Arrays.stream(Tab.values())
-                    .map(each -> (Component) Component.translatable("citymustgrow.villager.tab." + each.name().toLowerCase(Locale.ROOT)))
+                    .map(each -> (Component) Component.translatable("citymustgrow.villager.tab." + each.name().toLowerCase(Locale.ROOT),
+                            card.quests().size()))
                     .toList();
             window.add(ui.tabs(names, () -> tab.ordinal(), chosen -> show(Tab.values()[chosen])).width(Sizing.fill()));
-            window.add(page(ui));
+            window.add(tab == Tab.QUESTS ? quests(ui) : page(ui));
         }
         window.add(footer(ui));
         return window;
@@ -186,6 +211,76 @@ public final class VillagerScreen extends KitScreen {
             page.add(buttons);
         }
         return page;
+    }
+
+    /**
+     * The missions about the person, one at a time: its title with arrows to the others, and below
+     * what may be done with it here: take it (its pitch is said first), ask about it, or settle it by
+     * the way picked.
+     */
+    private Widget quests(Ui ui) {
+        Box page = ui.column().gap(2).width(Sizing.fill()).height(Sizing.fixed(PAGE_ROWS * Button.HEIGHT + (PAGE_ROWS - 1) * 2));
+        if (card.quests().isEmpty()) {
+            page.add(ui.text(Component.translatable("citymustgrow.villager.quests.none"), Tone.MUTED).wrap().width(Sizing.fill()));
+            return page;
+        }
+        var shown = card.quests().get(quest);
+        int count = card.quests().size();
+        page.add(ui.row(ui.button(Component.literal("<"), () -> pick(quest - 1)).enabled(() -> count > 1),
+                ui.text(words(shown.title()), shown.state() == QuestView.State.OFFERED ? Tone.ACCENT : Tone.INK).centered()
+                        .width(Sizing.fill()),
+                ui.button(Component.literal(">"), () -> pick(quest + 1)).enabled(() -> count > 1)).width(Sizing.fill()));
+        page.add(actions(ui, shown));
+        return page;
+    }
+
+    private Widget actions(Ui ui, QuestView shown) {
+        if (shown.state() == QuestView.State.OFFERED) {
+            return ui.row(ui.button(Component.translatable("citymustgrow.quest.hear"), () -> hear(shown)).width(Sizing.fill()),
+                    ui.button(Component.translatable("citymustgrow.quest.accept"), () -> server.accept(new QuestAct(
+                            QuestAct.Action.ACCEPT, card.entity(), 0, shown.origin()))).width(Sizing.fill())).width(Sizing.fill());
+        }
+        if (shown.asksHere()) {
+            return ui.row(ui.button(Component.translatable("citymustgrow.quest.ask", words(shown.title())), () -> server.accept(
+                    new QuestAct(QuestAct.Action.ASK, card.entity(), shown.id(), ""))).width(Sizing.fill())).width(Sizing.fill());
+        }
+        if (!shown.choices().isEmpty()) {
+            var choices = shown.choices();
+            Button decide = ui.button(Component.translatable("citymustgrow.quest.decide"), () -> server.accept(new QuestAct(
+                    QuestAct.Action.CHOOSE, card.entity(), shown.id(), choices.get(Math.floorMod(choice, choices.size())).key())));
+            return ui.row(ui.button(Component.literal("<"), () -> turn(-1)),
+                    ui.text(() -> words(choices.get(Math.floorMod(choice, choices.size())).label()), Tone.INK).centered()
+                            .width(Sizing.fill()),
+                    ui.button(Component.literal(">"), () -> turn(1)), decide).width(Sizing.fill());
+        }
+        var next = shown.steps().stream().filter(step -> !step.done()).findFirst()
+                .map(step -> words(step.hint())).orElse(Component.translatable("citymustgrow.quest.settle_with", shown.giver()));
+        return ui.text(next, Tone.MUTED).centered().width(Sizing.fill());
+    }
+
+    /** Shows the mission at {@code index} on the missions' tab (client tests). */
+    public void pickQuest(int index) {
+        pick(index);
+    }
+
+    private void pick(int index) {
+        quest = Math.floorMod(index, card.quests().size());
+        choice = 0;
+        rebuild();
+    }
+
+    private void turn(int by) {
+        choice += by;
+    }
+
+    /** What the giver says of the mission, on the card before it is taken. */
+    private void hear(QuestView shown) {
+        speech = words(shown.pitch());
+        rebuild();
+    }
+
+    private static Component words(com.devscafe.citymustgrow.protocol.Spoken line) {
+        return line.component(VillageNames::job, net.minecraft.locale.Language.getInstance().has(line.key()));
     }
 
     /** What leaves the card: the trades, the requests and a gift; each says why when it cannot be used. */

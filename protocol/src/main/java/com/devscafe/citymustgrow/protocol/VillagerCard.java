@@ -36,11 +36,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *                   offers, awake, and the server's {@code trading.vanilla} on
  * @param temper     their temper ({@code core.social.Temper}: {@code cheerful}...), empty for one the
  *                   census does not know
+ * @param quests     the missions about them (decision missoes): what they offer, the player's missions
+ *                   with a step waiting on them, and those to settle with them
  */
 public record VillagerCard(int entity, String name, String village, String profession, int level, boolean baby,
                            boolean serving, String trade, String spouse, List<String> parents, int children,
                            String activity, boolean home, boolean requests, MarketOffer.Anchor anchor, boolean known,
-                           int relation, String band, boolean trades, String temper)
+                           int relation, String band, boolean trades, String temper,
+                           List<QuestView> quests)
         implements CustomPacketPayload {
 
     public static final Type<VillagerCard> TYPE = new Type<>(ProtocolVersion.channel("villager_card"));
@@ -70,13 +73,14 @@ public record VillagerCard(int entity, String name, String village, String profe
                 buffer.writeUtf(card.band(), Wire.MAX_STRING);
                 buffer.writeBoolean(card.trades());
                 buffer.writeUtf(card.temper(), Wire.MAX_STRING);
+                Wire.writeList(buffer, card.quests(), QuestView.CODEC);
             },
             buffer -> new VillagerCard(buffer.readVarInt(), Wire.readString(buffer), Wire.readString(buffer),
                     Wire.readString(buffer), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(),
                     Wire.readString(buffer), Wire.readString(buffer), Wire.readList(buffer, TEXT), buffer.readVarInt(),
                     Wire.readString(buffer), buffer.readBoolean(), buffer.readBoolean(), MarketOffer.Anchor.CODEC.decode(buffer),
                     buffer.readBoolean(), buffer.readVarInt(), Wire.readString(buffer), buffer.readBoolean(),
-                    Wire.readString(buffer)));
+                    Wire.readString(buffer), Wire.readList(buffer, QuestView.CODEC)));
 
     public VillagerCard {
         java.util.Objects.requireNonNull(name, "name");
@@ -89,6 +93,7 @@ public record VillagerCard(int entity, String name, String village, String profe
         java.util.Objects.requireNonNull(band, "band");
         java.util.Objects.requireNonNull(temper, "temper");
         parents = List.copyOf(parents);
+        quests = List.copyOf(quests);
     }
 
     @Override

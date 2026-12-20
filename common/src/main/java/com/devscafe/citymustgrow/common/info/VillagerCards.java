@@ -3,15 +3,19 @@ package com.devscafe.citymustgrow.common.info;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.common.quest.Quests;
 import com.devscafe.citymustgrow.common.request.Requests;
 import com.devscafe.citymustgrow.common.social.VillagerSocial;
 import com.devscafe.citymustgrow.core.social.Conversation.Topic;
+import com.devscafe.citymustgrow.core.social.Line;
 import com.devscafe.citymustgrow.core.village.Inhabitant;
 import com.devscafe.citymustgrow.core.village.Position;
 import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
+import com.devscafe.citymustgrow.protocol.QuestAct;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
+import com.devscafe.citymustgrow.protocol.VillagerSays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
@@ -48,11 +52,13 @@ public final class VillagerCards {
     private final Requests requests;
     private final VillagerSocial social;
     private final BooleanSupplier vanillaTrading;
+    private final Quests quests;
 
-    public VillagerCards(Requests requests, VillagerSocial social, BooleanSupplier vanillaTrading) {
+    public VillagerCards(Requests requests, VillagerSocial social, BooleanSupplier vanillaTrading, Quests quests) {
         this.requests = requests;
         this.social = social;
         this.vanillaTrading = vanillaTrading;
+        this.quests = quests;
     }
 
     /** Loader hook: {@code PASS} unless this use opened a card (then vanilla, and its trade, must not act). */
@@ -114,6 +120,48 @@ public final class VillagerCards {
         return answer.isPresent();
     }
 
+    /**
+     * Loader hook: on the card they have open, the player takes what the person offers, asks them
+     * about a mission, or settles one with them (decision missoes). What the person says to it shows
+     * on the card, and the card is sent again as it now is.
+     */
+    public boolean onQuestAct(ServerPlayer player, QuestAct act) {
+        var target = open.get(player);
+        if (target == null || target.getId() != act.entity() || !reaches(player, target)
+                || !(target.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        var known = known(level, target);
+        if (known.isEmpty()) {
+            return false;
+        }
+        var village = known.get().getKey();
+        var person = known.get().getValue();
+        Optional<Line> said = switch (act.action()) {
+            case ACCEPT -> quests.accept(player, level, village, act.key(), Optional.of(person.id()))
+                    ? Optional.of(Line.of("citymustgrow.quest.thanks")) : Optional.empty();
+            case ASK -> quests.ask(player, level, village, person.id(), act.quest());
+            case CHOOSE -> quests.choose(player, level, village, person.id(), act.quest(), act.key());
+            case ABANDON, JOURNAL, BOARD -> Optional.empty();
+        };
+        said.ifPresent(line -> {
+            var relation = social.relation(level, new VillagerSocial.Person(village, person), player.getUUID());
+            ClientPayloads.send(player, new VillagerSays(target.getId(), VillagerSocial.spoken(line), relation.value(),
+                    relation.band().key()));
+        });
+        card(player, target).ifPresent(card -> ClientPayloads.send(player, card));
+        return said.isPresent();
+    }
+
+    /** The village and the census's entry of {@code target}, if the census knows them living. */
+    private static Optional<Map.Entry<Village, Inhabitant>> known(ServerLevel level, Entity target) {
+        VillagesSavedData villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE);
+        return villages.all().stream()
+                .flatMap(village -> village.census().byBody(target.getUUID()).map(person -> Map.entry(village, person)).stream())
+                .filter(found -> found.getValue().living())
+                .findFirst();
+    }
+
     /** The card the player has open now, if any and still within reach (tests and commands). */
     public Optional<VillagerCard> showing(ServerPlayer player) {
         return Optional.ofNullable(open.get(player)).filter(target -> reaches(player, target)).flatMap(target -> card(player, target));
@@ -157,6 +205,8 @@ public final class VillagerCards {
         String band = relation.map(found -> found.band().key()).orElse("");
         String villageName = village.map(Village::name).orElse("");
         String temper = person.map(found -> com.devscafe.citymustgrow.core.social.Temper.of(found.id()).key()).orElse("");
+        var missions = known.filter(found -> found.getValue().living())
+                .map(found -> quests.forCard(player, level, found.getKey(), found.getValue())).orElse(java.util.List.of());
         if (target instanceof Actor villager && villager.townsfolk()) {
             String profession = villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.identifier().getPath().equals("none"))
@@ -165,13 +215,14 @@ public final class VillagerCards {
             boolean home = villager.home().isPresent();
             return Optional.of(new VillagerCard(villager.getId(), name, villageName, profession,
                     villager.getVillagerData().level(), villager.child(), false, "", spouse, parents, children, activity,
-                    home, requests.makes(villager), anchor, talks, value, band, trades(villager), temper));
+                    home, requests.makes(villager), anchor, talks, value, band, trades(villager), temper,
+                    missions));
         }
         var actor = (Actor) target;
         String office = actor.persona().map(Object::toString).orElse("");
         String trade = person.flatMap(Inhabitant::trade).map(Object::toString).orElse("");
         return Optional.of(new VillagerCard(actor.getId(), name, villageName, office, 0, false, true, trade, spouse, parents,
-                children, "serve", false, false, anchor, talks, value, band, false, temper));
+                children, "serve", false, false, anchor, talks, value, band, false, temper, missions));
     }
 
     /** Whether {@code target} trades with a player now: one of the people with offers, and trading on. */

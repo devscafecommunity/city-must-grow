@@ -372,7 +372,14 @@ public final class CityMustGrowNeoForge {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onVillagerAsk(player, payload);
                     }
-                }));
+                })
+                .playToClient(com.devscafe.citymustgrow.protocol.QuestList.TYPE, com.devscafe.citymustgrow.protocol.QuestList.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.QuestAct.TYPE, com.devscafe.citymustgrow.protocol.QuestAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onQuestAct(player, payload);
+                            }
+                        }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));
     }
 }

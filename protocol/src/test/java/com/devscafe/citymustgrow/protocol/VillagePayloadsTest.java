@@ -241,10 +241,35 @@ class VillagePayloadsTest {
     }
 
     @Test
+    void missions_on_a_card_on_the_board_in_the_journal_and_what_is_done_with_them_survive_the_wire() {
+        var line = new Spoken("citymustgrow.quest.rivals.title", "", List.of(new Spoken.Part(Spoken.Kind.TEXT, "Ana", 0),
+                new Spoken.Part(Spoken.Kind.TEXT, "Rui", 0)));
+        var quest = new QuestView(7, "rivals:a:b", line, line, "Ribeira Alegre", "Ana Reis",
+                List.of(new QuestView.Step(line, true, true, false), new QuestView.Step(line, false, false, true)),
+                List.of(new QuestView.Choice("side_giver", line)), 3, QuestView.State.ACTIVE, QuestView.NOTHING);
+        var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "minecraft:farmer", 1, false, false, "", "", List.of(),
+                0, "work", true, false, new MarketOffer.Anchor(0, 64, 0, 8), true, 0, "neutral", false, "shy", List.of(quest));
+        var journal = new QuestList(QuestList.Kind.JOURNAL, "", List.of(quest, quest));
+        var acts = List.of(new QuestAct(QuestAct.Action.CHOOSE, 42, 7, "side_giver"), QuestAct.journal(), QuestAct.board());
+        var buffer = buffer();
+
+        VillagerCard.CODEC.encode(buffer, card);
+        QuestList.CODEC.encode(buffer, journal);
+        acts.forEach(act -> QuestAct.CODEC.encode(buffer, act));
+
+        assertThat(VillagerCard.CODEC.decode(buffer)).isEqualTo(card);
+        assertThat(QuestList.CODEC.decode(buffer)).isEqualTo(journal);
+        acts.forEach(act -> assertThat(QuestAct.CODEC.decode(buffer)).isEqualTo(act));
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(quest.asksHere()).as("the second step waits on the card's person").isTrue();
+        assertThat(List.of(QuestList.TYPE.id(), QuestAct.TYPE.id())).allMatch(id -> id.getPath().endsWith("/v" + ProtocolVersion.CURRENT));
+    }
+
+    @Test
     void a_villagers_card_and_what_is_asked_of_them_survive_the_wire() {
         var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "citymustgrow:guard", 0, false, true,
                 "minecraft:farmer", "Duarte Pereira", List.of("Ana Reis", "Rui Reis"), 2, "serve", true, false,
-                new MarketOffer.Anchor(1.5, 64, -3.5, 8), true, -23, "wary", true, "gruff");
+                new MarketOffer.Anchor(1.5, 64, -3.5, 8), true, -23, "wary", true, "gruff", List.of());
         var ask = new VillagerAsk(42, VillagerAsk.What.REQUESTS);
         var gift = new VillagerAsk(42, VillagerAsk.What.GIFT);
         var buffer = buffer();
