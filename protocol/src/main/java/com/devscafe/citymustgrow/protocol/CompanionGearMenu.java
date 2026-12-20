@@ -39,7 +39,7 @@ public final class CompanionGearMenu extends AbstractContainerMenu {
     public static final int SIZE = 6;
     /** Where each gear slot sits in the window: the armour down the left, the hands by the figure. */
     static final int[][] AT = {{116, 44}, {116, 62}, {8, 8}, {8, 26}, {8, 44}, {8, 62}};
-    public static final int INVENTORY_Y = 84;
+    public static final int INVENTORY_Y = 96;
     /** Synced data: the index of the companion in the party view the client last had. */
     public static final int MEMBER = 0;
     public static final int DATA = 1;

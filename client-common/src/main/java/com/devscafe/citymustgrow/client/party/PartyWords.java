@@ -58,12 +58,21 @@ public final class PartyWords {
                 : Component.translatable("citymustgrow.tavern.mercenary", troop(member.troop()));
     }
 
-    /** What they are, under their name: a companion's troop and level, a mercenary's tier, and what they were told. */
+    /** Their name in the list: a companion's own, a mercenary's troop. */
+    public static Component rowName(PartyView.Member member) {
+        return member.kind() == PartyView.Kind.COMPANION ? Component.literal(member.name()) : troop(member.troop());
+    }
+
+    /** What they are, under their name in the list: a companion's level or a mercenary's tier, and what they were told. */
     public static Component what(PartyView.Member member) {
-        var kind = member.kind() == PartyView.Kind.COMPANION
-                ? Component.translatable("citymustgrow.party.companion_level", troop(member.troop()), member.level())
+        var kind = member.kind() == PartyView.Kind.COMPANION ? Component.translatable("citymustgrow.party.level", member.level())
                 : Component.translatable("citymustgrow.party.tier", member.level());
         return Component.empty().append(kind).append(SEPARATOR).append(stance(member.stance()));
+    }
+
+    /** Under their name on the stage: a companion's troop, a mercenary's orders (their name is their troop). */
+    public static Component onStage(PartyView.Member member) {
+        return member.kind() == PartyView.Kind.COMPANION ? troop(member.troop()) : stance(member.stance());
     }
 
     /** Their experience against what their next level or promotion asks: "75/180 xp", "ready", "top". */
@@ -92,7 +101,18 @@ public final class PartyWords {
                 : Component.translatable("citymustgrow.party.health", member.health(), member.maxHealth());
     }
 
-    /** A skill and its level: "Combat 11". */
+    /** Their health (or where they are) and their wage, on one line of the card. */
+    public static Component healthAndWage(PartyView.Member member) {
+        return Component.empty().append(health(member)).append(SEPARATOR).append(wage(member));
+    }
+
+    /** A companion's experience and the points they have to spend, on one line of the card. */
+    public static Component experienceAndPoints(PartyView.Member member) {
+        return Component.empty().append(experience(member)).append(SEPARATOR)
+                .append(Component.translatable("citymustgrow.party.points", member.points()));
+    }
+
+    /** A skill and its level, short: "Combat 11". */
     public static Component skill(PartyView.Skill skill) {
         return Component.translatable("citymustgrow.tavern.skill", Component.translatable("citymustgrow.sheet.skill." + skill.skill()),
                 skill.level());

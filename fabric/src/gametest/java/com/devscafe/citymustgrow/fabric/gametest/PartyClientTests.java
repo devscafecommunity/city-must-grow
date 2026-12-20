@@ -58,11 +58,18 @@ final class PartyClientTests {
                     .capture(ResourceId.parse("citymustgrow:bandit/forest_bandit"), 2, today - 1)
                     .capture(ResourceId.parse("citymustgrow:bandit/mountain_bandit"), 3, today);
             Caravan.data(level).put(player.getUUID(), party);
+            // Four levels of Leadership: room for six, so a prisoner may be asked to join.
+            var led = new java.util.EnumMap<com.devscafe.citymustgrow.core.progression.Skill, Long>(
+                    com.devscafe.citymustgrow.core.progression.Skill.class);
+            led.put(com.devscafe.citymustgrow.core.progression.Skill.LEADERSHIP,
+                    com.devscafe.citymustgrow.core.progression.XpCurve.threshold(4) * 100);
+            com.devscafe.citymustgrow.common.sheet.Sheets.data(level).put(player.getUUID(),
+                    new com.devscafe.citymustgrow.core.progression.Sheet(led, java.util.List.of(), java.util.Map.of()));
             mod.taverns().follow(player);
         });
+        server.runCommand("item replace entity @a weapon.mainhand with citymustgrow:caravan_master");
         server.runCommand("give @a minecraft:emerald 20");
         server.runCommand("give @a minecraft:diamond_sword");
-        server.runCommand("item replace entity @a weapon.mainhand with citymustgrow:caravan_master");
         context.waitTicks(20);
         try {
             language(context, "pt_pt");
@@ -70,22 +77,23 @@ final class PartyClientTests {
             context.waitFor(client -> client.screen instanceof PartyScreen, TIMEOUT_TICKS);
             context.getInput().setCursorPos(0, 0);
             context.waitTicks(10);
-            context.takeScreenshot("party_companion_card");
+            shot(context, "party_companion_card");
 
             // A point spent on Combat with the mouse: the server's answer shows it spent.
-            click(context, button -> button.label().getString().equals("+"));
+            String combat = context.computeOnClient(client -> Component.translatable("citymustgrow.sheet.skill.combat").getString());
+            click(context, button -> button.isEnabled() && button.label().getString().startsWith(combat));
             context.waitFor(client -> client.screen instanceof PartyScreen screen && screen.view().member("osk")
                     .map(osk -> osk.points() == 0).orElse(false), TIMEOUT_TICKS);
             context.getInput().setCursorPos(0, 0);
             context.waitTicks(3);
-            context.takeScreenshot("party_companion_point_spent");
+            shot(context, "party_companion_point_spent");
 
             context.runOnClient(client -> ((PartyScreen) client.screen).pick("m0"));
             context.waitTicks(3);
-            context.takeScreenshot("party_mercenary_promotion");
+            shot(context, "party_mercenary_promotion");
             context.runOnClient(client -> ((PartyScreen) client.screen).pick("m2"));
             context.waitTicks(3);
-            context.takeScreenshot("party_stashed");
+            shot(context, "party_stashed");
 
             // The companion's gear, from its button.
             context.runOnClient(client -> ((PartyScreen) client.screen).pick("osk"));
@@ -107,7 +115,7 @@ final class PartyClientTests {
                     TIMEOUT_TICKS);
             context.getInput().setCursorPos(0, 0);
             context.waitTicks(15);
-            context.takeScreenshot("party_companion_gear");
+            shot(context, "party_companion_gear");
             boolean worn = server.computeOnServer(minecraft -> {
                 var player = minecraft.getPlayerList().getPlayers().getFirst();
                 return CityMustGrow.running().orElseThrow().taverns().bodies().body(player.getUUID(), "osk")
@@ -130,13 +138,13 @@ final class PartyClientTests {
             context.waitFor(client -> client.screen instanceof PartyScreen screen && screen.view().ransomHere(), TIMEOUT_TICKS);
             context.getInput().setCursorPos(0, 0);
             context.waitTicks(10);
-            context.takeScreenshot("party_prisoners");
+            shot(context, "party_prisoners");
             click(context, button -> button.label().getString().startsWith(Component.translatable("citymustgrow.party.prisoner.ransom", 0)
                     .getString().substring(0, 4)));
             context.waitFor(client -> client.screen instanceof PartyScreen screen && screen.view().prisoners().size() == 2, TIMEOUT_TICKS);
             context.getInput().setCursorPos(0, 0);
             context.waitTicks(3);
-            context.takeScreenshot("party_prisoner_ransomed");
+            shot(context, "party_prisoner_ransomed");
         } finally {
             context.setScreen(() -> null);
             language(context, "en_us");
@@ -154,6 +162,13 @@ final class PartyClientTests {
             server.runCommand("clear @a");
             context.waitTicks(5);
         }
+    }
+
+    /** A screenshot with no toast over the window (the chat's warning, new recipes). */
+    private static void shot(ClientGameTestContext context, String name) {
+        context.runOnClient(client -> client.getToastManager().clear());
+        context.waitTicks(2);
+        context.takeScreenshot(name);
     }
 
     /** The client in {@code code}, its resources reloaded. */

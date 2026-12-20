@@ -26,10 +26,16 @@ public final class CompanionGearScreen extends KitContainerScreen<CompanionGearM
     /** The figure's box in the window: between the armour and the hands. */
     static final Rect STAGE = new Rect(28, 4, 84, 76);
 
+    /** The player's inventory under its label, and the window's foot: as vanilla lays them out. */
+    private static final int INVENTORY_HEIGHT = 82;
+    private static final int LABEL_ABOVE_BOTTOM = 94;
+
     private boolean back = true;
 
     public CompanionGearScreen(CompanionGearMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
+        imageHeight = CompanionGearMenu.INVENTORY_Y + INVENTORY_HEIGHT;
+        inventoryLabelY = imageHeight - LABEL_ABOVE_BOTTOM;
     }
 
     @Override
@@ -39,7 +45,7 @@ public final class CompanionGearScreen extends KitContainerScreen<CompanionGearM
 
     @Override
     protected List<Region> regions(Ui ui) {
-        var stage = Stages.of(ui, this::figure, () -> getTitle(),
+        var stage = Stages.of(ui, this::figure, () -> member().map(PartyWords::name).orElse(getTitle()),
                 () -> member().map(shown -> PartyWords.stance(shown.stance())).orElse(Component.empty()),
                 () -> List.of(Component.translatable("citymustgrow.party.gear.kit")));
         return List.of(new Region(STAGE, stage));

@@ -37,9 +37,8 @@ public final class PartyScreen extends KitScreen {
 
     private static final int PAGE = 152;
     private static final int ROW = 20;
-    private static final int STAGE = 96;
-    private static final int CARD = 150;
-    private static final int GAUGE = 30;
+    private static final int STAGE = 84;
+    private static final int CARD = 146;
     private static final int BUTTON = 64;
     private static final int SKILL_COLUMNS = 2;
 
@@ -135,7 +134,7 @@ public final class PartyScreen extends KitScreen {
                         .grow();
         Widget stage = Stages.of(ui, () -> picked().flatMap(shown -> Figures.of(shown.entity(), shown.face(), shown.gear())),
                 () -> picked().map(PartyWords::name).orElse(Component.empty()),
-                () -> picked().map(shown -> PartyWords.stance(shown.stance())).orElse(Component.empty()));
+                () -> picked().map(PartyWords::onStage).orElse(Component.empty()));
         return ui.row(list, stage.width(Sizing.fixed(STAGE)), memberCard(ui).width(Sizing.fixed(CARD)).height(Sizing.fill()))
                 .gap(4).alignAcross(Align.STRETCH);
     }
@@ -148,16 +147,14 @@ public final class PartyScreen extends KitScreen {
 
     private Widget memberRow(Ui ui, PartyView.Member shown) {
         var tone = shown.stance() == PartyView.Stance.STASHED ? Tone.MUTED : Tone.INK;
-        double health = shown.maxHealth() > 0 ? (double) shown.health() / shown.maxHealth() : 0;
         return ui.listRow(CensusScreen.face(ui, shown.face(), ItemIcon.SIZE),
-                ui.column(ui.text(PartyWords.name(shown), tone), ui.muted(PartyWords.what(shown))).gap(0).width(Sizing.fill()),
-                ui.gauge(() -> health, () -> health < 0.4 ? Tone.ALARM : Tone.GOOD).width(Sizing.fixed(GAUGE)))
+                ui.column(ui.text(PartyWords.rowName(shown), tone), ui.muted(PartyWords.what(shown))).gap(0).width(Sizing.fill()))
                 .tooltip(() -> PartyWords.health(shown));
     }
 
     /** The card of the one picked: orders, wage and experience, and a companion's skills or a mercenary's promotions. */
     private Box memberCard(Ui ui) {
-        Box card = ui.column().gap(3).width(Sizing.fill());
+        Box card = ui.column().gap(2).width(Sizing.fill());
         var shown = picked();
         if (shown.isEmpty()) {
             return ui.framed(Frame.PAPER, card);
@@ -169,14 +166,12 @@ public final class PartyScreen extends KitScreen {
                     .width(Sizing.fill()));
         }
         card.add(orders);
-        card.add(ui.text(PartyWords.health(who), Tone.INK).width(Sizing.fill()));
-        card.add(ui.text(PartyWords.wage(who), Tone.INK).width(Sizing.fill()));
-        card.add(ui.text(PartyWords.experience(who), Tone.MUTED).width(Sizing.fill()));
+        card.add(ui.text(PartyWords.healthAndWage(who), Tone.INK).width(Sizing.fill()));
         if (who.kind() == PartyView.Kind.COMPANION) {
-            card.add(ui.text(Component.translatable("citymustgrow.party.points", who.points()), who.points() > 0 ? Tone.GOOD : Tone.MUTED)
-                    .width(Sizing.fill()));
+            card.add(ui.text(PartyWords.experienceAndPoints(who), who.points() > 0 ? Tone.GOOD : Tone.MUTED).width(Sizing.fill()));
             card.add(skills(ui, who));
         } else {
+            card.add(ui.text(PartyWords.experience(who), Tone.MUTED).width(Sizing.fill()));
             promotions(ui, who).forEach(card::add);
         }
         Box acts = ui.row().gap(2).width(Sizing.fill());
@@ -190,23 +185,24 @@ public final class PartyScreen extends KitScreen {
         return ui.column(page, acts).gap(2);
     }
 
-    /** A companion's skills, two to a row, each with a "+" while a point may raise it. */
+    /** A companion's skills, two to a row, each a button that spends a point on it while one may. */
     private Box skills(Ui ui, PartyView.Member who) {
         Box grid = ui.column().gap(1).width(Sizing.fill());
-        Box row = null;
+        Box row = ui.row();
         for (int i = 0; i < who.skills().size(); i++) {
             if (i % SKILL_COLUMNS == 0) {
                 row = ui.row().gap(2).width(Sizing.fill());
                 grid.add(row);
             }
             var skill = who.skills().get(i);
-            Box cell = ui.row(ui.text(PartyWords.skill(skill), skill.raisable() ? Tone.INK : Tone.MUTED).width(Sizing.fill()))
-                    .gap(1).width(Sizing.fill()).alignAcross(Align.CENTER);
-            if (skill.raisable()) {
-                cell.add(ui.button(Component.literal("+"), () -> server.accept(PartyAct.on(PartyAct.Action.SPEND, who.id(), skill.skill())))
-                        .width(Sizing.fixed(12)));
-            }
-            row.add(cell);
+            Button raise = ui.button(PartyWords.skill(skill), () -> server.accept(PartyAct.on(PartyAct.Action.SPEND, who.id(),
+                    skill.skill()))).enabled(skill::raisable);
+            Widget tipped = raise.tooltip(Component.translatable(skill.raisable() ? "citymustgrow.party.skill.raise"
+                    : "citymustgrow.party.skill.no_point"));
+            row.add(tipped.width(Sizing.fill()));
+        }
+        if (who.skills().size() % SKILL_COLUMNS != 0) {
+            row.add(ui.spacer().width(Sizing.fill()));
         }
         return grid;
     }
