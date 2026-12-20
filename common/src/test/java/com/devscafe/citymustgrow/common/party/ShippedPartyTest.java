@@ -49,8 +49,9 @@ class ShippedPartyTest {
         var portuguese = lang("pt_pt");
         var ours = english.keySet().stream().filter(key -> key.startsWith(PARTY)).collect(Collectors.toCollection(TreeSet::new));
         assertThat(ours).hasSizeGreaterThan(40);
-        assertThat(portuguese.keySet().stream().filter(key -> key.startsWith(PARTY)).collect(Collectors.toCollection(TreeSet::new)))
-                .isEqualTo(ours);
+        TreeSet<String> theirs = portuguese.keySet().stream().filter(key -> key.startsWith(PARTY))
+                .collect(Collectors.toCollection(TreeSet::new));
+        assertThat(theirs).isEqualTo(ours);
         for (var key : ours) {
             assertThat(args(portuguese.get(key))).as(key).isEqualTo(args(english.get(key)));
         }
