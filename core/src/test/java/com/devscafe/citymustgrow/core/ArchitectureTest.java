@@ -198,4 +198,14 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
                     TRADE, NETWORK, STRUCTURE, PROGRESSION)
             .should().dependOnClassesThat().resideInAPackage(TAVERN);
+
+    // Skill books: their rules over the kernel's random streams and the player's sheet, nothing else.
+
+    private static final String READING = "com.devscafe.citymustgrow.core.reading..";
+
+    @ArchTest
+    static final ArchRule books_see_only_the_kernel_and_the_sheet = noClasses()
+            .that().resideInAPackage(READING)
+            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING,
+                    BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE, TAVERN);
 }
