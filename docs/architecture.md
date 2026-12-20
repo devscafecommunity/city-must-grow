@@ -946,5 +946,17 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   planta), `Purse` (esmeraldas do inventário), `RetinueBodies` (corpos efémeros que seguem o jogador)
   e `Taverns` (a fachada: uso do taberneiro, vista, contratar, seguir, pagar, grupos no mapa;
   sistema `TAVERNS`).
-- **Rede.** `TavernView` (servidor → cliente) e `TavernAct` (cliente → servidor), protocolo 32; o
-  ecrã `client.tavern.TavernScreen` usa o kit, os palcos e as figuras 3D.
+- **Rede.** `TavernTalk` (servidor → cliente, com a `TavernView` dentro) e `TavernAct` (cliente →
+  servidor: contratar, convidar, pedir uma canção, ver a mercadoria), protocolo 33; o ecrã
+  `client.tavern.TavernTalkScreen` usa o kit, os palcos e as figuras 3D.
+- **Taberna viva.** `core.tavern.Presence` (quem está hoje: um homem por bando, no máximo dois bandos,
+  os companheiros, dias calmos; viajantes a rondas) e `Visitor`; `common.tavern.TavernFolk` (os corpos
+  efémeros na sala, de pé ou sentados num `item_display` vazio sobre a cadeira), `TavernRoom` (cadeiras
+  e chão livre lidos dos blocos), `Stall` (o *merchant* do taberneiro e dos viajantes, ofertas pelo
+  formato dos ofícios), `Travellers` (o que dizem; o comerciante vanilla do *spawner* reformado),
+  `Visitors`/`VisitorFiles` (data pack `visitor/*.json`, reload listener nos dois loaders);
+  interruptor `visitors`.
+- **Fogo amigo.** `core.defense.Allegiance` (o reino é um lado: vilas, as suas gentes, séquitos) e
+  `common.actor.FriendlyFire`: a mira vanilla nunca escolhe um aliado (`Actor#considersEntityAsAlly`)
+  e o gancho de dano dos dois loaders (`CityMustGrow#allowDamage`) segura o golpe das armas do reino
+  num aliado.

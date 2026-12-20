@@ -10,7 +10,8 @@
 > resgates e menestréis.
 
 Estado: **fatia 1 feita** no ramo `feat/tavernas-e-mercenarios` (por cima de `feat/mapa-arrumado`,
-PR #184; entra depois dele). Ver §11.
+PR #184; entra depois dele). Ver §11. **Taberna viva** (gente de corpo presente, viajantes, conversas)
+no ramo `feat/taverna-viva`, por cima de `fix/fogo-amigo`: ver §12.
 
 ## 1. Decisões
 
@@ -157,6 +158,8 @@ não arruína ninguém); quem não é pago vai-se embora («X deixou-te: não lh
 
 ## 8. O ecrã da taberna
 
+> Substituído pela taberna viva (§12): o taberneiro vende e cada um fala por si. Fica o registo da fatia 1.
+
 Usar o taberneiro abre o **ecrã da taberna** (`client.tavern.TavernScreen`, do kit, cabe em 854×480
 com escala 2):
 
@@ -221,3 +224,50 @@ Pelo ponto de extensão do mapa (`MapParties`, decisão `mapa-do-reino` §7):
   segue; quem não é pago vai-se; um companheiro junta-se uma vez por mundo) e o client GameTest
   `TavernClientTests` (taberna, contratar com o rato, cartão de companheiro, convidar, séquito no
   mundo).
+
+## 12. Taberna viva (fatia 2a)
+
+> Pedido (2026-12-20, pt-BR): «Na taverna vez ou outra algum npc único pode aparecer podendo ser
+> contratado como já está feito, porém ao invés do tavern keeper gerir os npcs eles devem estar lá de
+> fato, porém não todos […] o tavern keeper […] vai ser um npc normal vendendo coisas da taverna […] um
+> npc do tipo ex Plains Man at arms etc vai estar parado na taverna e o player pode conversar com ele e
+> o contratar — deve ser apenas um mesmo que sejam mais de um a ser contratado […], a mesma coisa para
+> os companions; além do que deveria ter alguns outros npcs como por exemplo um bardo viajante,
+> comerciante de livros, etc. (Outra coisa é que os npcs simplesmente aparecem de forma contínua sendo
+> que não é por nível e sim eles podem aparecer com o tempo ou não) — companions também deve dar para
+> interagir assim como outros npcs, mercenários também mas as interações são mais plain.» E: «Caixeiro
+> viajante deve deixar de spawnar e virar um villager próprio».
+
+| Decisão | Opções | Escolha | Porquê |
+|---|---|---|---|
+| O taberneiro | o ecrã de contratar; um vendedor | **vendedor simples** das coisas da taberna (`offers/tavern_keeper.json`: hidromel, pão, guisado, assado, batatas, bolo, leite, uma cama «para a noite»), no ecrã de trocas do kit (`TradeMenu`) | o pedido: «um npc normal vendendo coisas da taverna» |
+| Quem está de corpo | todos; alguns | **um homem por bando** (o da sua tropa, de pé) e **cada companheiro** sentado a uma mesa, mais os viajantes; **nunca mais de 2 bandos** ao mesmo tempo | «deve ser apenas um mesmo que sejam mais de um a ser contratado», senão a taberna enchia |
+| Quando estão | sempre; pelo nível do jogador; pelo tempo | **pelo dia**: um sorteio por taberna e por dia (`core.tavern.Presence`, semente do mundo + taberna + dia). 1 dia em 6 não há ninguém para contratar; cada bando manda o seu homem 60 % dos dias, cada companheiro desce 70 % | «podem aparecer com o tempo ou não», e **nunca pelo nível** (o nível do jogador só conta no `min_level` de um companheiro, na hora de se juntar) |
+| Corpos | guardados; efémeros | **efémeros** (`Actor#makeEphemeral`, `TavernFolk`), dados de novo quando a taberna é vista e faltam, mandados embora quando já não estão (contratados, fim do dia, fim da semana) | como os do séquito: a taberna é a verdade, os corpos a sua imagem; nunca se duplicam nem se perdem num chunk |
+| Sentar | de pé no degrau; montados num assento | **montados num assento invisível** (`item_display` sem nada) no topo do degrau da cadeira, virados para a mesa | pose de sentado vanilla (`isPassenger`); um assento que fique sem ninguém (chunk guardado) é varrido |
+| Invulneráveis | não; sim | **sim** (`setInvulnerable`) | a taberna não é campo de batalha; um corpo morto seria dado de novo 5 s depois |
+| Conversa | ecrã de abas; conversa por temas | **conversa** (`TavernTalkScreen`): figura 3D à esquerda, o que dizem à direita, temas por baixo e o ato | o pedido: «conversar com ele e o contratar» |
+| Mercenário | rico; simples | **simples**: «Quem és?» e «Condições», e **Contratar** | «as interações são mais plain» |
+| Companheiro | — | «Quem és?» (cumprimento + origem), «A tua história», «Os outros» (feitio, de quem gosta e quem não suporta), «Condições» (preço, soldo, nível pedido, perícias) e **Convidar** | heróis com história |
+| Viajantes | escritos à mão; data pack | **data pack** `visitor/<id>.json` (`kind`, `persona`, `every`, `chance`, `stay`): bardo (`bard`), livreiro (`bookseller`), caixeiro-viajante (`travelling_merchant`) | um data pack junta os seus |
+| Quando vêm | todos os dias; a rondas | **a rondas** (`Presence.visiting`): em cada ronda de `every` dias vêm com `chance` %, num dia sorteado de modo que a estadia (`stay.min`..`max` dias seguidos) acaba dentro da ronda | vêm, ficam uns dias e vão-se; um dia calmo não os impede |
+| Bardo | só decoração; anima | **conta novidades** de outra vila do mundo (nome e nível) e, a pedido, **toca**: notas e partículas, e cada jogador perto ganha 20 s de regeneração e 5 min de sorte (uma vez por dia) | «anima»; a moral do séquito (fatia 3) poderá ler a canção |
+| Livreiro | — | vende livros vanilla (`offers/visitor/bookseller.json`) | `// WAVE1-LIVROS:` os livros de perícia são do irmão `feat/livros` |
+| Caixeiro-viajante | o vanilla; o nosso | **o nosso** (persona `caravaneer`, `offers/visitor/travelling_merchant.json`, diz quantos dias ainda fica), e o **vanilla deixa de vir**: o comerciante que o *spawner* mandou (o que o `ServerLevelData` nomeia) e os seus lamas vão-se quando as tabernas são vistas; um chocado de ovo ou invocado fica | «deve deixar de spawnar e virar um villager próprio»; sem mexer na gamerule do mundo |
+| Interruptor | — | sistema **`visitors`** (desligado: nenhum viajante e o comerciante vanilla volta) | regra do projeto |
+| Protocolo | — | **33**: `TavernTalk` (servidor → cliente, com a `TavernView` dentro, que deixa de ser um payload próprio); `TavernAct` ganha `LISTEN` e `TRADE`. Contratar já não exige estar ao balcão: basta estar dentro da taberna | |
+
+Ficheiros: `core.tavern.Presence`, `core.tavern.Visitor`; `common.tavern.TavernFolk`, `TavernRoom` (cadeiras e chão
+livre lidos dos blocos), `Stall` (o *merchant* do taberneiro e dos viajantes), `Travellers` (o que dizem; reformar o
+comerciante vanilla), `Visitors`/`VisitorFiles`; `client.tavern.TavernTalkScreen`, `TavernTalkWords`. O antigo
+`TavernScreen` saiu.
+
+![A taberna com gente](img/taberna-viva-interior.png)
+![Falar com o homem de um bando](img/taberna-viva-bando.png)
+![Falar com um companheiro](img/taberna-viva-companheiro.png)
+![Um viajante](img/taberna-viva-viajante.png)
+![O taberneiro vende](img/taberna-viva-taberneiro.png)
+
+Fica para depois: os viajantes em vilas sem taberna (hoje só vêm às tabernas); o comerciante a chegar
+a pé pela estrada com os seus lamas; rumores que dão missões; a moral do séquito com a canção do bardo;
+os livros de perícia no livreiro (`feat/livros`).
