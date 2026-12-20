@@ -273,7 +273,10 @@ public final class DimensionRuntime {
                         .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE))
                 .gatedBy(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.gatesOf(village))
                         .orElse(java.util.List.of()));
-        growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
+        growth.limitedBy(village -> {
+            var land = growth.lands().of(village);
+            return defense.calmFor(village, position -> land.contains(position.x(), position.z()));
+        }, serverWorks, () -> config.get().maxConcurrentWorks());
         var dimensionName = level.dimension().identifier().toString();
         var colony = level.dimension() == Level.OVERWORLD
                 ? new ColonyService(villages, network.store(), clock, () -> config.get().colonization(),
