@@ -46,7 +46,8 @@ public final class ThrownJavelin extends AbstractArrow implements ItemSupplier {
         super(entityType, level);
     }
 
-    ThrownJavelin(Level level, LivingEntity owner, ItemStack javelin, float damage) {
+    /** A javelin {@code owner} throws, dealing {@code damage} where it hits. */
+    public ThrownJavelin(Level level, LivingEntity owner, ItemStack javelin, float damage) {
         super(type(), owner, level, javelin, null);
         this.damage = damage;
     }

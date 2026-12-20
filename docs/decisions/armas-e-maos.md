@@ -19,7 +19,7 @@ Estado: **fatia 1 feita** no ramo `feat/armas-e-maos` (por cima de `feat/taverna
 |---|---|---|---|
 | Como se fazem as armas | itens com classes Java próprias; itens vanilla com componentes | **componentes vanilla do 1.21.11** (`weapon`, `attack_range`, `swing_animation`, `piercing_weapon`, `blocks_attacks`, `attribute_modifiers`, `tool`), um `Item` simples por arma, só o arco longo tem classe própria | o 1.21.11 já traz alcance por item (`minecraft:attack_range`, que as lanças vanilla usam), estocada (`swing_animation: stab`) e bloqueio por componente (`blocks_attacks`): tudo o que é preciso para adagas, piques e escudos sem mixins, igual nos dois loaders, e com sincronização vanilla para o cliente |
 | Onde ficam os números | código espalhado; uma tabela | **uma tabela no core** (`core.arms.Armoury`): classe, proficiência, pega, dano, velocidade, alcance, quanto desarma um escudo, escudo (atraso, ângulo, parte bloqueada) | como a `PerkTree`: primeiro fixar e testar; o adaptador lê a tabela e monta os componentes |
-| Que arma é de que proficiência | lista no código; etiquetas (tags) | **etiquetas de item** `citymustgrow:weapons/<proficiência>` e `citymustgrow:weapons/two_handed` | aberto a dados: um data pack mete as armas de outro mod nas proficiências. As vanilla já lá estão (espadas e machados: uma mão; lanças e tridente: haste; escudo; arco; besta). Um teste confere as etiquetas com a tabela |
+| Que arma é de que proficiência | lista no código; etiquetas (tags) | **etiquetas de item** `citymustgrow:weapons/<proficiência>` e `citymustgrow:weapons/both_hands` (as que pedem as duas mãos) | aberto a dados: um data pack mete as armas de outro mod nas proficiências. As vanilla já lá estão (espadas e machados: uma mão; lanças e tridente: haste; escudo; arco; besta). Um teste confere as etiquetas com a tabela |
 | Material | ferro e aço; só ferro | **ferro** nesta fatia (`ToolMaterial.IRON`: durabilidade, reparação e encantamentos do ferro) | o aço pede um lingote e uma forja novos: fatia 2 |
 | Segunda mão | só escudo (vanilla); arma na segunda mão | **uma arma de uma mão na segunda mão dá um golpe da segunda mão** | o pedido: «equipar espada na segunda mão». Sem mixins: depois de um golpe da mão principal que acerta, a segunda mão golpeia o mesmo alvo 4 ticks depois (animação da mão esquerda, desgaste da arma), com uma parte do dano dela que sobe com a proficiência de uma mão; no máximo um golpe por cada intervalo de ataque da arma da segunda mão |
 | Armas de duas mãos | proibir a segunda mão; castigo | **castigo** (−30% velocidade, −20% dano) e **o escudo não bloqueia** enquanto houver algo na segunda mão | mexer no inventário do jogador (largar a tocha) é intrusivo; o castigo diz o mesmo sem roubar nada. O escudo pára de bloquear no servidor (que é quem decide o dano) |
@@ -32,7 +32,7 @@ Estado: **fatia 1 feita** no ramo `feat/armas-e-maos` (por cima de `feat/taverna
 | Onde se guarda | dentro da `Sheet`; à parte | **à parte** (`ArmsSavedData`, `citymustgrow_arms`, por UUID) | não mexe no codec da ficha (outras frentes mexem nela); um mundo antigo começa as proficiências a zero |
 | Ecrã | ecrã novo; aba na ficha | **aba «Armas» no cartão de identidade**: as sete proficiências com nível, barra e XP, o que está nas mãos agora e os efeitos de cada uma em palavras | o pedido |
 | Rede | campo novo na `PlayerSheetView`; mensagem própria | **mensagem própria** `ArmsView` (servidor → cliente), enviada antes da ficha | não muda a mensagem da ficha (outras frentes mexem nela); protocolo 33 |
-| Tropas | não; algumas | **algumas tropas** das planícies e da taiga levam as armas novas pelos seus ficheiros de dados | as armas também servem a quem as vilas armam; o alcance do pique (`attack_range`, `mob_factor`) vale para os soldados |
+| Tropas | não; algumas | **fatia 2** | o codec das personas lê o equipamento pelo registo de itens (`BuiltInRegistries.ITEM.byNameCodec()`), validado em testes JUnit sem o mod carregado, e a IA do arqueiro pergunta por `Items.BOW`: pôr piques e arcos longos nas tropas pede mexer nos dois, fora do âmbito desta fatia. O alcance do pique já tem `mob_factor` (0,75) para quando for |
 | Interruptor | não; sim | sistema `arms` em `systems` (desligado: ninguém aprende, nenhum efeito, nenhum golpe da segunda mão; as armas continuam a ser armas vanilla) | regra do projeto |
 
 ## 2. As armas (ferro)
@@ -130,7 +130,10 @@ tridentes no arremesso; o escudo, 1 por ponto de dano bloqueado; +10 por cada mo
 - `common.arms`: `ArmsSavedData` (com o overworld, por UUID), `Armouries` (a fachada), `WeaponItems`
   (monta os itens da tabela, para os dois loaders), `LongbowItem`, `JavelinItem` + `ThrownJavelin`,
   `ArmsBody` (os efeitos no corpo, o golpe da segunda mão, o escudo bloqueado), `ArmsViews`.
-- Etiquetas: `data/citymustgrow/tags/item/weapons/*.json`.
+- Etiquetas: `data/citymustgrow/tags/item/weapons/*.json`; as armas também entram nas etiquetas de
+  encantamento vanilla (`enchantable/melee_weapon`, `durability`, `bow`).
+- O XP do escudo lê a estatística vanilla `damage_blocked_by_shield` (em décimas) uma vez por segundo:
+  o mesmo nos dois loaders, sem eventos próprios de bloqueio.
 - Configuração: sistema `arms` em `systems`.
 
 ## 6. Multijogador
@@ -141,16 +144,18 @@ cada escolha de perk, com a ficha). Os golpes da segunda mão e o bloqueio são 
 ## 7. O ecrã
 
 Aba **Armas** no cartão de identidade, depois de Personagem e Perks: à esquerda as sete proficiências
-(nome, nível, barra), escolhidas como as perícias dos perks; à direita a escolhida, com o que dá agora
-e no próximo nível, em palavras, e por baixo o que está em cada mão e a postura («golpe da segunda
-mão», «embaraçado»).
+(nome, nível, barra), escolhidas como as perícias dos perks, e por baixo o que está em cada mão e a
+postura («as duas mãos golpeiam», «embaraçado», «o escudo bloqueia»); à direita a escolhida, com o
+que dá agora e no próximo nível, em palavras.
 
 ## 8. Fatias
 
 1. **Esta:** tabela de armas e 14 itens, etiquetas, receitas, texturas, as duas mãos, golpe da
-   segunda mão, as sete proficiências com XP e efeitos, a aba, tropas com armas novas.
-2. Aço (lingote, forja) e armas de aço; mais escudos com cores de cultura; dardo para as tropas
-   escaramuçadoras; perks de armas (pares à Bannerlord) por cima das proficiências.
+   segunda mão, as sete proficiências com XP e efeitos, a aba.
+2. Tropas com as armas novas (piqueiros com pique, homens de armas com espada e escudo heráldico,
+   arqueiros de arco longo): equipamento das personas tolerante a itens do mod nos testes, IA de arco
+   que aceite qualquer `BowItem`. Aço (lingote, forja) e armas de aço; escudos com cores de cultura;
+   dardo para as tropas escaramuçadoras; perks de armas (pares à Bannerlord) por cima das proficiências.
 3. Golpes dirigidos (cima/lado/estocada à Bannerlord), aparar com a arma, armas montadas (lança de
    cavaleiro com o `kinetic_weapon`).
 

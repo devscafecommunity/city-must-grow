@@ -359,7 +359,15 @@ public final class CityMustGrowGameTests {
                     BookGameTests::aBookAwayFromItsReaderWaitsAndWhoeverElseOpensItStartsOver),
             new Entry("books_load_the_stock_gives_them_dressed_and_the_switch_stops_them",
                     BookGameTests::booksLoadTheStockGivesThemDressedAndTheSwitchStopsThem),
-            new Entry("the_bookseller_sells_the_days_skill_books", BookGameTests::theBooksellerSellsTheDaysSkillBooks));
+            new Entry("the_bookseller_sells_the_days_skill_books", BookGameTests::theBooksellerSellsTheDaysSkillBooks),
+            new Entry("weapons_are_made_from_the_table_and_crafted", ArmsGameTests::weaponsAreMadeFromTheTableAndCrafted),
+            new Entry("a_blow_teaches_the_weapons_proficiency_and_a_kill_more", ArmsGameTests::aBlowTeachesTheWeaponsProficiencyAndAKillMore),
+            new Entry("two_swords_strike_with_the_off_hand", ArmsGameTests::twoSwordsStrikeWithTheOffHand),
+            new Entry("proficiencies_set_the_body_and_a_two_handed_weapon_is_encumbered",
+                    ArmsGameTests::proficienciesSetTheBodyAndATwoHandedWeaponIsEncumbered),
+            new Entry("a_shield_teaches_by_the_damage_it_stops", ArmsGameTests::aShieldTeachesByTheDamageItStops),
+            new Entry("a_shot_flies_faster_by_its_weapons_proficiency", ArmsGameTests::aShotFliesFasterByItsWeaponsProficiency),
+            new Entry("the_arms_view_shows_the_proficiencies_and_the_hands", ArmsGameTests::theArmsViewShowsTheProficienciesAndTheHands));
 
     private CityMustGrowGameTests() {
     }

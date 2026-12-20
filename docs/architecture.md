@@ -960,3 +960,24 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   `common.actor.FriendlyFire`: a mira vanilla nunca escolhe um aliado (`Actor#considersEntityAsAlly`)
   e o gancho de dano dos dois loaders (`CityMustGrow#allowDamage`) segura o golpe das armas do reino
   num aliado.
+- **Rede.** `TavernView` (servidor → cliente) e `TavernAct` (cliente → servidor), protocolo 32; o
+  ecrã `client.tavern.TavernScreen` usa o kit, os palcos e as figuras 3D.
+
+## Armas e mãos (`core.arms`, decisão [`armas-e-maos.md`](decisions/armas-e-maos.md))
+
+- **Núcleo (`core.arms`, puro; vê só `progression` pela curva de XP).** `Armoury`/`Weapon` (a tabela
+  das 14 armas: proficiência, pega, dano, velocidade, alcance, estocada, escudo), `Proficiency`,
+  `Grip`, `Hold`/`Hands`/`Stance` (as regras das duas mãos: golpe da segunda mão, embaraço, escudo que
+  bloqueia), `Drill` (o que cada proficiência dá por nível, em centésimas), `Arms` (XP por
+  proficiência, `effects(stance)`), `Drilling` e `OffHand` (intervalo e dano do golpe da segunda mão).
+- **Mundo (`common.arms`).** `WeaponItems` (os itens montados da tabela com os componentes vanilla
+  `attack_range`, `swing_animation`, `weapon`, `blocks_attacks`; registados nos dois loaders),
+  `LongbowItem`, `JavelinItem` + `ThrownJavelin` (entidade, desenhada com o `ThrownItemRenderer`),
+  `WeaponTags` (etiquetas `citymustgrow:weapons/*`), `WeaponStats`, `ArmsSavedData`
+  (`citymustgrow_arms`, por UUID), `Armouries` (fachada; sistema `ARMS`), `ArmsBody` (modificadores
+  transitórios `citymustgrow:arms/*`, golpe da segunda mão agendado no tick do servidor, escudo que não
+  bloqueia com arma de duas mãos, XP do escudo pela estatística vanilla, tiros mais rápidos) e
+  `ArmsViews`.
+- **Rede.** `ArmsView` (servidor → cliente, antes de cada ficha), protocolo 33; a aba
+  `client.arms.ArmsTab` no `SheetScreen`.
+

@@ -865,6 +865,19 @@ escolha fechou e acabam numa citação parafraseada.
       livreiro (loot table), comando de depuração, interruptor `reading`, portas para roubo.
 - [ ] Fatia 2: o livreiro viajante vende-os (feat/taverna-viva); livros nas bibliotecas das vilas e
       nos baús das estruturas; os bandidos levam o livro em leitura (feat/bandidos).
+## Armas e mãos
+Decisão em [`decisions/armas-e-maos.md`](decisions/armas-e-maos.md): armas medievais (adaga, espadas
+curta, de armas e longa, maça, martelo de guerra, alabarda, pique, quatro escudos, arco longo,
+dardo) com os componentes de item do 1.21.11 (alcance, estocada, bloqueio), uma arma de uma mão na
+segunda mão que golpeia a seguir à principal, armas de duas mãos embaraçadas com algo na outra mão,
+e sete proficiências com armas que sobem com o uso e dão efeitos enquanto se empunha a arma, numa
+aba nova do cartão de identidade.
+- [x] Fatia 1: tabela de armas e 14 itens nos dois loaders, etiquetas por proficiência, receitas,
+      pixel art, golpe da segunda mão, embaraço, proficiências com XP e efeitos, aba «Armas»,
+      interruptor `arms`.
+- [ ] Fatia 2: tropas com as armas novas, aço e armas de aço, escudos com as cores das culturas,
+      perks de armas.
+- [ ] Fatia 3: golpes dirigidos, aparar, lança de cavaleiro (`kinetic_weapon`).
 
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
