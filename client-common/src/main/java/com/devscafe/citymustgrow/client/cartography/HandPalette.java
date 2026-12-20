@@ -30,7 +30,8 @@ public final class HandPalette {
 
     public static final int ROAD = 0xC09060;
     public static final int PIN = 0xFFD700;
-    public static final int EDGE = 0x40C040;
+    /** Player feedback: a green edge was lost against grassy land; a light grey stands out from it. */
+    public static final int EDGE = 0xE8E8E8;
     public static final int DOOMED = 0xFF3030;
     public static final int SELECTED = 0xFFFFFF;
 
