@@ -108,8 +108,10 @@ final class FormationGameTests {
     }
 
     private static final float DUMMY_HEALTH = 1000;
-    /** A man holding may step a little after a foe between two drills; a chase would take him to it. */
-    private static final double STRAY = 4;
+    /** A man holding keeps within this of his post. */
+    private static final double STRAY = 2.5;
+    /** Shoulder to shoulder, men jostle: a shield wall's posts are a block apart. */
+    private static final double AT_TIGHT_POST = 2.0;
 
     /**
      * Four footmen told to hold where the player stands form a line there, facing his way, a step and a
@@ -158,7 +160,7 @@ final class FormationGameTests {
         var zombie = new Husk[1];
         var drew = new AtomicBoolean();
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(allAtPosts(player, retinue, AT_POST), "they form up: " + report(player, retinue)))
+                .thenWaitUntil(() -> helper.assertTrue(allAtPosts(player, retinue, AT_TIGHT_POST), "they form up: " + report(player, retinue)))
                 .thenIdle(10)
                 .thenExecute(() -> {
                     for (var id : footmen) {
@@ -191,11 +193,15 @@ final class FormationGameTests {
         player.snapTo(middle.getX() + 7.5, middle.getY(), middle.getZ() - 7.5, 0, 0);
         var zombie = dummy(helper, stand.offset(0, 0, 14));
         var strayed = new double[1];
+        var eyed = new AtomicBoolean();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(allAtPosts(player, retinue, AT_POST), "they form up: " + report(player, retinue)))
-                .thenExecuteFor(80, () -> posts(player, retinue).forEach(post ->
-                        strayed[0] = Math.max(strayed[0], fromPost(body(player, post.id()), post))))
+                .thenExecuteFor(80, () -> {
+                    eyed.compareAndSet(false, bodies(player).stream().anyMatch(body -> body.getTarget() == zombie));
+                    posts(player, retinue).forEach(post -> strayed[0] = Math.max(strayed[0], fromPost(body(player, post.id()), post)));
+                })
                 .thenExecute(() -> {
+                    helper.assertFalse(eyed.get(), "holding, none of them takes the far foe for a target");
                     helper.assertTrue(strayed[0] < STRAY, "they keep their places, the foe far: strayed " + strayed[0]);
                     order(player, Group.ALL, Order.CHARGE);
                 })

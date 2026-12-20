@@ -39,8 +39,8 @@ final class FormationClientTests {
         server.runCommand("weather clear");
         server.runCommand("kill @e[type=!player]");
         // Clean ground away from what earlier steps built, facing south.
-        server.runCommand("execute as @a at @s run tp @s ~80 ~ ~80 0 10");
-        context.waitTicks(40);
+        server.runCommand("execute as @a at @s run tp @s ~300 ~ ~300 0 10");
+        context.waitTicks(80);
         server.runOnServer(minecraft -> {
             var player = minecraft.getPlayerList().getPlayers().getFirst();
             long today = Taverns.today(player.level());
