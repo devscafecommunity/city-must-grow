@@ -42,6 +42,10 @@ public final class RetinueBodies {
 
     /** The body of each follower, by player and follower id. */
     private final Map<String, Actor> bodies = new LinkedHashMap<>();
+    /** Where each follower told to wait holds their ground. */
+    private final Map<String, BlockPos> spots = new LinkedHashMap<>();
+    /** Farther than this from their spot, one holding walks back to it. */
+    static final double HOLD = 3;
 
     private static String key(UUID player, String member) {
         return player + "/" + member;
@@ -64,6 +68,16 @@ public final class RetinueBodies {
      * walks after them or is put by them. Returns the followers whose body was killed since.
      */
     public List<Retinue.Member> step(ServerPlayer player, Retinue retinue, Function<Retinue.Member, Optional<Look>> looks) {
+        return step(player, retinue, looks, member -> false);
+    }
+
+    /**
+     * The same, those {@code holding} their ground (told to wait by the caravan master: decision
+     * mestre-da-caravana §2) kept where they stood rather than walked after the player. One holding
+     * in another level is left there while its body lasts.
+     */
+    public List<Retinue.Member> step(ServerPlayer player, Retinue retinue, Function<Retinue.Member, Optional<Look>> looks,
+                                     java.util.function.Predicate<Retinue.Member> holding) {
         var fallen = new ArrayList<Retinue.Member>();
         var level = player.level();
         for (var member : retinue.members()) {
@@ -74,6 +88,12 @@ public final class RetinueBodies {
                 fallen.add(member);
                 continue;
             }
+            boolean holds = holding.test(member);
+            if (body != null && !body.isRemoved() && holds) {
+                hold(key, body);
+                continue;
+            }
+            spots.remove(key);
             if (body != null && (body.isRemoved() || body.level() != level)) {
                 body.discard();
                 bodies.remove(key);
@@ -88,8 +108,31 @@ public final class RetinueBodies {
         return fallen;
     }
 
+    /** Keeps {@code body} at the spot it was first told to hold; it fights what comes near and walks back after. */
+    private void hold(String key, Actor body) {
+        var spot = spots.computeIfAbsent(key, held -> body.blockPosition());
+        body.followOrdersUntil(body.level().getGameTime() + ORDERS);
+        var target = body.getTarget();
+        if (target != null && target.isAlive()) {
+            return;
+        }
+        if (body.blockPosition().distSqr(spot) > HOLD * HOLD) {
+            body.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, WALK_SPEED);
+        } else {
+            body.getNavigation().stop();
+        }
+    }
+
+    /** The follower id of {@code body} among {@code player}'s followers, if it is one of theirs. */
+    public Optional<String> member(UUID player, Entity body) {
+        var prefix = player + "/";
+        return bodies.entrySet().stream().filter(entry -> entry.getKey().startsWith(prefix) && entry.getValue() == body)
+                .map(entry -> entry.getKey().substring(prefix.length())).findFirst();
+    }
+
     /** The follower {@code member} of {@code player} leaves: their body goes. */
     public void dismiss(UUID player, String member) {
+        spots.remove(key(player, member));
         var body = bodies.remove(key(player, member));
         if (body != null) {
             body.discard();
@@ -106,6 +149,7 @@ public final class RetinueBodies {
             entry.getValue().discard();
             return true;
         });
+        spots.keySet().removeIf(key -> !bodies.containsKey(key));
     }
 
     /** How a follower's body is made: their troop's persona, the name over them, and for a companion who they are. */

@@ -83,6 +83,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         com.devscafe.citymustgrow.common.governance.RightToRuleItem.bind(charter);
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(charter));
+        registerCaravanMaster(mod);
         // The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab.
         com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> com.devscafe.citymustgrow.common.arms.WeaponItems
                 .bind(weapon, Registry.register(BuiltInRegistries.ITEM, weapon.key(), weapon.create())));
@@ -186,6 +187,24 @@ public final class CityMustGrowFabric implements ModInitializer {
         }
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(entries -> items.forEach(entries::accept));
+    }
+
+    /** The caravan master (decision mestre-da-caravana): the item, the companion gear menu and the party's payloads. */
+    private static void registerCaravanMaster(CityMustGrow mod) {
+        var caravanMaster = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.party.CaravanMasterItem.KEY,
+                com.devscafe.citymustgrow.common.party.CaravanMasterItem.create());
+        com.devscafe.citymustgrow.common.party.CaravanMasterItem.bind(caravanMaster);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(caravanMaster));
+        com.devscafe.citymustgrow.protocol.CompanionGearMenu.bind(Registry.register(BuiltInRegistries.MENU,
+                com.devscafe.citymustgrow.protocol.CompanionGearMenu.KEY,
+                new MenuType<>(com.devscafe.citymustgrow.protocol.CompanionGearMenu::new, FeatureFlags.VANILLA_SET)));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.PartyView.TYPE,
+                com.devscafe.citymustgrow.protocol.PartyView.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.PartyAct.TYPE,
+                com.devscafe.citymustgrow.protocol.PartyAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PartyAct.TYPE,
+                (payload, context) -> mod.onPartyAct(context.player(), payload));
     }
 
     /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */

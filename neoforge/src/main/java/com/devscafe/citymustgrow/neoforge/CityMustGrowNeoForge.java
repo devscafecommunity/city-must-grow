@@ -133,6 +133,7 @@ public final class CityMustGrowNeoForge {
         registerIdentityTag(modBus);
         registerRightToRule(modBus);
         registerCartographersHand(modBus);
+        registerCaravanMaster(modBus);
         registerBooks(modBus);
         registerArms(modBus);
         registerStrategistTable(modBus);
@@ -335,6 +336,27 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    /** The caravan master (decision mestre-da-caravana): the item, its place in the tools' tab and the companion gear menu. */
+    private static void registerCaravanMaster(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.ITEM, helper -> {
+                var item = com.devscafe.citymustgrow.common.party.CaravanMasterItem.create();
+                helper.register(com.devscafe.citymustgrow.common.party.CaravanMasterItem.KEY, item);
+                com.devscafe.citymustgrow.common.party.CaravanMasterItem.bind(item);
+            });
+            event.register(Registries.MENU, helper -> {
+                var menu = new MenuType<>(com.devscafe.citymustgrow.protocol.CompanionGearMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(com.devscafe.citymustgrow.protocol.CompanionGearMenu.KEY, menu);
+                com.devscafe.citymustgrow.protocol.CompanionGearMenu.bind(menu);
+            });
+        });
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.party.CaravanMasterItem.get());
+            }
+        });
+    }
+
     /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
     private static void registerBooks(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
@@ -519,6 +541,13 @@ public final class CityMustGrowNeoForge {
                         (payload, context) -> {
                             if (context.player() instanceof ServerPlayer player) {
                                 mod.onGovernAct(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.PartyView.TYPE, com.devscafe.citymustgrow.protocol.PartyView.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.PartyAct.TYPE, com.devscafe.citymustgrow.protocol.PartyAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onPartyAct(player, payload);
                             }
                         }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));

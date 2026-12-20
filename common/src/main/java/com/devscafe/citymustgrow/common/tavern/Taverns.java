@@ -77,6 +77,7 @@ public final class Taverns {
     private final Companions companions;
     private final Visitors visitors;
     private final RetinueBodies bodies = new RetinueBodies();
+    private RetinueOrders orders = RetinueOrders.NONE;
     private final TavernFolk folk = new TavernFolk();
     /** The keeper's and the travellers' wares, by who sells them (tavern and keeper or visitor). */
     private final Map<String, Stall> stalls = new java.util.LinkedHashMap<>();
@@ -97,6 +98,11 @@ public final class Taverns {
         enabled = switchedOn;
     }
 
+    /** Whether the taverns (and so the retinue) are on in {@code level}. */
+    public boolean on(ServerLevel level) {
+        return enabled.test(level);
+    }
+
     /** Set once by the composition root: whether travellers come in a level (the {@code visitors} switch). */
     public void visitorsBy(Predicate<ServerLevel> switchedOn) {
         travelling = switchedOn;
@@ -113,6 +119,11 @@ public final class Taverns {
     /** The people in the taverns in body. */
     public TavernFolk folk() {
         return folk;
+    }
+
+    /** The caravan master tells the taverns what each player told their followers (decision mestre-da-caravana). */
+    public void ordersBy(RetinueOrders told) {
+        orders = java.util.Objects.requireNonNull(told, "told");
     }
 
     public RetinueBodies bodies() {
@@ -592,7 +603,10 @@ public final class Taverns {
         if (retinue.members().isEmpty() || player.isSpectator()) {
             return;
         }
-        var fallen = bodies.step(player, retinue, this::look);
+        // The caravan master's orders: the stashed have no body, those told to wait hold their ground.
+        var bodied = new Retinue(retinue.members().stream().filter(member -> orders.bodied(player, member)).toList(),
+                retinue.paidUntil(), retinue.nextNumber());
+        var fallen = bodies.step(player, bodied, this::look, member -> !orders.walks(player, member));
         if (fallen.isEmpty()) {
             return;
         }
@@ -614,7 +628,7 @@ public final class Taverns {
         if (!enabled.test(level) || Payroll.daysOwed(retinue, today) == 0) {
             return;
         }
-        var settled = Payroll.settle(retinue, today, Purse.count(player));
+        var settled = Payroll.settle(retinue, today, Purse.count(player), member -> orders.wage(player, member));
         Purse.take(player, (int) settled.paid());
         data.put(player.getUUID(), settled.retinue());
         if (settled.paid() > 0) {

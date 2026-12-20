@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:iron_sword"
+  ],
+  "result": {
+    "id": "citymustgrow:caravan_master",
+    "count": 1
+  }
+}

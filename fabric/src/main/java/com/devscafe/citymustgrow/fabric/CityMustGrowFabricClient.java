@@ -55,6 +55,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         MenuScreens.register(ContractMenu.type(), ContractScreen::new);
         MenuScreens.register(VillageChestMenu.type(), VillageChestScreen::new);
         MenuScreens.register(TradeMenu.type(), TradeScreen::new);
+        MenuScreens.register(com.devscafe.citymustgrow.protocol.CompanionGearMenu.type(),
+                com.devscafe.citymustgrow.client.party.CompanionGearScreen::new);
         ClientPlayNetworking.registerGlobalReceiver(VillageStatus.TYPE,
                 (payload, context) -> client.onVillageStatus(payload));
         ClientPlayNetworking.registerGlobalReceiver(VillageBook.TYPE,
@@ -89,6 +91,9 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.governsWith(client::openGovernance);
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE,
                 (payload, context) -> client.onGovernPanel(payload));
+        com.devscafe.citymustgrow.common.party.CaravanMasterItem.opensWith(client::openParty);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PartyView.TYPE,
+                (payload, context) -> client.onPartyView(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE,
                 (payload, context) -> client.onTavernTalk(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.ReadingView.TYPE,
