@@ -236,3 +236,53 @@ Até aqui todas as vilas geradas cresciam até ao nível 3 (`grown_to_level` do 
 
 ### 11.1 O que o e2e mostrou, e o que se corrigiu
 
+Medido num mundo normal (seed 20261220, Fabric, `debug isolation`):
+
+- **Custo de ler as vizinhas:** 74 vilas num raio de 4000 blocos encontradas em 17,6 ms e avaliadas em
+  0,44 ms cada (frio); 474 vilas num raio de 12 000 blocos em 65 ms + 0,12 ms cada. Desprezável ao
+  lado do resto da geração.
+- **A primeira tabela dava capitais a mais:** com o alcance de 1024 blocos, as faixas 300/450/600/800/1000
+  davam 9 % aldeias, 19 % vilas, 19 % vilas grandes, 20 % muralhadas, 16 % cidades e **16 % capitais**.
+  A lonjura, por décimos, foi 337, 407, 466, 532, 610, 708, 806, 940 e 1108 blocos, e cerca de 9 % das
+  vilas não tinham vizinha a menos de 1024 blocos. Daí as faixas de agora (470/620/820/1000/1500) e o
+  alcance de 1536 blocos: a capital é a vila sem vizinha a menos de 1200 blocos. Pela amostra, cerca de
+  28 % aldeias, 24 % vilas, 18 % vilas grandes, 15 % muralhadas, 11 % cidades e 4 % capitais.
+- **Um `/locate` deitava o servidor abaixo** (o vigia: um tick de 60 s). O jogo monta as peças de uma
+  estrutura quando o chunk chega aos inícios de estrutura, e o `/locate` espera por isso. As vilas de
+  nível 5 e 6 nunca chegavam lá: o ensaio da geração não conhecia a torre de arqueiros (é um template,
+  não um gerador) e uma capital precisa de dois aliados. O ensaio jogava então até aos 3000 dias.
+  Corrigido:
+  - a torre de arqueiros entra no ensaio e no mundo a partir do template, lido como o construtor o lê
+    (`TemplateBlueprints.template`, `WorldgenTemplates`), por isso a vila repara o que lá foi posto;
+  - uma capital gerada é a sede de um reino: o mundo dá-lhe os dois aliados que pede;
+  - o ensaio da geração pára aos 400 dias (`GrownVillage.MOST_DAYS`; uma capital em terreno plano leva
+    uns 140).
+- **Custo de crescer uma vila no terreno real** (`debug isolation grow`, na thread do servidor): nível 3
+  em 3,9 s (com as caches frias), 4 em 5,9 s, 5 em 10,3 s e 6 em 14,1 s (66 passos, 50 pessoas). Na
+  geração corre nas threads de trabalho, mas os chunks à volta, e um `/locate`, esperam por ela. Um
+  servidor que não o possa pagar baixa `most_level` no JSON da vila.
+
+**Por fazer:** correr o ensaio fora da geração (guardado por seed e sítio, já que é função pura dos
+dois) e baixar o custo por passo; ver se uma vila gerada de nível alto se aguenta ao declínio
+(guardas, aliados por estrada) depois de encontrada.
+
+## 12. A câmara que dá lugar ao solar
+
+Playtest de 2026-12-20: «quando se destrói o town hall para evoluir para mansão, o lote fica vazio
+para sempre porque os blocos antigos continuam lá».
+
+- **Reproduzido** em e2e (vila posta com `/place structure`, nível 4, solar construído noutro lote, a
+  câmara velha deitada abaixo): ficavam 70 blocos não-ar na caixa da câmara. No GameTest, os que ficavam
+  eram as **estações de trabalho que a vila pôs na câmara** (`TownHall.furnish`: atril, mesa de
+  cartografia, suporte de poções, mesa do estratega, quadro da vila). Não fazem parte da planta, por
+  isso nem a demolição nem a melhoria as podiam tirar: o lote saía do plano, mas o terreno continuava
+  ocupado e o planeador nunca mais construía lá.
+- **Corrigido** (`common.building.Fittings`): o que a vila põe num edifício é desse edifício. Numa
+  melhoria, o construtor pode tirá-lo do caminho como tira os blocos da planta velha
+  (`LevelConstruction.replacing`); quando a obra acaba, o que fica dos edifícios deitados abaixo sai
+  com eles (`Fittings.afterWork`, chamado no fim de qualquer obra): numa demolição, tudo; numa
+  melhoria, o que fica fora do lote novo. O sino e o baú da vila, onde estão agora, nunca contam: mudam
+  com a câmara.
+- Testes: GameTests `a_generated_hall_grown_into_a_manor_leaves_nothing_of_itself_behind` e
+  `a_generated_hall_taken_down_leaves_its_ground_free` (nada acima do chão, o chão livre para o próximo
+  edifício, o material de volta ao stock).

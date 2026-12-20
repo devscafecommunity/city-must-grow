@@ -90,9 +90,17 @@ final class HallUpgradeGameTests {
             return;
         }
         var manor = blueprints.find(site.get().blueprint()).orElseThrow();
-        dimension.physicalWork().finishNow(village);
         var lot = site.get().lot();
         int rotation = site.get().rotation();
+        // A workstation of the hall stands where a wall of the manor goes: it is in the builder's way like the hall itself.
+        var inTheWay = manor.blueprint().placements().stream()
+                .filter(placement -> placement.kind() == Placement.Kind.SOLID && placement.y() == 1)
+                .map(placement -> pos(Orientation.place(lot, manor.blueprint(), rotation, placement)))
+                .filter(at -> Fittings.on(found.lot(), at) && level.getBlockState(at).isAir())
+                .findFirst();
+        inTheWay.ifPresent(at -> level.setBlockAndUpdate(at, Blocks.LECTERN.defaultBlockState()));
+        dimension.physicalWork().finishNow(village);
+        boolean cleared = inTheWay.map(at -> !level.getBlockState(at).is(Blocks.LECTERN)).orElse(false);
         boolean replaces = site.get().replaces().isPresent();
 
         var covered = new HashSet<BlockPos>();
@@ -130,6 +138,7 @@ final class HallUpgradeGameTests {
         cleanUp(helper, village, works, lot);
 
         helper.assertTrue(stations >= 3, "the hall was furnished with its workstations: " + stations);
+        helper.assertTrue(cleared, "a workstation where the manor puts a wall is taken out of its way: " + inTheWay);
         helper.assertTrue(replaces && lot.building().equals(VillageLevel.MANOR),
                 "the manor takes the hall's place, as an improvement of it: " + lot + ", replaces " + replaces);
         helper.assertTrue(leftovers.isEmpty(), leftovers.size() + " blocks of the old hall are left standing round the manor: "
