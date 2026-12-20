@@ -417,7 +417,15 @@ public final class CityMustGrowGameTests {
             new Entry("the_caravans_companions_grow_kills_teach_and_a_mercenary_is_promoted",
                     PartyGameTests::companionsGrowKillsTeachAndAMercenaryIsPromoted),
             new Entry("leadership_keeps_more_prisoners_in_the_caravan",
-                    PartyGameTests::leadershipKeepsMorePrisoners));
+                    PartyGameTests::leadershipKeepsMorePrisoners),
+            new Entry("a_retinue_ordered_to_hold_forms_a_line_and_holds_it",
+                    FormationGameTests::aRetinueOrderedToHoldFormsALineAndHoldsIt),
+            new Entry("a_shield_wall_keeps_shields_up_and_hold_fire_keeps_bows_down",
+                    FormationGameTests::aShieldWallKeepsShieldsUpAndHoldFireKeepsBowsDown),
+            new Entry("holding_men_let_a_far_foe_be_and_charge_it_when_told",
+                    FormationGameTests::holdingMenLetAFarFoeBeAndChargeItWhenTold),
+            new Entry("a_knight_told_to_dismount_gets_off_and_back_on_when_told_to_mount",
+                    FormationGameTests::aKnightToldToDismountGetsOffAndBackOnWhenToldToMount));
 
     private CityMustGrowGameTests() {
     }

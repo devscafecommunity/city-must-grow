@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.common.formation;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.Foes;
 import com.devscafe.citymustgrow.common.tavern.RetinueBodies;
+import com.devscafe.citymustgrow.core.defense.cavalry.Saddle;
 import com.devscafe.citymustgrow.core.formation.Movement;
 import com.devscafe.citymustgrow.core.formation.Post;
 import com.devscafe.citymustgrow.core.formation.Shape;
@@ -88,6 +89,10 @@ final class Drillmaster {
         if (target != null) {
             body.setTarget(null);
         }
+        if (goesForHisHorse(body)) {
+            // Told to mount: he walks to his horse first (the saddle's rules), then to his place.
+            return;
+        }
         double dx = place.x - body.getX();
         double dz = place.z - body.getZ();
         double away = Math.sqrt(dx * dx + dz * dz);
@@ -121,6 +126,10 @@ final class Drillmaster {
                 body.getNavigation().moveTo(player, WALK_SPEED);
             }
         });
+    }
+
+    private static boolean goesForHisHorse(Actor body) {
+        return !body.isPassenger() && body.cavalry().lastDecision().action() == Saddle.Action.FETCH;
     }
 
     private static void face(Actor body, float facing) {
