@@ -895,6 +895,15 @@ prosa, a partir do que a vila viu.
       dobrados, últimas páginas de uma vila abandonada.
 - [ ] Fatia 2: ruínas que contam o seu fim (livro nas ruínas de uma vila dissolvida).
 - [ ] Fatia 3: mitos de fundação, gente notável, rixas entre vilas, eras e estações.
+## Direito de Reinar e governação
+Decisão: [`decisions/direito-de-reinar.md`](decisions/direito-de-reinar.md). Uma carta muito cara funda a
+vila do jogador (salão, 10 colonos), de que é rei para sempre; governar mal traz queixas, fome, motins e
+revolta. A porta `Governors` diz quem governa uma vila (rei agora, prefeito eleito depois).
+- [x] Fatia 1: carta e receita, fundação, porta `Governors`, contentamento por tabelas, fome, motim,
+      deserção, revolta, imposto e bolsa, guarnição e decretos (banquete, racionamento, lei marcial),
+      ecrã Governar, crónica, config `governance`.
+- [ ] Fatia 2: rebeldes no mundo e reconquista; comprar a carta numa capital; prioridades e justiça.
+- [ ] Fatia 3: eleições e prefeitos (`WAVE2-ELEICOES`).
 
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
