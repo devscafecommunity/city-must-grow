@@ -8,6 +8,8 @@ public record Flaw(Kind kind, int x, int y, int z, String agent) {
         UNSUPPORTED,
         /** No way from the door to a bed. */
         NO_PATH,
+        /** A place someone stands in, on the ground or walked into, with no way out. */
+        TRAPPED,
         /** Not enough room to stand somewhere on the floor. */
         LOW_CEILING,
         /** The weather gets in by somewhere else than a door. */

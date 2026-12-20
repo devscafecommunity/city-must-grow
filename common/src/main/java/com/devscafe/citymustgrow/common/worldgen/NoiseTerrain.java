@@ -71,11 +71,12 @@ final class NoiseTerrain implements Terrain {
 
     /** One column, as the generator makes it. */
     private Column read(int x, int z) {
+        // The highest block of the column (the land's top, as the live world's terrain reads it).
         int surface = generator.getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, height, random);
-        var top = generator.getBaseColumn(x, z, height, random).getBlock(surface - 1);
+        var top = generator.getBaseColumn(x, z, height, random).getBlock(surface);
         var fluid = top.getFluidState();
         var kind = fluid.isEmpty() ? Surface.BUILDABLE
                 : fluid.is(net.minecraft.tags.FluidTags.LAVA) ? Surface.LAVA : Surface.WATER;
-        return new Column(surface - 1, kind);
+        return new Column(surface, kind);
     }
 }
