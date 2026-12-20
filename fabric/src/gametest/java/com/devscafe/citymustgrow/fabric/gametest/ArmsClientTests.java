@@ -69,20 +69,34 @@ final class ArmsClientTests {
         context.takeScreenshot("arms_tab_sword_and_shield");
         context.setScreen(() -> null);
 
+        // Facing the open field to the south for the first person, the chat cleared so nothing covers the hands.
         server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 10");
         hold(context, server, "citymustgrow:arming_sword", "citymustgrow:dagger");
         context.takeScreenshot("arms_first_person_two_swords");
         hold(context, server, "citymustgrow:longsword", "air");
         context.takeScreenshot("arms_first_person_longsword");
+        hold(context, server, "citymustgrow:arming_sword", "citymustgrow:heater_shield");
+        context.getInput().holdKey(options -> options.keyUse);
+        context.waitTicks(15);
+        context.takeScreenshot("arms_first_person_blocking");
+        context.getInput().releaseKey(options -> options.keyUse);
+        // Turned north, the front camera looks back south over the open field.
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 180 0");
         context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         hold(context, server, "citymustgrow:arming_sword", "citymustgrow:tower_shield");
         context.takeScreenshot("arms_third_person_sword_and_tower_shield");
+        context.getInput().holdKey(options -> options.keyUse);
+        context.waitTicks(15);
+        context.takeScreenshot("arms_third_person_blocking");
+        context.getInput().releaseKey(options -> options.keyUse);
         hold(context, server, "citymustgrow:pike", "air");
         context.takeScreenshot("arms_third_person_pike");
         hold(context, server, "citymustgrow:war_hammer", "air");
         context.takeScreenshot("arms_third_person_war_hammer");
         hold(context, server, "citymustgrow:short_sword", "citymustgrow:round_shield");
         context.takeScreenshot("arms_third_person_short_sword_and_round_shield");
+        hold(context, server, "citymustgrow:longbow", "citymustgrow:javelin");
+        context.takeScreenshot("arms_third_person_longbow_and_javelin");
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         hold(context, server, "air", "air");
     }
@@ -90,7 +104,8 @@ final class ArmsClientTests {
     private static void hold(ClientGameTestContext context, TestDedicatedServerContext server, String main, String off) {
         server.runCommand("item replace entity @a weapon.mainhand with " + main);
         server.runCommand("item replace entity @a weapon.offhand with " + off);
-        context.waitTicks(10);
+        context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+        context.waitTicks(20);
     }
 
     private static void resend(ClientGameTestContext context, TestDedicatedServerContext server, String main, String off) {
