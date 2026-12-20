@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.worldgen;
 
+import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.core.building.Orientation;
 import com.devscafe.citymustgrow.core.building.Placement;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
@@ -71,6 +72,8 @@ public final class VillageStructure extends Structure {
 
     /** Salt of the chunk's draw, so the hall does not follow any other draw of the chunk. */
     private static final long SALT = 0x43_4D_47_48_41_4C_4CL;
+
+    private static final long NANOS_PER_MILLI = 1_000_000L;
 
     /** Salt of the draw that nudges a village's level ({@link IsolationLevels#jitter}). */
     private static final long LEVEL_SALT = 0x43_4D_47_4C_45_56_4CL;
@@ -160,10 +163,16 @@ public final class VillageStructure extends Structure {
                 .map(piece -> new GenerationStub(piece.getBoundingBox().getCenter().atY(piece.getBoundingBox().minY() + 1),
                         pieces -> {
                             pieces.addPiece(piece);
+                            long began = System.nanoTime();
                             int level = levelAt(context.registryAccess(), context.seed(), context.chunkPos(),
                                     context.chunkGenerator(), context.randomState());
-                            GrownVillage.pieces(piece, landscape, level, context.seed(), context.chunkGenerator(),
-                                    context.randomState(), context.heightAccessor()).forEach(pieces::addPiece);
+                            long rated = System.nanoTime();
+                            var grown = GrownVillage.pieces(piece, landscape, level, context.seed(), context.chunkGenerator(),
+                                    context.randomState(), context.heightAccessor());
+                            grown.forEach(pieces::addPiece);
+                            CityMustGrow.LOG.info("a village of level {} starts at chunk {}: rated in {} ms, grown in {} ms, {} pieces",
+                                    level, context.chunkPos(), (rated - began) / NANOS_PER_MILLI, (System.nanoTime() - rated) / NANOS_PER_MILLI,
+                                    grown.size());
                         }));
     }
 

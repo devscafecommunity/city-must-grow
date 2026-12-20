@@ -387,7 +387,9 @@ public final class CityMustGrowGameTests {
             new Entry("a_generated_hall_grown_into_a_manor_leaves_nothing_of_itself_behind",
                     HallUpgradeGameTests::aGeneratedHallGrownIntoAManorLeavesNothingOfItselfBehind),
             new Entry("a_generated_hall_taken_down_leaves_its_ground_free",
-                    HallUpgradeGameTests::aGeneratedHallTakenDownLeavesItsGroundFree));
+                    HallUpgradeGameTests::aGeneratedHallTakenDownLeavesItsGroundFree),
+            new Entry("a_generated_villages_level_is_read_from_how_remote_it_stands",
+                    VillageIsolationGameTests::aGeneratedVillagesLevelIsReadFromHowRemoteItStands));
 
     private CityMustGrowGameTests() {
     }
