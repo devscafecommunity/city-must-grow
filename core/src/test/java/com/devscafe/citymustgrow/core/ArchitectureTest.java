@@ -249,4 +249,21 @@ class ArchitectureTest {
             .that().resideInAPackage(CHRONICLE)
             .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
                     DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT);
+
+    // Governance: who governs a village and how a royal village takes its king's rule, over the
+    // kernel, the village and its diet; nothing below the application reaches it.
+
+    private static final String GOVERNANCE = "com.devscafe.citymustgrow.core.governance..";
+
+    @ArchTest
+    static final ArchRule governance_sees_only_the_kernel_the_village_and_its_diet = noClasses()
+            .that().resideInAPackage(GOVERNANCE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_governance = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT, CHRONICLE)
+            .should().dependOnClassesThat().resideInAPackage(GOVERNANCE);
 }
