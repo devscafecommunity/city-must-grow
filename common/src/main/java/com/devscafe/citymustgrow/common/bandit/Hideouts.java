@@ -51,7 +51,8 @@ public final class Hideouts {
         }
         var seed = level.getSeed();
         for (var player : level.players()) {
-            if (player.isSpectator()) {
+            // Sites come to light round players past their first days (and never round a test's fake player).
+            if (player.isSpectator() || Bandits.playedDays(player) < bandits.settings().graceDays()) {
                 continue;
             }
             for (var site : HutSites.near(seed, player.getX(), player.getZ(), RAISE_FROM)) {

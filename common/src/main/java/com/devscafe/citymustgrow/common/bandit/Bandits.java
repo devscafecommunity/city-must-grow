@@ -191,7 +191,7 @@ public final class Bandits {
     /** {@code player} as the odds see them. */
     public Traveller traveller(ServerPlayer player) {
         var level = player.level();
-        long played = player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) / DAY;
+        long played = playedDays(player);
         boolean prey = BandSteering.preyed(player);
         var villages = level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE).all();
         boolean onLand = villages.stream().anyMatch(village -> Land.around(village.site().center())
@@ -205,6 +205,11 @@ public final class Bandits {
         boolean night = time >= 13_000 && time < 23_000;
         return new Traveller(level.getGameTime(), today(level), played, prey, onLand, FighterOf.strength(steering.side(player)),
                 PlayerValuables.of(player), night, nearestHut, nearestVillage, bandOf(player.getUUID()).isPresent());
+    }
+
+    /** Whole days {@code player} has played. */
+    static long playedDays(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) / DAY;
     }
 
     static long today(ServerLevel level) {

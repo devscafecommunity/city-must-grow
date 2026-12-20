@@ -187,8 +187,9 @@ encontros, nunca mais de 2 num dia e nunca dois a menos de meio dia um do outro.
 - **Onde** (`HutSites`): o mundo dividido em regiões de 768 × 768; metade das regiões tem um sítio,
   sorteado pela semente e pela região, a pelo menos 64 blocos da borda. Nenhum a menos de 512 blocos do
   ponto de origem nem a menos de 160 do centro de uma vila.
-- **Quando se ergue**: quando um jogador chega a 128 blocos do sítio, com o chão carregado; um sítio em
-  água fica inútil para sempre.
+- **Quando se ergue**: quando um jogador que já passou os seus primeiros dias (`grace_days`) chega a 128
+  blocos do sítio, com o chão carregado; um sítio em água ou a menos de 160 blocos de uma vila fica inútil
+  para sempre.
 - **Como é** (`HutPlan`, gerador determinístico): uma cabana de 5–7 × 5–6, paredes de troncos e tábuas
   da madeira da paisagem, telhado de lajes, porta aberta, uma arca com o saque (esmeraldas), uma cama de
   palha e uma fogueira à porta.
