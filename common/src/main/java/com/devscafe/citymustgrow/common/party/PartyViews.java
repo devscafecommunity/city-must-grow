@@ -40,7 +40,8 @@ final class PartyViews {
                         Terms terms, Sheet sheet, long today) {
     }
 
-    static PartyView of(ServerPlayer player, Caravan caravan, Personas personas, Companions companions, Taverns taverns) {
+    static PartyView of(ServerPlayer player, Caravan caravan, Personas personas, Companions companions, Taverns taverns,
+                       String donateVillage) {
         var level = player.level();
         var uuid = player.getUUID();
         var data = caravan.dataOf(player);
@@ -52,7 +53,7 @@ final class PartyViews {
         return new PartyView(taverns.on(level), Purse.count(player), seen.terms().cap(), party.dailyWages(retinue),
                 Captivity.cap(leadership), caravan.ransomHere(player),
                 retinue.members().stream().map(member -> member(seen, member)).toList(),
-                party.prisoners().stream().map(prisoner -> captive(seen, prisoner)).toList());
+                party.prisoners().stream().map(prisoner -> captive(seen, prisoner)).toList(), donateVillage);
     }
 
     private static PartyView.Member member(Seen seen, Retinue.Member member) {

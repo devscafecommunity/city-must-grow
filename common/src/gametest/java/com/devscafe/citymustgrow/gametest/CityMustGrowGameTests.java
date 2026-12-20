@@ -420,6 +420,8 @@ public final class CityMustGrowGameTests {
                     PartyGameTests::companionsGrowKillsTeachAndAMercenaryIsPromoted),
             new Entry("leadership_keeps_more_prisoners_in_the_caravan",
                     PartyGameTests::leadershipKeepsMorePrisoners),
+            new Entry("a_follower_donated_inside_a_village_joins_its_garrison_and_stops_following",
+                    PartyGameTests::aFollowerDonatedInsideAVillageJoinsItsGarrisonAndStopsFollowing),
             new Entry("a_retinue_ordered_to_hold_forms_a_line_and_holds_it",
                     FormationGameTests::aRetinueOrderedToHoldFormsALineAndHoldsIt),
             new Entry("a_shield_wall_keeps_shields_up_and_hold_fire_keeps_bows_down",

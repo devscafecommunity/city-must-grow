@@ -21,9 +21,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param ransomHere  whether someone who pays ransoms stands by (a tavern keeper, a captain of the guard)
  * @param members     the retinue, in the order they joined
  * @param prisoners   the prisoners, in the order taken
+ * @param donateVillage the name of the village whose land the player stands on, who may donate a
+ *                      follower to its garrison, free; empty where no village's land is here
  */
 public record PartyView(boolean enabled, int purse, int cap, int dailyWages, int prisonerCap, boolean ransomHere,
-                        List<Member> members, List<Captive> prisoners) implements CustomPacketPayload {
+                        List<Member> members, List<Captive> prisoners, String donateVillage) implements CustomPacketPayload {
 
     /** A mercenary or a companion. */
     public enum Kind { MERCENARY, COMPANION }
@@ -182,13 +184,21 @@ public record PartyView(boolean enabled, int purse, int cap, int dailyWages, int
                 buffer.writeBoolean(view.ransomHere());
                 Wire.writeList(buffer, view.members(), Member.CODEC);
                 Wire.writeList(buffer, view.prisoners(), Captive.CODEC);
+                buffer.writeUtf(view.donateVillage(), Wire.MAX_STRING);
             },
             buffer -> new PartyView(buffer.readBoolean(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
-                    buffer.readVarInt(), buffer.readBoolean(), Wire.readList(buffer, Member.CODEC), Wire.readList(buffer, Captive.CODEC)));
+                    buffer.readVarInt(), buffer.readBoolean(), Wire.readList(buffer, Member.CODEC), Wire.readList(buffer, Captive.CODEC),
+                    Wire.readString(buffer)));
 
     public PartyView {
         members = List.copyOf(members);
         prisoners = List.copyOf(prisoners);
+        Objects.requireNonNull(donateVillage, "donateVillage");
+    }
+
+    /** Whether a follower may be donated to a village's garrison right now (the player stands on one's land). */
+    public boolean canDonate() {
+        return !donateVillage.isEmpty();
     }
 
     /** The member {@code id}, if they are of the party. */

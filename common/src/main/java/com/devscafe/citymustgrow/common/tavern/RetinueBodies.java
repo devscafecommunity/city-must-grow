@@ -158,6 +158,16 @@ public final class RetinueBodies {
         }
     }
 
+    /**
+     * The follower {@code member} of {@code player} is handed to another duty (a village's garrison,
+     * decision guarnicao-doacao-de-tropas): their bookkeeping here is forgotten (they stop walking
+     * after {@code player} and holding any spot) but their body stays in the world, alive.
+     */
+    public Optional<Actor> handOver(UUID player, String member) {
+        spots.remove(key(player, member));
+        return Optional.ofNullable(bodies.remove(key(player, member)));
+    }
+
     /** The bodies of the followers of players not in {@code online} go (they logged out: the bodies come back with them). */
     public void keepOnly(java.util.Set<UUID> online) {
         bodies.entrySet().removeIf(entry -> {

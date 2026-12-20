@@ -46,6 +46,7 @@ public final class PartyScreen extends KitScreen {
     private final Consumer<CustomPacketPayload> server;
     private Tab tab = Tab.PARTY;
     private int branch;
+    private String confirmingDonate = "";
     private final Picked<PartyView.Member> member = new Picked<>(PartyView.Member::id);
     private final Picked<PartyView.Captive> captive = new Picked<>(PartyView.Captive::id);
 
@@ -66,6 +67,7 @@ public final class PartyScreen extends KitScreen {
     /** The server sent the party again (after an order): shown in place, the same tab and the same one picked. */
     public void update(PartyView fresh) {
         view = fresh;
+        confirmingDonate = "";
         rebuild();
     }
 
@@ -142,6 +144,7 @@ public final class PartyScreen extends KitScreen {
     private void pickMember(PartyView.Member shown) {
         member.pick(shown);
         branch = 0;
+        confirmingDonate = "";
         rebuild();
     }
 
@@ -182,7 +185,31 @@ public final class PartyScreen extends KitScreen {
                 who.id()))).width(Sizing.fill()));
         var page = ui.framed(Frame.PAPER, card).width(Sizing.fill());
         page.grow();
-        return ui.column(page, acts).gap(2);
+        return ui.column(page, acts, donate(ui, who)).gap(2);
+    }
+
+    /**
+     * The button that hands {@code who} to the garrison of the village whose land the player stands on,
+     * free (decision guarnicao-doacao-de-tropas): shown only there, armed by a first click and sent by
+     * a second (a plain client-side confirm, no new menu). Hidden with no body to hand over.
+     */
+    private Widget donate(Ui ui, PartyView.Member who) {
+        if (!view.canDonate() || who.entity() < 0) {
+            return ui.gap(0);
+        }
+        boolean armed = confirmingDonate.equals(who.id());
+        var label = armed ? Component.translatable("citymustgrow.party.donate.confirm", view.donateVillage())
+                : Component.translatable("citymustgrow.party.donate", view.donateVillage());
+        Button donate = ui.button(label, () -> {
+            if (armed) {
+                confirmingDonate = "";
+                server.accept(PartyAct.on(PartyAct.Action.DONATE, who.id()));
+            } else {
+                confirmingDonate = who.id();
+                rebuild();
+            }
+        }).width(Sizing.fill());
+        return donate.tooltip(Component.translatable("citymustgrow.party.donate.tip"));
     }
 
     /** A companion's skills, two to a row, each a button that spends a point on it while one may. */

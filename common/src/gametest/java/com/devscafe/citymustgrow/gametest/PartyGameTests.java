@@ -6,12 +6,15 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.common.actor.Foes;
 import com.devscafe.citymustgrow.common.bandit.Bandits;
+import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
 import com.devscafe.citymustgrow.common.party.Caravan;
 import com.devscafe.citymustgrow.common.party.CaravanMasterItem;
 import com.devscafe.citymustgrow.common.party.PartySavedData;
 import com.devscafe.citymustgrow.common.sheet.Sheets;
 import com.devscafe.citymustgrow.common.tavern.Purse;
+import com.devscafe.citymustgrow.common.tavern.RetinueBodies;
 import com.devscafe.citymustgrow.common.tavern.Taverns;
+import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.party.Captivity;
 import com.devscafe.citymustgrow.core.party.Party;
 import com.devscafe.citymustgrow.core.party.Stance;
@@ -19,6 +22,10 @@ import com.devscafe.citymustgrow.core.progression.Sheet;
 import com.devscafe.citymustgrow.core.progression.Skill;
 import com.devscafe.citymustgrow.core.progression.XpCurve;
 import com.devscafe.citymustgrow.core.tavern.Retinue;
+import com.devscafe.citymustgrow.core.village.Landscape;
+import com.devscafe.citymustgrow.core.village.Village;
+import com.devscafe.citymustgrow.core.village.VillageId;
+import com.devscafe.citymustgrow.core.village.VillageSite;
 import com.devscafe.citymustgrow.protocol.CompanionGearMenu;
 import com.devscafe.citymustgrow.protocol.PartyAct;
 import com.devscafe.citymustgrow.protocol.PartyView;
@@ -26,6 +33,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
@@ -335,6 +343,46 @@ final class PartyGameTests {
         Sheets.data(level).put(player.getUUID(), new Sheet(led, List.of(), Map.of()));
         var view = caravan().view(player);
         helper.assertTrue(view.prisonerCap() == Captivity.cap(6), "six levels of Leadership keep six prisoners: " + view.prisonerCap());
+        leave(helper, player);
+        helper.succeed();
+    }
+
+    /**
+     * Donating a follower to a village's garrison (decision guarnicao-doacao-de-tropas): refused off
+     * its land, free; inside it the follower leaves the party, stops following and is counted among
+     * the village's guards like one it hired, obeying its orders from then on.
+     */
+    static void aFollowerDonatedInsideAVillageJoinsItsGarrisonAndStopsFollowing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = player(helper, "donor", helper.absolutePos(new BlockPos(4, 1, 4)), 0);
+        var bodies = mod().taverns().bodies();
+        Taverns.data(level).put(player.getUUID(), Retinue.NONE.hire(FOOTMAN, 1, 1, Taverns.today(level)));
+        mod().taverns().follow(player);
+        var body = bodies.body(player.getUUID(), "m0").orElseThrow();
+        var center = SettlementScanner.position(helper.absolutePos(new BlockPos(4, 1, 4)));
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(center, Landscape.PLAINS),
+                "Doacao Teste", level.getSeed(), level.getGameTime());
+        GameTestSupport.villages(helper).save(village);
+        var rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
+        // Well outside the village's land (HEART is 48, and nothing is built to reach further): refused.
+        var away = helper.absolutePos(new BlockPos(44, 1, 44));
+        player.snapTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5);
+        act(player, PartyAct.Action.DONATE, "m0");
+        helper.assertTrue(Taverns.data(level).retinue(player.getUUID()).size() == 1 && rosters.hired(village.id()).isEmpty(),
+                "outside the village's land, the donation is refused and nothing changes");
+        // Back on the village's land: the donation goes through.
+        var home = helper.absolutePos(new BlockPos(6, 1, 6));
+        player.snapTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
+        act(player, PartyAct.Action.DONATE, "m0");
+        helper.assertTrue(Taverns.data(level).retinue(player.getUUID()).size() == 0, "the follower leaves the party");
+        helper.assertTrue(bodies.body(player.getUUID(), "m0").isEmpty(), "and no longer follows the player");
+        helper.assertTrue(!RetinueBodies.follower(body) && body.leader().isEmpty() && body.isAlive(),
+                "the body is alive but no longer a follower");
+        helper.assertTrue(rosters.hired(village.id()).contains(body.getUUID()),
+                "and joins the village's garrison: " + rosters.hired(village.id()));
+        helper.assertTrue(body.village().equals(Optional.of(village.id())), "the body now serves the village");
+        GameTestSupport.villages(helper).remove(village.id());
+        body.discard();
         leave(helper, player);
         helper.succeed();
     }

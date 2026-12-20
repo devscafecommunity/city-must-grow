@@ -26,7 +26,7 @@ class PartyPayloadsTest {
                 PartyView.Stance.STASHED, -1, face, Gear.NONE, -1, -1, 1, 95, 90, 2, 0, List.of(),
                 List.of(new PartyView.Upgrade("citymustgrow:troop/plains/footman", 3, 6, 2, true)));
         var looter = new PartyView.Captive("p0", "citymustgrow:bandit/looter", 1, 2, 4, 20, false, face, Gear.NONE);
-        return new PartyView(true, 37, 6, 6, 3, true, List.of(osk, footman), List.of(looter));
+        return new PartyView(true, 37, 6, 6, 3, true, List.of(osk, footman), List.of(looter), "Vila Teste");
     }
 
     @Test
@@ -43,7 +43,8 @@ class PartyPayloadsTest {
     @Test
     void every_act_survives_the_wire() {
         for (var act : List.of(PartyAct.open(), PartyAct.on(PartyAct.Action.STASH, "m3"),
-                PartyAct.on(PartyAct.Action.SPEND, "osk", "combat"), PartyAct.on(PartyAct.Action.RANSOM, "p0"))) {
+                PartyAct.on(PartyAct.Action.SPEND, "osk", "combat"), PartyAct.on(PartyAct.Action.RANSOM, "p0"),
+                PartyAct.on(PartyAct.Action.DONATE, "m3"))) {
             var buffer = buffer();
             PartyAct.CODEC.encode(buffer, act);
             assertThat(PartyAct.CODEC.decode(buffer)).isEqualTo(act);

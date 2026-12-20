@@ -99,7 +99,7 @@ public final class CityMustGrow {
     /** The caravan master: the player's party, its orders, companions' gear and growth, prisoners (decision mestre-da-caravana). */
     private final com.devscafe.citymustgrow.common.party.Caravan caravan = new com.devscafe.citymustgrow.common.party.Caravan(taverns,
             personas, companions, body -> bandits.bands().stream().anyMatch(band -> band.phase()
-                    == com.devscafe.citymustgrow.common.bandit.Band.Phase.FLEEING && band.members().contains(body)));
+                    == com.devscafe.citymustgrow.common.bandit.Band.Phase.FLEEING && band.members().contains(body)), this::runtime);
     /** The troops under each player's command and their battle orders (decision formacoes). */
     private final com.devscafe.citymustgrow.common.formation.Warband warband =
             new com.devscafe.citymustgrow.common.formation.Warband(personas, player -> taverns.bodies().of(player));
