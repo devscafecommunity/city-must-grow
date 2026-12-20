@@ -33,7 +33,10 @@ public final class GovernScreen extends KitScreen {
     private static final int QUARTER = 38;
     private static final int HALF = 60;
     /** A factor's column: its name over its value. */
-    private static final int FACTOR = 40;
+    private static final int FACTOR = 37;
+    /** The day column of the reign's lines, and the contentment's gauge. */
+    private static final int DAY = 16;
+    private static final int GAUGE = 40;
 
     private GovernPanel panel;
     private final Consumer<GovernAct> act;
@@ -80,13 +83,13 @@ public final class GovernScreen extends KitScreen {
         var p = panel;
         Box mood = ui.row(ui.text(Component.translatable(GovernWords.key("contentment"), p.contentment(), GovernWords.stage(p.stage())),
                         tone(p.contentment())).width(Sizing.fill()),
-                ui.gauge(() -> p.contentment() / 100.0, () -> tone(p.contentment())).width(Sizing.fixed(60)));
+                ui.gauge(() -> p.contentment() / 100.0, () -> tone(p.contentment())).width(Sizing.fixed(GAUGE)));
         Text trend = ui.text(Component.translatable(GovernWords.key("trend"), GovernWords.signed(p.trend())),
                 p.trend() >= 0 ? Tone.GOOD : Tone.ALARM);
         trend.tooltip(Component.translatable(GovernWords.key("factor.tip")));
         Box reign = ui.row(ui.muted(Component.translatable(GovernWords.key("king"), p.king(), p.reignDays())).width(Sizing.fill()),
-                p.young() ? ui.badge(Component.translatable(GovernWords.key("young")), Tone.GOOD) : ui.gap(1), trend);
-        Box factors = ui.row();
+                trend);
+        Box factors = ui.row().gap(2);
         p.factors().forEach(factor -> factors.add(ui.column(ui.muted(GovernWords.factor(factor.factor())),
                 ui.text(Component.literal(GovernWords.signed(factor.value())), factor.value() > 0 ? Tone.GOOD
                         : factor.value() < 0 ? Tone.ALARM : Tone.INK)).gap(0).width(Sizing.fixed(FACTOR))));
@@ -98,9 +101,11 @@ public final class GovernScreen extends KitScreen {
         Widget lately = p.lately().isEmpty()
                 ? ui.framed(Frame.INSET, ui.muted(Component.translatable(GovernWords.key("lately.none")))).grow()
                 : ui.list(() -> panel.lately(), ROW, (line, index) -> ui.listRow(ui.muted(Component.literal(Long.toString(line.day())))
-                                .width(Sizing.fixed(22)), ui.text(VillageNames.event(line.key(), line.amount())).width(Sizing.fill())))
+                                .width(Sizing.fixed(DAY)), ui.text(VillageNames.event(line.key(), line.amount())).width(Sizing.fill())))
                         .grow();
-        return ui.column(summary, ui.muted(Component.translatable(GovernWords.key("lately"))), lately)
+        Box heading = ui.row(ui.muted(Component.translatable(GovernWords.key("lately"))).width(Sizing.fill()),
+                p.young() ? ui.badge(Component.translatable(GovernWords.key("young")), Tone.GOOD) : ui.gap(1));
+        return ui.column(summary, heading, lately)
                 .gap(ui.theme().spacing().small()).width(Sizing.fill()).grow();
     }
 
