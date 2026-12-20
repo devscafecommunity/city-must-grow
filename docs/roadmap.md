@@ -932,3 +932,14 @@ ferro) para gerir o grupo do jogador.
 Dados e arranque: R0.1, R0.2, R0.4, R0.8, R0.11, R0.13.
 Anti-grief e exploit: R1.7, R1.10, R1.12, R2.2, R4.1, R4.2, R4.3.
 Comportamento estável: R1.1, R1.3, R2.5, R3.1, R3.10.
+
+## Comércios
+Decisão em [`decisions/comercios.md`](decisions/comercios.md): o negociante de cavalos no Estábulo
+(cartas de cavalo com grau e números, mais e melhores cavalos para quem tem Equitação, recompra a
+metade), dez bens de luxo feitos por paisagem e vendidos caros longe da origem (XP de Comércio a
+dobrar nas rotas), e as bancas do armeiro e do couraceiro com as armas e os escudos do mod.
+- [x] Fatia 1: `core.commerce`, oficina `stables` (3 graus), ofício `horse_dealer`, carta de cavalo,
+      10 bens com pixel art, sistema diário dos bens, bancas por `offers/stall/*.json`, interruptor
+      `commerce`.
+- [ ] Fatia 2: caravanas com bens de luxo, ânimo dos bens de fora, cavalos à vista no paddock,
+      vendas do dia guardadas em SavedData.
