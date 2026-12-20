@@ -44,10 +44,10 @@ final class FormationClientTests {
         server.runOnServer(minecraft -> {
             var player = minecraft.getPlayerList().getPlayers().getFirst();
             long today = Taverns.today(player.level());
-            Taverns.data(player.level()).put(player.getUUID(), Retinue.NONE.hire(FOOTMAN, 5, 2, today).hire(ARCHER, 3, 2, today));
+            Taverns.data(player.level()).put(player.getUUID(), Retinue.NONE.hire(FOOTMAN, 9, 2, today).hire(ARCHER, 3, 2, today));
             CityMustGrow.running().orElseThrow().taverns().follow(player);
         });
-        context.waitFor(client -> CityMustGrowFabricClient.client().formations().state().men() == 8, TIMEOUT_TICKS);
+        context.waitFor(client -> CityMustGrowFabricClient.client().formations().state().men() == 12, TIMEOUT_TICKS);
         context.runOnClient(client -> {
             client.gui.getChat().clearMessages(false);
             client.player.getInventory().setSelectedSlot(HELD_SLOT);
