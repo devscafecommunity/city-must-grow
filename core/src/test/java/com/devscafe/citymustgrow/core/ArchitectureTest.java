@@ -266,4 +266,19 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
                     TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT, CHRONICLE)
             .should().dependOnClassesThat().resideInAPackage(GOVERNANCE);
+    // The Cartographer's Hand: a governor's orders over the village's land and lots, nothing else.
+
+    private static final String CARTOGRAPHY = "com.devscafe.citymustgrow.core.cartography..";
+
+    @ArchTest
+    static final ArchRule the_governor_s_orders_see_only_the_village_s_land_and_lots = noClasses()
+            .that().resideInAPackage(CARTOGRAPHY)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_takes_the_governor_s_orders = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
+            .should().dependOnClassesThat().resideInAPackage(CARTOGRAPHY);
 }

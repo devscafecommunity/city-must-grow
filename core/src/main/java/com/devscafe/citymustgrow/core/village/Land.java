@@ -145,6 +145,27 @@ public final class Land {
         return List.copyOf(edge);
     }
 
+    /** A test of one column (x, z). */
+    @FunctionalInterface
+    public interface ColumnTest {
+        boolean test(int x, int z);
+    }
+
+    /**
+     * This land less the columns {@code keep} refuses (decision mao-do-cartografo: the land a
+     * governor's orders leave to one building). The land's own shape is kept; only columns go.
+     */
+    public Land where(ColumnTest keep) {
+        var kept = new boolean[inside.length];
+        for (int dz = -span; dz <= span; dz++) {
+            for (int dx = -span; dx <= span; dx++) {
+                int i = index(dx, dz);
+                kept[i] = inside[i] && keep.test(center.x() + dx, center.z() + dz);
+            }
+        }
+        return new Land(center, span, kept);
+    }
+
     private boolean within(int dx, int dz) {
         return Math.abs(dx) <= span && Math.abs(dz) <= span && inside[index(dx, dz)];
     }

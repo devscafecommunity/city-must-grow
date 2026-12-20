@@ -141,9 +141,19 @@ public final class GrowthProgram {
      * smallest where its first size has no room.
      */
     public Outcome raise(Village village, BuildingType type, ResourceId template, Terrain ground) {
+        return raise(village, type, template, ground, Optional.empty());
+    }
+
+    /**
+     * As {@link #raise(Village, BuildingType, ResourceId, Terrain)}; an improvement tries the
+     * building on the lot whose origin is {@code preferred} first (a governor's order to improve it,
+     * decision mao-do-cartografo).
+     */
+    public Outcome raise(Village village, BuildingType type, ResourceId template, Terrain ground,
+                         Optional<com.devscafe.citymustgrow.core.village.Position> preferred) {
         var improved = progression.improvedFrom(type.id());
         if (!improved.isEmpty()) {
-            var outcome = improve(village, type, template, improved, ground);
+            var outcome = improve(village, type, template, improved, ground, preferred);
             // Fourth playtest: a capital never had a church to grow into a cathedral, and its manor,
             // between a river and a house, no room to grow into a castle. What none of the village's
             // buildings can grow into, even taking in a neighbour, is built on a lot of its own: the
@@ -202,10 +212,14 @@ public final class GrowthProgram {
      * what they are made of). Else one may grow over a neighbour ({@link #join}).
      * {@link Outcome#NO_ROOM} if none can grow.
      */
-    private Outcome improve(Village village, BuildingType type, ResourceId first, List<ResourceId> from, Terrain ground) {
+    private Outcome improve(Village village, BuildingType type, ResourceId first, List<ResourceId> from, Terrain ground,
+                            Optional<com.devscafe.citymustgrow.core.village.Position> preferred) {
         var templates = new ArrayList<>(type.templatesFor(village.site().landscape()));
         Collections.rotate(templates, -Math.max(0, templates.indexOf(first)));
-        for (var lot : standing(village).filter(standing -> from.contains(standing.building())).toList()) {
+        var growing = standing(village).filter(standing -> from.contains(standing.building()))
+                .sorted(Comparator.comparing((Lot lot) -> preferred.filter(lot.origin()::equals).isEmpty()))
+                .toList();
+        for (var lot : growing) {
             var old = known(village, lot);
             var oldBlueprint = old.flatMap(built -> designs.find(built.blueprint()));
             if (oldBlueprint.isEmpty()) {
