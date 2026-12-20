@@ -56,6 +56,8 @@ public final class Travellers {
             }
             case MERCHANT -> lines.add(line("citymustgrow.tavern.talk.merchant.leaves", Long.toString(daysLeft(visitor, worldSeed,
                     tavern, day))));
+            // WAVE1-LIVROS: the skill books of feat/livros join offers/visitor/bookseller.json (vanilla books until then),
+            // and this line can name them.
             case BOOKSELLER -> lines.add(line("citymustgrow.tavern.talk.bookseller.books"));
         }
         return lines;
