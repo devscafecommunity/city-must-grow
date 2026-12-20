@@ -100,7 +100,9 @@ class PersonaFilesTest {
         var pack = new PathPackResources(new PackLocationInfo("citymustgrow", Component.literal("test"),
                 PackSource.BUILT_IN, Optional.empty()), root);
         try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(pack))) {
-            var personas = PersonaFiles.load(resources);
+            // The bandits' personas are their own test's (ShippedBanditsTest).
+            var personas = new java.util.TreeMap<>(PersonaFiles.load(resources));
+            personas.keySet().removeIf(id -> id.path().startsWith("bandit/"));
 
             assertThat(personas).containsOnlyKeys(ResourceId.parse("citymustgrow:guard"),
                     ResourceId.parse("citymustgrow:builder"), ResourceId.parse("citymustgrow:settler"),

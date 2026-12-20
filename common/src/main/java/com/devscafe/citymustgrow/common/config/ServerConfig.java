@@ -21,13 +21,22 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}: on, they open from the villager's card; off, a village trades at its merchant or its board), how villages decline and how young ones boom, and whether the kingdom's map shows the other players. Read
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}: on, they open from the villager's card; off, a village trades at its merchant or its board), how villages decline and how young ones boom, whether the kingdom's map shows the other players, and the bandits' numbers. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                            Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
                            boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom,
-                           boolean mapShowsPlayers) {
+                           boolean mapShowsPlayers, com.devscafe.citymustgrow.core.bandit.BanditSettings bandits) {
+
+    /** Bandits as the mod ships them (decision bandidos-e-desvantagem §6). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                        boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom,
+                        boolean mapShowsPlayers) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired,
+                vanillaTrading, decline, boom, mapShowsPlayers, com.devscafe.citymustgrow.core.bandit.BanditSettings.DEFAULT);
+    }
 
     /** The kingdom's map shows the other players (decision mapa-do-reino §6). */
     public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
@@ -73,7 +82,8 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT, true);
+            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT, true,
+            com.devscafe.citymustgrow.core.bandit.BanditSettings.DEFAULT);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -137,7 +147,23 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 flag(object(json, "trading") == null ? null : object(json, "trading").get("vanilla"), false),
                 decline(object(json, "decline"), problems),
                 boom(object(json, "boom"), problems),
-                flag(object(json, "map") == null ? null : object(json, "map").get("show_players"), true));
+                flag(object(json, "map") == null ? null : object(json, "map").get("show_players"), true),
+                bandits(object(json, "bandits"), problems));
+    }
+
+    /** The bandits section (decision bandidos-e-desvantagem §6): the switch and its numbers. */
+    private static com.devscafe.citymustgrow.core.bandit.BanditSettings bandits(JsonObject json, Consumer<String> problems) {
+        var d = com.devscafe.citymustgrow.core.bandit.BanditSettings.DEFAULT;
+        return new com.devscafe.citymustgrow.core.bandit.BanditSettings(json == null || flag(json.get("enabled"), d.enabled()),
+                whole(json, "grace_days", d.graceDays(), 0, problems),
+                whole(json, "cooldown_ticks", (int) d.cooldownTicks(), 0, problems),
+                whole(json, "most_per_day", d.mostPerDay(), 0, problems),
+                whole(json, "base_permille", d.basePermille(), 0, 1000, problems),
+                whole(json, "max_chance_permille", d.maxChancePermille(), 0, 1000, problems),
+                whole(json, "hut_radius", d.hutRadius(), 1, problems),
+                whole(json, "raid_radius", d.raidRadius(), 1, problems),
+                whole(json, "raid_permille", d.raidPermille(), 0, 1000, problems),
+                whole(json, "village_grace_days", d.villageGraceDays(), 0, problems));
     }
 
     /** The boom section (decision geracao-de-vilas §10): the switch and its numbers. */
@@ -258,6 +284,18 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         var mapJson = new JsonObject();
         mapJson.addProperty("show_players", mapShowsPlayers);
         json.add("map", mapJson);
+        var banditsJson = new JsonObject();
+        banditsJson.addProperty("enabled", bandits.enabled());
+        banditsJson.addProperty("grace_days", bandits.graceDays());
+        banditsJson.addProperty("cooldown_ticks", bandits.cooldownTicks());
+        banditsJson.addProperty("most_per_day", bandits.mostPerDay());
+        banditsJson.addProperty("base_permille", bandits.basePermille());
+        banditsJson.addProperty("max_chance_permille", bandits.maxChancePermille());
+        banditsJson.addProperty("hut_radius", bandits.hutRadius());
+        banditsJson.addProperty("raid_radius", bandits.raidRadius());
+        banditsJson.addProperty("raid_permille", bandits.raidPermille());
+        banditsJson.addProperty("village_grace_days", bandits.villageGraceDays());
+        json.add("bandits", banditsJson);
         return json;
     }
 

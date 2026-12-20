@@ -50,6 +50,11 @@ public final class MarkerKinds {
             MarkerKind.Plate.BANNER, 46));
     public static final MarkerKind RETINUE = register(new MarkerKind("party/retinue", MapLayer.PARTIES, MarkerIcon.PARTY, 0x3A8AC8,
             MarkerKind.Plate.BANNER, 52));
+    /** A bandits' hideout, and a band of bandits on the road (decision bandidos-e-desvantagem). */
+    public static final MarkerKind BANDIT_HUT = register(new MarkerKind("party/bandit_hut", MapLayer.PARTIES, MarkerIcon.HIDEOUT, 0xB03020,
+            MarkerKind.Plate.BANNER, 48));
+    public static final MarkerKind BANDITS = register(new MarkerKind("party/bandits", MapLayer.PARTIES, MarkerIcon.BANDITS, 0xC04030,
+            MarkerKind.Plate.NONE, 54));
 
     private MarkerKinds() {
     }
