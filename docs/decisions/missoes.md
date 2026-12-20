@@ -230,13 +230,25 @@ como os outros factos (`Beats.FACTS`, duas maneiras em cada língua). Acertá-la
   `debug quest errand <tipo> [force]` (toma já a tarefa desse tipo; `force` inventa a pista se o mundo
   não a tiver, para testes e capturas).
 
-### 11.4 Correção pelo caminho
+### 11.4 No ecrã
+
+Capturas do teste de cliente (`ErrandClientTests`), feitas com o servidor de verdade: uma aldeia
+fundada onde o jogador está e uma vizinha, cinco tarefas tomadas com `debug quest errand`, três
+zombies mortos pelo jogador para a caçada.
+
+![Diário: a caçada, 3 de 8](img/missoes-tarefas-diario.png)
+![Diário: a fome](img/missoes-tarefas-fome.png)
+![Diário em português: a história de viajante](img/missoes-tarefas-diario-pt.png)
+![Mapa: a recompensa aponta para o covil](img/missoes-tarefas-mapa.png)
+![Minimapa: a história seguida, com seta, distância e rumo](img/missoes-tarefas-minimapa.png)
+
+### 11.5 Correção pelo caminho
 
 - Abrir o diário (ou o cartão) **noutra dimensão** dava todas as missões por falhadas («a aldeia
   desapareceu»), porque a aldeia era procurada só na dimensão do jogador. Agora procura-se em todas
   (GameTest da história de viajante olhada do Nether).
 
-### 11.5 Ficou para a fatia seguinte
+### 11.6 Ficou para a fatia seguinte
 
 - **Escolta de caravana** (a caravana física até à vizinha) e **aldeão perdido** (um corpo posto longe
   e trazido de volta): precisam de sítios no mundo com devolução (§4, fatia 3) e da gestão do grupo
