@@ -80,8 +80,26 @@ final class ArmsClientTests {
         context.waitTicks(15);
         context.takeScreenshot("arms_first_person_blocking");
         context.getInput().releaseKey(options -> options.keyUse);
-        // Turned north, the front camera looks back south over the open field.
-        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 180 0");
+        // The weapons side on, on armor stands in a row before the player.
+        hold(context, server, "air", "air");
+        stand(server, -3, "citymustgrow:pike", "air");
+        stand(server, -1.5, "citymustgrow:halberd", "air");
+        stand(server, 0, "citymustgrow:longsword", "air");
+        stand(server, 1.5, "citymustgrow:war_hammer", "air");
+        stand(server, 3, "citymustgrow:flanged_mace", "citymustgrow:kite_shield");
+        context.waitTicks(20);
+        context.takeScreenshot("arms_on_armor_stands_long");
+        server.runCommand("kill @e[type=armor_stand]");
+        stand(server, -3, "citymustgrow:dagger", "citymustgrow:round_shield");
+        stand(server, -1.5, "citymustgrow:short_sword", "citymustgrow:heater_shield");
+        stand(server, 0, "citymustgrow:arming_sword", "citymustgrow:dagger");
+        stand(server, 1.5, "citymustgrow:longbow", "air");
+        stand(server, 3, "citymustgrow:javelin", "citymustgrow:tower_shield");
+        context.waitTicks(20);
+        context.takeScreenshot("arms_on_armor_stands_short");
+        server.runCommand("kill @e[type=armor_stand]");
+        // Out in the open field, facing south: the front camera looks back north at the player.
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~8 0 0");
         context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         hold(context, server, "citymustgrow:arming_sword", "citymustgrow:tower_shield");
         context.takeScreenshot("arms_third_person_sword_and_tower_shield");
@@ -99,6 +117,13 @@ final class ArmsClientTests {
         context.takeScreenshot("arms_third_person_longbow_and_javelin");
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         hold(context, server, "air", "air");
+    }
+
+    /** An armor stand side on, {@code across} blocks to the side and four ahead (south), holding {@code main} and {@code off}. */
+    private static void stand(TestDedicatedServerContext server, double across, String main, String off) {
+        server.runCommand("execute as @a at @s run summon minecraft:armor_stand ~" + (-across) + " ~ ~4 {ShowArms:1b,NoGravity:1b,"
+                + "Invulnerable:1b,Rotation:[90f,0f],equipment:{mainhand:{id:\"" + main + "\",count:1}"
+                + ("air".equals(off) ? "" : ",offhand:{id:\"" + off + "\",count:1}") + "}}");
     }
 
     private static void hold(ClientGameTestContext context, TestDedicatedServerContext server, String main, String off) {
