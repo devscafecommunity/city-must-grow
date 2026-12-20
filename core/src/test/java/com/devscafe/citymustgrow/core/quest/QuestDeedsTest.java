@@ -7,6 +7,7 @@ import static com.devscafe.citymustgrow.core.quest.QuestFixtures.OTHER_PLAYER;
 import static com.devscafe.citymustgrow.core.quest.QuestFixtures.PLAYER;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devscafe.citymustgrow.core.social.Line;
 import com.devscafe.citymustgrow.core.village.Position;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +108,21 @@ class QuestDeedsTest {
         assertThat(other.waiting(PLAYER, hungry.giver(), plans(famine))).hasSize(1);
         assertThat(other.talk(PLAYER, hungry.id(), hungry.giver(), plans(famine))).isPresent();
         assertThat(QuestLog.ripe(other.find(hungry.id()).orElseThrow(), plans(famine).apply(hungry))).isTrue();
+    }
+
+    @Test
+    void a_deed_waiting_on_a_person_is_not_done_by_talking_to_them() {
+        var giver = ErrandsTest.GUARD.id();
+        var offer = new QuestOffer("test", QuestFixtures.VILLAGE, "test:deed", Map.of(QuestOffer.GIVER, giver), "",
+                Map.of(Errands.HOME, Place.at(CENTER)));
+        var step = new QuestPlan.Step(QuestOffer.GIVER, Line.of("h"), Line.of("s"), true,
+                new Objective.Slay(Objective.Slay.MONSTER, 2, Errands.HOME, 10));
+        var plan = new QuestPlan(Line.of("t"), Line.of("p"), List.of(step),
+                List.of(new QuestPlan.Choice("done", Line.of("c"), Line.of("r"), List.of())), 3);
+        var quest = log.accept(PLAYER, offer, DAY, 3);
+
+        assertThat(log.waiting(PLAYER, giver, any -> plan)).isEmpty();
+        assertThat(log.talk(PLAYER, quest.id(), giver, any -> plan)).isEmpty();
     }
 
     @Test
