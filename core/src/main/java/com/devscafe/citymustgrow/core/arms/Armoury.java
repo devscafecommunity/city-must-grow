@@ -15,10 +15,10 @@ public record Armoury(List<Weapon> weapons) {
             Weapon.melee("war_hammer", Proficiency.TWO_HANDED, Grip.TWO_HANDS, 10, 0.9f, 3, 0, false, 5),
             Weapon.melee("halberd", Proficiency.POLEARM, Grip.TWO_HANDS, 9, 1.0f, 4, 1, false, 3),
             Weapon.melee("pike", Proficiency.POLEARM, Grip.TWO_HANDS, 7, 0.9f, 5, 2, true, 0),
-            Weapon.shield("round_shield", new Weapon.Shield(0.10f, 70, 0.8f, 0, 0)),
-            Weapon.shield("heater_shield", new Weapon.Shield(0.25f, 90, 1f, 0, 0)),
-            Weapon.shield("kite_shield", new Weapon.Shield(0.30f, 100, 1f, 1, 0)),
-            Weapon.shield("tower_shield", new Weapon.Shield(0.40f, 135, 1f, 2, -10)),
+            Weapon.shield("round_shield", new Weapon.Shield(0.10f, 70, 0.8f, 0, 0, 250)),
+            Weapon.shield("heater_shield", new Weapon.Shield(0.25f, 90, 1f, 0, 0, 336)),
+            Weapon.shield("kite_shield", new Weapon.Shield(0.30f, 100, 1f, 1, 0, 400)),
+            Weapon.shield("tower_shield", new Weapon.Shield(0.40f, 135, 1f, 2, -10, 500)),
             Weapon.ranged("longbow", Proficiency.BOW, 0),
             Weapon.ranged("javelin", Proficiency.THROWING, 6)));
 

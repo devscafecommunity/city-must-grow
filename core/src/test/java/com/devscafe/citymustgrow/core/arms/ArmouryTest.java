@@ -76,6 +76,15 @@ class ArmouryTest {
     }
 
     @Test
+    void heavyWeaponsAndBigShieldsLastLongerAndAThrowHasNoWear() {
+        assertThat(weapon("arming_sword").durability()).isEqualTo(250);
+        assertThat(weapon("war_hammer").durability()).isEqualTo(375);
+        assertThat(weapon("tower_shield").durability()).isGreaterThan(weapon("round_shield").durability());
+        assertThat(weapon("longbow").durability()).isEqualTo(384);
+        assertThat(weapon("javelin").durability()).isZero();
+    }
+
+    @Test
     void heavyHeadsKnockAShieldDown() {
         assertThat(weapon("war_hammer").disablesShield()).isEqualTo(5f);
         assertThat(weapon("flanged_mace").disablesShield()).isEqualTo(1.5f);

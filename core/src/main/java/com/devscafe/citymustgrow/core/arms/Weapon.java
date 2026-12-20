@@ -16,12 +16,17 @@ public record Weapon(String id, Proficiency proficiency, Grip grip, float damage
     public static final float HAND_SPEED = 4f;
     /** A player's own reach. */
     public static final float HAND_REACH = 3f;
+    /** Uses an iron weapon takes (the iron sword's), a heavy one, and a bow. */
+    public static final int IRON_DURABILITY = 250;
+    public static final int HEAVY_DURABILITY = 375;
+    public static final int BOW_DURABILITY = 384;
 
     /**
      * What a shield does: seconds to raise it, the angle it covers either side, the share of the
-     * damage it stops, the armor it adds and the speed it costs (percent) in the off hand.
+     * damage it stops, the armor it adds and the speed it costs (percent) in the off hand, and how
+     * many blows it takes before it breaks.
      */
-    public record Shield(float delay, float angle, float blocked, int armor, int speedPercent) {
+    public record Shield(float delay, float angle, float blocked, int armor, int speedPercent, int durability) {
     }
 
     public Weapon {
@@ -58,6 +63,16 @@ public record Weapon(String id, Proficiency proficiency, Grip grip, float damage
     /** Whether it strikes as far as a hand does (no reach of its own). */
     public boolean reachesLikeAHand() {
         return reach == HAND_REACH && minReach == 0;
+    }
+
+    /** How many uses it takes before it breaks: a shield's own, more for the heavy two-handed weapons, none for a throw. */
+    public int durability() {
+        return shield.map(Shield::durability).orElseGet(() -> switch (grip) {
+            case TWO_HANDS -> HEAVY_DURABILITY;
+            case ONE_HAND -> IRON_DURABILITY;
+            case RANGED -> proficiency == Proficiency.BOW ? BOW_DURABILITY : 0;
+            default -> 0;
+        });
     }
 
     /** Whether it is swung or stabbed in melee. */

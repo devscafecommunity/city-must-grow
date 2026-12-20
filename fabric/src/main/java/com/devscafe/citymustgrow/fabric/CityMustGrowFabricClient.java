@@ -50,6 +50,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> client.onDisconnect());
         // Public on Fabric through Fabric API's transitive access wideners.
         EntityRenderers.<Actor>register(ActorType.get(), ActorRenderer::new);
+        EntityRenderers.<com.devscafe.citymustgrow.common.arms.ThrownJavelin>register(
+                com.devscafe.citymustgrow.common.arms.ThrownJavelin.type(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         MenuScreens.register(ContractMenu.type(), ContractScreen::new);
         MenuScreens.register(VillageChestMenu.type(), VillageChestScreen::new);
         MenuScreens.register(TradeMenu.type(), TradeScreen::new);
@@ -81,6 +83,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE,
                 (payload, context) -> client.onPlayerSheet(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.ArmsView.TYPE,
+                (payload, context) -> client.onArmsView(payload));
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE,
                 (payload, context) -> client.onTavernTalk(payload));
