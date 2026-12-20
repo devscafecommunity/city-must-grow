@@ -122,6 +122,8 @@ public final class CityMustGrowFabric implements ModInitializer {
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register(
                 (entity, source, baseDamageTaken, damageTaken, blocked) -> mod.onLivingHurt(entity, source, damageTaken));
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register(mod::onLivingDeath);
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                (entity, source, amount) -> mod.allowDamage(entity, source));
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) ->
                 mod.registerCommands(dispatcher, registries));
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(ContentReloadListener.ID, mod.reloadListener());

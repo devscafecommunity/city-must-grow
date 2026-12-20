@@ -445,6 +445,14 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.sheet.SheetPractice.hurt(victim, source, damage);
     }
 
+    /**
+     * Loader hook, before a living entity is hurt: whether the blow lands. One of the realm's arms
+     * never hurts their own side, the player who leads them included ({@code FriendlyFire}).
+     */
+    public boolean allowDamage(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
+        return !com.devscafe.citymustgrow.common.actor.FriendlyFire.spared(victim, source);
+    }
+
     /** Loader hook: a living entity died. */
     public void onLivingDeath(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
         com.devscafe.citymustgrow.common.sheet.SheetPractice.died(victim, source);

@@ -99,6 +99,8 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     private Optional<ResourceId> persona = Optional.empty();
     /** The village this actor serves (a hired guard, a merchant), if any. */
     private Optional<VillageId> village = Optional.empty();
+    /** The player this actor follows (a mercenary, a companion), if any; never saved: the retinue is the truth. */
+    private Optional<java.util.UUID> leader = Optional.empty();
     private boolean combatant;
     private Optional<ParticleOptions> ambientParticle = Optional.empty();
     /** A passing figure (a caravaneer on the road): never saved with the world, the network owns it. */
@@ -269,6 +271,42 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     public Optional<VillageId> village() {
         return village;
+    }
+
+    /** It follows the player {@code player} (decision tavernas-e-mercenarios §7): on their side. */
+    public void leadBy(java.util.UUID player) {
+        leader = Optional.of(player);
+    }
+
+    /** The player it follows, if any. */
+    public Optional<java.util.UUID> leader() {
+        return leader;
+    }
+
+    /**
+     * Whose side it is on: a player's follower, a village's soldier, one of the people, or no one's
+     * (playtest 2026-12-20: comrades' stray arrows set mercenaries on each other).
+     */
+    public com.devscafe.citymustgrow.core.defense.Allegiance allegiance() {
+        if (leader.isPresent()) {
+            return com.devscafe.citymustgrow.core.defense.Allegiance.follower(leader.get());
+        }
+        if (village.isPresent()) {
+            return com.devscafe.citymustgrow.core.defense.Allegiance.garrison(village.get());
+        }
+        return townsfolk() ? com.devscafe.citymustgrow.core.defense.Allegiance.PEOPLE
+                : com.devscafe.citymustgrow.core.defense.Allegiance.NONE;
+    }
+
+    /**
+     * Its comrades are allies: vanilla targeting never picks an ally, so a comrade's stray arrow does
+     * not set it on them (nor them on it, the check runs both ways: an iron golem hit by a guard's
+     * arrow keeps the peace too). The blow itself is held back by the loaders' damage hook
+     * ({@code CityMustGrow#allowDamage}, {@link FriendlyFire#spared}).
+     */
+    @Override
+    protected boolean considersEntityAsAlly(net.minecraft.world.entity.Entity entity) {
+        return FriendlyFire.allies(this, entity) || super.considersEntityAsAlly(entity);
     }
 
     /** The villager this actor was (its trade, what it learned, what it sells), kept to give back when it leaves its office. */

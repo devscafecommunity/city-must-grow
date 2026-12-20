@@ -75,6 +75,11 @@ public final class CityMustGrowNeoForge {
                 mod.onLivingHurt(event.getEntity(), event.getSource(), event.getNewDamage());
             }
         });
+        bus.addListener(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent.class, event -> {
+            if (!event.getEntity().level().isClientSide() && !mod.allowDamage(event.getEntity(), event.getSource())) {
+                event.setCanceled(true);
+            }
+        });
         bus.addListener(net.neoforged.neoforge.event.entity.living.LivingDeathEvent.class, event -> {
             if (!event.getEntity().level().isClientSide()) {
                 mod.onLivingDeath(event.getEntity(), event.getSource());
