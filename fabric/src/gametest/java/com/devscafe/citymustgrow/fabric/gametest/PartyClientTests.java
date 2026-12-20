@@ -91,6 +91,44 @@ final class PartyClientTests {
             context.runOnClient(client -> ((PartyScreen) client.screen).pick("m0"));
             context.waitTicks(3);
             shot(context, "party_mercenary_promotion");
+
+            // Donating m0 to the garrison of the village founded right here (decision guarnicao-doacao-de-tropas):
+            // free, a first click arms the button, a second confirms it.
+            server.runCommand("execute as @a at @s run citymustgrow debug found Doacao Teste");
+            context.waitTicks(5);
+            context.runOnClient(client -> PartyNotes.reopen());
+            context.waitFor(client -> client.screen instanceof PartyScreen screen && screen.view().canDonate(), TIMEOUT_TICKS);
+            int donated = server.computeOnServer(minecraft -> CityMustGrow.running().orElseThrow().taverns().bodies()
+                    .body(minecraft.getPlayerList().getPlayers().getFirst().getUUID(), "m0").map(Actor::getId).orElse(-1));
+            String donate = Component.translatable("citymustgrow.party.donate", "Doacao Teste").getString();
+            String confirmDonate = Component.translatable("citymustgrow.party.donate.confirm", "Doacao Teste").getString();
+            context.getInput().setCursorPos(0, 0);
+            context.waitTicks(3);
+            shot(context, "party_donate_button");
+            click(context, button -> button.label().getString().equals(donate));
+            context.waitFor(client -> client.screen instanceof PartyScreen screen && screen.root().all().stream()
+                    .filter(Button.class::isInstance).map(Button.class::cast)
+                    .anyMatch(button -> button.label().getString().equals(confirmDonate)), TIMEOUT_TICKS);
+            context.getInput().setCursorPos(0, 0);
+            context.waitTicks(3);
+            shot(context, "party_donate_confirm");
+            click(context, button -> button.label().getString().equals(confirmDonate));
+            context.waitFor(client -> client.screen instanceof PartyScreen screen && screen.view().member("m0").isEmpty(), TIMEOUT_TICKS);
+            context.getInput().setCursorPos(0, 0);
+            context.waitTicks(3);
+            shot(context, "party_donated");
+            boolean joinedGarrison = server.computeOnServer(minecraft -> {
+                var level = minecraft.overworld();
+                var village = level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.persistence.VillagesSavedData.TYPE)
+                        .all().stream().filter(found -> found.name().equals("Doacao Teste")).findFirst().orElseThrow();
+                return level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.defense.DefenseSavedData.TYPE)
+                        .hired(village.id()).stream().anyMatch(id -> level.getEntity(id) != null
+                                && level.getEntity(id).getId() == donated);
+            });
+            if (!joinedGarrison) {
+                throw new AssertionError("the donated mercenary should join the found village's garrison");
+            }
+
             context.runOnClient(client -> ((PartyScreen) client.screen).pick("m2"));
             context.waitTicks(3);
             shot(context, "party_stashed");
@@ -158,6 +196,18 @@ final class PartyClientTests {
                 mod.taverns().bodies().of(player.getUUID()).forEach(Actor::discard);
                 level.getEntitiesOfClass(Actor.class, player.getBoundingBox().inflate(16),
                         actor -> actor.persona().filter(Taverns.KEEPER::equals).isPresent()).forEach(Actor::discard);
+                // The village founded for the donation, and the mercenary it left to serve it.
+                var villages = level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.persistence.VillagesSavedData.TYPE);
+                villages.all().stream().filter(found -> found.name().equals("Doacao Teste")).findFirst().ifPresent(village -> {
+                    level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.defense.DefenseSavedData.TYPE)
+                            .hired(village.id()).forEach(id -> {
+                                var entity = level.getEntity(id);
+                                if (entity != null) {
+                                    entity.discard();
+                                }
+                            });
+                    villages.remove(village.id());
+                });
             });
             server.runCommand("clear @a");
             context.waitTicks(5);
