@@ -203,6 +203,8 @@ final class BanditGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(keepers(mod.bandits(), key).map(Band::phase).filter(Band.Phase.FIGHTING::equals)
                         .isPresent(), "the intruder at the door is fought"))
                 .thenExecute(() -> {
+                    helper.assertTrue(Bandits.data(level).hut(key).map(BanditSavedData.Hut::state)
+                            .filter(BanditSavedData.HutState.STANDING::equals).isPresent(), "while its chief lives, the hideout stands");
                     var chief = keepers(mod.bandits(), key).orElseThrow().chief().orElseThrow();
                     chief.hurtServer(level, level.damageSources().playerAttack(player), 1_000);
                 })
@@ -247,6 +249,8 @@ final class BanditGameTests {
         helper.assertTrue(band.purpose() == Band.Purpose.RAID && band.village().filter(village.id()::equals).isPresent()
                         && band.members().size() >= 2, "a raiding party at the village: " + band.members().size());
         helper.assertTrue(Bandits.data(level).lastRaid(village.id().value().toString()).isPresent(), "the raid is kept");
+        // Held still, the raiders strike nobody: the guard takes them on only as foes on sight, not for a blow.
+        band.members().forEach(member -> member.setNoAi(true));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(guard.getTarget() != null && Bandits.bandit(guard.getTarget()),
                         "the village's guard takes on a raider: " + guard.getTarget()))
