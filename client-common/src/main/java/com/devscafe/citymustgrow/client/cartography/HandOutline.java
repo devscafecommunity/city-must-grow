@@ -106,7 +106,16 @@ public final class HandOutline {
         return minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
     }
 
+    /**
+     * One mote of dust, shown whatever the particle setting and however far the camera (the governor
+     * holding the Hand asked to see the plan), but only within {@link #DRAW_RANGE} of the player, so a
+     * large village never floods the particle engine.
+     */
     private static void dot(Minecraft minecraft, DustParticleOptions dust, double x, double y, double z) {
-        minecraft.level.addParticle(dust, x, y, z, 0, 0, 0);
+        double dx = x - minecraft.player.getX();
+        double dz = z - minecraft.player.getZ();
+        if (dx * dx + dz * dz <= (double) DRAW_RANGE * DRAW_RANGE) {
+            minecraft.level.addAlwaysVisibleParticle(dust, true, x, y, z, 0, 0, 0);
+        }
     }
 }
