@@ -1,7 +1,8 @@
 # História das vilas: ascensão, declínio e lore
 
 Projeto: City Must Grow (mod de Minecraft para NeoForge e Fabric, 1.21.11)
-Estado: **aceite** (2026-12-17). Feito: a primeira parte do declínio (secção 13). A ordem de
+Estado: **aceite** (2026-12-17). Feito: a primeira parte do declínio (secção 13) e a primeira fatia
+da crónica em prosa (passo 6, em [`lore-e-cronicas.md`](lore-e-cronicas.md)). A ordem de
 trabalho está na secção 10.
 Proposta original, sem edição: [`historia-das-vilas-proposal.md`](historia-das-vilas-proposal.md).
 

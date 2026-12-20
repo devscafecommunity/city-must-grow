@@ -887,6 +887,14 @@ vilas à volta.
       paisagem que exigem, atacam ou fogem; esconderijo gerado com chefe; ataques às vilas; mapa; config.
 - [ ] Fatia 2: pagar a exigência, render-se, prisioneiros.
 - [ ] Fatia 3: missões de limpar esconderijos, bandos que se movem no mapa.
+## Crónicas vivas e lore
+Decisão: [`decisions/lore-e-cronicas.md`](decisions/lore-e-cronicas.md). A crónica conta cada dia em
+prosa, a partir do que a vila viu.
+- [x] Fatia 1: livro-razão do dia (céu, monstros, quem caiu e como), resumo diário em prosa EN e
+      PT-PT com voz por condição (próspera, estável, em dificuldades, abandonada), dias calmos
+      dobrados, últimas páginas de uma vila abandonada.
+- [ ] Fatia 2: ruínas que contam o seu fim (livro nas ruínas de uma vila dissolvida).
+- [ ] Fatia 3: mitos de fundação, gente notável, rixas entre vilas, eras e estações.
 
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.

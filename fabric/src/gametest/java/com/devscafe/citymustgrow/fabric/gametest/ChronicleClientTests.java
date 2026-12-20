@@ -31,9 +31,13 @@ final class ChronicleClientTests {
         var book = new VillageBook("Pedra Alta", 27, 4, 6, 22, 14, 20, 30, List.of(), List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), "", 0, new VillageBook.Defense(2, 0, false, 0, 1, true), List.of(), 0, List.of())
                 .withDays(pages());
+        // The book as it was the morning after the terrible night: that page on top.
+        var night = book.withDays(book.days().subList(0, 3));
         try {
-            read(context, book, "en_us", "chronicle_days_en", "Day 27:");
-            read(context, book, "pt_pt", "chronicle_days_pt", "Dia 27:");
+            read(context, book, "en_us", "chronicle_days_en", "Day 25:");
+            read(context, night, "en_us", "chronicle_night_en", "Day 23:");
+            read(context, book, "pt_pt", "chronicle_days_pt", "Dia 25:");
+            read(context, night, "pt_pt", "chronicle_night_pt", "Dia 23:");
         } finally {
             language(context, "en_us");
         }
@@ -52,7 +56,7 @@ final class ChronicleClientTests {
                         + ChronicleProse.text(ChronicleProse.Words.game(), page))
                 .toList());
         context.setScreen(() -> null);
-        if (!words.getLast().startsWith(heading) || words.stream().anyMatch(text -> text.contains("citymustgrow."))) {
+        if (words.stream().noneMatch(text -> text.startsWith(heading)) || words.stream().anyMatch(text -> text.contains("citymustgrow."))) {
             throw new AssertionError("the chronicle should read in " + locale + ", got " + words);
         }
     }

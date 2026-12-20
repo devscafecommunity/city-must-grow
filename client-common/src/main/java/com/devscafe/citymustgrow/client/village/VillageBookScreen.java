@@ -313,8 +313,8 @@ public final class VillageBookScreen extends KitScreen {
         return lines;
     }
 
-    /** Room the prose leaves on a sheet's right: the sheet's inset and its scroll bar. */
-    private static final int PROSE_MARGIN = 16;
+    /** Room the prose leaves on a sheet: the sheet's inset both sides, the row's padding and the scroll bar. */
+    private static final int PROSE_MARGIN = 30;
     private int proseWidth = -1;
     private List<Line> proseRows = List.of();
 
