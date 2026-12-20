@@ -9,6 +9,7 @@ import com.devscafe.citymustgrow.ui.theme.Frame;
 import com.devscafe.citymustgrow.ui.theme.Tone;
 import com.devscafe.citymustgrow.ui.widget.Box;
 import com.devscafe.citymustgrow.ui.widget.Button;
+import com.devscafe.citymustgrow.ui.widget.Text;
 import com.devscafe.citymustgrow.ui.widget.KitScreen;
 import com.devscafe.citymustgrow.ui.widget.Ui;
 import com.devscafe.citymustgrow.ui.widget.Widget;
@@ -25,10 +26,14 @@ import net.minecraft.network.chat.Component;
  */
 public final class GovernScreen extends KitScreen {
 
-    private static final int SIDE = 150;
+    /** The actions' column: four tax buttons, or three of the others, side by side. */
+    private static final int SIDE = 180;
     private static final int ROW = 11;
-    private static final int THIRD = 46;
-    private static final int HALF = 70;
+    private static final int THIRD = 53;
+    private static final int QUARTER = 38;
+    private static final int HALF = 60;
+    /** A factor's column: its name over its value. */
+    private static final int FACTOR = 40;
 
     private GovernPanel panel;
     private final Consumer<GovernAct> act;
@@ -76,16 +81,20 @@ public final class GovernScreen extends KitScreen {
         Box mood = ui.row(ui.text(Component.translatable(GovernWords.key("contentment"), p.contentment(), GovernWords.stage(p.stage())),
                         tone(p.contentment())).width(Sizing.fill()),
                 ui.gauge(() -> p.contentment() / 100.0, () -> tone(p.contentment())).width(Sizing.fixed(60)));
-        var reign = ui.row(ui.muted(Component.translatable(GovernWords.key("king"), p.king(), p.reignDays())).width(Sizing.fill()),
-                p.young() ? ui.badge(Component.translatable(GovernWords.key("young")), Tone.GOOD) : ui.gap(1));
-        var trend = ui.text(Component.translatable(GovernWords.key("trend"), GovernWords.signed(p.trend())),
-                p.trend() >= 0 ? Tone.GOOD : Tone.ALARM).tooltip(Component.translatable(GovernWords.key("factor.tip")));
-        var factors = ui.muted(GovernWords.factors(p.factors())).width(Sizing.fill());
-        var stock = ui.muted(Component.translatable(GovernWords.key("stock"), p.population(), p.foodDays(), p.emeralds()));
-        var purse = ui.row(ui.text(Component.translatable(GovernWords.key("purse"), p.purse())).width(Sizing.fill()),
+        Text trend = ui.text(Component.translatable(GovernWords.key("trend"), GovernWords.signed(p.trend())),
+                p.trend() >= 0 ? Tone.GOOD : Tone.ALARM);
+        trend.tooltip(Component.translatable(GovernWords.key("factor.tip")));
+        Box reign = ui.row(ui.muted(Component.translatable(GovernWords.key("king"), p.king(), p.reignDays())).width(Sizing.fill()),
+                p.young() ? ui.badge(Component.translatable(GovernWords.key("young")), Tone.GOOD) : ui.gap(1), trend);
+        Box factors = ui.row();
+        p.factors().forEach(factor -> factors.add(ui.column(ui.muted(GovernWords.factor(factor.factor())),
+                ui.text(Component.literal(GovernWords.signed(factor.value())), factor.value() > 0 ? Tone.GOOD
+                        : factor.value() < 0 ? Tone.ALARM : Tone.INK)).gap(0).width(Sizing.fixed(FACTOR))));
+        var stock = ui.muted(Component.translatable(GovernWords.key("stock"), p.population(), p.foodDays()));
+        Box purse = ui.row(ui.text(Component.translatable(GovernWords.key("purse"), p.purse(), p.emeralds())).width(Sizing.fill()),
                 ui.button(Component.translatable(GovernWords.key("collect")), () -> act.accept(GovernAct.of(GovernAct.Action.COLLECT)))
                         .enabled(() -> panel.purse() > 0).width(Sizing.fixed(HALF)));
-        var summary = ui.framed(Frame.PAPER, mood, reign, trend, factors, stock, purse);
+        var summary = ui.framed(Frame.PAPER, mood, reign, factors, stock, purse);
         Widget lately = p.lately().isEmpty()
                 ? ui.framed(Frame.INSET, ui.muted(Component.translatable(GovernWords.key("lately.none")))).grow()
                 : ui.list(() -> panel.lately(), ROW, (line, index) -> ui.listRow(ui.muted(Component.literal(Long.toString(line.day())))
@@ -99,7 +108,7 @@ public final class GovernScreen extends KitScreen {
     private Box actions(Ui ui) {
         var taxes = ui.row();
         GovernWords.TAXES.forEach(tax -> taxes.add(ui.button(GovernWords.tax(tax), () -> act.accept(new GovernAct(GovernAct.Action.TAX, tax)))
-                .enabled(() -> !panel.tax().equals(tax)).width(Sizing.fixed(35))));
+                .enabled(() -> !panel.tax().equals(tax)).width(Sizing.fixed(QUARTER))));
         var garrison = ui.row(
                 ui.button(Component.translatable(GovernWords.key("recruit")), () -> act.accept(GovernAct.of(GovernAct.Action.RECRUIT)))
                         .enabled(() -> panel.soldiers() < panel.cap()).width(Sizing.fixed(THIRD)),

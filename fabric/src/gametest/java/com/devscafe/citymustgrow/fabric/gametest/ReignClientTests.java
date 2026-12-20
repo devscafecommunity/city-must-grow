@@ -46,8 +46,8 @@ final class ReignClientTests {
         }
         context.waitTicks(20);
         context.takeScreenshot("realm_founded_message");
-        // The hall ahead (east), looked at from back and a little above, the GUI hidden.
-        server.runCommand("tp @a " + (AT - 8) + " -55 " + (AT - 4) + " -70 15");
+        // The hall ahead (east), its door to the king, looked at from back and a little above, the GUI hidden.
+        server.runCommand("tp @a " + (AT - 6) + " -56 " + AT + " -90 12");
         context.waitTicks(40);
         context.runOnClient(client -> client.options.hideGui = true);
         context.takeScreenshot("realm_founded_hall");
