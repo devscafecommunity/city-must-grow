@@ -425,7 +425,19 @@ public final class CityMustGrowGameTests {
             new Entry("holding_men_let_a_far_foe_be_and_charge_it_when_told",
                     FormationGameTests::holdingMenLetAFarFoeBeAndChargeItWhenTold),
             new Entry("a_knight_told_to_dismount_gets_off_and_back_on_when_told_to_mount",
-                    FormationGameTests::aKnightToldToDismountGetsOffAndBackOnWhenToldToMount));
+                    FormationGameTests::aKnightToldToDismountGetsOffAndBackOnWhenToldToMount),
+            new Entry("a_horse_dealer_sells_todays_horses_with_their_numbers_on_their_deeds",
+                    CommerceGameTests::aHorseDealerSellsTodaysHorsesWithTheirNumbersOnTheirDeeds),
+            new Entry("a_deed_bought_brings_its_horse_tamed_saddled_and_the_buyers",
+                    CommerceGameTests::aDeedBoughtBringsItsHorseTamedSaddledAndTheBuyers),
+            new Entry("a_blank_deed_signs_ones_own_horse_over_before_a_dealer_who_buys_it_back",
+                    CommerceGameTests::aBlankDeedSignsOnesOwnHorseOverBeforeADealerWhoBuysItBack),
+            new Entry("the_forges_smiths_sell_the_mods_weapons_and_shields_by_their_level",
+                    CommerceGameTests::theForgesSmithsSellTheModsWeaponsAndShieldsByTheirLevel),
+            new Entry("a_village_makes_the_goods_of_its_landscape_and_sells_them_cheap",
+                    CommerceGameTests::aVillageMakesTheGoodsOfItsLandscapeAndSellsThemCheap),
+            new Entry("selling_goods_far_from_where_they_are_made_teaches_trade_once_more",
+                    CommerceGameTests::sellingGoodsFarFromWhereTheyAreMadeTeachesTradeOnceMore));
 
     private CityMustGrowGameTests() {
     }

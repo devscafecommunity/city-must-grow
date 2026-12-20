@@ -206,6 +206,11 @@ public final class CityMustGrow {
         return markets;
     }
 
+    /** The villages' daily simulator as loaded now (GameTests drive days with it). */
+    public com.devscafe.citymustgrow.core.sim.VillageSimulator simulator() {
+        return content.simulator();
+    }
+
     public Requests requests() {
         return requests;
     }
