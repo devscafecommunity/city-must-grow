@@ -267,6 +267,8 @@ public final class CityMustGrowGameTests {
                     MarketGameTests::theBoardOpensTheMarketOfAVillageWithoutAMerchant),
             new Entry("a_villagers_card_opens_its_requests", RequestGameTests::aVillagersCardOpensItsRequests),
             new Entry("a_villager_talks_takes_gifts_and_remembers", SocialGameTests::aVillagerTalksTakesGiftsAndRemembers),
+            new Entry("an_operator_reads_and_sets_the_social_life_of_a_village",
+                    SocialGameTests::anOperatorReadsAndSetsTheSocialLifeOfAVillage),
             new Entry("a_villager_takes_gestures_talks_of_others_and_remembers",
                     SocialGameTests::aVillagerTakesGesturesTalksOfOthersAndRemembers),
             new Entry("a_player_who_courted_long_enough_marries_with_the_dowry",

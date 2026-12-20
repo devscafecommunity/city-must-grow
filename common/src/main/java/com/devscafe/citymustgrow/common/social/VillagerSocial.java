@@ -838,7 +838,7 @@ public final class VillagerSocial {
     }
 
     /** The vanilla profession of a villager; for one serving, the trade they had. */
-    private static Optional<ResourceId> profession(Entity body, Inhabitant inhabitant) {
+    public static Optional<ResourceId> profession(Entity body, Inhabitant inhabitant) {
         if (body instanceof Actor villager && villager.townsfolk()) {
             return villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.identifier().getPath().equals("none") && !key.identifier().getPath().equals("nitwit"))
@@ -862,8 +862,14 @@ public final class VillagerSocial {
         return runtime.get().flatMap(server -> server.dimension(level.dimension()));
     }
 
-    private static SocialSavedData social(ServerLevel level) {
+    /** What the people of {@code level}'s villages keep of the players (GameTests and commands). */
+    public static SocialSavedData social(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(SocialSavedData.TYPE);
+    }
+
+    /** The mood of {@code village} of {@code level} these days; calm if the world has no runtime. */
+    public Mood mood(ServerLevel level, Village village) {
+        return dimension(level).map(dimension -> mood(dimension, village)).orElse(Mood.CALM);
     }
 
     /** For GameTests: forgets who greeted and overheard whom. */
