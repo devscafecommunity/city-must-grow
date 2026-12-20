@@ -114,6 +114,8 @@ public final class ChronicleProse {
         int colon = id.indexOf(':');
         var namespace = colon > 0 ? id.substring(0, colon) : "minecraft";
         var path = id.substring(colon + 1);
+        // WAVE1-BANDIDOS: bandits come in by their id like any foe; their words go in the lang files
+        // (citymustgrow.foe.<path>.one|many) when feat/bandidos lands.
         var ours = FOE + path.replace('/', '.') + "." + form;
         if (words.has(ours)) {
             return words.word(ours);

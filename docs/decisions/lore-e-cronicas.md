@@ -156,7 +156,12 @@ os últimos 40 dias.
   entrada `emptied` diz que estas são as últimas páginas da crónica.
 - Línguas EN e PT-PT (~150 redações cada), 24 monstros com singular e plural, 6 causas de morte.
 
-Capturas: `img/cronicas-vivas-en.png`, `img/cronicas-vivas-pt.png`.
+Capturas (client gametest, 854×480, escala 2):
+
+| EN | PT-PT |
+|---|---|
+| ![](img/cronicas-vivas-noite-en.png) | ![](img/cronicas-vivas-noite-pt.png) |
+| ![](img/cronicas-vivas-en.png) | ![](img/cronicas-vivas-pt.png) |
 
 ## 7. Limites conhecidos
 
