@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_hunt_counts_the_monsters_the_player_kills_near_the_village",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}

@@ -64,6 +64,7 @@ public final class CityMustGrow {
     private final com.devscafe.citymustgrow.common.quest.Quests quests = new com.devscafe.citymustgrow.common.quest.Quests(
             (level, village) -> config.config().switches().enabled(com.devscafe.citymustgrow.core.app.Switches.System.QUESTS,
                     level.dimension().identifier().toString(), village.id()));
+    private final com.devscafe.citymustgrow.common.quest.QuestDeeds questDeeds = new com.devscafe.citymustgrow.common.quest.QuestDeeds(quests);
     private final com.devscafe.citymustgrow.common.info.VillagerCards cards =
             new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading(), quests,
                     id -> this.personas.get(id));
@@ -499,6 +500,11 @@ public final class CityMustGrow {
         return quests;
     }
 
+    /** The errands' deeds out in the world (decision missoes §11). */
+    public com.devscafe.citymustgrow.common.quest.QuestDeeds questDeeds() {
+        return questDeeds;
+    }
+
     /** Loader hook: from a villager's card, the player asks them something. */
     public boolean onVillagerAsk(ServerPlayer player, com.devscafe.citymustgrow.protocol.VillagerAsk ask) {
         return cards.onAsk(player, ask);
@@ -569,6 +575,7 @@ public final class CityMustGrow {
         armsBody.died(victim, source);
         com.devscafe.citymustgrow.common.chronicle.DayWitness.died(victim, source);
         caravan.died(victim, source);
+        questDeeds.died(victim, source);
     }
 
     /**
@@ -622,6 +629,7 @@ public final class CityMustGrow {
         hands.tick(server);
         caravan.tick(server);
         warband.tick(server);
+        questDeeds.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));
@@ -680,6 +688,7 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.reading.BookDebug.register(dispatcher);
         com.devscafe.citymustgrow.common.bandit.BanditDebug.register(dispatcher, bandits);
         com.devscafe.citymustgrow.common.governance.GovernanceDebug.register(dispatcher, governance);
+        com.devscafe.citymustgrow.common.quest.QuestDebug.register(dispatcher, quests);
     }
 
     public Optional<ServerRuntime> runtime() {

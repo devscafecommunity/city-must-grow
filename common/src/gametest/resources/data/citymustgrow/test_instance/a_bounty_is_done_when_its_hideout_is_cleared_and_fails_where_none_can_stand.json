@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_bounty_is_done_when_its_hideout_is_cleared_and_fails_where_none_can_stand",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}

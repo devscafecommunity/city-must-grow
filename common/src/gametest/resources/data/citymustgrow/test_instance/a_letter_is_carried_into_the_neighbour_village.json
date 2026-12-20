@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_letter_is_carried_into_the_neighbour_village",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}

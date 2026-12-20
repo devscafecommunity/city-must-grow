@@ -74,7 +74,8 @@ class ChronicleWordsTest {
                 for (var fact : List.of("born", "level_up", "level_down", "settlers_arrived", "hard_times_begin",
                         "hard_times_end", "left_hard_times", "rationing_begins", "rationing_ends", "left_hungry", "emptied",
                         "merged", "crowned", "caravan_windfall", "chain_crafted", "colony_departs", "colony_founded", "died",
-                        "realm_founded", "realm_complaints", "realm_famine", "realm_riot", "realm_revolt_crushed", "realm_revolt")) {
+                        "realm_founded", "realm_complaints", "realm_famine", "realm_riot", "realm_revolt_crushed", "realm_revolt",
+                        "quest_hideout", "quest_raid", "quest_hunt", "quest_famine", "quest_letter", "quest_tale")) {
                     for (long amount : List.of(1L, 3L)) {
                         for (long foes : List.of(1L, 4L, 12L)) {
                             for (var night : List.of(true, false)) {

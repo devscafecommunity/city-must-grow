@@ -437,7 +437,17 @@ public final class CityMustGrowGameTests {
             new Entry("a_village_makes_the_goods_of_its_landscape_and_sells_them_cheap",
                     CommerceGameTests::aVillageMakesTheGoodsOfItsLandscapeAndSellsThemCheap),
             new Entry("selling_goods_far_from_where_they_are_made_teaches_trade_once_more",
-                    CommerceGameTests::sellingGoodsFarFromWhereTheyAreMadeTeachesTradeOnceMore));
+                    CommerceGameTests::sellingGoodsFarFromWhereTheyAreMadeTeachesTradeOnceMore),
+            new Entry("a_hungry_village_is_brought_food_at_the_givers_card",
+                    ErrandGameTests::aHungryVillageIsBroughtFoodAtTheGiversCard),
+            new Entry("a_hunt_counts_the_monsters_the_player_kills_near_the_village",
+                    ErrandGameTests::aHuntCountsTheMonstersThePlayerKillsNearTheVillage),
+            new Entry("a_letter_is_carried_into_the_neighbour_village",
+                    ErrandGameTests::aLetterIsCarriedIntoTheNeighbourVillage),
+            new Entry("a_bounty_is_done_when_its_hideout_is_cleared_and_fails_where_none_can_stand",
+                    ErrandGameTests::aBountyIsDoneWhenItsHideoutIsClearedAndFailsWhereNoneCanStand),
+            new Entry("a_tale_is_followed_to_its_spot_and_shared_with_the_village",
+                    ErrandGameTests::aTaleIsFollowedToItsSpotAndSharedWithTheVillage));
 
     private CityMustGrowGameTests() {
     }

@@ -128,7 +128,7 @@ final class QuestGameTests {
         var fixture = Fixture.create(helper, "Vila das Querelas");
         var mod = CityMustGrow.running().orElseThrow();
         var level = helper.getLevel();
-        var offers = mod.quests().board(level, fixture.village());
+        var offers = PeopleQuests.of(mod.quests().board(level, fixture.village()));
         if (offers.isEmpty()) {
             fixture.close();
             throw helper.assertionException(Component.literal("a village of " + PEOPLE + " should offer a mission"));
@@ -194,7 +194,7 @@ final class QuestGameTests {
         var board = AT.east(3);
         helper.setBlock(board, VillageBoardBlocks.block());
         mod.onBoardUse(fixture.player(), helper.absolutePos(board));
-        var offers = mod.quests().board(level, fixture.village());
+        var offers = PeopleQuests.of(mod.quests().board(level, fixture.village()));
         boolean any = !offers.isEmpty();
         var offer = any ? offers.getFirst() : null;
         int before = any ? fixture.relation(offer.giver()) : 0;

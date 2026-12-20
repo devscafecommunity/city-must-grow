@@ -36,6 +36,7 @@ class KingdomMapPayloadTest {
                 List.of(new Spoken.Part(Spoken.Kind.TEXT, "Ana Reis", 0), new Spoken.Part(Spoken.Kind.TEXT, "Rui Costa", 0)));
         var taken = new KingdomMap.QuestPin(7, "rivals", "rivals:a:b", title, "Pedra Alta", "Ana Reis", new KingdomMap.Point(10, 20),
                 List.of(new KingdomMap.Target(false, "Rui Costa", new KingdomMap.Point(14, 25), true),
+                        new KingdomMap.Target(false, "", new KingdomMap.Point(300, -40), true, "hideout"),
                         new KingdomMap.Target(true, "Ana Reis", new KingdomMap.Point(10, 20), false)), 3);
         var offered = new KingdomMap.QuestPin(0, "rumour", "rumour:c", title, "Vale Fundo", "Eva Lopes", new KingdomMap.Point(-5, 9),
                 List.of(), 4);
@@ -49,6 +50,7 @@ class KingdomMapPayloadTest {
         assertThat(read).isEqualTo(map);
         assertThat(buffer.readableBytes()).isZero();
         assertThat(read.quests().getFirst().offered()).isFalse();
+        assertThat(read.quests().getFirst().targets()).extracting(KingdomMap.Target::isPlace).containsExactly(false, true, false);
         assertThat(read.quests().getLast().offered()).isTrue();
         assertThat(read.quests().getFirst().goal()).as("a march heads for the most pressing target").isEqualTo(new KingdomMap.Point(14, 25));
         assertThat(read.quests().getLast().goal()).as("an offer is taken from its giver").isEqualTo(new KingdomMap.Point(-5, 9));
