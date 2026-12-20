@@ -140,7 +140,8 @@ public final class SheetScreen extends KitScreen {
             case QUESTS -> quests(ui);
             case STATS -> stats(ui);
             case READING -> com.devscafe.citymustgrow.client.reading.ReadingPage.of(ui,
-                    com.devscafe.citymustgrow.client.reading.ReadingNotes.latest());
+                    com.devscafe.citymustgrow.client.reading.ReadingNotes.latest(),
+                    com.devscafe.citymustgrow.client.reading.ReadingNotes::carried);
         };
         var footer = ui.footer();
         if (!sheet.enabled()) {

@@ -62,7 +62,8 @@ final class ReadingClientTests {
         server.runCommand("execute as @a run citymustgrow debug book read 30000");
         context.waitFor(client -> client.player.getMainHandItem().getOrDefault(BookComponents.bookmark(),
                 new com.devscafe.citymustgrow.core.reading.Bookmark(client.player.getUUID(), 0, 0, 1)).read() >= 30_000, TIMEOUT_TICKS);
-        // Used again, it tells how far on the action bar.
+        // Used again, it tells how far on the action bar (the chat of the earlier steps cleared, not to cover it).
+        context.runOnClient(client -> client.gui.getChat().clearMessages(false));
         context.getInput().pressKey(options -> options.keyUse);
         context.waitTicks(10);
         context.takeScreenshot("book_reading_progress");

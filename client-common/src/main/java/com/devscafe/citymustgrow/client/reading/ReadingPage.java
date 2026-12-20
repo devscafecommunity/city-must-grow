@@ -9,8 +9,10 @@ import com.devscafe.citymustgrow.ui.widget.Box;
 import com.devscafe.citymustgrow.ui.widget.Ui;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * The sheet's reading tab (decision livros §7): on the left the book under way (its title, author,
@@ -32,12 +34,13 @@ public final class ReadingPage {
     private ReadingPage() {
     }
 
-    public static Box of(Ui ui, ReadingView view) {
-        return ui.row(current(ui, view).width(Sizing.fill(4)).height(Sizing.fill()),
+    /** The tab for {@code view}; {@code book} is the book under way as the player carries it (empty if not). */
+    public static Box of(Ui ui, ReadingView view, Supplier<ItemStack> book) {
+        return ui.row(current(ui, view, book).width(Sizing.fill(4)).height(Sizing.fill()),
                 read(ui, view).width(Sizing.fill(5)).height(Sizing.fill())).gap(4).alignAcross(Align.STRETCH);
     }
 
-    private static Box current(Ui ui, ReadingView view) {
+    private static Box current(Ui ui, ReadingView view, Supplier<ItemStack> carried) {
         Box column = ui.column().gap(3).width(Sizing.fill());
         column.add(ui.text(Component.translatable("citymustgrow.reading.now"), Tone.MUTED));
         if (view.current().isEmpty()) {
@@ -46,7 +49,10 @@ public final class ReadingPage {
         }
         var book = view.current().get();
         var look = WHERE.get(book.where());
-        column.add(ui.heading(Component.translatable(book.title())).wrap().width(Sizing.fill()));
+        Supplier<ItemStack> icon = () -> book.where() == ReadingView.Where.AWAY ? ItemStack.EMPTY : carried.get();
+        Box title = ui.row(ui.item(icon), ui.heading(Component.translatable(book.title())).wrap().width(Sizing.fill())).gap(4)
+                .width(Sizing.fill()).alignAcross(Align.CENTER);
+        column.add(title);
         column.add(ui.text(Component.translatable("citymustgrow.reading.lore.author", Component.translatable(book.author()))
                 .withStyle(ChatFormatting.ITALIC), Tone.INK).wrap().width(Sizing.fill()));
         column.add(ui.text(Component.translatable("citymustgrow.reading.teaches", skill(book.skill())), Tone.INK));
