@@ -38,11 +38,19 @@ final class BanditClientTests {
             CityMustGrow.running().orElseThrow().bandits().encounter(player, ahead)
                     .orElseThrow(() -> new AssertionError("no band was met"));
         });
-        context.waitFor(client -> server.computeOnServer(minecraft -> {
-            var player = minecraft.getPlayerList().getPlayers().getFirst();
-            return CityMustGrow.running().orElseThrow().bandits().bandOf(player.getUUID()).map(Band::phase)
-                    .filter(phase -> phase != Band.Phase.APPROACH).isPresent();
-        }), TIMEOUT_TICKS);
+        // The server is asked from this thread, a tick at a time, until the band has made up its mind.
+        boolean decided = false;
+        for (int tick = 0; tick < TIMEOUT_TICKS && !decided; tick++) {
+            context.waitTick();
+            decided = server.computeOnServer(minecraft -> {
+                var player = minecraft.getPlayerList().getPlayers().getFirst();
+                return CityMustGrow.running().orElseThrow().bandits().bandOf(player.getUUID()).map(Band::phase)
+                        .filter(phase -> phase != Band.Phase.APPROACH).isPresent();
+            });
+        }
+        if (!decided) {
+            throw new AssertionError("the band met never made up its mind");
+        }
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(10);
         context.takeScreenshot("bandits_encounter");
