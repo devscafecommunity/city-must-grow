@@ -358,7 +358,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_book_away_from_its_reader_waits_and_whoever_else_opens_it_starts_over",
                     BookGameTests::aBookAwayFromItsReaderWaitsAndWhoeverElseOpensItStartsOver),
             new Entry("books_load_the_stock_gives_them_dressed_and_the_switch_stops_them",
-                    BookGameTests::booksLoadTheStockGivesThemDressedAndTheSwitchStopsThem));
+                    BookGameTests::booksLoadTheStockGivesThemDressedAndTheSwitchStopsThem),
+            new Entry("the_bookseller_sells_the_days_skill_books", BookGameTests::theBooksellerSellsTheDaysSkillBooks));
 
     private CityMustGrowGameTests() {
     }

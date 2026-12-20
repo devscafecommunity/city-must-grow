@@ -108,6 +108,8 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.reading.Readings.enabledBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.READING, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.sheet.Sheets.learnedFrom(com.devscafe.citymustgrow.common.reading.Readings::perks);
+        com.devscafe.citymustgrow.common.tavern.Stall.alsoSells(com.devscafe.citymustgrow.common.reading.BookStall.WARES,
+                com.devscafe.citymustgrow.common.reading.BookStall::offers);
     }
 
     /** The mod the loader built, for GameTests that drive what packets would (market orders). */

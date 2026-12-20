@@ -1,10 +1,12 @@
 package com.devscafe.citymustgrow.gametest;
 
 import com.devscafe.citymustgrow.common.reading.BookComponents;
+import com.devscafe.citymustgrow.common.reading.BookStall;
 import com.devscafe.citymustgrow.common.reading.Books;
 import com.devscafe.citymustgrow.common.reading.Readings;
 import com.devscafe.citymustgrow.common.reading.SkillBookItem;
 import com.devscafe.citymustgrow.common.sheet.Sheets;
+import com.devscafe.citymustgrow.common.tavern.Stall;
 import com.devscafe.citymustgrow.core.progression.Effect;
 import com.devscafe.citymustgrow.core.progression.PerkTree;
 import com.devscafe.citymustgrow.core.progression.Sheet;
@@ -23,8 +25,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -211,6 +215,34 @@ final class BookGameTests {
         blank = player.getOffhandItem();
         helper.assertFalse(blank.has(BookComponents.bookmark()), "a book gone from the data packs reads blank");
         leave(helper, player);
+        helper.succeed();
+    }
+
+    /** The travelling bookseller sells the day's skill books from the stock, each once for its price; none while books are off. */
+    static void theBooksellerSellsTheDaysSkillBooks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var seller = helper.spawn(EntityType.ARMOR_STAND, 1, 2, 1);
+        var stall = new Stall(seller, BookStall.WARES);
+        long day = level.getGameTime() / 24_000L;
+        var books = stall.offersOn(day).stream().filter(offer -> offer.getResult().is(SkillBookItem.get())).toList();
+        helper.assertTrue(books.size() >= 2 && books.size() <= 4, "the bookseller has the stock's two to four books: " + books.size());
+        for (var offer : books) {
+            var book = Readings.book(offer.getResult()).orElseThrow();
+            helper.assertTrue(offer.getBaseCostA().is(Items.EMERALD) && offer.getBaseCostA().getCount() == Math.clamp(book.price(), 1, 64),
+                    "each book costs its own price in emeralds: " + book.id() + " " + offer.getBaseCostA());
+            helper.assertTrue(offer.getMaxUses() == 1, "and is sold once");
+        }
+        helper.assertTrue(new Stall(seller, BookStall.WARES).offersOn(day).stream().map(offer -> Readings.book(offer.getResult()).map(Book::id))
+                        .toList().equals(books.stream().map(offer -> Readings.book(offer.getResult()).map(Book::id)).toList()),
+                "the same day, the same books for everyone");
+        var before = Readings.enabledBy(on -> false);
+        try {
+            helper.assertTrue(new Stall(seller, BookStall.WARES).offersOn(day + 1).stream().noneMatch(offer -> offer.getResult().is(SkillBookItem.get())),
+                    "books switched off: the bookseller sells none");
+        } finally {
+            Readings.enabledBy(before);
+        }
+        seller.discard();
         helper.succeed();
     }
 }
