@@ -77,10 +77,13 @@ O gancho é o dano depois de aplicado (`onLivingHurt`): o bandido que se rende s
 
 ## 5. Ecrãs
 
-![O grupo](img/mestre-da-caravana-grupo.png)
+![O grupo: um mercenário pronto para a promoção](img/mestre-da-caravana-grupo.png)
 ![Um companheiro e as suas perícias](img/mestre-da-caravana-companheiro.png)
-![O equipamento de um companheiro](img/mestre-da-caravana-equipamento.png)
-![Os prisioneiros](img/mestre-da-caravana-prisioneiros.png)
+![Um ponto gasto em Combate com o rato](img/mestre-da-caravana-ponto-gasto.png)
+![Um recolhido: sem corpo, meio soldo, «Chamar»](img/mestre-da-caravana-recolhido.png)
+![O equipamento de um companheiro: a espada dada pelo menu já na mão dele](img/mestre-da-caravana-equipamento.png)
+![Os prisioneiros, com um taberneiro por perto](img/mestre-da-caravana-prisioneiros.png)
+![Um resgatado: 4 esmeraldas](img/mestre-da-caravana-resgate.png)
 
 - **Grupo**: a lista (cara, nome, o que é e a ordem que tem, a vida), o palco com o escolhido em 3D e o
   cartão: as ordens que se lhe podem dar, vida, soldo, experiência; num companheiro os pontos e as perícias
