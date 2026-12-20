@@ -2249,6 +2249,8 @@
   "citymustgrow.cause.fire": "in the flames",
   "citymustgrow.cause.hunger": "of hunger",
   "citymustgrow.cause.misfortune": "by ill fortune",
+  "citymustgrow.foe.bandit.one": "a bandit",
+  "citymustgrow.foe.bandit.many": "bandits",
   "citymustgrow.foe.zombie.one": "a zombie",
   "citymustgrow.foe.zombie.many": "zombies",
   "citymustgrow.foe.husk.one": "a husk",

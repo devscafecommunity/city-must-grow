@@ -134,7 +134,7 @@ class ChronicleWordsTest {
         for (var cause : List.of("foe", Fallen.FALL, Fallen.WATER, Fallen.FIRE, Fallen.HUNGER, Fallen.MISFORTUNE)) {
             keys.add("citymustgrow.cause." + cause);
         }
-        for (var foe : List.of("zombie", "skeleton", "spider", "creeper", "witch", "pillager", "drowned", "husk")) {
+        for (var foe : List.of("zombie", "skeleton", "spider", "creeper", "witch", "pillager", "drowned", "husk", "bandit")) {
             keys.add("citymustgrow.foe." + foe + ".one");
             keys.add("citymustgrow.foe." + foe + ".many");
         }

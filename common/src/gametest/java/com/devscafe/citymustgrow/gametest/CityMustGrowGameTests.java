@@ -382,7 +382,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_day_of_deaths_is_told_with_the_names_of_those_who_fell_and_how",
                     ChronicleGameTests::aDayOfDeathsIsToldWithTheNamesOfThoseWhoFellAndHow),
             new Entry("a_village_looked_at_keeps_its_sky_and_an_emptied_one_tells_its_last_page",
-                    ChronicleGameTests::aVillageLookedAtKeepsItsSkyAndAnEmptiedOneTellsItsLastPage));
+                    ChronicleGameTests::aVillageLookedAtKeepsItsSkyAndAnEmptiedOneTellsItsLastPage),
+            new Entry("an_outlaw_is_told_as_a_bandit", ChronicleGameTests::anOutlawIsToldAsABandit));
 
     private CityMustGrowGameTests() {
     }

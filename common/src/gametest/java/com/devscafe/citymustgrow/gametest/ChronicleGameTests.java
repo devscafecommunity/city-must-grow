@@ -5,6 +5,7 @@ import static com.devscafe.citymustgrow.gametest.GameTestSupport.villages;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Actor;
+import com.devscafe.citymustgrow.common.actor.Foes;
 import com.devscafe.citymustgrow.common.actor.Persona;
 import com.devscafe.citymustgrow.common.census.LevelCensus;
 import com.devscafe.citymustgrow.common.census.Offices;
@@ -165,5 +166,15 @@ final class ChronicleGameTests {
 
     private static DimensionRuntime dimension(GameTestHelper helper) {
         return CityMustGrow.running().orElseThrow().runtime().orElseThrow().dimension(helper.getLevel().dimension()).orElseThrow();
+    }
+
+    /** An outlaw of ours is told as a bandit whatever body he wears; any other foe by its own kind. */
+    static void anOutlawIsToldAsABandit(GameTestHelper helper) {
+        var zombie = helper.spawn(EntityType.ZOMBIE, 1, 2, 1);
+        helper.assertTrue(DayWitness.kind(zombie).equals("minecraft:zombie"), "a zombie is a zombie: " + DayWitness.kind(zombie));
+        zombie.addTag(Foes.OUTLAW);
+        helper.assertTrue(DayWitness.kind(zombie).equals(DayWitness.BANDIT), "an outlaw is a bandit: " + DayWitness.kind(zombie));
+        zombie.discard();
+        helper.succeed();
     }
 }

@@ -28,6 +28,9 @@ import net.minecraft.world.entity.LivingEntity;
  */
 public final class DayWitness {
 
+    /** The foe a bandit band's man is told as, whatever body he wears. */
+    public static final String BANDIT = "citymustgrow:bandit";
+
     /** A village in sight is looked at this often (a minute). */
     public static final int LOOK_TICKS = 1200;
     /** The day-time span that is night: from dusk, when monsters come, to dawn. */
@@ -119,8 +122,10 @@ public final class DayWitness {
                 .orElse(Fallen.MISFORTUNE);
     }
 
-    private static String kind(Entity entity) {
-        return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+    /** What the chronicle calls a foe: its type's id, or {@code citymustgrow:bandit} for an outlaw of ours (decision bandidos). */
+    public static String kind(Entity entity) {
+        return com.devscafe.citymustgrow.common.actor.Foes.outlaw(entity) ? BANDIT
+                : BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
     }
 
     private static BlockPos center(Village village) {

@@ -141,6 +141,8 @@ class ChronicleProseTest {
         assertThat(ChronicleProse.cause(english, "hunger")).isEqualTo("of hunger");
         assertThat(ChronicleProse.cause(english, "lightning")).isEqualTo("by ill fortune");
         assertThat(ChronicleProse.cause(english, "minecraft:witch")).isEqualTo("at the hands of witches");
+        assertThat(ChronicleProse.cause(english, "citymustgrow:bandit")).isEqualTo("at the hands of bandits");
+        assertThat(ChronicleProse.cause(language("pt_pt"), "citymustgrow:bandit")).contains("bandidos");
         assertThat(ChronicleProse.level(english, 9)).isEqualTo("level 9");
     }
 

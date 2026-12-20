@@ -2249,6 +2249,8 @@
   "citymustgrow.cause.fire": "nas chamas",
   "citymustgrow.cause.hunger": "de fome",
   "citymustgrow.cause.misfortune": "por má fortuna",
+  "citymustgrow.foe.bandit.one": "um bandido",
+  "citymustgrow.foe.bandit.many": "bandidos",
   "citymustgrow.foe.zombie.one": "um zombie",
   "citymustgrow.foe.zombie.many": "zombies",
   "citymustgrow.foe.husk.one": "um zombie mumificado",
