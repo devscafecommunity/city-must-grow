@@ -82,4 +82,93 @@ class GateDutyTest {
         assertThat(result).hasSize(1);
         assertThat(result.getFirst()).isInstanceOf(GuardOrder.Post.class);
     }
+
+    /**
+     * A guard answering the alarm (gathered with the villagers at the rally) must never be turned
+     * into a gate sentinel instead: the village is left unwatched at its gate sooner than it loses
+     * the one guard holding the center during a raid.
+     */
+    @Test
+    void a_guard_holding_the_alarm_rally_is_never_pulled_off_it_for_a_gate() {
+        var guards = List.of(at(GUARD_1, new Position(10, 0, 1)));
+        var holdRally = new GuardOrder.HoldRally(GUARD_1, new Position(50, 0, 50));
+        var orders = List.<GuardOrder>of(holdRally);
+
+        var result = GateDuty.apply(orders, guards, List.of(GATE_A));
+
+        assertThat(result).as("the only guard holds the rally: the gate goes unwatched rather than lose that")
+                .containsExactly(holdRally);
+    }
+
+    /** An archer already holding a tower post is never pulled down to watch a gate instead. */
+    @Test
+    void an_archer_holding_a_tower_post_is_never_pulled_off_it_for_a_gate() {
+        var guards = List.of(at(GUARD_1, new Position(10, 0, 1)));
+        var towerPost = new GuardOrder.Post(GUARD_1, new Position(50, 0, 50));
+        var orders = List.<GuardOrder>of(towerPost);
+
+        var result = GateDuty.apply(orders, guards, List.of(GATE_A));
+
+        assertThat(result).as("the only guard holds its tower: the gate goes unwatched rather than lose that")
+                .containsExactly(towerPost);
+    }
+
+    /** A guard walking the night round is never pulled off it for a gate. */
+    @Test
+    void a_guard_walking_the_round_is_never_pulled_off_it_for_a_gate() {
+        var guards = List.of(at(GUARD_1, new Position(10, 0, 1)));
+        var round = new GuardOrder.Round(GUARD_1, new Position(50, 0, 50));
+        var orders = List.<GuardOrder>of(round);
+
+        assertThat(GateDuty.apply(orders, guards, List.of(GATE_A))).containsExactly(round);
+    }
+
+    /** A guard resting off duty is never pulled off it for a gate. */
+    @Test
+    void a_resting_guard_is_never_pulled_off_it_for_a_gate() {
+        var guards = List.of(at(GUARD_1, new Position(10, 0, 1)));
+        var rest = new GuardOrder.Rest(GUARD_1, new Position(50, 0, 50));
+        var orders = List.<GuardOrder>of(rest);
+
+        assertThat(GateDuty.apply(orders, guards, List.of(GATE_A))).containsExactly(rest);
+    }
+
+    /** A guard mustering with the squad is never pulled off it for a gate. */
+    @Test
+    void a_mustering_guard_is_never_pulled_off_it_for_a_gate() {
+        var guards = List.of(at(GUARD_1, new Position(10, 0, 1)));
+        var muster = new GuardOrder.Muster(GUARD_1, new Position(50, 0, 50));
+        var orders = List.<GuardOrder>of(muster);
+
+        assertThat(GateDuty.apply(orders, guards, List.of(GATE_A))).containsExactly(muster);
+    }
+
+    /** A guard escorting a villager to safety (e.g. lent to a neighbour) is never pulled off it. */
+    @Test
+    void an_escorting_guard_is_never_pulled_off_it_for_a_gate() {
+        var guards = List.of(at(GUARD_1, new Position(10, 0, 1)));
+        var civilian = UUID.randomUUID();
+        var escort = new GuardOrder.Escort(GUARD_1, civilian, new Position(50, 0, 50));
+        var orders = List.<GuardOrder>of(escort);
+
+        assertThat(GateDuty.apply(orders, guards, List.of(GATE_A))).containsExactly(escort);
+    }
+
+    /**
+     * A guard already doing nothing more than watch a DIFFERENT gate (plain breach patrol, GateDuty's
+     * own earlier assignment) is still fair game: it may be moved to the one gate that needs a
+     * sentinel more urgently than the one it already covers, so a village is never left with two
+     * gates needing a single spare guard between them.
+     */
+    @Test
+    void a_guard_already_watching_a_gate_can_still_be_moved_to_cover_another_gate() {
+        var guards = List.of(at(GUARD_1, new Position(GATE_B.x(), 0, 0)));
+        var existingGatePost = new GuardOrder.Post(GUARD_1, GATE_B);
+        var orders = List.<GuardOrder>of(existingGatePost);
+
+        var result = GateDuty.apply(orders, guards, List.of(GATE_A, GATE_B));
+
+        assertThat(result).as("the only guard is moved to the gate that still needs one; the other goes unwatched")
+                .containsExactly(new GuardOrder.Post(GUARD_1, GATE_A));
+    }
 }

@@ -15,10 +15,14 @@ import java.util.UUID;
  * fix for mobs walking in through an unwatched breach): a guard already ordered near a gate counts
  * as watching it, whatever it is doing there (holding a post on it, walking a round through it,
  * resting or holding the rally beside it); otherwise the nearest guard with nothing more urgent on
- * is turned into its sentinel ({@link GuardOrder.Post}). A guard chasing a threat, escorting a
- * villager or mustering with the squad is never pulled off that for a gate: a village with more
- * gates than spare guards leaves the rest unwatched rather than lose a real fight. The number of
- * gateways a village's wall opens is itself kept to what its guards can spare to watch
+ * is turned into its sentinel ({@link GuardOrder.Post}). A guard with ANY active order is never
+ * pulled off it for a gate — not only a fight, an escort or a muster, but also answering the alarm
+ * at the rally ({@link GuardOrder.HoldRally}), holding an archer-tower post, walking the night
+ * round or resting: the only guards fair game are those truly idle ({@link GuardOrder.Patrol}) or
+ * already doing nothing more than watch a gate themselves (a {@link GuardOrder.Post} sitting on one
+ * of the current gates, itself GateDuty's own earlier assignment). A village with more gates than
+ * spare guards leaves the rest unwatched rather than lose a real job. The number of gateways a
+ * village's wall opens is itself kept to what its guards can spare to watch
  * ({@link Walls#gatesAllowed}), so in the common case every gate gets its sentinel.
  */
 public final class GateDuty {
@@ -51,7 +55,7 @@ public final class GateDuty {
             }
             guards.stream()
                     .filter(guard -> !claimed.contains(guard.id()))
-                    .filter(guard -> !isReal(byGuard.get(guard.id())))
+                    .filter(guard -> !isReal(byGuard.get(guard.id()), gates, reach))
                     .min(Comparator.comparingLong((Actor guard) -> guard.position().horizontalDistanceSquared(gate))
                             .thenComparing(Actor::id))
                     .ifPresent(sentinel -> {
@@ -63,10 +67,22 @@ public final class GateDuty {
         return List.copyOf(result);
     }
 
-    /** A guard already on a real job (a fight, an escort, a muster) is never pulled off it for a gate. */
-    private static boolean isReal(GuardOrder order) {
-        return order instanceof GuardOrder.Intercept || order instanceof GuardOrder.Escort
-                || order instanceof GuardOrder.Muster;
+    /**
+     * A guard already on ANY active order is never pulled off it for a gate: a fight, an escort, a
+     * muster, holding the alarm rally, a tower post, a night round or resting all count as a real
+     * job. The two exceptions are a guard with nothing to do ({@link GuardOrder.Patrol}) and one
+     * already doing nothing more than watch one of the village's own gates (a {@link GuardOrder.Post}
+     * within {@code reach} of a gate): that one is only ever breach patrol, GateDuty's own earlier
+     * assignment, and stays fair game to be moved to whichever gate needs it most.
+     */
+    private static boolean isReal(GuardOrder order, List<Position> gates, long reach) {
+        if (order instanceof GuardOrder.Patrol) {
+            return false;
+        }
+        if (order instanceof GuardOrder.Post post) {
+            return gates.stream().noneMatch(gate -> post.at().horizontalDistanceSquared(gate) <= reach);
+        }
+        return true;
     }
 
     private static Optional<Position> positionOf(GuardOrder order) {
