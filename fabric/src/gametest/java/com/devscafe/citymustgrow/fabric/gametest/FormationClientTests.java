@@ -38,6 +38,8 @@ final class FormationClientTests {
         server.runCommand("time set noon");
         server.runCommand("weather clear");
         server.runCommand("kill @e[type=!player]");
+        // An earlier step's resistance would swirl its particles over the screenshots.
+        server.runCommand("effect clear @a");
         // Clean ground away from what earlier steps built, facing south.
         server.runCommand("execute as @a at @s run tp @s ~300 ~ ~300 0 10");
         context.waitTicks(80);

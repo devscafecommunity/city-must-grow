@@ -64,14 +64,18 @@ Tabelas de geometria em `ShapeTest`, `GroundTest`, `DeploymentTest`; ordens em `
 
 ## 4. Verificação
 
-- Unitários: core 46 (formas, chão, ordens, posições), protocolo 5, common 2 (nomes do fio = do core),
-  client-common 8 (menu, linha do HUD, chaves de língua nos dois ficheiros e nenhuma órfã).
-- GameTests (Fabric): a linha mantida quando o jogador se afasta, de frente; muralha de escudos com
-  escudos levantados sem inimigos e arqueiro que não puxa o arco com um zombie ao alcance até «fogo à
-  vontade»; inimigo a 14 blocos deixado em paz enquanto mantêm e carregado quando mandados; cavaleiro
+- Unitários (todos verdes): core 2495 (46 das formações: formas, chão, ordens, posições), protocolo 63
+  (5), common 267 (4: nomes do fio = do core; `Drill`), client-common 96 (8: menu, linha do HUD, chaves
+  de língua nos dois ficheiros e nenhuma órfã), api 12, ui-kit 23.
+- GameTests: Fabric 242/243 e NeoForge 242/243 — as falhas são as instáveis conhecidas de `main`
+  (`villagers_work_fields_and_forest_but_never_player_builds`; `the_cartographer_walls_the_village_and_leaves_its_ways_open`).
+  Os quatro novos: a linha mantida quando o jogador se afasta, de frente; muralha de escudos com escudos
+  levantados sem inimigos e arqueiro que não puxa o arco com um inimigo ao alcance até «fogo à vontade»;
+  inimigo a 14 blocos que nenhum toma por alvo enquanto mantêm, e carregado quando mandados; cavaleiro
   que apeia, fica a pé e volta a montar por ordem.
 - Client GameTest: o G e as teclas 1–9 reais (o slot da mão não muda), as três páginas do menu e as
-  tropas em muralha e em cunha.
+  tropas em muralha e em cunha, vistas de cima.
+- Mutantes: 10 no core, 6 em client-common/common, 5 nos GameTests — todos mortos (lista no PR).
 
 ![Menu: a quem](img/formacoes-menu-grupos.png)
 ![Menu: as páginas](img/formacoes-menu-paginas.png)
