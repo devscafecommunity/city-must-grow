@@ -124,13 +124,15 @@ public final class CompanionGearMenu extends AbstractContainerMenu {
         return before;
     }
 
-    /** Puts one of {@code stack} in the first empty gear slot it fits: armour where it goes, else a free hand. */
+    /** Puts one of {@code stack} in the first empty gear slot it fits: armour where it is worn, else a free hand. */
     private boolean wear(ItemStack stack) {
-        for (int i = 0; i < SIZE; i++) {
-            var slot = slots.get(i);
-            if (!slot.hasItem() && slot.mayPlace(stack)) {
-                slot.setByPlayer(stack.split(1));
-                return true;
+        for (boolean hands : new boolean[] {false, true}) {
+            for (int i = 0; i < SIZE; i++) {
+                var slot = slots.get(i);
+                if ((WORN.get(i).getType() == EquipmentSlot.Type.HAND) == hands && !slot.hasItem() && slot.mayPlace(stack)) {
+                    slot.setByPlayer(stack.split(1));
+                    return true;
+                }
             }
         }
         return false;

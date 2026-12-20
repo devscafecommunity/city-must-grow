@@ -403,7 +403,21 @@ public final class CityMustGrowGameTests {
             new Entry("a_building_ordered_down_comes_down_first", HandGameTests::aBuildingOrderedDownComesDownFirst),
             new Entry("a_road_ordered_is_trodden_into_the_ground", HandGameTests::aRoadOrderedIsTroddenIntoTheGround),
             new Entry("the_cartographers_hand_is_crafted_from_a_compass_a_map_and_gold", HandGameTests::theCartographersHandIsCraftedFromACompassAMapAndGold),
-            new Entry("the_village_proposes_where_the_pinned_house_would_go", HandGameTests::theVillageProposesWhereThePinnedHouseWouldGo));
+            new Entry("the_village_proposes_where_the_pinned_house_would_go", HandGameTests::theVillageProposesWhereThePinnedHouseWouldGo),
+            new Entry("a_follower_stashed_in_the_caravan_is_paid_half_and_recalled_beside_the_player",
+                    PartyGameTests::aStashedFollowerLeavesTheWorldIsPaidHalfAndIsRecalledBesideThePlayer),
+            new Entry("a_follower_told_to_wait_by_the_caravan_master_holds_their_ground",
+                    PartyGameTests::aFollowerToldToWaitHoldsTheirGround),
+            new Entry("a_beaten_bandit_gives_in_to_a_player_carrying_the_caravan_master",
+                    PartyGameTests::aBeatenBanditGivesInToAPlayerCarryingTheCaravanMaster),
+            new Entry("prisoners_in_the_caravan_are_ransomed_where_someone_pays_and_won_over_once_a_day",
+                    PartyGameTests::prisonersAreRansomedWhereSomeonePaysAndWonOverOnceADay),
+            new Entry("a_companions_gear_goes_through_the_caravan_masters_menu_onto_their_body",
+                    PartyGameTests::aCompanionsGearGoesThroughARealMenuOntoTheirBody),
+            new Entry("the_caravans_companions_grow_kills_teach_and_a_mercenary_is_promoted",
+                    PartyGameTests::companionsGrowKillsTeachAndAMercenaryIsPromoted),
+            new Entry("leadership_keeps_more_prisoners_in_the_caravan",
+                    PartyGameTests::leadershipKeepsMorePrisoners));
 
     private CityMustGrowGameTests() {
     }

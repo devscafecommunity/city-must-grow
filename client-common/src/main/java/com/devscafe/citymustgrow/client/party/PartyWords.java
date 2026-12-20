@@ -98,11 +98,6 @@ public final class PartyWords {
                 skill.level());
     }
 
-    /** A promotion's button: "Footman (6)". */
-    public static Component upgrade(PartyView.Upgrade upgrade) {
-        return Component.translatable("citymustgrow.party.promote", troop(upgrade.troop()), upgrade.price());
-    }
-
     /** Why a promotion may not be had now, or what it gives. */
     public static Component upgradeTip(PartyView.Upgrade upgrade, int purse) {
         if (!upgrade.ready()) {

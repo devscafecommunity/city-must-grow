@@ -46,6 +46,7 @@ public final class PartyScreen extends KitScreen {
     private PartyView view;
     private final Consumer<CustomPacketPayload> server;
     private Tab tab = Tab.PARTY;
+    private int branch;
     private final Picked<PartyView.Member> member = new Picked<>(PartyView.Member::id);
     private final Picked<PartyView.Captive> captive = new Picked<>(PartyView.Captive::id);
 
@@ -78,6 +79,7 @@ public final class PartyScreen extends KitScreen {
     /** Picks the member {@code id}, as a click on their row does. */
     public void pick(String id) {
         view.member(id).ifPresent(member::pick);
+        branch = 0;
         rebuild();
     }
 
@@ -140,6 +142,7 @@ public final class PartyScreen extends KitScreen {
 
     private void pickMember(PartyView.Member shown) {
         member.pick(shown);
+        branch = 0;
         rebuild();
     }
 
@@ -208,18 +211,33 @@ public final class PartyScreen extends KitScreen {
         return grid;
     }
 
-    /** A mercenary's promotions: a button for each troop they may become, with why not in its tooltip. */
+    /**
+     * A mercenary's promotions: the troop they would become (a button that goes round the branches of
+     * their line, as many as five) and the button that promotes them to it, with why not in its tooltip.
+     */
     private List<Widget> promotions(Ui ui, PartyView.Member who) {
         if (who.upgrades().isEmpty()) {
             return List.of(ui.muted(Component.translatable("citymustgrow.party.promote.none")).width(Sizing.fill()));
         }
-        return who.upgrades().stream().<Widget>map(upgrade -> {
-            Button button = ui.button(PartyWords.upgrade(upgrade), () -> server.accept(PartyAct.on(PartyAct.Action.PROMOTE, who.id(),
-                    upgrade.troop()))).enabled(() -> upgrade.ready() && view.purse() >= upgrade.price());
-            Widget tipped = button.tooltip(PartyWords.upgradeTip(upgrade, view.purse()));
-            tipped.width(Sizing.fill());
-            return tipped;
-        }).toList();
+        var upgrade = who.upgrades().get(Math.floorMod(branch, who.upgrades().size()));
+        Button choose = ui.button(PartyWords.troop(upgrade.troop()), () -> {
+            branch = Math.floorMod(branch + 1, who.upgrades().size());
+            rebuild();
+        }).enabled(() -> who.upgrades().size() > 1);
+        Widget choosing = choose.tooltip(Component.translatable("citymustgrow.party.promote.branch", who.upgrades().size()));
+        choosing.width(Sizing.fill());
+        Button promote = ui.button(Component.translatable("citymustgrow.party.promote", upgrade.price()), () -> server.accept(
+                PartyAct.on(PartyAct.Action.PROMOTE, who.id(), upgrade.troop())))
+                .enabled(() -> upgrade.ready() && view.purse() >= upgrade.price());
+        Widget promoting = promote.tooltip(PartyWords.upgradeTip(upgrade, view.purse()));
+        promoting.width(Sizing.fill());
+        return List.of(choosing, promoting);
+    }
+
+    /** Goes to the next troop a mercenary may become (client tests and the branch button). */
+    public void nextBranch() {
+        branch++;
+        rebuild();
     }
 
     // ---- The prisoners ------------------------------------------------------------------------
