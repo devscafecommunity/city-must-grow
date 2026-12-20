@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "citymustgrow:item/skill_book_cover",
+    "layer1": "citymustgrow:item/skill_book_pages"
+  }
+}

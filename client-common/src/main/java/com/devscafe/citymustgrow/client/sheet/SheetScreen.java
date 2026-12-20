@@ -34,7 +34,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public final class SheetScreen extends KitScreen {
 
     /** The sheet's tabs, in order. */
-    public enum Tab { CHARACTER, PERKS, QUESTS, STATS }
+    public enum Tab { CHARACTER, PERKS, QUESTS, STATS, READING }
 
     private static final int PAGE = 150;
     private static final int GAUGE = 56;
@@ -49,6 +49,8 @@ public final class SheetScreen extends KitScreen {
             PlayerSheetView.State.OPEN, new Look("+ ", Tone.ACCENT),
             PlayerSheetView.State.LOCKED, new Look("", Tone.MUTED),
             PlayerSheetView.State.EXCLUDED, new Look("\u2013 ", Tone.MUTED));
+    /** A perk learned from a book, beside the one chosen of its pair. */
+    private static final Look BOOK = new Look("\u2714 ", Tone.ACCENT);
 
     private PlayerSheetView sheet;
     private final Consumer<CustomPacketPayload> server;
@@ -66,6 +68,11 @@ public final class SheetScreen extends KitScreen {
     /** The server sent the sheet again (a perk taken, or refused): shown in place, the same tab and perk picked. */
     public void update(PlayerSheetView fresh) {
         sheet = fresh;
+        rebuild();
+    }
+
+    /** The server sent the player's reading again (decision livros): shown in place. */
+    public void readingChanged() {
         rebuild();
     }
 
@@ -125,12 +132,15 @@ public final class SheetScreen extends KitScreen {
         var names = List.<Component>of(Component.translatable("citymustgrow.sheet.tab.character"),
                 Component.translatable("citymustgrow.sheet.tab.perks", sheet.points()),
                 Component.translatable("citymustgrow.sheet.tab.quests", sheet.quests().size()),
-                Component.translatable("citymustgrow.sheet.tab.stats"));
+                Component.translatable("citymustgrow.sheet.tab.stats"),
+                Component.translatable("citymustgrow.reading.tab"));
         var page = switch (tab) {
             case CHARACTER -> character(ui);
             case PERKS -> perks(ui);
             case QUESTS -> quests(ui);
             case STATS -> stats(ui);
+            case READING -> com.devscafe.citymustgrow.client.reading.ReadingPage.of(ui,
+                    com.devscafe.citymustgrow.client.reading.ReadingNotes.latest());
         };
         var footer = ui.footer();
         if (!sheet.enabled()) {
@@ -224,8 +234,13 @@ public final class SheetScreen extends KitScreen {
         return ui.framed(Frame.PAPER, column);
     }
 
+    /** How a perk shows: a perk learned from a book (decision livros §5) as held, whatever its pair says. */
+    private static Look look(PlayerSheetView.PerkLine line) {
+        return com.devscafe.citymustgrow.client.reading.ReadingNotes.learned(line.id()) ? BOOK : LOOKS.get(line.state());
+    }
+
     private Button perkButton(Ui ui, PlayerSheetView.PerkLine line) {
-        var look = LOOKS.get(line.state());
+        var look = look(line);
         return ui.button(Component.literal(look.mark()).append(perkName(line.id())), () -> pickPerk(line.id()))
                 .tooltipLines(() -> effects(line)).width(Sizing.fill());
     }
@@ -239,7 +254,7 @@ public final class SheetScreen extends KitScreen {
         }
         var line = shown.get();
         box.add(ui.row(ui.heading(perkName(line.id())).width(Sizing.fill()),
-                ui.text(standing(line), LOOKS.get(line.state()).tone())).width(Sizing.fill()));
+                ui.text(standing(line), look(line).tone())).width(Sizing.fill()));
         effects(line).forEach(effect -> box.add(ui.text(effect, Tone.INK).width(Sizing.fill())));
         if (line.state() == PlayerSheetView.State.OPEN) {
             box.add(ui.button(Component.translatable("citymustgrow.sheet.take"), () -> server.accept(SheetAct.take(line.id())))
@@ -249,6 +264,9 @@ public final class SheetScreen extends KitScreen {
     }
 
     private Component standing(PlayerSheetView.PerkLine line) {
+        if (com.devscafe.citymustgrow.client.reading.ReadingNotes.learned(line.id())) {
+            return Component.translatable("citymustgrow.reading.state.book");
+        }
         return switch (line.state()) {
             case TAKEN -> Component.translatable("citymustgrow.sheet.state.taken");
             case OPEN -> Component.translatable("citymustgrow.sheet.state.open");

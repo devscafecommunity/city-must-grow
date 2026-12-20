@@ -104,6 +104,10 @@ public final class CityMustGrow {
         taverns.visitorsBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.VISITORS, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.map.MapParties.register(taverns::parties);
+        // Skill books (decision livros): their switch, and the perks they unlock counted beside the sheet's.
+        com.devscafe.citymustgrow.common.reading.Readings.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.READING, level.dimension().identifier().toString()));
+        com.devscafe.citymustgrow.common.sheet.Sheets.learnedFrom(com.devscafe.citymustgrow.common.reading.Readings::perks);
     }
 
     /** The mod the loader built, for GameTests that drive what packets would (market orders). */
@@ -476,6 +480,8 @@ public final class CityMustGrow {
             com.devscafe.citymustgrow.common.sheet.Sheets.take(player, act.perk());
             sheetBody.follow(player);
         }
+        // The reading tab's first, so the sheet opens with it (decision livros §7).
+        ClientPayloads.send(player, com.devscafe.citymustgrow.common.reading.Readings.view(player));
         ClientPayloads.send(player, sheetView(player));
     }
 
@@ -549,6 +555,7 @@ public final class CityMustGrow {
         RequestDebug.register(dispatcher, requests);
         ContractDebug.register(dispatcher);
         ActorDebug.register(dispatcher, personas);
+        com.devscafe.citymustgrow.common.reading.BookDebug.register(dispatcher);
     }
 
     public Optional<ServerRuntime> runtime() {
