@@ -856,6 +856,16 @@ pagos todos os dias.
 - [ ] Fatia 3: moral e opiniões dos companheiros, conversas, saídas por descontentamento.
 - [ ] Fatia 4: viajantes com rumores, menestréis, corretores de resgates, missões de companheiros.
 
+## Livros de perícia
+Decisão em [`decisions/livros.md`](decisions/livros.md): livros à Mount & Blade que levam dias de jogo
+a ler enquanto o jogador os leva consigo, ensinam uma perícia, podem desbloquear o perk do par que a
+escolha fechou e acabam numa citação parafraseada.
+- [x] Fatia 1: livro como item com componentes (id e marcador), 14 livros em data pack, leitura no
+      servidor, rolagem determinística do perk, ecrã da citação, separador Leitura na ficha, stock do
+      livreiro (loot table), comando de depuração, interruptor `reading`, portas para roubo.
+- [ ] Fatia 2: o livreiro viajante vende-os (feat/taverna-viva); livros nas bibliotecas das vilas e
+      nos baús das estruturas; os bandidos levam o livro em leitura (feat/bandidos).
+
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
 

@@ -56,9 +56,11 @@ public final class Readings {
     private Readings() {
     }
 
-    /** Set once by the composition root: whether books are read in a level (the {@code reading} switch). */
-    public static void enabledBy(Predicate<ServerLevel> switchedOn) {
+    /** Set once by the composition root: whether books are read in a level (the {@code reading} switch); the switch it replaced. */
+    public static Predicate<ServerLevel> enabledBy(Predicate<ServerLevel> switchedOn) {
+        var before = enabled;
         enabled = switchedOn;
+        return before;
     }
 
     /** Whether books teach in {@code level}: the reading system and the sheet both on. */

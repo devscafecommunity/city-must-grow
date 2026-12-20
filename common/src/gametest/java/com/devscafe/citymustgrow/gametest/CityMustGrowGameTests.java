@@ -352,7 +352,13 @@ public final class CityMustGrowGameTests {
             new Entry("the_taverns_people_are_there_in_body_and_are_hired_from_where_they_stand",
                     TavernLifeGameTests::theTavernsPeopleAreThereInBodyAndAreHiredFromWhereTheyStand),
             new Entry("the_spawners_wandering_trader_makes_way_for_the_taverns_merchant",
-                    TavernLifeGameTests::theSpawnersWanderingTraderMakesWayForTheTavernsMerchant));
+                    TavernLifeGameTests::theSpawnersWanderingTraderMakesWayForTheTavernsMerchant),
+            new Entry("a_book_is_read_over_days_teaches_its_skill_and_unlocks_the_locked_perk",
+                    BookGameTests::aBookIsReadOverDaysTeachesItsSkillAndUnlocksTheLockedPerk),
+            new Entry("a_book_away_from_its_reader_waits_and_whoever_else_opens_it_starts_over",
+                    BookGameTests::aBookAwayFromItsReaderWaitsAndWhoeverElseOpensItStartsOver),
+            new Entry("books_load_the_stock_gives_them_dressed_and_the_switch_stops_them",
+                    BookGameTests::booksLoadTheStockGivesThemDressedAndTheSwitchStopsThem));
 
     private CityMustGrowGameTests() {
     }
