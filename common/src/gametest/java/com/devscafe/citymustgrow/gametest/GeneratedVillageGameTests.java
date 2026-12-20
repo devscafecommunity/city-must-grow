@@ -140,12 +140,12 @@ final class GeneratedVillageGameTests {
         long began = System.nanoTime();
         var grown = com.devscafe.citymustgrow.common.worldgen.GrownVillage.grow(
                 com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().content(), hall, hall.bell().orElseThrow(),
-                Landscape.PLAINS, 3, level.getSeed(), generator, randomState, level);
+                Landscape.PLAINS, 3, level.getSeed(), generator, randomState, level, level.getServer().getStructureManager());
         com.devscafe.citymustgrow.common.CityMustGrow.LOG.info("dry run: {} after {} steps, level {}, {} people, {} beds, hall {}, last {}",
                 grown.stop(), grown.steps().size(), grown.village().level(), grown.village().population(), grown.village().homes(),
                 hall.lot(), grown.steps().isEmpty() ? "-" : grown.steps().getLast() + " tried " + grown.lastTried());
         var pieces = com.devscafe.citymustgrow.common.worldgen.GrownVillage.pieces(hall, Landscape.PLAINS, 3, level.getSeed(),
-                generator, randomState, level);
+                generator, randomState, level, level.getServer().getStructureManager());
         long took = (System.nanoTime() - began) / 1_000_000;
         var buildings = pieces.stream().filter(com.devscafe.citymustgrow.common.worldgen.GrownBuildingPiece.class::isInstance)
                 .map(com.devscafe.citymustgrow.common.worldgen.GrownBuildingPiece.class::cast).toList();

@@ -168,7 +168,7 @@ public final class VillageStructure extends Structure {
                                     context.chunkGenerator(), context.randomState());
                             long rated = System.nanoTime();
                             var grown = GrownVillage.pieces(piece, landscape, level, context.seed(), context.chunkGenerator(),
-                                    context.randomState(), context.heightAccessor());
+                                    context.randomState(), context.heightAccessor(), context.structureTemplateManager());
                             grown.forEach(pieces::addPiece);
                             CityMustGrow.LOG.info("a village of level {} starts at chunk {}: rated in {} ms, grown in {} ms, {} pieces",
                                     level, context.chunkPos(), (rated - began) / NANOS_PER_MILLI, (System.nanoTime() - rated) / NANOS_PER_MILLI,

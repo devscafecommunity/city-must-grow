@@ -101,11 +101,13 @@ public final class GrownBuildingPiece extends StructurePiece {
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
                             BoundingBox chunk, ChunkPos chunkPos, BlockPos pivot) {
-        emission().ifPresent(found -> {
+        emission().ifPresentOrElse(found -> {
             BlueprintBlocks.place(level, chunk, found, lot(), rotation);
             // Someone sleeps in every bed it has: a village born grown is born with the people of its level.
             beds(found).forEach(bed -> FoundingHallPiece.founder(level, bed, chunk, random));
-        });
+        }, () -> WorldgenTemplates.find(level.getLevel().getServer().getStructureManager(), recipe)
+                // A building only a template makes (the archer tower), placed as a builder would raise it.
+                .ifPresent(template -> BlueprintBlocks.place(level, chunk, template.blueprint(), template.palette(), lot(), rotation)));
     }
 
     /** Where the building's beds stand in the world. */
