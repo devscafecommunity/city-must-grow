@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_taverns_people_are_there_in_body_and_are_hired_from_where_they_stand",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 600
+}

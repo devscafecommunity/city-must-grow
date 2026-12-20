@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * Server to client: a village's tavern as its keeper shows it (decision tavernas-e-mercenarios §8):
+ * A village's tavern as a player in it sees it (decision tavernas-e-mercenarios §8), sent with every
+ * talk there ({@link TavernTalk}):
  * this week's mercenary bands for hire and the companions sitting there, each with what they look
  * like and wear (to show them whole), what they cost and whether this player may take them now; and
  * the player's purse, terms and retinue. Ids and keys only; the client words them.
@@ -25,7 +25,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record TavernView(String village, String tavern, MarketOffer.Anchor anchor, int purse, int hireDiscount, int wageDiscount,
                          int retinue, int cap, int dailyWages, int daysLeft, List<Band> bands, List<Hero> companions)
-        implements CustomPacketPayload {
+{
 
     /** Why a hire may not be had now: {@code OK} if it may (the names of {@code core.tavern.Hiring.Verdict}). */
     public enum Verdict { OK, GONE, TAKEN, WITH_YOU, LEVEL, FULL, DISLIKES, PURSE }
@@ -125,8 +125,6 @@ public record TavernView(String village, String tavern, MarketOffer.Anchor ancho
         }
     }
 
-    public static final Type<TavernView> TYPE = new Type<>(ProtocolVersion.channel("tavern_view"));
-
     public static final StreamCodec<FriendlyByteBuf, TavernView> CODEC = StreamCodec.of(
             (buffer, view) -> {
                 buffer.writeUtf(view.village(), Wire.MAX_STRING);
@@ -152,10 +150,5 @@ public record TavernView(String village, String tavern, MarketOffer.Anchor ancho
         Objects.requireNonNull(anchor, "anchor");
         bands = List.copyOf(bands);
         companions = List.copyOf(companions);
-    }
-
-    @Override
-    public Type<TavernView> type() {
-        return TYPE;
     }
 }

@@ -39,12 +39,45 @@ class TavernPayloadsTest {
 
         assertThat(TavernView.CODEC.decode(buffer)).isEqualTo(view);
         assertThat(buffer.readableBytes()).isZero();
-        assertThat(view.type()).isEqualTo(TavernView.TYPE);
+    }
+
+    @Test
+    void a_talk_in_the_tavern_survives_the_wire_with_the_tavern_and_what_was_said() {
+        var view = tavern();
+        var talks = List.of(
+                new TavernTalk(TavernTalk.Subject.BAND, "0", "", view.bands().getFirst().face(), Gear.NONE, List.of(),
+                        new MarketOffer.Anchor(1, 2, 3, 8), view),
+                new TavernTalk(TavernTalk.Subject.BARD, "citymustgrow:bard", "citymustgrow.visitor.bard",
+                        new Face("bard", new UUID(9, 9), ActorView.Sex.WOMAN), Gear.NONE,
+                        List.of(new TavernTalk.Line("citymustgrow.tavern.talk.bard.news.1", List.of("Pedra Alta", "3"))),
+                        new MarketOffer.Anchor(1, 2, 3, 8), view));
+        for (var talk : talks) {
+            var buffer = buffer();
+            TavernTalk.CODEC.encode(buffer, talk);
+            assertThat(TavernTalk.CODEC.decode(buffer)).isEqualTo(talk);
+            assertThat(buffer.readableBytes()).isZero();
+            assertThat(talk.type()).isEqualTo(TavernTalk.TYPE);
+        }
+        // The band and the companion talked to are found in the tavern; one that is not there is not.
+        assertThat(talks.getFirst().band()).contains(view.bands().getFirst());
+        assertThat(talks.getFirst().hero()).isEmpty();
+        assertThat(talks.get(1).band()).isEmpty();
+        var osk = new TavernTalk(TavernTalk.Subject.COMPANION, "osk", "", Face.NONE, Gear.NONE, List.of(), new MarketOffer.Anchor(0, 0, 0, 8),
+                view);
+        assertThat(osk.hero()).contains(view.companions().getFirst());
+        assertThat(osk.band()).isEmpty();
+        var nobody = new TavernTalk(TavernTalk.Subject.COMPANION, "kofi", "", Face.NONE, Gear.NONE, List.of(),
+                new MarketOffer.Anchor(0, 0, 0, 8), view);
+        assertThat(nobody.hero()).isEmpty();
+        var hired = new TavernTalk(TavernTalk.Subject.BAND, "7", "", Face.NONE, Gear.NONE, List.of(), new MarketOffer.Anchor(0, 0, 0, 8),
+                view);
+        assertThat(hired.band()).isEmpty();
     }
 
     @Test
     void hiring_a_band_and_asking_a_companion_survive_the_wire() {
-        for (var act : List.of(TavernAct.hire("v", 2), TavernAct.recruit("v", "osk"))) {
+        for (var act : List.of(TavernAct.hire("v", 2), TavernAct.recruit("v", "osk"), TavernAct.listen("v", "citymustgrow:bard"),
+                TavernAct.trade("v", "citymustgrow:bookseller"))) {
             var buffer = buffer();
             TavernAct.CODEC.encode(buffer, act);
             assertThat(TavernAct.CODEC.decode(buffer)).isEqualTo(act);
@@ -53,6 +86,8 @@ class TavernPayloadsTest {
         }
         assertThat(TavernAct.recruit("v", "osk").band()).isNegative();
         assertThat(TavernAct.hire("v", 2).companion()).isEmpty();
+        assertThat(TavernAct.listen("v", "citymustgrow:bard").action()).isEqualTo(TavernAct.Action.LISTEN);
+        assertThat(TavernAct.trade("v", "citymustgrow:bookseller").action()).isEqualTo(TavernAct.Action.TRADE);
     }
 
     @Test
@@ -72,9 +107,9 @@ class TavernPayloadsTest {
 
     @Test
     void the_tavern_rides_the_current_protocol() {
-        assertThat(ProtocolVersion.CURRENT).isEqualTo(32);
-        assertThat(TavernView.TYPE.id().getPath()).isEqualTo("tavern_view/v32");
-        assertThat(TavernAct.TYPE.id().getPath()).isEqualTo("tavern_act/v32");
+        assertThat(ProtocolVersion.CURRENT).isEqualTo(33);
+        assertThat(TavernTalk.TYPE.id().getPath()).isEqualTo("tavern_talk/v33");
+        assertThat(TavernAct.TYPE.id().getPath()).isEqualTo("tavern_act/v33");
         // The verdicts are the core's, by name and order.
         assertThat(TavernView.Verdict.values()).extracting(Enum::name)
                 .containsExactly("OK", "GONE", "TAKEN", "WITH_YOU", "LEVEL", "FULL", "DISLIKES", "PURSE");

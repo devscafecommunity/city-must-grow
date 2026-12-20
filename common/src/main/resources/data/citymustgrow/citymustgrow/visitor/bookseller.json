@@ -1,0 +1,10 @@
+{
+  "kind": "bookseller",
+  "persona": "citymustgrow:bookseller",
+  "every": 12,
+  "chance": 45,
+  "stay": {
+    "min": 2,
+    "max": 4
+  }
+}

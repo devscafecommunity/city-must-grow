@@ -108,7 +108,8 @@ class PersonaFilesTest {
                     ResourceId.parse("citymustgrow:spotter"), ResourceId.parse("citymustgrow:cleric"),
                     ResourceId.parse("citymustgrow:archer"), ResourceId.parse("citymustgrow:heavy_guard"),
                     ResourceId.parse("citymustgrow:woodcutter"), ResourceId.parse("citymustgrow:farmer"),
-                    ResourceId.parse("citymustgrow:miner"), ResourceId.parse("citymustgrow:tavern_keeper"));
+                    ResourceId.parse("citymustgrow:miner"), ResourceId.parse("citymustgrow:tavern_keeper"),
+                    ResourceId.parse("citymustgrow:bard"), ResourceId.parse("citymustgrow:bookseller"));
             assertThat(personas.values()).filteredOn(Persona::combatant).extracting(Persona::id)
                     .containsExactly(ResourceId.parse("citymustgrow:archer"), ResourceId.parse("citymustgrow:guard"),
                             ResourceId.parse("citymustgrow:heavy_guard"));

@@ -81,8 +81,10 @@ public final class CityMustGrow {
     private final com.devscafe.citymustgrow.common.sheet.SheetBody sheetBody = new com.devscafe.citymustgrow.common.sheet.SheetBody();
     /** Taverns, their mercenaries and companions, and the players' retinues (decision tavernas-e-mercenarios). */
     private final com.devscafe.citymustgrow.common.tavern.Companions companions = new com.devscafe.citymustgrow.common.tavern.Companions();
+    /** The travellers who visit the taverns («taberna viva»). */
+    private final com.devscafe.citymustgrow.common.tavern.Visitors visitors = new com.devscafe.citymustgrow.common.tavern.Visitors();
     private final com.devscafe.citymustgrow.common.tavern.Taverns taverns =
-            new com.devscafe.citymustgrow.common.tavern.Taverns(personas, companions);
+            new com.devscafe.citymustgrow.common.tavern.Taverns(personas, companions, visitors);
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -99,6 +101,8 @@ public final class CityMustGrow {
                 .orElse(com.devscafe.citymustgrow.common.actor.Townsfolk.PERSONA));
         taverns.enabledBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.TAVERNS, level.dimension().identifier().toString()));
+        taverns.visitorsBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.VISITORS, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.map.MapParties.register(taverns::parties);
     }
 
@@ -194,6 +198,11 @@ public final class CityMustGrow {
     /** Companions listener; loaders register it under {@code Companions.ID}. */
     public PreparableReloadListener companionReloadListener() {
         return companions;
+    }
+
+    /** Tavern visitors listener; loaders register it under {@code Visitors.ID}. */
+    public PreparableReloadListener visitorReloadListener() {
+        return visitors;
     }
 
     /** Loader hook: the player hires a band or asks a companion to join at a tavern. */
