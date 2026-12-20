@@ -95,7 +95,7 @@ final class ErrandClientTests {
         context.takeScreenshot("errands_on_the_map_legend");
         // The legend scrolled with the wheel down to the errands' seals.
         context.getInput().setCursorPos(680, 250);
-        context.getInput().scroll(-4);
+        context.getInput().scroll(-7);
         context.waitTicks(3);
         context.getInput().setCursorPos(0, 0);
         context.takeScreenshot("errands_on_the_map_legend_seals");
