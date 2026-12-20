@@ -99,6 +99,9 @@ public final class CityMustGrow {
     private final com.devscafe.citymustgrow.common.party.Caravan caravan = new com.devscafe.citymustgrow.common.party.Caravan(taverns,
             personas, companions, body -> bandits.bands().stream().anyMatch(band -> band.phase()
                     == com.devscafe.citymustgrow.common.bandit.Band.Phase.FLEEING && band.members().contains(body)));
+    /** The troops under each player's command and their battle orders (decision formacoes). */
+    private final com.devscafe.citymustgrow.common.formation.Warband warband =
+            new com.devscafe.citymustgrow.common.formation.Warband(personas, player -> taverns.bodies().of(player));
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -132,6 +135,7 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.map.MapParties.register(bandits::parties);
         com.devscafe.citymustgrow.common.map.MapParties.register(com.devscafe.citymustgrow.common.map.VillagePlaces::parties);
         com.devscafe.citymustgrow.common.cartography.CartographersHandItem.usedWith(hands::open);
+        taverns.bodies().steerWith(warband);
         governance.configuredBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.GOVERNANCE, level.dimension().identifier().toString()),
                 () -> config.config().governance());
@@ -165,6 +169,16 @@ public final class CityMustGrow {
     /** Loader hook: the player opened the caravan master or did something on it. */
     public void onPartyAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.PartyAct act) {
         caravan.onAct(player, act);
+    }
+
+    /** The troops under each player's command and their battle orders. */
+    public com.devscafe.citymustgrow.common.formation.Warband warband() {
+        return warband;
+    }
+
+    /** Loader hook: an order from the player's formations menu. */
+    public void onFormationCommand(ServerPlayer player, com.devscafe.citymustgrow.protocol.FormationCommand command) {
+        warband.onCommand(player, command);
     }
 
     /** Bandits, their hideouts and raids. */
@@ -589,6 +603,7 @@ public final class CityMustGrow {
         governance.tick(server);
         hands.tick(server);
         caravan.tick(server);
+        warband.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));

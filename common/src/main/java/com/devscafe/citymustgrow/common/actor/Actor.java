@@ -123,6 +123,8 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     private long restockedDay = Long.MIN_VALUE;
     /** Its horse, for a troop that rides (made lazily, as the lodgings). */
     private com.devscafe.citymustgrow.common.cavalry.Cavalry cavalry;
+    /** What its standing orders ask of it (decision formacoes): never saved. */
+    private final com.devscafe.citymustgrow.common.formation.Drill drill = new com.devscafe.citymustgrow.common.formation.Drill();
 
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
@@ -367,6 +369,11 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             cavalry = new com.devscafe.citymustgrow.common.cavalry.Cavalry();
         }
         return cavalry;
+    }
+
+    /** What the orders of the formation it stands in ask of it (decision formacoes §5). */
+    public com.devscafe.citymustgrow.common.formation.Drill drill() {
+        return drill;
     }
 
     /**
@@ -814,16 +821,20 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     /**
      * A shield in the off hand is raised (vanilla blocking, frontal only) while the target is near
-     * but not yet within striking reach, and lowered to strike (R3.30).
+     * but not yet within striking reach, and lowered to strike (R3.30); in a shield wall (decision
+     * formacoes) it stays up whenever it is not striking.
      */
     private void guardWithShield() {
         if (!combatant || !getOffhandItem().is(Items.SHIELD)) {
             return;
         }
         var target = getTarget();
+        boolean striking = target != null && target.isAlive() && distanceToSqr(target) <= STRIKE_RANGE * STRIKE_RANGE;
         boolean raise = target != null && target.isAlive()
                 && distanceToSqr(target) <= SHIELD_UP_RANGE * SHIELD_UP_RANGE
-                && distanceToSqr(target) > STRIKE_RANGE * STRIKE_RANGE;
+                && !striking
+                // In a shield wall the shield stays up, but for the blow.
+                || drill.inShieldWall(level().getGameTime()) && !striking;
         if (raise && !isUsingItem()) {
             startUsingItem(InteractionHand.OFF_HAND);
         } else if (!raise && isUsingItem() && getUsedItemHand() == InteractionHand.OFF_HAND) {

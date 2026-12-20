@@ -263,6 +263,12 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.protocol.TavernAct.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,
                 (payload, context) -> mod.onTavernAct(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.FormationState.TYPE,
+                com.devscafe.citymustgrow.protocol.FormationState.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.FormationCommand.TYPE,
+                com.devscafe.citymustgrow.protocol.FormationCommand.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.FormationCommand.TYPE,
+                (payload, context) -> mod.onFormationCommand(context.player(), payload));
         PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.ReadingView.TYPE,
                 com.devscafe.citymustgrow.protocol.ReadingView.CODEC);
         PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.BookQuote.TYPE,
