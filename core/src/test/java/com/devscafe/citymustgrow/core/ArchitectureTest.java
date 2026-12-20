@@ -240,4 +240,13 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
                     TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER)
             .should().dependOnClassesThat().resideInAPackage(BANDIT);
+    // The chronicle's prose: pure wording over the kernel's random streams and the village's own log.
+
+    private static final String CHRONICLE = "com.devscafe.citymustgrow.core.chronicle..";
+
+    @ArchTest
+    static final ArchRule the_chronicle_tells_only_the_villages_own_facts = noClasses()
+            .that().resideInAPackage(CHRONICLE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT);
 }
