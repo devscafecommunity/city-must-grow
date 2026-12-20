@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_cartographers_hand_is_crafted_from_a_compass_a_map_and_gold",
+  "environment": "citymustgrow:hand",
+  "structure": "minecraft:empty",
+  "max_ticks": 20
+}

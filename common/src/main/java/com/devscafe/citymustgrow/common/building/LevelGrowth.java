@@ -225,6 +225,29 @@ public final class LevelGrowth {
         return this;
     }
 
+    /** What each village's governor ordered with the Cartographer's Hand (decision mao-do-cartografo). */
+    private com.devscafe.citymustgrow.core.cartography.OrderBook governed = com.devscafe.citymustgrow.core.cartography.OrderBook.NONE;
+
+    /**
+     * The villages' growth obeys their governors' orders kept in {@code book} (decision
+     * mao-do-cartografo): what they ordered down comes down first, the pinned building is tried
+     * first, the needs are weighed in their order, and no lot goes where their zones and roads say not.
+     */
+    public LevelGrowth governedBy(com.devscafe.citymustgrow.core.cartography.OrderBook book) {
+        this.governed = book;
+        return this;
+    }
+
+    /** The governors' orders this growth obeys. */
+    public com.devscafe.citymustgrow.core.cartography.OrderBook governed() {
+        return governed;
+    }
+
+    /** Whether the village built the building on {@code lot} itself (it knows its blueprint, so it can take it down). */
+    public boolean knows(Village village, Lot lot) {
+        return works.of(village.id()).stream().anyMatch(work -> work.lot().equals(lot));
+    }
+
     /** {@code looked} is told of every active village each time the villages are looked at, once it rose as far as it earned. */
     public LevelGrowth afterLooking(java.util.function.Consumer<Village> looked) {
         this.looked = looked;
@@ -659,6 +682,14 @@ public final class LevelGrowth {
         if (calm.test(village) && retireOldSeat(village, program)) {
             return List.of();
         }
+        // What the governor ordered down comes down before anything new is begun (decision mao-do-cartografo).
+        var ordered = governed.of(village.id());
+        if (calm.test(village) && demolishOrdered(village, service, ordered)) {
+            return List.of();
+        }
+        service.sitedBy((target, building, width, depth, land) -> com.devscafe.citymustgrow.core.cartography.Siting.lands(
+                governed.of(target.id()), land, com.devscafe.citymustgrow.core.app.Uses.of(loaded.progression(), building), building,
+                width, depth));
         // One decision looks for room for several buildings over the same ground: each column is read once.
         var ground = new RememberedTerrain(terrain);
         VillageGrowth.Starter starting = (target, type, template) -> {
@@ -669,7 +700,8 @@ public final class LevelGrowth {
             if (stillNoRoom(target, template)) {
                 return Outcome.NO_ROOM;
             }
-            var outcome = program.raise(target, type, template, ground);
+            var outcome = program.raise(target, type, template, ground, governed.of(target.id()).pin()
+                    .filter(pin -> pin.building().equals(type.id())).flatMap(com.devscafe.citymustgrow.core.cartography.Pin::lot));
             if (outcome == Outcome.NO_ROOM) {
                 noRoom.computeIfAbsent(target.id(), id -> new HashMap<>()).put(template,
                         new NoRoom(List.copyOf(target.plan().lots()), level.getGameTime() + NO_ROOM_RETRY_TICKS));
@@ -684,8 +716,11 @@ public final class LevelGrowth {
                 startingNanos += System.nanoTime() - began;
             }
         };
-        var attempts = VillageGrowth.grow(village, loaded.progression(), loaded.economy().diet(), cartographer,
-                weighing(village, loaded), starter);
+        var attempts = com.devscafe.citymustgrow.core.app.Steering.grow(village, loaded.progression(), loaded.economy().diet(),
+                cartographer, weighing(village, loaded), ordered, starter);
+        attempts.stream().filter(attempt -> attempt.outcome() == Outcome.STARTED).findFirst()
+                .filter(started -> !ordered.fulfilled(started.building()).equals(ordered))
+                .ifPresent(started -> governed.put(village.id(), governed.of(village.id()).fulfilled(started.building())));
         commit(village, attempts);
         attempts.forEach(attempt -> log(village, attempt));
         if (!attempts.equals(lastDecision.get(village.id()))) {
@@ -697,6 +732,70 @@ public final class LevelGrowth {
             openStreet(village, service, loaded);
         }
         return attempts;
+    }
+
+    /**
+     * The village takes down the first building its governor ordered down that it can (decision
+     * mao-do-cartografo): one it built itself, whose people have beds elsewhere, while no other work
+     * is under way and the world lets its people change blocks. An order for a building no longer
+     * standing is done with. True if a demolition started.
+     */
+    boolean demolishOrdered(Village village, ConstructionService service, com.devscafe.citymustgrow.core.cartography.Orders ordered) {
+        if (ordered.demolitions().isEmpty() || village.construction().isPresent() || worksUnderway.getAsInt() >= mostWorks.getAsInt()
+                || !level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING)) {
+            return false;
+        }
+        var left = ordered;
+        boolean started = false;
+        for (var origin : ordered.demolitions()) {
+            var lot = GrowthProgram.standing(village).filter(standing -> standing.origin().equals(origin)).findFirst();
+            if (lot.isEmpty()) {
+                left = left.demolished(origin);
+                continue;
+            }
+            var work = works.of(village.id()).stream().filter(known -> known.lot().equals(lot.get())).findFirst();
+            var blueprint = work.flatMap(known -> blueprints.find(known.blueprint()));
+            if (blueprint.isPresent()
+                    && service.demolish(village, lot.get(), blueprint.get().blueprint(), work.get().rotation()) == Outcome.STARTED) {
+                works.forget(village.id(), lot.get());
+                left = left.demolished(origin);
+                CityMustGrow.LOG.info("{} takes down its {} at {}: its governor ordered it", village.name(), lot.get().building(), origin);
+                VillageNews.demolishing(level, village, lot.get().building());
+                started = true;
+                break;
+            }
+        }
+        if (!left.equals(ordered)) {
+            governed.put(village.id(), left);
+        }
+        return started;
+    }
+
+    /**
+     * Where the village would put a {@code building} now, under its governor's orders (the screen's
+     * proposal): the lot the planner finds for the design the village would pick, nothing paid,
+     * nothing kept. Empty if it has no design or no room.
+     */
+    public Optional<Lot> propose(Village village, ResourceId building) {
+        var loaded = content.get();
+        return loaded.buildings().stream().filter(known -> known.id().equals(building)).findFirst()
+                .flatMap(type -> VillageGrowth.templateFor(village, type))
+                .flatMap(template -> blueprints.find(blueprints.styles().dress(template, village)))
+                .flatMap(found -> {
+                    var land = room == null ? planner.heart(village.site().center()) : room.apply(village);
+                    var ground = new RememberedTerrain(terrain);
+                    var type = loaded.buildings().stream().filter(known -> known.id().equals(building)).findFirst().orElseThrow();
+                    for (var sited : com.devscafe.citymustgrow.core.cartography.Siting.lands(governed.of(village.id()), land,
+                            com.devscafe.citymustgrow.core.app.Uses.of(loaded.progression(), building), building,
+                            found.blueprint().width(), found.blueprint().depth())) {
+                        var lot = planner.plan(building, found.blueprint().width(), found.blueprint().depth(), sited, village.plan(),
+                                ground, type.placement());
+                        if (lot.isPresent()) {
+                            return lot;
+                        }
+                    }
+                    return Optional.<Lot>empty();
+                });
     }
 
     /**

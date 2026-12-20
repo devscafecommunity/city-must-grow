@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_road_ordered_is_trodden_into_the_ground",
+  "environment": "citymustgrow:hand",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}

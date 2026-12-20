@@ -27,8 +27,8 @@ public record HandView(boolean open, boolean inside, String village, int x, int 
     public record Edge(int x, int z) {
     }
 
-    /** What a lot holds now. */
-    public enum LotKind { BUILT, UNDERWAY, PLOT }
+    /** What a lot holds now; {@code PROPOSED}: where the village would put the pinned building. */
+    public enum LotKind { BUILT, UNDERWAY, PLOT, PROPOSED }
 
     /**
      * A lot: its building, its state, its minimum corner and size; {@code upgrade}, the building it

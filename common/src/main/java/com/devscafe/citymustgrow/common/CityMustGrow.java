@@ -93,6 +93,8 @@ public final class CityMustGrow {
     /** The Right to Rule and the royal villages (decision direito-de-reinar). */
     private final com.devscafe.citymustgrow.common.governance.Governance governance =
             new com.devscafe.citymustgrow.common.governance.Governance(this::runtime, content::content);
+    /** The Cartographer's Hand: a governor's plan of their village (decision mao-do-cartografo). */
+    private final com.devscafe.citymustgrow.common.cartography.Hands hands = new com.devscafe.citymustgrow.common.cartography.Hands(this::runtime);
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -125,6 +127,7 @@ public final class CityMustGrow {
                 () -> config.config().bandits());
         com.devscafe.citymustgrow.common.map.MapParties.register(bandits::parties);
         com.devscafe.citymustgrow.common.map.MapParties.register(com.devscafe.citymustgrow.common.map.VillagePlaces::parties);
+        com.devscafe.citymustgrow.common.cartography.CartographersHandItem.usedWith(hands::open);
         governance.configuredBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.GOVERNANCE, level.dimension().identifier().toString()),
                 () -> config.config().governance());
@@ -138,6 +141,16 @@ public final class CityMustGrow {
     /** Loader hook: what a king does with his village (decision direito-de-reinar §7). */
     public void onGovernAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.GovernAct act) {
         governance.onAct(player, act);
+    }
+
+    /** The Cartographer's Hand: who may use it, the plans it shows, the orders it gives. */
+    public com.devscafe.citymustgrow.common.cartography.Hands hands() {
+        return hands;
+    }
+
+    /** Loader hook: an order given with the Cartographer's Hand. */
+    public void onHandAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.HandAct act) {
+        hands.act(player, act);
     }
 
     /** Bandits, their hideouts and raids. */
@@ -558,6 +571,7 @@ public final class CityMustGrow {
         taverns.tick(server);
         bandits.tick(server);
         governance.tick(server);
+        hands.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));

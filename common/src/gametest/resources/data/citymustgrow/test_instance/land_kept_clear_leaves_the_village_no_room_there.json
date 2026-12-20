@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:land_kept_clear_leaves_the_village_no_room_there",
+  "environment": "citymustgrow:hand",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}
