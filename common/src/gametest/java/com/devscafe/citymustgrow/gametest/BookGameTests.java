@@ -136,6 +136,9 @@ final class BookGameTests {
                 net.minecraft.network.chat.Component.literal("the shipped almanac should be loaded")));
         var reader = GameTestSupport.connectPlayer(helper, "Dona");
         var thief = GameTestSupport.connectPlayer(helper, "Gatuno");
+        // The thief reads a book of his own: his first reading has the same number as the reader's.
+        thief.setItemInHand(InteractionHand.OFF_HAND, Readings.stack(Books.get("the_quiet_bowstring").orElseThrow()));
+        thief.getOffhandItem().use(level, thief, InteractionHand.OFF_HAND);
         reader.setItemInHand(InteractionHand.MAIN_HAND, Readings.stack(book));
         var stack = reader.getMainHandItem();
         stack.use(level, reader, InteractionHand.MAIN_HAND);
@@ -203,7 +206,9 @@ final class BookGameTests {
         helper.assertTrue(given.has(BookComponents.bookmark()), "switched on again, it is");
         var blank = new ItemStack(SkillBookItem.get());
         blank.set(BookComponents.book(), "a_book_no_pack_has");
-        blank.use(level, player, InteractionHand.MAIN_HAND);
+        player.setItemInHand(InteractionHand.OFF_HAND, blank);
+        player.getOffhandItem().use(level, player, InteractionHand.OFF_HAND);
+        blank = player.getOffhandItem();
         helper.assertFalse(blank.has(BookComponents.bookmark()), "a book gone from the data packs reads blank");
         leave(helper, player);
         helper.succeed();
