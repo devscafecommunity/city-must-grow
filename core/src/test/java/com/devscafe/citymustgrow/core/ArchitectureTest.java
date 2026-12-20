@@ -296,4 +296,20 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
                     TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
             .should().dependOnClassesThat().resideInAPackage(PARTY);
+    // Trades beyond the market (decision comercios): goods and horses over the kernel, the villages
+    // and the daily system's interface; the application wires them, nothing below it knows them.
+
+    private static final String COMMERCE = "com.devscafe.citymustgrow.core.commerce..";
+
+    @ArchTest
+    static final ArchRule the_trades_see_only_the_kernel_the_villages_and_the_days = noClasses()
+            .that().resideInAPackage(COMMERCE)
+            .should().dependOnClassesThat().resideInAnyPackage(PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_the_trades = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
+            .should().dependOnClassesThat().resideInAPackage(COMMERCE);
 }
