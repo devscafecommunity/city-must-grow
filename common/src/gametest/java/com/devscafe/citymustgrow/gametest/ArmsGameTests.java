@@ -156,6 +156,7 @@ final class ArmsGameTests {
         helper.assertTrue(arms(helper, player).xp(Proficiency.CROSSBOW) == 3 && arms(helper, player).xp(Proficiency.BOW) == 0,
                 "a bolt teaches crossbows: " + arms(helper, player));
         var javelin = new ThrownJavelin(level, player, weapon("javelin"), 6);
+        target.invulnerableTime = 0;
         target.hurtServer(level, player.damageSources().trident(javelin, player), 2);
         helper.assertTrue(arms(helper, player).xp(Proficiency.THROWING) == 2, "a javelin teaches throwing: " + arms(helper, player));
         List.of(cow, target).forEach(net.minecraft.world.entity.Entity::discard);
@@ -258,8 +259,9 @@ final class ArmsGameTests {
         player.setYHeadRot(-90);
         player.startUsingItem(InteractionHand.OFF_HAND);
         float health = player.getHealth();
-        // A blow from the east, where the player looks, that does not scale with the difficulty.
-        var generic = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.GENERIC);
+        // A blow from the east, where the player looks, by no one: it does not scale with the difficulty
+        // (generic damage would go through any shield).
+        var generic = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.MOB_ATTACK);
         player.hurtServer(level, new DamageSource(generic, player.position().add(2, 0, 0)), 10);
         helper.assertTrue(player.getHealth() < health && player.getHealth() > health - 10,
                 "the round shield stops 80%, not all: " + health + " -> " + player.getHealth());
