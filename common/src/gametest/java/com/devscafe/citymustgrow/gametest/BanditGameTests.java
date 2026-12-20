@@ -271,6 +271,54 @@ final class BanditGameTests {
         return CityMustGrow.running().orElseThrow().personas();
     }
 
+    /**
+     * A hideout's site is a fact of the world before anybody calls {@code raise()} by hand: a
+     * player who merely walks to a real site (found the same way {@link Hideouts#step} looks for
+     * them, nobody invoking the debug path) must see its hut rise under {@link Bandits#tick} alone,
+     * the wiring the loader hooks every real server tick.
+     */
+    static void aHideoutRisesUnderAPlayerWhoWalksToItsRealSiteWithNoDebugCall(GameTestHelper helper) {
+        var mod = CityMustGrow.running().orElseThrow();
+        var level = helper.getLevel();
+        long seed = level.getSeed();
+        // Far out along +X: well clear of every other test's little structure, still a fact of this seed.
+        com.devscafe.citymustgrow.core.bandit.HutSites.Site site = null;
+        outer:
+        for (int rx = 24; rx < 64; rx++) {
+            for (int rz = -5; rz <= 5; rz++) {
+                var found = com.devscafe.citymustgrow.core.bandit.HutSites.in(seed, rx, rz);
+                if (found.isPresent()) {
+                    site = found.get();
+                    break outer;
+                }
+            }
+        }
+        helper.assertTrue(site != null, "this seed should give at least one site in such a wide search");
+        var found = site;
+        GameTestSupport.execute(helper, "forceload add " + (found.x() - 16) + " " + (found.z() - 16) + " "
+                + (found.x() + 16) + " " + (found.z() + 16));
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, found.x(), found.z());
+        var player = GameTestSupport.connectPlayer(helper, "hut-walker-natural");
+        player.getStats().setValue(player, Stats.CUSTOM.get(Stats.PLAY_TIME), (int) (3 * DAY));
+        player.snapTo(found.x() + 0.5, y, found.z() + 0.5, 0, 0);
+        long key = found.key();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(Bandits.data(level).hut(key).map(BanditSavedData.Hut::state)
+                                .filter(BanditSavedData.HutState.STANDING::equals).isPresent(),
+                        "a real site, walked to with nobody calling raise() by hand, should rise a hideout"))
+                .thenExecute(() -> {
+                    var hut = Bandits.data(level).hut(key).orElseThrow();
+                    keepers(mod.bandits(), key).ifPresent(band -> band.members().forEach(Actor::discard));
+                    for (var pos : BlockPos.betweenClosed(hut.pos().offset(-1, 0, -1), hut.pos().offset(9, 9, 10))) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                    }
+                    GameTestSupport.execute(helper, "forceload remove " + (found.x() - 16) + " " + (found.z() - 16) + " "
+                            + (found.x() + 16) + " " + (found.z() + 16));
+                    leave(helper, player);
+                })
+                .thenSucceed();
+    }
+
     /** A book its carrier is in the middle of tempts bandits more than the same book closed (decision livros, §2.4 here). */
     static void aBookBeingReadTemptsTheBandits(GameTestHelper helper) {
         var player = GameTestSupport.connectPlayer(helper, "Erudita");

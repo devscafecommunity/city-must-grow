@@ -185,8 +185,11 @@ encontros, nunca mais de 2 num dia e nunca dois a menos de meio dia um do outro.
 ## 4. O esconderijo (bandit hut)
 
 - **Onde** (`HutSites`): o mundo dividido em regiões de 768 × 768; metade das regiões tem um sítio,
-  sorteado pela semente e pela região, a pelo menos 64 blocos da borda. Nenhum a menos de 512 blocos do
-  ponto de origem nem a menos de 160 do centro de uma vila.
+  sorteado pela semente e pela região, a pelo menos 64 blocos da borda. Nenhum a menos de 256 blocos do
+  ponto de origem nem a menos de 160 do centro de uma vila. Os 256 (e não mais) garantem que a faixa de
+  distâncias da missão «Covil» (160–400 do centro da vila, veja `missoes.md`) fica sempre livre para
+  uma vila nascida perto da origem — o caso comum — sem o que a missão nunca podia de facto apontar
+  para um esconderijo real (fix `bandidos-nao-nascem`).
 - **Quando se ergue**: quando um jogador que já passou os seus primeiros dias (`grace_days`) chega a 128
   blocos do sítio, com o chão carregado; um sítio em água ou a menos de 160 blocos de uma vila fica inútil
   para sempre.

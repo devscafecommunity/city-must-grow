@@ -379,6 +379,8 @@ public final class CityMustGrowGameTests {
             new Entry("raiders_from_a_hideout_come_at_a_village_and_its_guard_fights_them",
                     BanditGameTests::raidersFromAHideoutComeAtAVillageAndItsGuardFightsThem),
             new Entry("a_book_being_read_tempts_the_bandits", BanditGameTests::aBookBeingReadTemptsTheBandits),
+            new Entry("a_hideout_rises_under_a_player_who_walks_to_its_real_site_with_no_debug_call",
+                    BanditGameTests::aHideoutRisesUnderAPlayerWhoWalksToItsRealSiteWithNoDebugCall),
             new Entry("a_day_of_deaths_is_told_with_the_names_of_those_who_fell_and_how",
                     ChronicleGameTests::aDayOfDeathsIsToldWithTheNamesOfThoseWhoFellAndHow),
             new Entry("a_village_looked_at_keeps_its_sky_and_an_emptied_one_tells_its_last_page",
