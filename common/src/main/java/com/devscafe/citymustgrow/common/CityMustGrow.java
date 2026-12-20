@@ -136,6 +136,12 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.map.MapParties.register(com.devscafe.citymustgrow.common.map.VillagePlaces::parties);
         com.devscafe.citymustgrow.common.cartography.CartographersHandItem.usedWith(hands::open);
         taverns.bodies().steerWith(warband);
+        // The trades (decision comercios): their switch, and the villages' goods made and used up each day.
+        com.devscafe.citymustgrow.common.commerce.Commerce.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.COMMERCE, level.dimension().identifier().toString()));
+        content.also(com.devscafe.citymustgrow.common.commerce.Commerce.daily(village ->
+                !config.config().switches().offSystems().contains(com.devscafe.citymustgrow.core.app.Switches.System.COMMERCE)
+                        && !config.config().switches().offVillages().contains(village.id())));
         governance.configuredBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.GOVERNANCE, level.dimension().identifier().toString()),
                 () -> config.config().governance());
@@ -257,6 +263,13 @@ public final class CityMustGrow {
         var steed = com.devscafe.citymustgrow.common.cavalry.Steeds.onEntityUse(player, target);
         if (steed != InteractionResult.PASS) {
             return steed;
+        }
+        var traded = com.devscafe.citymustgrow.common.commerce.HorseDeeds.onEntityUse(player, hand, target);
+        if (traded == InteractionResult.PASS) {
+            traded = com.devscafe.citymustgrow.common.commerce.Stalls.onEntityUse(player, hand, target);
+        }
+        if (traded != InteractionResult.PASS) {
+            return traded;
         }
         var asked = requests.onEntityUse(player, hand, target);
         if (asked != InteractionResult.PASS) {

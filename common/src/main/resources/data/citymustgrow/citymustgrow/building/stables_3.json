@@ -1,0 +1,13 @@
+{
+  "level": 6,
+  "shelter": true,
+  "generated": {
+    "type": "stables",
+    "floors": 3,
+    "beds": 1,
+    "min_width": 9,
+    "max_width": 11,
+    "min_depth": 13,
+    "max_depth": 15
+  }
+}

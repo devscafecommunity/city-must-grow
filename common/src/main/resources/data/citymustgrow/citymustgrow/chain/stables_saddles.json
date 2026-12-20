@@ -1,0 +1,13 @@
+{
+  "job": "citymustgrow:horse_dealer",
+  "workshop": "citymustgrow:stables",
+  "inputs": {
+    "minecraft:leather": 3,
+    "minecraft:iron_ingot": 1
+  },
+  "outputs": {
+    "minecraft:saddle": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

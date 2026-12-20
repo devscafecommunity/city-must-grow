@@ -31,8 +31,8 @@ public enum Workshop {
     INN("inn", List.of(Role.BAKERS_OVEN, Role.ALE_CASK, Role.MUSIC_STAND), new Designs.Inn()),
     /** The woodland lodge (the mod's own trades): the hunter, then the beekeeper, then the charcoal burner. */
     LODGE("lodge", List.of(Role.HUNTERS_RACK, Role.BEE_SKEP, Role.CHARCOAL_KILN), new Designs.Lodge()),
-    /** The stables (decision comercios): a horse dealer, then a second, by the paddock. */
-    STABLES("stables", List.of(Role.SADDLE_RACK, Role.SADDLE_RACK), new Designs.Stables());
+    /** The stables (decision comercios): a horse dealer more at each grade, by the paddock. */
+    STABLES("stables", List.of(Role.SADDLE_RACK, Role.SADDLE_RACK, Role.SADDLE_RACK), new Designs.Stables());
 
     private final String type;
     private final List<Role> stations;

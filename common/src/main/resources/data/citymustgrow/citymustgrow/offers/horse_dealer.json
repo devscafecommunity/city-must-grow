@@ -1,0 +1,134 @@
+{
+  "levels": {
+    "1": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "gives": {
+          "id": "minecraft:saddle",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 2
+        },
+        "gives": {
+          "id": "minecraft:lead",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 0
+      }
+    ],
+    "2": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 4
+        },
+        "gives": {
+          "id": "minecraft:leather_horse_armor",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 1
+        },
+        "gives": {
+          "id": "minecraft:hay_block",
+          "count": 3
+        },
+        "max_uses": 12,
+        "xp": 0
+      }
+    ],
+    "3": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 10
+        },
+        "gives": {
+          "id": "minecraft:iron_horse_armor",
+          "count": 1
+        },
+        "max_uses": 3,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 2
+        },
+        "gives": {
+          "id": "minecraft:golden_carrot",
+          "count": 3
+        },
+        "max_uses": 8,
+        "xp": 0
+      }
+    ],
+    "4": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 18
+        },
+        "gives": {
+          "id": "minecraft:golden_horse_armor",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 3
+        },
+        "gives": {
+          "id": "minecraft:apple",
+          "count": 8
+        },
+        "max_uses": 8,
+        "xp": 0
+      }
+    ],
+    "5": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 32
+        },
+        "gives": {
+          "id": "minecraft:diamond_horse_armor",
+          "count": 1
+        },
+        "max_uses": 1,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 8
+        },
+        "gives": {
+          "id": "minecraft:golden_apple",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      }
+    ]
+  }
+}

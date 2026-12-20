@@ -118,7 +118,7 @@ class ShippedContentTest {
     private static final ResourceId BUILDERS_WORKSHOP = ResourceId.parse("citymustgrow:builders_workshop");
     /** The families of workshops of the trades, their first grades in the order the trades need raises them. */
     private static final List<ResourceId> WORKSHOPS = java.util.stream.Stream.of("builders_workshop", "fletcher", "forge",
-            "mason", "farmstead", "fisher", "inn", "lodge")
+            "mason", "farmstead", "fisher", "inn", "lodge", "stables")
             .map(path -> ResourceId.parse("citymustgrow:" + path)).toList();
 
     private static BuildingType building(WorldContent content, ResourceId id) {
@@ -459,7 +459,7 @@ class ShippedContentTest {
         var content = loadShipped(problems);
 
         assertThat(problems).isEmpty();
-        assertThat(content.crafts().chains()).hasSize(16).allSatisfy(chain -> {
+        assertThat(content.crafts().chains()).hasSize(17).allSatisfy(chain -> {
             assertThat(chain.job().namespace().equals("minecraft")
                     || com.devscafe.citymustgrow.common.profession.OwnProfession.of(chain.job()).isPresent())
                     .as(chain.id().toString()).isTrue();

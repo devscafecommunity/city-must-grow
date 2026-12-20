@@ -18,7 +18,8 @@ public interface ActorView {
      * each drawn for {@link #LOOKS} people ({@code tools/skinsmith}).
      */
     List<String> OUTFITS = List.of("townsfolk", "farmer", "woodcutter", "miner", "builder", "guard", "heavy_guard", "archer",
-            "spotter", "cleric", "caravaneer", "settler", "baker", "innkeeper", "bard", "hunter", "beekeeper", "charcoal_burner", "bandit");
+            "spotter", "cleric", "caravaneer", "settler", "baker", "innkeeper", "bard", "hunter", "beekeeper", "charcoal_burner", "bandit",
+            "horse_dealer");
     /** People drawn in each outfit: the first half men, the rest women. */
     int LOOKS = 8;
     /** Worn by someone of no outfit of their own. */

@@ -56,7 +56,12 @@ class ShippedVisitorsTest {
         try (var resources = resources()) {
             var visitors = VisitorFiles.load(resources, problems::add);
             var personas = PersonaFiles.loadAll(resources).personas();
-            var offers = OwnTrades.load(resources, problems::add);
+            // The craftsmen's stalls sell the mod's own weapons, unknown here: a GameTest checks them.
+            var offers = OwnTrades.load(resources, problem -> {
+                if (!problem.startsWith("offers of citymustgrow:stall/")) {
+                    problems.add(problem);
+                }
+            });
             assertThat(problems).isEmpty();
             assertThat(visitors.values()).extracting(Visitor::kind)
                     .containsExactlyInAnyOrder(Visitor.Kind.BARD, Visitor.Kind.BOOKSELLER, Visitor.Kind.MERCHANT);

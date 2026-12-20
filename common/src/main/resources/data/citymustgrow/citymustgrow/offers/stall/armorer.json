@@ -1,0 +1,98 @@
+{
+  "levels": {
+    "1": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 4
+        },
+        "gives": {
+          "id": "citymustgrow:round_shield",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 3
+        },
+        "gives": {
+          "id": "minecraft:shield",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 0
+      }
+    ],
+    "2": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 7
+        },
+        "gives": {
+          "id": "citymustgrow:heater_shield",
+          "count": 1
+        },
+        "max_uses": 3,
+        "xp": 0
+      }
+    ],
+    "3": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 10
+        },
+        "gives": {
+          "id": "citymustgrow:kite_shield",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      }
+    ],
+    "4": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 14
+        },
+        "gives": {
+          "id": "citymustgrow:tower_shield",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      }
+    ],
+    "5": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "gives": {
+          "id": "minecraft:iron_helmet",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 10
+        },
+        "gives": {
+          "id": "minecraft:iron_chestplate",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      }
+    ]
+  }
+}
