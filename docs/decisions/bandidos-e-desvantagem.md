@@ -210,6 +210,12 @@ encontros, nunca mais de 2 num dia e nunca dois a menos de meio dia um do outro.
   pessoas; a defesa da vila conta-os como ameaça (`ThreatFilter`) e os guardas lutam com eles. Com a
   mesma desvantagem: contra os guardas à vista, se perdem, debandam (§2.5); ao nascer do sol fogem.
 
+## 5.1 Como se vê
+
+![Um bando que exige a bolsa](img/bandidos-encontro.png)
+![O esconderijo no mundo](img/bandidos-esconderijo.png)
+![O esconderijo no mapa do reino](img/bandidos-esconderijo-mapa.png)
+
 ## 6. Config
 
 ```json
