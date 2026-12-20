@@ -7,7 +7,10 @@ import com.devscafe.citymustgrow.common.bandit.Band;
 import com.devscafe.citymustgrow.common.bandit.BanditSavedData;
 import com.devscafe.citymustgrow.common.bandit.Bandits;
 import com.devscafe.citymustgrow.common.bandit.Hideouts;
+import com.devscafe.citymustgrow.common.bandit.PlayerValuables;
 import com.devscafe.citymustgrow.common.defense.ThreatFilter;
+import com.devscafe.citymustgrow.common.reading.Books;
+import com.devscafe.citymustgrow.common.reading.Readings;
 import com.devscafe.citymustgrow.common.tavern.Taverns;
 import com.devscafe.citymustgrow.common.world.SettlementScanner;
 import com.devscafe.citymustgrow.core.bandit.EncounterOdds;
@@ -23,6 +26,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -265,5 +269,19 @@ final class BanditGameTests {
 
     private static com.devscafe.citymustgrow.common.actor.Personas personas() {
         return CityMustGrow.running().orElseThrow().personas();
+    }
+
+    /** A book its carrier is in the middle of tempts bandits more than the same book closed (decision livros, §2.4 here). */
+    static void aBookBeingReadTemptsTheBandits(GameTestHelper helper) {
+        var player = GameTestSupport.connectPlayer(helper, "Erudita");
+        player.setItemInHand(InteractionHand.MAIN_HAND, Readings.stack(Books.get("mircilium_the_great").orElseThrow()));
+        var closed = PlayerValuables.of(player);
+        helper.assertTrue(closed.reading() == 0, "a book carried but not begun is no book under way: " + closed);
+        player.getMainHandItem().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        var open = PlayerValuables.of(player);
+        helper.assertTrue(open.reading() == 1, "the book begun counts as the one being read: " + open);
+        helper.assertTrue(open.temptation() > closed.temptation(), "and tempts the bandits more: " + closed.temptation() + " -> " + open.temptation());
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
     }
 }

@@ -377,7 +377,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_hideout_is_kept_by_its_chief_and_cleared_when_he_falls",
                     BanditGameTests::aHideoutIsKeptByItsChiefAndClearedWhenHeFalls),
             new Entry("raiders_from_a_hideout_come_at_a_village_and_its_guard_fights_them",
-                    BanditGameTests::raidersFromAHideoutComeAtAVillageAndItsGuardFightsThem));
+                    BanditGameTests::raidersFromAHideoutComeAtAVillageAndItsGuardFightsThem),
+            new Entry("a_book_being_read_tempts_the_bandits", BanditGameTests::aBookBeingReadTemptsTheBandits));
 
     private CityMustGrowGameTests() {
     }
