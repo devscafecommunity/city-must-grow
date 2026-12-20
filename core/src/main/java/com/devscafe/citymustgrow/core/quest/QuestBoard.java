@@ -13,7 +13,7 @@ import java.util.List;
  */
 public final class QuestBoard {
 
-    public static final int OFFERS = 2;
+    public static final int OFFERS = 3;
     public static final int EPOCH_DAYS = 3;
 
     private QuestBoard() {

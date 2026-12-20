@@ -7,8 +7,8 @@ import java.util.Optional;
 import java.util.stream.IntStream;
 
 /**
- * Where a mission sends the player next (decision missoes, «No mapa»): the people still to be heard,
- * those the mission needs first, then those one may ask if one likes; once every needed step is
+ * Where a mission sends the player next (decision missoes, «No mapa»): the people still to be heard
+ * and the places still to go to (§11), those the mission needs first, then those one may ask if one likes; once every needed step is
  * done, the giver, to settle it, ahead of the rest. A finished mission sends nowhere. Read from the
  * plan its source makes again of the offer, so the same mission points at the same people always;
  * the server turns each part into a place on the kingdom's map.
@@ -20,7 +20,9 @@ public final class QuestTargets {
         /** Hear someone out (a step of the plan). */
         TALK,
         /** Settle it with the giver. */
-        SETTLE
+        SETTLE,
+        /** Go to a place of the mission (its {@code role} names it): a hideout, a neighbour village. */
+        GO
     }
 
     /** A part of the mission ({@code role}) and what to do with whoever plays it. */
@@ -53,10 +55,15 @@ public final class QuestTargets {
         return next(quest, plan).stream().findFirst();
     }
 
+    /** Where a step sends the player: to its place, or to talk to its person. */
+    private static Target target(QuestPlan.Step step) {
+        return step.objective().goesTo().map(place -> new Target(place, Kind.GO)).orElseGet(() -> new Target(step.role(), Kind.TALK));
+    }
+
     private static List<Target> pending(Quest quest, QuestPlan plan, boolean required) {
         return IntStream.range(0, plan.steps().size())
                 .filter(index -> !quest.done(index) && plan.steps().get(index).required() == required)
-                .mapToObj(index -> new Target(plan.steps().get(index).role(), Kind.TALK))
+                .mapToObj(index -> target(plan.steps().get(index)))
                 .toList();
     }
 }
