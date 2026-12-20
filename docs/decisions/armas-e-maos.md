@@ -148,6 +148,19 @@ Aba **Armas** no cartão de identidade, depois de Personagem e Perks: à esquerd
 postura («as duas mãos golpeiam», «embaraçado», «o escudo bloqueia»); à direita a escolhida, com o
 que dá agora e no próximo nível, em palavras.
 
+![Aba Armas: duas espadas, a segunda mão golpeia](img/armas-aba-duas-maos.png)
+![Aba Armas: espada longa com escudo, embaraçado](img/armas-aba-embaracado.png)
+![Aba Armas: espada e escudo amendoado, o escudo bloqueia](img/armas-aba-espada-e-escudo.png)
+
+As armas no mundo (suportes de armadura de lado; o jogador em terceira pessoa a bloquear com o pavês,
+que mostra a armadura +2 na barra; duas espadas na primeira pessoa):
+
+![Pique, alabarda, espada longa, martelo, maça e escudo amendoado](img/armas-longas-de-lado.png)
+![Adaga e rodela, espada curta e escudo heráldico, espada e adaga, arco longo, dardo e pavês](img/armas-curtas-e-escudos-de-lado.png)
+![Terceira pessoa: espada e pavês levantado](img/armas-terceira-pessoa-paves.png)
+![Primeira pessoa: espada de armas e adaga](img/armas-primeira-pessoa-duas-espadas.png)
+![Primeira pessoa: escudo heráldico levantado (ainda baixo no ecrã)](img/armas-primeira-pessoa-escudo.png)
+
 ## 8. Fatias
 
 1. **Esta:** tabela de armas e 14 itens, etiquetas, receitas, texturas, as duas mãos, golpe da
@@ -161,4 +174,7 @@ que dá agora e no próximo nível, em palavras.
 
 ## 9. Estado
 
-**Fatia 1:** feita no ramo `feat/armas-e-maos`.
+**Fatia 1:** feita no ramo `feat/armas-e-maos`: 14 armas, etiquetas, receitas, pixel art, as duas
+mãos, sete proficiências, aba «Armas», interruptor `arms`. Verificado com testes unitários (core,
+protocolo, common, cliente), 7 GameTests nos dois loaders, o teste de cliente com capturas e mutantes
+(12 no core, 6 nos adaptadores). As tropas ficam para a fatia 2 (§1).
