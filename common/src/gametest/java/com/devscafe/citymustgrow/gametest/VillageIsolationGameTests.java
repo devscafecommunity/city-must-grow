@@ -26,7 +26,8 @@ final class VillageIsolationGameTests {
         for (var key : List.of(BuiltinStructures.VILLAGE_PLAINS, BuiltinStructures.VILLAGE_DESERT, BuiltinStructures.VILLAGE_SAVANNA,
                 BuiltinStructures.VILLAGE_SNOWY, BuiltinStructures.VILLAGE_TAIGA)) {
             var village = (VillageStructure) structures.getOrThrow(key).value();
-            helper.assertTrue(village.byIsolation().enabled() && village.byIsolation().reach() == VillageNeighbours.REACH,
+            helper.assertTrue(village.byIsolation().enabled() && village.byIsolation().reach() == VillageNeighbours.REACH
+                            && village.byIsolation().mostLevel() == 6,
                     key.identifier() + " reads its level from how remote it stands: " + village.byIsolation());
         }
         var plains = (VillageStructure) structures.getOrThrow(BuiltinStructures.VILLAGE_PLAINS).value();

@@ -19,16 +19,18 @@ class IsolationLevelsTest {
     @Test
     void theMoreRemoteTheHigherTheLevelFromHamletToKingdom() {
         assertThat(RULE.level(new Isolation(150, 6), STEADY)).isEqualTo(VillageLevel.HAMLET);
-        assertThat(RULE.level(new Isolation(320, 3), STEADY)).isEqualTo(VillageLevel.VILLAGE);
-        assertThat(RULE.level(new Isolation(500, 2), STEADY)).isEqualTo(VillageLevel.TOWN);
-        assertThat(RULE.level(new Isolation(650, 2), STEADY)).isEqualTo(VillageLevel.WALLED_TOWN);
-        assertThat(RULE.level(new Isolation(850, 2), STEADY)).isEqualTo(VillageLevel.CITY);
-        assertThat(RULE.level(new Isolation(1_024, 0), STEADY)).isEqualTo(VillageLevel.CAPITAL);
+        assertThat(RULE.level(new Isolation(500, 3), STEADY)).isEqualTo(VillageLevel.VILLAGE);
+        assertThat(RULE.level(new Isolation(650, 2), STEADY)).isEqualTo(VillageLevel.TOWN);
+        assertThat(RULE.level(new Isolation(700, 1), STEADY)).isEqualTo(VillageLevel.WALLED_TOWN);
+        assertThat(RULE.level(new Isolation(850, 0), STEADY)).isEqualTo(VillageLevel.CITY);
+        // Nothing within 1200 blocks: the seat of a kingdom.
+        assertThat(RULE.level(new Isolation(1_200, 0), STEADY)).isEqualTo(VillageLevel.CAPITAL);
+        assertThat(RULE.level(new Isolation(1_199, 0), STEADY)).isEqualTo(VillageLevel.CITY);
     }
 
     @Test
     void theSeedNudgesALevelOneUpOrDownSometimes() {
-        var town = new Isolation(500, 2);
+        var town = new Isolation(650, 2);
 
         assertThat(RULE.level(town, 0)).isEqualTo(VillageLevel.VILLAGE);
         assertThat(RULE.level(town, 19)).isEqualTo(VillageLevel.VILLAGE);
@@ -61,10 +63,10 @@ class IsolationLevelsTest {
 
     @Test
     void theOddsOfEachLevelAddUpAndFollowTheBand() {
-        var odds = RULE.odds(new Isolation(500, 2));
+        var odds = RULE.odds(new Isolation(650, 2));
 
         assertThat(odds).containsExactly(0.0, 0.2, 0.6, 0.2, 0.0, 0.0);
-        assertThat(RULE.expected(new Isolation(500, 2))).isEqualTo(3.0, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(RULE.expected(new Isolation(650, 2))).isEqualTo(3.0, org.assertj.core.data.Offset.offset(1e-9));
     }
 
     @Test

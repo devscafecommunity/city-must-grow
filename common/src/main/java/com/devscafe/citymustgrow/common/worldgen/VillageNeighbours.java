@@ -34,7 +34,7 @@ import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStruct
 public final class VillageNeighbours {
 
     /** How far round a village its neighbours are looked for, in blocks, unless the data pack says otherwise. */
-    public static final int REACH = 1_024;
+    public static final int REACH = 1_536;
     /** Cells kept; a cell of the vanilla villages is 34 chunks a side, so this covers a world of ~70 km a side. */
     static final int KEPT = 16_384;
 

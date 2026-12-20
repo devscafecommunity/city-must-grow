@@ -5,7 +5,8 @@
   "grown_to_level": 3,
   "level_by_isolation": {
     "enabled": true,
-    "reach": 1024
+    "reach": 1536,
+    "most_level": 6
   },
   "spawn_overrides": {},
   "step": "surface_structures",

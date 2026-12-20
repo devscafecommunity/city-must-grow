@@ -30,14 +30,16 @@ public record IsolationLevels(List<Band> bands, List<Nudge> jitter) {
     }
 
     /**
-     * The rules the mod ships: crowded villages stay hamlets and villages, towns at 450 blocks of
-     * remoteness, walled towns at 600, cities at 800, capitals at 1000 (a village with nothing within
-     * 800 blocks, or nothing at all within a crowd's reach of 768); one village in five a level lower
-     * than its band, one in five a level higher.
+     * The rules the mod ships, set by the spread of remoteness measured on a real seed (decision
+     * geracao-de-vilas §11): crowded villages stay hamlets; villages from 470 blocks of remoteness,
+     * towns from 620, walled towns from 820, cities from 1000, and a capital (the seat of a kingdom)
+     * from 1500, a village with nothing within 1200 blocks; one village in five a level lower than
+     * its band, one in five a level higher. About 28 % hamlets, 24 % villages, 18 % towns, 15 % walled
+     * towns, 11 % cities and 4 % capitals.
      */
     public static final IsolationLevels DEFAULT = new IsolationLevels(
-            List.of(new Band(0, VillageLevel.HAMLET), new Band(300, VillageLevel.VILLAGE), new Band(450, VillageLevel.TOWN),
-                    new Band(600, VillageLevel.WALLED_TOWN), new Band(800, VillageLevel.CITY), new Band(1_000, VillageLevel.CAPITAL)),
+            List.of(new Band(0, VillageLevel.HAMLET), new Band(470, VillageLevel.VILLAGE), new Band(620, VillageLevel.TOWN),
+                    new Band(820, VillageLevel.WALLED_TOWN), new Band(1_000, VillageLevel.CITY), new Band(1_500, VillageLevel.CAPITAL)),
             List.of(new Nudge(20, -1), new Nudge(80, 0), new Nudge(100, 1)));
 
     /**

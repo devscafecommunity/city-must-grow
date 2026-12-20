@@ -56,17 +56,20 @@ public final class VillageStructure extends Structure {
     /**
      * The level the village is born at by how remote it stands (playtest 2026-12-20): with
      * {@code enabled}, the neighbours the seed puts within {@code reach} blocks decide it
-     * ({@link IsolationLevels}); off, every village grows to {@code grown_to_level}, as before.
+     * ({@link IsolationLevels}), never above {@code most_level} (what a server lets its generation
+     * afford: a capital is grown in some 15 s of a generation thread); off, every village grows to
+     * {@code grown_to_level}, as before.
      */
-    public record ByIsolation(boolean enabled, int reach) {
+    public record ByIsolation(boolean enabled, int reach, int mostLevel) {
 
-        static final ByIsolation OFF = new ByIsolation(false, VillageNeighbours.REACH);
+        static final ByIsolation OFF = new ByIsolation(false, VillageNeighbours.REACH, MOST_LEVEL);
         static final int LEAST_REACH = 256;
         static final int MOST_REACH = 4_096;
 
         static final Codec<ByIsolation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("enabled", true).forGetter(ByIsolation::enabled),
-                Codec.intRange(LEAST_REACH, MOST_REACH).optionalFieldOf("reach", VillageNeighbours.REACH).forGetter(ByIsolation::reach)
+                Codec.intRange(LEAST_REACH, MOST_REACH).optionalFieldOf("reach", VillageNeighbours.REACH).forGetter(ByIsolation::reach),
+                Codec.intRange(1, MOST_LEVEL).optionalFieldOf("most_level", MOST_LEVEL).forGetter(ByIsolation::mostLevel)
         ).apply(instance, ByIsolation::new));
     }
 
@@ -133,7 +136,7 @@ public final class VillageStructure extends Structure {
         }
         long draw = SimRandom.seeded(seed).fork(LEVEL_SALT).fork(chunk.toLong()).nextLong();
         return isolation(registries, seed, chunk, generator, random)
-                .map(isolation -> IsolationLevels.DEFAULT.level(isolation, draw))
+                .map(isolation -> Math.min(byIsolation.mostLevel(), IsolationLevels.DEFAULT.level(isolation, draw)))
                 .orElse(grownToLevel);
     }
 
