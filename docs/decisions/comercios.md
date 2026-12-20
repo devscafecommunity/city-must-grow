@@ -20,8 +20,9 @@ Três comércios novos, todos no ecrã de trocas do kit e todos com o mesmo inte
 | **Bens de luxo** | o mercado de cada vila | 10 bens sem uso (seda, especiarias, anil, vinho, sal, peles finas, joias, incenso, porcelana, âmbar), cada um feito em duas paisagens | a curva de preços que já existe: barato onde se faz, caro onde não; vender longe ensina Comércio a dobrar |
 | **Armas e escudos** | o **armeiro** (weaponsmith) e o **couraceiro** (armorer) da forja | as armas do mod (`core.arms`) e os escudos, mais à medida do nível do artesão | `offers/stall/<ofício>.json`, aberto a qualquer ofício por data pack |
 
-![O negociante de cavalos](img/comercios-cavalos.png)
-![Bens de luxo no mercado](img/comercios-mercado.png)
+![A banca do negociante de cavalos](img/comercios-banca.png)
+![Os números de um cavalo na carta](img/comercios-cavalos.png)
+![Bens de luxo no mercado de uma vila da selva](img/comercios-mercado.png)
 
 ## 2. Cavalos
 
