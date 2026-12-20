@@ -129,6 +129,8 @@ Passos, um PR cada:
 ## 6. Decisões
 
 1. **Até onde vai n: até ao nível máximo, por percentagens** (decisão do operador, 2026-12-18).
+   *Substituída a 2026-12-20:* o nível já não é sorteado, sai do isolamento lido da seed
+   ([geracao-de-vilas.md §11](geracao-de-vilas.md)); o limite do ponto 2 continua.
    Qualquer vila gerada pode ser uma capital; o que muda é a probabilidade. Metas por omissão,
    afináveis no data pack e conferidas por amostragem (`debug history stats`):
 

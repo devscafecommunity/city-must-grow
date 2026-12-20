@@ -245,8 +245,14 @@ Medido num mundo normal (seed 20261220, Fabric, `debug isolation`):
   davam 9 % aldeias, 19 % vilas, 19 % vilas grandes, 20 % muralhadas, 16 % cidades e **16 % capitais**.
   A lonjura, por décimos, foi 337, 407, 466, 532, 610, 708, 806, 940 e 1108 blocos, e cerca de 9 % das
   vilas não tinham vizinha a menos de 1024 blocos. Daí as faixas de agora (470/620/820/1000/1500) e o
-  alcance de 1536 blocos: a capital é a vila sem vizinha a menos de 1200 blocos. Pela amostra, cerca de
-  28 % aldeias, 24 % vilas, 18 % vilas grandes, 15 % muralhadas, 11 % cidades e 4 % capitais.
+  alcance de 1536 blocos: a capital é a vila sem vizinha a menos de 1200 blocos. Medido com elas:
+
+  | Região (raio de 12 000 blocos) | Vilas | Aldeia | Vila | Vila grande | Muralhada | Cidade | Capital |
+  |---|---|---|---|---|---|---|---|
+  | à volta de (0, 0) | 474 | 29 % | 19 % | 21 % | 15 % | 10 % | 5,5 % |
+  | à volta de (30 000, 30 000) | 467 | 35 % | 24 % | 15 % | 10 % | 11 % | 5 % |
+
+  Antes, todas eram vilas grandes (nível 3).
 - **Um `/locate` deitava o servidor abaixo** (o vigia: um tick de 60 s). O jogo monta as peças de uma
   estrutura quando o chunk chega aos inícios de estrutura, e o `/locate` espera por isso. As vilas de
   nível 5 e 6 nunca chegavam lá: o ensaio da geração não conhecia a torre de arqueiros (é um template,
