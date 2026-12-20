@@ -256,6 +256,10 @@ class BanditRulesTest {
             assertThat(near.get(i).distanceTo(2000, -3000)).isGreaterThanOrEqualTo(near.get(i - 1).distanceTo(2000, -3000));
         }
         assertThat(HutSites.key(1, 2)).isNotEqualTo(HutSites.key(2, 1));
+        // Where players start, never a hideout, in any world.
+        for (long seed = 0; seed < 64; seed++) {
+            assertThat(HutSites.near(seed, 0, 0, HutSites.FROM_ORIGIN - 1)).as("seed " + seed).isEmpty();
+        }
     }
 
     @Test
