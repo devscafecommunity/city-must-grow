@@ -169,10 +169,10 @@ final class HandClientTests {
         var village = village(minecraft);
         village.raiseLevel(com.devscafe.citymustgrow.core.village.VillageLevel.TOWN);
         var c = village.site().center();
-        village.plan().add(new Lot(ResourceId.parse("citymustgrow:town_hall"), new Position(c.x() - 5, c.y(), c.z() + 8), 11, 11));
-        village.plan().add(new Lot(ResourceId.parse("citymustgrow:house"), new Position(c.x() + 10, c.y(), c.z()), 7, 7));
-        village.plan().add(new Lot(ResourceId.parse("citymustgrow:house"), new Position(c.x() + 10, c.y(), c.z() + 10), 7, 7));
-        village.plan().add(new Lot(ResourceId.parse("citymustgrow:farm"), new Position(c.x() - 20, c.y(), c.z() - 3), 9, 9));
+        keep(village, new Lot(ResourceId.parse("citymustgrow:town_hall"), new Position(c.x() - 5, c.y(), c.z() + 8), 11, 11));
+        keep(village, new Lot(ResourceId.parse("citymustgrow:house"), new Position(c.x() + 10, c.y(), c.z()), 7, 7));
+        keep(village, new Lot(ResourceId.parse("citymustgrow:house"), new Position(c.x() + 10, c.y(), c.z() + 10), 7, 7));
+        keep(village, new Lot(ResourceId.parse("citymustgrow:farm"), new Position(c.x() - 20, c.y(), c.z() - 3), 9, 9));
         var orders = Orders.NONE.withZones(list -> {
             list.add(new Zone(ZoneKind.RESIDENTIAL, c.x() + 8, c.z() - 20, c.x() + 30, c.z() + 20));
             list.add(new Zone(ZoneKind.FARMLAND, c.x() - 32, c.z() - 20, c.x() - 12, c.z() + 8));
@@ -184,6 +184,15 @@ final class HandClientTests {
         }).withPin(Optional.of(Pin.of(ResourceId.parse("citymustgrow:house"))));
         CityMustGrow.running().orElseThrow().runtime().orElseThrow().dimension(net.minecraft.world.level.Level.OVERWORLD).orElseThrow()
                 .growth().governed().put(village.id(), orders);
+    }
+
+    /** Adds a lot to the plan unless the village already put one of its own there (it may start building as it is founded). */
+    private static void keep(Village village, Lot lot) {
+        boolean free = village.plan().lots().stream().noneMatch(other -> other.origin().x() <= lot.maxX() && lot.origin().x() <= other.maxX()
+                && other.origin().z() <= lot.maxZ() && lot.origin().z() <= other.maxZ());
+        if (free) {
+            village.plan().add(lot);
+        }
     }
 
     private static void forget(MinecraftServer minecraft) {
