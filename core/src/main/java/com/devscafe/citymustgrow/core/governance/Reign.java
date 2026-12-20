@@ -24,13 +24,16 @@ import java.util.UUID;
  * @param lowDays      days in a row below the rioting floor
  * @param lastRiotDay  the day of the last riot ({@code Long.MIN_VALUE / 2} for none)
  * @param unpaidDays   days in a row the soldiers went unpaid
+ * @param garrison     the most guards the king keeps in it; {@link #FREE}: the village decides
  */
 public record Reign(VillageId village, UUID king, String kingName, long crownedDay, int contentment, Unrest stage, Tax tax,
                     Optional<Decree> decree, long decreeUntil, long purse, long lastDay, int lowDays, long lastRiotDay,
-                    int unpaidDays) {
+                    int unpaidDays, int garrison) {
 
     /** No riot yet. */
     public static final long NEVER = Long.MIN_VALUE / 2;
+    /** The king leaves the size of the garrison to the village. */
+    public static final int FREE = Integer.MAX_VALUE;
 
     public Reign {
         Objects.requireNonNull(village, "village");
@@ -41,12 +44,13 @@ public record Reign(VillageId village, UUID king, String kingName, long crownedD
         Objects.requireNonNull(decree, "decree");
         contentment = Math.max(0, Math.min(100, contentment));
         purse = Math.max(0, purse);
+        garrison = Math.max(0, garrison);
     }
 
     /** The realm {@code king} founds at {@code village} on {@code day}. */
     public static Reign crowned(VillageId village, UUID king, String kingName, long day, GovernanceSettings settings) {
         return new Reign(village, king, kingName, day, settings.startContentment(), Unrest.of(settings.startContentment()),
-                Tax.NONE, Optional.empty(), day, 0, day, 0, NEVER, 0);
+                Tax.NONE, Optional.empty(), day, 0, day, 0, NEVER, 0, FREE);
     }
 
     /** The decree in force on {@code day}, if any. */
@@ -65,30 +69,36 @@ public record Reign(VillageId village, UUID king, String kingName, long crownedD
 
     public Reign withTax(Tax next) {
         return new Reign(village, king, kingName, crownedDay, contentment, stage, next, decree, decreeUntil, purse, lastDay,
-                lowDays, lastRiotDay, unpaidDays);
+                lowDays, lastRiotDay, unpaidDays, garrison);
     }
 
     /** {@code made} holds from tomorrow for its days. */
     public Reign withDecree(Decree made, long day) {
         return new Reign(village, king, kingName, crownedDay, contentment, stage, tax, Optional.of(made), day + made.days(),
-                purse, lastDay, lowDays, lastRiotDay, unpaidDays);
+                purse, lastDay, lowDays, lastRiotDay, unpaidDays, garrison);
+    }
+
+    /** The king keeps at most {@code most} guards in the village ({@link #FREE}: the village decides). */
+    public Reign withGarrison(int most) {
+        return new Reign(village, king, kingName, crownedDay, contentment, stage, tax, decree, decreeUntil, purse, lastDay,
+                lowDays, lastRiotDay, unpaidDays, most);
     }
 
     /** The purse emptied: the king took what it held. */
     public Reign collected() {
         return new Reign(village, king, kingName, crownedDay, contentment, stage, tax, decree, decreeUntil, 0, lastDay,
-                lowDays, lastRiotDay, unpaidDays);
+                lowDays, lastRiotDay, unpaidDays, garrison);
     }
 
     /** The same reign with a contentment set by hand (debug, tests). */
     public Reign withContentment(int value) {
         return new Reign(village, king, kingName, crownedDay, value, Unrest.of(value), tax, decree, decreeUntil, purse, lastDay,
-                lowDays, lastRiotDay, unpaidDays);
+                lowDays, lastRiotDay, unpaidDays, garrison);
     }
 
     Reign took(long day, int newContentment, Unrest newStage, long newPurse, int newLowDays, long newLastRiotDay,
                int newUnpaidDays) {
         return new Reign(village, king, kingName, crownedDay, newContentment, newStage, tax, decree, decreeUntil, newPurse, day,
-                newLowDays, newLastRiotDay, newUnpaidDays);
+                newLowDays, newLastRiotDay, newUnpaidDays, garrison);
     }
 }

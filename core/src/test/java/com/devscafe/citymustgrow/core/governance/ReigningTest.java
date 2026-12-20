@@ -108,7 +108,7 @@ class ReigningTest {
         // Five soldiers at 0.2 a day: 1 emerald a day. The village has 1, the purse 1: two days paid.
         village.stockpile().deposit(Reigning.EMERALD, 1);
         reign = new Reign(reign.village(), KING, "Rei", 0, 60, Unrest.CONTENT, Tax.NONE, Optional.empty(), 0, 1, 0, 0,
-                Reign.NEVER, 0);
+                Reign.NEVER, 0, Reign.FREE);
         var first = take(reign, 10);
         assertThat(first.factors()).containsEntry(Factor.WAGES, 0);
         assertThat(village.stockpile().amount(Reigning.EMERALD)).isZero();

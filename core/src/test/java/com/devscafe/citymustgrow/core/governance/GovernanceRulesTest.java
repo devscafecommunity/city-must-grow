@@ -136,5 +136,9 @@ class GovernanceRulesTest {
         assertThat(reign.young(100, GovernanceSettings.DEFAULT)).isTrue();
         assertThat(reign.young(100 + GovernanceSettings.DEFAULT.graceDays(), GovernanceSettings.DEFAULT)).isFalse();
         assertThat(reign.ruler().since()).isEqualTo(100);
+        assertThat(reign.garrison()).isEqualTo(Reign.FREE);
+        assertThat(reign.withGarrison(2).garrison()).isEqualTo(2);
+        assertThat(reign.withGarrison(-1).garrison()).isZero();
+        assertThat(reign.withGarrison(2).withTax(Tax.LOW).withDecree(Decree.FEAST, 101).collected().garrison()).isEqualTo(2);
     }
 }

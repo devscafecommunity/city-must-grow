@@ -90,6 +90,9 @@ public final class CityMustGrow {
     /** Bandits on the road, their hideouts and raids (decision bandidos-e-desvantagem). */
     private final com.devscafe.citymustgrow.common.bandit.Bandits bandits =
             new com.devscafe.citymustgrow.common.bandit.Bandits(personas, player -> taverns.bodies().of(player.getUUID()));
+    /** The Right to Rule and the royal villages (decision direito-de-reinar). */
+    private final com.devscafe.citymustgrow.common.governance.Governance governance =
+            new com.devscafe.citymustgrow.common.governance.Governance(this::runtime, content::content);
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -122,6 +125,19 @@ public final class CityMustGrow {
                 () -> config.config().bandits());
         com.devscafe.citymustgrow.common.map.MapParties.register(bandits::parties);
         com.devscafe.citymustgrow.common.map.MapParties.register(com.devscafe.citymustgrow.common.map.VillagePlaces::parties);
+        governance.configuredBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.GOVERNANCE, level.dimension().identifier().toString()),
+                () -> config.config().governance());
+    }
+
+    /** The Right to Rule and the royal villages; who governs a village ({@code Governance.governors}). */
+    public com.devscafe.citymustgrow.common.governance.Governance governance() {
+        return governance;
+    }
+
+    /** Loader hook: what a king does with his village (decision direito-de-reinar §7). */
+    public void onGovernAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.GovernAct act) {
+        governance.onAct(player, act);
     }
 
     /** Bandits, their hideouts and raids. */
@@ -541,6 +557,7 @@ public final class CityMustGrow {
         armsBody.tick(server);
         taverns.tick(server);
         bandits.tick(server);
+        governance.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));
@@ -598,6 +615,7 @@ public final class CityMustGrow {
         ActorDebug.register(dispatcher, personas);
         com.devscafe.citymustgrow.common.reading.BookDebug.register(dispatcher);
         com.devscafe.citymustgrow.common.bandit.BanditDebug.register(dispatcher, bandits);
+        com.devscafe.citymustgrow.common.governance.GovernanceDebug.register(dispatcher, governance);
     }
 
     public Optional<ServerRuntime> runtime() {
