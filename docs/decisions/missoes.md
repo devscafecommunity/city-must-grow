@@ -240,6 +240,7 @@ zombies mortos pelo jogador para a caçada.
 ![Diário: a fome](img/missoes-tarefas-fome.png)
 ![Diário em português: a história de viajante](img/missoes-tarefas-diario-pt.png)
 ![Mapa: a recompensa aponta para o covil](img/missoes-tarefas-mapa.png)
+![Legenda: os selos das tarefas](img/missoes-tarefas-legenda.png)
 ![Minimapa: a história seguida, com seta, distância e rumo](img/missoes-tarefas-minimapa.png)
 
 ### 11.5 Correção pelo caminho
