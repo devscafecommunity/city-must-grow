@@ -34,8 +34,8 @@ public record IsolationLevels(List<Band> bands, List<Nudge> jitter) {
      * geracao-de-vilas §11): crowded villages stay hamlets; villages from 470 blocks of remoteness,
      * towns from 620, walled towns from 820, cities from 1000, and a capital (the seat of a kingdom)
      * from 1500, a village with nothing within 1200 blocks; one village in five a level lower than
-     * its band, one in five a level higher. About 28 % hamlets, 24 % villages, 18 % towns, 15 % walled
-     * towns, 11 % cities and 4 % capitals.
+     * its band, one in five a level higher. On a real seed, some 30 % hamlets, 20 % villages, 18 %
+     * towns, 13 % walled towns, 10 % cities and 5 % capitals.
      */
     public static final IsolationLevels DEFAULT = new IsolationLevels(
             List.of(new Band(0, VillageLevel.HAMLET), new Band(470, VillageLevel.VILLAGE), new Band(620, VillageLevel.TOWN),
