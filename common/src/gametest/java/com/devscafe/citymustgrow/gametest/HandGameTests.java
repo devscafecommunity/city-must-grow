@@ -88,6 +88,12 @@ final class HandGameTests {
             player.setGameMode(GameType.CREATIVE);
             boolean creativeRefused = hands.open(player).isEmpty();
             player.setGameMode(GameType.SURVIVAL);
+            // The village's king governs it, in survival and without being an operator (decision direito-de-reinar).
+            com.devscafe.citymustgrow.common.governance.Governance.data(level).put(com.devscafe.citymustgrow.core.governance.Reign.crowned(
+                    village.id(), player.getUUID(), "Governador", village.day(), com.devscafe.citymustgrow.core.governance.GovernanceSettings.DEFAULT));
+            boolean kingOpens = hands.open(player).isPresent();
+            com.devscafe.citymustgrow.common.governance.Governance.data(level).end(village.id());
+            boolean dethronedRefused = hands.open(player).isEmpty();
             // The test server gives its operators no level of their own: a gamemaster, as a real server gives them.
             server.getPlayerList().op(player.nameAndId(), Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER),
                     Optional.empty());
@@ -109,6 +115,8 @@ final class HandGameTests {
             helper.assertTrue(standsIn, "the player stands in the village: " + player.blockPosition());
             helper.assertTrue(survivalRefused, "a survival player neither opens the plan nor gives orders");
             helper.assertTrue(creativeRefused, "a creative player who is no operator does not open the plan");
+            helper.assertTrue(kingOpens, "the village's king opens its plan");
+            helper.assertTrue(dethronedRefused, "a king no longer is refused");
             helper.assertTrue(opRefused, "an operator out of creative does not open the plan");
             helper.assertTrue(opened.filter(view -> view.open() && view.inside() && view.village().equals(village.name())
                     && !view.edge().isEmpty()).isPresent(), "an operator in creative opens the plan of the village: " + opened);

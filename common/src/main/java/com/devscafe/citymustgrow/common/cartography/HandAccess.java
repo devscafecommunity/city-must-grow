@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.cartography;
 
+import com.devscafe.citymustgrow.common.governance.Governance;
 import com.devscafe.citymustgrow.core.village.Village;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,10 +15,12 @@ public interface HandAccess {
 
     boolean governs(ServerPlayer player, Village village);
 
-    /**
-     * Until the governance port lands, nobody governs: only an operator in creative mode may use
-     * the Hand, so it can be tried out and tested.
-     */
-    // WAVE2-REINO: Governors.governs(player, village) (the king now, the elected mayor later) replaces this.
-    HandAccess PLACEHOLDER = (player, village) -> player.isCreative() && Commands.LEVEL_GAMEMASTERS.check(player.permissions());
+    /** The village's governor by the governance port (decision direito-de-reinar): its king now, its elected mayor later. */
+    HandAccess GOVERNOR = (player, village) -> Governance.governors(player.level()).governs(player.getUUID(), village.id());
+
+    /** An operator in creative mode, to try the Hand out and test it on any village. */
+    HandAccess OPERATOR = (player, village) -> player.isCreative() && Commands.LEVEL_GAMEMASTERS.check(player.permissions());
+
+    /** Who may use it: the governor, or an operator in creative. */
+    HandAccess GOVERNOR_OR_OPERATOR = (player, village) -> GOVERNOR.governs(player, village) || OPERATOR.governs(player, village);
 }

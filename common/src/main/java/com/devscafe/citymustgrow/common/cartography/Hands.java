@@ -34,7 +34,7 @@ public final class Hands {
     static final int ROAD_COLUMNS_PER_STEP = 6;
 
     private final Supplier<Optional<ServerRuntime>> runtime;
-    private volatile HandAccess access = HandAccess.PLACEHOLDER;
+    private volatile HandAccess access = HandAccess.GOVERNOR_OR_OPERATOR;
     /** The village each player last opened the plan of: the orders sent from the screen are for it. */
     private final Map<UUID, VillageId> opened = new HashMap<>();
     /** What each player holding the Hand was last told, for the outlines. */
@@ -49,7 +49,7 @@ public final class Hands {
         this.runtime = runtime;
     }
 
-    /** Who governs a village: the governance port, once it is wired in. */
+    /** Who may use the Hand on a village (GameTests swap it). */
     public void accessBy(HandAccess governs) {
         this.access = governs;
     }
