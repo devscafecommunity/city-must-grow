@@ -13,7 +13,7 @@ import net.minecraft.resources.Identifier;
 /**
  * The formations on the HUD (decision formacoes §4): the orders' menu open on the left, numbered as
  * the keys that pick each line; and, while the player commands anyone, a line per class of troops
- * on the right, below the middle, with how many men and their standing orders.
+ * in the bottom-right corner, above the hotbar, with how many men and their standing orders.
  */
 public final class FormationHud {
 
@@ -29,6 +29,8 @@ public final class FormationHud {
     private static final int KEY = 0xFFFFD070;
     private static final int HINT = 0xFFA09080;
     static final String SEPARATOR = " \u00b7 ";
+    /** The hotbar, the hearts and the food take this much of the bottom. */
+    private static final int ABOVE_HOTBAR = 50;
 
     private final OrderMenu menu;
     private final Supplier<FormationState> state;
@@ -78,8 +80,8 @@ public final class FormationHud {
 
     private static void standing(GuiGraphics graphics, Font font, FormationState state) {
         var lines = state.lines().stream().map(FormationHud::line).toList();
-        // On the right, a little below the middle: clear of the hotbar, the minimap and the toasts.
-        int top = graphics.guiHeight() / 2 + LINE;
+        // Bottom right, above the hotbar, the hearts and the food: clear of the minimap and the toasts.
+        int top = graphics.guiHeight() - ABOVE_HOTBAR - lines.size() * LINE;
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             int width = font.width(line);

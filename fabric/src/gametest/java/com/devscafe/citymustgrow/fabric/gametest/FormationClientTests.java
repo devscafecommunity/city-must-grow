@@ -51,6 +51,8 @@ final class FormationClientTests {
         context.runOnClient(client -> {
             client.gui.getChat().clearMessages(false);
             client.player.getInventory().setSelectedSlot(HELD_SLOT);
+            // The build zones an earlier step switched on would draw over the troops.
+            CityMustGrowFabricClient.client().zones().off();
         });
         context.getInput().setCursorPos(0, 0);
 
@@ -77,8 +79,8 @@ final class FormationClientTests {
         if (slot != HELD_SLOT) {
             throw new AssertionError("the number keys picked the menu's lines, not the hotbar's slot: slot " + slot);
         }
-        // The player climbs onto a glass stand ahead and turns round to look down at his men holding.
-        server.runCommand("execute as @a at @s run fill ~-1 ~9 ~4 ~1 ~9 ~6 minecraft:glass");
+        // The player climbs onto an unseen stand ahead and turns round to look down at his men holding.
+        server.runCommand("execute as @a at @s run fill ~-1 ~9 ~4 ~1 ~9 ~6 minecraft:barrier");
         server.runCommand("execute as @a at @s run tp @s ~ ~10 ~5 180 62");
         context.waitTicks(100);
         context.runOnClient(client -> client.gui.getChat().clearMessages(false));
