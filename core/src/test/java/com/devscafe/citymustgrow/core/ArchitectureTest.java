@@ -281,4 +281,19 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
                     TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
             .should().dependOnClassesThat().resideInAPackage(CARTOGRAPHY);
+    // The caravan master's party: over the taverns' retinue, the troop trees, the sheet's skills and the kernel.
+
+    private static final String PARTY = "com.devscafe.citymustgrow.core.party..";
+
+    @ArchTest
+    static final ArchRule the_party_sees_only_the_retinue_the_troops_and_the_skills = noClasses()
+            .that().resideInAPackage(PARTY)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    TRADE, NETWORK, STRUCTURE, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_the_party = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
+            .should().dependOnClassesThat().resideInAPackage(PARTY);
 }

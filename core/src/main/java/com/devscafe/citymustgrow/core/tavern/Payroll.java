@@ -40,6 +40,14 @@ public final class Payroll {
     }
 
     public static Settlement settle(Retinue retinue, long today, long purse) {
+        return settle(retinue, today, purse, Retinue.Member::wage);
+    }
+
+    /**
+     * The same, each member asked {@code wage} of them a day rather than their wage as hired (the
+     * caravan master pays the stashed half: decision mestre-da-caravana §3).
+     */
+    public static Settlement settle(Retinue retinue, long today, long purse, java.util.function.ToIntFunction<Retinue.Member> wage) {
         long days = daysOwed(retinue, today);
         if (days == 0) {
             return new Settlement(retinue, 0, List.of());
@@ -48,7 +56,7 @@ public final class Payroll {
         var kept = new ArrayList<Retinue.Member>();
         var gone = new ArrayList<Retinue.Member>();
         for (var member : retinue.members()) {
-            long owed = member.wage() * days;
+            long owed = (long) wage.applyAsInt(member) * days;
             if (owed <= left) {
                 left -= owed;
                 kept.add(member);
