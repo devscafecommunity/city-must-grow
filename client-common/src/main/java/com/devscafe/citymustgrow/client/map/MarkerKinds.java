@@ -56,7 +56,32 @@ public final class MarkerKinds {
     public static final MarkerKind BANDITS = register(new MarkerKind("party/bandits", MapLayer.PARTIES, MarkerIcon.BANDITS, 0xC04030,
             MarkerKind.Plate.NONE, 54));
 
+    /** The places of a village (decision mapa-do-reino, places of a village), under their village's mark. */
+    public static final MarkerKind PLACE_CENTER = register(new MarkerKind("place/center", MapLayer.PLACES, MarkerIcon.BELL, 0xF0C040,
+            MarkerKind.Plate.NONE, 34));
+    public static final MarkerKind PLACE_SEAT = register(new MarkerKind("place/seat", MapLayer.PLACES, MarkerIcon.HALL, 0xE8D8B0,
+            MarkerKind.Plate.NONE, 33));
+    public static final MarkerKind PLACE_GUARD = register(new MarkerKind("place/guard", MapLayer.PLACES, MarkerIcon.TOWER, 0x9AA4B8,
+            MarkerKind.Plate.NONE, 32));
+    public static final MarkerKind PLACE_CHURCH = register(new MarkerKind("place/church", MapLayer.PLACES, MarkerIcon.CROSS, 0xF4F0E0,
+            MarkerKind.Plate.NONE, 32));
+    public static final MarkerKind PLACE_TAVERN = register(new MarkerKind("place/tavern", MapLayer.PLACES, MarkerIcon.TANKARD, 0xB07030,
+            MarkerKind.Plate.NONE, 32));
+    public static final MarkerKind PLACE_MARKET = register(new MarkerKind("place/market", MapLayer.PLACES, MarkerIcon.STALL, 0x40B060,
+            MarkerKind.Plate.NONE, 32));
+    public static final MarkerKind PLACE_WELL = register(new MarkerKind("place/well", MapLayer.PLACES, MarkerIcon.WELL, 0x3A8AF0,
+            MarkerKind.Plate.NONE, 31));
+    public static final MarkerKind PLACE_STOREHOUSE = register(new MarkerKind("place/storehouse", MapLayer.PLACES, MarkerIcon.CRATE,
+            0xB08850, MarkerKind.Plate.NONE, 31));
+    public static final MarkerKind PLACE_FORGE = register(new MarkerKind("place/forge", MapLayer.PLACES, MarkerIcon.ANVIL, 0xE06A30,
+            MarkerKind.Plate.NONE, 31));
+
     private MarkerKinds() {
+    }
+
+    /** The look of a village's place of {@code kind} ({@code place/well}): its own, else the plain center's. */
+    public static MarkerKind place(String kind) {
+        return get(kind, PLACE_CENTER);
     }
 
     /** Adds a kind (or gives an id a new look); the kind itself, to keep. */

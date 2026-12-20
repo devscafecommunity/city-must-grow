@@ -99,7 +99,7 @@ final class MapWidget extends Widget {
 
     /** The markers shown now. */
     List<MapMarker> markers() {
-        return maps.painter().markers(maps.dimension(), death());
+        return maps.painter().markers(maps.dimension(), death(), scale);
     }
 
     /** The world column under the pointer, while it is on the map. */

@@ -13,6 +13,8 @@ public enum MapLayer {
     TERRAIN(Group.LAND, MarkerIcon.LAND),
     REALMS(Group.LAND, MarkerIcon.BANNER),
     VILLAGES(Group.LAND, MarkerIcon.VILLAGE),
+    /** What matters in a village (its center, guard posts, church, tavern, market...), read only close enough. */
+    PLACES(Group.LAND, MarkerIcon.BELL, 0.5),
     ROADS(Group.LAND, MarkerIcon.ROAD),
     TRADE(Group.MOVING, MarkerIcon.CARAVAN),
     PARTIES(Group.MOVING, MarkerIcon.PARTY),
@@ -27,10 +29,22 @@ public enum MapLayer {
 
     private final Group group;
     private final MarkerIcon icon;
+    /** The fewest pixels per block its markers are drawn at: farther out they would crowd. */
+    private final double closest;
 
     MapLayer(Group group, MarkerIcon icon) {
+        this(group, icon, 0);
+    }
+
+    MapLayer(Group group, MarkerIcon icon, double closest) {
         this.group = group;
         this.icon = icon;
+        this.closest = closest;
+    }
+
+    /** Whether its markers are drawn at {@code scale} pixels per block. */
+    public boolean readsAt(double scale) {
+        return scale >= closest;
     }
 
     public Group group() {
