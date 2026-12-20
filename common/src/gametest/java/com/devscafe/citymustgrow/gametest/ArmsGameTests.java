@@ -296,6 +296,31 @@ final class ArmsGameTests {
         helper.succeed();
     }
 
+    /**
+     * A shield painted with a village's (or family's) crest keeps it: same owner, same pattern and
+     * colour every time, and the real vanilla {@code minecraft:banner_patterns} component carries it
+     * (armas-e-maos: "suporte a brasões no escudo"), so vanilla's own shield rendering draws it.
+     */
+    static void aShieldCanCarryAVillageCrest(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var patterns = level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
+        var crest = com.devscafe.citymustgrow.core.arms.Crest.of("Alder's Reach");
+
+        var first = com.devscafe.citymustgrow.common.arms.ShieldCrests.apply(weapon("heater_shield"), crest, patterns);
+        var second = com.devscafe.citymustgrow.common.arms.ShieldCrests.apply(weapon("heater_shield"), com.devscafe.citymustgrow.core.arms.Crest.of("Alder's Reach"),
+                patterns);
+        var elsewhere = com.devscafe.citymustgrow.common.arms.ShieldCrests.apply(weapon("heater_shield"), com.devscafe.citymustgrow.core.arms.Crest.of("Oakford"),
+                patterns);
+
+        var layers = first.get(DataComponents.BANNER_PATTERNS);
+        helper.assertTrue(layers != null && !layers.layers().isEmpty(), "the shield carries a crest: " + layers);
+        helper.assertTrue(first.get(DataComponents.BANNER_PATTERNS).equals(second.get(DataComponents.BANNER_PATTERNS)),
+                "the same village always gets the same crest");
+        helper.assertTrue(!first.get(DataComponents.BANNER_PATTERNS).equals(elsewhere.get(DataComponents.BANNER_PATTERNS)),
+                "a different village usually gets a different crest");
+        helper.succeed();
+    }
+
     /** The tab's view: seven proficiencies with now and next, and the hands and stance as they are. */
     static void theArmsViewShowsTheProficienciesAndTheHands(GameTestHelper helper) {
         var player = player(helper, "arms-viewer");

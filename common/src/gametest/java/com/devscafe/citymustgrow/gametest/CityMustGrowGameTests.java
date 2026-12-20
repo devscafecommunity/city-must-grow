@@ -447,7 +447,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_bounty_is_done_when_its_hideout_is_cleared_and_fails_where_none_can_stand",
                     ErrandGameTests::aBountyIsDoneWhenItsHideoutIsClearedAndFailsWhereNoneCanStand),
             new Entry("a_tale_is_followed_to_its_spot_and_shared_with_the_village",
-                    ErrandGameTests::aTaleIsFollowedToItsSpotAndSharedWithTheVillage));
+                    ErrandGameTests::aTaleIsFollowedToItsSpotAndSharedWithTheVillage),
+            new Entry("a_shield_can_carry_a_village_crest", ArmsGameTests::aShieldCanCarryAVillageCrest));
 
     private CityMustGrowGameTests() {
     }
