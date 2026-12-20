@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:one_of_the_people_walks_out_of_a_pen_by_its_gate_and_shuts_it",
+  "environment": "citymustgrow:actors",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 400
+}

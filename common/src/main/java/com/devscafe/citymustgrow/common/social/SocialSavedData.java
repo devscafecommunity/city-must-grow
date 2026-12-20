@@ -199,6 +199,12 @@ public final class SocialSavedData extends SavedData {
         return after;
     }
 
+    /** Sets what {@code player} has shown of themselves (an operator's command). */
+    public void setConduct(UUID player, Conduct shown) {
+        conduct.put(player, shown);
+        setDirty();
+    }
+
     /** Who {@code player} courts or married. */
     public Courtship.Heart heart(UUID player) {
         return hearts.getOrDefault(player, Courtship.Heart.FREE);

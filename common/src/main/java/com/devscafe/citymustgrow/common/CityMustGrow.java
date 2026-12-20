@@ -449,6 +449,7 @@ public final class CityMustGrow {
         RequestDebug.register(dispatcher, requests);
         ContractDebug.register(dispatcher);
         ActorDebug.register(dispatcher, personas);
+        com.devscafe.citymustgrow.common.command.SocialDebug.register(dispatcher, social, this::runtime);
     }
 
     public Optional<ServerRuntime> runtime() {
