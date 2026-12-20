@@ -9,7 +9,9 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.client.storehouse.VillageChestScreen;
+import com.devscafe.citymustgrow.client.villager.TradeScreen;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
@@ -50,6 +52,7 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         EntityRenderers.<Actor>register(ActorType.get(), ActorRenderer::new);
         MenuScreens.register(ContractMenu.type(), ContractScreen::new);
         MenuScreens.register(VillageChestMenu.type(), VillageChestScreen::new);
+        MenuScreens.register(TradeMenu.type(), TradeScreen::new);
         ClientPlayNetworking.registerGlobalReceiver(VillageStatus.TYPE,
                 (payload, context) -> client.onVillageStatus(payload));
         ClientPlayNetworking.registerGlobalReceiver(VillageBook.TYPE,

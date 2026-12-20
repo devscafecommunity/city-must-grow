@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.protocol.ActorView;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -16,6 +17,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -550,18 +552,32 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (!townsfolk() || child || isSleeping()) {
-            return super.mobInteract(player, hand);
-        }
-        if (level().isClientSide()) {
-            return InteractionResult.SUCCESS;
-        }
+        // A use opens the card (VillagerCards, on the server) and the trades open from it, never here.
+        // The client does not know who is one of the people (the persona is the server's): it takes
+        // every use, so the off hand is not tried after it (playtest 2026-12-19: the off hand's use
+        // opened vanilla's trades over the card).
+        return level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.PASS;
+    }
+
+    /**
+     * Opens their trades to {@code player} in the kit's trade screen ({@link TradeMenu}): the vanilla
+     * merchant menu and offers under the mod's menu type. Refused if they do not trade now or trade
+     * with someone else.
+     */
+    public boolean openTrades(Player player) {
         if (!trades() || (tradingPlayer != null && tradingPlayer != player)) {
-            return super.mobInteract(player, hand);
+            return false;
         }
         setTradingPlayer(player);
-        openTradingScreen(player, getDisplayName(), getVillagerData().level());
-        return InteractionResult.SUCCESS_SERVER;
+        var opened = player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new TradeMenu(id, inventory, this),
+                getDisplayName()));
+        if (opened.isEmpty()) {
+            setTradingPlayer(null);
+            return false;
+        }
+        player.sendMerchantOffers(opened.getAsInt(), getOffers(), getVillagerData().level(), getVillagerXp(), showProgressBar(),
+                canRestock());
+        return true;
     }
 
     public Optional<ResourceId> persona() {

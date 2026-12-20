@@ -60,6 +60,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             aLongListScrollsWithTheWheel(context);
             merchantAtItsDesk(context, server);
             talkOnTheCard(context);
+            tradesInTheKit(context);
             wallsOfTheVillage(context, server);
             piecesOfItsOwn(context, server);
             aVillageOfTheWorld(context, server);
@@ -339,9 +340,9 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     private static void talkOnTheCard(ClientGameTestContext context) {
         var card = new com.devscafe.citymustgrow.protocol.VillagerCard(-1, "Violante Reis", "Pedra Alta", "minecraft:farmer", 3,
                 false, false, "", "Duarte Pereira", java.util.List.of("Ana Reis", "Rui Reis"), 2, "work", true, false,
-                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly");
+                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly", true, "cheerful");
         var says = new com.devscafe.citymustgrow.protocol.VillagerSays(-1, new com.devscafe.citymustgrow.protocol.Spoken(
-                "citymustgrow.talk.family.married_children", "", java.util.List.of(
+                "citymustgrow.talk.family.married_children.0", "", java.util.List.of(
                         new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.TEXT,
                                 "Duarte Pereira", 0),
                         new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.NUMBER, "", 2))),
@@ -356,7 +357,50 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.waitTicks(2);
         context.takeScreenshot("talk_on_the_card");
+        for (var tab : com.devscafe.citymustgrow.client.villager.VillagerScreen.Tab.values()) {
+            context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.VillagerScreen) client.screen).show(tab));
+            context.waitTicks(2);
+            context.takeScreenshot("card_tab_" + tab.name().toLowerCase(java.util.Locale.ROOT));
+        }
         context.setScreen(() -> null);
+    }
+
+    /**
+     * A villager's trades in the kit (decision missoes §1): nine offers, one used up, a second cost
+     * on some; a pick is the offer chosen. The menu is the client's own, filled as the server's
+     * offers packet fills it.
+     */
+    private static void tradesInTheKit(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            var menu = new com.devscafe.citymustgrow.protocol.TradeMenu(0, client.player.getInventory());
+            var offers = new net.minecraft.world.item.trading.MerchantOffers();
+            for (int i = 0; i < 9; i++) {
+                offers.add(new net.minecraft.world.item.trading.MerchantOffer(
+                        new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.EMERALD, i + 1),
+                        i % 3 == 0 ? java.util.Optional.of(new net.minecraft.world.item.trading.ItemCost(
+                                net.minecraft.world.item.Items.BOOK, 1)) : java.util.Optional.empty(),
+                        new net.minecraft.world.item.ItemStack(i % 2 == 0 ? net.minecraft.world.item.Items.BREAD
+                                : net.minecraft.world.item.Items.COD_BUCKET, i % 2 == 0 ? 6 : 1), 12, 2, 0.05F));
+            }
+            offers.get(2).setToOutOfStock();
+            menu.setOffers(offers);
+            menu.setMerchantLevel(2);
+            menu.setXp(40);
+            menu.setShowProgressBar(true);
+            menu.setCanRestock(true);
+            client.setScreen(new com.devscafe.citymustgrow.client.villager.TradeScreen(menu, client.player.getInventory(),
+                    net.minecraft.network.chat.Component.literal("Henrique Rocha")));
+        });
+        context.waitTicks(3);
+        context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.TradeScreen) client.screen).choose(2));
+        context.waitTicks(2);
+        context.takeScreenshot("trades_in_the_kit");
+        boolean usedUp = context.computeOnClient(client -> ((com.devscafe.citymustgrow.client.villager.TradeScreen) client.screen)
+                .chosenOffer().map(net.minecraft.world.item.trading.MerchantOffer::isOutOfStock).orElse(false));
+        context.setScreen(() -> null);
+        if (!usedUp) {
+            throw new AssertionError("the third offer, used up, should be the one chosen");
+        }
     }
 
     private static void merchantAtItsDesk(ClientGameTestContext context, TestDedicatedServerContext server) {
