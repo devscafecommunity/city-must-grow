@@ -102,10 +102,19 @@ public final class Quests {
      * GameTests, which need one kind of errand at hand.
      */
     public List<QuestOffer> offers(ServerLevel level, Village village, String source) {
+        return offers(level, village, source, List.of());
+    }
+
+    /** As {@link #offers(ServerLevel, Village, String)}, with {@code more} leads after the world's own (the debug command's). */
+    public List<QuestOffer> offers(ServerLevel level, Village village, String source, List<com.devscafe.citymustgrow.core.quest.Lead> more) {
         var log = data(level).log();
         long day = today(level);
+        var world = context(level, village);
+        var leads = new ArrayList<>(world.leads());
+        leads.addAll(more);
+        var context = new QuestContext(world.village(), world.people(), world.day(), world.center(), leads);
         return Optional.ofNullable(sources.get(source)).stream()
-                .flatMap(found -> found.offers(context(level, village), com.devscafe.citymustgrow.core.kernel.SimRandom.seeded(day)).stream())
+                .flatMap(found -> found.offers(context, com.devscafe.citymustgrow.core.kernel.SimRandom.seeded(day)).stream())
                 .filter(offer -> log.open(offer.origin(), day)).toList();
     }
 

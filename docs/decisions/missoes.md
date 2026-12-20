@@ -171,3 +171,76 @@ Cada missão tem um sítio no mapa do reino (ver [`mapa-do-reino.md`](mapa-do-re
 - No **diário**, o botão **No mapa** abre o mapa na missão.
 
 ![Mapa aberto do diário](img/mapa-aberto-do-diario.png)
+
+## 11. Tarefas: missões que vivem do mundo à volta da aldeia
+
+> Pedido (2026-12-20): «Melhoras nas mecânicas de jogo, adicionar mais tasks».
+
+As primeiras missões (Rivais, Boato) eram só de ouvir pessoas. Com bandidos, covis, tabernas,
+viajantes, livros e a fome das aldeias já no jogo, há problemas de sobra **lá fora** a que o jogador
+pode acudir. Estas são as **tarefas** (*errands*): cada uma nasce de uma **pista** que o servidor lê
+à volta da aldeia, pede **um feito no mundo** (seguido pelo servidor, sem confiar no cliente) e acaba
+com quem pediu, com uma escolha.
+
+### 11.1 Os seis tipos
+
+| Tipo | Nasce de (pista) | Quem pede | O feito | Recompensas (escolha) | Falha |
+|---|---|---|---|---|---|
+| **Covil** (`hideout`) | um sítio de covil de bandidos a menos de 400 blocos, de pé ou ainda por ver, nunca limpo | um soldado (senão qualquer adulto) | limpar o covil: o chefe morto (o sítio fica `CLEARED`) | 8 esmeraldas do tesouro + saque (`quests/bounty`) + relação +10; **ou** nada (+20, favor visto) | prazo (8 dias); o sítio não aguenta cabana (`UNSUITABLE`) |
+| **Salteadores** (`raid`) | a aldeia foi assaltada há 3 dias ou menos | um soldado | matar 3 bandidos a 192 blocos da aldeia | 4 esmeraldas + relação +10; **ou** nada (+18, favor) | prazo (5 dias) |
+| **Caçada** (`hunt`) | a vigia viu 6 ou mais inimigos nos últimos 3 dias | um soldado | matar 8 monstros a 96 blocos da aldeia | 3 esmeraldas + treino de combate + relação +8; **ou** nada (+14, favor) | prazo (4 dias) |
+| **Fome** (`famine`) | a aldeia está há dias com falta de comida | qualquer adulto | levar 16 de uma comida (pão, batata assada, bacalhau cozinhado, cenoura) a quem pediu; vai logo para o armazém | dar (+15, presente visto); **ou** vender (4 esmeraldas, +4) | prazo (4 dias) |
+| **Carta** (`letter`) | uma aldeia vizinha a menos de 1200 blocos (a mais próxima) | qualquer adulto | levar a carta selada (papel com nome, sem item novo) ao centro da vizinha | 3 esmeraldas + relação +10 + treino de fala | prazo (3 dias + 1 por 250 blocos, até 8); a vizinha desaparece |
+| **História de viajante** (`tale`) | a aldeia tem taberna (os viajantes, o bardo, contam o que viram) | qualquer adulto | chegar ao sítio da história, a 120–280 blocos | ficar com tudo (livro de perícia + moedas, `quests/tale_cache`); **ou** repartir (o livro, 6 esmeraldas para o armazém, +12, presente) | prazo (5 dias) |
+
+Toda a tarefa acabada escreve uma linha na **crónica** da aldeia (`quest_<tipo>`), contada em prosa
+como os outros factos (`Beats.FACTS`, duas maneiras em cada língua). Acertá-la dá o treino de
+«missão» da ficha, como as outras.
+
+### 11.2 Regras
+
+- **Nenhuma tarefa nasce do nada**: sem a pista, não há oferta (teste por tipo). As pistas são lidas
+  só quando o quadro é visto; os bandidos só dão pistas onde andam (interruptor `bandits`).
+- **Uma de cada vez por problema**: o covil é a origem (`hideout:x,z`), por isso duas aldeias à volta
+  do mesmo covil não o dão a dois jogadores ao mesmo tempo (§6).
+- **Nada se constrói** para as tarefas (§4): o covil já é dos bandidos; a história não põe baú
+  nenhum — o que se encontra é contado e repartido com quem pediu.
+- O quadro mostra agora **3** ofertas por época (eram 2), para as tarefas não taparem as missões das
+  pessoas.
+- Os números estão numa tabela por tipo (uma classe pequena cada, em `core.quest`); o que se ganha em
+  itens vem de **tabelas de saque** de data pack (`data/citymustgrow/loot_table/quests/*.json`).
+
+### 11.3 Arquitetura
+
+- `core.quest`: `Objective` (selado: `Talk`, `Bring`, `Reach`, `Deliver`, `Slay`, `Clear`) diz se se
+  faz a falar, para onde manda o jogador e quanto um `Deed` (selado: `Arrived`, `Slain`, `Cleared`)
+  o adianta; `QuestLog.advance` soma (`Quest.tally`) até ao necessário. `Lead` (selado) são as pistas;
+  `Errand` é um tipo de tarefa e `ErrandSource` faz a oferta e o plano de qualquer tipo da mesma
+  maneira (um passo, necessário; as escolhas da tabela + a linha da crónica). `Place` são os sítios de
+  uma missão (o covil, a vizinha, o sítio da história, a própria aldeia), guardados com ela.
+- `common.quest`: `QuestLeads` (uma linha por leitor de pista), `QuestDeeds` (a cada segundo onde está
+  cada jogador com missões e as cartas que leva, e os covis das suas recompensas; a cada morte, o que
+  o jogador matou), `Bringing` (as coisas entregues no cartão), `QuestRewards` (saque, armazém,
+  crónica, carta), `QuestLetters`, `QuestDebug`.
+- Mapa: os sítios de uma missão vão no `KingdomMap.Target` (campo novo `place`; protocolo 38) e o
+  mapa mostra «Ir a o covil dos bandidos» / «Ir a Vila Vizinha» com o selo do tipo
+  (`quest/hideout`, `quest/raid`, `quest/hunt`, `quest/famine`, `quest/letter`, `quest/tale`).
+- Diário: o passo contado mostra quantos vão («Matar monstros à volta da aldeia: 3 de 8»).
+- Comandos: `debug quest leads` (as pistas da aldeia mais próxima e o que cada tipo daria),
+  `debug quest errand <tipo> [force]` (toma já a tarefa desse tipo; `force` inventa a pista se o mundo
+  não a tiver, para testes e capturas).
+
+### 11.4 Correção pelo caminho
+
+- Abrir o diário (ou o cartão) **noutra dimensão** dava todas as missões por falhadas («a aldeia
+  desapareceu»), porque a aldeia era procurada só na dimensão do jogador. Agora procura-se em todas
+  (GameTest da história de viajante olhada do Nether).
+
+### 11.5 Ficou para a fatia seguinte
+
+- **Escolta de caravana** (a caravana física até à vizinha) e **aldeão perdido** (um corpo posto longe
+  e trazido de volta): precisam de sítios no mundo com devolução (§4, fatia 3) e da gestão do grupo
+  do jogador (ramo irmão do mestre da caravana).
+- O **bardo** da taberna dizer a história ele próprio (hoje quem pede é um aldeão «que a ouviu»), e as
+  **missões pessoais dos companheiros**: ganchos em `TaleErrand` / `Lead.Tavern`.
+- Tipos de tarefa por data pack (a tabela já é uma linha por tipo; falta lê-la de JSON).
