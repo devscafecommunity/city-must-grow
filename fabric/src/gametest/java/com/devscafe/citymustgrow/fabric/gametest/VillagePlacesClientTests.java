@@ -30,11 +30,9 @@ final class VillagePlacesClientTests {
                 FEED_TIMEOUT_TICKS);
 
         withPlaces(context);
+        // The map opens at 200 % on the player, who stands by the village: no card over its places.
         context.setScreen(() -> new KingdomMapScreen(CityMustGrowFabricClient.client().maps()));
         context.waitTicks(3);
-        String home = context.computeOnClient(client -> state.map().places().getFirst().name());
-        context.runOnClient(client -> ((KingdomMapScreen) client.screen).find("village:" + home));
-        context.waitTicks(2);
         context.getInput().setCursorPos(0, 0);
         context.takeScreenshot("map_village_places");
         long drawn = context.computeOnClient(client -> CityMustGrowFabricClient.client().maps().painter()
@@ -75,11 +73,13 @@ final class VillagePlacesClientTests {
         }
         context.getInput().setCursorPos(at[0], at[1]);
         context.getInput().scroll(-20);
+        // Back up a little: the places' lines, from the village's center down to the forge.
+        context.getInput().scroll(3);
     }
 
     /**
      * Waits for the server's next map, then gives the client that map with the village's places
-     * round its home village: what the server sent of it (its center), and its seat apart, two guard
+     * round the village nearest the player: what the server sent of it (its center), and its seat apart, two guard
      * posts, a church, a tavern, a market, a well, a storehouse and a forge.
      */
     private static void withPlaces(ClientGameTestContext context) {
@@ -88,7 +88,11 @@ final class VillagePlacesClientTests {
         context.waitFor(client -> state.map() != before, FEED_TIMEOUT_TICKS);
         context.runOnClient(client -> {
             var real = state.map();
-            var home = real.places().getFirst();
+            int px = client.player.getBlockX();
+            int pz = client.player.getBlockZ();
+            // The village the player stands by: the minimap shows what is round the player.
+            var home = real.places().stream().min(java.util.Comparator.comparingLong(place ->
+                    (long) (place.x() - px) * (place.x() - px) + (long) (place.z() - pz) * (place.z() - pz))).orElseThrow();
             int x = home.x();
             int z = home.z();
             var parties = new ArrayList<>(real.parties());

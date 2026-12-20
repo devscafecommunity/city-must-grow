@@ -196,3 +196,43 @@ mortos, nada mais acontecia.
     a trégua, uma vila vazia é abandonada como antes.
   - Uma vila de um save antigo não tem dia de fundação e não tem trégua.
 
+
+## 11. O nível pelo isolamento
+
+Pedido do operador (2026-12-20): «as vilas de nível superior geradas são muito raras; em vez de
+depender da sorte, regras definidas: tendo em conta a seed, e não a geração, porque permite olhar
+para uma região maior do que a render distance, quanto mais isolada for uma vila maiores são as
+chances de ser de nível alto, desde aldeia até reino».
+
+Até aqui todas as vilas geradas cresciam até ao nível 3 (`grown_to_level` do JSON). Agora:
+
+- **As vizinhas lêem-se da seed** (`common.worldgen.VillageNeighbours`). A colocação do vanilla do
+  `structure_set` das vilas (`RandomSpreadStructurePlacement`: um início por célula de 34 chunks, com
+  a separação de 8) dá o chunk de cada início possível; o `BiomeSource` com o amostrador de clima
+  diz se o bioma desse início aceita alguma vila do conjunto. Nenhum chunk é gerado nem carregado, e
+  o resultado de cada célula fica guardado (16 384 células, as mais recentes), por isso uma região
+  calcula-se uma vez, venha a primeira vila de onde vier.
+- **O isolamento** (`core.village.Isolation`): a distância à vizinha mais próxima, até ao alcance
+  (`reach`, 1024 blocos por omissão), e quantas há a menos de 768 blocos. A **lonjura**
+  (`remoteness`) junta as duas: a distância à mais próxima vezes 1,25 sem vizinhas por perto, 1,0
+  com 2 ou 3, 0,85 com 4 ou 5, 0,7 com 6 ou mais.
+- **A regra** (`core.village.IsolationLevels`, três tabelas):
+  1. faixas de lonjura → nível base (ver abaixo);
+  2. um empurrão da seed por vila (0–99): 20 % um nível abaixo, 60 % nada, 20 % um acima;
+  3. o limite da decisão [formula-das-vilas §6.2](formula-das-vilas.md): nenhuma vila passa de
+     metade do caminho até à vizinha (raios 20, 32, 36, 50, 56 e 85 blocos, do 1 ao 6).
+
+  Propriedades provadas (jqwik): para o mesmo empurrão, uma vila mais isolada nunca fica com nível
+  mais baixo; e por isso o nível esperado também nunca desce.
+- **Ligado à geração** (`VillageStructure`): `"level_by_isolation": {"enabled": true, "reach": 1024}`
+  nos cinco JSON das vilas. Desligado, volta o `grown_to_level`. O nível só se calcula quando o
+  chunk faz mesmo a vila, nunca quando o jogo só pergunta onde ela fica.
+- **A vila nasce com o que o nível pede**: o ensaio em seco (`GrownVillage`) cresce até lá, e cada
+  edifício que cresceu põe uma pessoa ao pé de cada cama (como a câmara põe os fundadores).
+- `/citymustgrow debug isolation [raio]` lista as vilas que a seed põe à volta, com o isolamento, a
+  lonjura, o nível e o nível esperado, quantas há de cada nível e quanto custou;
+  `debug isolation grow <nível>` cresce a seco a vila mais próxima até esse nível e diz quanto
+  custou.
+
+### 11.1 O que o e2e mostrou, e o que se corrigiu
+
