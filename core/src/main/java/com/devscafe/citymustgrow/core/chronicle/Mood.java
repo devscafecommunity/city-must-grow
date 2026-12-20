@@ -28,7 +28,9 @@ public enum Mood {
             Map.entry("level_down", -3), Map.entry("hard_times_begin", -2), Map.entry("left_hard_times", -2),
             Map.entry("rationing_begins", -2), Map.entry("left_hungry", -2), Map.entry("emptied", -3),
             Map.entry("died", -2), Map.entry("colony_lost", -2), Map.entry("wedding_feud", -1),
-            Map.entry("colony_search_failed", -1));
+            Map.entry("colony_search_failed", -1), Map.entry("realm_founded", 3), Map.entry("realm_decree_feast", 2),
+            Map.entry("realm_complaints", -1), Map.entry("realm_famine", -3), Map.entry("realm_riot", -2),
+            Map.entry("realm_revolt_crushed", -2), Map.entry("realm_revolt", -3));
 
     /** The mood of a day with this {@code ledger} and these {@code entries}. */
     public static Mood of(DayLedger ledger, List<Chronicle.Entry> entries) {

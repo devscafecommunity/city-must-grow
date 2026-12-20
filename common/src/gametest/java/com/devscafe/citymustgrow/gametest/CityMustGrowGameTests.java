@@ -389,7 +389,14 @@ public final class CityMustGrowGameTests {
             new Entry("a_generated_hall_taken_down_leaves_its_ground_free",
                     HallUpgradeGameTests::aGeneratedHallTakenDownLeavesItsGroundFree),
             new Entry("a_generated_villages_level_is_read_from_how_remote_it_stands",
-                    VillageIsolationGameTests::aGeneratedVillagesLevelIsReadFromHowRemoteItStands));
+                    VillageIsolationGameTests::aGeneratedVillagesLevelIsReadFromHowRemoteItStands),
+            new Entry("the_right_to_rule_is_crafted_dear", ReignGameTests::theRightToRuleIsCraftedDear),
+            new Entry("the_right_to_rule_is_refused_near_a_village", ReignGameTests::theRightToRuleIsRefusedNearAVillage),
+            new Entry("the_right_to_rule_founds_a_village_with_its_hall_ten_settlers_and_a_king",
+                    ReignGameTests::theRightToRuleFoundsAVillageWithItsHallTenSettlersAndAKing),
+            new Entry("a_kings_acts_reach_his_village", ReignGameTests::aKingsActsReachHisVillage),
+            new Entry("a_famine_lays_the_starved_down", ReignGameTests::aFamineLaysTheStarvedDown),
+            new Entry("a_revolt_throws_the_king_out", ReignGameTests::aRevoltThrowsTheKingOut));
 
     private CityMustGrowGameTests() {
     }

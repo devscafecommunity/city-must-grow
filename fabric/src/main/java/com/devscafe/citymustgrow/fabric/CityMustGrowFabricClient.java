@@ -86,6 +86,9 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.ArmsView.TYPE,
                 (payload, context) -> client.onArmsView(payload));
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
+        com.devscafe.citymustgrow.common.sheet.IdentityTagItem.governsWith(client::openGovernance);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE,
+                (payload, context) -> client.onGovernPanel(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE,
                 (payload, context) -> client.onTavernTalk(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.ReadingView.TYPE,
