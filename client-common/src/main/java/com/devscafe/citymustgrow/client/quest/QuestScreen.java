@@ -126,7 +126,7 @@ public final class QuestScreen extends KitScreen {
         for (var step : quest.steps()) {
             lines.add(ui.text(Component.translatable(step.done() ? "citymustgrow.quest.step.done"
                             : step.required() ? "citymustgrow.quest.step.todo" : "citymustgrow.quest.step.maybe", words(step.hint())),
-                    step.done() ? Tone.GOOD : step.required() ? Tone.INK : Tone.MUTED).width(Sizing.fill()));
+                    step.done() ? Tone.GOOD : step.required() ? Tone.INK : Tone.MUTED).wrap().maxLines(2).width(Sizing.fill()));
         }
         if (quest.state() == QuestView.State.ACTIVE && !quest.choices().isEmpty()) {
             lines.add(ui.text(Component.translatable("citymustgrow.quest.settle_with", quest.giver()), Tone.ACCENT).wrap()

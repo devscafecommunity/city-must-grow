@@ -51,6 +51,7 @@ final class ErrandClientTests {
         context.waitFor(client -> state.map().quests().stream().filter(pin -> !pin.offered()).count() >= 5, TIMEOUT_TICKS);
 
         context.waitFor(client -> client.screen == null, TIMEOUT_TICKS);
+        quiet(context);
         context.getInput().pressKey(VillageKeys.JOURNAL);
         context.waitFor(client -> client.screen instanceof QuestScreen, TIMEOUT_TICKS);
         var quests = context.computeOnClient(client -> ((QuestScreen) client.screen).quests());
@@ -92,7 +93,14 @@ final class ErrandClientTests {
         context.runOnClient(client -> ((KingdomMapScreen) client.screen).show(KingdomMapScreen.Section.LEGEND));
         context.waitTicks(5);
         context.takeScreenshot("errands_on_the_map_legend");
+        // The legend scrolled with the wheel to its end: the errands' seals.
+        context.getInput().setCursorPos(680, 250);
+        context.getInput().scroll(-30);
+        context.waitTicks(3);
+        context.getInput().setCursorPos(0, 0);
+        context.takeScreenshot("errands_on_the_map_legend_end");
         context.setScreen(() -> null);
+        quiet(context);
         context.waitTicks(3);
         context.takeScreenshot("errands_minimap");
 
@@ -103,6 +111,14 @@ final class ErrandClientTests {
         });
         server.runCommand("clear @a");
         context.waitTicks(5);
+    }
+
+    /** No toast nor chat line over the screenshots. */
+    private static void quiet(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            client.getToastManager().clear();
+            client.gui.getChat().clearMessages(false);
+        });
     }
 
     private static int index(List<QuestView> quests, String kind) {
