@@ -455,7 +455,9 @@ public final class CityMustGrowGameTests {
             new Entry("a_shield_can_carry_a_village_crest", ArmsGameTests::aShieldCanCarryAVillageCrest),
             new Entry("a_gatherer_with_a_house_of_its_own_goes_there_not_the_bed_nearest_the_square",
                     WorkGameTests::aGathererWithAHouseOfItsOwnGoesThereNotTheBedNearestTheSquare),
-            new Entry("a_slime_is_a_threat_like_any_other_hostile", DefenseGameTests::aSlimeIsAThreatLikeAnyOtherHostile));
+            new Entry("a_slime_is_a_threat_like_any_other_hostile", DefenseGameTests::aSlimeIsAThreatLikeAnyOtherHostile),
+            new Entry("a_village_with_few_guards_opens_fewer_gateways_in_its_wall",
+                    CartographyGameTests::aVillageWithFewGuardsOpensFewerGatewaysInItsWall));
 
     private CityMustGrowGameTests() {
     }

@@ -56,6 +56,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             villageChestAtHand(context, server);
             censusAtTheBoard(context, server);
             garrisonAtTheTable(context, server);
+            hireAGuardAtTheTable(context);
             uiKitGallery(context);
             aLongListScrollsWithTheWheel(context);
             merchantAtItsDesk(context, server);
@@ -190,6 +191,55 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.takeScreenshot("garrison_at_the_table");
         context.setScreen(() -> null);
+    }
+
+    /**
+     * The player pays emeralds to hire a guard outright (decision muralhas-e-guardas): the garrison
+     * screen offers a button per troop it could hire, priced, enabled only while the player's own
+     * purse can pay; clicking the cheapest sends the archetype chosen.
+     */
+    private static void hireAGuardAtTheTable(ClientGameTestContext context) {
+        var hired = new java.util.concurrent.atomic.AtomicReference<String>();
+        var recruits = java.util.List.of(
+                new com.devscafe.citymustgrow.protocol.GarrisonPanel.Recruit("citymustgrow:guard",
+                        com.devscafe.citymustgrow.core.defense.GuardRecruitment.emeraldPrice(
+                                com.devscafe.citymustgrow.core.defense.GuardRecruitment.GUARD_PERSONA)),
+                new com.devscafe.citymustgrow.protocol.GarrisonPanel.Recruit("citymustgrow:archer",
+                        com.devscafe.citymustgrow.core.defense.GuardRecruitment.emeraldPrice(
+                                com.devscafe.citymustgrow.core.defense.GuardRecruitment.ARCHER_PERSONA)),
+                new com.devscafe.citymustgrow.protocol.GarrisonPanel.Recruit("citymustgrow:heavy_guard",
+                        com.devscafe.citymustgrow.core.defense.GuardRecruitment.emeraldPrice(
+                                com.devscafe.citymustgrow.core.defense.GuardRecruitment.HEAVY_PERSONA)));
+        var panel = new com.devscafe.citymustgrow.protocol.GarrisonPanel("Muralhas", 4, 10, false, java.util.List.of(), 0,
+                java.util.List.of(), new com.devscafe.citymustgrow.protocol.VillageBook.Lately(0, 0, 0, 0),
+                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), recruits);
+        context.runOnClient(client -> client.player.getInventory().add(
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD, 20)));
+        context.setScreen(() -> new com.devscafe.citymustgrow.client.defense.GarrisonScreen(panel, entity -> { },
+                choice -> { }, hired::set));
+        context.getInput().setCursorPos(0, 0);
+        context.waitTicks(3);
+        context.takeScreenshot("garrison_hire_button");
+        double[] click = context.computeOnClient(client -> {
+            var price = com.devscafe.citymustgrow.core.defense.GuardRecruitment.emeraldPrice(
+                    com.devscafe.citymustgrow.core.defense.GuardRecruitment.GUARD_PERSONA);
+            var button = ((com.devscafe.citymustgrow.ui.widget.KitScreen) client.screen).root().all().stream()
+                    .filter(com.devscafe.citymustgrow.ui.widget.Button.class::isInstance)
+                    .map(com.devscafe.citymustgrow.ui.widget.Button.class::cast)
+                    .filter(each -> each.label().getString().contains("(" + price + " "))
+                    .findFirst().orElseThrow(() -> new AssertionError("the cheapest recruit should have a hire button"));
+            var box = button.bounds();
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {(box.x() + box.width() / 2.0) * scale, (box.y() + box.height() / 2.0) * scale};
+        });
+        context.getInput().setCursorPos(click[0], click[1]);
+        context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        context.takeScreenshot("garrison_hire_clicked");
+        context.setScreen(() -> null);
+        if (!"citymustgrow:guard".equals(hired.get())) {
+            throw new AssertionError("clicking the cheapest recruit's button should send its archetype, got " + hired.get());
+        }
     }
 
     /**
