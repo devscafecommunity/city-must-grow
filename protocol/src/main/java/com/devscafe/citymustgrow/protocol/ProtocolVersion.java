@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
  */
 public final class ProtocolVersion {
 
-    public static final int CURRENT = 40;
+    public static final int CURRENT = 41;
 
     private ProtocolVersion() {
     }
