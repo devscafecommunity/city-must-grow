@@ -31,7 +31,14 @@ final class ReignClientTests {
         server.runCommand("item replace entity @a weapon.mainhand with citymustgrow:right_to_rule");
         context.waitTicks(5);
         context.getInput().pressKey(options -> options.keyUse);
-        context.waitFor(client -> server.computeOnServer(minecraft -> !Governance.reigns(minecraft.overworld()).isEmpty()), TIMEOUT);
+        boolean crowned = false;
+        for (int tries = 0; tries < TIMEOUT / 10 && !crowned; tries++) {
+            context.waitTicks(10);
+            crowned = server.computeOnServer(minecraft -> !Governance.reigns(minecraft.overworld()).isEmpty());
+        }
+        if (!crowned) {
+            throw new AssertionError("the charter should found a realm far from every village");
+        }
         boolean spent = server.computeOnServer(minecraft -> minecraft.getPlayerList().getPlayers().stream()
                 .noneMatch(player -> player.getMainHandItem().is(com.devscafe.citymustgrow.common.governance.RightToRuleItem.get())));
         if (!spent) {

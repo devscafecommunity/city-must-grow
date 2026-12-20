@@ -153,12 +153,20 @@ final class ReignGameTests {
                     "and governs it from where he stands");
             var again = RoyalFounding.found(player, dimension, data, free, CityMustGrow.running().orElseThrow().content());
             helper.assertTrue(again.outcome() == RoyalFounding.Outcome.ALREADY_KING, "a second realm is refused: " + again.outcome());
-            people.forEach(Entity::discard);
         } finally {
             level.getServer().getPlayerList().remove(player);
             if (founded != null) {
                 data.end(founded.id());
                 villages(helper).remove(founded.id());
+                // The hall's bell and beds would be found as a village by the next batch's scans: all of it goes.
+                TownHall.built(founded).ifPresent(hall -> {
+                    var box = new AABB(hall.origin().x() - 4, hall.origin().y() - 1, hall.origin().z() - 4,
+                            hall.origin().x() + hall.width() + 4, hall.origin().y() + 20, hall.origin().z() + hall.depth() + 4);
+                    level.getEntitiesOfClass(Actor.class, box).forEach(Entity::discard);
+                    BlockPos.betweenClosed(hall.origin().x() - 1, hall.origin().y() + 1, hall.origin().z() - 1,
+                            hall.origin().x() + hall.width(), hall.origin().y() + 20, hall.origin().z() + hall.depth())
+                            .forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+                });
             }
         }
         helper.succeed();
