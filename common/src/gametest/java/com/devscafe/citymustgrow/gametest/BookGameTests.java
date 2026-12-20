@@ -58,6 +58,18 @@ final class BookGameTests {
         return mark;
     }
 
+    /** The copy of book {@code id} in {@code player}'s inventory. */
+    private static ItemStack book(GameTestHelper helper, ServerPlayer player, String id) {
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            var stack = inventory.getItem(slot);
+            if (Readings.book(stack).map(found -> found.id().equals(id)).orElse(false)) {
+                return stack;
+            }
+        }
+        throw helper.assertionException(net.minecraft.network.chat.Component.literal(player.getName().getString() + " should carry " + id));
+    }
+
     private static void leave(GameTestHelper helper, ServerPlayer... players) {
         for (var player : players) {
             helper.getLevel().getServer().getPlayerList().remove(player);
@@ -133,13 +145,13 @@ final class BookGameTests {
         // Stolen: taken from the reader into the thief's pack.
         var taken = stack.copy();
         reader.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        thief.getInventory().add(taken);
         Readings.THEFT.stolen(reader, taken);
+        thief.getInventory().add(taken);
         helper.assertFalse(Readings.advance(reader, 1_000), "a book away is not read");
         var view = Readings.view(reader);
         helper.assertTrue(view.current().map(current -> current.where() == ReadingView.Where.AWAY && current.read() == 5_000)
                 .orElse(false), "the reader's tab shows the book away where its bookmark was: " + view);
-        var carried = thief.getInventory().getItem(thief.getInventory().findSlotMatchingItem(taken));
+        var carried = book(helper, thief, book.id());
         Readings.tick(thief, carried, 1_000);
         helper.assertTrue(mark(helper, carried).read() == 5_000 && mark(helper, carried).of(reader.getUUID()),
                 "the bookmark in the book stays its reader's; nobody else reads on from it");
@@ -179,14 +191,7 @@ final class BookGameTests {
         }
         helper.assertTrue(GameTestSupport.execute(helper, "execute as Livreiro run citymustgrow debug book give mircilium_the_great") == 1,
                 "the debug command gives the book");
-        int slot = -1;
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            if (Readings.book(player.getInventory().getItem(i)).map(book -> book.id().equals("mircilium_the_great")).orElse(false)) {
-                slot = i;
-            }
-        }
-        helper.assertTrue(slot >= 0, "the debug command hands the book out");
-        var given = player.getInventory().getItem(slot);
+        var given = book(helper, player, "mircilium_the_great");
         var before = Readings.enabledBy(on -> false);
         try {
             given.use(level, player, InteractionHand.MAIN_HAND);
