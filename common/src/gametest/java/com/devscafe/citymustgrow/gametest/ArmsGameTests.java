@@ -24,6 +24,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -167,25 +169,27 @@ final class ArmsGameTests {
         var player = player(helper, "arms-dual");
         player.setItemInHand(InteractionHand.MAIN_HAND, weapon("arming_sword"));
         player.setItemInHand(InteractionHand.OFF_HAND, weapon("dagger"));
-        var skeleton = helper.spawn(EntityType.SKELETON, AT.east(2));
-        skeleton.setNoAi(true);
-        skeleton.setHealth(20);
+        // A spider: no armor, and it does not burn in the sun.
+        var spider = helper.spawn(EntityType.SPIDER, AT.east(2));
+        spider.setNoAi(true);
+        spider.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
+        spider.setHealth(20);
         var body = CityMustGrow.running().orElseThrow().armsBody();
         int pendingBefore = body.strikesPending();
-        skeleton.hurtServer(level, player.damageSources().playerAttack(player), 1);
+        spider.hurtServer(level, player.damageSources().playerAttack(player), 1);
         helper.assertTrue(body.strikesPending() == pendingBefore + 1, "the main hand's blow calls the off hand's");
-        skeleton.invulnerableTime = 0;
-        skeleton.hurtServer(level, player.damageSources().playerAttack(player), 1);
+        spider.invulnerableTime = 0;
+        spider.hurtServer(level, player.damageSources().playerAttack(player), 1);
         helper.assertTrue(body.strikesPending() == pendingBefore + 1, "but not twice within the dagger's interval");
         helper.runAfterDelay(8, () -> {
             float expected = 20 - 1 - 1 - 4 * 0.40f;
-            helper.assertTrue(Math.abs(skeleton.getHealth() - expected) < 1e-3,
-                    "the dagger struck for 40% of its 4 at level 0: health " + skeleton.getHealth() + ", expected " + expected);
+            helper.assertTrue(Math.abs(spider.getHealth() - expected) < 1e-3,
+                    "the dagger struck for 40% of its 4 at level 0: health " + spider.getHealth() + ", expected " + expected);
             helper.assertTrue(player.getOffhandItem().getDamageValue() == 1, "the dagger wears");
             helper.assertTrue(arms(helper, player).xp(Proficiency.ONE_HANDED) == 1 + 1 + 2,
                     "both hands teach one-handed (1 + 1 + the strike's 1.6 rounded): " + arms(helper, player));
             helper.assertTrue(body.strikesPending() == pendingBefore, "nothing left to fall");
-            skeleton.discard();
+            spider.discard();
             leave(helper, player);
             helper.succeed();
         });
@@ -250,18 +254,17 @@ final class ArmsGameTests {
                 blocks.itemDamage(), blocks.bypassedBy(), blocks.blockSound(), blocks.disableSound()));
         player.setItemSlot(EquipmentSlot.OFFHAND, shield);
         mod.armsBody().follow(player);
-        var zombie = helper.spawn(EntityType.ZOMBIE, AT.east(2));
-        zombie.setNoAi(true);
         player.setYRot(-90);
         player.setYHeadRot(-90);
         player.startUsingItem(InteractionHand.OFF_HAND);
         float health = player.getHealth();
-        player.hurtServer(level, level.damageSources().mobAttack(zombie), 10);
+        // A blow from the east, where the player looks, that does not scale with the difficulty.
+        var generic = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.GENERIC);
+        player.hurtServer(level, new DamageSource(generic, player.position().add(2, 0, 0)), 10);
         helper.assertTrue(player.getHealth() < health && player.getHealth() > health - 10,
                 "the round shield stops 80%, not all: " + health + " -> " + player.getHealth());
         mod.armsBody().follow(player);
         helper.assertTrue(arms(helper, player).xp(Proficiency.SHIELD) == 8, "eight points stopped teach eight: " + arms(helper, player));
-        zombie.discard();
         leave(helper, player);
         helper.succeed();
     }
