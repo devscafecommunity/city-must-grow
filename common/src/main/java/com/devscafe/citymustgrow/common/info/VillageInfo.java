@@ -127,7 +127,9 @@ public final class VillageInfo {
                 village.stockpile().amount(Market.CURRENCY), goals, pressures, tree, jobs, stock, needs, wanted, building,
                 dimension.constructionProgress(village).orElse(0), defense, neighbours, caravans, chronicle,
                 kingdom(dimension, village), village.construction().filter(Construction::demolition).isPresent())
-                .withFortune(new VillageBook.Fortune(growth.condition(village).key(), village.peakLevel()));
+                .withFortune(new VillageBook.Fortune(growth.condition(village).key(), village.peakLevel()))
+                .withDays(com.devscafe.citymustgrow.common.chronicle.ChronicleBook.pages(dimension.level(), village,
+                        growth.condition(village).key()));
     }
 
     /** A condition as its data pack wrote it, short enough for the wire. */

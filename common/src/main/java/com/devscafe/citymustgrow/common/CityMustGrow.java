@@ -490,6 +490,7 @@ public final class CityMustGrow {
     public void onLivingDeath(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
         com.devscafe.citymustgrow.common.sheet.SheetPractice.died(victim, source);
         armsBody.died(victim, source);
+        com.devscafe.citymustgrow.common.chronicle.DayWitness.died(victim, source);
     }
 
     /**
@@ -542,6 +543,9 @@ public final class CityMustGrow {
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));
+        if (server.getTickCount() % com.devscafe.citymustgrow.common.chronicle.DayWitness.LOOK_TICKS == 0) {
+            runtime().ifPresent(running -> running.dimensions().forEach(com.devscafe.citymustgrow.common.chronicle.DayWitness::look));
+        }
     }
 
     /** Loader hook: a player typed in the search box of the village chest they have open. */

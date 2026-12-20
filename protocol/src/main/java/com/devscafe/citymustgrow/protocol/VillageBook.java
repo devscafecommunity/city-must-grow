@@ -27,13 +27,26 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param market     whether the market can be asked for from here ({@link BoardMarketRequest}): the book
  *                   was opened at the village's board and the village has no merchant of its own
  * @param fortune    how the village is faring, and the highest level it ever reached
+ * @param days       the chronicle told in prose, a page a day (quiet days folded), oldest first
  */
 public record VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
                           long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
                           List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
                           Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle,
-                          Kingdom kingdom, boolean demolishing, boolean market, Fortune fortune)
+                          Kingdom kingdom, boolean demolishing, boolean market, Fortune fortune,
+                          List<ChroniclePage> days)
         implements CustomPacketPayload {
+
+    /** No pages told in prose (the chronicle reads as its entries). */
+    public VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
+                       long treasury, List<Goal> goals, List<Pressure> pressures, List<Branch> tree, List<Count> jobs,
+                       List<Count> stock, List<String> needs, List<Count> wanted, String building, int progress,
+                       Defense defense, List<Neighbour> neighbours, int caravans, List<Event> chronicle,
+                       Kingdom kingdom, boolean demolishing, boolean market, Fortune fortune) {
+        this(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree, jobs, stock, needs,
+                wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing, market, fortune,
+                List.of());
+    }
 
     /** Nothing said of how the village fares. */
     public VillageBook(String name, long day, int level, int topLevel, int prosperity, int population, int homes,
@@ -298,6 +311,7 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                 buffer.writeBoolean(book.demolishing());
                 buffer.writeBoolean(book.market());
                 Fortune.CODEC.encode(buffer, book.fortune());
+                Wire.writeList(buffer, book.days(), ChroniclePage.CODEC);
             },
             buffer -> new VillageBook(Wire.readString(buffer), buffer.readVarLong(), buffer.readVarInt(),
                     buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
@@ -306,7 +320,8 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
                     Wire.readList(buffer, Count.CODEC), Wire.readList(buffer, ID), Wire.readList(buffer, Count.CODEC),
                     Wire.readString(buffer), buffer.readVarInt(), Defense.CODEC.decode(buffer),
                     Wire.readList(buffer, Neighbour.CODEC), buffer.readVarInt(), Wire.readList(buffer, Event.CODEC),
-                    Kingdom.CODEC.decode(buffer), buffer.readBoolean(), buffer.readBoolean(), Fortune.CODEC.decode(buffer)));
+                    Kingdom.CODEC.decode(buffer), buffer.readBoolean(), buffer.readBoolean(), Fortune.CODEC.decode(buffer),
+                    Wire.readList(buffer, ChroniclePage.CODEC)));
 
     public VillageBook {
         goals = List.copyOf(goals);
@@ -318,20 +333,28 @@ public record VillageBook(String name, long day, int level, int topLevel, int pr
         wanted = List.copyOf(wanted);
         neighbours = List.copyOf(neighbours);
         chronicle = List.copyOf(chronicle);
+        days = List.copyOf(days);
     }
 
     /** The same book, with the market to be had from where it was opened, or not. */
     public VillageBook withMarket(boolean here) {
         return new VillageBook(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree,
                 jobs, stock, needs, wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing, here,
-                fortune);
+                fortune, days);
     }
 
     /** The same book, saying how the village fares. */
     public VillageBook withFortune(Fortune faring) {
         return new VillageBook(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree,
                 jobs, stock, needs, wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing,
-                market, faring);
+                market, faring, days);
+    }
+
+    /** The same book, with its chronicle told in prose. */
+    public VillageBook withDays(List<ChroniclePage> told) {
+        return new VillageBook(name, day, level, topLevel, prosperity, population, homes, treasury, goals, pressures, tree,
+                jobs, stock, needs, wanted, building, progress, defense, neighbours, caravans, chronicle, kingdom, demolishing,
+                market, fortune, told);
     }
 
     /** Whether the village once stood higher than it does now. */

@@ -115,7 +115,7 @@ public final class VillageBookScreen extends KitScreen {
                     : ui.tree(treeColumns(book), treeEntries(book)).focus(reachedColumn(book));
             case WORKS -> lines(ui, works(book));
             case STORE -> store(ui);
-            case CHRONICLE -> lines(ui, chronicle(book));
+            case CHRONICLE -> book.days().isEmpty() ? lines(ui, chronicle(book)) : prose(ui);
             case WORK -> lines(ui, work(book));
             case DEFENSE -> lines(ui, defense(book));
             case NEIGHBOURS -> lines(ui, neighbours(book));
@@ -311,6 +311,44 @@ public final class VillageBookScreen extends KitScreen {
                     "citymustgrow.book.count", VillageNames.material(want.id()), want.amount())), Tone.INK)));
         }
         return lines;
+    }
+
+    /** Room the prose leaves on a sheet's right: the sheet's inset and its scroll bar. */
+    private static final int PROSE_MARGIN = 16;
+    private int proseWidth = -1;
+    private List<Line> proseRows = List.of();
+
+    /** The chronicle told in prose, the latest page first, wrapped to the sheet's width (rewrapped if it changes). */
+    private Widget prose(Ui ui) {
+        var sheet = new java.util.concurrent.atomic.AtomicReference<com.devscafe.citymustgrow.ui.widget.ScrollList<Line>>();
+        var list = ui.list(() -> {
+            int width = sheet.get() == null || sheet.get().bounds().width() <= PROSE_MARGIN ? 0
+                    : sheet.get().bounds().width() - PROSE_MARGIN;
+            if (width != proseWidth) {
+                proseWidth = width;
+                proseRows = width == 0 ? List.of() : prose(book.days(), ChronicleProse.Words.game(), width, ui.font()::width);
+            }
+            return proseRows;
+        }, ui.lineHeight() + 1, (line, index) -> ui.listRow(ui.text(line.text(), line.tone()).width(Sizing.fill())));
+        sheet.set(list);
+        return list;
+    }
+
+    /** The voice each page's words are inked in: an abandoned village's pages are faded. */
+    private static final java.util.Map<String, Tone> PAGE_TONES = java.util.Map.of("abandoned", Tone.MUTED);
+
+    /** The pages, latest first: each its heading, its words wrapped to {@code width}, and a blank line after. */
+    static List<Line> prose(List<com.devscafe.citymustgrow.protocol.ChroniclePage> pages, ChronicleProse.Words words, int width,
+                            java.util.function.ToIntFunction<String> measure) {
+        var rows = new ArrayList<Line>();
+        for (var page : pages.reversed()) {
+            rows.add(line(Component.literal(ChronicleProse.heading(words, page)), Tone.TITLE));
+            var ink = PAGE_TONES.getOrDefault(page.tone(), Tone.INK);
+            ChronicleProse.wrap(ChronicleProse.text(words, page), width, measure)
+                    .forEach(text -> rows.add(line(Component.literal(text), ink)));
+            rows.add(line(Component.empty(), Tone.INK));
+        }
+        return List.copyOf(rows);
     }
 
     /** What happened to the village, latest first. */

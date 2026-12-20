@@ -104,7 +104,10 @@ public final class Beats {
         for (var tone : Tone.values()) {
             for (var mood : Mood.values()) {
                 Arrays.stream(Sky.values()).map(sky -> sky(sky, mood, tone)).forEach(all::add);
-                all.add(opening(mood, tone));
+                if (mood != Mood.NIGHT) {
+                    // A night attack is only known from a ledger, so a day with none never opens on one.
+                    all.add(opening(mood, tone));
+                }
                 all.add(closing(tone, mood));
             }
             all.add(quiet(tone));

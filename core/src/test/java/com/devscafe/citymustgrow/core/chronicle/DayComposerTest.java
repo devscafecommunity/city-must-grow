@@ -232,10 +232,10 @@ class DayComposerTest {
     void the_table_has_every_combination_of_voice_mood_and_sky() {
         var ids = Beats.all().stream().map(Beat::id).toList();
 
-        assertThat(ids).contains("sky.clear.night", "sky.thunder.good", "sky.rain.empty", "open.empty", "open.night",
+        assertThat(ids).contains("sky.clear.night", "sky.thunder.good", "sky.rain.empty", "open.empty",
                 "close.abandoned.good", "close.thriving.calm", "quiet.abandoned", "attack.day.few", "attack.night.band",
                 "fallen.guard.one", "fallen.villager.many", "died.many", "fact.born.one", "fact.level_down");
-        assertThat(ids).doesNotContain("close.steady.night").doesNotHaveDuplicates();
+        assertThat(ids).doesNotContain("close.steady.night", "open.night").doesNotHaveDuplicates();
         assertThat(Beats.keys()).contains("citymustgrow.day.sky.clear.calm.2").doesNotContain("citymustgrow.day.sky.rain.calm.2");
     }
 }
