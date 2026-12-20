@@ -62,7 +62,8 @@ public final class ChronicleBook {
             Arg.Kind.FOES, ChroniclePage.Arg.Kind.FOES, Arg.Kind.LEVEL, ChroniclePage.Arg.Kind.LEVEL,
             Arg.Kind.CAUSE, ChroniclePage.Arg.Kind.CAUSE);
 
-    static ChroniclePage wire(Page page) {
+    /** A page as it goes on the wire. */
+    public static ChroniclePage wire(Page page) {
         return new ChroniclePage(page.from(), page.to(), page.tone().key(), page.phrases().stream().map(ChronicleBook::wire).toList());
     }
 

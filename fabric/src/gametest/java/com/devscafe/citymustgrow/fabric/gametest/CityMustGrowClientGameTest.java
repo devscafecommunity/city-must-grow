@@ -72,6 +72,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             ReadingClientTests.run(context, server);
             ArmsClientTests.run(context, server);
             BanditClientTests.run(context, server);
+            ChronicleClientTests.run(context);
         }
     }
 
