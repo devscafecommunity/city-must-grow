@@ -293,6 +293,8 @@ public final class CityMustGrowGameTests {
                     ForgeGameTests::aColdBlowFlawsThePieceAndEnoughOfThemShatterIt),
             new Entry("the_bench_refuses_parts_that_do_not_make_a_weapon_and_says_why",
                     ForgeGameTests::theBenchRefusesPartsThatDoNotMakeAWeaponAndSaysWhy),
+            new Entry("a_players_clicks_take_metal_from_the_forge_to_a_sharpened_part",
+                    ForgeGameTests::aPlayersClicksTakeMetalFromTheForgeToASharpenedPart),
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
             new Entry("roads_go_round_water_and_pave_only_natural_soil",
                     NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),

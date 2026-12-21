@@ -227,7 +227,7 @@ Por fazer (fase 1):
   alabarda aparece do tamanho de uma espada (o boneco segura o ícone, não a arma à escala).
 - O **mangual** (flail) da referência pede uma família nova (cabeça presa por corrente): não feito.
 - Armas de duas mãos e de haste: só atributo e descrição, sem bloquear a outra mão.
-- A aba Forja só tem o forno de carvão até à fase 2.
+- A aba Forja só tinha o forno de carvão; a fase 2 encheu-a (§13).
 - Num cliente ligado a um servidor dedicado, a aba Armas lê os ficheiros do próprio mod
   (`Armouries.shipped`), não os data packs do servidor; a leitura está testada a partir de pastas
   (`ShippedWeaponsTest`), não de dentro do jar.
@@ -321,5 +321,6 @@ chave da frase, o que entrega), e a frase aparece na barra de ação.
 - Aço caldeado, aço temperado e bronze só existem no criativo (o cobre dá "bronze" na forja, sem liga).
 - Sucata (armas e ferramentas velhas) no forno de fundição: não feito.
 - As peças não têm receita de livro nem guia além das frases da barra de ação e das descrições.
-- O clique dos jogadores nos blocos não tem GameTest próprio (os testes chamam os mesmos métodos do
-  servidor que o clique chama, e o menu da bancada com um jogador falso).
+- Os cliques do jogador têm GameTest (`a_players_clicks_take_metal_from_the_forge_to_a_sharpened_part`:
+  forja, bigorna, tina e mó com itens na mão de um jogador falso); os cliques no forno de fundição só
+  estão testados pelos métodos do servidor.
