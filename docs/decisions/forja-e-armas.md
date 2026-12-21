@@ -162,3 +162,46 @@ Abas próprias (nos dois loaders), em vez de espalhar pelos separadores vanilla:
 | O ferreiro aldeão fabrica à vista ou só pela economia? | À vista quando há jogador perto (entidade carregada); pela cadeia de produção quando não. |
 | Quanta perícia do jogador pesa na qualidade? | Muito: o processo decide dois terços, o material um terço. |
 | Combate novo (direções de golpe, estamina)? | Não nesta decisão: só tipos de dano sobre o combate vanilla. |
+
+## 12. Feito na fase 1
+
+Estado: **parcial**. O núcleo, os dados, o item, as abas e os ícones estão feitos e compilam nos dois
+loaders; os testes de `common` e o GameTest **ficaram por escrever** (ver "Por fazer").
+
+- **Core** (`core.weapon`): `Part`, `Family`, `Material`, `Quality`, `WeaponRecipe`, `WeaponStats`,
+  `Armoury` (regras do §2 e `refusals`, que diz **porquê** uma combinação é recusada) e `HitRules`
+  (todos os números dos tipos de dano num só registo).
+- **Data pack**: 12 famílias, 85 peças (45 cabeças, 11 guardas, 19 punhos/hastes, 10 pomos),
+  6 materiais (inclui aço caldeado), 6 qualidades. O id de uma peça é o nome do ficheiro.
+- **Item** `citymustgrow:weapon` com o componente `citymustgrow:weapon` (persistente e sincronizado).
+  `WeaponItem.stack` escreve atributos (dano, velocidade, alcance por `entity_interaction_range`,
+  recuo na concussão), durabilidade, nome, descrição, `custom_model_data` e o tipo de dano.
+- **Abas**: Vila, Forja, Armas, Vestes, nos dois loaders, a partir de uma só lista
+  (`common.item.CreativeTabs`). Os itens do mod saíram das abas vanilla.
+- **Ícones**: `itemsmith weapon` e `itemsmith weapons` (94 camadas, modelos e `items/weapon.json`).
+
+Factos corrigidos e desvios:
+
+- Esquema real do modelo de item (visto nas classes do 1.21.11): `{"type": "minecraft:composite",
+  "models": [...]}`; cada um `{"type": "minecraft:select", "property": "minecraft:custom_model_data",
+  "index": n, "cases": [{"when": "...", "model": {...}}], "fallback": {"type": "minecraft:empty"}}`;
+  tinta `{"type": "minecraft:custom_model_data", "index": 0, "default": -1}`.
+- **Todas as camadas são 16x16** (não 32x32 nas de haste): uma peça desenha-se por *moldura*
+  (`sword`, `longsword`, `dagger`, `haft`, `pole`), e a *string* de cada slot é `moldura/peça`.
+- **Armadura ignorada = dano a mais**, calculado da armadura do alvo em `Item.getAttackDamageBonus`
+  (sem mixin, igual nos dois loaders). É uma aproximação: outro efeito que escale o golpe entre os
+  dois passos altera o resultado.
+- O nome vai em `item_name` (não `custom_name`, que apareceria em itálico como item renomeado).
+- Os limites de massa verificam-se na arma nominal; a variação de feitura (±7,5%) aplica-se depois e
+  só à cabeça (comprimento e massa).
+- O dano a dobrar do machado no escudo é desgaste extra aplicado ao escudo levantado.
+
+Por fazer (fase 1):
+
+- Testes de `common` (carregar o data pack enviado, contagens por família) e o GameTest da arma
+  (componente, atributos, perfuração contra corte em alvo com armadura). **Nada do item, das abas ou
+  dos tipos de dano foi exercitado em jogo**: só compilado.
+- As cabeças de machado e de alabarda leem-se mal a 16x16 (manchas): redesenhar e rever a folha.
+- Armas de duas mãos e de haste: só atributo e descrição, sem bloquear a outra mão.
+- Num cliente ligado a um servidor dedicado, a aba Armas lê os ficheiros do próprio mod
+  (`Armouries.shipped`), não os data packs do servidor; essa leitura de dentro do jar não foi testada.
