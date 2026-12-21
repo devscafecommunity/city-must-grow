@@ -978,6 +978,24 @@ public final class LevelGrowth {
         return wanted.getOrDefault(village, Map.of());
     }
 
+    /**
+     * Decision village-progression §15: what the building the village wants most costs it now, whatever
+     * holds it back today (a night's threats, no cartographer yet): the one it is saving for, else the
+     * first answer of the first need that presses. Unlike {@link #materialsWanted}, which only a
+     * decision that could not pay sets, this is known every day. Empty if nothing presses.
+     */
+    public Map<MaterialKey, Long> nextBill(Village village) {
+        var loaded = content.get();
+        var reasons = why(village).stream()
+                .filter(reason -> reason.ranked().wanted() && reason.template().isPresent())
+                .toList();
+        return reasons.stream().filter(reason -> reason.ranked().committed()).findFirst()
+                .or(() -> reasons.stream().findFirst())
+                .flatMap(reason -> reason.template().flatMap(blueprints::find))
+                .<Map<MaterialKey, Long>>map(found -> Map.copyOf(loaded.materials().costOf(found.blueprint().bill())))
+                .orElse(Map.of());
+    }
+
     /** What the village tried at its last decision since the server started (empty if none). */
     public List<VillageGrowth.Attempt> lastDecision(VillageId village) {
         return lastDecision.getOrDefault(village, List.of());

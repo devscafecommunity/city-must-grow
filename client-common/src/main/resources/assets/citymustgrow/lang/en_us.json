@@ -145,6 +145,8 @@
   "citymustgrow.chronicle.merged": "%s villagers joined from a neighbouring village",
   "citymustgrow.chronicle.caravan_windfall": "A caravan brought a windfall (%s)",
   "citymustgrow.chronicle.caravan_lot_returned": "A caravan's lot came back (%s)",
+  "citymustgrow.chronicle.materials_ordered": "Ordered from a merchant (%s)",
+  "citymustgrow.chronicle.materials_arrived": "A merchant's caravan arrived (%s)",
   "citymustgrow.chronicle.colony_search_begins": "It began looking for land for a colony",
   "citymustgrow.chronicle.colony_site_found": "It found land for a colony (score %s)",
   "citymustgrow.chronicle.colony_search_failed": "It found no land for a colony",

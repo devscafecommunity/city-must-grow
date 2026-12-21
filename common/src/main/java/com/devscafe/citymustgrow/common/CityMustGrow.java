@@ -685,10 +685,7 @@ public final class CityMustGrow {
         RequestDebug.register(dispatcher, requests);
         ContractDebug.register(dispatcher);
         ActorDebug.register(dispatcher, personas);
-        com.devscafe.citymustgrow.common.reading.BookDebug.register(dispatcher);
-        com.devscafe.citymustgrow.common.bandit.BanditDebug.register(dispatcher, bandits);
-        com.devscafe.citymustgrow.common.governance.GovernanceDebug.register(dispatcher, governance);
-        com.devscafe.citymustgrow.common.quest.QuestDebug.register(dispatcher, quests);
+        com.devscafe.citymustgrow.common.command.SocialDebug.register(dispatcher, social, this::runtime);
     }
 
     public Optional<ServerRuntime> runtime() {

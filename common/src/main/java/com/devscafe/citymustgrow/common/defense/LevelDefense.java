@@ -133,6 +133,29 @@ public final class LevelDefense {
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
                          List<CivilianOrder> civilians, List<UUID> borrowed, int shelters, int indoors,
                          List<Position> noWay, Set<UUID> outOfReach) {
+
+        /**
+         * The threats that hold the village: those its guards can get to. One they found no way to
+         * (a slime beyond the moat, a spider on a cliff) cannot get to the village either; it is
+         * left alone, and must not keep the village from ever building (playtest 2026-12-19).
+         */
+        public List<Threat> pressing() {
+            return threats.stream().filter(threat -> !outOfReach.contains(threat.id())).toList();
+        }
+
+        /** No alarm and nothing pressing: the village may go on with its works. */
+        public boolean calm() {
+            return calm(position -> true);
+        }
+
+        /**
+         * No alarm and nothing pressing on the village's own land ({@code onLand}): a slime in the
+         * fields beyond, that the guards hold back from, does not stop the masons (playtest
+         * 2026-12-19, a superflat world, where slimes are always somewhere round).
+         */
+        public boolean calm(java.util.function.Predicate<Position> onLand) {
+            return !alarm && pressing().stream().map(Threat::position).noneMatch(onLand);
+        }
     }
 
     private final ServerLevel level;
@@ -322,7 +345,13 @@ public final class LevelDefense {
      * resting after a raid (R3.11).
      */
     public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village) {
-        return calm(village.id()) && recoverUntil.getOrDefault(village.id(), Long.MIN_VALUE) <= level.getGameTime();
+        return calmFor(village, position -> true);
+    }
+
+    /** Whether the village may build: no alarm nor threat on its land ({@code onLand}), and not resting from a raid. */
+    public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village, java.util.function.Predicate<Position> onLand) {
+        return report(village.id()).map(last -> last.calm(onLand)).orElse(true)
+                && recoverUntil.getOrDefault(village.id(), Long.MIN_VALUE) <= level.getGameTime();
     }
 
     /** Whether the village is under attack: alarm, threats known or a raid on (R3.12 waits for it to end). */
@@ -336,7 +365,7 @@ public final class LevelDefense {
     }
 
     public boolean calm(VillageId village) {
-        return report(village).map(last -> !last.alarm() && last.threats().isEmpty()).orElse(true);
+        return report(village).map(Report::calm).orElse(true);
     }
 
     public Optional<Report> report(VillageId village) {

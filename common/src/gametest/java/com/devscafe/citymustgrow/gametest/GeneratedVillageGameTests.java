@@ -137,6 +137,13 @@ final class GeneratedVillageGameTests {
             hall = structure.plan(level.getSeed(), new ChunkPos(1_250 + tries * 7, 1_250), generator, randomState, level).orElse(null);
         }
         helper.assertTrue(hall != null, "no dry land for a village out there");
+        // The hall's floor takes the place of the land's top block, not the one under it (playtest
+        // 2026-12-19: halls and fields sunk a block, the fields' strips with no way out).
+        var lot = hall.lot();
+        int top = generator.getFirstOccupiedHeight(lot.origin().x() + lot.width() / 2, lot.origin().z() + lot.depth() / 2,
+                net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, level, randomState);
+        helper.assertTrue(hall.lot().origin().y() == top, "the hall should stand on the land at " + top + ", not "
+                + hall.lot().origin().y());
         long began = System.nanoTime();
         var grown = com.devscafe.citymustgrow.common.worldgen.GrownVillage.grow(
                 com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().content(), hall, hall.bell().orElseThrow(),
