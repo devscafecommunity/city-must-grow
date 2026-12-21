@@ -67,6 +67,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             piecesOfItsOwn(context, server);
             aVillageOfTheWorld(context, server);
             PeopleInThreeD.run(context, server);
+            KingdomMapClientTests.missionsOnTheKingdomsMap(context, server);
         }
     }
 

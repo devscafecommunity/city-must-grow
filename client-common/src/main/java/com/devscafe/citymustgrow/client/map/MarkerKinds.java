@@ -1,0 +1,81 @@
+package com.devscafe.citymustgrow.client.map;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Every kind of thing the kingdom's map draws (decision mapa-do-reino, «Grupos no mapa»), by id:
+ * the client side of the extension point. A new kind of party (bandits, an army, a military
+ * caravan) is a {@link #register} of its look under {@code party/<kind>}, the name the server sends
+ * in {@code KingdomMap.Party}; a new kind of mission, under {@code quest/<source>}. What has no look
+ * of its own gets the plain party's or mission's.
+ */
+public final class MarkerKinds {
+
+    private static final Map<String, MarkerKind> BY_ID = new ConcurrentHashMap<>();
+    private static final List<MarkerKind> IN_ORDER = new CopyOnWriteArrayList<>();
+
+    public static final MarkerKind VILLAGE = register(new MarkerKind("village", MapLayer.VILLAGES, MarkerIcon.VILLAGE, 0xE8D8B0,
+            MarkerKind.Plate.BANNER, 40));
+    public static final MarkerKind CAPITAL = register(new MarkerKind("capital", MapLayer.VILLAGES, MarkerIcon.CAPITAL, 0xFFD040,
+            MarkerKind.Plate.BANNER, 42));
+    public static final MarkerKind HOME = register(new MarkerKind("home", MapLayer.VILLAGES, MarkerIcon.VILLAGE, 0x60E060,
+            MarkerKind.Plate.BANNER, 44));
+    public static final MarkerKind CARAVAN = register(new MarkerKind("caravan", MapLayer.TRADE, MarkerIcon.CARAVAN, 0xE0A030,
+            MarkerKind.Plate.NONE, 30));
+    public static final MarkerKind PARTY = register(new MarkerKind("party", MapLayer.PARTIES, MarkerIcon.PARTY, 0xB0B0B0,
+            MarkerKind.Plate.BANNER, 50));
+    public static final MarkerKind PLAYER = register(new MarkerKind("player", MapLayer.PLAYERS, MarkerIcon.PLAYER, 0x60C0FF,
+            MarkerKind.Plate.NAME, 60));
+    public static final MarkerKind WAYPOINT = register(new MarkerKind("waypoint", MapLayer.WAYPOINTS, MarkerIcon.MARK, 0xE04040,
+            MarkerKind.Plate.NAME, 20));
+    public static final MarkerKind BED = register(new MarkerKind("bed", MapLayer.BED_AND_DEATH, MarkerIcon.BED, 0xD03030,
+            MarkerKind.Plate.NONE, 10));
+    public static final MarkerKind DEATH = register(new MarkerKind("death", MapLayer.BED_AND_DEATH, MarkerIcon.DEATH, 0xB0B0B0,
+            MarkerKind.Plate.NONE, 11));
+    public static final MarkerKind QUEST_OFFER = register(new MarkerKind("quest_offer", MapLayer.QUESTS, MarkerIcon.QUEST, 0xE0A800,
+            MarkerKind.Plate.NONE, 70));
+    public static final MarkerKind QUEST = register(new MarkerKind("quest", MapLayer.QUESTS, MarkerIcon.TARGET, 0x8050C0,
+            MarkerKind.Plate.NONE, 72));
+    public static final MarkerKind QUEST_SETTLE = register(new MarkerKind("quest_settle", MapLayer.QUESTS, MarkerIcon.SETTLE, 0x2E9A50,
+            MarkerKind.Plate.NONE, 74));
+    public static final MarkerKind RIVALS = register(new MarkerKind("quest/rivals", MapLayer.QUESTS, MarkerIcon.RIVALS, 0xC03A3A,
+            MarkerKind.Plate.NONE, 73));
+    public static final MarkerKind RUMOUR = register(new MarkerKind("quest/rumour", MapLayer.QUESTS, MarkerIcon.RUMOUR, 0x3A6AC0,
+            MarkerKind.Plate.NONE, 73));
+
+    private MarkerKinds() {
+    }
+
+    /** Adds a kind (or gives an id a new look); the kind itself, to keep. */
+    public static MarkerKind register(MarkerKind kind) {
+        var before = BY_ID.put(kind.id(), kind);
+        if (before != null) {
+            IN_ORDER.remove(before);
+        }
+        IN_ORDER.add(kind);
+        return kind;
+    }
+
+    /** The kind of {@code id}, or {@code otherwise}. */
+    public static MarkerKind get(String id, MarkerKind otherwise) {
+        return BY_ID.getOrDefault(id, otherwise);
+    }
+
+    /** The look of a mission of {@code source}: its own, else the plain mission's. */
+    public static MarkerKind quest(String source) {
+        return get("quest/" + source, QUEST);
+    }
+
+    /** The look of a party of {@code kind}: its own, else the plain party's. */
+    public static MarkerKind party(String kind) {
+        return get("party/" + kind, PARTY);
+    }
+
+    /** Every kind, in the order registered: the legend. */
+    public static List<MarkerKind> all() {
+        return List.copyOf(IN_ORDER);
+    }
+}

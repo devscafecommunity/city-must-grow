@@ -1,7 +1,9 @@
 package com.devscafe.citymustgrow.common.map;
 
+import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
 import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
+import com.devscafe.citymustgrow.common.quest.QuestMarks;
 import com.devscafe.citymustgrow.common.social.SocialSavedData;
 import com.devscafe.citymustgrow.core.network.Caravan;
 import com.devscafe.citymustgrow.core.network.Link;
@@ -24,7 +26,8 @@ import net.minecraft.server.level.ServerPlayer;
  * Tells every player of a dimension who carries a kingdom's map what lies on it (decision
  * mapa-do-reino): the villages and their lands, the kingdoms (a capital and the villages of its
  * line), the roads, the caravans on the road and their routes, the other players, the player's bed
- * and home. Sent every {@link #EVERY_STATUS} status broadcasts (seconds); nothing to those without a map.
+ * and home, the player's missions and what the villages offer ({@link QuestMarks}), and whoever else
+ * moves on the map ({@link MapParties}). Sent every {@link #EVERY_STATUS} status broadcasts (seconds); nothing to those without a map.
  */
 public final class KingdomMapFeed {
 
@@ -41,6 +44,8 @@ public final class KingdomMapFeed {
     private final Supplier<Optional<VillageNetwork>> network;
     private int beat;
     private java.util.function.BooleanSupplier showPlayers = () -> true;
+    /** The missions on the map: those of the running mod's, none without one. */
+    private Supplier<Optional<QuestMarks>> quests = () -> CityMustGrow.running().map(mod -> new QuestMarks(mod.quests()));
 
     public KingdomMapFeed(ServerLevel level, VillagesSavedData villages, Supplier<Optional<VillageNetwork>> network) {
         this.level = level;
@@ -51,6 +56,12 @@ public final class KingdomMapFeed {
     /** Whether the other players are shown (a server may hide them: {@code map.show_players}). */
     public KingdomMapFeed showingPlayers(java.util.function.BooleanSupplier show) {
         this.showPlayers = show;
+        return this;
+    }
+
+    /** Where the missions on the map come from (tests: none, or another's). */
+    public KingdomMapFeed withQuests(Supplier<Optional<QuestMarks>> marks) {
+        this.quests = marks;
         return this;
     }
 
@@ -110,7 +121,8 @@ public final class KingdomMapFeed {
                 trade.add(new KingdomMap.TradeRoute(way, from.name(), to.name(), progress(caravan, n)));
             }
         });
-        return new KingdomMap(places, realms, roads, trade, List.of(), Optional.empty(), "");
+        var offered = quests.get().map(marks -> marks.offered(level, all)).orElse(List.of());
+        return new KingdomMap(places, realms, roads, trade, List.of(), Optional.empty(), "").with(offered, MapParties.in(level));
     }
 
     /** The shared map, with the other players, the player's bed and home. */
@@ -126,7 +138,11 @@ public final class KingdomMapFeed {
         var social = level.getDataStorage().computeIfAbsent(SocialSavedData.TYPE);
         String home = social.heart(player.getUUID()).married()
                 .flatMap(wed -> villages.find(wed.village())).map(Village::name).orElse("");
-        return new KingdomMap(shared.places(), shared.realms(), shared.roads(), shared.trade(), others, bed, home);
+        // The player's missions first, then what the villages offer.
+        var missions = new ArrayList<>(quests.get().map(marks -> marks.taken(player, level)).orElse(List.of()));
+        missions.addAll(shared.quests());
+        return new KingdomMap(shared.places(), shared.realms(), shared.roads(), shared.trade(), others, bed, home, missions,
+                shared.parties());
     }
 
     /** How far a village's land reaches: past its farthest lot, never less than {@link #LEAST_LAND}. */

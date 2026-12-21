@@ -82,7 +82,9 @@ public final class CityMustGrowClient {
         if (minecraft.screen instanceof com.devscafe.citymustgrow.client.quest.QuestScreen screen && screen.kind() == list.kind()) {
             screen.update(list);
         } else {
-            minecraft.setScreen(new com.devscafe.citymustgrow.client.quest.QuestScreen(list, CityMustGrowClient::send));
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.quest.QuestScreen(list, CityMustGrowClient::send,
+                    key -> maps.openAt(java.util.Optional.of(key)),
+                    () -> minecraft.player != null && com.devscafe.citymustgrow.client.map.KingdomMaps.carries(minecraft.player)));
         }
     }
 

@@ -1,6 +1,6 @@
 package com.devscafe.citymustgrow.client.quest;
 
-import com.devscafe.citymustgrow.client.village.VillageNames;
+import com.devscafe.citymustgrow.client.map.MapMarkers;
 import com.devscafe.citymustgrow.protocol.QuestAct;
 import com.devscafe.citymustgrow.protocol.QuestList;
 import com.devscafe.citymustgrow.protocol.QuestView;
@@ -16,8 +16,8 @@ import com.devscafe.citymustgrow.ui.widget.Widget;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -30,13 +30,25 @@ public final class QuestScreen extends KitScreen {
 
     private QuestList list;
     private final Consumer<CustomPacketPayload> server;
+    private final Consumer<String> showOnMap;
+    private final BooleanSupplier hasMap;
     private int picked;
 
     public QuestScreen(QuestList list, Consumer<CustomPacketPayload> server) {
+        this(list, server, key -> { }, () -> false);
+    }
+
+    /**
+     * The list, and its missions shown on the kingdom's map by their key ({@code showOnMap}) while the
+     * player carries one ({@code hasMap}).
+     */
+    public QuestScreen(QuestList list, Consumer<CustomPacketPayload> server, Consumer<String> showOnMap, BooleanSupplier hasMap) {
         super(Component.translatable(list.kind() == QuestList.Kind.BOARD ? "citymustgrow.quest.board" : "citymustgrow.quest.journal",
                 list.title()));
         this.list = list;
         this.server = server;
+        this.showOnMap = showOnMap;
+        this.hasMap = hasMap;
     }
 
     public QuestList.Kind kind() {
@@ -96,7 +108,7 @@ public final class QuestScreen extends KitScreen {
                     .alignAcross(Align.STRETCH);
         }
         var footer = ui.footer();
-        chosen().ifPresent(quest -> footer.add(action(ui, quest)));
+        chosen().ifPresent(quest -> footer.add(action(ui, quest), onMap(ui, quest)));
         footer.add(ui.spacer(), ui.button(Component.translatable("gui.done"), this::onClose).width(Sizing.fixed(64)));
         return ui.window(title, body, footer);
     }
@@ -149,6 +161,16 @@ public final class QuestScreen extends KitScreen {
                 .tooltip(Component.translatable("citymustgrow.quest.abandon.tip"));
     }
 
+    /** Shows the mission on the kingdom's map: one being done or offered, while the player carries a map. */
+    private Widget onMap(Ui ui, QuestView quest) {
+        boolean placed = quest.state() == QuestView.State.ACTIVE || quest.state() == QuestView.State.OFFERED;
+        return ui.button(Component.translatable("citymustgrow.quest.show_on_map"),
+                        () -> showOnMap.accept(MapMarkers.questKey(quest.id(), quest.origin())))
+                .enabled(() -> placed && hasMap.getAsBoolean())
+                .tooltip(() -> Component.translatable(hasMap.getAsBoolean() ? "citymustgrow.quest.show_on_map.tip"
+                        : "citymustgrow.quest.show_on_map.no_map"));
+    }
+
     private static Tone tone(QuestView quest) {
         return switch (quest.state()) {
             case OFFERED, ACTIVE -> Tone.INK;
@@ -158,7 +180,7 @@ public final class QuestScreen extends KitScreen {
     }
 
     public static Component words(Spoken line) {
-        return line.key().isEmpty() ? Component.empty() : line.component(VillageNames::job, Language.getInstance().has(line.key()));
+        return QuestWords.of(line);
     }
 
     /** The missions shown, in order (client tests). */
