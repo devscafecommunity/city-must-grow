@@ -54,7 +54,9 @@ arcos, bestas e arremesso (as pontas de flecha são peças: bodkin, larga, romba
 - **Variação de feitura**: `variation` (semente) mexe ±5–10% no comprimento e na massa. Duas
   espadas do mesmo desenho nunca são iguais.
 - **Sem fantasia**: perfis tirados das tipologias históricas (Oakeshott para espadas; cabeças de
-  haste reais: alabarda, podão, glaive, partisan, pique).
+  haste reais: alabarda, podão, glaive, partisan, pique). Referência de formas, épocas e medidas:
+  a lista de armas medievais da Wikipédia (<https://en.wikipedia.org/wiki/List_of_medieval_weapons>);
+  as fotografias servem só de referência ao desenhar, não entram no repositório.
 
 ## 3. Tipos de dano
 
@@ -129,6 +131,9 @@ que possível; ecrã só na montagem.
   `custom_model_data` (uma por slot), tingidas pelo material (`tints` de `custom_model_data`).
   Confirmado no jarro do 1.21.11 que `select` e `tints` existem (`items/leather_helmet.json`).
   Armas de haste e de duas mãos: textura 32x32 no mesmo esquema.
+- As silhuetas das cabeças seguem os objetos reais da lista de armas medievais da Wikipédia
+  (<https://en.wikipedia.org/wiki/List_of_medieval_weapons>): antes de desenhar uma família, abrir a
+  fotografia e depois comparar a folha com ela.
 - `itemsmith`: `weapon FAMÍLIA --head … --guard … --grip … --pommel … --material …` compõe e mostra
   qualquer combinação (ícone, 3D e no boneco); `weapons --sheet` mostra uma folha de combinações
   para revisão.
@@ -165,20 +170,25 @@ Abas próprias (nos dois loaders), em vez de espalhar pelos separadores vanilla:
 
 ## 12. Feito na fase 1
 
-Estado: **parcial**. O núcleo, os dados, o item, as abas e os ícones estão feitos e compilam nos dois
-loaders; os testes de `common` e o GameTest **ficaram por escrever** (ver "Por fazer").
-
 - **Core** (`core.weapon`): `Part`, `Family`, `Material`, `Quality`, `WeaponRecipe`, `WeaponStats`,
   `Armoury` (regras do §2 e `refusals`, que diz **porquê** uma combinação é recusada) e `HitRules`
   (todos os números dos tipos de dano num só registo).
-- **Data pack**: 12 famílias, 85 peças (45 cabeças, 11 guardas, 19 punhos/hastes, 10 pomos),
+- **Data pack**: 12 famílias, 89 peças (48 cabeças, 11 guardas, 20 punhos/hastes, 10 pomos),
   6 materiais (inclui aço caldeado), 6 qualidades. O id de uma peça é o nome do ficheiro.
+  **23 640 receitas válidas** (famílias x peças que cabem x materiais x qualidades), contadas pelas
+  próprias regras em `ShippedWeaponsTest`. As famílias de haste e de cabo têm poucas combinações
+  (pique 8, machado de duas mãos 6, por material): só cabeça x haste.
 - **Item** `citymustgrow:weapon` com o componente `citymustgrow:weapon` (persistente e sincronizado).
   `WeaponItem.stack` escreve atributos (dano, velocidade, alcance por `entity_interaction_range`,
   recuo na concussão), durabilidade, nome, descrição, `custom_model_data` e o tipo de dano.
+- **Tipos de dano**: `damage_type/{cut,pierce,blunt}.json` e um só ponto, `WeaponItem.getAttackDamageBonus`.
 - **Abas**: Vila, Forja, Armas, Vestes, nos dois loaders, a partir de uma só lista
   (`common.item.CreativeTabs`). Os itens do mod saíram das abas vanilla.
-- **Ícones**: `itemsmith weapon` e `itemsmith weapons` (94 camadas, modelos e `items/weapon.json`).
+- **Ícones**: `itemsmith weapon` e `itemsmith weapons` (camadas, modelos e `items/weapon.json`).
+- **Testes**: `ArmouryTest` e `HitRulesTest` (core), `ShippedWeaponsTest` (common: data pack, contagens,
+  cada peça com textura, modelo, caso no modelo composto e nomes nas duas línguas), dois GameTests
+  (`a_weapon_is_a_recipe_on_a_stack_with_all_it_comes_to`, `a_thrust_goes_through_armour_that_turns_a_cut`)
+  e `tests/test_weapons.py` no itemsmith.
 
 Factos corrigidos e desvios:
 
@@ -186,22 +196,38 @@ Factos corrigidos e desvios:
   "models": [...]}`; cada um `{"type": "minecraft:select", "property": "minecraft:custom_model_data",
   "index": n, "cases": [{"when": "...", "model": {...}}], "fallback": {"type": "minecraft:empty"}}`;
   tinta `{"type": "minecraft:custom_model_data", "index": 0, "default": -1}`.
-- **Todas as camadas são 16x16** (não 32x32 nas de haste): uma peça desenha-se por *moldura*
-  (`sword`, `longsword`, `dagger`, `haft`, `pole`), e a *string* de cada slot é `moldura/peça`.
+- **Molduras**: uma peça desenha-se por *moldura* e a *string* de cada slot é `moldura/peça`.
+  `sword`, `longsword` e `dagger` a 16x16; `haft` (machado, maça e martelo de uma mão), `pole`
+  (alabardas e machados de duas mãos) e `spear` (lanças e piques) a **32x32**. As cabeças de haste
+  desenham-se como polígonos nos eixos da própria arma (ao longo da haste e para o lado do gume).
 - **Armadura ignorada = dano a mais**, calculado da armadura do alvo em `Item.getAttackDamageBonus`
-  (sem mixin, igual nos dois loaders). É uma aproximação: outro efeito que escale o golpe entre os
+  (sem mixin, igual nos dois loaders, para jogadores e mobs). O GameTest confirma que o resultado é
+  o da armadura reduzida (35% e 50%). É uma aproximação: outro efeito que escale o golpe entre os
   dois passos altera o resultado.
 - O nome vai em `item_name` (não `custom_name`, que apareceria em itálico como item renomeado).
+- O tipo de dano escreve-se no stack como chave; depois de gravado ou enviado volta como *holder* do
+  registo (o mesmo tipo, mas o componente deixa de ser igual byte a byte: dois stacks da mesma
+  receita, um novo e um carregado, não empilham; as armas não empilham de qualquer modo).
 - Os limites de massa verificam-se na arma nominal; a variação de feitura (±7,5%) aplica-se depois e
   só à cabeça (comprimento e massa).
-- O dano a dobrar do machado no escudo é desgaste extra aplicado ao escudo levantado.
+- O dano a dobrar do machado no escudo é desgaste extra aplicado ao escudo levantado; desativá-lo é
+  do componente vanilla `weapon` do stack.
+- Peças acrescentadas a partir da referência: acha de armas (pollaxe) e fauchard na família da
+  alabarda, francisca no machado de uma mão, ponta de lança de cavaleiro na lança e no pique.
 
 Por fazer (fase 1):
 
-- Testes de `common` (carregar o data pack enviado, contagens por família) e o GameTest da arma
-  (componente, atributos, perfuração contra corte em alvo com armadura). **Nada do item, das abas ou
-  dos tipos de dano foi exercitado em jogo**: só compilado.
-- As cabeças de machado e de alabarda leem-se mal a 16x16 (manchas): redesenhar e rever a folha.
+- **Nada foi visto dentro do jogo** (regra: só testes sem janela): o modelo composto, as tintas e as
+  abas do criativo estão verificados contra as classes do jogo e por testes de ficheiros, não num
+  cliente a correr. É a primeira coisa a ver com `runClientGameTest` quando o utilizador o pedir.
+- O machado a desativar um escudo levantado não tem GameTest (só se verifica que o stack leva o
+  componente); o desgaste a dobrar do escudo não está testado.
+- Ícones que ainda se leem mal: o martelo de Lucerna (uma cruz), a francisca (pouco distinta do
+  machado barbado), e o machado dinamarquês e o de galloglass, quase iguais entre si. No boneco, uma
+  alabarda aparece do tamanho de uma espada (o boneco segura o ícone, não a arma à escala).
+- O **mangual** (flail) da referência pede uma família nova (cabeça presa por corrente): não feito.
 - Armas de duas mãos e de haste: só atributo e descrição, sem bloquear a outra mão.
+- A aba Forja só tem o forno de carvão até à fase 2.
 - Num cliente ligado a um servidor dedicado, a aba Armas lê os ficheiros do próprio mod
-  (`Armouries.shipped`), não os data packs do servidor; essa leitura de dentro do jar não foi testada.
+  (`Armouries.shipped`), não os data packs do servidor; a leitura está testada a partir de pastas
+  (`ShippedWeaponsTest`), não de dentro do jar.

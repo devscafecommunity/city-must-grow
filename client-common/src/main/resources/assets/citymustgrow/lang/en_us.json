@@ -1725,5 +1725,9 @@
   "death.attack.citymustgrow.pierce.item": "%1$s was run through by %2$s using %3$s",
   "death.attack.citymustgrow.blunt": "%1$s was battered down",
   "death.attack.citymustgrow.blunt.player": "%1$s was battered down by %2$s",
-  "death.attack.citymustgrow.blunt.item": "%1$s was battered down by %2$s using %3$s"
+  "death.attack.citymustgrow.blunt.item": "%1$s was battered down by %2$s using %3$s",
+  "citymustgrow.weapon.part.axe_francisca": "francisca head",
+  "citymustgrow.weapon.part.halberd_pollaxe": "pollaxe head",
+  "citymustgrow.weapon.part.halberd_fauchard": "fauchard head",
+  "citymustgrow.weapon.part.spear_lance": "lance head"
 }

@@ -128,8 +128,9 @@ final class WeaponGameTests {
     }
 
     /** A pig that stays where it is put, with 40 of health and {@code armour} points of armour. */
-    private static LivingEntity target(GameTestHelper helper, int x, int z, double armour) {
-        var pig = helper.spawnWithNoFreeWill(EntityType.PIG, x, 2, z);
+    private static LivingEntity target(GameTestHelper helper, int height, double armour) {
+        // One above the other in the test's own column of air: beside it stand other tests' walls.
+        var pig = helper.spawnWithNoFreeWill(EntityType.PIG, 0, height, 0);
         pig.setNoGravity(true);
         pig.getAttribute(Attributes.ARMOR).setBaseValue(armour);
         pig.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
@@ -146,11 +147,11 @@ final class WeaponGameTests {
         var blow = withDamage(WeaponItem.stack(WeaponRecipe.of("mace", "mace_flanged", "", "haft_short", "", "steel", "common", "", 0))
                 .orElseThrow(), 6);
         helper.assertTrue(WeaponItem.kind(thrust).filter(kind -> kind == DamageKind.PIERCE).isPresent(), "a type XV blade thrusts");
-        var forCut = target(helper, 1, 1, 16);
-        var forThrust = target(helper, 3, 1, 16);
-        var forBlow = target(helper, 5, 1, 16);
-        var bare = target(helper, 1, 3, 0);
-        var attacker = helper.spawnWithNoFreeWill(EntityType.HUSK, 3, 2, 3);
+        var forCut = target(helper, 2, 16);
+        var forThrust = target(helper, 4, 16);
+        var forBlow = target(helper, 6, 16);
+        var bare = target(helper, 8, 0);
+        var attacker = helper.spawnWithNoFreeWill(EntityType.HUSK, 0, 10, 0);
         attacker.setNoGravity(true);
         attacker.setItemSlot(EquipmentSlot.MAINHAND, cut);
         helper.runAfterDelay(3, () -> {
@@ -164,11 +165,10 @@ final class WeaponGameTests {
         });
         helper.runAfterDelay(9, () -> {
             float before = forBlow.getHealth();
-            float added = WeaponItem.hit(blow, forBlow, (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE));
             attacker.doHurtTarget(level, forBlow);
             float byCut = 40 - forCut.getHealth();
             float byThrust = 40 - forThrust.getHealth();
-            float byBlow = 40 - forBlow.getHealth();
+            float byBlow = before - forBlow.getHealth();
             float onBare = 40 - bare.getHealth();
             var thrustSource = forThrust.getLastDamageSource();
             var cutSource = forCut.getLastDamageSource();
@@ -187,8 +187,7 @@ final class WeaponGameTests {
             helper.assertTrue(byBlow > byThrust, "a blow should ignore more armour than a thrust: " + byBlow + " against " + byThrust);
             helper.assertTrue(Math.abs(byCut - wantedCut) < 0.05, "a cut should leave " + wantedCut + " of " + dealt + ", left " + byCut);
             helper.assertTrue(Math.abs(byThrust - wantedThrust) < 0.05, "a thrust should leave " + wantedThrust + ", left " + byThrust);
-            helper.assertTrue(Math.abs(byBlow - wantedBlow) < 0.05, "a blow should leave " + wantedBlow + ", left " + byBlow
-                    + " (health before " + before + ", added " + added + ")");
+            helper.assertTrue(Math.abs(byBlow - wantedBlow) < 0.05, "a blow should leave " + wantedBlow + ", left " + byBlow);
             helper.assertTrue(Math.abs(onBare - dealt) < 0.05, "bare skin takes the thrust whole and no more: " + onBare + " of " + dealt);
             helper.assertTrue(typed, "the hits should be of the weapons' damage types, were " + cutSource + " and " + thrustSource);
             helper.succeed();

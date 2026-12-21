@@ -1,0 +1,13 @@
+{
+  "slot": "head",
+  "families": [
+    "one_handed_axe"
+  ],
+  "tags": [
+    "axe"
+  ],
+  "mass": 480,
+  "length": 17,
+  "damage": "cut",
+  "speed_multiplier": 1.03
+}

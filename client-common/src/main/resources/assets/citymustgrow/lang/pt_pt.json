@@ -1725,5 +1725,9 @@
   "death.attack.citymustgrow.pierce.item": "%1$s foi trespassado por %2$s com %3$s",
   "death.attack.citymustgrow.blunt": "%1$s foi esmagado",
   "death.attack.citymustgrow.blunt.player": "%1$s foi esmagado por %2$s",
-  "death.attack.citymustgrow.blunt.item": "%1$s foi esmagado por %2$s com %3$s"
+  "death.attack.citymustgrow.blunt.item": "%1$s foi esmagado por %2$s com %3$s",
+  "citymustgrow.weapon.part.axe_francisca": "cabeça de francisca",
+  "citymustgrow.weapon.part.halberd_pollaxe": "cabeça de acha de armas",
+  "citymustgrow.weapon.part.halberd_fauchard": "cabeça de fauchard",
+  "citymustgrow.weapon.part.spear_lance": "ponta de lança de cavaleiro"
 }

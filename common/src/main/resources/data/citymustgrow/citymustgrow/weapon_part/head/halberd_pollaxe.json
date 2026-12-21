@@ -1,0 +1,18 @@
+{
+  "slot": "head",
+  "families": [
+    "halberd"
+  ],
+  "tags": [
+    "axe",
+    "hammer",
+    "heavy_head"
+  ],
+  "requires": [
+    "pole_shaft"
+  ],
+  "mass": 1250,
+  "length": 35,
+  "damage": "cut",
+  "damage_multiplier": 1.04
+}

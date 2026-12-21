@@ -448,6 +448,20 @@
       }
      },
      {
+      "when": "haft/axe_francisca",
+      "model": {
+       "type": "minecraft:model",
+       "model": "citymustgrow:item/weapon/haft/axe_francisca",
+       "tints": [
+        {
+         "type": "minecraft:custom_model_data",
+         "index": 0,
+         "default": -1
+        }
+       ]
+      }
+     },
+     {
       "when": "haft/axe_horseman",
       "model": {
        "type": "minecraft:model",
@@ -728,6 +742,20 @@
       }
      },
      {
+      "when": "pole/halberd_fauchard",
+      "model": {
+       "type": "minecraft:model",
+       "model": "citymustgrow:item/weapon/pole/halberd_fauchard",
+       "tints": [
+        {
+         "type": "minecraft:custom_model_data",
+         "index": 0,
+         "default": -1
+        }
+       ]
+      }
+     },
+     {
       "when": "pole/halberd_glaive",
       "model": {
        "type": "minecraft:model",
@@ -784,6 +812,20 @@
       }
      },
      {
+      "when": "pole/halberd_pollaxe",
+      "model": {
+       "type": "minecraft:model",
+       "model": "citymustgrow:item/weapon/pole/halberd_pollaxe",
+       "tints": [
+        {
+         "type": "minecraft:custom_model_data",
+         "index": 0,
+         "default": -1
+        }
+       ]
+      }
+     },
+     {
       "when": "pole/halberd_voulge",
       "model": {
        "type": "minecraft:model",
@@ -816,6 +858,20 @@
       "model": {
        "type": "minecraft:model",
        "model": "citymustgrow:item/weapon/spear/spear_awl",
+       "tints": [
+        {
+         "type": "minecraft:custom_model_data",
+         "index": 0,
+         "default": -1
+        }
+       ]
+      }
+     },
+     {
+      "when": "spear/spear_lance",
+      "model": {
+       "type": "minecraft:model",
+       "model": "citymustgrow:item/weapon/spear/spear_lance",
        "tints": [
         {
          "type": "minecraft:custom_model_data",

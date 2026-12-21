@@ -63,7 +63,7 @@ class ShippedWeaponsTest {
         assertThat(shipped.qualities()).hasSize(6);
         var bySlot = new TreeMap<Slot, Integer>();
         shipped.parts().forEach(part -> bySlot.merge(part.slot(), 1, Integer::sum));
-        assertThat(bySlot).containsEntry(Slot.HEAD, 44).containsEntry(Slot.GUARD, 11).containsEntry(Slot.GRIP, 20)
+        assertThat(bySlot).containsEntry(Slot.HEAD, 48).containsEntry(Slot.GUARD, 11).containsEntry(Slot.GRIP, 20)
                 .containsEntry(Slot.POMMEL, 10);
         // Every head hits somehow, and all three kinds of hit are there.
         var kinds = new TreeSet<DamageKind>();
@@ -108,7 +108,7 @@ class ShippedWeaponsTest {
         assertThat(used).as("parts no valid weapon uses").containsExactlyInAnyOrderElementsOf(
                 shipped.parts().stream().map(part -> part.id()).toList());
         // The count, by the rules themselves: families x parts that fit x materials x qualities.
-        assertThat(recipes).as("valid recipes, per family in all materials: " + perFamily).isEqualTo(23_244L);
+        assertThat(recipes).as("valid recipes, per family in all materials: " + perFamily).isEqualTo(23_640L);
         // The limits do refuse: a bastard sword cannot take every blade with every furniture.
         var bastard = shipped.family("bastard_sword").orElseThrow();
         long every = 1;
