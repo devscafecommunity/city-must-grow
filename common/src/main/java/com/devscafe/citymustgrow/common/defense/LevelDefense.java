@@ -733,12 +733,12 @@ public final class LevelDefense {
         }
         // Past its garrison, the defense as a whole (guards, spotter, cleric) takes at most half the people.
         if (watch.guards().size() >= recruitment.garrison(village.population())
-                && watch.guards().size() + support(village) >= recruitment.serving(village.population())) {
+                && watch.guards().size() + support(village) >= recruitment.serving(village.population(), leadership(village))) {
             return;
         }
         // Beyond its garrison a village hires only while its need for security asks for more guards.
         var paid = recruitment.tryHire(village, watch.guards().size(), () -> ordered.test(village, VillageWork.GUARDS),
-                sinceLastHire, lastHire.isPresent(), tables.has(village));
+                sinceLastHire, lastHire.isPresent(), tables.has(village), leadership(village));
         if (paid.isEmpty()) {
             return;
         }
@@ -829,7 +829,7 @@ public final class LevelDefense {
      */
     private boolean dischargeExtra(VillageWatch watch, GuardRecruitment recruitment) {
         var village = watch.village();
-        if (underAttack(village.id()) || watch.guards().size() <= recruitment.serving(village.population())) {
+        if (underAttack(village.id()) || watch.guards().size() <= recruitment.serving(village.population(), leadership(village))) {
             return false;
         }
         var guards = new ArrayList<>(watch.guards());
@@ -879,7 +879,21 @@ public final class LevelDefense {
      * garrison only with a strategist's table in its land, up to what its level and people allow.
      */
     public int guardCap(Village village) {
-        return content.get().recruitment().cap(village.population(), VillageLevel.of(village), tables.has(village));
+        return content.get().recruitment().cap(village.population(), VillageLevel.of(village), tables.has(village), leadership(village));
+    }
+
+    /** The guards {@code village}'s commander adds to its caps (decision ficha-do-jogador §4). */
+    private int leadership(Village village) {
+        return com.devscafe.citymustgrow.common.sheet.Sheets.leadership(level, village.id());
+    }
+
+    /** The village a strategist's table at {@code pos} stands in: the nearest whose center is within its reach. */
+    public Optional<Village> tableVillage(BlockPos pos) {
+        var here = com.devscafe.citymustgrow.common.world.SettlementScanner.position(pos);
+        return villages.all().stream()
+                .filter(village -> village.site().center().horizontalDistanceSquared(here)
+                        <= (long) StrategistTables.RADIUS * StrategistTables.RADIUS)
+                .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)));
     }
 
     /** The personas the village's people serve as, troops among them (what they wear and ride). */
@@ -892,11 +906,7 @@ public final class LevelDefense {
      * it, with what, doing what, and what threatens it. Empty if it stands in no village's land.
      */
     public Optional<com.devscafe.citymustgrow.protocol.GarrisonPanel> garrison(BlockPos pos) {
-        var here = com.devscafe.citymustgrow.common.world.SettlementScanner.position(pos);
-        return villages.all().stream()
-                .filter(village -> village.site().center().horizontalDistanceSquared(here)
-                        <= (long) StrategistTables.RADIUS * StrategistTables.RADIUS)
-                .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)))
+        return tableVillage(pos)
                 .map(village -> {
                     tables.forget(village.id());
                     var anchor = new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(pos.getX() + 0.5, pos.getY() + 0.5,

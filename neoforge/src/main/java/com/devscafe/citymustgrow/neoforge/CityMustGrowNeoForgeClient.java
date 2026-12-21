@@ -47,6 +47,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(com.devscafe.citymustgrow.protocol.VillagerCard.TYPE, (payload, context) -> client.onVillagerCard(payload));
             event.register(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE, (payload, context) -> client.onVillagerSays(payload));
             event.register(com.devscafe.citymustgrow.protocol.QuestList.TYPE, (payload, context) -> client.onQuestList(payload));
+            event.register(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE, (payload, context) -> client.onPlayerSheet(payload));
             event.register(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, (payload, context) -> client.onCensusPanel(payload));
             event.register(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, (payload, context) -> client.onGarrisonPanel(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
@@ -57,6 +58,7 @@ public final class CityMustGrowNeoForgeClient {
             event.registerAboveAll(com.devscafe.citymustgrow.client.map.MinimapHud.ID, client.maps().hud()::render);
         });
         com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
+        com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
             event.register(com.devscafe.citymustgrow.client.map.KingdomMaps.OPEN);
             event.register(VillageKeys.SUMMARY);

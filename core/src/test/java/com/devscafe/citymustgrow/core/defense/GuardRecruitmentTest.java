@@ -51,6 +51,25 @@ class GuardRecruitmentTest {
     }
 
     @Test
+    void a_commanders_leadership_raises_the_tables_cap_but_never_past_half_the_people() {
+        // Decision ficha-do-jogador §4: the commander's perks add guards to the level's and the most's caps.
+        assertThat(recruitment.cap(20, 1, true, 0)).isEqualTo(recruitment.cap(20, 1, true));
+        assertThat(recruitment.cap(20, 1, true, 1)).isEqualTo(5);
+        assertThat(recruitment.cap(20, 6, true, 2)).isEqualTo(10);
+        assertThat(recruitment.cap(30, 6, true, 4)).isEqualTo(12);
+        assertThat(recruitment.cap(12, 6, true, 2)).isEqualTo(6);
+        // Without a table there is no one to command: only the garrison.
+        assertThat(recruitment.cap(20, 1, false, 2)).isEqualTo(GuardTactics.ROUND_GUARDS);
+        assertThat(recruitment.serving(100, 2)).isEqualTo(GuardRecruitment.MAX_GUARDS + 2);
+        assertThat(recruitment.serving(6, 2)).isEqualTo(3);
+        assertThat(recruitment.serving(1, 2)).isZero();
+        var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
+
+        assertThat(recruitment.tryHire(village, 4, () -> true, Long.MAX_VALUE, true, true, 0)).isEmpty();
+        assertThat(recruitment.tryHire(village, 4, () -> true, Long.MAX_VALUE, true, true, 1)).isPresent();
+    }
+
+    @Test
     void a_guard_beyond_the_garrison_is_hired_only_while_the_needs_ask_for_more() {
         var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
 

@@ -86,6 +86,23 @@ public final class CityMustGrowClient {
         }
     }
 
+    /** The identity tag was used: ask the server for the player's character sheet (decision ficha-do-jogador). */
+    public void openSheet() {
+        if (Minecraft.getInstance().getConnection() != null && session.connectedToCityMustGrow()) {
+            send(com.devscafe.citymustgrow.protocol.SheetAct.open());
+        }
+    }
+
+    /** The server sent the player's character sheet: refreshed in place if it is open. */
+    public void onPlayerSheet(com.devscafe.citymustgrow.protocol.PlayerSheetView sheet) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen) {
+            screen.update(sheet);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.sheet.SheetScreen(sheet, CityMustGrowClient::send));
+        }
+    }
+
     /** The server sent the census asked for from the book. */
     public void onCensusPanel(com.devscafe.citymustgrow.protocol.CensusPanel panel) {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.census.CensusScreen(panel, highlight::show));
