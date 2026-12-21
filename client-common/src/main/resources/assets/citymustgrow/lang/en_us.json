@@ -1582,5 +1582,9 @@
   "citymustgrow.troop.jungle.jaguar_warrior": "Jaguar Warrior",
   "citymustgrow.troop.jungle.vine_runner": "Vine Runner",
   "citymustgrow.troop.jungle.canopy_shadow": "Canopy Shadow",
-  "citymustgrow.culture.jungle": "Jungle Tribes"
+  "citymustgrow.culture.jungle": "Jungle Tribes",
+  "item.citymustgrow.pilgrim_hood": "Pilgrim's Hood",
+  "item.citymustgrow.pilgrim_cloak": "Pilgrim's Cloak",
+  "item.citymustgrow.pilgrim_leggings": "Pilgrim's Leggings",
+  "item.citymustgrow.pilgrim_boots": "Pilgrim's Boots"
 }
