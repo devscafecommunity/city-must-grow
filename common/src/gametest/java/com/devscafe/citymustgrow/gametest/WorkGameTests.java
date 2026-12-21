@@ -223,11 +223,62 @@ final class WorkGameTests {
         aGathererGoesHome(helper, "Descanso Teste", village -> { });
     }
 
-    /** By day too, while the village takes shelter: the alarm sounds, and the gatherer goes home as the villagers do. */
+    /**
+     * By day too, while the village takes shelter: the alarm sounds, and the gatherer goes home as the villagers do.
+     */
     static void underAlarmAGathererGoesHomeToo(GameTestHelper helper) {
         var defense = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
                 .dimension(helper.getLevel().dimension()).orElseThrow().defense();
         aGathererGoesHome(helper, "Alarme Descanso Teste", village -> helper.onEachTick(() -> defense.soundAlarm(village)));
+    }
+
+    /**
+     * Fixes the walled-town bug the player asked about: "sem casa reúnem-se no centro (bem), mas os
+     * que têm casa deviam ir para casa, não ficar também amontoados". {@code sendHome} used to
+     * round-robin EVERY gatherer onto the beds nearest the village's center: a gatherer that spends
+     * its day on the far side of the village, near its OWN house, still got funnelled to whichever
+     * bed was closest to the bell. It now goes to the free bed nearest to where it actually stands.
+     */
+    static void aGathererWithAHouseOfItsOwnGoesThereNotTheBedNearestTheSquare(GameTestHelper helper) {
+        buildGround(helper);
+        var bedNearCenter = new BlockPos(1, 1, 1);
+        var bedFarFromCenter = new BlockPos(13, 1, 8);
+        // Closer to the far bed than to the one nearest the square (4 blocks vs ~11).
+        var workSpot = new BlockPos(9, 1, 8);
+        var head = net.minecraft.world.level.block.state.properties.BedPart.HEAD;
+        helper.setBlock(bedNearCenter, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART, head));
+        helper.setBlock(bedFarFromCenter, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART, head));
+        var level = helper.getLevel();
+        // The village's center sits right by the near bed: a village with no memory of its own would
+        // send anyone home there first (the old, buggy "nearest the square" order).
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(bedNearCenter)), Landscape.FOREST),
+                "Casa Longe Teste", level.getSeed(), level.getGameTime());
+        village.growPopulation(1);
+        village.stockpile().deposit(BREAD, 64);
+        villages(helper).save(village);
+        GameTestSupport.garrisoned(helper, village);
+
+        var persona = new com.devscafe.citymustgrow.common.actor.Persona(ResourceId.parse("citymustgrow:woodcutter"), "x", 0,
+                new java.util.EnumMap<net.minecraft.world.entity.EquipmentSlot, net.minecraft.world.item.Item>(
+                        net.minecraft.world.entity.EquipmentSlot.class), 1f, 20, 1, false, java.util.Optional.empty());
+        // Standing on the far side (as it would be, having worked that side of the village all day).
+        var woodcutter = com.devscafe.citymustgrow.common.actor.Actor.spawn(level, persona, helper.absolutePos(workSpot));
+        woodcutter.serve(village.id(), village.name(), persona);
+
+        var farBed = helper.absolutePos(bedFarFromCenter);
+        var nearBed = helper.absolutePos(bedNearCenter);
+        helper.succeedWhen(() -> {
+            var at = woodcutter.blockPosition();
+            helper.assertTrue(at.distManhattan(farBed) <= 2, "at night it should settle by the bed nearest to it, "
+                    + at.subtract(farBed) + " from the far one (" + at.distManhattan(nearBed)
+                    + " from the one nearest the square instead), navigating " + !woodcutter.getNavigation().isDone()
+                    + ", under orders " + woodcutter.underOrders());
+            woodcutter.discard();
+            villages(helper).remove(village.id());
+            helper.setBlock(bedNearCenter, Blocks.AIR);
+            helper.setBlock(bedFarFromCenter, Blocks.AIR);
+        });
     }
 
     private static void aGathererGoesHome(GameTestHelper helper, String name, java.util.function.Consumer<Village> then) {

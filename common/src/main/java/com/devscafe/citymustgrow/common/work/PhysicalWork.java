@@ -572,9 +572,10 @@ public final class PhysicalWork {
     /**
      * Gives the village's unemployed their jobs: first the trades the village has always had
      * (builder, farmers, and woodcutters and miners as its workforce plans), then, among those idle
-     * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the level's
-     * quota, then a builder's helper. Returns who does what in this village. Only in
-     * working hours: at night vanilla villagers rest (RP.9); the bookkeeping of who is idle goes on.
+     * for a day ({@link JobQuota#IDLE_TICKS}), more of each land trade (farmers, woodcutters, then
+     * miners), up to the level's quota, then a builder's helper. Returns who does what in this
+     * village. Only in working hours: at night vanilla villagers rest (RP.9); the bookkeeping of
+     * who is idle goes on.
      *
      * <p>Trades with tools are offices (decision §3): an inhabitant of the village given a farmer's,
      * woodcutter's or miner's job takes up the office and works as an actor of it
@@ -614,6 +615,9 @@ public final class PhysicalWork {
 
         int quota = JobQuota.perTrade(VillageLevel.of(village), village.population());
         var extra = new LinkedHashMap<ResourceId, Integer>();
+        // Farmers get the same idle-draft as woodcutters and miners (bug: they never did, so a big
+        // village's farmer count stayed stuck at the economy's initial weighted split forever).
+        extra.put(FARMER, Math.max(0, quota - count(jobs, FARMER)));
         extra.put(WOODCUTTER, Math.max(0, quota - count(jobs, WOODCUTTER)));
         extra.put(MINER, Math.max(0, quota - count(jobs, MINER)));
         extra.put(EXTRA_BUILDER, trades.get(EXTRA_BUILDER).wanted().applyAsInt(village));
@@ -656,10 +660,13 @@ public final class PhysicalWork {
     }
 
     /**
-     * Off work (night, or the village taking shelter) each gatherer walks to a bed of the village
-     * and stays by it: they are people of the village, and sleep where it sleeps. The beds nearest
-     * its center first, one gatherer to a bed while there are beds enough, each the same bed night
-     * after night while the gatherers are the same. A village with no bed leaves them strolling.
+     * Off work (night, or the village taking shelter) each gatherer walks to the free bed nearest
+     * to where IT stands, not to whichever bed happens to be nearest the village's center: a
+     * gatherer whose work keeps it on the far side of a big village goes home on that side too,
+     * instead of every gatherer being funnelled, round-robin, onto the handful of beds closest to
+     * the square (the walled-town bug: residents "amontoados" at the center every night, with or
+     * without a house). While there are enough free beds each gets its own; once they run short,
+     * beds are shared, always picked by the same rule (nearest to the gatherer).
      */
     private void sendHome(Village village, java.util.Collection<Actor> gatherers) {
         if (gatherers.isEmpty()) {
@@ -670,18 +677,26 @@ public final class PhysicalWork {
             return;
         }
         long now = level.getGameTime();
+        var free = new java.util.ArrayList<>(homes);
         var inOrder = gatherers.stream().sorted(Comparator.comparing(Actor::getUUID)).toList();
-        for (int i = 0; i < inOrder.size(); i++) {
-            var actor = inOrder.get(i);
-            var bed = homes.get(i % homes.size());
-            var home = new Position(bed.getX(), bed.getY(), bed.getZ());
-            var body = new ActorBody(actor);
-            if (body.isNear(home, HOME_REACH)) {
-                actor.getNavigation().stop();
-                actor.followOrdersUntil(now + HOME_ORDERS_TICKS);
-            } else {
-                body.walkTo(home);
-            }
+        for (var actor : inOrder) {
+            var at = actor.blockPosition();
+            var pool = free.isEmpty() ? homes : free;
+            var bed = pool.stream().min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(at))
+                    .thenComparingLong(BlockPos::asLong)).orElseThrow();
+            free.remove(bed);
+            goHome(actor, new Position(bed.getX(), bed.getY(), bed.getZ()), now);
+        }
+    }
+
+    /** Walks {@code actor} to {@code home}, or settles it there once it has arrived. */
+    private void goHome(Actor actor, Position home, long now) {
+        var body = new ActorBody(actor);
+        if (body.isNear(home, HOME_REACH)) {
+            actor.getNavigation().stop();
+            actor.followOrdersUntil(now + HOME_ORDERS_TICKS);
+        } else {
+            body.walkTo(home);
         }
     }
 

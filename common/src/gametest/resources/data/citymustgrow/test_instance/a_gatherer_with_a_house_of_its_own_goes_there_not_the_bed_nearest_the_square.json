@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_gatherer_with_a_house_of_its_own_goes_there_not_the_bed_nearest_the_square",
+  "environment": "citymustgrow:night_rest_solo",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}
