@@ -618,6 +618,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             }
         });
         // Bed, workstation and bell, by the hour.
+        goalSelector.addGoal(3, new SmithGoal(this));
         goalSelector.addGoal(4, new RoutineGoal(this));
         // Archers shoot (R3.29); everyone else fights hand to hand.
         goalSelector.addGoal(2, new ActorBowGoal(this));

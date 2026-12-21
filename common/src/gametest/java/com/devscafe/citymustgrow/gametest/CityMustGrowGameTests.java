@@ -295,6 +295,8 @@ public final class CityMustGrowGameTests {
                     ForgeGameTests::theBenchRefusesPartsThatDoNotMakeAWeaponAndSaysWhy),
             new Entry("a_players_clicks_take_metal_from_the_forge_to_a_sharpened_part",
                     ForgeGameTests::aPlayersClicksTakeMetalFromTheForgeToASharpenedPart),
+            new Entry("a_village_weaponsmith_makes_a_weapon_through_the_stations_and_resumes_when_sent_away",
+                    SmithGameTests::aVillageWeaponsmithMakesAWeaponThroughTheStationsAndResumesWhenSentAway),
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
             new Entry("roads_go_round_water_and_pave_only_natural_soil",
                     NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),
