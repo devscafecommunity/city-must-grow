@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:prisoners_in_the_caravan_are_ransomed_where_someone_pays_and_won_over_once_a_day",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 400
+}

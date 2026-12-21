@@ -198,7 +198,8 @@ Pelo ponto de extensão do mapa (`MapParties`, decisão `mapa-do-reino` §7):
 - [ ] **Fatia 2**: deixar mercenários na **guarnição** de uma vila que o jogador comanda (passam a
   ser soldados dela, sem soldo do jogador, contam como população); **dispensar** um membro; um
   painel do séquito na ficha (quem segue, soldo, vida); companheiros com experiência e promoções
-  pela árvore da sua tropa.
+  pela árvore da sua tropa. *Dispensar, o painel do séquito (no mestre da caravana, não na ficha), a
+  experiência dos companheiros e a promoção dos mercenários: feitos em `mestre-da-caravana.md`.*
 - [ ] **Fatia 3**: a **moral** e as opiniões dos companheiros sobre o que o jogador faz (ferir gente
   da vila, cumprir missões, saquear) e uns sobre os outros (`likes`/`dislikes` a contar no dia a dia),
   e companheiros que se vão embora descontentes; conversas com eles (linhas como as das pessoas).

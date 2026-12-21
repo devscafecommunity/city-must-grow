@@ -138,6 +138,24 @@ public final class CityMustGrowClient {
         }
     }
 
+    /** The caravan master was used: ask the server for the player's party (decision mestre-da-caravana). */
+    public void openParty() {
+        if (Minecraft.getInstance().getConnection() != null && session.connectedToCityMustGrow()) {
+            send(com.devscafe.citymustgrow.protocol.PartyAct.open());
+        }
+    }
+
+    /** The server sent the player's party: refreshed in place if it is open; a gear menu open stays open. */
+    public void onPartyView(com.devscafe.citymustgrow.protocol.PartyView party) {
+        com.devscafe.citymustgrow.client.party.PartyNotes.received(party, CityMustGrowClient::send);
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.party.PartyScreen screen) {
+            screen.update(party);
+        } else if (!(minecraft.screen instanceof com.devscafe.citymustgrow.client.party.CompanionGearScreen)) {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.party.PartyScreen(party, CityMustGrowClient::send));
+        }
+    }
+
     /** The server sent the player's character sheet: refreshed in place if it is open. */
     public void onPlayerSheet(com.devscafe.citymustgrow.protocol.PlayerSheetView sheet) {
         var minecraft = Minecraft.getInstance();

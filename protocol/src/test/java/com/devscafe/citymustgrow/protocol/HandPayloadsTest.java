@@ -100,6 +100,6 @@ class HandPayloadsTest {
         assertThat(HandView.ZoneKind.values()).extracting(Enum::name)
                 .containsExactly("RESIDENTIAL", "FARMLAND", "WORKSHOP", "KEEP_CLEAR");
         assertThat(List.of(HandView.TYPE.id(), HandAct.TYPE.id())).allMatch(id -> id.getPath().endsWith("/v" + ProtocolVersion.CURRENT));
-        assertThat(ProtocolVersion.CURRENT).isEqualTo(39);
+        assertThat(ProtocolVersion.CURRENT).isEqualTo(40);
     }
 }

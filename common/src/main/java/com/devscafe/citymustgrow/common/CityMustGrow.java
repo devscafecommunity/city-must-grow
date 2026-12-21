@@ -95,6 +95,10 @@ public final class CityMustGrow {
             new com.devscafe.citymustgrow.common.governance.Governance(this::runtime, content::content);
     /** The Cartographer's Hand: a governor's plan of their village (decision mao-do-cartografo). */
     private final com.devscafe.citymustgrow.common.cartography.Hands hands = new com.devscafe.citymustgrow.common.cartography.Hands(this::runtime);
+    /** The caravan master: the player's party, its orders, companions' gear and growth, prisoners (decision mestre-da-caravana). */
+    private final com.devscafe.citymustgrow.common.party.Caravan caravan = new com.devscafe.citymustgrow.common.party.Caravan(taverns,
+            personas, companions, body -> bandits.bands().stream().anyMatch(band -> band.phase()
+                    == com.devscafe.citymustgrow.common.bandit.Band.Phase.FLEEING && band.members().contains(body)));
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -151,6 +155,16 @@ public final class CityMustGrow {
     /** Loader hook: an order given with the Cartographer's Hand. */
     public void onHandAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.HandAct act) {
         hands.act(player, act);
+    }
+
+    /** The caravan master's party management. */
+    public com.devscafe.citymustgrow.common.party.Caravan caravan() {
+        return caravan;
+    }
+
+    /** Loader hook: the player opened the caravan master or did something on it. */
+    public void onPartyAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.PartyAct act) {
+        caravan.onAct(player, act);
     }
 
     /** Bandits, their hideouts and raids. */
@@ -506,6 +520,7 @@ public final class CityMustGrow {
                              float damage) {
         com.devscafe.citymustgrow.common.sheet.SheetPractice.hurt(victim, source, damage);
         armsBody.hurt(victim, source, damage);
+        caravan.hurt(victim, source);
     }
 
     /**
@@ -521,6 +536,7 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.sheet.SheetPractice.died(victim, source);
         armsBody.died(victim, source);
         com.devscafe.citymustgrow.common.chronicle.DayWitness.died(victim, source);
+        caravan.died(victim, source);
     }
 
     /**
@@ -572,6 +588,7 @@ public final class CityMustGrow {
         bandits.tick(server);
         governance.tick(server);
         hands.tick(server);
+        caravan.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));

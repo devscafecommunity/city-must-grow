@@ -92,4 +92,11 @@ public record Retinue(List<Member> members, long paidUntil, int nextNumber) {
     public Retinue without(String id) {
         return new Retinue(members.stream().filter(member -> !member.id().equals(id)).toList(), paidUntil, nextNumber);
     }
+
+    /** The retinue with the member {@code id} made a soldier of {@code troop} at {@code wage} (a promotion); the same if absent. */
+    public Retinue promote(String id, ResourceId troop, int wage) {
+        return new Retinue(members.stream()
+                .map(member -> member.id().equals(id) ? new Member(id, member.kind(), troop, wage, member.since()) : member)
+                .toList(), paidUntil, nextNumber);
+    }
 }

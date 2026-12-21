@@ -926,6 +926,15 @@ quando procura sítio.
 - [ ] Ligar à porta de governação (`Governors.governs`).
 - [ ] Estradas com nivelamento e pontes; zonas redimensionáveis.
 
+## Mestre da caravana
+Decisão: [`decisions/mestre-da-caravana.md`](decisions/mestre-da-caravana.md). Um item (papel + espada de
+ferro) para gerir o grupo do jogador.
+- [x] Fatia 1: ordens seguir / esperar / recolher (meio soldo, sem corpo) / chamar / dispensar; prisioneiros
+      por rendição (libertar, recrutar, resgatar a um taberneiro ou capitão); menu real do equipamento dos
+      companheiros; níveis e pontos dos companheiros; promoção dos mercenários pela árvore.
+- [ ] Fatia 2: efeitos das outras perícias aprendidas; prisioneiros que fogem; guarnição de uma vila do
+      jogador (`feat/direito-de-reinar`); formações (`feat/formacoes`).
+
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
 
