@@ -40,7 +40,11 @@ def load(data=DATA):
 
 
 def _item(troop, slot):
-    return troop.get("equipment", {}).get(slot, "").removeprefix("minecraft:")
+    held = troop.get("equipment", {}).get(slot, "")
+    if isinstance(held, dict):
+        # A weapon of ours ({"weapon": {"family": ...}}): the outfit only asks what kind it is.
+        return held.get("weapon", {}).get("family", "")
+    return held.removeprefix("minecraft:")
 
 
 def outfit(culture_name, culture, troop):

@@ -20,7 +20,13 @@
   "clothes_color": "#2F4A32",
   "insignia": "#7A5230",
   "equipment": {
-    "mainhand": "minecraft:stone_axe",
+    "mainhand": {
+      "weapon": {
+        "family": "one_handed_axe",
+        "material": "wrought_iron",
+        "quality": "common"
+      }
+    },
     "head": "minecraft:leather_helmet",
     "chest": "minecraft:leather_chestplate",
     "feet": "minecraft:leather_boots"

@@ -165,6 +165,10 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         for (var slot : EquipmentSlot.values()) {
             var item = persona.equipment().get(slot);
             var stack = item == null ? ItemStack.EMPTY : new ItemStack(item);
+            var arm = persona.arms().get(slot);
+            if (arm != null) {
+                stack = armed(arm, persona);
+            }
             if (slot == EquipmentSlot.HEAD && persona.insignia().isPresent() && stack.is(net.minecraft.tags.ItemTags.DYEABLE)) {
                 stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
                         new net.minecraft.world.item.component.DyedItemColor(persona.insignia().get() & 0xFFFFFF));
@@ -177,6 +181,18 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         setBase(Attributes.ATTACK_DAMAGE, persona.attackDamage());
         setBase(Attributes.MOVEMENT_SPEED, persona.movementSpeed().orElse(MOVEMENT_SPEED));
         setHealth(getMaxHealth());
+    }
+
+    /**
+     * This body's own weapon of the kind its persona asks for: the parts come from its seed (its id and
+     * its persona), so it is the same weapon every time the persona is put on. A vanilla iron sword
+     * where the data pack has no such weapon, so nobody stands unarmed.
+     */
+    private ItemStack armed(com.devscafe.citymustgrow.core.weapon.Arming arm, Persona persona) {
+        long seed = getUUID().getLeastSignificantBits() ^ getUUID().getMostSignificantBits() ^ persona.id().toString().hashCode();
+        return arm.recipe(com.devscafe.citymustgrow.common.weapon.Armouries.current(), seed)
+                .flatMap(com.devscafe.citymustgrow.common.weapon.WeaponItem::stack)
+                .orElseGet(() -> new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
     }
 
     /** A new actor of this persona at {@code pos}, already in the world. */

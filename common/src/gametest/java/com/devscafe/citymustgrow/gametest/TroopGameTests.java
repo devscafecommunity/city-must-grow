@@ -86,7 +86,9 @@ final class TroopGameTests {
         helper.assertTrue(recruit.id().equals(troop("desert", "recruit")), "a desert village enlists desert recruits: " + recruit.id());
         var soldier = enlist(helper, village, recruit.id());
         helper.assertTrue(soldier.outfit().equals("troop/desert/recruit"), "in the desert recruit's skin: " + soldier.outfit());
-        helper.assertTrue(soldier.getMainHandItem().is(Items.WOODEN_SPEAR), "with the dune folk's spear: " + soldier.getMainHandItem());
+        helper.assertTrue(com.devscafe.citymustgrow.common.weapon.WeaponItem.recipe(soldier.getMainHandItem())
+                        .filter(weapon -> weapon.family().equals("spear") && weapon.material().equals("poor_iron")).isPresent(),
+                "with the dune folk's spear, a rusty one of poor iron: " + soldier.getMainHandItem());
         var plains = found(helper, "Planura Teste", Landscape.FOREST);
         helper.assertTrue(defense.nextTroop(plains, 5, false).map(Persona::id).equals(Optional.of(troop("plains", "recruit"))),
                 "a forest village is of the plains' culture");
