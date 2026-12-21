@@ -63,7 +63,7 @@ final class FigureGameTests {
 
         var near = guard(runtime, table, village);
         helper.assertTrue(near.loaded() && near.face().shown(), "the knight is near, with his face: " + near);
-        helper.assertTrue(near.gear().worn(Gear.Slot.MAINHAND).equals("minecraft:diamond_sword")
+        helper.assertTrue(near.gear().worn(Gear.Slot.MAINHAND).equals("citymustgrow:weapon")
                         && near.gear().worn(Gear.Slot.OFFHAND).equals("minecraft:shield")
                         && near.gear().worn(Gear.Slot.CHEST).equals("minecraft:iron_chestplate"),
                 "his sword, shield and mail, as he wears them: " + near.gear());
@@ -86,7 +86,7 @@ final class FigureGameTests {
         var away = guard(runtime, table, village);
         helper.assertTrue(!away.loaded() && away.face().shown() && away.face().outfit().equals("troop/plains/knight"),
                 "far away, still with the face of his troop: " + away.face());
-        helper.assertTrue(away.gear().worn(Gear.Slot.MAINHAND).equals("minecraft:diamond_sword")
+        helper.assertTrue(away.gear().worn(Gear.Slot.MAINHAND).equals("citymustgrow:weapon")
                         && away.gear().mount().equals(WARHORSE),
                 "far away, dressed as his troop dresses him, on its warhorse: " + away.gear());
         var awayCensused = person(runtime, village);
