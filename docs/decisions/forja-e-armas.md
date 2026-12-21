@@ -325,9 +325,7 @@ chave da frase, o que entrega), e a frase aparece na barra de ação.
   forja, bigorna, tina e mó com itens na mão de um jogador falso); os cliques no forno de fundição só
   estão testados pelos métodos do servidor.
 
-## 14. Feito na fase 3 (parcial)
-
-Feito em três partes; o que ficou por fazer está no fim, sem rodeios.
+## 14. Feito na fase 3
 
 ### Tropas com as nossas armas (§7)
 
@@ -354,16 +352,37 @@ Feito em três partes; o que ficou por fazer está no fim, sem rodeios.
 | 6 | aço | temperada | espada de uma mão | machado de uma mão | alabarda (com escudo: lança) |
 
   A linha não decide nada por si: decide o que a tropa já empunhava e se a outra mão tem escudo.
-- O combate não mudou de sítio: o `MeleeAttackGoal` do `Actor` chama `Mob.doHurtTarget`, que já passa
-  por `WeaponItem.getAttackDamageBonus` (fase 1); os atributos vêm do stack.
+- **Os soldados combatem com elas**: o `MeleeAttackGoal` do `Actor` chama `Mob.doHurtTarget`, que passa
+  por `WeaponItem.getAttackDamageBonus`. Provado em jogo (`a_soldier_armed_with_a_weapon_of_ours_fights_with_it`):
+  um recruta do deserto tem o item `citymustgrow:weapon` com a receita certa, o golpe num alvo de
+  armadura 20 tira o que a perfuração manda (e não o que a armadura vanilla deixaria), e mata um husk.
+
+### Promoções e o arsenal (§7)
+
+- `Upgrades.upgrade(..., armed)`: se o arsenal da vila tem uma arma que serve a tropa nova (mesma
+  família e material; a qualidade é a que o ferreiro conseguiu, escolhe-se a melhor), o kit paga-se
+  **sem o ferro da arma** (`Upgrades.WEAPON_IRON` = 2 lingotes), a arma sai do arsenal uma vez e o
+  soldado fica com **essa receita** na mão. Sem arma que sirva, paga o `cost` inteiro como sempre e
+  fica com a arma da sua semente: uma vila sem ferreiro não fica presa.
+- `LevelDefense.wanted(vila)` é o que a guarnição pede ao ferreiro, e é dado ao `SmithWork` por
+  dimensão: primeiro a arma da próxima promoção de cada soldado (o ramo escolhido pelo jogador, senão o
+  primeiro com arma nossa), o mais perto de subir primeiro; depois uma de cada tropa atual, de reserva.
 
 ### O ferreiro de armas segue o processo, à vista (§5)
 
 - **Ofício: o `weaponsmith` vanilla, não um ofício novo** (desvio do §5). A família de oficinas
-  `forge` já existe (`Workshop.FORGE`: ferramenteiro, armeiro no grau 2, armeiro de armaduras no 3), o
-  posto do armeiro é a mó vanilla e a cadeia `forge_swords` já lhe pertence. Um ofício novo duplicava
-  o posto, a oficina e a resposta em `need/trades.json`. As nossas estações não são postos de trabalho
-  (não têm POI): a oficina continua com um só posto por ofício.
+  `forge` já existia (`Workshop.FORGE`: ferramenteiro, armeiro no grau 2, armeiro de armaduras no 3), o
+  posto do armeiro é a mó vanilla e a cadeia `forge_swords` já era dele. Um ofício novo duplicava o
+  posto, a oficina e a resposta em `need/trades.json`.
+- **A oficina tem as estações** (`Designs.Forge`): a fornalha vanilla, a bigorna vanilla e o caldeirão
+  do pátio passaram a ser a nossa forja, a bigorna do armeiro e a tina de têmpera (em todos os graus);
+  do grau 2 em diante (o do armeiro) há uma mó de afiar e uma bancada do armeiro encostadas à casa, do
+  outro lado do sítio onde o ferreiro fica de pé. As estações **não são postos de trabalho** (sem POI):
+  a oficina continua com um posto por ofício (mesa de ferraria, mó vanilla, alto-forno). O caldeirão
+  que lá estava era, sem querer, um posto de curtidor: saiu. Roles novos no fim do enum
+  (`SMITHS_FORGE`, `SMITHS_ANVIL`, `QUENCH_TUB`, `GRINDING_WHEEL`, `ARMOURERS_BENCH`), custos em
+  `material_cost/own_workstations.json`. Nenhum *golden* mudou (não há *goldens* da forja) e a lista de
+  edifícios e as respostas das necessidades ficaram iguais. **Sem forno de fundição no pátio.**
 - `common.smith.SmithWork` (um passo por tick, chamado por `SmithGoal` do `Actor` nas horas de
   trabalho do `DayPlan`, prioridade acima da rotina) faz **um trabalho de cada vez**, cada passo pelo
   mesmo método de `Stations` que o clique do jogador usa:
@@ -371,29 +390,35 @@ Feito em três partes; o que ficou por fazer está no fim, sem rodeios.
 | # | Etapa | O que faz | Tempo |
 |---|---|---|---|
 | 0 | encomenda | escolhe a arma (`SmithOrders.next`), paga ferro e carvão do stock da vila de uma vez (tudo ou nada), fica com o metal na mão | imediato |
-| 1 | `HEAT` | vai à forja; se está apagada, `stoke` + `light`; `place`; fica de tenaz na mão até o metal chegar a 950 graus; `take` | cerca de 190 ticks (5 graus por tick) |
-| 2 | `FORGE` | leva o metal ao rubro **na mão** até à bigorna; `place`, `template` (a cabeça da encomenda); de martelo na mão, `strike` com balanço do braço e som | um golpe a cada 40 ticks (nível 1) até 10 (nível 5) |
+| 1 | `HEAT` | vai à forja; se está apagada, `stoke` + `light`; `place`; fica de tenaz na mão até o metal chegar ao calor do seu nível (730 graus o aprendiz, 950 o mestre); `take` | até cerca de 190 ticks (5 graus por tick) |
+| 2 | `FORGE` | leva o metal ao rubro **na mão** até à bigorna; `place`, `template` (a cabeça da encomenda); de martelo na mão, `strike` com balanço do braço e som | um golpe a cada 40 ticks (nível 1), 33, 25, 18, 10 (nível 5) |
 | 3 | `QUENCH` | `take` da bigorna, vai à tina (`fill` se está seca), `quench` | um gesto |
 | 4 | `GRIND` | na mó, `grind` | uma passagem a cada 8 ticks; 8 passagens do nível 3 para cima, 2 ou 4 abaixo |
 | 5 | `ASSEMBLE` | na bancada, `Stations.assemble` (a mesma fábrica do menu, sem ecrã) com a cabeça forjada e os acessórios da encomenda; a arma entra no arsenal da vila | um gesto |
 
-- **A qualidade não é sorteio nem atalho**: sai do registo do trabalho pelo mesmo `Forging.quality`. O
-  nível do ferreiro só muda o ritmo: um mestre dá os doze golpes de uma lâmina em 120 ticks e chega à
-  tina com o metal ao rubro (têmpera certa); um aprendiz demora 480, o metal já arrefeceu (têmpera
-  mole) e pára a mó antes do gume.
+- **O nível está no registo do trabalho, não num sorteio** (`core.weapon.SmithOrders`), e a qualidade
+  sai do mesmo `Forging.quality` que a de um jogador:
+  - o aprendiz tira o metal cedo de mais e bate devagar: ao segundo golpe já não está ao rubro. Dá até
+    2 golpes a frio (nível 1; 1 no nível 2; nenhum do 3 em diante) antes de o levar de volta ao fogo;
+  - do nível 3 em diante, uma peça que já não está ao rubro volta à forja antes da tina; abaixo disso é
+    temperada como está (têmpera mole);
+  - o aprendiz pára a mó antes do gume;
+  - os acessórios que não forja (guarda, punho ou haste, pomo) saem com a qualidade do nível: comum
+    (1 e 2), equilibrada (3 e 4), temperada (5).
+- **Porque a lança do mestre saía `common`** (pergunta da primeira entrega): uma cabeça perfeita em
+  ferro forjado só chega a `balanced` (o material vale um terço e o ferro forjado dá 0,32 nesse terço),
+  e a média com uma haste `common`, arredondada para baixo, dava `common`. Não era a interrupção. Com
+  os acessórios pelo nível, o mestre faz uma lança `balanced` e o aprendiz `common`, e em aço o mestre
+  chega a `tempered`: testado no core (`SmithOrdersTest`) e em jogo (dois GameTests, nível 5 e nível 1).
 - **Interrupção**: o trabalho fica gravado a cada etapa (`ArmourySavedData.Job`: ferreiro, vila, a
   receita encomendada, a etapa, e a peça enquanto está na mão). A peça está numa estação **ou** na mão,
-  nunca nas duas. De noite, com ordens da defesa ou com o corpo descarregado, o trabalho espera; ao
-  voltar, uma peça que arrefeceu na bigorna volta à forja antes de outro golpe, e uma que chega fria à
-  tina também.
+  nunca nas duas. De noite, com ordens da defesa ou com o corpo descarregado, o trabalho espera.
 - **Nunca fica preso**: sem as cinco estações (forja, bigorna, tina, mó, bancada) a 8 blocos do posto
-  não começa trabalho nenhum e fica na rotina normal, onde a cadeia abstrata conta o seu trabalho como
-  antes. Uma etapa que passe de 1200 ticks de trabalho, ou um erro, **termina o trabalho por baixo**: a
-  arma já paga é entregue com qualidade comum. Uma peça estilhaçada na bigorna perde-se, como a de um
-  jogador.
-- **Procura** (`core.weapon.SmithOrders.next`): primeiro a primeira necessidade da guarnição que
-  nenhuma arma do arsenal serve (cada arma serve uma), depois até 2 armas para venda (lança e facalhão
-  de ferro forjado).
+  não começa trabalho nenhum e fica na rotina normal. Uma etapa que passe de 1200 ticks de trabalho, ou
+  um erro, **termina o trabalho por baixo**: a arma já paga é entregue com qualidade comum. Uma peça
+  estilhaçada na bigorna perde-se, como a de um jogador.
+- **Procura** (`SmithOrders.next`): a primeira necessidade da guarnição que nenhuma arma do arsenal
+  serve (cada arma serve uma), depois até 2 armas para venda (lança e facalhão de ferro forjado).
 - **Custo** (`SmithOrders.cost`): o metal da cabeça em lingotes de ferro, mais um se a família tem
   guarda ou pomo; carvão pelo material (ferro pobre 1, ferro forjado 2, aço 3).
 
@@ -404,32 +429,55 @@ O stock da vila conta bens por id e não distingue uma arma de outra. As armas f
 trabalhos em curso. Codec tolerante: saves antigos começam com o arsenal vazio e entradas que já não
 se leem são saltadas.
 
+### Sem ninguém a ver (cadeia abstrata)
+
+- Cadeia nova `chain/forge_weapons.json` (armeiro, oficina `forge`): 2 lingotes de ferro + 1 carvão
+  vegetal → 1 `citymustgrow:weapon` **como contagem no stock**. A simulação do core não mudou e os
+  *goldens* também não.
+- Quando a vila é observada (`LevelCrafting.observe`), `SmithWork.takeIn` passa essas contagens para o
+  arsenal como as armas que o ferreiro teria recebido de encomenda (a guarnição primeiro, depois as
+  duas para venda), de qualidade comum. O que ninguém pede fica como contagem no stock.
+
+### Vendas
+
+`SmithWares`: além das ofertas vanilla do ofício, o armeiro oferece em cada nível uma arma nossa (um
+stack verdadeiro, com receita e as suas próprias peças) e uma peça:
+
+| Nível | Arma | Esmeraldas | Peça |
+|---|---|---|---|
+| 1 | facalhão de ferro pobre, comum | 4 | ponta de lança em folha |
+| 2 | lança de ferro forjado, comum | 7 | cabeça de machado barbado |
+| 3 | espada de uma mão de ferro forjado, equilibrada | 12 | guarda em cruz |
+| 4 | alabarda de aço, equilibrada | 20 | pomo em roda |
+| 5 | espada de uma mão de aço, temperada | 32 | lâmina tipo XII |
+
+Como todas as ofertas, só chegam ao jogador com `trading.vanilla` ligado.
+
 ### Desvios
 
 - Ofício vanilla em vez de `OwnProfession` (acima).
-- O ferreiro forja **só a cabeça**; guarda, punho e pomo saem da bancada como peças comuns (o ferro
-  deles é pago no custo). O jogador forja as suas.
+- O ferreiro forja **só a cabeça**; guarda, punho e pomo saem da bancada (o ferro deles é pago no
+  custo) com a qualidade do seu nível.
 - O material da encomenda não vem de um forno de fundição: o ferreiro trabalha os lingotes do stock no
   metal pedido e paga a diferença em carvão.
 - A tenaz e o martelo aparecem na mão do ferreiro, não se gastam do stock.
+- A cadeia `forge_swords` (espadas de ferro vanilla) **ficou**, ao lado da nova: outras partes do mod
+  ainda contam com `iron_sword` no stock (pedidos, a persona `guard` antiga). O armeiro gasta ferro nas
+  duas.
+- As vendas são uma tabela no código (`SmithWares.LEVELS`), não um ficheiro de dados: as ofertas por
+  dados (`OwnTrades`) substituem as vanilla do ofício em vez de se juntarem a elas.
+- As armas da cadeia abstrata são sempre `common`, seja qual for o nível do ferreiro.
 
 ### Por fazer (fase 3)
 
-- **A oficina não recebeu as estações**: o `WorkshopGenerator`/`Designs.Forge` não foi tocado. O
-  ferreiro trabalha em estações que existam a 8 blocos do seu posto (postas pelo jogador ou por um
-  teste); numa vila gerada hoje não as há, por isso lá continua só a cadeia abstrata. É o passo que
-  falta para se ver isto numa vila sem intervenção.
-- **A guarnição ainda não pede nem recebe**: a ligação `SmithWork.garrison(...)` existe mas o
-  `LevelDefense` não a preenche, e a promoção ainda paga só o `cost` em ferro (não tira a arma do
-  arsenal). O soldado promovido fica com a arma da sua semente.
-- **Cadeia abstrata**: continua a ser a `forge_swords` (ferro + madeira → `iron_sword` no stock); não
-  há cadeia que produza as nossas armas offline.
-- **Vendas**: o ferreiro não vende as nossas armas nem peças.
-- **A qualidade pelo nível não está provada de ponta a ponta**: no GameTest, a lança de um mestre
-  (interrompido a meio da forja) saiu `common`. O ritmo por nível está testado no core
-  (`SmithOrdersTest`), mas falta ver porque a arma montada não passou de comum (a haste comum a puxar a
-  média, ou a têmpera falhada depois da interrupção) e um teste que compare um aprendiz com um mestre.
+- Com o ferreiro à vista **e** a cadeia abstrata a correr no mesmo dia, a vila recebe armas das duas
+  (ambas pagas em ferro e carvão: não há duplicação, há mais produção). Falta a cadeia ceder quando o
+  ferreiro trabalhou nas estações.
+- A cadeia abstrata não conhece a procura: continua a gastar ferro mesmo com o arsenal cheio, e o
+  excedente acumula como contagem `citymustgrow:weapon` no stock (como já acontecia com `iron_sword`).
+- O arsenal não aparece no painel da guarnição (sem alteração de protocolo).
+- O jogador ainda não usa as estações da oficina "se a vila o deixar": hoje usa-as sem regra de fama.
 - Preferências de peças por cultura: o gancho existe (`Arming.recipe(..., preferred)`), sem dados.
-- GameTests em falta: soldado com `weapon` a matar um alvo; promoção com e sem arma no arsenal;
-  oficina construída com as estações. O NeoForge só foi compilado.
-- Nada foi visto dentro do jogo (regra: só testes sem janela).
+- Forno de fundição no pátio do grau mais alto: não feito.
+- O NeoForge só foi compilado. Nada foi visto dentro do jogo (regra: só testes sem janela): a oficina
+  com as estações foi construída e verificada em GameTest, não olhada.
