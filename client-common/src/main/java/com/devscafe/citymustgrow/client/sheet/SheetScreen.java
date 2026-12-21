@@ -34,7 +34,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public final class SheetScreen extends KitScreen {
 
     /** The sheet's tabs, in order. */
-    public enum Tab { CHARACTER, PERKS, QUESTS, STATS, READING }
+    public enum Tab { CHARACTER, PERKS, ARMS, QUESTS, STATS, READING }
 
     private static final int PAGE = 150;
     private static final int GAUGE = 56;
@@ -58,6 +58,7 @@ public final class SheetScreen extends KitScreen {
     private int skill;
     private Optional<String> perk = Optional.empty();
     private int quest;
+    private int proficiency;
 
     public SheetScreen(PlayerSheetView sheet, Consumer<CustomPacketPayload> server) {
         super(Component.translatable("citymustgrow.sheet.title", sheet.name()));
@@ -103,6 +104,17 @@ public final class SheetScreen extends KitScreen {
         rebuild();
     }
 
+    /** Picks the weapon proficiency at {@code index} on the arms tab (client tests and its list). */
+    public void pickProficiency(int index) {
+        proficiency = index;
+        rebuild();
+    }
+
+    /** The server sent the weapon proficiencies again: shown in place. */
+    public void refreshArms() {
+        rebuild();
+    }
+
     /** Picks the mission at {@code index} on the missions tab. */
     public void pickQuest(int index) {
         quest = index;
@@ -131,12 +143,15 @@ public final class SheetScreen extends KitScreen {
                 .width(Sizing.fill());
         var names = List.<Component>of(Component.translatable("citymustgrow.sheet.tab.character"),
                 Component.translatable("citymustgrow.sheet.tab.perks", sheet.points()),
+                Component.translatable("citymustgrow.arms.tab"),
                 Component.translatable("citymustgrow.sheet.tab.quests", sheet.quests().size()),
                 Component.translatable("citymustgrow.sheet.tab.stats"),
                 Component.translatable("citymustgrow.reading.tab"));
         var page = switch (tab) {
             case CHARACTER -> character(ui);
             case PERKS -> perks(ui);
+            case ARMS -> com.devscafe.citymustgrow.client.arms.ArmsTab.page(ui, com.devscafe.citymustgrow.client.arms.ArmsTab.latest(),
+                    proficiency, this::pickProficiency);
             case QUESTS -> quests(ui);
             case STATS -> stats(ui);
             case READING -> com.devscafe.citymustgrow.client.reading.ReadingPage.of(ui,

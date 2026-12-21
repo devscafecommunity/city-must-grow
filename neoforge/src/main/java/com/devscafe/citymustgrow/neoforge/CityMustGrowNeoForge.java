@@ -132,6 +132,7 @@ public final class CityMustGrowNeoForge {
         registerKingdomMap(modBus);
         registerIdentityTag(modBus);
         registerBooks(modBus);
+        registerArms(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
@@ -327,6 +328,27 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    /** The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab. */
+    private static void registerArms(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.ITEM, helper -> com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> {
+                var item = weapon.create();
+                helper.register(weapon.key(), item);
+                com.devscafe.citymustgrow.common.arms.WeaponItems.bind(weapon, item);
+            }));
+            event.register(Registries.ENTITY_TYPE, helper -> {
+                var type = com.devscafe.citymustgrow.common.arms.ThrownJavelin.create();
+                helper.register(com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, type);
+                com.devscafe.citymustgrow.common.arms.ThrownJavelin.bind(type);
+            });
+        });
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.COMBAT)) {
+                com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(event::accept);
+            }
+        });
+    }
+
     private static void registerVillageChest(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.BLOCK, helper -> {
@@ -440,6 +462,7 @@ public final class CityMustGrowNeoForge {
                             }
                         })
                 .playToClient(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE, com.devscafe.citymustgrow.protocol.PlayerSheetView.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.ArmsView.TYPE, com.devscafe.citymustgrow.protocol.ArmsView.CODEC)
                 .playToServer(com.devscafe.citymustgrow.protocol.SheetAct.TYPE, com.devscafe.citymustgrow.protocol.SheetAct.CODEC,
                         (payload, context) -> {
                             if (context.player() instanceof ServerPlayer player) {

@@ -79,6 +79,8 @@ public final class CityMustGrow {
             new com.devscafe.citymustgrow.common.actor.VillagerSwap(com.devscafe.citymustgrow.common.actor.Townsfolk::persona);
     /** The players' sheets in their bodies: perks as attribute modifiers, riding taught (decision ficha-do-jogador). */
     private final com.devscafe.citymustgrow.common.sheet.SheetBody sheetBody = new com.devscafe.citymustgrow.common.sheet.SheetBody();
+    /** The weapons in the players' hands: proficiencies, the off hand's strikes (decision armas-e-maos). */
+    private final com.devscafe.citymustgrow.common.arms.ArmsBody armsBody = new com.devscafe.citymustgrow.common.arms.ArmsBody();
     /** Taverns, their mercenaries and companions, and the players' retinues (decision tavernas-e-mercenarios). */
     private final com.devscafe.citymustgrow.common.tavern.Companions companions = new com.devscafe.citymustgrow.common.tavern.Companions();
     /** The travellers who visit the taverns («taberna viva»). */
@@ -110,6 +112,8 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.sheet.Sheets.learnedFrom(com.devscafe.citymustgrow.common.reading.Readings::perks);
         com.devscafe.citymustgrow.common.tavern.Stall.alsoSells(com.devscafe.citymustgrow.common.reading.BookStall.WARES,
                 com.devscafe.citymustgrow.common.reading.BookStall::offers);
+        com.devscafe.citymustgrow.common.arms.Armouries.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.ARMS, level.dimension().identifier().toString()));
     }
 
     /** The mod the loader built, for GameTests that drive what packets would (market orders). */
@@ -452,12 +456,14 @@ public final class CityMustGrow {
         villagerSwap.entered(entity);
         com.devscafe.citymustgrow.common.cavalry.Steeds.entered(entity);
         com.devscafe.citymustgrow.common.sheet.SheetBody.loaded(entity);
+        com.devscafe.citymustgrow.common.arms.ArmsBody.loaded(entity);
     }
 
     /** Loader hook: a living entity took {@code damage} (fighting teaches: decision ficha-do-jogador). */
     public void onLivingHurt(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source,
                              float damage) {
         com.devscafe.citymustgrow.common.sheet.SheetPractice.hurt(victim, source, damage);
+        armsBody.hurt(victim, source, damage);
     }
 
     /**
@@ -471,6 +477,7 @@ public final class CityMustGrow {
     /** Loader hook: a living entity died. */
     public void onLivingDeath(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
         com.devscafe.citymustgrow.common.sheet.SheetPractice.died(victim, source);
+        armsBody.died(victim, source);
     }
 
     /**
@@ -484,7 +491,20 @@ public final class CityMustGrow {
         }
         // The reading tab's first, so the sheet opens with it (decision livros §7).
         ClientPayloads.send(player, com.devscafe.citymustgrow.common.reading.Readings.view(player));
+        ClientPayloads.send(player, armsView(player));
         ClientPayloads.send(player, sheetView(player));
+    }
+
+    /** {@code player}'s weapon proficiencies and hands as the identity tag's «Armas» tab shows them (decision armas-e-maos). */
+    public com.devscafe.citymustgrow.protocol.ArmsView armsView(ServerPlayer player) {
+        var level = player.level();
+        return com.devscafe.citymustgrow.common.arms.ArmsViews.of(com.devscafe.citymustgrow.common.arms.Armouries.on(level),
+                com.devscafe.citymustgrow.common.arms.Armouries.of(level, player.getUUID()), player);
+    }
+
+    /** The weapons in the players' hands (GameTests). */
+    public com.devscafe.citymustgrow.common.arms.ArmsBody armsBody() {
+        return armsBody;
     }
 
     /** {@code player}'s character sheet as the identity tag shows it, with their journal of missions. */
@@ -504,6 +524,7 @@ public final class CityMustGrow {
     public void onServerTick(MinecraftServer server) {
         villagerSwap.tick();
         sheetBody.tick(server);
+        armsBody.tick(server);
         taverns.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),

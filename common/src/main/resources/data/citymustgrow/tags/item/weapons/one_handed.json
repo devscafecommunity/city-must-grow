@@ -1,0 +1,11 @@
+{
+  "values": [
+    "#minecraft:swords",
+    "#minecraft:axes",
+    "minecraft:mace",
+    "citymustgrow:dagger",
+    "citymustgrow:short_sword",
+    "citymustgrow:arming_sword",
+    "citymustgrow:flanged_mace"
+  ]
+}

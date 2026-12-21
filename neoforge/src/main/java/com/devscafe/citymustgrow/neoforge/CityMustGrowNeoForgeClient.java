@@ -48,6 +48,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE, (payload, context) -> client.onVillagerSays(payload));
             event.register(com.devscafe.citymustgrow.protocol.QuestList.TYPE, (payload, context) -> client.onQuestList(payload));
             event.register(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE, (payload, context) -> client.onPlayerSheet(payload));
+            event.register(com.devscafe.citymustgrow.protocol.ArmsView.TYPE, (payload, context) -> client.onArmsView(payload));
             event.register(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE, (payload, context) -> client.onCensusPanel(payload));
             event.register(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, (payload, context) -> client.onGarrisonPanel(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
@@ -76,6 +77,10 @@ public final class CityMustGrowNeoForgeClient {
             event.register(TradeMenu.type(), TradeScreen::new);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
-                event -> event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new));
+                event -> {
+                    event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new);
+                    event.<com.devscafe.citymustgrow.common.arms.ThrownJavelin>registerEntityRenderer(
+                            com.devscafe.citymustgrow.common.arms.ThrownJavelin.type(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+                });
     }
 }

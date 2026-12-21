@@ -118,6 +118,14 @@ public final class CityMustGrowClient {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.reading.QuoteScreen(quote));
     }
 
+    /** The server sent the player's weapon proficiencies (decision armas-e-maos), just before their sheet. */
+    public void onArmsView(com.devscafe.citymustgrow.protocol.ArmsView view) {
+        com.devscafe.citymustgrow.client.arms.ArmsTab.received(view);
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen) {
+            screen.refreshArms();
+        }
+    }
+
     /** The server sent the census asked for from the book. */
     public void onCensusPanel(com.devscafe.citymustgrow.protocol.CensusPanel panel) {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.census.CensusScreen(panel, highlight::show));

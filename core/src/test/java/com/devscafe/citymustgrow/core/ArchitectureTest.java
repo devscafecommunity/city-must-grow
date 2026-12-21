@@ -207,5 +207,15 @@ class ArchitectureTest {
     static final ArchRule books_see_only_the_kernel_and_the_sheet = noClasses()
             .that().resideInAPackage(READING)
             .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING,
-                    BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE, TAVERN);
+                    BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE, TAVERN, "com.devscafe.citymustgrow.core.arms..");
+
+    // Weapons and the two hands: only the sheet's experience curve, and nothing else of the game.
+
+    private static final String ARMS = "com.devscafe.citymustgrow.core.arms..";
+
+    @ArchTest
+    static final ArchRule the_arms_see_only_the_sheets_curve = noClasses()
+            .that().resideInAPackage(ARMS)
+            .should().dependOnClassesThat().resideInAnyPackage(KERNEL, VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING,
+                    BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE, TAVERN, READING);
 }

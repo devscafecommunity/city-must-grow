@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "X": "#minecraft:iron_tool_materials",
+    "P": "#minecraft:planks"
+  },
+  "pattern": [
+    "XPX",
+    "PPP",
+    "XPX"
+  ],
+  "result": {
+    "count": 1,
+    "id": "citymustgrow:tower_shield"
+  }
+}

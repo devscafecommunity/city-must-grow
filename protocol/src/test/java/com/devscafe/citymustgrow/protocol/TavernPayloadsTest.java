@@ -107,9 +107,9 @@ class TavernPayloadsTest {
 
     @Test
     void the_tavern_rides_the_current_protocol() {
-        assertThat(ProtocolVersion.CURRENT).isEqualTo(34);
-        assertThat(TavernTalk.TYPE.id().getPath()).isEqualTo("tavern_talk/v34");
-        assertThat(TavernAct.TYPE.id().getPath()).isEqualTo("tavern_act/v34");
+        assertThat(ProtocolVersion.CURRENT).isEqualTo(35);
+        assertThat(TavernTalk.TYPE.id().getPath()).isEqualTo("tavern_talk/v35");
+        assertThat(TavernAct.TYPE.id().getPath()).isEqualTo("tavern_act/v35");
         // The verdicts are the core's, by name and order.
         assertThat(TavernView.Verdict.values()).extracting(Enum::name)
                 .containsExactly("OK", "GONE", "TAKEN", "WITH_YOU", "LEVEL", "FULL", "DISLIKES", "PURSE");

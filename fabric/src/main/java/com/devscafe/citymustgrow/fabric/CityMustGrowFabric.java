@@ -72,6 +72,13 @@ public final class CityMustGrowFabric implements ModInitializer {
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(identityTag));
         registerBooks();
+        // The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab.
+        com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> com.devscafe.citymustgrow.common.arms.WeaponItems
+                .bind(weapon, Registry.register(BuiltInRegistries.ITEM, weapon.key(), weapon.create())));
+        com.devscafe.citymustgrow.common.arms.ThrownJavelin.bind(Registry.register(BuiltInRegistries.ENTITY_TYPE,
+                com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, com.devscafe.citymustgrow.common.arms.ThrownJavelin.create()));
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.COMBAT)
+                .register(entries -> com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(entries::accept));
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
@@ -220,6 +227,8 @@ public final class CityMustGrowFabric implements ModInitializer {
                 (payload, context) -> mod.onSheetAct(context.player(), payload));
         PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE,
                 com.devscafe.citymustgrow.protocol.TavernTalk.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.ArmsView.TYPE,
+                com.devscafe.citymustgrow.protocol.ArmsView.CODEC);
         PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,
                 com.devscafe.citymustgrow.protocol.TavernAct.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,
