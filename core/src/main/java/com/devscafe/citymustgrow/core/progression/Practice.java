@@ -27,7 +27,9 @@ public enum Practice {
     /** A point of relation won with someone. */
     RELATION_GAINED(Skill.SPEECH, 400),
     /** A mission settled. */
-    QUEST_DONE(Skill.SPEECH, 6_000);
+    QUEST_DONE(Skill.SPEECH, 6_000),
+    /** An emerald a good of no use but its worth fetched far from where it is made (a trade run, decision comercios). */
+    TRADE_RUN_EMERALD(Skill.TRADE, 300);
 
     private final Skill skill;
     private final int hundredths;

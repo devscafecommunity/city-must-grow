@@ -136,6 +136,7 @@ public final class CityMustGrowNeoForge {
         registerCaravanMaster(modBus);
         registerBooks(modBus);
         registerArms(modBus);
+        registerCommerce(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
@@ -376,6 +377,28 @@ public final class CityMustGrowNeoForge {
         modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
                 event.accept(com.devscafe.citymustgrow.common.reading.SkillBookItem.get());
+            }
+        });
+    }
+
+    /** The trades (decision comercios): the goods of no use but their worth, the horse deed, their creative tabs. */
+    private static void registerCommerce(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            com.devscafe.citymustgrow.common.commerce.LuxuryItems.all().forEach(good -> {
+                var item = good.create();
+                helper.register(good.key(), item);
+                com.devscafe.citymustgrow.common.commerce.LuxuryItems.bind(good, item);
+            });
+            var deed = com.devscafe.citymustgrow.common.commerce.HorseDeedItem.create();
+            helper.register(com.devscafe.citymustgrow.common.commerce.HorseDeedItem.KEY, deed);
+            com.devscafe.citymustgrow.common.commerce.HorseDeedItem.bind(deed);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.INGREDIENTS)) {
+                com.devscafe.citymustgrow.common.commerce.LuxuryItems.items().forEach(event::accept);
+            }
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.commerce.HorseDeedItem.get());
             }
         });
     }

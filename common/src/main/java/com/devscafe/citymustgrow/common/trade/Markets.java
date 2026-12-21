@@ -111,6 +111,9 @@ public final class Markets {
         // Trading teaches (decision ficha-do-jogador): every emerald that changed hands.
         com.devscafe.citymustgrow.common.sheet.Sheets.practise(player, com.devscafe.citymustgrow.core.progression.Practice.TRADED_EMERALD,
                 notice.emeralds());
+        // Goods sold far from where they are made teach Trade once more (decision comercios).
+        counter.landscape().ifPresent(landscape -> com.devscafe.citymustgrow.common.commerce.Commerce.sold(player, landscape,
+                notice.key(), notice.item(), notice.emeralds()));
         ClientPayloads.send(player, counter.offer(notice));
     }
 

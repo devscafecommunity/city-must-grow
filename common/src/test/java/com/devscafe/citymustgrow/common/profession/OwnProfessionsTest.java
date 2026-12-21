@@ -51,7 +51,13 @@ class OwnProfessionsTest {
         var pack = new PathPackResources(new PackLocationInfo("citymustgrow", Component.literal("test"),
                 PackSource.BUILT_IN, Optional.empty()), root);
         try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(pack))) {
-            return OwnTrades.load(resources, problems::add);
+            // The craftsmen's stalls sell the mod's own weapons, unknown to a game without the loaders: a
+            // GameTest checks them (decision comercios §4).
+            return OwnTrades.load(resources, problem -> {
+                if (!problem.startsWith("offers of citymustgrow:stall/")) {
+                    problems.add(problem);
+                }
+            });
         }
     }
 

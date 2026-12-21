@@ -91,6 +91,7 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, com.devscafe.citymustgrow.common.arms.ThrownJavelin.create()));
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.COMBAT)
                 .register(entries -> com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(entries::accept));
+        registerCommerce();
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
@@ -205,6 +206,19 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.protocol.PartyAct.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PartyAct.TYPE,
                 (payload, context) -> mod.onPartyAct(context.player(), payload));
+    }
+
+    /** The trades (decision comercios): the goods of no use but their worth, the horse deed, their creative tab. */
+    private static void registerCommerce() {
+        com.devscafe.citymustgrow.common.commerce.LuxuryItems.all().forEach(good -> com.devscafe.citymustgrow.common.commerce.LuxuryItems
+                .bind(good, Registry.register(BuiltInRegistries.ITEM, good.key(), good.create())));
+        var deed = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.commerce.HorseDeedItem.KEY,
+                com.devscafe.citymustgrow.common.commerce.HorseDeedItem.create());
+        com.devscafe.citymustgrow.common.commerce.HorseDeedItem.bind(deed);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.INGREDIENTS)
+                .register(entries -> com.devscafe.citymustgrow.common.commerce.LuxuryItems.items().forEach(entries::accept));
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(deed));
     }
 
     /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
