@@ -231,3 +231,95 @@ Por fazer (fase 1):
 - Num cliente ligado a um servidor dedicado, a aba Armas lê os ficheiros do próprio mod
   (`Armouries.shipped`), não os data packs do servidor; a leitura está testada a partir de pastas
   (`ShippedWeaponsTest`), não de dentro do jar.
+
+## 13. Feito na fase 2
+
+O processo do jogador (§4), de minério a arma, com as seis estações. Cada passo é um método do lado
+do servidor em `common.forge.Stations` que recebe o nível e a posição e **não precisa de jogador**
+(`load`, `light`, `pump`, `collect`, `stoke`, `place`, `take`, `template`, `strike`, `fill`,
+`quench`, `grind`, `assemble`); os cliques do jogador (`Stations.use`) chamam esses mesmos métodos,
+e o ferreiro aldeão da fase 3 chama-os também. Cada passo responde com um `Step` (feito ou não, a
+chave da frase, o que entrega), e a frase aparece na barra de ação.
+
+- **Core** (`core.weapon`): `Heat` (o stack guarda só o tick em que fica frio; a temperatura é função
+  desse tick: perde 1 grau por tick fora do fogo, ganha 5 na forja acesa, teto 1200; faixas `cold`
+  < 300, `warm`, `red` ≥ 650, `white` ≥ 1000) e `Forging` (o que cada peça pede em golpes e metal,
+  o registo do trabalho `Work`, a qualidade, a qualidade da arma montada, e que famílias se
+  conseguem obter inteiras).
+- **Dados**: `citymustgrow/forging/rules.json` (gramas por unidade de metal e por golpe, mínimo e
+  máximo de golpes, peças ditas à mão em `parts`, que itens são que metal em `metals`, o ponto certo
+  da mó). Lido pelo mesmo *reload* das armas.
+- **Itens**: `weapon_part`, `workpiece`, `iron_bloom` (os três são `MetalItem` e levam o componente
+  `citymustgrow:piece`: peça, material, qualidade, metal, golpes a quente e a frio, têmpera, afiação;
+  quentes levam `citymustgrow:heat`), `smiths_hammer` e `smiths_tongs` (384 usos). O ícone de uma
+  peça é a camada que a arma já usa (`items/weapon_part.json`, um `select` sobre `custom_model_data`);
+  o metal em obra e a lupa tingem-se pelo material e, quentes, pela cor do calor.
+- **Blocos**: um só bloco (`StationBlock`) e uma só entidade de bloco (`StationBlockEntity`, tipo
+  `citymustgrow:forge_station`) para as seis estações (`Station`), com `lit` e `holding` no estado.
+  Modelos só com texturas vanilla, gerados por `tools/itemsmith/itemsmith/forge.py` (também os ícones,
+  receitas, *loot* e etiquetas).
+- **Bancada**: menu `ArmourersBenchMenu` (em `protocol`, sem pacote nosso: os números e as recusas vão
+  nos dados sincronizados do menu) e ecrã `ArmourersBenchScreen` no kit de UI.
+- **Aba Forja**: forno de carvão, as seis estações, martelo, tenaz, uma lupa e um metal em obra de cada
+  material, e todas as peças.
+
+### Interações, estação a estação (mão principal)
+
+| Estação | Clique direito com… | Faz |
+|---|---|---|
+| Forno de fundição | minério de ferro (bruto ou em bloco de minério) | carrega (até 4) |
+| | carvão vegetal ou mineral | carrega combustível (um por minério) |
+| | pederneira | acende; trabalha 60 s sozinho |
+| | mão vazia, aceso | **fole**: 2 s de tiragem por clique (até 6 s acumulados), trabalho a triplicar, chamas |
+| | mão vazia ou tenaz, com lupas prontas | tira as lupas, ainda ao rubro (1,5 por minério) |
+| Forja | carvão | combustível (80 s cada, até 4) |
+| | pederneira | acende |
+| | lupa, lingote de ferro ou cobre, metal em obra, peça de metal | pousa (vê-se a barra sobre as brasas) |
+| | mão vazia ou tenaz | tira; sem tenaz no inventário, metal ao rubro queima a mão |
+| Bigorna do armeiro | metal em obra, lupa ou lingote | pousa; um segundo, do mesmo metal e ambos ao rubro, **caldeia-se** (soma o metal) |
+| | tenaz, ou mão vazia agachado | roda o **molde** entre as peças para que o metal chega |
+| | martelo | **golpe**: a quente avança, a frio deixa uma falha (seis estilhaçam a peça); o último deixa a peça em bruto |
+| | mão vazia | tira |
+| Tina de têmpera | balde de água | enche |
+| | peça forjada quente | tempera: ao rubro, certa; ao branco, quebradiça; já a arrefecer, mole; fria, nada (volta à forja) |
+| Mó de afiar | peça com gume, fria | uma passagem por clique (segurar o botão repete): 6 a 10 dão gume, mais gastam |
+| Bancada do armeiro | qualquer coisa | abre o ecrã: quatro ranhuras (cabeça, guarda, punho/haste, pomo), a arma à direita, os números ou os motivos da recusa ao meio, `>` roda a família quando a cabeça serve a várias |
+
+- **Qualidade**: `Forging.quality` sobre o registo do trabalho: dois terços o processo (golpes a quente
+  sobre o total, a têmpera, o gume), um terço o material (pela dureza). Quatro falhas, ou têmpera ao
+  branco numa peça com falhas, dão `rachada`; sem a têmpera certa não passa de `equilibrada`.
+  A arma montada: média das peças na escada de qualidades, a cabeça a contar três vezes; cabeça
+  rachada, arma rachada. O material da arma é o da cabeça.
+- **Metal do forno**: sem fole dá ferro pobre; com fole em 20% da queima, ferro forjado; em 60%, aço.
+- **Peças de madeira e couro** (os 20 punhos e hastes): receitas simples sem forma, em `recipe/part/`.
+- **Calor no inventário**: o item atualiza a sua faixa (frase na descrição: "Ao rubro", "A arrefecer",
+  "Frio") e, sem tenaz no inventário, queima meio coração a cada 2 s enquanto estiver ao rubro.
+
+### Desvios do §4
+
+- **O metal quente não se vê por um renderer de entidade de bloco**: vê-se pelo estado `holding` (uma
+  barra no modelo, brilhante se a forja arde) e por partículas. Um renderer em 1.21.11 (estados de
+  renderização) não se podia verificar sem abrir o jogo.
+- **Um bloco e uma entidade de bloco para as seis estações**, em vez de seis classes: menos código de
+  registo nos dois loaders; a tina, a mó e a bancada não têm entidade de bloco.
+- **A mó** não usa a duração de uso de um item: segurar o clique direito num bloco repete o uso de 4
+  em 4 ticks, e cada uso é uma passagem. Afiar de mais custa qualidade (as peças não têm durabilidade).
+- **A tenaz** não é a mão que tira: basta trazê-la no inventário (gasta-se a cada peça quente tirada).
+- **O molde** roda-se com a tenaz na mão ou agachado de mão vazia (agachado com um item na mão o jogo
+  não chama o bloco); o martelo bate com clique **direito** (o esquerdo partiria o bloco).
+- **O que se forja diz-se por regra** (massa da peça) com exceções em `rules.json`, não peça a peça.
+- A mó chama-se `grinding_wheel` (o `grindstone` vanilla fica como está).
+- As peças quentes dentro de um baú não atualizam a frase do calor até voltarem a um inventário de jogador.
+
+### Por fazer (fase 2)
+
+- **Nada foi visto dentro do jogo**: os modelos dos blocos, o ecrã da bancada e os ícones das peças só
+  foram compilados e verificados por testes de ficheiros; os quatro ícones novos (martelo, tenaz, lupa,
+  barra) foram vistos na folha do itemsmith. Ver com `runClientGameTest` quando o utilizador pedir.
+- O NeoForge só foi compilado; os GameTests correram no Fabric.
+- Sem renderer para a peça sobre a forja e a bigorna (ver desvios); sem animação do fole.
+- Aço caldeado, aço temperado e bronze só existem no criativo (o cobre dá "bronze" na forja, sem liga).
+- Sucata (armas e ferramentas velhas) no forno de fundição: não feito.
+- As peças não têm receita de livro nem guia além das frases da barra de ação e das descrições.
+- O clique dos jogadores nos blocos não tem GameTest próprio (os testes chamam os mesmos métodos do
+  servidor que o clique chama, e o menu da bancada com um jogador falso).
