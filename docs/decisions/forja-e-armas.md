@@ -1,0 +1,233 @@
+# Forja e armas: armas por peças, fabricadas passo a passo
+
+Estado: decisão tomada, implementação por fases (§10). Branch `feat/forja-e-armas`, sobre
+`feat/sistema-de-itens`.
+
+> Pedido: "As nossas armas estão uma tristeza." Variedade quase interminável de armas medievais
+> **realistas** (Mount & Blade: Warband e Bannerlord como modelos), fabricadas por um **processo**
+> que o jogador e os aldeões seguem (não uma crafting table), com interações dentro e fora do ecrã,
+> e abas próprias no criativo. Os escudos: X formatos base, variados pelos estandartes de fação.
+
+## 1. O que isto casa
+
+| Sistema que já existe | Como entra |
+|---|---|
+| Árvores de tropas (129 tropas, 8 culturas, `troop/<cultura>/*.json`) | hoje usam `minecraft:iron_sword` e afins; passam a pedir uma **arma nossa** por família, material e qualidade (§7) |
+| Ofícios próprios (`OwnProfession`, postos de trabalho nossos) | novo ofício **ferreiro de armas**, com as estações da forja como postos (§5) |
+| Economia da vila (cadeias de produção, stock) | o ferreiro consome ferro e carvão do stock e produz armas; a guarnição paga o kit das promoções com elas (§7) |
+| Culturas (cores heráldicas) | variantes culturais das peças e o estandarte nos escudos (§6) |
+| `tools/itemsmith` (ícone, equipado, 3D, no boneco) | desenha as peças em camadas e mostra qualquer combinação sem abrir o jogo (§8) |
+| Kit de UI | a bancada do armeiro (montagem) |
+
+## 2. A arma é uma receita, não um item
+
+Um só item por classe de porte, e a arma em si é **dados no stack**:
+
+- Itens: `citymustgrow:weapon` (corpo a corpo), mais tarde `ranged_weapon` e `shield`.
+- Componente de dados `citymustgrow:weapon` no stack: `{family, head, guard, grip, pommel,
+  material, quality, maker, variation}`. Os atributos (dano, velocidade, alcance, peso,
+  durabilidade) **calculam-se** das peças (core, puro, testável) e são escritos no stack como
+  `ItemAttributeModifiers`, nome e descrição. Nada de milhares de itens registados.
+- Tudo em data pack:
+  - `weapon_part/<slot>/<id>.json`: slot (`head`, `guard`, `grip`, `pommel`), família(s) que
+    aceita, etiquetas (`heavy_head`, `two_hand_shaft`, …), massa (g), comprimento (cm), tipo de
+    dano e multiplicadores, e a camada de textura;
+  - `weapon_family/<id>.json`: que slots tem, porte (1 mão, 2 mãos, híbrida, haste), perícia;
+  - `weapon_material/<id>.json`: ferro pobre, ferro forjado, aço, aço temperado, bronze… (dureza,
+    massa, durabilidade, cor da tinta);
+  - `weapon_quality/<id>.json`: enferrujada, rachada, comum, equilibrada, temperada, obra-prima.
+
+### Famílias (primeira leva)
+
+Espada de uma mão, espada bastarda (híbrida), espada de duas mãos, facalhão/messer, machado de uma
+mão, machado de duas mãos, maça, martelo de guerra, lança, pique, alabarda/podão, adaga. Mais tarde:
+arcos, bestas e arremesso (as pontas de flecha são peças: bodkin, larga, romba).
+
+### Realismo (regras, não gosto)
+
+- **Compatibilidade por etiquetas**: uma cabeça pesada exige haste de duas mãos; uma lâmina de
+  espada não entra numa haste de lança. Combinação inválida não se monta.
+- **Massa e equilíbrio**: massa total = soma das peças × material. O ponto de equilíbrio calcula-se
+  das massas e posições; longe da guarda, a arma fica mais lenta. O pomo existe para isto.
+  Limites históricos por família (espada de uma mão 0,9–1,3 kg; longa 1,2–1,7 kg; montante até
+  3,2 kg): fora deles a combinação é recusada.
+- **Variação de feitura**: `variation` (semente) mexe ±5–10% no comprimento e na massa. Duas
+  espadas do mesmo desenho nunca são iguais.
+- **Sem fantasia**: perfis tirados das tipologias históricas (Oakeshott para espadas; cabeças de
+  haste reais: alabarda, podão, glaive, partisan, pique). Referência de formas, épocas e medidas:
+  a lista de armas medievais da Wikipédia (<https://en.wikipedia.org/wiki/List_of_medieval_weapons>);
+  as fotografias servem só de referência ao desenhar, não entram no repositório.
+
+## 3. Tipos de dano
+
+Três, como no Mount & Blade, sobre a armadura vanilla (sem sistema de combate novo):
+
+| Tipo | Contra armadura | Extra |
+|---|---|---|
+| Corte | dano cheio em alvo sem armadura; a armadura conta por inteiro | machados: dano a dobrar no escudo e desativam-no |
+| Perfuração | ignora parte da armadura (por defeito 35%) | lanças: mais alcance |
+| Concussão | ignora mais armadura (50%), menos dano base | mais recuo; um aldeão/soldado nosso cai **inconsciente** em vez de morrer (fica para a fase 4) |
+
+Implementação: um `DamageType` por tipo (data pack) e um ponto único que aplica o golpe da arma.
+
+## 4. O fabrico (jogador)
+
+Uma cadeia de estações, cada uma um bloco nosso com entidade de bloco. Passos fora do ecrã sempre
+que possível; ecrã só na montagem.
+
+| # | Estação | O que se faz | Interação |
+|---|---|---|---|
+| 1 | **Forno de fundição** (bloomery) | minério/sucata + carvão → lupa de ferro; o fole sobe o calor | no mundo: carregar, acender, dar ao fole (clique) |
+| 2 | **Forja** (fornalha de carvão) | aquecer lingote ou lupa → **metal ao rubro** | no mundo: pousar com clique, ver a cor mudar, tirar com a **tenaz** |
+| 3 | **Bigorna do armeiro** | martelar o metal ao rubro até à forma de uma **peça** (lâmina, cabeça de machado…) | no mundo: escolher o molde (clique na bigorna vazia roda os moldes), bater com o **martelo**; cada golpe avança, golpe com o metal frio estraga |
+| 4 | **Tina de têmpera** | mergulhar a peça quente | no mundo: a altura certa (cor do metal) dá melhor qualidade; cedo ou tarde de mais, pior |
+| 5 | **Mó** | afiar lâminas | no mundo: segurar clique; afiar de mais gasta |
+| 6 | **Bancada do armeiro** | montar cabeça + guarda + punho/haste + pomo | **ecrã** (kit de UI): escolhe peças, vê atributos e avisos de equilíbrio antes de montar |
+
+- **Metal ao rubro** é um estado no stack (componente `heat`, com o tick em que arrefece): fora da
+  forja arrefece; queima a mão sem tenaz.
+- **Qualidade** sai do processo: golpes certos, têmpera na altura certa e afiação dão `equilibrada`
+  a `obra-prima`; erros dão `rachada`. Não é sorteio puro: perícia do jogador conta.
+- Guardas, punhos e pomos menores fazem-se na bigorna (metal) ou por receita simples (madeira,
+  couro), para a cadeia não ser cansativa em tudo.
+- As armas vanilla continuam a existir; as nossas são melhores e mais variadas.
+
+## 5. O fabrico (aldeões)
+
+- Ofício novo `weaponsmith` (ferreiro de armas) em `OwnProfession`, com a **bigorna do armeiro**
+  como posto de trabalho; a oficina (família nova no `WorkshopGenerator`: **forja**) tem as seis
+  estações.
+- O ferreiro **segue os mesmos passos, à vista**: vai à forja, espera o metal, leva-o à bigorna,
+  martela (animação e som), tempera, afia, monta. Um passo de cada vez, com tempos próprios
+  (`RoutineGoal`/trabalho do ofício); o resultado entra no stock da vila.
+- O que ele faz decide-se pela procura: o que a guarnição precisa para as promoções (família e
+  material pelo nível da tropa), depois o que se vende.
+- Offline (simulação) é uma cadeia de produção comum (ferro + carvão → arma), sem passos.
+- O jogador pode usar as estações da oficina da vila se a vila o deixar (boa fama), e o ferreiro
+  vende peças e armas (as ofertas do ofício).
+
+## 6. Escudos
+
+- Formatos base (6): redondo, lágrima (kite), triangular (heater), pavês, vime, broquel. Cada um
+  com cobertura, durabilidade, peso e se serve a cavalo.
+- Camadas: base (tábuas, vime, couro, metal) + **estandarte da fação/cultura** (cores e símbolo, as
+  cores heráldicas da cultura da vila) + reforço (borda e umbo: couro cru, ferro, latão = nível).
+- As tábuas à vista, como no escudo vanilla; proporções vanilla (decisão `itens-do-mod.md` §4.1).
+
+## 7. Quem usa o quê
+
+- `troop/*.json`: o campo `equipment.mainhand` passa a aceitar
+  `{"weapon": {"family": "arming_sword", "material": "iron", "quality": "common"}}` além de um id de
+  item. As peças escolhem-se pela cultura e por uma semente do soldado: milícia com ferro pobre e
+  qualidade gasta, elite com aço e peças ornadas.
+- Promoção de uma tropa: o kit pede a arma ao stock da vila; sem ela, paga em ferro como hoje (para
+  as vilas sem ferreiro não ficarem presas).
+- Saves antigos e data packs sem armas nossas: continuam com o item vanilla.
+
+## 8. Arte e pré-visualização
+
+- Ícone: **camadas por peça** (uma textura 16x16 por peça, desenhadas pelo `itemsmith`), compostas
+  pelo modelo de item do 1.21.4+: `minecraft:composite` de `minecraft:select` sobre as *strings* de
+  `custom_model_data` (uma por slot), tingidas pelo material (`tints` de `custom_model_data`).
+  Confirmado no jarro do 1.21.11 que `select` e `tints` existem (`items/leather_helmet.json`).
+  Armas de haste e de duas mãos: textura 32x32 no mesmo esquema.
+- As silhuetas das cabeças seguem os objetos reais da lista de armas medievais da Wikipédia
+  (<https://en.wikipedia.org/wiki/List_of_medieval_weapons>): antes de desenhar uma família, abrir a
+  fotografia e depois comparar a folha com ela.
+- `itemsmith`: `weapon FAMÍLIA --head … --guard … --grip … --pommel … --material …` compõe e mostra
+  qualquer combinação (ícone, 3D e no boneco); `weapons --sheet` mostra uma folha de combinações
+  para revisão.
+
+## 9. Abas do criativo
+
+Abas próprias (nos dois loaders), em vez de espalhar pelos separadores vanilla:
+
+| Aba | Conteúdo |
+|---|---|
+| City Must Grow: Vila | mapa do reino, mesas e postos da vila, contratos |
+| City Must Grow: Forja | estações da forja, ferramentas (martelo, tenaz), metais, peças |
+| City Must Grow: Armas | uma amostra de cada família × material (montadas), escudos |
+| City Must Grow: Vestes | Veste de Peregrino e futuros conjuntos |
+
+## 10. Fases
+
+| Fase | O quê | PR |
+|---|---|---|
+| 1 | Abas do criativo; modelo da arma no core (peças, materiais, qualidade, regras, atributos); item `weapon` com o componente; data pack da primeira leva; ícones por camadas (itemsmith + modelo composto); tipos de dano | primeira |
+| 2 | Estações da forja e o processo do jogador (§4): metal ao rubro, martelar, temperar, afiar, bancada com ecrã | segunda |
+| 3 | Ferreiro de armas aldeão a seguir o processo, oficina da forja, economia, tropas com as nossas armas (§5, §7) | terceira |
+| 4 | Escudos por formato + estandarte; armas à distância por peças; inconsciência por concussão | quarta |
+
+## 11. Decisões em aberto (com o default escolhido)
+
+| Questão | Default |
+|---|---|
+| As armas vanilla desaparecem? | Não. Ficam; as tropas é que passam às nossas (fase 3). |
+| Época | Séculos XI–XV misturados por cultura (planície mais tardia, neve e taiga mais antigas). |
+| O ferreiro aldeão fabrica à vista ou só pela economia? | À vista quando há jogador perto (entidade carregada); pela cadeia de produção quando não. |
+| Quanta perícia do jogador pesa na qualidade? | Muito: o processo decide dois terços, o material um terço. |
+| Combate novo (direções de golpe, estamina)? | Não nesta decisão: só tipos de dano sobre o combate vanilla. |
+
+## 12. Feito na fase 1
+
+- **Core** (`core.weapon`): `Part`, `Family`, `Material`, `Quality`, `WeaponRecipe`, `WeaponStats`,
+  `Armoury` (regras do §2 e `refusals`, que diz **porquê** uma combinação é recusada) e `HitRules`
+  (todos os números dos tipos de dano num só registo).
+- **Data pack**: 12 famílias, 89 peças (48 cabeças, 11 guardas, 20 punhos/hastes, 10 pomos),
+  6 materiais (inclui aço caldeado), 6 qualidades. O id de uma peça é o nome do ficheiro.
+  **23 640 receitas válidas** (famílias x peças que cabem x materiais x qualidades), contadas pelas
+  próprias regras em `ShippedWeaponsTest`. As famílias de haste e de cabo têm poucas combinações
+  (pique 8, machado de duas mãos 6, por material): só cabeça x haste.
+- **Item** `citymustgrow:weapon` com o componente `citymustgrow:weapon` (persistente e sincronizado).
+  `WeaponItem.stack` escreve atributos (dano, velocidade, alcance por `entity_interaction_range`,
+  recuo na concussão), durabilidade, nome, descrição, `custom_model_data` e o tipo de dano.
+- **Tipos de dano**: `damage_type/{cut,pierce,blunt}.json` e um só ponto, `WeaponItem.getAttackDamageBonus`.
+- **Abas**: Vila, Forja, Armas, Vestes, nos dois loaders, a partir de uma só lista
+  (`common.item.CreativeTabs`). Os itens do mod saíram das abas vanilla.
+- **Ícones**: `itemsmith weapon` e `itemsmith weapons` (camadas, modelos e `items/weapon.json`).
+- **Testes**: `ArmouryTest` e `HitRulesTest` (core), `ShippedWeaponsTest` (common: data pack, contagens,
+  cada peça com textura, modelo, caso no modelo composto e nomes nas duas línguas), dois GameTests
+  (`a_weapon_is_a_recipe_on_a_stack_with_all_it_comes_to`, `a_thrust_goes_through_armour_that_turns_a_cut`)
+  e `tests/test_weapons.py` no itemsmith.
+
+Factos corrigidos e desvios:
+
+- Esquema real do modelo de item (visto nas classes do 1.21.11): `{"type": "minecraft:composite",
+  "models": [...]}`; cada um `{"type": "minecraft:select", "property": "minecraft:custom_model_data",
+  "index": n, "cases": [{"when": "...", "model": {...}}], "fallback": {"type": "minecraft:empty"}}`;
+  tinta `{"type": "minecraft:custom_model_data", "index": 0, "default": -1}`.
+- **Molduras**: uma peça desenha-se por *moldura* e a *string* de cada slot é `moldura/peça`.
+  `sword`, `longsword` e `dagger` a 16x16; `haft` (machado, maça e martelo de uma mão), `pole`
+  (alabardas e machados de duas mãos) e `spear` (lanças e piques) a **32x32**. As cabeças de haste
+  desenham-se como polígonos nos eixos da própria arma (ao longo da haste e para o lado do gume).
+- **Armadura ignorada = dano a mais**, calculado da armadura do alvo em `Item.getAttackDamageBonus`
+  (sem mixin, igual nos dois loaders, para jogadores e mobs). O GameTest confirma que o resultado é
+  o da armadura reduzida (35% e 50%). É uma aproximação: outro efeito que escale o golpe entre os
+  dois passos altera o resultado.
+- O nome vai em `item_name` (não `custom_name`, que apareceria em itálico como item renomeado).
+- O tipo de dano escreve-se no stack como chave; depois de gravado ou enviado volta como *holder* do
+  registo (o mesmo tipo, mas o componente deixa de ser igual byte a byte: dois stacks da mesma
+  receita, um novo e um carregado, não empilham; as armas não empilham de qualquer modo).
+- Os limites de massa verificam-se na arma nominal; a variação de feitura (±7,5%) aplica-se depois e
+  só à cabeça (comprimento e massa).
+- O dano a dobrar do machado no escudo é desgaste extra aplicado ao escudo levantado; desativá-lo é
+  do componente vanilla `weapon` do stack.
+- Peças acrescentadas a partir da referência: acha de armas (pollaxe) e fauchard na família da
+  alabarda, francisca no machado de uma mão, ponta de lança de cavaleiro na lança e no pique.
+
+Por fazer (fase 1):
+
+- **Nada foi visto dentro do jogo** (regra: só testes sem janela): o modelo composto, as tintas e as
+  abas do criativo estão verificados contra as classes do jogo e por testes de ficheiros, não num
+  cliente a correr. É a primeira coisa a ver com `runClientGameTest` quando o utilizador o pedir.
+- O machado a desativar um escudo levantado não tem GameTest (só se verifica que o stack leva o
+  componente); o desgaste a dobrar do escudo não está testado.
+- Ícones que ainda se leem mal: o martelo de Lucerna (uma cruz), a francisca (pouco distinta do
+  machado barbado), e o machado dinamarquês e o de galloglass, quase iguais entre si. No boneco, uma
+  alabarda aparece do tamanho de uma espada (o boneco segura o ícone, não a arma à escala).
+- O **mangual** (flail) da referência pede uma família nova (cabeça presa por corrente): não feito.
+- Armas de duas mãos e de haste: só atributo e descrição, sem bloquear a outra mão.
+- A aba Forja só tem o forno de carvão até à fase 2.
+- Num cliente ligado a um servidor dedicado, a aba Armas lê os ficheiros do próprio mod
+  (`Armouries.shipped`), não os data packs do servidor; a leitura está testada a partir de pastas
+  (`ShippedWeaponsTest`), não de dentro do jar.

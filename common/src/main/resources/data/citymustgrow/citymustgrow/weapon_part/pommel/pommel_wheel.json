@@ -1,0 +1,10 @@
+{
+  "slot": "pommel",
+  "families": [
+    "arming_sword",
+    "bastard_sword",
+    "two_handed_sword"
+  ],
+  "mass": 260,
+  "length": 5
+}

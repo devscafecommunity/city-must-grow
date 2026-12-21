@@ -1,0 +1,14 @@
+{
+  "slot": "head",
+  "families": [
+    "arming_sword"
+  ],
+  "tags": [
+    "blade"
+  ],
+  "mass": 720,
+  "length": 80,
+  "damage": "cut",
+  "damage_multiplier": 1.05,
+  "speed_multiplier": 0.98
+}

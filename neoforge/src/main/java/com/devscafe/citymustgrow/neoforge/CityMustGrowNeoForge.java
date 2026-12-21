@@ -82,6 +82,10 @@ public final class CityMustGrowNeoForge {
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID,
                         mod.offersReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.weapon.WeaponReloadListener.ID,
+                        mod.weaponReloadListener()));
+        registerWeaponsAndTabs(modBus);
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
             var result = mod.onEntityUse(event.getEntity(), event.getHand(), event.getTarget());
             if (result != InteractionResult.PASS) {
@@ -118,8 +122,8 @@ public final class CityMustGrowNeoForge {
 
     /**
      * The mod's own trades (decision oficios-proprios): each one's workstation block and item, its job
-     * site and its profession, in the order the registries open; the workstations in the functional
-     * blocks' tab.
+     * site and its profession, in the order the registries open; the workstations in the mod's
+     * own tabs.
      */
     private static void registerOwnProfessions(IEventBus modBus) {
         var professions = com.devscafe.citymustgrow.common.profession.OwnProfession.values();
@@ -146,13 +150,6 @@ public final class CityMustGrowNeoForge {
                     helper.register(own.professionKey(), own.createProfession());
                 }
             });
-        });
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
-                for (var own : professions) {
-                    event.accept(own.block().asItem());
-                }
-            }
         });
     }
 
@@ -249,20 +246,43 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    /**
+     * Weapons by parts (decision forja-e-armas): the stack's component and the one item that carries
+     * it; and the mod's own creative tabs, whose contents {@code CreativeTabs} says for both loaders.
+     */
+    private static void registerWeaponsAndTabs(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.DATA_COMPONENT_TYPE, helper -> {
+                var type = com.devscafe.citymustgrow.common.weapon.WeaponComponent.create();
+                helper.register(com.devscafe.citymustgrow.common.weapon.WeaponComponent.ID, type);
+                com.devscafe.citymustgrow.common.weapon.WeaponComponent.bind(type);
+            });
+            event.register(Registries.ITEM, helper -> {
+                var item = com.devscafe.citymustgrow.common.weapon.WeaponItem.create();
+                helper.register(com.devscafe.citymustgrow.common.weapon.WeaponItem.KEY, item);
+                com.devscafe.citymustgrow.common.weapon.WeaponItem.bind(item);
+            });
+            event.register(Registries.CREATIVE_MODE_TAB, helper -> {
+                for (var tab : com.devscafe.citymustgrow.common.item.CreativeTabs.values()) {
+                    helper.register(tab.key(), net.minecraft.world.item.CreativeModeTab.builder()
+                            .title(tab.title())
+                            .icon(tab.icon())
+                            .displayItems((parameters, output) -> output.acceptAll(tab.contents()))
+                            .build());
+                }
+            });
+        });
+    }
+
     private static void registerKingdomMap(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
             var item = com.devscafe.citymustgrow.common.map.KingdomMapItem.create();
             helper.register(com.devscafe.citymustgrow.common.map.KingdomMapItem.KEY, item);
             com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(item);
         }));
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.map.KingdomMapItem.get());
-            }
-        });
     }
 
-    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items, the combat tab. */
+    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items. */
     private static void registerPilgrimsGarb(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
             var hood = com.devscafe.citymustgrow.common.item.Wearables.createHood();
@@ -275,13 +295,6 @@ public final class CityMustGrowNeoForge {
             helper.register(com.devscafe.citymustgrow.common.item.Wearables.BOOTS_KEY, boots);
             com.devscafe.citymustgrow.common.item.Wearables.bind(hood, cloak, leggings, boots);
         }));
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.COMBAT)) {
-                for (var item : com.devscafe.citymustgrow.common.item.Wearables.all()) {
-                    event.accept(item);
-                }
-            }
-        });
     }
 
     private static void registerVillageChest(IEventBus modBus) {

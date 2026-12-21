@@ -1,0 +1,19 @@
+{
+  "slots": [
+    "head",
+    "guard",
+    "grip",
+    "pommel"
+  ],
+  "hold": "one_hand",
+  "min_mass": 200,
+  "max_mass": 550,
+  "damage": 3.5,
+  "speed": 2.4,
+  "durability": 300,
+  "balance": 3.8,
+  "balance_penalty": 0.05,
+  "hand": 0,
+  "head_extends": true,
+  "frame": "dagger"
+}

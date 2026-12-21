@@ -1,0 +1,13 @@
+{
+  "slot": "head",
+  "families": [
+    "messer"
+  ],
+  "tags": [
+    "blade"
+  ],
+  "mass": 680,
+  "length": 76,
+  "damage": "cut",
+  "damage_multiplier": 1.03
+}

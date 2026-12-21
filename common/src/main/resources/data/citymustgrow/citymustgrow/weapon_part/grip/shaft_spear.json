@@ -1,0 +1,12 @@
+{
+  "slot": "grip",
+  "families": [
+    "spear"
+  ],
+  "tags": [
+    "pole_shaft",
+    "two_hand_shaft"
+  ],
+  "mass": 1000,
+  "length": 190
+}

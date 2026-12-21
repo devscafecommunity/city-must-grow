@@ -1,0 +1,11 @@
+{
+  "slot": "grip",
+  "families": [
+    "messer"
+  ],
+  "tags": [
+    "one_hand_grip"
+  ],
+  "mass": 95,
+  "length": 11
+}

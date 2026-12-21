@@ -1,0 +1,13 @@
+{
+  "slot": "head",
+  "families": [
+    "mace"
+  ],
+  "tags": [
+    "mace"
+  ],
+  "mass": 620,
+  "length": 10,
+  "damage": "blunt",
+  "damage_multiplier": 0.95
+}

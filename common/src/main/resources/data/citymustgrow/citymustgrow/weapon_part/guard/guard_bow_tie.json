@@ -1,0 +1,10 @@
+{
+  "slot": "guard",
+  "families": [
+    "arming_sword",
+    "bastard_sword",
+    "two_handed_sword"
+  ],
+  "mass": 150,
+  "length": 18
+}

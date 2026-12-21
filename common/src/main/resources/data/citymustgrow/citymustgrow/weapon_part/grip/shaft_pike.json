@@ -1,0 +1,13 @@
+{
+  "slot": "grip",
+  "families": [
+    "pike"
+  ],
+  "tags": [
+    "pole_shaft",
+    "pike_shaft",
+    "two_hand_shaft"
+  ],
+  "mass": 2700,
+  "length": 420
+}

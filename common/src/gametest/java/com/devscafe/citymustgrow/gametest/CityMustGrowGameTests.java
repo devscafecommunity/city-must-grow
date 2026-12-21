@@ -285,6 +285,8 @@ public final class CityMustGrowGameTests {
             new Entry("the_kingdoms_map_shows_the_villages_and_their_caravans",
                     MapGameTests::theKingdomsMapShowsTheVillagesAndTheirCaravans),
             new Entry("the_pilgrims_garb_equips_into_its_slots", ItemGameTests::thePilgrimsGarbEquipsIntoItsSlots),
+            new Entry("a_weapon_is_a_recipe_on_a_stack_with_all_it_comes_to", WeaponGameTests::aWeaponIsARecipeOnAStackWithAllItComesTo),
+            new Entry("a_thrust_goes_through_armour_that_turns_a_cut", WeaponGameTests::aThrustGoesThroughArmourThatTurnsACut),
             new Entry("caravans_carry_surplus_to_a_hungry_neighbour", NetworkGameTests::caravansCarrySurplusToAHungryNeighbour),
             new Entry("roads_go_round_water_and_pave_only_natural_soil",
                     NetworkGameTests::roadsGoRoundWaterAndPaveOnlyNaturalSoil),

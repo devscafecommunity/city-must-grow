@@ -1,0 +1,12 @@
+{
+  "slot": "head",
+  "families": [
+    "two_handed_sword"
+  ],
+  "tags": [
+    "blade"
+  ],
+  "mass": 1450,
+  "length": 108,
+  "damage": "cut"
+}

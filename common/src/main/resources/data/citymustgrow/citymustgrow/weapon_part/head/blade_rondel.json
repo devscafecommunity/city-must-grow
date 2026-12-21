@@ -1,0 +1,13 @@
+{
+  "slot": "head",
+  "families": [
+    "dagger"
+  ],
+  "tags": [
+    "blade"
+  ],
+  "mass": 170,
+  "length": 32,
+  "damage": "pierce",
+  "damage_multiplier": 1.05
+}

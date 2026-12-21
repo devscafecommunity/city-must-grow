@@ -1,0 +1,16 @@
+{
+  "slot": "head",
+  "families": [
+    "two_handed_axe"
+  ],
+  "tags": [
+    "axe",
+    "heavy_head"
+  ],
+  "requires": [
+    "two_hand_shaft"
+  ],
+  "mass": 850,
+  "length": 24,
+  "damage": "cut"
+}

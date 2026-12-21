@@ -1,0 +1,12 @@
+{
+  "slot": "head",
+  "families": [
+    "war_hammer"
+  ],
+  "tags": [
+    "hammer"
+  ],
+  "mass": 600,
+  "length": 14,
+  "damage": "blunt"
+}
