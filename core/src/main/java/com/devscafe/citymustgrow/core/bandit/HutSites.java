@@ -16,8 +16,14 @@ public final class HutSites {
 
     public static final int REGION = 768;
     static final int MARGIN = 64;
-    /** No hideout this near the world's origin. */
-    public static final int FROM_ORIGIN = 512;
+    /**
+     * No hideout this near the world's origin, where players start. Kept at or under the "Covil"
+     * bounty's own farthest reach ({@code QuestLeads.HIDEOUT_WITHIN}, 400): a capital born close to
+     * the origin (commonly the case) must still have the whole lead band free of the exclusion, or
+     * no hideout can ever stand in reach of it and the mission can never truly be given (fix
+     * bandidos-nao-nascem).
+     */
+    public static final int FROM_ORIGIN = 256;
     static final double SHARE = 0.5;
     private static final long SALT = 0x6A75_7473L;
 
