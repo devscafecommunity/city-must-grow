@@ -65,7 +65,8 @@ final class PlanningGameTests {
         var expectations = Map.of(
                 Blocks.GRASS_BLOCK, Surface.BUILDABLE, Blocks.SAND, Surface.BUILDABLE, Blocks.STONE, Surface.BUILDABLE,
                 Blocks.WATER, Surface.WATER, Blocks.LAVA, Surface.LAVA, Blocks.OAK_PLANKS, Surface.BLOCKED,
-                Blocks.OAK_LOG, Surface.BLOCKED, Blocks.DIRT_PATH, Surface.WAY, Blocks.COBBLESTONE, Surface.BLOCKED);
+                Blocks.OAK_LOG, Surface.BLOCKED, Blocks.DIRT_PATH, Surface.WAY, Blocks.COBBLESTONE, Surface.BLOCKED,
+                Blocks.STONE_SLAB, Surface.BUILDABLE);
         var terrain = new LevelTerrain(helper.getLevel());
         var x = new int[] {2};
         expectations.forEach((block, expected) -> {
