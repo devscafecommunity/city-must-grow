@@ -124,8 +124,11 @@ final class Designs {
 
     /**
      * The forge: a hearth with its chimney at the yard's corner, the fire before it, the smith's
-     * anvil beside it and a quenching trough, under a lean-to off the chimney; its workstations
-     * along the yard.
+     * anvil beside it and a quenching tub, under a lean-to off the chimney; its workstations
+     * along the yard. The fire, the anvil and the tub are the mod's own stations (decision
+     * {@code forja-e-armas}): no job sites, but what a weapon is made at. From the second grade, the
+     * weaponsmith's, a grinding wheel and an armourer's bench stand against the house, across the
+     * standing room from the fire and the anvil, so the whole making of a weapon is within the yard.
      */
     static final class Forge implements WorkshopDesign {
 
@@ -147,13 +150,17 @@ final class Designs {
             for (int y = 1; y <= 5; y++) {
                 yard.set(1, hearth, y, Role.CHIMNEY);
             }
-            yard.set(2, hearth, 1, Role.FURNACE, Facing.SOUTH);
+            yard.set(2, hearth, 1, Role.SMITHS_FORGE, Facing.SOUTH);
             yard.set(2, hearth, 2, Role.MASONRY_SLAB);
             // The anvil, and the trough behind it.
             int anvil = main.get(1);
-            yard.set(2, anvil, 1, Role.ANVIL, s.mainIn());
-            yard.set(1, anvil, 1, Role.CAULDRON);
+            yard.set(2, anvil, 1, Role.SMITHS_ANVIL, s.mainIn());
+            yard.set(1, anvil, 1, Role.QUENCH_TUB);
             yard.spot(3, anvil, Facing.NORTH);
+            if (yard.grade() >= 2 && yard.rows() > 4) {
+                yard.set(4, hearth, 1, Role.GRINDING_WHEEL, Facing.NORTH);
+                yard.set(4, anvil, 1, Role.ARMOURERS_BENCH, Facing.NORTH);
+            }
             var roofed = take(main, 0, 4);
             leanTo(yard, roofed, 2, 3);
             int last = roofed.getLast();

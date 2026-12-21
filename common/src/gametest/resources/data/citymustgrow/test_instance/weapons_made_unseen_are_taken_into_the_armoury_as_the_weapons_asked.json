@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:weapons_made_unseen_are_taken_into_the_armoury_as_the_weapons_asked",
+  "environment": "minecraft:default",
+  "structure": "minecraft:empty",
+  "max_ticks": 100
+}

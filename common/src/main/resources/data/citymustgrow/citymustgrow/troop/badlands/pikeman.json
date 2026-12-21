@@ -20,7 +20,13 @@
   "clothes_color": "#B5562A",
   "insignia": "#3A2A22",
   "equipment": {
-    "mainhand": "minecraft:iron_spear",
+    "mainhand": {
+      "weapon": {
+        "family": "pike",
+        "material": "wrought_iron",
+        "quality": "balanced"
+      }
+    },
     "head": "minecraft:iron_helmet",
     "chest": "minecraft:chainmail_chestplate",
     "legs": "minecraft:chainmail_leggings",

@@ -15,7 +15,7 @@ class ArmouryTest {
     }
 
     private static final List<Slot> ALL = List.of(Slot.HEAD, Slot.GUARD, Slot.GRIP, Slot.POMMEL);
-    private static final Armoury ARMOURY = new Armoury(
+    static final Armoury ARMOURY = new Armoury(
             List.of(new Family("sword", ALL, Hold.ONE_HAND, 900, 1300, 6.0, 1.6, 400, 12, 0.03, 0, true, "sword"),
                     new Family("axe", List.of(Slot.HEAD, Slot.GRIP), Hold.TWO_HAND, 1400, 3000, 10, 0.8, 400, 55, 0.008, 0.3,
                             false, "pole"),

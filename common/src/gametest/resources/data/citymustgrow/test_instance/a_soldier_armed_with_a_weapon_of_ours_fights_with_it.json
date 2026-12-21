@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_soldier_armed_with_a_weapon_of_ours_fights_with_it",
+  "environment": "citymustgrow:defense_solo_spear",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 600
+}

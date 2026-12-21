@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_village_weaponsmith_makes_a_weapon_through_the_stations_and_resumes_when_sent_away",
+  "environment": "citymustgrow:working_hours_smith_solo",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 1500
+}

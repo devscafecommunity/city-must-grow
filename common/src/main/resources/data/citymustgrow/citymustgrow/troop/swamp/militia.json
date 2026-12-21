@@ -19,7 +19,13 @@
   "clothes_color": "#4A5A3A",
   "insignia": "#6A3E6E",
   "equipment": {
-    "mainhand": "minecraft:stone_sword",
+    "mainhand": {
+      "weapon": {
+        "family": "messer",
+        "material": "poor_iron",
+        "quality": "common"
+      }
+    },
     "head": "minecraft:leather_helmet",
     "chest": "minecraft:leather_chestplate"
   },

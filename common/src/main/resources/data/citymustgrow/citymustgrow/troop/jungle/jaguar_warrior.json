@@ -18,7 +18,13 @@
   "clothes_color": "#2E7A4A",
   "insignia": "#D0A030",
   "equipment": {
-    "mainhand": "minecraft:diamond_sword",
+    "mainhand": {
+      "weapon": {
+        "family": "arming_sword",
+        "material": "steel",
+        "quality": "tempered"
+      }
+    },
     "offhand": "minecraft:shield",
     "head": "minecraft:iron_helmet",
     "chest": "minecraft:chainmail_chestplate",
