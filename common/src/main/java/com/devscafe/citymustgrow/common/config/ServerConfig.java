@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.core.app.VillageMerger;
 import com.devscafe.citymustgrow.core.colony.ColonySettings;
 import com.devscafe.citymustgrow.core.colony.Composition;
+import com.devscafe.citymustgrow.core.order.OrderSettings;
 import com.devscafe.citymustgrow.core.village.Boom;
 import com.devscafe.citymustgrow.core.village.Decline;
 import com.devscafe.citymustgrow.core.village.Lifecycle;
@@ -27,15 +28,15 @@ import java.util.function.Consumer;
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                            Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
                            boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom,
-                           boolean mapShowsPlayers, com.devscafe.citymustgrow.core.bandit.BanditSettings bandits) {
+                           boolean mapShowsPlayers, OrderSettings orders) {
 
-    /** Bandits as the mod ships them (decision bandidos-e-desvantagem §6). */
+    /** Villages order what they cannot gather as the mod ships it ({@link OrderSettings#DEFAULT}). */
     public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                         Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
                         boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom,
                         boolean mapShowsPlayers) {
         this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired,
-                vanillaTrading, decline, boom, mapShowsPlayers, com.devscafe.citymustgrow.core.bandit.BanditSettings.DEFAULT);
+                vanillaTrading, decline, boom, mapShowsPlayers, OrderSettings.DEFAULT);
     }
 
     /** The kingdom's map shows the other players (decision mapa-do-reino §6). */
@@ -82,8 +83,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT, true,
-            com.devscafe.citymustgrow.core.bandit.BanditSettings.DEFAULT);
+            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT, true, OrderSettings.DEFAULT);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -148,22 +148,21 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 decline(object(json, "decline"), problems),
                 boom(object(json, "boom"), problems),
                 flag(object(json, "map") == null ? null : object(json, "map").get("show_players"), true),
-                bandits(object(json, "bandits"), problems));
+                orders(object(json, "orders"), problems));
     }
 
-    /** The bandits section (decision bandidos-e-desvantagem §6): the switch and its numbers. */
-    private static com.devscafe.citymustgrow.core.bandit.BanditSettings bandits(JsonObject json, Consumer<String> problems) {
-        var d = com.devscafe.citymustgrow.core.bandit.BanditSettings.DEFAULT;
-        return new com.devscafe.citymustgrow.core.bandit.BanditSettings(json == null || flag(json.get("enabled"), d.enabled()),
-                whole(json, "grace_days", d.graceDays(), 0, problems),
-                whole(json, "cooldown_ticks", (int) d.cooldownTicks(), 0, problems),
-                whole(json, "most_per_day", d.mostPerDay(), 0, problems),
-                whole(json, "base_permille", d.basePermille(), 0, 1000, problems),
-                whole(json, "max_chance_permille", d.maxChancePermille(), 0, 1000, problems),
-                whole(json, "hut_radius", d.hutRadius(), 1, problems),
-                whole(json, "raid_radius", d.raidRadius(), 1, problems),
-                whole(json, "raid_permille", d.raidPermille(), 0, 1000, problems),
-                whole(json, "village_grace_days", d.villageGraceDays(), 0, problems));
+    /** The orders section (decision village-progression §15): the switch and its numbers. */
+    private static OrderSettings orders(JsonObject json, Consumer<String> problems) {
+        var d = OrderSettings.DEFAULT;
+        return new OrderSettings(json == null || flag(json.get("enabled"), d.enabled()),
+                whole(json, "patience_days", d.patienceDays(), 0, problems),
+                whole(json, "reach_days", d.reachDays(), 0, problems),
+                whole(json, "travel_days", d.travelDays(), 1, problems),
+                whole(json, "reserve_emeralds", (int) d.reserveEmeralds(), 0, problems),
+                whole(json, "weekly_units", (int) d.weeklyUnits(), 1, problems),
+                whole(json, "weekly_emeralds", (int) d.weeklyEmeralds(), 0, problems),
+                whole(json, "markup_basis_points", d.markupBasisPoints(), 0, problems),
+                whole(json, "rise_basis_points", d.riseBasisPoints(), 0, problems));
     }
 
     /** The boom section (decision geracao-de-vilas §10): the switch and its numbers. */
@@ -284,18 +283,17 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         var mapJson = new JsonObject();
         mapJson.addProperty("show_players", mapShowsPlayers);
         json.add("map", mapJson);
-        var banditsJson = new JsonObject();
-        banditsJson.addProperty("enabled", bandits.enabled());
-        banditsJson.addProperty("grace_days", bandits.graceDays());
-        banditsJson.addProperty("cooldown_ticks", bandits.cooldownTicks());
-        banditsJson.addProperty("most_per_day", bandits.mostPerDay());
-        banditsJson.addProperty("base_permille", bandits.basePermille());
-        banditsJson.addProperty("max_chance_permille", bandits.maxChancePermille());
-        banditsJson.addProperty("hut_radius", bandits.hutRadius());
-        banditsJson.addProperty("raid_radius", bandits.raidRadius());
-        banditsJson.addProperty("raid_permille", bandits.raidPermille());
-        banditsJson.addProperty("village_grace_days", bandits.villageGraceDays());
-        json.add("bandits", banditsJson);
+        var ordersJson = new JsonObject();
+        ordersJson.addProperty("enabled", orders.enabled());
+        ordersJson.addProperty("patience_days", orders.patienceDays());
+        ordersJson.addProperty("reach_days", orders.reachDays());
+        ordersJson.addProperty("travel_days", orders.travelDays());
+        ordersJson.addProperty("reserve_emeralds", orders.reserveEmeralds());
+        ordersJson.addProperty("weekly_units", orders.weeklyUnits());
+        ordersJson.addProperty("weekly_emeralds", orders.weeklyEmeralds());
+        ordersJson.addProperty("markup_basis_points", orders.markupBasisPoints());
+        ordersJson.addProperty("rise_basis_points", orders.riseBasisPoints());
+        json.add("orders", ordersJson);
         return json;
     }
 

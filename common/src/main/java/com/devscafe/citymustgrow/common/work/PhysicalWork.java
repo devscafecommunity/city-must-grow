@@ -23,7 +23,9 @@ import com.devscafe.citymustgrow.core.work.Seeds;
 import com.devscafe.citymustgrow.core.work.FarmZone;
 import com.devscafe.citymustgrow.core.work.ErrandTask;
 import com.devscafe.citymustgrow.core.work.GatheringTask;
+import com.devscafe.citymustgrow.core.work.GoverningTrades;
 import com.devscafe.citymustgrow.core.work.JobQuota;
+import com.devscafe.citymustgrow.core.work.LandFirst;
 import com.devscafe.citymustgrow.core.work.Mining;
 import com.devscafe.citymustgrow.core.work.Quarrying;
 import com.devscafe.citymustgrow.core.work.TreeFelling;
@@ -608,6 +610,7 @@ public final class PhysicalWork {
         var usual = new LinkedHashMap<ResourceId, Integer>();
         List.of(BUILDER, FARMER, WOODCUTTER, MINER).forEach(job -> usual.put(job, trades.get(job).wanted().applyAsInt(village)));
         var jobs = new LinkedHashMap<>(WorkerAssignment.assign(usual, current, ids));
+        draftForTheLand(village, usual, jobs, candidates, staffed);
 
         int quota = JobQuota.perTrade(VillageLevel.of(village), village.population());
         var extra = new LinkedHashMap<ResourceId, Integer>();
@@ -780,6 +783,48 @@ public final class PhysicalWork {
                 villages.save(village);
             }
         });
+    }
+
+    /**
+     * The land before the stalls ({@link LandFirst}): each land trade the village wants and nobody
+     * holds takes one of its craftsmen around, who joins {@code candidates} with that job in
+     * {@code jobs} and takes up the office like anyone unemployed.
+     */
+    private void draftForTheLand(Village village, Map<ResourceId, Integer> usual, Map<UUID, ResourceId> jobs,
+                                 Map<UUID, Actor> candidates, Map<UUID, Assignment> staffed) {
+        var land = new LinkedHashMap<ResourceId, Integer>();
+        usual.forEach((job, count) -> {
+            if (WORK_OFFICES.containsKey(job)) {
+                land.put(job, count);
+            }
+        });
+        var held = new LinkedHashMap<ResourceId, Integer>();
+        jobs.values().forEach(job -> held.merge(job, 1, Integer::sum));
+        var craftsmen = craftsmenAround(village).stream()
+                .filter(actor -> !staffed.containsKey(actor.getUUID()))
+                .flatMap(actor -> Townsfolk.tradeId(actor.getVillagerData().profession()).stream()
+                        .map(trade -> new LandFirst.Craftsman<>(actor, trade)))
+                .toList();
+        LandFirst.draft(land, held, craftsmen, GoverningTrades.TRADES).forEach((actor, job) -> {
+            candidates.put(actor.getUUID(), actor);
+            jobs.put(actor.getUUID(), job);
+        });
+    }
+
+    /** Grown-ups of the village around at a trade of their own: one of the people, in its census, not serving. */
+    private List<Actor> craftsmenAround(Village village) {
+        var center = village.site().center();
+        var centerPos = new BlockPos(center.x(), center.y(), center.z());
+        return level.getEntitiesOfClass(Actor.class, new AABB(centerPos).inflate(VILLAGE_RADIUS),
+                        actor -> actor.townsfolk() && Townsfolk.grown(actor) && !offDuty.test(actor.getUUID())
+                                && !actor.getVillagerData().profession().is(VillagerProfession.NONE)
+                                && village.census().byBody(actor.getUUID())
+                                        .filter(com.devscafe.citymustgrow.core.village.Inhabitant::living)
+                                        .filter(inhabitant -> !inhabitant.serving()).isPresent())
+                .stream()
+                .sorted(Comparator.comparingDouble((Actor actor) -> actor.blockPosition().distSqr(centerPos))
+                        .thenComparing(Actor::getUUID))
+                .toList();
     }
 
     private static int count(Map<UUID, ResourceId> jobs, ResourceId job) {

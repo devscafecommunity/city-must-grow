@@ -145,6 +145,8 @@
   "citymustgrow.chronicle.merged": "Juntaram-se %s aldeões de uma vila vizinha",
   "citymustgrow.chronicle.caravan_windfall": "Uma caravana trouxe um prémio (%s)",
   "citymustgrow.chronicle.caravan_lot_returned": "A carga de uma caravana voltou (%s)",
+  "citymustgrow.chronicle.materials_ordered": "Encomendou a um mercador (%s)",
+  "citymustgrow.chronicle.materials_arrived": "Chegou a caravana de um mercador (%s)",
   "citymustgrow.chronicle.colony_search_begins": "Começou a procurar terra para uma colónia",
   "citymustgrow.chronicle.colony_site_found": "Encontrou terra para uma colónia (pontuação %s)",
   "citymustgrow.chronicle.colony_search_failed": "Não encontrou terra para uma colónia",

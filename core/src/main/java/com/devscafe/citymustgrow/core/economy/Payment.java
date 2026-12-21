@@ -39,18 +39,33 @@ public final class Payment {
 
     /** The withdrawals that pay the cost, or null if the stock cannot. */
     private static Map<ResourceId, Long> plan(Stockpile stock, Map<MaterialKey, Long> cost, ItemGroups groups) {
-        var available = new LinkedHashMap<>(stock.snapshot());
         var withdrawals = new TreeMap<ResourceId, Long>();
+        return allocateAll(stock, cost, groups, withdrawals).isEmpty() ? withdrawals : null;
+    }
+
+    /**
+     * What the stock still lacks to pay the cost, per key, counted as {@link #tryPay} would pay
+     * (specific items first, cut stone for cobblestone, an item never counted twice); empty when it can pay.
+     */
+    public static Map<MaterialKey, Long> missing(Stockpile stock, Map<MaterialKey, Long> cost, ItemGroups groups) {
+        return allocateAll(stock, cost, groups, new TreeMap<>());
+    }
+
+    /** Allocates every cost from the stock into {@code withdrawals}; returns what each key could not find. */
+    private static Map<MaterialKey, Long> allocateAll(Stockpile stock, Map<MaterialKey, Long> cost, ItemGroups groups,
+                                                      Map<ResourceId, Long> withdrawals) {
+        var available = new LinkedHashMap<>(stock.snapshot());
         var ordered = new TreeMap<MaterialKey, Long>(Comparator.comparing((MaterialKey key) -> key instanceof MaterialKey.Tag)
                 .thenComparing(Comparator.naturalOrder()));
         ordered.putAll(cost);
+        var lacking = new TreeMap<MaterialKey, Long>();
         for (var entry : ordered.entrySet()) {
             long missing = allocate(entry.getKey(), entry.getValue(), available, withdrawals, groups);
             if (missing > 0) {
-                return null;
+                lacking.put(entry.getKey(), missing);
             }
         }
-        return withdrawals;
+        return lacking;
     }
 
     /** Reserves {@code amount} of {@code key} from {@code available}; returns what could not be found. */

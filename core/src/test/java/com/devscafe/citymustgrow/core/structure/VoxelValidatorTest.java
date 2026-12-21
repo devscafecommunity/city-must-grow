@@ -141,4 +141,86 @@ class VoxelValidatorTest {
     private List<Flaw.Kind> kinds(Consumer<Grid> damage) {
         return VoxelValidator.check(house.with(broken(damage)), EVERYONE).stream().map(Flaw::kind).distinct().toList();
     }
+
+    /**
+     * A pen of {@code size} a side: a fence round level ground, with whatever {@code inside} puts in
+     * it. Its gap, if any, is in the middle of its front.
+     */
+    private static StructurePlan pen(int size, boolean gap, java.util.function.Consumer<Grid> inside) {
+        var grid = new Grid(size, 3, size);
+        for (int z = 0; z < size; z++) {
+            for (int x = 0; x < size; x++) {
+                grid.set(x, 0, z, Role.GROUND);
+                boolean edge = x == 0 || z == 0 || x == size - 1 || z == size - 1;
+                boolean opening = gap && z == 0 && x == size / 2;
+                grid.set(x, 1, z, edge && !opening ? Role.RAIL : Role.CLEAR);
+                grid.set(x, 2, z, Role.CLEAR);
+            }
+        }
+        inside.accept(grid);
+        return new StructurePlan(new StructureRecipe("farm", FarmGenerator.VERSION, size, size, "oak", 1L), grid,
+                com.devscafe.citymustgrow.core.building.Facing.NORTH, List.of());
+    }
+
+    private static List<Flaw> traps(StructurePlan plan) {
+        return VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER)).stream()
+                .filter(flaw -> flaw.kind() == Flaw.Kind.TRAPPED).toList();
+    }
+
+    @Test
+    void a_pen_with_no_gap_shuts_in_whoever_stands_in_it() {
+        assertThat(traps(pen(5, false, grid -> { }))).containsExactly(new Flaw(Flaw.Kind.TRAPPED, 1, 1, 1, "villager"));
+        assertThat(traps(pen(5, true, grid -> { }))).isEmpty();
+    }
+
+    @Test
+    void a_channel_no_one_wades_shuts_in_the_side_of_the_field_with_no_gap() {
+        // The first fields: a channel from curb to curb, both gaps on the same side of it.
+        var split = pen(7, true, grid -> {
+            for (int z = 1; z < 6; z++) {
+                grid.set(2, 0, z, Role.WATER);
+                grid.set(2, 1, z, Role.CLEAR);
+            }
+        });
+        assertThat(traps(split)).containsExactly(new Flaw(Flaw.Kind.TRAPPED, 1, 1, 1, "villager"));
+        // Stopped a furrow short of the front, the channel is walked round.
+        split.grid().set(2, 0, 1, Role.GROUND);
+        assertThat(traps(split)).isEmpty();
+    }
+
+    @Test
+    void a_hollow_walled_by_ground_two_high_shuts_in_too() {
+        // Ground two high round a hollow: one set down in it cannot climb out.
+        var grid = new Grid(5, 5, 5);
+        for (int z = 0; z < 5; z++) {
+            for (int x = 0; x < 5; x++) {
+                boolean pit = x >= 1 && x <= 3 && z >= 1 && z <= 3;
+                for (int y = 0; y < 3; y++) {
+                    grid.set(x, y, z, pit && y > 0 ? Role.CLEAR : Role.GROUND);
+                }
+                grid.set(x, 3, z, Role.CLEAR);
+                grid.set(x, 4, z, Role.CLEAR);
+            }
+        }
+        var plan = new StructurePlan(new StructureRecipe("farm", FarmGenerator.VERSION, 5, 5, "oak", 1L), grid,
+                com.devscafe.citymustgrow.core.building.Facing.NORTH, List.of());
+
+        assertThat(traps(plan)).isNotEmpty();
+    }
+
+    @Test
+    void a_shutter_folded_back_against_its_wall_is_walked_past() {
+        // A walk one wide along a wall, out by the gap under a shutter at head height.
+        var hemmed = pen(5, true, grid -> {
+            for (int x = 1; x < 4; x++) {
+                for (int z = 2; z < 4; z++) {
+                    grid.set(x, 1, z, Role.WALL);
+                    grid.set(x, 2, z, Role.WALL);
+                }
+            }
+            grid.set(2, 2, 1, Role.SHUTTER);
+        });
+
+        assertThat(traps(hemmed)).isEmpty();
+    }
 }

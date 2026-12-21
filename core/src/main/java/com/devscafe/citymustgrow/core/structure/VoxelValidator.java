@@ -225,6 +225,7 @@ public final class VoxelValidator {
                 }
             }
         }
+        trapped(grid, agent, reached, flaws);
         for (var bed : plan.anchors(Anchor.Kind.BED)) {
             boolean beside = false;
             for (var cell : new int[][] {{bed.x(), bed.z()}, {bed.x() + bed.facing().dx(), bed.z() + bed.facing().dz()}}) {
@@ -262,6 +263,73 @@ public final class VoxelValidator {
                 flaws.add(new Flaw(Flaw.Kind.NO_PATH, lookout.x(), lookout.y(), lookout.z(), agent.name()));
             }
         }
+    }
+
+    /**
+     * No one is shut in under the open sky: from every place the agent stands there on the ground
+     * (where it may be born, pushed or set down: a field, a yard, a pen) or walks into from outside,
+     * it walks out again. Indoors is left out: there the stock one walks over (barrels, the tables
+     * of a trade) is no ground to this check, and would show pockets no one is in. A walk back from the land around, each step taken the other way,
+     * finds the places with a way out; the first ground place without one is the flaw (playtest
+     * 2026-12-19: a field's water channel, which no villager wades, left half the field with no gap
+     * in its fence, and the farmers in it were shut in for good).
+     */
+    private static void trapped(Grid grid, AgentProfile agent, boolean[] reached, List<Flaw> flaws) {
+        int width = grid.width() + 2;
+        int depth = grid.depth() + 2;
+        int height = grid.height() + 1;
+        var free = new boolean[width * depth * height];
+        var queue = new ArrayDeque<int[]>();
+        for (int z = -1; z <= grid.depth(); z++) {
+            for (int x = -1; x <= grid.width(); x++) {
+                boolean around = x == -1 || x == grid.width() || z == -1 || z == grid.depth();
+                if (around && stands(grid, x, 1, z, agent)) {
+                    free[(depth + z + 1) * width + x + 1] = true;
+                    queue.add(new int[] {x, 1, z});
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            var cell = queue.poll();
+            for (var facing : Facing.values()) {
+                int x = cell[0] + facing.dx();
+                int z = cell[2] + facing.dz();
+                if (x < -1 || x > grid.width() || z < -1 || z > grid.depth()) {
+                    continue;
+                }
+                // A step from (x, y, z) up or down to the cell: up at most stepUp, down at most maxDrop.
+                for (int y = cell[1] - agent.stepUp(); y <= cell[1] + agent.maxDrop(); y++) {
+                    int index = ((y * depth) + z + 1) * width + x + 1;
+                    if (y < 1 || y >= height || free[index] || !stands(grid, x, y, z, agent)
+                            || !clearBetween(grid, new int[] {x, y, z}, cell[0], cell[1], cell[2], agent)) {
+                        continue;
+                    }
+                    free[index] = true;
+                    queue.add(new int[] {x, y, z});
+                }
+            }
+        }
+        for (int y = 1; y < height; y++) {
+            for (int z = 0; z < grid.depth(); z++) {
+                for (int x = 0; x < grid.width(); x++) {
+                    int index = ((y * depth) + z + 1) * width + x + 1;
+                    if (!free[index] && (reached[index] || y == 1) && underSky(grid, x, y, z) && stands(grid, x, y, z, agent)) {
+                        flaws.add(new Flaw(Flaw.Kind.TRAPPED, x, y, z, agent.name()));
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether nothing but air (or what one walks through) is over the cell: one may be set down there from above. */
+    private static boolean underSky(Grid grid, int x, int y, int z) {
+        for (int over = y; over < grid.height(); over++) {
+            if (grid.role(x, over, z).matter() != Role.Matter.OPEN) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether a solid cell is beside the cell, on its level. */
@@ -309,6 +377,11 @@ public final class VoxelValidator {
         }
         if (isLand(grid, x, y, z)) {
             return false;
+        }
+        // A shutter is a trapdoor folded back against its wall: one walks past it, and so does the
+        // game's path-finding (a trapdoor costs nothing to walk through).
+        if (grid.role(x, y, z) == Role.SHUTTER) {
+            return true;
         }
         return switch (grid.role(x, y, z).matter()) {
             case OPEN -> true;

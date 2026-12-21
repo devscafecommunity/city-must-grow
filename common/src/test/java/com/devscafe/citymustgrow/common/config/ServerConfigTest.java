@@ -265,4 +265,24 @@ class ServerConfigTest {
                 .isEqualTo(com.devscafe.citymustgrow.core.colony.ColonySettings.DEFAULT.settlers());
         assertThat(problems).hasSize(2);
     }
+
+    @Test
+    void how_villages_order_what_they_cannot_gather_is_read_written_back_and_can_be_turned_off() {
+        var problems = new ArrayList<String>();
+
+        assertThat(ServerConfig.parse(json("{}"), problems::add).orders())
+                .isEqualTo(com.devscafe.citymustgrow.core.order.OrderSettings.DEFAULT);
+        var config = ServerConfig.parse(json("{\"orders\": {\"enabled\": false, \"patience_days\": 5, \"reach_days\": 7, "
+                + "\"travel_days\": 3, \"reserve_emeralds\": 64, \"weekly_units\": 256, \"weekly_emeralds\": 40, "
+                + "\"markup_basis_points\": 2500, \"rise_basis_points\": 5000}}"), problems::add);
+
+        assertThat(config.orders()).isEqualTo(new com.devscafe.citymustgrow.core.order.OrderSettings(false, 5, 7, 3, 64, 256, 40,
+                2_500, 5_000));
+        assertThat(ServerConfig.parse(config.toJson(), problems::add)).isEqualTo(config);
+        assertThat(problems).isEmpty();
+
+        var bad = ServerConfig.parse(json("{\"orders\": {\"travel_days\": 0, \"weekly_units\": 0}}"), problems::add);
+        assertThat(bad.orders()).isEqualTo(com.devscafe.citymustgrow.core.order.OrderSettings.DEFAULT);
+        assertThat(problems).hasSize(2);
+    }
 }
