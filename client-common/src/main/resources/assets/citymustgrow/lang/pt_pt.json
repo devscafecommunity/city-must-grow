@@ -1815,5 +1815,6 @@
   "citymustgrow.sheet.stat.traded": "Esmeraldas negociadas",
   "citymustgrow.sheet.stat.supervised": "Passos de obra supervisionados",
   "citymustgrow.sheet.stat.relation": "Relação ganha",
-  "citymustgrow.sheet.stat.quests": "Missões cumpridas"
+  "citymustgrow.sheet.stat.quests": "Missões cumpridas",
+  "citymustgrow.steed.not_yours": "É o cavalo de um soldado: não deixa mais ninguém montá-lo"
 }

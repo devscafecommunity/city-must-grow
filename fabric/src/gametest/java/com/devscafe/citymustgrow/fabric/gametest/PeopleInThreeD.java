@@ -25,7 +25,7 @@ import org.lwjgl.glfw.GLFW;
  * Our people whole, in 3D, as Mount &amp; Blade shows its troops (decision ui-kit §figuras): on the
  * villager card, by the census and by the garrison, with their arms and armor, a knight on his
  * armored warhorse; those far away from what the server told, one near as the very body he is, on
- * the very horse he rides. Rows are picked and figures turned with the real mouse. Screenshots in
+ * the very horse he rides, his own warhorse that came with his troop. Rows are picked and figures turned with the real mouse. Screenshots in
  * {@code fabric/build/run/clientGameTest/screenshots}, looked at by hand.
  */
 final class PeopleInThreeD {
@@ -132,23 +132,50 @@ final class PeopleInThreeD {
     }
 
     /**
-     * A knight in the world, riding a horse in gold: his card shows the very body and the very horse
-     * (what he holds and wears now), not what the server would dress one far away in.
+     * A knight in the world comes with his own warhorse and rides it (decision arvores-de-tropas §11):
+     * seen in the world on his horse in iron, then on his card, which shows the very body and the very
+     * horse he rides (what he holds and wears now), not what the server would dress one far away in.
      */
     private static void aKnightNearOnTheHorseHeRides(ClientGameTestContext context, TestDedicatedServerContext server) {
-        server.runCommand("execute as @a at @s run summon minecraft:horse ~ ~ ~4 {Tame:1b,Variant:4,"
-                + "equipment:{saddle:{id:\"minecraft:saddle\",count:1},body:{id:\"minecraft:golden_horse_armor\",count:1}}}");
-        server.runCommand("execute as @a at @s positioned ~ ~ ~4 run citymustgrow debug actor citymustgrow:troop/plains/knight");
-        server.runCommand("execute as @a at @s run ride @e[type=citymustgrow:actor,sort=nearest,limit=1] mount "
-                + "@e[type=minecraft:horse,sort=nearest,limit=1]");
+        // Out on the open flat, away from the village the earlier steps left the player in.
+        server.runCommand("tp @a 400 -60 400 0 10");
+        context.waitTicks(60);
+        server.runCommand("execute as @a at @s positioned ~ ~ ~6 run citymustgrow debug actor citymustgrow:troop/plains/knight");
         context.waitFor(client -> rider(client) >= 0, TIMEOUT_TICKS);
+        // Held still for the picture: the knight and his horse with no mind of their own for now.
+        server.runCommand("execute as @e[type=citymustgrow:actor] run data merge entity @s {NoAI:1b}");
+        server.runCommand("execute as @e[type=minecraft:horse] run data merge entity @s {NoAI:1b}");
+        context.waitTicks(10);
         int entity = context.computeOnClient(PeopleInThreeD::rider);
+        // From his side, six blocks off, as the horse's body is turned: the horse under him whole.
+        String side = context.computeOnClient(client -> {
+            var horse = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(entity).getVehicle();
+            double across = Math.toRadians(horse.yBodyRot);
+            return String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", horse.getX() + 6 * Math.cos(across), horse.getY(),
+                    horse.getZ() + 6 * Math.sin(across));
+        });
+        server.runCommand("tp @a " + side);
+        server.runCommand("execute as @a at @s anchored eyes run tp @s ~ ~ ~ facing entity "
+                + "@e[type=minecraft:horse,sort=nearest,limit=1] feet");
+        context.waitTicks(20);
+        context.getInput().setCursorPos(0, 0);
+        context.takeScreenshot("knight_riding_in_the_world");
         var who = context.computeOnClient(client -> client.level.getEntity(entity).getUUID());
+        String horse = context.computeOnClient(client -> {
+            var vehicle = client.level.getEntity(entity).getVehicle();
+            return vehicle instanceof net.minecraft.world.entity.animal.equine.AbstractHorse ridden
+                    ? net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(
+                            ridden.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.BODY).getItem()).toString()
+                    : "no horse: " + vehicle;
+        });
+        if (!horse.equals("minecraft:iron_horse_armor")) {
+            throw new AssertionError("the knight should ride his own warhorse in iron, he rides " + horse);
+        }
         open(context, card(entity, "Duarte Pereira", "citymustgrow:troop/plains/knight", true,
                 new Face("troop/plains/knight", who, ActorView.Sex.MAN), Gear.NONE));
         assertShowing(context, "the card of a knight riding near");
         assertMounted(context, entity, new Face("troop/plains/knight", who, ActorView.Sex.MAN), Gear.NONE,
-                "minecraft:golden_horse_armor", "the knight riding near");
+                "minecraft:iron_horse_armor", "the knight riding near");
         context.takeScreenshot("figure_card_knight_riding_near");
         context.setScreen(() -> null);
         server.runCommand("kill @e[type=citymustgrow:actor]");

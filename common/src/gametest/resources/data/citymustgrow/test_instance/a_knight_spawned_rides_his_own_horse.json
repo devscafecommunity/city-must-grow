@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_knight_spawned_rides_his_own_horse",
+  "environment": "citymustgrow:cavalry",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 200
+}

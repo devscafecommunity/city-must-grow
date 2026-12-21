@@ -332,7 +332,13 @@ public final class CityMustGrowGameTests {
             new Entry("supervising_a_builder_teaches_engineering_and_speeds_it", SheetGameTests::supervisingABuilderTeachesEngineeringAndSpeedsIt),
             new Entry("the_eloquent_win_more_relation", SheetGameTests::theEloquentWinMoreRelation),
             new Entry("the_sheet_takes_only_the_perks_the_rules_allow", SheetGameTests::theSheetTakesOnlyThePerksTheRulesAllow),
-            new Entry("the_map_shows_where_a_mission_sends_the_player", MapQuestGameTests::theMapShowsWhereAMissionSendsThePlayer));
+            new Entry("the_map_shows_where_a_mission_sends_the_player", MapQuestGameTests::theMapShowsWhereAMissionSendsThePlayer),
+            new Entry("a_knight_spawned_rides_his_own_horse", CavalryGameTests::aKnightSpawnedRidesHisOwnHorse),
+            new Entry("a_mounted_knight_rides_to_his_post", CavalryGameTests::aMountedKnightRidesToHisPost),
+            new Entry("a_knight_gets_off_at_a_door_and_back_on", CavalryGameTests::aKnightGetsOffAtADoorAndBackOn),
+            new Entry("a_mounted_knight_kills_a_zombie_from_the_saddle", CavalryGameTests::aMountedKnightKillsAZombieFromTheSaddle),
+            new Entry("a_player_cannot_take_a_knights_horse", CavalryGameTests::aPlayerCannotTakeAKnightsHorse),
+            new Entry("a_reloaded_knight_keeps_one_horse", CavalryGameTests::aReloadedKnightKeepsOneHorse));
 
     private CityMustGrowGameTests() {
     }
