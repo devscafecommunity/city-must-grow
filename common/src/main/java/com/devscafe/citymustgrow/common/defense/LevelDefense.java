@@ -640,6 +640,9 @@ public final class LevelDefense {
                 .filter(villager -> villager.isDeadOrDying() && !living.contains(villager))
                 .count();
         watchedCivilians.put(village.id(), List.copyOf(watch.civilians()));
+        // The day's ledger, for the chronicle's prose: which foes came, and how many the guards struck down.
+        com.devscafe.citymustgrow.common.chronicle.DayWitness.sighted(level, village,
+                watch.hostiles().stream().filter(hostile -> !known.contains(hostile)).toList(), killedByGuards);
         if (seen + killedByGuards + killed > 0) {
             village.witness(Incidents.Kind.HOSTILES_SEEN, seen);
             village.witness(Incidents.Kind.HOSTILES_KILLED, killedByGuards);
