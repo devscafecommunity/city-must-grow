@@ -15,9 +15,14 @@ from . import armor, icon as icon_mod, layout, render3d, sets
 
 LIGHT_DIR = (-0.4, 0.7, 0.6)
 SKIN = (224, 178, 140, 255)
-# Where a held item sits: beside the right hand, a little in front of the body.
-HAND = (10.5, 13.0, 2.5)
-HELD_SCALE = 0.6
+# Where a held item sits: in front of the chest, overlapping it a little, as a shield is actually
+# carried (the first version put it tiny and loose beside the hip — this is the fix).
+HAND = (3.0, 17.0, 4.6)
+HELD_SCALE = 1.35
+# Rendered this many times oversize, then shrunk down: the painter's algorithm draws hundreds of
+# tiny adjacent unit quads with floating-point corners, and Pillow's own polygon rasteriser leaves
+# thin background-coloured hairlines between them at 1x — invisible once supersampled away.
+SUPERSAMPLE = 3
 
 
 def _mirror(center):
@@ -123,7 +128,7 @@ def _held_quads(icon):
 
 def render(name, yaw=35, pitch=14, scale=9, background=(70, 66, 60, 255)):
     """A worn set (`name` in `itemsmith.sets.SETS`) head to toe, or a held item (any other icon in
-    `itemsmith.icon.ICONS`) beside the hand of an otherwise bare mannequin."""
+    `itemsmith.icon.ICONS`) carried in front of an otherwise bare mannequin."""
     held = name not in sets.SETS
     sheet = None if held else armor.garment(*sets.colors(name))
     quads = _body_quads(sheet, LIGHT_DIR)
@@ -145,14 +150,15 @@ def render(name, yaw=35, pitch=14, scale=9, background=(70, 66, 60, 255)):
         drawn.append((depth, turned, shaded))
     drawn.sort(key=lambda q: q[0])
 
-    size = (int(34 * scale), int(44 * scale))
+    ss = scale * SUPERSAMPLE
+    size = (int(34 * ss), int(44 * ss))
     out = Image.new("RGBA", size, background)
     draw = ImageDraw.Draw(out)
-    ox, oy = size[0] / 2, size[1] - 4 * scale
+    ox, oy = size[0] / 2, size[1] - 4 * ss
     for _, turned, color in drawn:
-        points = [(ox + x * scale, oy - y * scale) for x, y, _ in turned]
+        points = [(ox + x * ss, oy - y * ss) for x, y, _ in turned]
         draw.polygon(points, fill=color, outline=color)
-    return out
+    return out.resize((int(34 * scale), int(44 * scale)), Image.LANCZOS)
 
 
 def views(name, scale=7, yaws=(30, 150, -60)):
