@@ -197,6 +197,12 @@ public final class MapPainter {
         }
     }
 
+    /** The explored land alone under {@code scene}, nothing on it: the Cartographer's Hand draws its plan over it. */
+    public void paintLand(GuiGraphics graphics, Scene scene) {
+        graphics.fill(scene.left(), scene.top(), scene.left() + scene.width(), scene.top() + scene.height(), UNEXPLORED);
+        terrain(graphics, scene);
+    }
+
     /** The land explored: each region's texture, turned and scaled with the view. */
     private void terrain(GuiGraphics graphics, Scene scene) {
         var view = scene.view();

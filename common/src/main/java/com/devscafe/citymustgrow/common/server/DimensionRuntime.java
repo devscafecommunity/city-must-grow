@@ -262,7 +262,8 @@ public final class DimensionRuntime {
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))
                 .decidedBy(village -> config.get().cartographerRequired() ? cartographers.librarianLevelOf(village)
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))
-                .declining(() -> config.get().decline());
+                .declining(() -> config.get().decline())
+                .governedBy(level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.cartography.HandOrdersSavedData.TYPE));
         var groups = new LevelItemGroups();
         var network = NetworkRuntime.create(level, villages, content, storehouses::keep,
                 (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),

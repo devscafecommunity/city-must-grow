@@ -35,6 +35,8 @@ public final class CityMustGrowClient {
     private final BuildZoneOutline zones = new BuildZoneOutline();
     private final com.devscafe.citymustgrow.client.map.KingdomMaps maps = new com.devscafe.citymustgrow.client.map.KingdomMaps();
     private final com.devscafe.citymustgrow.client.village.Highlight highlight = new com.devscafe.citymustgrow.client.village.Highlight();
+    /** The plan of the village the player governs, on the ground while the Cartographer's Hand is held. */
+    private final com.devscafe.citymustgrow.client.cartography.HandOutline hand = new com.devscafe.citymustgrow.client.cartography.HandOutline();
 
     public void onHandshake(Handshake handshake) {
         session.onHandshake(handshake);
@@ -45,6 +47,7 @@ public final class CityMustGrowClient {
         session.onDisconnect();
         status = VillageStatus.OUTSIDE;
         zones.off();
+        hand.update(com.devscafe.citymustgrow.protocol.HandView.NONE);
         maps.leave();
     }
 
@@ -66,6 +69,29 @@ public final class CityMustGrowClient {
     /** The land of the village the player stands in, while they show build zones. */
     public void onBuildZones(BuildZones received) {
         zones.update(received);
+    }
+
+    /**
+     * The server sent the plan of the village the player governs (decision mao-do-cartografo): the
+     * Hand was used (the screen opens), an order was ruled or the plan changed (shown in place if the
+     * screen is open), and in any case the outlines on the ground follow it.
+     */
+    public void onHandView(com.devscafe.citymustgrow.protocol.HandView view) {
+        hand.update(view);
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.cartography.HandScreen screen) {
+            if (view.inside()) {
+                screen.update(view);
+            }
+        } else if (view.open()) {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.cartography.HandScreen(view, CityMustGrowClient::send,
+                    java.util.Optional.of(maps.painter()), maps.dimension()));
+        }
+    }
+
+    /** The plan the Cartographer's Hand shows on the ground. */
+    public com.devscafe.citymustgrow.client.cartography.HandOutline hand() {
+        return hand;
     }
 
     /** The server answered a book request: show it. */
@@ -248,6 +274,7 @@ public final class CityMustGrowClient {
             }
         }
         zones.tick(minecraft);
+        hand.tick(minecraft);
         highlight.tick(minecraft);
         maps.tick(minecraft);
     }

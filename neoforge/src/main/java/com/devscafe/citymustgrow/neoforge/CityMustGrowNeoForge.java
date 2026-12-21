@@ -132,6 +132,7 @@ public final class CityMustGrowNeoForge {
         registerKingdomMap(modBus);
         registerIdentityTag(modBus);
         registerRightToRule(modBus);
+        registerCartographersHand(modBus);
         registerBooks(modBus);
         registerArms(modBus);
         registerStrategistTable(modBus);
@@ -320,6 +321,20 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    /** The Cartographer's Hand (decision mao-do-cartografo): the item and its place in the creative tabs. */
+    private static void registerCartographersHand(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var item = com.devscafe.citymustgrow.common.cartography.CartographersHandItem.create();
+            helper.register(com.devscafe.citymustgrow.common.cartography.CartographersHandItem.KEY, item);
+            com.devscafe.citymustgrow.common.cartography.CartographersHandItem.bind(item);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.cartography.CartographersHandItem.get());
+            }
+        });
+    }
+
     /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
     private static void registerBooks(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
@@ -430,6 +445,12 @@ public final class CityMustGrowNeoForge {
                     }
                 })
                 .playToClient(BuildZones.TYPE, BuildZones.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.HandView.TYPE, com.devscafe.citymustgrow.protocol.HandView.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.HandAct.TYPE, com.devscafe.citymustgrow.protocol.HandAct.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onHandAct(player, payload);
+                    }
+                })
                 .playToServer(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onBuildZonesWatch(player, payload);

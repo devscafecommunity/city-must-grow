@@ -106,8 +106,7 @@ public final class ConstructionService {
             village.plan().remove(roomy.get());
         }
         var lot = plot.map(set -> centred(set, building, blueprint))
-                .or(() -> planner.plan(building, blueprint.width(), blueprint.depth(), lands.apply(village), village.plan(),
-                        terrain, placement));
+                .or(() -> sited(village, building, blueprint, terrain, placement));
         if (lot.isEmpty()) {
             return Outcome.NO_ROOM;
         }
@@ -124,6 +123,37 @@ public final class ConstructionService {
         village.startConstruction(new Construction(lot.get(), blueprint.id(), Orientation.facingCenter(blueprint, lot.get(), center)));
         repository.save(village);
         return Outcome.STARTED;
+    }
+
+    /**
+     * Port: the lands a lot is looked for on in turn ({@link com.devscafe.citymustgrow.core.cartography.Siting}:
+     * the governor's orders); {@link #ANYWHERE}, the village's land alone.
+     */
+    @FunctionalInterface
+    public interface Sites {
+
+        List<Land> lands(Village village, ResourceId building, int width, int depth, Land land);
+
+        Sites ANYWHERE = (village, building, width, depth, land) -> List.of(land);
+    }
+
+    private Sites sites = Sites.ANYWHERE;
+
+    /** Lots are looked for on the lands {@code by} gives (decision mao-do-cartografo). */
+    public ConstructionService sitedBy(Sites by) {
+        this.sites = Objects.requireNonNull(by, "sites");
+        return this;
+    }
+
+    /** The first lot the planner finds on the lands the sites give, tried in turn. */
+    private Optional<Lot> sited(Village village, ResourceId building, Blueprint blueprint, Terrain terrain, Placement placement) {
+        for (var land : sites.lands(village, building, blueprint.width(), blueprint.depth(), lands.apply(village))) {
+            var lot = planner.plan(building, blueprint.width(), blueprint.depth(), land, village.plan(), terrain, placement);
+            if (lot.isPresent()) {
+                return lot;
+            }
+        }
+        return Optional.empty();
     }
 
     /** The lot of {@code blueprint} in the middle of {@code plot}. */

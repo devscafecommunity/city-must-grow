@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_pinned_building_is_tried_before_the_village_s_own_choice",
+  "environment": "citymustgrow:hand",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}

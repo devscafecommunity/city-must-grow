@@ -398,7 +398,14 @@ public final class CityMustGrowGameTests {
                     ReignGameTests::theRightToRuleFoundsAVillageWithItsHallTenSettlersAndAKing),
             new Entry("a_kings_acts_reach_his_village", ReignGameTests::aKingsActsReachHisVillage),
             new Entry("a_famine_lays_the_starved_down", ReignGameTests::aFamineLaysTheStarvedDown),
-            new Entry("a_revolt_throws_the_king_out", ReignGameTests::aRevoltThrowsTheKingOut));
+            new Entry("a_revolt_throws_the_king_out", ReignGameTests::aRevoltThrowsTheKingOut),
+            new Entry("only_the_governor_may_draw_a_village_s_plan", HandGameTests::onlyTheGovernorMayDrawAVillagesPlan),
+            new Entry("a_pinned_building_is_tried_before_the_village_s_own_choice", HandGameTests::aPinnedBuildingIsTriedBeforeTheVillagesOwnChoice),
+            new Entry("land_kept_clear_leaves_the_village_no_room_there", HandGameTests::landKeptClearLeavesTheVillageNoRoomThere),
+            new Entry("a_building_ordered_down_comes_down_first", HandGameTests::aBuildingOrderedDownComesDownFirst),
+            new Entry("a_road_ordered_is_trodden_into_the_ground", HandGameTests::aRoadOrderedIsTroddenIntoTheGround),
+            new Entry("the_cartographers_hand_is_crafted_from_a_compass_a_map_and_gold", HandGameTests::theCartographersHandIsCraftedFromACompassAMapAndGold),
+            new Entry("the_village_proposes_where_the_pinned_house_would_go", HandGameTests::theVillageProposesWhereThePinnedHouseWouldGo));
 
     private CityMustGrowGameTests() {
     }

@@ -915,6 +915,17 @@ revolta. A porta `Governors` diz quem governa uma vila (rei agora, prefeito elei
 - [ ] Fatia 2: rebeldes no mundo e reconquista; comprar a carta numa capital; prioridades e justiça.
 - [ ] Fatia 3: eleições e prefeitos (`WAVE2-ELEICOES`).
 
+## Mão do Cartógrafo (governar a vila)
+
+Decisão: [`decisions/mao-do-cartografo.md`](decisions/mao-do-cartografo.md). Quem governa a vila (o
+prefeito eleito ou o rei do Direito de Reinar) traça-lhe o plano; a vila obedece quando decide e
+quando procura sítio.
+- [x] Fatia 1: o item e o ecrã (mapa do plano, zonas, pino com sítio ou lote proposto, melhorar e
+      demolir, ordem das necessidades, estradas, porquê), ordens guardadas por vila e decididas no
+      servidor, crescimento a obedecer, contornos no chão. Acesso provisório: operador em criativo.
+- [ ] Ligar à porta de governação (`Governors.governs`).
+- [ ] Estradas com nivelamento e pontes; zonas redimensionáveis.
+
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
 

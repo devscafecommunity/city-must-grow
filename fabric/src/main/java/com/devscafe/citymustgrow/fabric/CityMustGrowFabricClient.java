@@ -99,5 +99,7 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(VillageKeys.BUILD_ZONES);
         KeyBindingHelper.registerKeyBinding(VillageKeys.JOURNAL);
         ClientTickEvents.END_CLIENT_TICK.register(client::onClientTick);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.HandView.TYPE,
+                (payload, context) -> client.onHandView(payload));
     }
 }

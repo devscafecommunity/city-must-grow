@@ -71,6 +71,11 @@ public final class CityMustGrowFabric implements ModInitializer {
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.bind(identityTag);
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(identityTag));
+        var cartographersHand = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.cartography.CartographersHandItem.KEY,
+                com.devscafe.citymustgrow.common.cartography.CartographersHandItem.create());
+        com.devscafe.citymustgrow.common.cartography.CartographersHandItem.bind(cartographersHand);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(cartographersHand));
         registerBooks();
         // The Right to Rule (decision direito-de-reinar): the charter, in the tools tab.
         var charter = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.governance.RightToRuleItem.KEY,
@@ -280,6 +285,10 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BuildZonesWatch.TYPE,
                 (payload, context) -> mod.onBuildZonesWatch(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.HandView.TYPE, com.devscafe.citymustgrow.protocol.HandView.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.HandAct.TYPE, com.devscafe.citymustgrow.protocol.HandAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.HandAct.TYPE,
+                (payload, context) -> mod.onHandAct(context.player(), payload));
     }
 
     /**
