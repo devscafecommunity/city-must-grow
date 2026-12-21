@@ -96,6 +96,7 @@ public final class DebugCommand {
                         .then(StructureDebug.command(runtime))
                         .then(IsolationDebug.command())
                         .then(VillageDebug.command(runtime, content))
+                        .then(OrdersDebug.command(runtime))
                         .then(literal("give")
                                 .then(argument("item", IdentifierArgument.id())
                                         .then(argument("amount", IntegerArgumentType.integer(1))

@@ -824,6 +824,16 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
       o que nenhum edifício consegue melhorar (catedral, castelo) faz-se num lote próprio, e a sede
       antiga vem abaixo antes de qualquer obra nova; `debug village room <largura> <fundo>` diz
       quantos sítios servem e porque é que os outros não
+- [x] Encomendas a mercadores (playtest de 2026-12-19: uma vila num mundo superplano parada para
+      sempre com 486 esmeraldas, porque todas as contas pediam pedra e carvão). *Feito*
+      (`feat/encomendas-por-esmeraldas`, complementa o #181): a vila observa o que o próximo
+      edifício lhe falta; passados 3 dias, o que não juntaria em 10 dias ao ritmo visto compra-o
+      com esmeraldas a um mercador, ao preço da curva do mercado com margem (que sobe com a
+      quantidade da semana), com reserva de 32 esmeraldas e limites de 512 unidades e 128
+      esmeraldas por semana; a caravana do mercador (ator e lama) chega 2 dias depois pela borda da
+      terra carregada ou por uma estrada. `debug grow why` mostra a encomenda, `debug orders
+      [place|arrive]` força-a, a crónica do livro regista-a; config `orders` com `enabled`
+      ([decisão](decisions/village-progression.md), §15)
 
 ---
 
