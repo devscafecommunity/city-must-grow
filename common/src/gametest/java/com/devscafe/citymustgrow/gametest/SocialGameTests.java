@@ -334,6 +334,57 @@ final class SocialGameTests {
         helper.succeed();
     }
 
+    /**
+     * {@code /citymustgrow debug social}: an operator reads a person, a player and a village, and
+     * sets a relation and a conduct by hand.
+     */
+    static void anOperatorReadsAndSetsTheSocialLifeOfAVillage(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.SMOOTH_STONE));
+        var level = helper.getLevel();
+        var villager = GameTestSupport.townsfolk(helper, AT.above().east(2));
+        villager.setNoAi(true);
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(AT)), Landscape.PLAINS), "Conversa Lida",
+                level.getSeed(), level.getGameTime());
+        var person = village.census().arrive(village.day());
+        village.census().bind(person.id(), villager.getUUID());
+        villages(helper).save(village);
+        garrisoned(helper, village);
+        var player = connect(helper);
+        var source = level.getServer().createCommandSourceStack().withLevel(level).withEntity(player)
+                .withPosition(player.position());
+        java.util.function.ToIntFunction<String> run = command -> {
+            try {
+                return level.getServer().getCommands().getDispatcher().execute(command, source);
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+                throw helper.assertionException(net.minecraft.network.chat.Component.literal("/" + command + ": " + e.getMessage()));
+            }
+        };
+
+        int set = run.applyAsInt("citymustgrow debug social set relation 50");
+        int brave = run.applyAsInt("citymustgrow debug social set conduct valor 60");
+        int read = run.applyAsInt("citymustgrow debug social");
+        int playerLines = run.applyAsInt("citymustgrow debug social player");
+        int villageLines = run.applyAsInt("citymustgrow debug social village");
+        int noCourtship = run.applyAsInt("citymustgrow debug social set courtship 30");
+        var social = VillagerSocial.social(level);
+        int relation = social.of(village.id()).of(person.id(), player.getUUID()).value();
+        var conduct = social.conduct(player.getUUID());
+
+        player.connection.disconnect(net.minecraft.network.chat.Component.literal("done"));
+        villages(helper).remove(village.id());
+        villager.discard();
+
+        helper.assertTrue(set == 1 && relation == 50, "the relation is set by hand: " + relation);
+        helper.assertTrue(brave == 1 && conduct.valor() == 60 && conduct.generosity() == 0, "the valor is set by hand: " + conduct);
+        helper.assertTrue(read == 6, "a person is read in six lines (who, bonds, village, relation, favour, memory), not " + read);
+        helper.assertTrue(playerLines == 2 && villageLines >= 1, "a player and a village are read: " + playerLines + ", "
+                + villageLines);
+        helper.assertTrue(noCourtship == 0, "no courtship is set for one who courts no one");
+        helper.succeed();
+    }
+
     private static ServerPlayer connect(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "social-tester"), false);

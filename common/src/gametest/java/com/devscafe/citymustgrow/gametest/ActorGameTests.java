@@ -62,6 +62,48 @@ final class ActorGameTests {
         helper.succeed();
     }
 
+    /**
+     * One of the people in a fenced pen walks out by its gate and shuts it behind (playtest
+     * 2026-12-19: vanilla path-finding takes a closed gate for a fence, and yards and fields shut in
+     * whoever was inside).
+     */
+    static void oneOfThePeopleWalksOutOfAPenByItsGateAndShutsIt(GameTestHelper helper) {
+        buildFloor(helper);
+        int low = 18;
+        int high = 30;
+        var gate = new BlockPos(24, 1, low);
+        for (int x = low; x <= high; x++) {
+            for (int z = low; z <= high; z++) {
+                if (x == low || x == high || z == low || z == high) {
+                    helper.setBlock(new BlockPos(x, 1, z), Blocks.OAK_FENCE);
+                }
+            }
+        }
+        helper.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.NORTH));
+        var person = GameTestSupport.townsfolk(helper, CENTER);
+        var out = helper.absolutePos(new BlockPos(24, 1, 8));
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 10 == 0) {
+                person.followOrdersUntil(helper.getLevel().getGameTime() + 20);
+                if (person.getNavigation().isDone()) {
+                    person.getNavigation().moveTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 1.0);
+                }
+            }
+        });
+
+        helper.succeedWhen(() -> {
+            // Out: past the gate's line, on the other side of it from the pen's middle.
+            double inside = helper.absolutePos(CENTER).getZ() + 0.5 - (helper.absolutePos(gate).getZ() + 0.5);
+            double now = person.getZ() - (helper.absolutePos(gate).getZ() + 0.5);
+            helper.assertTrue(now * inside < 0 && Math.abs(now) > 1,
+                    "the person should have walked out of the pen by its gate, is at " + person.blockPosition());
+            helper.assertFalse(helper.getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN),
+                    "the gate should be shut again behind the person");
+            cleanUp(helper, List.of(person));
+        });
+    }
+
     /** A guard fights a hostile with the plain mob melee: sword damage, swing and all. */
     static void aGuardKillsAHusk(GameTestHelper helper) {
         buildFloor(helper);

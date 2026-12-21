@@ -272,7 +272,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     private static void piecesOfItsOwn(ClientGameTestContext context, TestDedicatedServerContext server) {
         context.runOnClient(client -> client.options.hideGui = true);
         server.runCommand("forceload add 96 96 144 120");
-        for (var piece : new String[][] {{"102", "farm/v1/11x11/1f0b/oak"}, {"116", "well/v1/7x7/1f0b/oak_stone"},
+        for (var piece : new String[][] {{"102", "farm/v2/11x11/1f0b/oak"}, {"116", "well/v1/7x7/1f0b/oak_stone"},
                 {"126", "market/v1/11x11/1f0b/oak_stone"}}) {
             server.runCommand("execute positioned " + piece[0] + " -60 100 run citymustgrow debug structure raise citymustgrow:generated/"
                     + piece[1] + "/0000000000000003");
