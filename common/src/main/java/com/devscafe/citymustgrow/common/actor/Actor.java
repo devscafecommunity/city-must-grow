@@ -127,6 +127,12 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         getNavigation().setCanOpenDoors(true);
     }
 
+    /** The people's way-finding: through doors and fence gates ({@link ActorNavigation}). */
+    @Override
+    protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        return new ActorNavigation(this, level);
+    }
+
     /**
      * Paths never go through water and keep off its edge (second playtest: guards and golems
      * walked into rivers and were stuck there). A mob already in water still swims out.
@@ -624,6 +630,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        goalSelector.addGoal(1, new OpenGateGoal(this));
         // The people run from what hurts them and keep away from monsters, as villagers do.
         goalSelector.addGoal(1, new PanicGoal(this, 0.75) {
             @Override

@@ -37,7 +37,7 @@ public final class VillageInfo {
         var report = dimension.defense().report(village.id());
         return new VillageStatus(true, village.name(), village.level(),
                 report.map(LevelDefense.Report::alarm).orElse(false),
-                report.map(found -> found.threats().size()).orElse(0));
+                report.map(found -> found.pressing().size()).orElse(0));
     }
 
     /** The kingdom the village is of: its capital's name, whether it is the capital, and how many villages it has. */

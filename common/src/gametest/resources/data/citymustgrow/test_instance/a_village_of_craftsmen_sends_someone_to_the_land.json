@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_village_of_craftsmen_sends_someone_to_the_land",
+  "environment": "citymustgrow:workday",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 2400
+}
