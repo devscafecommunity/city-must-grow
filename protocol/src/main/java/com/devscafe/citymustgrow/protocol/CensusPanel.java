@@ -36,9 +36,10 @@ public record CensusPanel(String village, int beds, int foodDays, int jobSites, 
      * @param home      whether they have a bed of their own
      * @param health    health in percent, 100 when not loaded
      * @param face      their face, as they look in the world
+     * @param gear      what they wear and ride, to show them whole when their body is not loaded
      */
     public record Person(int entity, String name, String job, boolean serving, int level, boolean child, String activity,
-                         boolean home, int health, Face face) {
+                         boolean home, int health, Face face, Gear gear) {
 
         static final StreamCodec<FriendlyByteBuf, Person> CODEC = StreamCodec.of(
                 (buffer, person) -> {
@@ -52,16 +53,29 @@ public record CensusPanel(String village, int beds, int foodDays, int jobSites, 
                     buffer.writeBoolean(person.home());
                     buffer.writeVarInt(person.health());
                     Face.CODEC.encode(buffer, person.face());
+                    Gear.CODEC.encode(buffer, person.gear());
                 },
                 buffer -> new Person(buffer.readVarInt(), Wire.readString(buffer), Wire.readString(buffer), buffer.readBoolean(),
                         buffer.readVarInt(), buffer.readBoolean(), Wire.readString(buffer), buffer.readBoolean(),
-                        buffer.readVarInt(), Face.CODEC.decode(buffer)));
+                        buffer.readVarInt(), Face.CODEC.decode(buffer), Gear.CODEC.decode(buffer)));
 
         public Person {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(job, "job");
             Objects.requireNonNull(activity, "activity");
             Objects.requireNonNull(face, "face");
+            Objects.requireNonNull(gear, "gear");
+        }
+
+        /** One whose gear is not told. */
+        public Person(int entity, String name, String job, boolean serving, int level, boolean child, String activity,
+                      boolean home, int health, Face face) {
+            this(entity, name, job, serving, level, child, activity, home, health, face, Gear.NONE);
+        }
+
+        /** The same person wearing and riding {@code worn}. */
+        public Person withGear(Gear worn) {
+            return new Person(entity, name, job, serving, level, child, activity, home, health, face, worn);
         }
 
         /** One with no face to draw. */

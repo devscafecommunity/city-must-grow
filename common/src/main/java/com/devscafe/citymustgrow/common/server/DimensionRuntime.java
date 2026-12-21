@@ -367,7 +367,8 @@ public final class DimensionRuntime {
     /** The census panel of {@code village}, asked from {@code anchor}. */
     public com.devscafe.citymustgrow.protocol.CensusPanel census(Village village, com.devscafe.citymustgrow.protocol.MarketOffer.Anchor anchor) {
         return com.devscafe.citymustgrow.common.census.CensusPanels.of(level, village,
-                com.devscafe.citymustgrow.core.rules.VillageMetrics.foodDays(village, content.content().economy().diet()), anchor);
+                com.devscafe.citymustgrow.core.rules.VillageMetrics.foodDays(village, content.content().economy().diet()), anchor,
+                defense.personas());
     }
 
     public LevelDefense defense() {

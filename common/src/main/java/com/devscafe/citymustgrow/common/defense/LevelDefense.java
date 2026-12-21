@@ -882,6 +882,11 @@ public final class LevelDefense {
         return content.get().recruitment().cap(village.population(), VillageLevel.of(village), tables.has(village));
     }
 
+    /** The personas the village's people serve as, troops among them (what they wear and ride). */
+    public Personas personas() {
+        return personas;
+    }
+
     /**
      * The garrison panel of the village a strategist's table at {@code pos} stands in: who defends
      * it, with what, doing what, and what threatens it. Empty if it stands in no village's land.
@@ -897,7 +902,7 @@ public final class LevelDefense {
                     var anchor = new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(pos.getX() + 0.5, pos.getY() + 0.5,
                             pos.getZ() + 0.5, StrategistTables.REACH);
                     return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor,
-                            personas.tree(), troops);
+                            personas, troops);
                 });
     }
 

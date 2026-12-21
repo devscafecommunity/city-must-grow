@@ -39,12 +39,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param quests     the missions about them (decision missoes): what they offer, the player's missions
  *                   with a step waiting on them, and those to settle with them
  * @param face       their face, as they look in the world
+ * @param gear       what they wear and ride (the card shows them whole, in 3D)
  */
 public record VillagerCard(int entity, String name, String village, String profession, int level, boolean baby,
                            boolean serving, String trade, String spouse, List<String> parents, int children,
                            String activity, boolean home, boolean requests, MarketOffer.Anchor anchor, boolean known,
                            int relation, String band, boolean trades, String temper,
-                           List<QuestView> quests, Face face)
+                           List<QuestView> quests, Face face, Gear gear)
         implements CustomPacketPayload {
 
     public static final Type<VillagerCard> TYPE = new Type<>(ProtocolVersion.channel("villager_card"));
@@ -76,6 +77,7 @@ public record VillagerCard(int entity, String name, String village, String profe
                 buffer.writeUtf(card.temper(), Wire.MAX_STRING);
                 Wire.writeList(buffer, card.quests(), QuestView.CODEC);
                 Face.CODEC.encode(buffer, card.face());
+                Gear.CODEC.encode(buffer, card.gear());
             },
             buffer -> new VillagerCard(buffer.readVarInt(), Wire.readString(buffer), Wire.readString(buffer),
                     Wire.readString(buffer), buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(),
@@ -83,7 +85,7 @@ public record VillagerCard(int entity, String name, String village, String profe
                     Wire.readString(buffer), buffer.readBoolean(), buffer.readBoolean(), MarketOffer.Anchor.CODEC.decode(buffer),
                     buffer.readBoolean(), buffer.readVarInt(), Wire.readString(buffer), buffer.readBoolean(),
                     Wire.readString(buffer), Wire.readList(buffer, QuestView.CODEC),
-                    Face.CODEC.decode(buffer)));
+                    Face.CODEC.decode(buffer), Gear.CODEC.decode(buffer)));
 
     public VillagerCard {
         java.util.Objects.requireNonNull(name, "name");
@@ -98,6 +100,22 @@ public record VillagerCard(int entity, String name, String village, String profe
         parents = List.copyOf(parents);
         quests = List.copyOf(quests);
         java.util.Objects.requireNonNull(face, "face");
+        java.util.Objects.requireNonNull(gear, "gear");
+    }
+
+    /** A card whose gear is not told. */
+    public VillagerCard(int entity, String name, String village, String profession, int level, boolean baby,
+                        boolean serving, String trade, String spouse, List<String> parents, int children,
+                        String activity, boolean home, boolean requests, MarketOffer.Anchor anchor, boolean known,
+                        int relation, String band, boolean trades, String temper, List<QuestView> quests, Face face) {
+        this(entity, name, village, profession, level, baby, serving, trade, spouse, parents, children, activity, home, requests,
+                anchor, known, relation, band, trades, temper, quests, face, Gear.NONE);
+    }
+
+    /** The same card, its person wearing and riding {@code worn}. */
+    public VillagerCard withGear(Gear worn) {
+        return new VillagerCard(entity, name, village, profession, level, baby, serving, trade, spouse, parents, children, activity,
+                home, requests, anchor, known, relation, band, trades, temper, quests, face, worn);
     }
 
     @Override

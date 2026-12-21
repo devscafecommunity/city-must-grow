@@ -1662,5 +1662,9 @@
   "citymustgrow.villager.tab.quests": "Missões (%s)",
   "citymustgrow.villager.quests.none": "Não te pede nada, e não tens nada a perguntar-lhe.",
   "citymustgrow.book.quests": "Missões",
-  "key.citymustgrow.journal": "Diário de missões"
+  "key.citymustgrow.journal": "Diário de missões",
+  "citymustgrow.census.point_out.button": "Apontar",
+  "citymustgrow.figure.turn": "Arrasta para o rodar",
+  "citymustgrow.garrison.stage.order": "Ordem: %s",
+  "citymustgrow.garrison.stage.tier": "%s · nível %s"
 }

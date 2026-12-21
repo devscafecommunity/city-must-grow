@@ -1662,5 +1662,9 @@
   "citymustgrow.villager.tab.quests": "Missions (%s)",
   "citymustgrow.villager.quests.none": "They ask nothing of you, and you have nothing to ask them about.",
   "citymustgrow.book.quests": "Missions",
-  "key.citymustgrow.journal": "Journal of missions"
+  "key.citymustgrow.journal": "Journal of missions",
+  "citymustgrow.census.point_out.button": "Point out",
+  "citymustgrow.figure.turn": "Drag to turn them round",
+  "citymustgrow.garrison.stage.order": "Told: %s",
+  "citymustgrow.garrison.stage.tier": "%s · tier %s"
 }

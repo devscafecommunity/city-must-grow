@@ -205,6 +205,14 @@ public final class Ui {
         return new Portrait(this, skin, size);
     }
 
+    /**
+     * Someone whole, in 3D, on a stage at least {@code width} by {@code height} pixels: see
+     * {@link Figure}; an empty stage when there is no one.
+     */
+    public Figure figure(Supplier<Optional<Figure.Model>> model, int width, int height) {
+        return new Figure(this, model, width, height);
+    }
+
     public ItemIcon item(ItemStack stack) {
         return new ItemIcon(this, () -> stack);
     }
