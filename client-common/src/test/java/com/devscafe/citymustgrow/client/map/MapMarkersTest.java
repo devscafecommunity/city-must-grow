@@ -122,4 +122,53 @@ class MapMarkersTest {
         assertThat(MapMarkers.questKey(offer("rivals:a"))).isEqualTo("offer:rivals:a");
         assertThat(MapMarkers.questKey(7, "rivals:a")).isEqualTo("quest:7");
     }
+
+    @Test
+    void a_villages_places_wear_their_own_looks_under_their_names_and_are_no_parties() {
+        var parties = List.of(new KingdomMap.Party("place/center", "Pedra Alta", 100, 200, "town_hall"),
+                new KingdomMap.Party("place/church", "Pedra Alta", 120, 190, "chapel"),
+                new KingdomMap.Party("place/guard", "Pedra Alta", 80, 230, "archer_tower"),
+                new KingdomMap.Party("place/forge", "Pedra Alta", 90, 180, ""),
+                new KingdomMap.Party("place/of_a_data_pack", "Pedra Alta", 70, 170, ""),
+                new KingdomMap.Party("tavern", "Rui, Ana", 5, 6, "Pedra Alta"));
+
+        var all = markers(map(List.of(), parties));
+        var places = MapMarkers.places(new MapMarkers.Context(map(List.of(), parties), List.of(), Optional.empty(),
+                spoken -> Component.empty()));
+        assertThat(all.stream().filter(marker -> marker.key().startsWith("place:")).count()).isEqualTo(5);
+
+        assertThat(places).extracting(MapMarker::kind).containsExactly(MarkerKinds.PLACE_CENTER, MarkerKinds.PLACE_CHURCH,
+                MarkerKinds.PLACE_GUARD, MarkerKinds.PLACE_FORGE, MarkerKinds.PLACE_CENTER);
+        assertThat(places).allMatch(marker -> marker.kind().layer() == MapLayer.PLACES);
+        assertThat(key(places.get(1).label())).isEqualTo("citymustgrow.map.kind.place.church");
+        assertThat(places.get(1).details()).extracting(Component::getString).containsExactly("Pedra Alta", "Chapel");
+        assertThat(places.get(2).details()).extracting(Component::getString).containsExactly("Pedra Alta", "Archer tower");
+        assertThat(places.get(3).details()).extracting(Component::getString).containsExactly("Pedra Alta");
+        // The center stands on its village's own mark: it is drawn beside it; the others where they are.
+        assertThat(places.getFirst().dx()).isEqualTo(MapMarkers.BESIDE);
+        assertThat(places.get(1).dx()).isZero();
+        assertThat(places.get(1).march()).contains(new KingdomMapState.Destination(120, 190, "Pedra Alta"));
+        assertThat(all.stream().filter(marker -> marker.key().startsWith("party:"))).extracting(MapMarker::kind)
+                .containsExactly(MarkerKinds.TAVERN);
+        assertThat(MapLegend.entries()).extracting(MapLegend.Entry::key).contains("citymustgrow.map.kind.place.center",
+                "citymustgrow.map.kind.place.well", "citymustgrow.map.kind.place.market", "citymustgrow.map.kind.place.storehouse");
+    }
+
+    @Test
+    void a_villages_places_are_read_only_close_in() {
+        assertThat(MapLayer.PLACES.readsAt(0.5)).isTrue();
+        assertThat(MapLayer.PLACES.readsAt(1)).isTrue();
+        assertThat(MapLayer.PLACES.readsAt(0.25)).isFalse();
+        assertThat(MapLayer.VILLAGES.readsAt(1.0 / 16)).isTrue();
+        assertThat(MapLayer.PLACES.group()).isEqualTo(MapLayer.Group.LAND);
+    }
+
+    @Test
+    void every_place_icon_is_a_square_of_seven() {
+        for (var icon : List.of(MarkerIcon.BELL, MarkerIcon.HALL, MarkerIcon.TOWER, MarkerIcon.CROSS, MarkerIcon.STALL,
+                MarkerIcon.WELL, MarkerIcon.CRATE, MarkerIcon.ANVIL)) {
+            assertThat(icon.rows()).as(icon.name()).hasSize(7).allMatch(row -> row.length() == 7);
+            assertThat(icon.token()).isFalse();
+        }
+    }
 }

@@ -221,4 +221,16 @@ class GrowthReplayTest {
         assertThat(grown.standing()).contains(hall);
         assertThat(grown.steps()).noneMatch(step -> step.building().equals(ResourceId.parse("citymustgrow:town_hall")));
     }
+
+    /** The world's generation affords so many days of growth: a goal out of reach stops there, not at the last day there is. */
+    @Test
+    void a_goal_out_of_reach_stops_at_its_days() {
+        // A capital needs two allies: with none it is out of reach.
+        var grown = replay(FLAT, GrowthReplay.Goal.level(6).withDays(40));
+
+        assertThat(grown.stop()).isIn(GrowthReplay.Stop.DAYS, GrowthReplay.Stop.STUCK);
+        assertThat(grown.steps()).allMatch(step -> step.day() < 40);
+        assertThat(GrowthReplay.Goal.level(3).withAllies(2).withDays(9)).isEqualTo(new GrowthReplay.Goal(Integer.MAX_VALUE, 3, 2, 9));
+        assertThat(GrowthReplay.Goal.level(3).days()).isEqualTo(GrowthReplay.MOST_DAYS);
+    }
 }

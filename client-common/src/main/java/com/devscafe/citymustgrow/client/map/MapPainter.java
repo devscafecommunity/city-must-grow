@@ -67,6 +67,11 @@ public final class MapPainter {
                 .filter(marker -> settings.shows(marker.kind().layer())).toList();
     }
 
+    /** The markers shown at {@code scale} pixels per block: a layer read only closer in is left out farther away. */
+    public List<MapMarker> markers(String dimension, Optional<int[]> death, double scale) {
+        return markers(dimension, death).stream().filter(marker -> marker.kind().layer().readsAt(scale)).toList();
+    }
+
     public void paint(GuiGraphics graphics, Font font, Scene scene) {
         int right = scene.left() + scene.width();
         int bottom = scene.top() + scene.height();
@@ -99,7 +104,7 @@ public final class MapPainter {
                 polyline(graphics, scene, points, ROUTE, 2, 3);
             });
         }
-        var markers = markers(scene.dimension(), scene.death());
+        var markers = markers(scene.dimension(), scene.death(), scene.view().scale());
         questLines(graphics, scene, markers);
         PixelSink sink = (x, y, width, height, argb) -> graphics.fill(x, y, x + width, y + height, argb);
         var view = scene.view();

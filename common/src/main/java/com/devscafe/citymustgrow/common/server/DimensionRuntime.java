@@ -185,6 +185,9 @@ public final class DimensionRuntime {
         var growthLater = new java.util.concurrent.atomic.AtomicReference<LevelGrowth>();
         var workLater = new java.util.concurrent.atomic.AtomicReference<PhysicalWork>();
         Consumer<Village> finishBuilding = village -> {
+            // What the village set in the buildings the work took down goes with them (playtest 2026-12-20).
+            village.construction().ifPresent(work -> com.devscafe.citymustgrow.common.building.Fittings.afterWork(level, village,
+                    work, blueprints));
             var demolition = village.construction().filter(Construction::demolition);
             if (demolition.isPresent()) {
                 // The building is down: its ground is the village's street now, its material back in stock.

@@ -174,7 +174,7 @@ public final class FoundingHallPiece extends StructurePiece {
     }
 
     /** One of the village's first people, by a bed of the hall, kept by the world like the game's own villagers. */
-    private static void founder(WorldGenLevel level, BlockPos bed, BoundingBox chunk, RandomSource random) {
+    static void founder(WorldGenLevel level, BlockPos bed, BoundingBox chunk, RandomSource random) {
         if (!chunk.isInside(bed)) {
             return;
         }

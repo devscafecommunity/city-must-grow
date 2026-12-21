@@ -2300,5 +2300,16 @@
   "citymustgrow.foe.creaking.one": "a creaking",
   "citymustgrow.foe.creaking.many": "creakings",
   "citymustgrow.foe.breeze.one": "a breeze",
-  "citymustgrow.foe.breeze.many": "breezes"
+  "citymustgrow.foe.breeze.many": "breezes",
+  "citymustgrow.map.layer.places": "Places in villages",
+  "citymustgrow.map.layer.places.tip": "What matters in each village: its center, seat, guard posts, church, tavern, market, well, storehouse and forge. Shown close in.",
+  "citymustgrow.map.kind.place.center": "Village center",
+  "citymustgrow.map.kind.place.seat": "Seat of the village",
+  "citymustgrow.map.kind.place.guard": "Guard post",
+  "citymustgrow.map.kind.place.church": "Church",
+  "citymustgrow.map.kind.place.tavern": "Tavern or inn",
+  "citymustgrow.map.kind.place.market": "Market",
+  "citymustgrow.map.kind.place.well": "Well",
+  "citymustgrow.map.kind.place.storehouse": "Storehouse",
+  "citymustgrow.map.kind.place.forge": "Forge"
 }

@@ -121,6 +121,7 @@ public final class CityMustGrow {
                 com.devscafe.citymustgrow.core.app.Switches.System.BANDITS, level.dimension().identifier().toString()),
                 () -> config.config().bandits());
         com.devscafe.citymustgrow.common.map.MapParties.register(bandits::parties);
+        com.devscafe.citymustgrow.common.map.MapParties.register(com.devscafe.citymustgrow.common.map.VillagePlaces::parties);
     }
 
     /** Bandits, their hideouts and raids. */

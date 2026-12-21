@@ -177,3 +177,33 @@ Ver também [`missoes.md`](missoes.md), «No mapa».
 ![Uma missão escolhida](img/mapa-missao-escolhida.png)
 ![A legenda](img/mapa-legenda.png)
 ![O minimapa a seguir uma missão](img/minimapa-missao-seguida.png)
+
+## 10. Os lugares das aldeias
+
+> Pedido (2026-12-20): «mais ícones no minimapa a mostrar coisas da vila importantes, por exemplo
+> posto da vila, centro da vila, igreja, etc.»
+
+- **Servidor** (`common/map/VillagePlaces`, uma fonte de `MapParties`): cada aldeia manda o seu
+  **centro** (onde o sino toca) e cada edifício de pé de um lugar que importa, ao meio do lote:
+  **sede** (câmara, solar, castelo; só quando fica longe do centro, porque numa aldeia gerada o
+  sino está dentro dela), **postos de guarda** (torre de vigia, torre de arqueiros, quartel),
+  **igreja** (capela, igreja, catedral), **taberna** (taberna e estalagens), **mercado**, **poço**,
+  **armazém** e **forja**. Que edifício é que lugar é uma tabela (`VillagePlaces.KINDS`); um
+  edifício de um data pack passa a ser lugar com mais uma linha. Vão como grupos de tipo
+  `place/<lugar>`, por isso **o protocolo não muda**; lotes reservados e obras a meio não contam.
+- **Cliente:** uma camada nova, **Lugares das aldeias** (`MapLayer.PLACES`, no grupo da terra), e um
+  tipo por lugar com o seu ícone de 7×7 (`MarkerIcon`: sino, salão com colunas, torre ameada, cruz,
+  banca com toldo às riscas, poço com telhado, caixote, bigorna; a taberna usa a caneca) e a sua cor.
+  Não têm placa: o tooltip diz o lugar, a aldeia e o edifício. O centro fica no mesmo sítio que o
+  marcador da aldeia, por isso desenha-se **ao lado** dele (9 px à direita).
+- **Só de perto:** a camada lê-se a partir de 0,5 píxeis por bloco (`MapLayer.readsAt`). O minimapa
+  (1 px por bloco por omissão) e o mapa na mão a 200 % mostram-nos; com o zoom afastado
+  desaparecem, para não encher o mapa de pontos. Na legenda aparecem como os outros tipos.
+- Testes: `VillagePlacesTest` (centro, lugares de pé, sede afastada, tabela), `MapMarkersTest`
+  (aspeto, tooltip, centro ao lado, os lugares não são grupos, só de perto, ícones 7×7) e o teste
+  de cliente `VillagePlacesClientTests` (o centro vem do servidor verdadeiro; capturas do mapa, da
+  legenda e do minimapa).
+
+![Os lugares de uma aldeia no mapa](img/mapa-lugares-da-aldeia.png)
+![Os lugares na legenda](img/mapa-legenda-lugares.png)
+![Os lugares no minimapa](img/minimapa-lugares-da-aldeia.png)

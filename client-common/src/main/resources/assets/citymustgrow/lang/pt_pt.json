@@ -2300,5 +2300,16 @@
   "citymustgrow.foe.creaking.one": "um rangedor",
   "citymustgrow.foe.creaking.many": "rangedores",
   "citymustgrow.foe.breeze.one": "uma brisa",
-  "citymustgrow.foe.breeze.many": "brisas"
+  "citymustgrow.foe.breeze.many": "brisas",
+  "citymustgrow.map.layer.places": "Lugares das aldeias",
+  "citymustgrow.map.layer.places.tip": "O que importa em cada aldeia: o centro, a sede, os postos de guarda, a igreja, a taberna, o mercado, o poço, o armazém e a forja. Vê-se de perto.",
+  "citymustgrow.map.kind.place.center": "Centro da aldeia",
+  "citymustgrow.map.kind.place.seat": "Sede da aldeia",
+  "citymustgrow.map.kind.place.guard": "Posto de guarda",
+  "citymustgrow.map.kind.place.church": "Igreja",
+  "citymustgrow.map.kind.place.tavern": "Taberna ou estalagem",
+  "citymustgrow.map.kind.place.market": "Mercado",
+  "citymustgrow.map.kind.place.well": "Poço",
+  "citymustgrow.map.kind.place.storehouse": "Armazém",
+  "citymustgrow.map.kind.place.forge": "Forja"
 }

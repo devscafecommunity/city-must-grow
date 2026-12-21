@@ -385,7 +385,13 @@ public final class CityMustGrowGameTests {
                     ChronicleGameTests::aDayOfDeathsIsToldWithTheNamesOfThoseWhoFellAndHow),
             new Entry("a_village_looked_at_keeps_its_sky_and_an_emptied_one_tells_its_last_page",
                     ChronicleGameTests::aVillageLookedAtKeepsItsSkyAndAnEmptiedOneTellsItsLastPage),
-            new Entry("an_outlaw_is_told_as_a_bandit", ChronicleGameTests::anOutlawIsToldAsABandit));
+            new Entry("an_outlaw_is_told_as_a_bandit", ChronicleGameTests::anOutlawIsToldAsABandit),
+            new Entry("a_generated_hall_grown_into_a_manor_leaves_nothing_of_itself_behind",
+                    HallUpgradeGameTests::aGeneratedHallGrownIntoAManorLeavesNothingOfItselfBehind),
+            new Entry("a_generated_hall_taken_down_leaves_its_ground_free",
+                    HallUpgradeGameTests::aGeneratedHallTakenDownLeavesItsGroundFree),
+            new Entry("a_generated_villages_level_is_read_from_how_remote_it_stands",
+                    VillageIsolationGameTests::aGeneratedVillagesLevelIsReadFromHowRemoteItStands));
 
     private CityMustGrowGameTests() {
     }

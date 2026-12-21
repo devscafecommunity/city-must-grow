@@ -3,6 +3,11 @@
   "biomes": "#minecraft:has_structure/village_plains",
   "landscape": "plains",
   "grown_to_level": 3,
+  "level_by_isolation": {
+    "enabled": true,
+    "reach": 1536,
+    "most_level": 6
+  },
   "spawn_overrides": {},
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin"

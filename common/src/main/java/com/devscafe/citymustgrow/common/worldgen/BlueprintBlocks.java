@@ -45,8 +45,12 @@ final class BlueprintBlocks {
 
     /** Places the part of {@code emission}'s building on {@code lot}, turned {@code rotation}, that falls in {@code chunk}. */
     static void place(WorldGenLevel level, BoundingBox chunk, Emission emission, Lot lot, int rotation) {
-        var states = states(emission);
-        var blueprint = emission.blueprint();
+        place(level, chunk, emission.blueprint(), states(emission), lot, rotation);
+    }
+
+    /** As above, for a blueprint and the block states its palette indexes (a template's, as a builder reads it). */
+    static void place(WorldGenLevel level, BoundingBox chunk, com.devscafe.citymustgrow.core.building.Blueprint blueprint,
+                      List<BlockState> states, Lot lot, int rotation) {
         var floor = new ArrayList<BlockPos>();
         for (var placement : blueprint.placements()) {
             var at = Orientation.place(lot, blueprint, rotation, placement);

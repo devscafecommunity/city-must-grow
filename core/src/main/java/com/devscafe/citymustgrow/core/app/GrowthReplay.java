@@ -97,9 +97,14 @@ public final class GrowthReplay {
 
     /**
      * How far to play: at most {@code steps} steps, or until the village reaches {@code level};
-     * {@code allies}, villages the world says stand with it (a capital needs two).
+     * {@code allies}, villages the world says stand with it (a capital needs two); and never more
+     * than {@code days} days (nor {@link #MOST_DAYS}): what the world's generation can afford.
      */
-    public record Goal(int steps, int level, int allies) {
+    public record Goal(int steps, int level, int allies, int days) {
+
+        public Goal(int steps, int level, int allies) {
+            this(steps, level, allies, MOST_DAYS);
+        }
 
         public static Goal steps(int steps) {
             return new Goal(steps, Integer.MAX_VALUE, 0);
@@ -110,7 +115,12 @@ public final class GrowthReplay {
         }
 
         public Goal withAllies(int count) {
-            return new Goal(steps, level, count);
+            return new Goal(steps, level, count, days);
+        }
+
+        /** The same goal, played at most {@code most} days. */
+        public Goal withDays(int most) {
+            return new Goal(steps, level, allies, most);
         }
     }
 
@@ -154,7 +164,7 @@ public final class GrowthReplay {
         LEVEL,
         /** It decided nothing more: no need presses, or nothing it needs has room. */
         STUCK,
-        /** {@link #MOST_DAYS} were played. */
+        /** {@link #MOST_DAYS} were played, or the goal's days. */
         DAYS
     }
 
@@ -271,7 +281,8 @@ public final class GrowthReplay {
             village.census().arrive(-FOUNDERS_AGE_DAYS * GameTime.TICKS_PER_DAY);
         }
         int idle = 0;
-        for (int day = 0; day < MOST_DAYS; day++) {
+        int most = Math.min(MOST_DAYS, goal.days());
+        for (int day = 0; day < most; day++) {
             // The day goes by as it would (work, food, births, settlers), then the village meets.
             days.advanceTo(village, (day + 1L) * GameTime.TICKS_PER_DAY);
             house();

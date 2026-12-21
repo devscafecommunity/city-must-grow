@@ -28,8 +28,14 @@ public final class MapMarkers {
     }
 
     /** Every source, in turn. */
-    static final List<Function<Context, List<MapMarker>>> SOURCES = List.of(MapMarkers::villages, MapMarkers::caravans,
-            MapMarkers::parties, MapMarkers::players, MapMarkers::waypoints, MapMarkers::bedAndDeath, MapMarkers::quests);
+    static final List<Function<Context, List<MapMarker>>> SOURCES = List.of(MapMarkers::villages, MapMarkers::places,
+            MapMarkers::caravans, MapMarkers::parties, MapMarkers::players, MapMarkers::waypoints, MapMarkers::bedAndDeath,
+            MapMarkers::quests);
+
+    /** The kind of party the server sends a village's places as ({@code place/well}). */
+    static final String PLACE = "place/";
+    /** How far beside its village's mark (pixels) the village's center is drawn: the two stand on one spot. */
+    static final int BESIDE = 9;
 
     private MapMarkers() {
     }
@@ -111,9 +117,37 @@ public final class MapMarkers {
         }).toList();
     }
 
+    /**
+     * What matters in each village (its center, seat, guard posts, church, tavern, market, well,
+     * storehouse, forge), sent as parties of kind {@code place/...}: a mark of the place's look, its
+     * name the kind's, its village and building in the tooltip. The center stands where the village's
+     * own mark does: it is drawn beside it.
+     */
+    static List<MapMarker> places(Context context) {
+        var parties = context.map().parties();
+        return IntStream.range(0, parties.size()).filter(index -> parties.get(index).kind().startsWith(PLACE)).mapToObj(index -> {
+            var place = parties.get(index);
+            var kind = MarkerKinds.place(place.kind());
+            var details = new ArrayList<Component>();
+            details.add(Component.literal(place.name()));
+            if (!place.detail().isEmpty()) {
+                details.add(Component.translatableWithFallback("citymustgrow.building." + place.detail(), building(place.detail())));
+            }
+            return new MapMarker(kind, "place:" + index, place.x() + 0.5, place.z() + 0.5, Component.translatable(kind.langKey()),
+                    details, MapMarker.OWN_COLOUR, kind == MarkerKinds.PLACE_CENTER ? BESIDE : 0, 0,
+                    Optional.of(new KingdomMapState.Destination(place.x(), place.z(), place.name())));
+        }).toList();
+    }
+
+    /** A building's id read as words, for one with no line in the lang file ({@code archer_tower}: Archer tower). */
+    static String building(String path) {
+        var words = path.replace('_', ' ');
+        return words.isEmpty() ? words : Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
     static List<MapMarker> parties(Context context) {
         var parties = context.map().parties();
-        return IntStream.range(0, parties.size()).mapToObj(index -> {
+        return IntStream.range(0, parties.size()).filter(index -> !parties.get(index).kind().startsWith(PLACE)).mapToObj(index -> {
             var party = parties.get(index);
             var details = party.detail().isEmpty() ? List.<Component>of() : List.<Component>of(Component.literal(party.detail()));
             return new MapMarker(MarkerKinds.party(party.kind()), "party:" + index, party.x() + 0.5, party.z() + 0.5,
