@@ -1,0 +1,6 @@
+{
+  "layers": {
+    "humanoid": [{"texture": "citymustgrow:pilgrim"}],
+    "humanoid_leggings": [{"texture": "citymustgrow:pilgrim"}]
+  }
+}

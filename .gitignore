@@ -30,3 +30,4 @@ logs/
 .jqwik-database
 .envrc
 __pycache__/
+*.egg-info/
