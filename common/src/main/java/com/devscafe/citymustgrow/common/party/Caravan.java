@@ -6,6 +6,8 @@ import com.devscafe.citymustgrow.common.actor.Foes;
 import com.devscafe.citymustgrow.common.actor.Personas;
 import com.devscafe.citymustgrow.common.bandit.Bandits;
 import com.devscafe.citymustgrow.common.connection.ClientPayloads;
+import com.devscafe.citymustgrow.common.defense.DefenseSavedData;
+import com.devscafe.citymustgrow.common.server.ServerRuntime;
 import com.devscafe.citymustgrow.common.sheet.Sheets;
 import com.devscafe.citymustgrow.common.tavern.Companions;
 import com.devscafe.citymustgrow.common.tavern.Purse;
@@ -15,6 +17,7 @@ import com.devscafe.citymustgrow.common.tavern.Taverns;
 import com.devscafe.citymustgrow.core.bandit.BanditKind;
 import com.devscafe.citymustgrow.core.defense.troop.Experience;
 import com.devscafe.citymustgrow.core.party.Captivity;
+import com.devscafe.citymustgrow.core.party.Donation;
 import com.devscafe.citymustgrow.core.party.Growth;
 import com.devscafe.citymustgrow.core.party.Party;
 import com.devscafe.citymustgrow.core.party.Promotion;
@@ -23,6 +26,7 @@ import com.devscafe.citymustgrow.core.progression.Sheet;
 import com.devscafe.citymustgrow.core.progression.Skill;
 import com.devscafe.citymustgrow.core.tavern.Retinue;
 import com.devscafe.citymustgrow.core.tavern.Terms;
+import com.devscafe.citymustgrow.core.village.Village;
 import com.devscafe.citymustgrow.protocol.CompanionGearMenu;
 import com.devscafe.citymustgrow.protocol.PartyAct;
 import com.devscafe.citymustgrow.protocol.PartyView;
@@ -33,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -94,17 +99,20 @@ public final class Caravan implements RetinueOrders {
     private final Personas personas;
     private final Companions companions;
     private final Predicate<Entity> broken;
+    private final Supplier<Optional<ServerRuntime>> runtime;
     private final Map<PartyAct.Action, Act> acts = new EnumMap<>(PartyAct.Action.class);
     private long ticks;
 
     /**
      * @param broken whether a bandit's band has broken and runs (they give in more readily)
      */
-    public Caravan(Taverns taverns, Personas personas, Companions companions, Predicate<Entity> broken) {
+    public Caravan(Taverns taverns, Personas personas, Companions companions, Predicate<Entity> broken,
+                   Supplier<Optional<ServerRuntime>> runtime) {
         this.taverns = taverns;
         this.personas = personas;
         this.companions = companions;
         this.broken = broken;
+        this.runtime = runtime;
         acts.put(PartyAct.Action.OPEN, (context, act) -> null);
         acts.put(PartyAct.Action.FOLLOW, (context, act) -> order(context, act.target(), Stance.FOLLOW));
         acts.put(PartyAct.Action.WAIT, (context, act) -> order(context, act.target(), Stance.WAIT));
@@ -116,6 +124,7 @@ public final class Caravan implements RetinueOrders {
         acts.put(PartyAct.Action.RELEASE, this::release);
         acts.put(PartyAct.Action.RECRUIT, this::recruit);
         acts.put(PartyAct.Action.RANSOM, this::ransom);
+        acts.put(PartyAct.Action.DONATE, this::donate);
         taverns.ordersBy(this);
     }
 
@@ -441,6 +450,45 @@ public final class Caravan implements RetinueOrders {
         return new Said("ransomed", troopName(prisoner.get().persona()), price);
     }
 
+    /**
+     * {@code member} is handed over to the garrison of the village whose land {@code player} stands
+     * on, free (decision guarnicao-doacao-de-tropas: a contrast to a village hiring a new guard of its
+     * own for emeralds). They leave the retinue and the party, stop following and start obeying the
+     * village's guard orders (patrol, posts), kept in {@link DefenseSavedData}'s roster like any guard
+     * the village hired. Only one with a body here (not stashed) may be donated.
+     */
+    private Said donate(Context context, PartyAct act) {
+        var member = context.member(act.target());
+        if (member.isEmpty() || !Donation.eligible(context.party().stance(act.target()))) {
+            return new Said("unknown");
+        }
+        var village = villageAt(context.player());
+        if (village.isEmpty()) {
+            return new Said("not_here");
+        }
+        var uuid = context.player().getUUID();
+        var handedOver = taverns.bodies().handOver(uuid, act.target());
+        if (handedOver.isEmpty()) {
+            return new Said("unknown");
+        }
+        Taverns.data(context.level()).put(uuid, context.retinue().without(act.target()));
+        var actor = handedOver.get();
+        actor.removeTag(RetinueBodies.TAG);
+        actor.clearLeader();
+        personas.get(member.get().troop())
+                .ifPresent(persona -> actor.serve(village.get().id(), village.get().name(), persona));
+        context.level().getServer().overworld().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE)
+                .hire(village.get().id(), actor.getUUID(), context.level().getGameTime());
+        keep(context.player());
+        return new Said("donated", name(member.get()), Component.literal(village.get().name()));
+    }
+
+    /** The village whose land {@code player} stands on, if any (the only place a follower may be donated to it). */
+    private Optional<Village> villageAt(ServerPlayer player) {
+        return runtime.get().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.villageAt(player.blockPosition()));
+    }
+
     /** Whether someone who pays ransoms stands by {@code player}: a tavern keeper, or a captain of the guard (a soldier of tier 4+). */
     public boolean ransomHere(ServerPlayer player) {
         var tree = personas.tree();
@@ -466,7 +514,8 @@ public final class Caravan implements RetinueOrders {
 
     /** {@code player}'s party as the caravan master shows it. */
     public PartyView view(ServerPlayer player) {
-        return PartyViews.of(player, this, personas, companions, taverns);
+        var donateVillage = villageAt(player).map(Village::name).orElse("");
+        return PartyViews.of(player, this, personas, companions, taverns, donateVillage);
     }
 
     PartySavedData dataOf(ServerPlayer player) {

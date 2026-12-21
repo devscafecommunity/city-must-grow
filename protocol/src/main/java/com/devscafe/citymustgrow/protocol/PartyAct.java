@@ -10,12 +10,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * open the party; tell member {@code target} to follow, hold their ground or be stashed (following
  * again calls a stashed one back beside the player); dismiss them; open a companion's gear; spend a
  * companion's point on skill {@code arg}; promote a mercenary to troop {@code arg}; release, ask to
- * join or ransom prisoner {@code target}. The server checks it all again and answers with the party
- * as it now is ({@link PartyView}) and a line on the action bar.
+ * join or ransom prisoner {@code target}; donate member {@code target} to the garrison of the village
+ * whose land the player stands on, free (decision guarnicao-doacao-de-tropas). The server checks it
+ * all again and answers with the party as it now is ({@link PartyView}) and a line on the action bar.
  */
 public record PartyAct(Action action, String target, String arg) implements CustomPacketPayload {
 
-    public enum Action { OPEN, FOLLOW, WAIT, STASH, DISMISS, GEAR, SPEND, PROMOTE, RELEASE, RECRUIT, RANSOM }
+    public enum Action { OPEN, FOLLOW, WAIT, STASH, DISMISS, GEAR, SPEND, PROMOTE, RELEASE, RECRUIT, RANSOM, DONATE }
 
     public static final Type<PartyAct> TYPE = new Type<>(ProtocolVersion.channel("party_act"));
 

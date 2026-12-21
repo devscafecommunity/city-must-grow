@@ -14,7 +14,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public final class PartyNotes {
 
-    private static volatile PartyView latest = new PartyView(true, 0, 0, 0, 0, false, List.of(), List.of());
+    private static volatile PartyView latest = new PartyView(true, 0, 0, 0, 0, false, List.of(), List.of(), "");
     private static volatile Consumer<CustomPacketPayload> server = payload -> { };
 
     private PartyNotes() {

@@ -286,6 +286,11 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         leader = Optional.of(player);
     }
 
+    /** No longer follows a player (handed over to a village's garrison, decision guarnicao-doacao-de-tropas). */
+    public void clearLeader() {
+        leader = Optional.empty();
+    }
+
     /** The player it follows, if any. */
     public Optional<java.util.UUID> leader() {
         return leader;
