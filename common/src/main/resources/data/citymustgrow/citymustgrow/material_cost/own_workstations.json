@@ -17,6 +17,22 @@
     },
     "citymustgrow:charcoal_kiln": {
       "minecraft:cobblestone": 8.0
+    },
+    "citymustgrow:forge": {
+      "minecraft:cobblestone": 8.0
+    },
+    "citymustgrow:smiths_anvil": {
+      "minecraft:cobblestone": 6.0
+    },
+    "citymustgrow:quench_tub": {
+      "#minecraft:logs": 1.0
+    },
+    "citymustgrow:grinding_wheel": {
+      "#minecraft:logs": 0.5,
+      "minecraft:cobblestone": 1.0
+    },
+    "citymustgrow:armourers_bench": {
+      "#minecraft:logs": 1.0
     }
   }
 }

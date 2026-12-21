@@ -444,6 +444,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         var offers = trade().offers();
         // The mod's own wares join the trade's (the kingdom's map, sold by cartographers).
         com.devscafe.citymustgrow.common.map.KingdomMapTrade.offerFor(key, tradeLevel).ifPresent(offers::add);
+        // And the weaponsmith's weapons and parts of the mod's own (decision forja-e-armas §5).
+        offers.addAll(com.devscafe.citymustgrow.common.smith.SmithWares.offersFor(key, tradeLevel,
+                getUUID().getLeastSignificantBits(), getName().getString()));
         int added = 0;
         while (added < 2 && !pool.isEmpty()) {
             var offer = pool.remove(getRandom().nextInt(pool.size())).getOffer(server, this, getRandom());

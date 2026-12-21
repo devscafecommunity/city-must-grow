@@ -69,4 +69,41 @@ class SmithOrdersTest {
         assertThat(SmithOrders.cost(1, false, new Material("wrought_iron", 0.93, 1, 1, 0))).isEqualTo(new SmithOrders.Cost(1, 2));
         assertThat(SmithOrders.cost(2, false, new Material("steel", 1.0, 1, 1, 0)).charcoal()).isGreaterThan(2);
     }
+
+    @Test
+    void a_smiths_level_is_in_the_record_of_its_work_and_a_master_makes_the_better_weapon() {
+        for (int level = 1; level < 5; level++) {
+            assertThat(SmithOrders.takeAt(level + 1)).isGreaterThan(SmithOrders.takeAt(level));
+            assertThat(SmithOrders.coldBlows(level + 1)).isLessThanOrEqualTo(SmithOrders.coldBlows(level));
+        }
+        assertThat(SmithOrders.takeAt(5)).isEqualTo(SmithOrders.TAKE_AT);
+        assertThat(Heat.band(SmithOrders.takeAt(1))).isEqualTo(Heat.Band.RED);
+        assertThat(SmithOrders.coldBlows(1)).isEqualTo(2).isLessThan(Forging.CRACKING_FLAWS);
+        assertThat(SmithOrders.coldBlows(3)).isZero();
+        assertThat(SmithOrders.reheatsForTheQuench(2)).isFalse();
+        assertThat(SmithOrders.reheatsForTheQuench(3)).isTrue();
+
+        var rules = Forging.DEFAULTS;
+        for (var metal : List.of(new Material("wrought_iron", 0.93, 1, 1, 0), new Material("steel", 1.0, 1, 1, 0))) {
+            // What each does at the stations: a spearhead of six blows.
+            var masters = new Forging.Work(6, 0, Forging.Quench.RIGHT, SmithOrders.grindPasses(5, rules));
+            var novices = new Forging.Work(6, SmithOrders.coldBlows(1), Forging.Quench.TOO_COLD, SmithOrders.grindPasses(1, rules));
+            String master = Forging.assembled(java.util.Map.of(Slot.HEAD, rules.quality(masters, metal, true), Slot.GRIP, SmithOrders.fittings(5)));
+            String novice = Forging.assembled(java.util.Map.of(Slot.HEAD, rules.quality(novices, metal, true), Slot.GRIP, SmithOrders.fittings(1)));
+            assertThat(Forging.LADDER.indexOf(master)).as(metal.id()).isGreaterThan(Forging.LADDER.indexOf(novice));
+            assertThat(novice).as(metal.id()).isEqualTo("common");
+            // Even a novice lucky at the tub makes no more than a common weapon.
+            var lucky = new Forging.Work(6, SmithOrders.coldBlows(1), Forging.Quench.RIGHT, SmithOrders.grindPasses(1, rules));
+            assertThat(Forging.assembled(java.util.Map.of(Slot.HEAD, rules.quality(lucky, metal, true), Slot.GRIP, "common")))
+                    .as(metal.id()).isEqualTo("common");
+        }
+        var iron = new Material("wrought_iron", 0.93, 1, 1, 0);
+        var perfect = new Forging.Work(6, 0, Forging.Quench.RIGHT, 8);
+        // Why a master's level is in the fittings too: a faultless head with a common shaft is rounded down to common.
+        assertThat(rules.quality(perfect, iron, true)).isEqualTo("balanced");
+        assertThat(Forging.assembled(java.util.Map.of(Slot.HEAD, "balanced", Slot.GRIP, "common"))).isEqualTo("common");
+        assertThat(Forging.assembled(java.util.Map.of(Slot.HEAD, "balanced", Slot.GRIP, SmithOrders.fittings(5)))).isEqualTo("balanced");
+        assertThat(Forging.assembled(java.util.Map.of(Slot.HEAD, "tempered", Slot.GUARD, "tempered", Slot.GRIP, "tempered", Slot.POMMEL,
+                SmithOrders.fittings(5)))).isEqualTo("tempered");
+    }
 }

@@ -1,0 +1,13 @@
+{
+  "job": "minecraft:weaponsmith",
+  "workshop": "citymustgrow:forge",
+  "inputs": {
+    "minecraft:iron_ingot": 2,
+    "minecraft:charcoal": 1
+  },
+  "outputs": {
+    "citymustgrow:weapon": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_forge_of_the_second_grade_is_built_with_the_stations_a_weapon_is_made_at",
+  "environment": "citymustgrow:workday_forge_solo",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 200
+}

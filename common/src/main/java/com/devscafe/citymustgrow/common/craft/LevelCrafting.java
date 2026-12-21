@@ -42,6 +42,8 @@ public final class LevelCrafting {
 
     public void observe(Village village) {
         var craftsmen = workshops.step(village);
+        // What the forge's chain made unseen becomes weapons of the village's armoury (decision forja-e-armas §5).
+        com.devscafe.citymustgrow.common.smith.SmithWork.takeIn(level, village);
         for (var chain : crafts.get().chains()) {
             context.observeLevel(village.id(), chain.job(), levelOf(village, chain));
             if (chain.workshop().isPresent()) {

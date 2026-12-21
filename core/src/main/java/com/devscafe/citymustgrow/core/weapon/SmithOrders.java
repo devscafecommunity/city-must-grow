@@ -14,8 +14,12 @@ public final class SmithOrders {
 
     /** Weapons the smith keeps for sale beyond what the garrison asks for. */
     public static final int SALE_STOCK = 2;
-    /** The heat the smith takes a piece off the forge at: well into red, short of white. */
+    /** The heat a master takes a piece off the forge at: well into red, short of white. */
     public static final int TAKE_AT = 950;
+    /** Degrees sooner each level below the master takes it off: a novice barely waits for red. */
+    public static final int IMPATIENCE = 55;
+    /** The level from which a smith heats a part again rather than quench it past red. */
+    public static final int KNOWS_THE_QUENCH = 3;
     /** Ticks between two blows of a novice, and what each level takes off it, down to the master's. */
     public static final int NOVICE_BLOW_TICKS = 40;
     public static final int MASTER_BLOW_TICKS = 10;
@@ -53,6 +57,32 @@ public final class SmithOrders {
     public static Optional<WeaponRecipe> serving(Arming need, List<WeaponRecipe> held) {
         return held.stream().filter(need::servedBy)
                 .max((one, other) -> Integer.compare(Forging.LADDER.indexOf(one.quality()), Forging.LADDER.indexOf(other.quality())));
+    }
+
+    /**
+     * The heat a smith of {@code level} takes the piece off the forge at. With its slower blows, a
+     * novice's piece is out of the red after a blow or two.
+     */
+    public static int takeAt(int level) {
+        return TAKE_AT - IMPATIENCE * (5 - Math.clamp(level, 1, 5));
+    }
+
+    /**
+     * Blows a smith of {@code level} strikes on metal gone cold, in one job, before it knows better
+     * and takes the piece back to the fire: each is a flaw in the record of the work.
+     */
+    public static int coldBlows(int level) {
+        return Math.max(0, 3 - Math.max(1, level));
+    }
+
+    /** Whether a smith of {@code level} heats a part again when it is no longer red at the tub (else it quenches it as it is). */
+    public static boolean reheatsForTheQuench(int level) {
+        return level >= KNOWS_THE_QUENCH;
+    }
+
+    /** How well a smith of {@code level} makes the fittings it does not forge at the anvil (guard, grip or shaft, pommel). */
+    public static String fittings(int level) {
+        return level >= 5 ? "tempered" : level >= 3 ? "balanced" : "common";
     }
 
     /** Ticks between two blows of a smith of {@code level} (1 to 5). */

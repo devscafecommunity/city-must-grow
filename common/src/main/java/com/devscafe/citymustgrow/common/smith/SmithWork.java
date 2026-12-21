@@ -45,7 +45,10 @@ import net.minecraft.world.phys.Vec3;
  * very steps a player takes, each through {@link Stations}. It takes the metal and the charcoal from
  * the village's stock, heats the metal on the forge, carries it red in its tongs to the anvil,
  * hammers the head out, hardens it in the tub, gives it an edge on the wheel, fits it at the bench
- * and lays the weapon in the village's armoury ({@link ArmourySavedData}).
+ * and lays the weapon in the village's armoury ({@link ArmourySavedData}). Its level is in the work
+ * itself ({@link SmithOrders}): a novice takes the metal off the fire too soon, strikes it cold a
+ * time or two, hardens it past red and stops short of an edge, and the record of all that gives the
+ * quality, as a player's would.
  *
  * <p>The job is saved at every stage, and the piece is on a station or in the smith's hand, never
  * both: sent to bed or to shelter, or unloaded, the smith picks the job up where it left it. A
@@ -114,6 +117,40 @@ public final class SmithWork {
         BlockPos at(Station station) {
             return stations.get(station);
         }
+    }
+
+    /** The weapons the village's abstract chain made ({@code chain/forge_weapons}): a count in its stock, not yet anyone's. */
+    public static final ResourceId WEAPONS = ResourceId.parse("citymustgrow:weapon");
+
+    /**
+     * Takes the weapons the village's economy made with nobody watching (the chain's count in the
+     * stock) into its armoury, each as the weapon {@link SmithOrders} would have ordered then (the
+     * garrison's needs first, then the stock for sale), plainly made: common, whatever was asked.
+     * What nobody asks for stays a count in the stock. Returns how many were taken in.
+     */
+    public static int takeIn(ServerLevel level, Village village) {
+        long count = village.stockpile().amount(WEAPONS);
+        if (count <= 0) {
+            return 0;
+        }
+        var data = ArmourySavedData.of(level);
+        var armoury = Armouries.current();
+        var wanted = GARRISONS.getOrDefault(level, none -> List.of()).apply(village);
+        int taken = 0;
+        while (taken < count) {
+            long seed = village.id().value().getLeastSignificantBits() ^ level.getGameTime() * 31 + taken;
+            var plan = SmithOrders.next(wanted, data.weapons(village.id()), FOR_SALE)
+                    .flatMap(asked -> new Arming(asked.family(), asked.material(), "common").recipe(armoury, seed));
+            if (plan.isEmpty() || !village.stockpile().tryWithdraw(WEAPONS, 1)) {
+                break;
+            }
+            data.deliver(village.id(), plan.get().madeBy(village.name()));
+            taken++;
+        }
+        if (taken > 0) {
+            level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE).save(village);
+        }
+        return taken;
     }
 
     /** Whether the smith has a job in hand or may look for one now. */
@@ -291,7 +328,7 @@ public final class SmithWork {
                 if (lying.isEmpty()) {
                     throw new IllegalStateException("the piece is gone from the forge");
                 }
-                if (MetalItem.temperature(lying, now) >= SmithOrders.TAKE_AT) {
+                if (MetalItem.temperature(lying, now) >= SmithOrders.takeAt(skill)) {
                     var taken = Stations.take(level, forge).given();
                     smith.swing(InteractionHand.MAIN_HAND);
                     hold(smith, taken);
@@ -325,8 +362,10 @@ public final class SmithWork {
                     move(data, smith, job, Stage.QUENCH, forged);
                     return;
                 }
-                if (!MetalItem.band(lying, now).workable()) {
-                    // Gone cold while the smith was away: back to the fire before another blow.
+                var struck = MetalItem.piece(lying);
+                boolean strikesOn = struck != null && struck.coldBlows() < SmithOrders.coldBlows(skill);
+                if (!MetalItem.band(lying, now).workable() && !strikesOn) {
+                    // Out of the red (a novice has struck it cold a time or two by now): back to the fire before another blow.
                     var cold = Stations.take(level, anvil).given();
                     hold(smith, cold);
                     move(data, smith, job, Stage.HEAT, cold);
@@ -353,6 +392,12 @@ public final class SmithWork {
                 }
                 if (!piece.quench().equals(Forging.Quench.NONE.key())) {
                     move(data, smith, job, Stage.GRIND, hand);
+                    return;
+                }
+                if (MetalItem.band(hand, now) != com.devscafe.citymustgrow.core.weapon.Heat.Band.RED
+                        && SmithOrders.reheatsForTheQuench(skill)) {
+                    // A smith who knows the tub does not harden a part past red: to the fire again first.
+                    move(data, smith, job, Stage.HEAT, hand);
                     return;
                 }
                 if (!level.getBlockState(tub).getValue(StationBlock.HOLDING)) {
@@ -393,7 +438,7 @@ public final class SmithWork {
                     return;
                 }
                 var hand = inHand(smith, job);
-                var made = assemble(job, hand);
+                var made = assemble(job, hand, SmithOrders.fittings(skill));
                 smith.swing(InteractionHand.MAIN_HAND);
                 level.playSound(null, shop.at(Station.BENCH), SoundEvents.SMITHING_TABLE_USE,
                         net.minecraft.sounds.SoundSource.NEUTRAL, 0.8f, 1.0f);
@@ -403,7 +448,7 @@ public final class SmithWork {
     }
 
     /** The bench's own assembly of the head with the fittings the plan names: the factory the menu uses. */
-    private static Optional<WeaponRecipe> assemble(Job job, ItemStack head) {
+    private static Optional<WeaponRecipe> assemble(Job job, ItemStack head, String fittings) {
         var armoury = Armouries.current();
         var parts = new ArrayList<ItemStack>();
         for (var slot : Slot.values()) {
@@ -413,7 +458,7 @@ public final class SmithWork {
             }
             parts.add(job.plan().part(slot).map(id -> MetalItem.part(id,
                     armoury.part(id).filter(com.devscafe.citymustgrow.core.weapon.Part::metal).isPresent() ? job.plan().material() : "",
-                    "common")).orElse(ItemStack.EMPTY));
+                    fittings)).orElse(ItemStack.EMPTY));
         }
         for (int choice = 0; choice < armoury.families().size(); choice++) {
             var assembly = Stations.assemble(parts, choice, job.plan().maker(), job.plan().variation());

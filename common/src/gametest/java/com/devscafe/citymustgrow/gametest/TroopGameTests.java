@@ -130,6 +130,135 @@ final class TroopGameTests {
         helper.succeed();
     }
 
+    private static com.devscafe.citymustgrow.core.weapon.WeaponRecipe made(String family, String material, String quality) {
+        var recipe = new com.devscafe.citymustgrow.core.weapon.Arming(family, material, quality)
+                .recipe(com.devscafe.citymustgrow.common.weapon.Armouries.current(), 7).orElseThrow();
+        return recipe.madeBy("Mestre Teste");
+    }
+
+    /**
+     * A militiaman is made a spearman (decision forja-e-armas §7). With a wrought iron spear in the
+     * village's armoury the kit is paid without the weapon's iron, the spear leaves the armoury, once,
+     * and the soldier holds that very spear; a weapon of another kind is left where it lies.
+     */
+    static void anUpgradeTakesItsWeaponFromTheVillagesArmoury(GameTestHelper helper) {
+        var village = found(helper, "Arsenal Teste", Landscape.PLAINS);
+        var soldier = enlist(helper, village, troop("plains", "militia"));
+        var defense = defense(helper);
+        var armoury = com.devscafe.citymustgrow.common.smith.ArmourySavedData.of(helper.getLevel());
+        var spear = made("spear", "wrought_iron", "tempered");
+        var messer = made("messer", "poor_iron", "common");
+        armoury.deliver(village.id(), messer);
+        armoury.deliver(village.id(), spear);
+        var asked = defense.wanted(village);
+        helper.assertTrue(!asked.isEmpty() && asked.getLast().family().equals("messer"),
+                "the garrison asks its smith for its soldiers' next weapons, then a reserve of their own: " + asked);
+        defense.troops().earn(soldier.getUUID(), 90);
+        defense.troops().choose(soldier.getUUID(), Optional.of(troop("plains", "spearman")));
+        helper.assertTrue(defense.wanted(village).getFirst().equals(new com.devscafe.citymustgrow.core.weapon.Arming("spear", "wrought_iron", "common")),
+                "the branch chosen for the soldier is what the smith is asked for first: " + defense.wanted(village));
+        village.stockpile().deposit(IRON, 10);
+        village.stockpile().deposit(LEATHER, 10);
+
+        var upgrades = defense.upgrade(village);
+        helper.assertTrue(upgrades.size() == 1 && upgrades.getFirst().to().id().equals(troop("plains", "spearman")) && upgrades.getFirst().armed(),
+                "the militiaman should be made a spearman armed from the armoury: " + upgrades);
+        var held = com.devscafe.citymustgrow.common.weapon.WeaponItem.recipe(soldier.getMainHandItem());
+        helper.assertTrue(held.equals(Optional.of(spear)), "the soldier should hold the armoury's own spear, holds " + held);
+        helper.assertTrue(armoury.weapons(village.id()).equals(List.of(messer)), "the spear should have left the armoury, once, and the messer stayed: "
+                + armoury.weapons(village.id()));
+        helper.assertTrue(village.stockpile().amount(IRON) == 10 && village.stockpile().amount(LEATHER) == 9,
+                "the kit should be paid without the weapon's iron: iron " + village.stockpile().amount(IRON));
+        helper.assertTrue(defense.upgrade(village).isEmpty() && armoury.weapons(village.id()).size() == 1, "nothing is taken twice");
+        armoury.forget(village.id());
+        cleanUp(helper, village);
+        helper.succeed();
+    }
+
+    /**
+     * A village with no such weapon in its armoury (no smith, or one that made something else) is
+     * not stuck: the kit is paid in iron, as ever, and the soldier is armed all the same, with a
+     * weapon of ours of the kind its troop holds.
+     */
+    static void anUpgradeWithoutAWeaponInTheArmouryPaysIronAsEver(GameTestHelper helper) {
+        var village = found(helper, "Sem Arsenal Teste", Landscape.PLAINS);
+        var soldier = enlist(helper, village, troop("plains", "militia"));
+        var defense = defense(helper);
+        var armoury = com.devscafe.citymustgrow.common.smith.ArmourySavedData.of(helper.getLevel());
+        var messer = made("messer", "poor_iron", "common");
+        armoury.deliver(village.id(), messer);
+        defense.troops().earn(soldier.getUUID(), 90);
+        defense.troops().choose(soldier.getUUID(), Optional.of(troop("plains", "spearman")));
+        village.stockpile().deposit(LEATHER, 10);
+        helper.assertTrue(defense.upgrade(village).isEmpty(), "without iron and without the weapon the upgrade waits");
+        village.stockpile().deposit(IRON, 10);
+
+        var upgrades = defense.upgrade(village);
+        helper.assertTrue(upgrades.size() == 1 && !upgrades.getFirst().armed(), "the militiaman should be made a spearman, paid in full: " + upgrades);
+        helper.assertTrue(village.stockpile().amount(IRON) == 8 && village.stockpile().amount(LEATHER) == 9,
+                "the kit should be paid with its iron: iron " + village.stockpile().amount(IRON));
+        var held = com.devscafe.citymustgrow.common.weapon.WeaponItem.recipe(soldier.getMainHandItem());
+        helper.assertTrue(held.filter(weapon -> weapon.family().equals("spear") && weapon.material().equals("wrought_iron")).isPresent(),
+                "the soldier should be armed all the same, with a wrought iron spear: " + held);
+        helper.assertTrue(armoury.weapons(village.id()).equals(List.of(messer)), "the armoury's messer is nothing a spearman takes");
+        armoury.forget(village.id());
+        cleanUp(helper, village);
+        helper.succeed();
+    }
+
+    /**
+     * A soldier of a troop armed with a weapon of ours (the dune folk's recruit: a rusty spear of
+     * poor iron) holds the mod's weapon item with that recipe on it, hits through the weapon's own
+     * damage hook (a thrust goes through part of a pig's armour: more is lost than vanilla's armour
+     * would let through), and kills what it is set on.
+     */
+    static void aSoldierArmedWithAWeaponOfOursFightsWithIt(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var village = found(helper, "Lanca Teste", Landscape.DESERT);
+        // Fed: a hungry village would draw the caravans of the tests around it.
+        village.stockpile().deposit(ResourceId.parse("minecraft:bread"), 64);
+        villages(helper).save(village);
+        var soldier = enlist(helper, village, troop("desert", "recruit"));
+        var stack = soldier.getMainHandItem();
+        var recipe = com.devscafe.citymustgrow.common.weapon.WeaponItem.recipe(stack);
+        helper.assertTrue(stack.is(com.devscafe.citymustgrow.common.weapon.WeaponItem.get()) && recipe.isPresent()
+                        && recipe.get().family().equals("spear") && recipe.get().material().equals("poor_iron")
+                        && recipe.get().quality().equals("rusty")
+                        && com.devscafe.citymustgrow.common.weapon.Armouries.current().valid(recipe.get()),
+                "the recruit should hold the mod's weapon, a rusty spear of poor iron: " + stack + " " + recipe);
+        helper.assertTrue(com.devscafe.citymustgrow.common.weapon.WeaponItem.kind(stack)
+                        .equals(Optional.of(com.devscafe.citymustgrow.core.weapon.DamageKind.PIERCE)), "a spear thrusts");
+        var pig = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, CENTER.offset(1, 0, -2));
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(20);
+        pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(40);
+        pig.setHealth(40);
+        helper.runAfterDelay(5, () -> {
+            float damage = (float) soldier.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            helper.assertTrue(damage > 3, "the spear's damage should be on the soldier's hit, it is " + damage);
+            // Vanilla's armour, twenty points and no toughness, on the plain hit and on the hit with the thrust's bonus.
+            float bonus = com.devscafe.citymustgrow.common.weapon.WeaponItem.hit(stack, pig, damage);
+            float plain = damage * (1 - Math.clamp(20 - damage / 2, 20 * 0.2f, 20f) / 25);
+            float pierced = (damage + bonus) * (1 - Math.clamp(20 - (damage + bonus) / 2, 20 * 0.2f, 20f) / 25);
+            float before = pig.getHealth();
+            soldier.doHurtTarget(level, pig);
+            float lost = before - pig.getHealth();
+            pig.discard();
+            helper.assertTrue(bonus > 0 && lost > plain + 0.05f && Math.abs(lost - pierced) < 0.05f,
+                    "the thrust should go through armour by the weapon's hook: lost " + lost + ", plain " + plain + ", pierced " + pierced);
+            var husk = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.HUSK, CENTER.offset(2, 0, 2));
+            // The bodies of the test village stand still; this one is let loose: its own melee goal does the rest.
+            soldier.setNoAi(false);
+            soldier.setTarget(husk);
+            helper.succeedWhen(() -> {
+                boolean dead = !husk.isAlive();
+                if (dead) {
+                    cleanUp(helper, village);
+                }
+                helper.assertTrue(dead, "the soldier should kill the husk with its spear, it has " + husk.getHealth() + " left");
+            });
+        });
+    }
+
     private static Village found(GameTestHelper helper, String name, Landscape landscape) {
         BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(15, 0, 9))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));

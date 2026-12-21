@@ -136,7 +136,13 @@ public enum Role {
     /** The beekeeper's skep ({@code citymustgrow:bee_skep}). */
     BEE_SKEP('K', Matter.FURNITURE),
     /** The charcoal burner's kiln ({@code citymustgrow:charcoal_kiln}). */
-    CHARCOAL_KILN('Z', Matter.FURNITURE);
+    CHARCOAL_KILN('Z', Matter.FURNITURE),
+    /** The forge's stations of the mod's own (decision forja-e-armas): no job sites, the weaponsmith works at them. */
+    SMITHS_FORGE('v', Matter.FURNITURE),
+    SMITHS_ANVIL('X', Matter.FURNITURE),
+    QUENCH_TUB('&', Matter.FURNITURE),
+    GRINDING_WHEEL('%', Matter.FURNITURE),
+    ARMOURERS_BENCH('$', Matter.FURNITURE);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {
