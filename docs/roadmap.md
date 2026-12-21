@@ -837,6 +837,23 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 
 ---
 
+## Missões e cartão das pessoas
+Decisão em [`decisions/missoes.md`](decisions/missoes.md): missões que nascem de problemas reais da
+simulação (origem × forma × reviravolta × escolha), dadas pelas pessoas e pelo quadro da vila, com
+sítios no mundo que são devolvidos quando acabam. Fatias: cartão novo com trocas; núcleo + Rivais e
+Boato; sítios + Covil; Escolta e Obra parada; Amor, Desaparecido e Mapa; Vila a morrer, Cerco e cadeias.
+
+## Ficha do jogador
+Decisão em [`decisions/ficha-do-jogador.md`](decisions/ficha-do-jogador.md): uma placa de identidade
+(fio + ferro) abre a ficha do jogador, à KCD/Warband/Bannerlord. Sete perícias sobem com o uso
+(combate, pontaria, equitação, liderança, comércio, engenharia, lábia), o nível principal sobe com
+elas e cada escalão dá um ponto para perks em pares exclusivos, com efeitos reais nos atributos
+vanilla, na montada, nas flechas, nos guardas, nos preços, nas obras e nas relações.
+- [x] Fatia 1: núcleo, XP de ações reais, 35 perks ligados, item, ecrã (Personagem, Perks,
+      Missões, Estatísticas), interruptor `progression`.
+- [ ] Fatia 2: perícias, perks e números por data pack; mais perícias.
+- [ ] Fatia 3: teto de preço que sobe, séquito de soldados, títulos, figura 3D.
+
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
 

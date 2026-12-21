@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.protocol.ActorView;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -16,6 +17,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -80,6 +82,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> CLOTHES_COLOR =
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.INT);
+    /** Man, woman, or unknown ({@link ActorView.Sex}): the census says so by the name it gave (playtest 2026-12-19). */
+    private static final EntityDataAccessor<Byte> SEX =
+            SynchedEntityData.defineId(Actor.class, EntityDataSerializers.BYTE);
     /** How much a path avoids the blocks next to water (vanilla default: 8, the same as no penalty for most mobs: 0). */
     private static final float WATER_BORDER_MALUS = 8.0F;
     /** About one ambient particle burst every five seconds. */
@@ -120,6 +125,12 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         setPersistenceRequired();
         keepOutOfWater(this);
         getNavigation().setCanOpenDoors(true);
+    }
+
+    /** The people's way-finding: through doors and fence gates ({@link ActorNavigation}). */
+    @Override
+    protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        return new ActorNavigation(this, level);
     }
 
     /**
@@ -544,18 +555,32 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (!townsfolk() || child || isSleeping()) {
-            return super.mobInteract(player, hand);
-        }
-        if (level().isClientSide()) {
-            return InteractionResult.SUCCESS;
-        }
+        // A use opens the card (VillagerCards, on the server) and the trades open from it, never here.
+        // The client does not know who is one of the people (the persona is the server's): it takes
+        // every use, so the off hand is not tried after it (playtest 2026-12-19: the off hand's use
+        // opened vanilla's trades over the card).
+        return level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.PASS;
+    }
+
+    /**
+     * Opens their trades to {@code player} in the kit's trade screen ({@link TradeMenu}): the vanilla
+     * merchant menu and offers under the mod's menu type. Refused if they do not trade now or trade
+     * with someone else.
+     */
+    public boolean openTrades(Player player) {
         if (!trades() || (tradingPlayer != null && tradingPlayer != player)) {
-            return super.mobInteract(player, hand);
+            return false;
         }
         setTradingPlayer(player);
-        openTradingScreen(player, getDisplayName(), getVillagerData().level());
-        return InteractionResult.SUCCESS_SERVER;
+        var opened = player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new TradeMenu(id, inventory, this),
+                getDisplayName()));
+        if (opened.isEmpty()) {
+            setTradingPlayer(null);
+            return false;
+        }
+        player.sendMerchantOffers(opened.getAsInt(), getOffers(), getVillagerData().level(), getVillagerXp(), showProgressBar(),
+                canRestock());
+        return true;
     }
 
     public Optional<ResourceId> persona() {
@@ -577,16 +602,35 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     }
 
     @Override
+    public ActorView.Sex sex() {
+        return ActorView.Sex.of(entityData.get(SEX));
+    }
+
+    /** Draws them as a man or a woman: as the census's name for them says. */
+    public void sex(ActorView.Sex drawn) {
+        if (sex() != drawn) {
+            entityData.set(SEX, (byte) drawn.ordinal());
+        }
+    }
+
+    /** Their face, as the screens draw it next to their name. */
+    public com.devscafe.citymustgrow.protocol.Face face() {
+        return new com.devscafe.citymustgrow.protocol.Face(outfit(), getUUID(), sex());
+    }
+
+    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(CLOTHES_COLOR, ActorView.DEFAULT_CLOTHES_COLOR);
         builder.define(OUTFIT, ActorView.DEFAULT_OUTFIT);
+        builder.define(SEX, (byte) ActorView.Sex.UNKNOWN.ordinal());
     }
 
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        goalSelector.addGoal(1, new OpenGateGoal(this));
         // The people run from what hurts them and keep away from monsters, as villagers do.
         goalSelector.addGoal(1, new PanicGoal(this, 0.75) {
             @Override
@@ -766,6 +810,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         persona.ifPresent(id -> output.store("persona", VillageCodecs.RESOURCE_ID, id));
         village.ifPresent(id -> output.store("village", VillageCodecs.VILLAGE_ID, id));
         output.putInt("clothes_color", clothesColor());
+        output.putByte("sex", (byte) sex().ordinal());
         output.putBoolean("combatant", combatant);
         ambientParticle.ifPresent(particle -> output.store("ambient_particle", ParticleTypes.CODEC, particle));
         formerLife.ifPresent(life -> output.store("former_life", VillagerLife.CODEC, life));
@@ -780,6 +825,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         persona = input.read("persona", VillageCodecs.RESOURCE_ID);
         village = input.read("village", VillageCodecs.VILLAGE_ID);
         entityData.set(CLOTHES_COLOR, input.getIntOr("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR));
+        entityData.set(SEX, (byte) ActorView.Sex.of(input.getByteOr("sex", (byte) 0)).ordinal());
         entityData.set(OUTFIT, persona.map(id -> ActorView.outfitOf(id.path())).orElse(ActorView.DEFAULT_OUTFIT));
         combatant = input.getBooleanOr("combatant", false);
         ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);

@@ -1,5 +1,8 @@
 package com.devscafe.citymustgrow.client.census;
 
+import com.devscafe.citymustgrow.client.figure.Figures;
+import com.devscafe.citymustgrow.client.figure.Picked;
+import com.devscafe.citymustgrow.client.figure.Stages;
 import com.devscafe.citymustgrow.client.village.VillageNames;
 import com.devscafe.citymustgrow.protocol.CensusPanel;
 import java.util.ArrayList;
@@ -18,16 +21,21 @@ import net.minecraft.network.chat.Component;
 /**
  * The census of a village, asked from its book at the board (decision villagers-oficios-e-governacao
  * §5): its people one by one, filtered by job, by the hurt and by those with no bed of their own,
- * or by name. Only information: clicking a person whose body is near points them out in the world
- * ({@link com.devscafe.citymustgrow.client.village.Highlight}), without commanding them. Built with the
- * UI kit (docs/decisions/ui-kit.md).
+ * or by name. Clicking a person puts them on the stage beside the list, whole and in 3D with what they
+ * wear and ride (decision ui-kit §figuras); one whose body is near may be pointed out in the world from
+ * there ({@link com.devscafe.citymustgrow.client.village.Highlight}), without commanding them. Only
+ * information. Built with the UI kit (docs/decisions/ui-kit.md).
  */
 public final class CensusScreen extends KitScreen {
 
-    private static final int ROW = 12;
-    private static final int JOB = 96;
-    private static final int DOING = 96;
+    private static final int ROW = 13;
+    /** A person's face in their row, pixels a side. */
+    static final int FACE = 10;
+    private static final int JOB = 72;
+    private static final int DOING = 58;
     private static final int HEALTH = 34;
+    /** The stage beside the list, pixels wide. */
+    static final int STAGE = 100;
     /** The job filter's "everyone". */
     static final String ANY = "*";
 
@@ -39,6 +47,8 @@ public final class CensusScreen extends KitScreen {
     private boolean homelessOnly;
     private String search = "";
     private ScrollList<CensusPanel.Person> list;
+    /** Who is on the stage: known by their face's body (or census id) and name. */
+    private final Picked<CensusPanel.Person> picked = new Picked<>(person -> List.of(person.face().who(), person.name()));
 
     /** {@code pointOut}: points the entity of that id out in the world. */
     public CensusScreen(CensusPanel panel, IntConsumer pointOut) {
@@ -74,9 +84,19 @@ public final class CensusScreen extends KitScreen {
         return shown(panel, job, hurtOnly, homelessOnly, search);
     }
 
+    /** Who is on the stage now, if anyone is shown. */
+    public java.util.Optional<CensusPanel.Person> onStage() {
+        return picked.in(shown());
+    }
+
+    /** Puts {@code person} on the stage, as a click on their row does. */
+    public void pick(CensusPanel.Person person) {
+        picked.pick(person);
+    }
+
     @Override
     protected int maxWidth() {
-        return 360;
+        return 440;
     }
 
     @Override
@@ -108,33 +128,51 @@ public final class CensusScreen extends KitScreen {
                     search = text;
                     list.scrollTo(0);
                 }).width(Sizing.fill())).width(Sizing.fill());
-        var header = ui.listHeader(ui.muted(Component.translatable("citymustgrow.census.column.name")).width(Sizing.fill()),
+        var header = ui.listHeader(ui.gap(FACE), ui.muted(Component.translatable("citymustgrow.census.column.name")).width(Sizing.fill()),
                 ui.muted(Component.translatable("citymustgrow.census.column.job")).width(Sizing.fixed(JOB)),
                 ui.muted(Component.translatable("citymustgrow.census.column.doing")).width(Sizing.fixed(DOING)),
                 ui.muted(Component.translatable("citymustgrow.census.column.health")).width(Sizing.fixed(HEALTH)))
                 .width(Sizing.fill());
         list = ui.list(this::shown, ROW, (person, index) -> row(ui, person))
-                .onPick(person -> {
-                    if (person.loaded()) {
-                        pointOut(person);
-                    }
-                });
+                .selected(person -> picked.is(person, shown()))
+                .onPick(picked::pick);
         // "Nobody" over the list while the filters let nobody through.
         var people = ui.stack(list.grow(), ui.text(() -> shown().isEmpty() ? Component.translatable("citymustgrow.census.nobody")
                 : Component.empty(), Tone.MUTED).padding(6).width(Sizing.fill()).height(Sizing.fill())).grow();
-        return ui.window(ui.header(title), summary, filters, ui.column(header, people).grow(),
-                ui.footer(ui.button(Component.translatable("gui.done"), this::onClose).width(Sizing.fixed(64))));
+        var left = ui.column(summary, filters, ui.column(header, people).grow()).gap(ui.theme().spacing().medium()).grow();
+        var stage = Stages.of(ui, () -> onStage().flatMap(person -> Figures.of(person.entity(), person.face(), person.gear())),
+                () -> onStage().map(person -> Component.literal(person.name())).orElse(Component.empty()),
+                () -> onStage().map(CensusScreen::job).orElse(Component.empty()));
+        stage.width(Sizing.fixed(STAGE));
+        return ui.window(ui.header(title), ui.row(left, stage).alignAcross(com.devscafe.citymustgrow.ui.layout.Align.STRETCH).grow(),
+                ui.footer(pointOut(ui), ui.button(Component.translatable("gui.done"), this::onClose).width(Sizing.fixed(64))));
+    }
+
+    /** The button that points the one on the stage out, when their body is near. */
+    private Widget pointOut(Ui ui) {
+        return ui.button(Component.translatable("citymustgrow.census.point_out.button"), () -> onStage()
+                        .filter(CensusPanel.Person::loaded).ifPresent(this::pointOut))
+                .enabled(() -> onStage().filter(CensusPanel.Person::loaded).isPresent())
+                .tooltip(() -> onStage().filter(CensusPanel.Person::loaded).isPresent()
+                        ? Component.translatable("citymustgrow.census.point_out") : Component.translatable("citymustgrow.census.away"));
     }
 
     private Widget row(Ui ui, CensusPanel.Person person) {
         var tone = person.loaded() ? Tone.INK : Tone.MUTED;
-        var row = ui.listRow(ui.text(Component.literal(person.name()), tone).width(Sizing.fill()),
+        var row = ui.listRow(face(ui, person.face(), FACE), ui.text(Component.literal(person.name()), tone).width(Sizing.fill()),
                 ui.text(job(person), tone).width(Sizing.fixed(JOB)),
                 ui.text(doing(person), person.loaded() && !person.home() && !person.serving() ? Tone.ALARM : tone)
                         .width(Sizing.fixed(DOING)),
                 ui.text(Component.literal(person.loaded() ? person.health() + "%" : "\u2014"), person.hurt() ? Tone.ALARM : tone)
                         .width(Sizing.fixed(HEALTH)));
-        return person.loaded() ? row.tooltip(Component.translatable("citymustgrow.census.point_out")) : row;
+        return row;
+    }
+
+    /** Someone's face, as they look in the world; nothing for no face. */
+    public static Widget face(Ui ui, com.devscafe.citymustgrow.protocol.Face face, int size) {
+        var skin = face.shown() ? java.util.Optional.of(com.devscafe.citymustgrow.client.actor.PeopleSkins.of(face))
+                : java.util.Optional.<net.minecraft.resources.Identifier>empty();
+        return ui.portrait(() -> skin, size);
     }
 
     private Component jobLabel() {

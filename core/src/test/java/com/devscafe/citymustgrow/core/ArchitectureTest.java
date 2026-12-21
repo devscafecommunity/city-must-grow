@@ -39,6 +39,7 @@ class ArchitectureTest {
     private static final String TRADE = "com.devscafe.citymustgrow.core.trade..";
     private static final String NETWORK = "com.devscafe.citymustgrow.core.network..";
     private static final String STRUCTURE = "com.devscafe.citymustgrow.core.structure..";
+    private static final String PROGRESSION = "com.devscafe.citymustgrow.core.progression..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -174,19 +175,11 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE)
             .should().dependOnClassesThat().resideInAPackage(TRADE);
 
-    // Material orders (village-progression §15): rules over the domain, the economy's payment and the market's prices.
-
-    private static final String ORDER = "com.devscafe.citymustgrow.core.order..";
+    // The player's sheet: pure rules over its own records; the villages and the systems it changes ask it.
 
     @ArchTest
-    static final ArchRule orders_see_the_domain_the_economy_and_the_market_only = noClasses()
-            .that().resideInAPackage(ORDER)
-            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, WORK, PLANNING, BUILDING, DEFENSE,
-                    NETWORK, STRUCTURE);
-
-    @ArchTest
-    static final ArchRule nothing_below_the_application_places_orders = noClasses()
-            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
-                    TRADE, NETWORK, STRUCTURE)
-            .should().dependOnClassesThat().resideInAPackage(ORDER);
+    static final ArchRule the_players_sheet_stands_alone = noClasses()
+            .that().resideInAPackage(PROGRESSION)
+            .should().dependOnClassesThat().resideInAnyPackage(KERNEL, VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK,
+                    PLANNING, BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE);
 }

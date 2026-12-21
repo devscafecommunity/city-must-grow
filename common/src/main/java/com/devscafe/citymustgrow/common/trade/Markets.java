@@ -108,6 +108,9 @@ public final class Markets {
         var notice = limiter.allow(trader, player.level().getGameTime())
                 ? counter.order(order)
                 : MarketCounter.refusal(Deal.Status.RATE_LIMITED, order.item());
+        // Trading teaches (decision ficha-do-jogador): every emerald that changed hands.
+        com.devscafe.citymustgrow.common.sheet.Sheets.practise(player, com.devscafe.citymustgrow.core.progression.Practice.TRADED_EMERALD,
+                notice.emeralds());
         ClientPayloads.send(player, counter.offer(notice));
     }
 
@@ -203,7 +206,16 @@ public final class Markets {
                             .sum();
                     return points * settings.alliedStandingBasisPoints() / MarketTerms.WHOLE;
                 })
-                .orElse(0L);
+                .orElse(0L) + skill(level, trader);
+    }
+
+    /**
+     * The trader's own price perks (decision ficha-do-jogador §4), as the standing points that would
+     * earn that bonus: added to their name, so still within the market's bonus cap.
+     */
+    private long skill(ServerLevel level, TraderId trader) {
+        return (long) com.devscafe.citymustgrow.common.sheet.Sheets.modifier(level, trader.value(),
+                com.devscafe.citymustgrow.core.progression.Effect.PRICE) * prices.market().terms().emeraldsPerBonusBasisPoint();
     }
 
     /** Materials for the village's next building it cannot afford yet, from its last growth decision. */

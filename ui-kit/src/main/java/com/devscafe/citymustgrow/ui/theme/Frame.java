@@ -37,7 +37,9 @@ public enum Frame {
     NODE_DONE("node_done"),
     NODE_LOCKED("node_locked"),
     /** A slot of an inventory, pressed into the parchment. */
-    SLOT("slot");
+    SLOT("slot"),
+    /** A dark room in a wooden rim, where someone stands whole in 3D ({@code Figure}). */
+    STAGE("stage");
 
     private final String sprite;
 

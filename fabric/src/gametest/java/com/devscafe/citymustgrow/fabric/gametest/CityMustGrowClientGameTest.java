@@ -60,9 +60,14 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             aLongListScrollsWithTheWheel(context);
             merchantAtItsDesk(context, server);
             talkOnTheCard(context);
+            tradesInTheKit(context);
+            missionsOnTheCardAndInTheJournal(context);
+            characterSheetFromTheIdentityTag(context, server);
             wallsOfTheVillage(context, server);
             piecesOfItsOwn(context, server);
             aVillageOfTheWorld(context, server);
+            PeopleInThreeD.run(context, server);
+            KingdomMapClientTests.missionsOnTheKingdomsMap(context, server);
         }
     }
 
@@ -265,7 +270,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     private static void piecesOfItsOwn(ClientGameTestContext context, TestDedicatedServerContext server) {
         context.runOnClient(client -> client.options.hideGui = true);
         server.runCommand("forceload add 96 96 144 120");
-        for (var piece : new String[][] {{"102", "farm/v1/11x11/1f0b/oak"}, {"116", "well/v1/7x7/1f0b/oak_stone"},
+        for (var piece : new String[][] {{"102", "farm/v2/11x11/1f0b/oak"}, {"116", "well/v1/7x7/1f0b/oak_stone"},
                 {"126", "market/v1/11x11/1f0b/oak_stone"}}) {
             server.runCommand("execute positioned " + piece[0] + " -60 100 run citymustgrow debug structure raise citymustgrow:generated/"
                     + piece[1] + "/0000000000000003");
@@ -339,9 +344,11 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     private static void talkOnTheCard(ClientGameTestContext context) {
         var card = new com.devscafe.citymustgrow.protocol.VillagerCard(-1, "Violante Reis", "Pedra Alta", "minecraft:farmer", 3,
                 false, false, "", "Duarte Pereira", java.util.List.of("Ana Reis", "Rui Reis"), 2, "work", true, false,
-                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly");
+                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 17, "friendly", true, "cheerful", java.util.List.of(),
+                new com.devscafe.citymustgrow.protocol.Face("farmer", new java.util.UUID(5, 9),
+                        com.devscafe.citymustgrow.protocol.ActorView.Sex.WOMAN));
         var says = new com.devscafe.citymustgrow.protocol.VillagerSays(-1, new com.devscafe.citymustgrow.protocol.Spoken(
-                "citymustgrow.talk.family.married_children", "", java.util.List.of(
+                "citymustgrow.talk.family.married_children.0", "", java.util.List.of(
                         new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.TEXT,
                                 "Duarte Pereira", 0),
                         new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.NUMBER, "", 2))),
@@ -356,7 +363,222 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
         }
         context.waitTicks(2);
         context.takeScreenshot("talk_on_the_card");
+        for (var tab : com.devscafe.citymustgrow.client.villager.VillagerScreen.Tab.values()) {
+            context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.VillagerScreen) client.screen).show(tab));
+            context.waitTicks(2);
+            context.takeScreenshot("card_tab_" + tab.name().toLowerCase(java.util.Locale.ROOT));
+        }
         context.setScreen(() -> null);
+    }
+
+    private static com.devscafe.citymustgrow.protocol.Spoken said(String key, String... names) {
+        return new com.devscafe.citymustgrow.protocol.Spoken(key, "", java.util.Arrays.stream(names)
+                .map(name -> new com.devscafe.citymustgrow.protocol.Spoken.Part(com.devscafe.citymustgrow.protocol.Spoken.Kind.TEXT,
+                        name, 0)).toList());
+    }
+
+    /**
+     * Missions (decision missoes): on a card, one offered and one to settle with the person; in the
+     * journal, one being done, one done and one failed; on a village's board, what it offers. The
+     * lists are the ones the server would send.
+     */
+    private static void missionsOnTheCardAndInTheJournal(ClientGameTestContext context) {
+        var title = said("citymustgrow.quest.rivals.title", "Ana Reis", "Rui Costa");
+        var pitch = said("citymustgrow.quest.rivals.pitch.0", "Rui Costa");
+        var heard = new com.devscafe.citymustgrow.protocol.QuestView.Step(said("citymustgrow.quest.rivals.hint.rival", "Rui Costa"),
+                true, true, false);
+        var witness = new com.devscafe.citymustgrow.protocol.QuestView.Step(said("citymustgrow.quest.rivals.hint.witness", "Eva Lopes",
+                "Rui Costa"), false, true, false);
+        var offered = new com.devscafe.citymustgrow.protocol.QuestView(0, "rumour:x", said("citymustgrow.quest.rumour.title",
+                "Ana Reis"), said("citymustgrow.quest.rumour.pitch.1"), "Pedra Alta", "Ana Reis", java.util.List.of(), java.util.List.of(),
+                4, com.devscafe.citymustgrow.protocol.QuestView.State.OFFERED, com.devscafe.citymustgrow.protocol.QuestView.NOTHING);
+        var ripe = new com.devscafe.citymustgrow.protocol.QuestView(3, "rivals:a:b", title, pitch, "Pedra Alta", "Ana Reis",
+                java.util.List.of(heard, new com.devscafe.citymustgrow.protocol.QuestView.Step(witness.hint(), true, true, false)),
+                java.util.List.of(new com.devscafe.citymustgrow.protocol.QuestView.Choice("side_giver",
+                                said("citymustgrow.quest.rivals.choice.side", "Ana Reis")),
+                        new com.devscafe.citymustgrow.protocol.QuestView.Choice("reconcile",
+                                said("citymustgrow.quest.rivals.choice.reconcile", "Ana Reis", "Rui Costa"))),
+                2, com.devscafe.citymustgrow.protocol.QuestView.State.ACTIVE, com.devscafe.citymustgrow.protocol.QuestView.NOTHING);
+        var card = new com.devscafe.citymustgrow.protocol.VillagerCard(-1, "Ana Reis", "Pedra Alta", "minecraft:farmer", 2, false, false,
+                "", "", java.util.List.of(), 0, "work", true, false,
+                new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(0, 0, 0, 1_000_000), true, 12, "friendly", true, "chatty",
+                java.util.List.of(offered, ripe), new com.devscafe.citymustgrow.protocol.Face("farmer", new java.util.UUID(5, 9),
+                        com.devscafe.citymustgrow.protocol.ActorView.Sex.WOMAN));
+        context.setScreen(() -> new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, payload -> { }));
+        context.waitTicks(3);
+        context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.VillagerScreen) client.screen)
+                .show(com.devscafe.citymustgrow.client.villager.VillagerScreen.Tab.QUESTS));
+        context.waitTicks(2);
+        context.takeScreenshot("card_missions_offered");
+        context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.VillagerScreen) client.screen).pickQuest(1));
+        context.waitTicks(2);
+        context.takeScreenshot("card_missions_to_settle");
+
+        var being = new com.devscafe.citymustgrow.protocol.QuestView(5, "rivals:c:d", title, pitch, "Pedra Alta", "Ana Reis",
+                java.util.List.of(heard, witness), java.util.List.of(), 3, com.devscafe.citymustgrow.protocol.QuestView.State.ACTIVE,
+                com.devscafe.citymustgrow.protocol.QuestView.NOTHING);
+        var done = new com.devscafe.citymustgrow.protocol.QuestView(4, "rumour:y", said("citymustgrow.quest.rumour.title", "Rui Costa"),
+                said("citymustgrow.quest.rumour.pitch.0"), "Vale do Sol", "Rui Costa", java.util.List.of(), java.util.List.of(), 0,
+                com.devscafe.citymustgrow.protocol.QuestView.State.DONE, said("citymustgrow.quest.rumour.choice.accuse", "Eva Lopes"));
+        var failed = new com.devscafe.citymustgrow.protocol.QuestView(2, "rivals:e:f", title, pitch, "Vale do Sol", "Ana Reis",
+                java.util.List.of(), java.util.List.of(), 0, com.devscafe.citymustgrow.protocol.QuestView.State.FAILED,
+                com.devscafe.citymustgrow.protocol.QuestView.NOTHING);
+        var journal = new com.devscafe.citymustgrow.protocol.QuestList(com.devscafe.citymustgrow.protocol.QuestList.Kind.JOURNAL, "",
+                java.util.List.of(being, done, failed));
+        context.setScreen(() -> new com.devscafe.citymustgrow.client.quest.QuestScreen(journal, payload -> { }));
+        context.waitTicks(3);
+        context.takeScreenshot("journal_of_missions");
+        context.runOnClient(client -> ((com.devscafe.citymustgrow.client.quest.QuestScreen) client.screen).pick(1));
+        context.waitTicks(2);
+        context.takeScreenshot("journal_mission_done");
+        var board = new com.devscafe.citymustgrow.protocol.QuestList(com.devscafe.citymustgrow.protocol.QuestList.Kind.BOARD,
+                "Pedra Alta", java.util.List.of(offered));
+        context.setScreen(() -> new com.devscafe.citymustgrow.client.quest.QuestScreen(board, payload -> { }));
+        context.waitTicks(3);
+        context.takeScreenshot("board_missions");
+        int shown = context.computeOnClient(client -> ((com.devscafe.citymustgrow.client.quest.QuestScreen) client.screen).quests().size());
+        context.setScreen(() -> null);
+        if (shown != 1) {
+            throw new AssertionError("the board should show what the village offers: " + shown);
+        }
+    }
+
+    /**
+     * The identity tag (decision ficha-do-jogador): held and used as a player does, it asks the
+     * server for the sheet, which opens on the character tab; a perk is picked and taken with a real
+     * click on its button, and the server's answer shows it taken. Then the perks, missions and
+     * statistics tabs, the missions' with a journal as the server would send it.
+     */
+    private static void characterSheetFromTheIdentityTag(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("item replace entity @a weapon.mainhand with citymustgrow:identity_tag");
+        // Looking at the sky: a use on the table or board in front would open those instead.
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 -90");
+        server.runOnServer(minecraft -> minecraft.getPlayerList().getPlayers().forEach(player -> {
+            var xp = new java.util.EnumMap<com.devscafe.citymustgrow.core.progression.Skill, Long>(
+                    com.devscafe.citymustgrow.core.progression.Skill.class);
+            int[] levels = {6, 3, 2, 5, 4, 1, 7};
+            var skills = com.devscafe.citymustgrow.core.progression.Skill.values();
+            for (int i = 0; i < skills.length; i++) {
+                xp.put(skills[i], (com.devscafe.citymustgrow.core.progression.XpCurve.threshold(levels[i]) + 120L * i) * 100);
+            }
+            var tallies = new java.util.EnumMap<com.devscafe.citymustgrow.core.progression.Practice, Long>(
+                    com.devscafe.citymustgrow.core.progression.Practice.class);
+            tallies.put(com.devscafe.citymustgrow.core.progression.Practice.MELEE_KILL, 41L);
+            tallies.put(com.devscafe.citymustgrow.core.progression.Practice.RIDDEN_BLOCK, 2_310L);
+            tallies.put(com.devscafe.citymustgrow.core.progression.Practice.TRADED_EMERALD, 388L);
+            var sheet = new com.devscafe.citymustgrow.core.progression.Sheet(xp, java.util.List.of("strong_arm", "captain", "silver_tongue"),
+                    tallies);
+            com.devscafe.citymustgrow.common.sheet.Sheets.data(player.level()).put(player.getUUID(), sheet);
+        }));
+        context.waitTicks(5);
+        context.getInput().pressKey(options -> options.keyUse);
+        context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen, STATUS_TIMEOUT_TICKS);
+        // The cursor out of the way, or a tooltip covers the page.
+        context.getInput().setCursorPos(0, 0);
+        context.waitTicks(3);
+        context.takeScreenshot("sheet_character");
+        context.runOnClient(client -> {
+            var screen = (com.devscafe.citymustgrow.client.sheet.SheetScreen) client.screen;
+            screen.show(com.devscafe.citymustgrow.client.sheet.SheetScreen.Tab.PERKS);
+            screen.pickSkill(0);
+            screen.pickPerk("thick_skin");
+        });
+        context.waitTicks(2);
+        context.takeScreenshot("sheet_perks_to_take");
+        double[] take = context.computeOnClient(client -> {
+            var button = ((com.devscafe.citymustgrow.ui.widget.KitScreen) client.screen).root().all().stream()
+                    .filter(com.devscafe.citymustgrow.ui.widget.Button.class::isInstance)
+                    .map(com.devscafe.citymustgrow.ui.widget.Button.class::cast)
+                    .filter(each -> each.label().getString().equals(net.minecraft.network.chat.Component.translatable(
+                            "citymustgrow.sheet.take").getString()))
+                    .findFirst().orElseThrow(() -> new AssertionError("the open perk should have its take button"));
+            var box = button.bounds();
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {(box.x() + box.width() / 2.0) * scale, (box.y() + box.height() / 2.0) * scale};
+        });
+        context.getInput().setCursorPos(take[0], take[1]);
+        context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        context.waitFor(client -> client.screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen
+                && screen.picked().map(line -> line.state() == com.devscafe.citymustgrow.protocol.PlayerSheetView.State.TAKEN)
+                .orElse(false), STATUS_TIMEOUT_TICKS);
+        context.getInput().setCursorPos(0, 0);
+        context.waitTicks(2);
+        context.takeScreenshot("sheet_perk_taken");
+        context.runOnClient(client -> {
+            var screen = (com.devscafe.citymustgrow.client.sheet.SheetScreen) client.screen;
+            screen.pickSkill(3);
+            screen.pickPerk("warlord");
+        });
+        context.waitTicks(2);
+        context.takeScreenshot("sheet_perks_leadership_locked");
+        context.runOnClient(client -> ((com.devscafe.citymustgrow.client.sheet.SheetScreen) client.screen)
+                .show(com.devscafe.citymustgrow.client.sheet.SheetScreen.Tab.STATS));
+        context.waitTicks(2);
+        context.takeScreenshot("sheet_statistics");
+        var real = context.computeOnClient(client -> ((com.devscafe.citymustgrow.client.sheet.SheetScreen) client.screen).sheet());
+        var title = said("citymustgrow.quest.rivals.title", "Ana Reis", "Rui Costa");
+        var step = new com.devscafe.citymustgrow.protocol.QuestView.Step(said("citymustgrow.quest.rivals.hint.rival", "Rui Costa"),
+                true, true, false);
+        var being = new com.devscafe.citymustgrow.protocol.QuestView(5, "rivals:c:d", title,
+                said("citymustgrow.quest.rivals.pitch.0", "Rui Costa"), "Pedra Alta", "Ana Reis", java.util.List.of(step),
+                java.util.List.of(), 3, com.devscafe.citymustgrow.protocol.QuestView.State.ACTIVE,
+                com.devscafe.citymustgrow.protocol.QuestView.NOTHING);
+        var done = new com.devscafe.citymustgrow.protocol.QuestView(4, "rumour:y", said("citymustgrow.quest.rumour.title", "Rui Costa"),
+                said("citymustgrow.quest.rumour.pitch.0"), "Vale do Sol", "Rui Costa", java.util.List.of(), java.util.List.of(), 0,
+                com.devscafe.citymustgrow.protocol.QuestView.State.DONE, said("citymustgrow.quest.rumour.choice.accuse", "Eva Lopes"));
+        var withQuests = new com.devscafe.citymustgrow.protocol.PlayerSheetView(real.name(), real.enabled(), real.mainLevel(),
+                real.mainProgress(), real.points(), real.skills(), real.perks(), real.stats(), java.util.List.of(being, done));
+        context.setScreen(() -> {
+            var screen = new com.devscafe.citymustgrow.client.sheet.SheetScreen(withQuests, payload -> { });
+            screen.show(com.devscafe.citymustgrow.client.sheet.SheetScreen.Tab.QUESTS);
+            return screen;
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("sheet_missions");
+        context.setScreen(() -> null);
+        server.runCommand("item replace entity @a weapon.mainhand with air");
+        if (real.perks().stream().noneMatch(line -> line.id().equals("thick_skin")
+                && line.state() == com.devscafe.citymustgrow.protocol.PlayerSheetView.State.TAKEN)) {
+            throw new AssertionError("the server should have taken Thick Skin");
+        }
+    }
+
+    /**
+     * A villager's trades in the kit (decision missoes §1): nine offers, one used up, a second cost
+     * on some; a pick is the offer chosen. The menu is the client's own, filled as the server's
+     * offers packet fills it.
+     */
+    private static void tradesInTheKit(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            var menu = new com.devscafe.citymustgrow.protocol.TradeMenu(0, client.player.getInventory());
+            var offers = new net.minecraft.world.item.trading.MerchantOffers();
+            for (int i = 0; i < 9; i++) {
+                offers.add(new net.minecraft.world.item.trading.MerchantOffer(
+                        new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.EMERALD, i + 1),
+                        i % 3 == 0 ? java.util.Optional.of(new net.minecraft.world.item.trading.ItemCost(
+                                net.minecraft.world.item.Items.BOOK, 1)) : java.util.Optional.empty(),
+                        new net.minecraft.world.item.ItemStack(i % 2 == 0 ? net.minecraft.world.item.Items.BREAD
+                                : net.minecraft.world.item.Items.COD_BUCKET, i % 2 == 0 ? 6 : 1), 12, 2, 0.05F));
+            }
+            offers.get(2).setToOutOfStock();
+            menu.setOffers(offers);
+            menu.setMerchantLevel(2);
+            menu.setXp(40);
+            menu.setShowProgressBar(true);
+            menu.setCanRestock(true);
+            client.setScreen(new com.devscafe.citymustgrow.client.villager.TradeScreen(menu, client.player.getInventory(),
+                    net.minecraft.network.chat.Component.literal("Henrique Rocha")));
+        });
+        context.waitTicks(3);
+        context.runOnClient(client -> ((com.devscafe.citymustgrow.client.villager.TradeScreen) client.screen).choose(2));
+        context.waitTicks(2);
+        context.takeScreenshot("trades_in_the_kit");
+        boolean usedUp = context.computeOnClient(client -> ((com.devscafe.citymustgrow.client.villager.TradeScreen) client.screen)
+                .chosenOffer().map(net.minecraft.world.item.trading.MerchantOffer::isOutOfStock).orElse(false));
+        context.setScreen(() -> null);
+        if (!usedUp) {
+            throw new AssertionError("the third offer, used up, should be the one chosen");
+        }
     }
 
     private static void merchantAtItsDesk(ClientGameTestContext context, TestDedicatedServerContext server) {

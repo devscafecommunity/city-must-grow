@@ -864,30 +864,50 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
 - **Desempenho**: o grafo é O(n²) por dia, com n vilas da dimensão; o planeamento de estradas é
   limitado a 20 000 nós e a uma estrada a cada 10 s; o pavimento a 32 colunas por segundo.
 
-## Encomendas a mercadores (`core.order`)
+## Missões (`core.quest`, decisão [`missoes.md`](decisions/missoes.md))
 
-Decisão: [village-progression §15](decisions/village-progression.md). Uma vila cujo próximo
-edifício pede um material que ela não consegue juntar (sem pedra nem carvão à volta: superplano,
-deserto, neve) compra-o com as esmeraldas a um mercador, e a caravana dele traz-lho.
+- **Fontes (`QuestSource`).** Cada origem lê a vila (`QuestContext`: a gente crescida e o dia) e
+  propõe uma missão por problema que encontra (`QuestOffer`: fonte, origem, papéis, reviravolta).
+  Dá também o plano de uma missão (`QuestPlan`: título, o que o pedinte diz, os passos — falar com
+  alguém de um papel — e as maneiras de acabar, cada uma com a resposta do pedinte e os
+  `Effect`s). O plano não se guarda: faz-se outra vez da oferta, sempre igual.
+  - `RivalsSource`: dois rivais (`Bond.RIVALS`); testemunha amiga do rival; reviravolta: mente o
+    pedinte, mente o rival, ou um terceiro (rival de um deles) atiça os dois.
+  - `RumourSource`: falam nas costas do pedinte; suspeitos são os seus rivais e os faladores
+    (`Temper.CHATTY`); cada um tem quem o abone, e só o abonador do culpado o desmente.
+- **Quadro (`QuestBoard`).** De todas as ofertas, `OFFERS` por vila, sorteadas de novo a cada
+  `EPOCH_DAYS` dias do fluxo da própria vila; nunca duas com a mesma pessoa, nenhuma de um problema
+  a descansar ou com alguém ocupado noutra missão.
+- **Registo (`QuestLog`).** Aceitar (no máximo `MOST_ACTIVE` por jogador, uma missão por problema),
+  perguntar a quem um passo espera, resolver com o pedinte quando os passos obrigatórios estão
+  feitos, desistir, e falhar por prazo ou por já não ser possível. Resolvido, o problema descansa
+  `REST_DAYS` dias (para sempre com `Effect.Settled`).
+- **Mundo (`common.quest.Quests`).** Guarda o registo com o overworld (`QuestSavedData`), monta as
+  vistas para o cartão, o quadro e o diário (`QuestView`, `QuestList`), e aplica os efeitos:
+  relação com cada papel (`Acquaintances.moved`), conduta (`Conduct.Event`), esmeraldas do tesouro
+  da vila (só as que há). O interruptor é o sistema `QUESTS` dos `switches`.
+- **Rede.** `QuestAct` (cliente → servidor: aceitar, perguntar, resolver, desistir, abrir o diário
+  ou o quadro), `QuestList` (o quadro ou o diário) e a lista `quests` do `VillagerCard`.
 
-```
-core.order    MaterialOrders (a regra: observar, só o que não junta, preço, limites, entrega),
-              OrderBook (aggregate por dimensão: encomendas a caminho e a Account de cada vila),
-              Account (+ Watch), MaterialOrder, OrderSettings (config orders)
-core.economy  Payment.missing (o que falta, chave a chave, contado como se paga)
-core.trade    Market.orderCost / orderable (curva + margem do mercador, arredondado para cima)
-common.order  LevelOrders (job do scheduler, a cada segundo), MerchantWalkers (a caravana a pé),
-              OrdersSavedData (citymustgrow_orders.dat, formato próprio)
-common.command OrdersDebug (/citymustgrow debug orders [place|arrive])
-```
 
-- **Camadas**: `core.order` só vê `kernel`, `village`, `economy` e `trade`; nada abaixo de `app`
-  depende dele (ArchUnit).
-- **Entradas**: o que a vila quer é a conta do edifício que mais quer (`LevelGrowth.nextBill`,
-  calculada no dia, seja o que for que trava a obra); o que vem a caminho são as caravanas da rede
-  para ela; o mercado é o do data pack (`ContentHolder.market`). Só se calcula quando a vila ainda
-  não olhou hoje.
-- **Abstrato vs físico**: a encomenda é o único registo dos bens. Chega no seu dia com a vila
-  carregada ou não; com ela carregada, o caravaneiro do último dia entrega-a mais cedo ao chegar.
-- **Config**: secção `orders` (`enabled`, paciência, alcance, viagem, reserva, limites, margens),
-  lida todos os dias; desligada é o comportamento antigo. O job corre sob o sistema `trade`.
+## Ficha do jogador (`core.progression`, decisão [`ficha-do-jogador.md`](decisions/ficha-do-jogador.md))
+
+- **Núcleo (`core.progression`, puro, sem dependências noutros pacotes do core).** `Skill` (sete
+  perícias), `XpCurve` (`50 × L × (L + 3)`, máximo 20), `Practice` (cada ação → perícia e
+  centésimos de XP por unidade), `Effect` (o que um perk muda, com a sua unidade), `Perk` e
+  `PerkTree` (a tabela da decisão: dois pares e um perk de mestre por perícia), `Sheet` (registo
+  imutável: XP em centésimos, perks por ordem, contagens; `practise`, `verdict`/`take` com as regras
+  numa tabela — já escolhido, par escolhido, nível de perícia, nível principal —, `modifier`,
+  `points`) e `Pace` (percentagem de rapidez → passos extra).
+- **Mundo (`common.sheet`).** `SheetSavedData` (as fichas por UUID e o comandante de cada vila, com
+  o overworld), `Sheets` (a fachada: `practise`, `modifier`, `leadership`, `supervise`,
+  `relationBonus`, `take`; tudo a zero com o sistema `PROGRESSION` desligado), `SheetBody`
+  (modificadores transitórios de atributo no jogador e na montada, distância a cavalo; flechas mais
+  rápidas ao entrar no mundo), `SheetPractice` (dano e mortes de monstros pelos eventos dos
+  loaders), `SheetViews` (a vista para o ecrã), `IdentityTagItem`.
+- **Ganchos nos sistemas.** `Markets` (XP por esmeralda negociada; os pontos de preço somados à
+  reputação, dentro do teto), `LevelDefense` (o comandante soma guardas ao teto: `GuardRecruitment`
+  com `extra`), `PhysicalWork` (supervisão dos construtores), `VillagerSocial` (relação ganha ensina
+  Lábia e sobe a percentagem dos perks), `Quests` (missão cumprida).
+- **Rede.** `SheetAct` (cliente → servidor: abrir, escolher perk) e `PlayerSheetView` (a ficha toda,
+  com o diário); o ecrã `client.sheet.SheetScreen` usa o kit (separadores).

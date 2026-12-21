@@ -120,7 +120,9 @@ public final class VillagerSocial {
         var acquaintances = data.of(village.id());
         long day = village.day();
         var temper = com.devscafe.citymustgrow.core.social.Temper.of(id);
-        var relation = acquaintances.talk(id, player.getUUID(), day, data.conduct(player.getUUID()).firstImpression(temper));
+        int before = acquaintances.of(id, player.getUUID()).value();
+        var relation = eloquence(player, acquaintances, id, before,
+                acquaintances.talk(id, player.getUUID(), day, data.conduct(player.getUUID()).firstImpression(temper)));
         var facts = facts(dimension.get(), person.get(), body);
         boolean wed = wed(data, player.getUUID(), village, id);
         var encounter = Conversation.encounter(id, relation, acquaintances.ties(id, player.getUUID()), topic, facts,
@@ -165,7 +167,8 @@ public final class VillagerSocial {
         var reaction = gesture.taken(id, acquaintances.of(id, player.getUUID()), acquaintances.ties(id, player.getUUID()), mood, day);
         var relation = acquaintances.of(id, player.getUUID());
         if (reaction.counted()) {
-            relation = acquaintances.gesture(id, player.getUUID(), reaction.delta(), day);
+            relation = eloquence(player, acquaintances, id, relation.value(),
+                    acquaintances.gesture(id, player.getUUID(), reaction.delta(), day));
             if (gesture == Gesture.COMFORT && reaction.delta() > 0) {
                 data.showed(player.getUUID(), Conduct.Event.COMFORTED);
                 acquaintances.remember(id, player.getUUID(), Memory.of(Memory.Kind.COMFORTED, day));
@@ -221,7 +224,8 @@ public final class VillagerSocial {
                     acquaintances.of(id, player.getUUID())));
         }
         held.consume(1, player);
-        var relation = acquaintances.gift(id, player.getUUID(), worth, day, Optional.of(item));
+        int before = acquaintances.of(id, player.getUUID()).value();
+        var relation = eloquence(player, acquaintances, id, before, acquaintances.gift(id, player.getUUID(), worth, day, Optional.of(item)));
         data.showed(player.getUUID(), Conduct.Event.GIFT);
         // A gift they loved warms a courtship; one they disliked cools it.
         courting(data, player.getUUID(), village, id).ifPresent(court -> data.setHeart(player.getUUID(),
@@ -231,6 +235,22 @@ public final class VillagerSocial {
         var how = worth >= Tastes.LOVED ? Conversation.Gift.LOVED : worth >= Tastes.LIKED ? Conversation.Gift.LIKED
                 : worth > 0 ? Conversation.Gift.PLAIN : Conversation.Gift.DISLIKED;
         return Optional.of(says(body, Conversation.gift(id, how, Optional.of(item), day), relation));
+    }
+
+    /**
+     * Speech (decision ficha-do-jogador §4): relation won teaches it, and the eloquent win a share
+     * more on top (their relation-gain perks). A loss is left as it is. The relation after.
+     */
+    private static Relation eloquence(ServerPlayer player, com.devscafe.citymustgrow.core.social.Acquaintances acquaintances,
+                                      com.devscafe.citymustgrow.core.village.InhabitantId id, int before, Relation after) {
+        int gained = after.value() - before;
+        if (gained <= 0) {
+            return after;
+        }
+        com.devscafe.citymustgrow.common.sheet.Sheets.practise(player, com.devscafe.citymustgrow.core.progression.Practice.RELATION_GAINED,
+                gained);
+        int extra = com.devscafe.citymustgrow.common.sheet.Sheets.relationBonus(player.level(), player.getUUID(), gained);
+        return extra > 0 ? acquaintances.moved(id, player.getUUID(), extra) : after;
     }
 
     /**
@@ -838,7 +858,7 @@ public final class VillagerSocial {
     }
 
     /** The vanilla profession of a villager; for one serving, the trade they had. */
-    private static Optional<ResourceId> profession(Entity body, Inhabitant inhabitant) {
+    public static Optional<ResourceId> profession(Entity body, Inhabitant inhabitant) {
         if (body instanceof Actor villager && villager.townsfolk()) {
             return villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.identifier().getPath().equals("none") && !key.identifier().getPath().equals("nitwit"))
@@ -862,8 +882,14 @@ public final class VillagerSocial {
         return runtime.get().flatMap(server -> server.dimension(level.dimension()));
     }
 
-    private static SocialSavedData social(ServerLevel level) {
+    /** What the people of {@code level}'s villages keep of the players (GameTests and commands). */
+    public static SocialSavedData social(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(SocialSavedData.TYPE);
+    }
+
+    /** The mood of {@code village} of {@code level} these days; calm if the world has no runtime. */
+    public Mood mood(ServerLevel level, Village village) {
+        return dimension(level).map(dimension -> mood(dimension, village)).orElse(Mood.CALM);
     }
 
     /** For GameTests: forgets who greeted and overheard whom. */

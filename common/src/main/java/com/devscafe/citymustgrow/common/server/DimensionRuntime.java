@@ -267,7 +267,10 @@ public final class DimensionRuntime {
         var defense = new LevelDefense(level, villages, content::content, personas, network)
                 .mannedOn(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.wallWalk(village))
                         .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE));
-        growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
+        growth.limitedBy(village -> {
+            var land = growth.lands().of(village);
+            return defense.calmFor(village, position -> land.contains(position.x(), position.z()));
+        }, serverWorks, () -> config.get().maxConcurrentWorks());
         var dimensionName = level.dimension().identifier().toString();
         var colony = level.dimension() == Level.OVERWORLD
                 ? new ColonyService(villages, network.store(), clock, () -> config.get().colonization(),
@@ -366,7 +369,8 @@ public final class DimensionRuntime {
     /** The census panel of {@code village}, asked from {@code anchor}. */
     public com.devscafe.citymustgrow.protocol.CensusPanel census(Village village, com.devscafe.citymustgrow.protocol.MarketOffer.Anchor anchor) {
         return com.devscafe.citymustgrow.common.census.CensusPanels.of(level, village,
-                com.devscafe.citymustgrow.core.rules.VillageMetrics.foodDays(village, content.content().economy().diet()), anchor);
+                com.devscafe.citymustgrow.core.rules.VillageMetrics.foodDays(village, content.content().economy().diet()), anchor,
+                defense.personas());
     }
 
     public LevelDefense defense() {
