@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "citymustgrow:item/weapon/longsword/guard_straight_cross"
+  }
+}

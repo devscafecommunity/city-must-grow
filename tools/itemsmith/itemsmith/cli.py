@@ -19,7 +19,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import armor, character, icon, render3d, sets
+from . import armor, character, icon, render3d, sets, weapons
 
 
 def _icon(args):
@@ -119,6 +119,38 @@ def _character(args):
     print(args.target)
 
 
+DATA = Path(__file__).resolve().parents[3] / 'common/src/main/resources/data/citymustgrow/citymustgrow'
+ASSETS = Path(__file__).resolve().parents[3] / 'client-common/src/main/resources/assets/citymustgrow'
+
+
+def _weapon(args):
+    """One weapon from its parts: the icon, and beside it the 3D views (and --character on the mannequin)."""
+    pack = weapons.Pack(args.data)
+    parts = {'head': args.head, 'guard': args.guard, 'grip': args.grip, 'pommel': args.pommel}
+    img = weapons.compose(pack.families[args.family]['frame'], parts, pack.tint(args.material))
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out)
+    render3d.views(img).save(out.with_name(out.stem + '_3d.png'))
+    if args.character:
+        icon.ICONS['__weapon__'] = lambda: img
+        try:
+            character.views('__weapon__').save(out.with_name(out.stem + '_character.png'))
+        finally:
+            del icon.ICONS['__weapon__']
+    print(f"wrote {out}")
+
+
+def _weapons(args):
+    """Every part's layer, model and the composed item model into the mod's assets; a review sheet."""
+    pack = weapons.Pack(args.data)
+    count = weapons.write_assets(pack, args.out)
+    print(f"wrote {count} layers into {args.out}")
+    if args.sheet:
+        weapons.sheet(pack).save(args.sheet)
+        print(f"wrote {args.sheet}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="itemsmith", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -149,5 +181,21 @@ def main(argv=None):
     c.add_argument("--yaw", type=float, nargs="+", default=[30, 150, -60])
     c.add_argument("--scale", type=float, default=7)
     c.set_defaults(run=_character)
+    w = commands.add_parser("weapon")
+    w.add_argument("family")
+    w.add_argument("--head", required=True)
+    w.add_argument("--guard")
+    w.add_argument("--grip", required=True)
+    w.add_argument("--pommel")
+    w.add_argument("--material", default="steel")
+    w.add_argument("--data", default=str(DATA))
+    w.add_argument("--character", action="store_true")
+    w.add_argument("out")
+    w.set_defaults(run=_weapon)
+    ws = commands.add_parser("weapons")
+    ws.add_argument("out", nargs="?", default=str(ASSETS))
+    ws.add_argument("--sheet")
+    ws.add_argument("--data", default=str(DATA))
+    ws.set_defaults(run=_weapons)
     args = parser.parse_args(argv)
     args.run(args)

@@ -70,6 +70,8 @@ public final class CityMustGrow {
     private final PersonaReloadListener personaReloadListener = new PersonaReloadListener(personas);
     private final com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener offersReloadListener =
             new com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener();
+    private final com.devscafe.citymustgrow.common.weapon.WeaponReloadListener weaponReloadListener =
+            new com.devscafe.citymustgrow.common.weapon.WeaponReloadListener();
     /** Every vanilla villager entering the world becomes one of our people. */
     private final com.devscafe.citymustgrow.common.actor.VillagerSwap villagerSwap =
             new com.devscafe.citymustgrow.common.actor.VillagerSwap(com.devscafe.citymustgrow.common.actor.Townsfolk::persona);
@@ -138,6 +140,11 @@ public final class CityMustGrow {
     /** The trades' offers listener; loaders register it under {@code OwnTradesReloadListener.ID}. */
     public PreparableReloadListener offersReloadListener() {
         return offersReloadListener;
+    }
+
+    /** What weapons are made of; loaders register it under {@code WeaponReloadListener.ID}. */
+    public PreparableReloadListener weaponReloadListener() {
+        return weaponReloadListener;
     }
 
     public Personas personas() {
