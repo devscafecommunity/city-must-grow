@@ -1,0 +1,22 @@
+{
+  "name": "Ilka",
+  "culture": "citymustgrow:snowy",
+  "woman": true,
+  "troop": "citymustgrow:troop/snowy/archer",
+  "story": 3,
+  "skills": {
+    "archery": 9,
+    "riding": 2
+  },
+  "traits": [
+    "quiet",
+    "patient"
+  ],
+  "price": 35,
+  "wage": 3,
+  "min_level": 2,
+  "likes": [
+    "tomas"
+  ],
+  "dislikes": []
+}

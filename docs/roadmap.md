@@ -854,6 +854,18 @@ vanilla, na montada, nas flechas, nos guardas, nos preços, nas obras e nas rela
 - [ ] Fatia 2: perícias, perks e números por data pack; mais perícias.
 - [ ] Fatia 3: teto de preço que sobe, séquito de soldados, títulos, figura 3D.
 
+## Tabernas e mercenários
+Decisão em [`decisions/tavernas-e-mercenarios.md`](decisions/tavernas-e-mercenarios.md): a taberna,
+edifício novo das vilas de nível 3 com gerador próprio (balcão, barris, mesas, quartos), e nela o
+recrutamento à Mount & Blade: bandos de mercenários das árvores das culturas, que mudam à semana, e
+companheiros únicos com história, perícias e opiniões, que seguem o jogador como séquito e lutam,
+pagos todos os dias.
+- [x] Fatia 1: taberna e taberneiro, bandos semanais, oito companheiros (data pack), preço e soldo
+      com a ficha, séquito que segue e luta, dia de pagamento, ecrã com figuras 3D, mapa.
+- [ ] Fatia 2: deixar mercenários na guarnição de uma vila, dispensar, painel do séquito.
+- [ ] Fatia 3: moral e opiniões dos companheiros, conversas, saídas por descontentamento.
+- [ ] Fatia 4: viajantes com rumores, menestréis, corretores de resgates, missões de companheiros.
+
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
 

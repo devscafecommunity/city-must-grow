@@ -558,7 +558,7 @@ class ShippedContentTest {
         var content = loadShipped(new ArrayList<>());
 
         assertThat(content.needs()).extracting(need -> need.id().path())
-                .containsExactly("commerce", "connection", "faith", "food", "light", "prosperity", "seat", "security",
+                .containsExactly("commerce", "connection", "faith", "food", "hospitality", "light", "prosperity", "seat", "security",
                         "shelter", "storage", "town_hall", "trades");
         assertThat(content.needs()).allSatisfy(need -> assertThat(need.pressure()).isBetween(1.0, 100.0));
         assertThat(content.needs().stream().flatMap(need -> need.answers().stream())

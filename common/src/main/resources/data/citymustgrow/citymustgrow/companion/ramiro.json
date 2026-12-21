@@ -1,0 +1,22 @@
+{
+  "name": "Ramiro",
+  "culture": "citymustgrow:badlands",
+  "woman": false,
+  "troop": "citymustgrow:troop/badlands/crossbowman",
+  "story": 3,
+  "skills": {
+    "engineering": 6,
+    "archery": 5
+  },
+  "traits": [
+    "methodical",
+    "proud"
+  ],
+  "price": 45,
+  "wage": 3,
+  "min_level": 2,
+  "likes": [],
+  "dislikes": [
+    "kofi"
+  ]
+}

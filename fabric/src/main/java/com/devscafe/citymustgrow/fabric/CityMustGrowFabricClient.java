@@ -82,6 +82,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE,
                 (payload, context) -> client.onPlayerSheet(payload));
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernView.TYPE,
+                (payload, context) -> client.onTavern(payload));
         KeyBindingHelper.registerKeyBinding(VillageKeys.SUMMARY);
         KeyBindingHelper.registerKeyBinding(VillageKeys.BUILD_ZONES);
         KeyBindingHelper.registerKeyBinding(VillageKeys.JOURNAL);

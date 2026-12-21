@@ -79,6 +79,10 @@ public final class CityMustGrow {
             new com.devscafe.citymustgrow.common.actor.VillagerSwap(com.devscafe.citymustgrow.common.actor.Townsfolk::persona);
     /** The players' sheets in their bodies: perks as attribute modifiers, riding taught (decision ficha-do-jogador). */
     private final com.devscafe.citymustgrow.common.sheet.SheetBody sheetBody = new com.devscafe.citymustgrow.common.sheet.SheetBody();
+    /** Taverns, their mercenaries and companions, and the players' retinues (decision tavernas-e-mercenarios). */
+    private final com.devscafe.citymustgrow.common.tavern.Companions companions = new com.devscafe.citymustgrow.common.tavern.Companions();
+    private final com.devscafe.citymustgrow.common.tavern.Taverns taverns =
+            new com.devscafe.citymustgrow.common.tavern.Taverns(personas, companions);
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -93,6 +97,9 @@ public final class CityMustGrow {
                 com.devscafe.citymustgrow.core.app.Switches.System.PROGRESSION, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.actor.Townsfolk.use(() -> personas.get(com.devscafe.citymustgrow.common.actor.Townsfolk.ID)
                 .orElse(com.devscafe.citymustgrow.common.actor.Townsfolk.PERSONA));
+        taverns.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.TAVERNS, level.dimension().identifier().toString()));
+        com.devscafe.citymustgrow.common.map.MapParties.register(taverns::parties);
     }
 
     /** The mod the loader built, for GameTests that drive what packets would (market orders). */
@@ -172,7 +179,26 @@ public final class CityMustGrow {
             return asked;
         }
         var market = markets.onEntityUse(player, hand, target);
-        return market != InteractionResult.PASS ? market : cards.onEntityUse(player, hand, target);
+        if (market != InteractionResult.PASS) {
+            return market;
+        }
+        var tavern = taverns.onEntityUse(player, hand, target);
+        return tavern != InteractionResult.PASS ? tavern : cards.onEntityUse(player, hand, target);
+    }
+
+    /** Taverns, their keepers, the bands and companions for hire, and the players' retinues. */
+    public com.devscafe.citymustgrow.common.tavern.Taverns taverns() {
+        return taverns;
+    }
+
+    /** Companions listener; loaders register it under {@code Companions.ID}. */
+    public PreparableReloadListener companionReloadListener() {
+        return companions;
+    }
+
+    /** Loader hook: the player hires a band or asks a companion to join at a tavern. */
+    public void onTavernAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.TavernAct act) {
+        taverns.onAct(player, act);
     }
 
     /**
@@ -453,6 +479,7 @@ public final class CityMustGrow {
     public void onServerTick(MinecraftServer server) {
         villagerSwap.tick();
         sheetBody.tick(server);
+        taverns.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));

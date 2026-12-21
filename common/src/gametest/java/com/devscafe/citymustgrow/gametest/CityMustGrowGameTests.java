@@ -338,7 +338,15 @@ public final class CityMustGrowGameTests {
             new Entry("a_knight_gets_off_at_a_door_and_back_on", CavalryGameTests::aKnightGetsOffAtADoorAndBackOn),
             new Entry("a_mounted_knight_kills_a_zombie_from_the_saddle", CavalryGameTests::aMountedKnightKillsAZombieFromTheSaddle),
             new Entry("a_player_cannot_take_a_knights_horse", CavalryGameTests::aPlayerCannotTakeAKnightsHorse),
-            new Entry("a_reloaded_knight_keeps_one_horse", CavalryGameTests::aReloadedKnightKeepsOneHorse));
+            new Entry("a_reloaded_knight_keeps_one_horse", CavalryGameTests::aReloadedKnightKeepsOneHorse),
+            new Entry("a_town_that_wants_a_tavern_raises_one_and_its_keeper_opens_it",
+                    TavernGameTests::aTownThatWantsATavernRaisesOneAndItsKeeperOpensIt),
+            new Entry("a_mercenary_band_is_hired_and_follows_its_player",
+                    TavernGameTests::aMercenaryBandIsHiredAndFollowsItsPlayer),
+            new Entry("unpaid_followers_leave_and_paid_ones_stay",
+                    TavernGameTests::unpaidFollowersLeaveAndPaidOnesStay),
+            new Entry("a_companion_joins_one_player_only_once_per_world",
+                    TavernGameTests::aCompanionJoinsOnePlayerOnlyOncePerWorld));
 
     private CityMustGrowGameTests() {
     }

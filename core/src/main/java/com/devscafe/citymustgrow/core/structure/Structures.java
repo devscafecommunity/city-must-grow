@@ -28,7 +28,8 @@ public final class Structures {
             new BridgeGenerator(),
             new FarmGenerator(),
             new WellGenerator(),
-            new MarketGenerator()), WorkshopGenerator.all().stream()).toList();
+            new MarketGenerator(),
+            new TavernGenerator()), WorkshopGenerator.all().stream()).toList();
     /**
      * The blueprints and recipes last asked for. A recipe always gives the same blueprint and a brief
      * the same recipe, and a village asks for the same few every time it weighs what to build (what

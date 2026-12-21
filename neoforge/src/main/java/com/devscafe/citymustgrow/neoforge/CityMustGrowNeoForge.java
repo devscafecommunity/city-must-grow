@@ -91,6 +91,8 @@ public final class CityMustGrowNeoForge {
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(PersonaReloadListener.ID, mod.personaReloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.tavern.Companions.ID, mod.companionReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID,
                         mod.offersReloadListener()));
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
@@ -409,6 +411,13 @@ public final class CityMustGrowNeoForge {
                         (payload, context) -> {
                             if (context.player() instanceof ServerPlayer player) {
                                 mod.onSheetAct(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.TavernView.TYPE, com.devscafe.citymustgrow.protocol.TavernView.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.TavernAct.TYPE, com.devscafe.citymustgrow.protocol.TavernAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onTavernAct(player, payload);
                             }
                         }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));

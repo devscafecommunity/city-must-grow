@@ -45,6 +45,11 @@ public final class MarkerKinds {
             MarkerKind.Plate.NONE, 73));
     public static final MarkerKind RUMOUR = register(new MarkerKind("quest/rumour", MapLayer.QUESTS, MarkerIcon.RUMOUR, 0x3A6AC0,
             MarkerKind.Plate.NONE, 73));
+    /** A tavern where companions sit this week, and a player's retinue (decision tavernas-e-mercenarios). */
+    public static final MarkerKind TAVERN = register(new MarkerKind("party/tavern", MapLayer.PARTIES, MarkerIcon.TANKARD, 0xC88A3A,
+            MarkerKind.Plate.BANNER, 46));
+    public static final MarkerKind RETINUE = register(new MarkerKind("party/retinue", MapLayer.PARTIES, MarkerIcon.PARTY, 0x3A8AC8,
+            MarkerKind.Plate.BANNER, 52));
 
     private MarkerKinds() {
     }

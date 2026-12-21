@@ -926,3 +926,25 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   `onEntityUse` dos dois loaders). `SteedsSavedData` (`citymustgrow_steeds.dat`): cavalos a tirar do
   mundo quando carregarem.
 
+
+
+## Tabernas e mercenários (`core.tavern`, decisão [`tavernas-e-mercenarios.md`](decisions/tavernas-e-mercenarios.md))
+
+- **Gerador (`core.structure.TavernGenerator`).** Uma casa de dois pisos do `HouseGenerator`,
+  mobilada peça a peça no rés-do-chão (balcão com barris e o lugar do taberneiro, `WORK_SPOT`; mesas
+  com cadeiras), cada peça só se o `VoxelValidator` continuar sem falhas; os quartos são as camas de
+  cima.
+- **Núcleo (`core.tavern`, puro; vê só `kernel`, `village`, `defense.troop` e `progression`).**
+  `Terms` (preço e soldo por nível, descontos de Comércio e Liderança, tamanho do séquito),
+  `MercenaryBand`, `TavernRoster` (três bandos por semana e taberna, semeados), `Week`,
+  `Companion`, `Whereabouts` (onde se senta cada companheiro livre esta semana), `Retinue` (o
+  séquito: membros por ordem de chegada, até que dia está pago), `Payroll` (dia de pagamento) e
+  `Hiring` (as condições numa tabela de verificações).
+- **Mundo (`common.tavern`).** `CompanionFiles`/`Companions` (data pack `companion/*.json`, reload
+  listener nos dois loaders), `TavernSavedData` (`citymustgrow_taverns`: séquitos por UUID, bandos
+  contratados por semana), `TavernPlaces` (tabernas de pé e o lugar do taberneiro pelas âncoras da
+  planta), `Purse` (esmeraldas do inventário), `RetinueBodies` (corpos efémeros que seguem o jogador)
+  e `Taverns` (a fachada: uso do taberneiro, vista, contratar, seguir, pagar, grupos no mapa;
+  sistema `TAVERNS`).
+- **Rede.** `TavernView` (servidor → cliente) e `TavernAct` (cliente → servidor), protocolo 32; o
+  ecrã `client.tavern.TavernScreen` usa o kit, os palcos e as figuras 3D.
