@@ -906,4 +906,32 @@ final class DefenseGameTests {
         BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 1, 47))
                 .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
     }
+
+    /**
+     * Player feedback: works kept going on while a slime attacked the village. A slime is an
+     * {@link net.minecraft.world.entity.monster.Enemy} like any other hostile (R3.1), so its hired
+     * guard should hear of it exactly as it would of a zombie or a husk: {@link ThreatFilter#counts}
+     * keeps it a threat, and the village's report lists it, which is what {@link LevelDefense#calmFor}
+     * reads to hold works back while a threat is known.
+     */
+    static void aSlimeIsAThreatLikeAnyOtherHostile(GameTestHelper helper) {
+        buildFloor(helper);
+        var village = foundVillage(helper, "Gosma Teste");
+        var guard = hireActorGuard(helper, village, CENTER.offset(4, 0, 0));
+        var slime = helper.spawn(EntityType.SLIME, CENTER.offset(8, 0, 0));
+        slime.setNoAi(true);
+        slime.setPersistenceRequired();
+
+        helper.runAfterDelay(40, () -> {
+            var report = defense(helper).report(village.id()).orElseThrow();
+            if (!ThreatFilter.counts(slime) || report.threats().isEmpty()) {
+                villages(helper).remove(village.id());
+            }
+            helper.assertTrue(ThreatFilter.counts(slime), "a slime out in the open is a threat, like any other hostile");
+            helper.assertTrue(report.threats().stream().anyMatch(threat -> threat.id().equals(slime.getUUID())),
+                    "the guard should know of the slime, as it would of a zombie: " + report.threats());
+            cleanUp(helper, village, List.of(guard, slime));
+            helper.succeed();
+        });
+    }
 }

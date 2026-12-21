@@ -1,0 +1,14 @@
+{
+  "name": "citymustgrow.persona.bandit.sea_raider",
+  "clothes_color": "#2E4A66",
+  "equipment": {
+    "mainhand": "minecraft:iron_axe",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "feet": "minecraft:leather_boots"
+  },
+  "max_health": 24,
+  "attack_damage": 1,
+  "combatant": true
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:holding_men_let_a_far_foe_be_and_charge_it_when_told",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 500
+}

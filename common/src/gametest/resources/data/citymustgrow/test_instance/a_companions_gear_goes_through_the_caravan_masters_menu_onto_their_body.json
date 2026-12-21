@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_companions_gear_goes_through_the_caravan_masters_menu_onto_their_body",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 400
+}

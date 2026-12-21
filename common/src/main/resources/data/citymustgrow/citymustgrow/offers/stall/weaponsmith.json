@@ -1,0 +1,134 @@
+{
+  "levels": {
+    "1": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 3
+        },
+        "gives": {
+          "id": "citymustgrow:dagger",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 4
+        },
+        "gives": {
+          "id": "citymustgrow:short_sword",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 5
+        },
+        "gives": {
+          "id": "citymustgrow:javelin",
+          "count": 4
+        },
+        "max_uses": 4,
+        "xp": 0
+      }
+    ],
+    "2": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 6
+        },
+        "gives": {
+          "id": "citymustgrow:arming_sword",
+          "count": 1
+        },
+        "max_uses": 3,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 8
+        },
+        "gives": {
+          "id": "citymustgrow:longbow",
+          "count": 1
+        },
+        "max_uses": 3,
+        "xp": 0
+      }
+    ],
+    "3": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 8
+        },
+        "gives": {
+          "id": "citymustgrow:flanged_mace",
+          "count": 1
+        },
+        "max_uses": 3,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 10
+        },
+        "gives": {
+          "id": "citymustgrow:pike",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      }
+    ],
+    "4": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 10
+        },
+        "gives": {
+          "id": "citymustgrow:longsword",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      },
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 12
+        },
+        "gives": {
+          "id": "citymustgrow:halberd",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      }
+    ],
+    "5": [
+      {
+        "wants": {
+          "id": "minecraft:emerald",
+          "count": 12
+        },
+        "gives": {
+          "id": "citymustgrow:war_hammer",
+          "count": 1
+        },
+        "max_uses": 2,
+        "xp": 0
+      }
+    ]
+  }
+}

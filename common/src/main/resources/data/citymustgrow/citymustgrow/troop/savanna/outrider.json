@@ -28,5 +28,9 @@
   "max_health": 30,
   "attack_damage": 2.5,
   "combatant": true,
-  "movement_speed": 0.33
+  "movement_speed": 0.33,
+  "mount": {
+    "entity": "minecraft:horse",
+    "armor": "minecraft:leather_horse_armor"
+  }
 }

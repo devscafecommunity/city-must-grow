@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:iron_spear",
+    "minecraft:iron_axe"
+  ],
+  "result": {
+    "count": 1,
+    "id": "citymustgrow:halberd"
+  }
+}

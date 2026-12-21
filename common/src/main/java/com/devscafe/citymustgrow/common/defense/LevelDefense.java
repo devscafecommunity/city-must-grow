@@ -133,6 +133,29 @@ public final class LevelDefense {
     public record Report(long time, boolean alarm, Squad.Phase squad, List<Threat> threats, List<GuardOrder> guards,
                          List<CivilianOrder> civilians, List<UUID> borrowed, int shelters, int indoors,
                          List<Position> noWay, Set<UUID> outOfReach) {
+
+        /**
+         * The threats that hold the village: those its guards can get to. One they found no way to
+         * (a slime beyond the moat, a spider on a cliff) cannot get to the village either; it is
+         * left alone, and must not keep the village from ever building (playtest 2026-12-19).
+         */
+        public List<Threat> pressing() {
+            return threats.stream().filter(threat -> !outOfReach.contains(threat.id())).toList();
+        }
+
+        /** No alarm and nothing pressing: the village may go on with its works. */
+        public boolean calm() {
+            return calm(position -> true);
+        }
+
+        /**
+         * No alarm and nothing pressing on the village's own land ({@code onLand}): a slime in the
+         * fields beyond, that the guards hold back from, does not stop the masons (playtest
+         * 2026-12-19, a superflat world, where slimes are always somewhere round).
+         */
+        public boolean calm(java.util.function.Predicate<Position> onLand) {
+            return !alarm && pressing().stream().map(Threat::position).noneMatch(onLand);
+        }
     }
 
     private final ServerLevel level;
@@ -146,6 +169,8 @@ public final class LevelDefense {
     private final TroopsSavedData troops;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
+    /** The gaps of each village's wall, for {@code GateDuty}: unlimited until wired by {@link #gatedBy}. */
+    private java.util.function.Function<Village, List<Position>> gatesFor = village -> List.of();
     /** When each village was first watched since the server started: its garrison comes half a minute later. */
     private final Map<VillageId, Long> firstSeen = new HashMap<>();
     /** Since when each garrisoned village has been without its spotter. */
@@ -206,6 +231,16 @@ public final class LevelDefense {
      */
     public LevelDefense mannedOn(java.util.function.Function<Village, WallWalk> walls) {
         scan.wallsFrom(walls);
+        return this;
+    }
+
+    /**
+     * The gaps of each village's wall ("muralhas e guardas"): each gets a sentinel ({@code GateDuty},
+     * wired at every step so an opening left for its people is never left unwatched). None until
+     * this is called.
+     */
+    public LevelDefense gatedBy(java.util.function.Function<Village, List<Position>> gatesFor) {
+        this.gatesFor = gatesFor;
         return this;
     }
 
@@ -322,7 +357,13 @@ public final class LevelDefense {
      * resting after a raid (R3.11).
      */
     public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village) {
-        return calm(village.id()) && recoverUntil.getOrDefault(village.id(), Long.MIN_VALUE) <= level.getGameTime();
+        return calmFor(village, position -> true);
+    }
+
+    /** Whether the village may build: no alarm nor threat on its land ({@code onLand}), and not resting from a raid. */
+    public boolean calmFor(com.devscafe.citymustgrow.core.village.Village village, java.util.function.Predicate<Position> onLand) {
+        return report(village.id()).map(last -> last.calm(onLand)).orElse(true)
+                && recoverUntil.getOrDefault(village.id(), Long.MIN_VALUE) <= level.getGameTime();
     }
 
     /** Whether the village is under attack: alarm, threats known or a raid on (R3.12 waits for it to end). */
@@ -336,7 +377,7 @@ public final class LevelDefense {
     }
 
     public boolean calm(VillageId village) {
-        return report(village).map(last -> !last.alarm() && last.threats().isEmpty()).orElse(true);
+        return report(village).map(Report::calm).orElse(true);
     }
 
     public Optional<Report> report(VillageId village) {
@@ -363,7 +404,7 @@ public final class LevelDefense {
         if (watch.bellRinging()) {
             defense.soundAlarm(now);
         }
-        var orders = defense.step(watch.situation(now));
+        var orders = defense.step(watch.situation(now), gatesFor.apply(watch.village()));
         var raid = Optional.ofNullable(level.getRaidAt(watch.center())).filter(Raid::isActive);
         // R3.11: between two waves, with nothing left to fight, the guards regroup at the rally
         // point (the archers keep their posts) and wait for the next wave together.
@@ -611,6 +652,9 @@ public final class LevelDefense {
                 .filter(villager -> villager.isDeadOrDying() && !living.contains(villager))
                 .count();
         watchedCivilians.put(village.id(), List.copyOf(watch.civilians()));
+        // The day's ledger, for the chronicle's prose: which foes came, and how many the guards struck down.
+        com.devscafe.citymustgrow.common.chronicle.DayWitness.sighted(level, village,
+                watch.hostiles().stream().filter(hostile -> !known.contains(hostile)).toList(), killedByGuards);
         if (seen + killedByGuards + killed > 0) {
             village.witness(Incidents.Kind.HOSTILES_SEEN, seen);
             village.witness(Incidents.Kind.HOSTILES_KILLED, killedByGuards);
@@ -693,6 +737,10 @@ public final class LevelDefense {
         if (dischargeExtra(watch, recruitment)) {
             return;
         }
+        // A king keeps the garrison where he set it (decision direito-de-reinar §7).
+        if (watch.guards().size() >= kept.applyAsInt(village)) {
+            return;
+        }
         var lastHire = rosters.lastHire(village.id());
         // R3.5: a guard that fell is replaced first, without waiting for the hiring pace (out of danger).
         boolean replacing = rosters.unreplaced(village.id()) > 0 && !underAttack(village.id());
@@ -704,12 +752,12 @@ public final class LevelDefense {
         }
         // Past its garrison, the defense as a whole (guards, spotter, cleric) takes at most half the people.
         if (watch.guards().size() >= recruitment.garrison(village.population())
-                && watch.guards().size() + support(village) >= recruitment.serving(village.population())) {
+                && watch.guards().size() + support(village) >= recruitment.serving(village.population(), leadership(village))) {
             return;
         }
         // Beyond its garrison a village hires only while its need for security asks for more guards.
         var paid = recruitment.tryHire(village, watch.guards().size(), () -> ordered.test(village, VillageWork.GUARDS),
-                sinceLastHire, lastHire.isPresent(), tables.has(village));
+                sinceLastHire, lastHire.isPresent(), tables.has(village), leadership(village));
         if (paid.isEmpty()) {
             return;
         }
@@ -779,17 +827,59 @@ public final class LevelDefense {
 
     /** A grown villager of the village (unemployed first) becomes a guard actor of {@code persona}. */
     private Optional<PathfinderMob> enlist(VillageWatch watch, Persona persona) {
-        var village = watch.village();
+        return enlist(watch.village(), watch.center(), persona);
+    }
+
+    /** As above, without a watch: anywhere a guard may be hired for a village directly (a player's emeralds, not a watch step). */
+    private Optional<PathfinderMob> enlist(Village village, BlockPos center, Persona persona) {
         return Offices.recruits(level, village).stream().findFirst().map(recruit -> {
             var actor = Offices.enlist(level, village, recruit, persona);
             kitFromStock(persona, village);
             actor.serve(village.id(), village.name(), persona);
             actor.setCustomName(Offices.name(village.census().find(recruit.person().id()).orElseThrow(),
                     actor.getCustomName()));
-            actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);
+            actor.setHomeTo(center, ACTOR_HOME_RADIUS);
             CityMustGrow.LOG.info("{} enlists {} as {}", village.name(), recruit.person().fullName(), persona.id());
             return actor;
         });
+    }
+
+    /**
+     * The player pays emeralds, out of their own purse, to hire a guard of {@code archetype}
+     * outright for the village a strategist's table at {@code pos} stands in, when it has room for
+     * one more and the player can pay ("muralhas e guardas"): any troop the village could field may
+     * be hired this way, at its own price ({@link GuardRecruitment#emeraldPrice}), paid for the kit
+     * it already wears. Returns why it failed ({@code no_village}, {@code full}, {@code poor},
+     * {@code no_recruit}), or empty once hired.
+     */
+    public Optional<String> hireForEmeralds(ServerPlayer player, BlockPos pos, ResourceId archetype) {
+        var found = tableVillage(pos);
+        if (found.isEmpty()) {
+            return Optional.of("no_village");
+        }
+        var village = found.get();
+        if (rosters.hired(village.id()).size() >= guardCap(village)) {
+            return Optional.of("full");
+        }
+        var persona = personas.get(archetype);
+        if (persona.isEmpty() || !Offices.recruits(level, village).stream().findAny().isPresent()) {
+            return Optional.of("no_recruit");
+        }
+        long price = GuardRecruitment.emeraldPrice(archetype);
+        if (!com.devscafe.citymustgrow.common.tavern.Purse.take(player, (int) Math.min(Integer.MAX_VALUE, price))) {
+            return Optional.of("poor");
+        }
+        var center = village.site().center();
+        var guard = enlist(village, new BlockPos(center.x(), center.y(), center.z()), persona.get());
+        if (guard.isEmpty()) {
+            player.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD,
+                    (int) price));
+            return Optional.of("no_recruit");
+        }
+        rosters.hire(village.id(), guard.get().getUUID(), level.getGameTime());
+        villages.save(village);
+        CityMustGrow.LOG.info("{} hires a guard of {} for {} emeralds, paid by a player", village.name(), archetype, price);
+        return Optional.empty();
     }
 
     /**
@@ -800,7 +890,7 @@ public final class LevelDefense {
      */
     private boolean dischargeExtra(VillageWatch watch, GuardRecruitment recruitment) {
         var village = watch.village();
-        if (underAttack(village.id()) || watch.guards().size() <= recruitment.serving(village.population())) {
+        if (underAttack(village.id()) || watch.guards().size() <= recruitment.serving(village.population(), leadership(village))) {
             return false;
         }
         var guards = new ArrayList<>(watch.guards());
@@ -850,7 +940,26 @@ public final class LevelDefense {
      * garrison only with a strategist's table in its land, up to what its level and people allow.
      */
     public int guardCap(Village village) {
-        return content.get().recruitment().cap(village.population(), VillageLevel.of(village), tables.has(village));
+        return content.get().recruitment().cap(village.population(), VillageLevel.of(village), tables.has(village), leadership(village));
+    }
+
+    /** The guards {@code village}'s commander adds to its caps (decision ficha-do-jogador §4). */
+    private int leadership(Village village) {
+        return com.devscafe.citymustgrow.common.sheet.Sheets.leadership(level, village.id());
+    }
+
+    /** The village a strategist's table at {@code pos} stands in: the nearest whose center is within its reach. */
+    public Optional<Village> tableVillage(BlockPos pos) {
+        var here = com.devscafe.citymustgrow.common.world.SettlementScanner.position(pos);
+        return villages.all().stream()
+                .filter(village -> village.site().center().horizontalDistanceSquared(here)
+                        <= (long) StrategistTables.RADIUS * StrategistTables.RADIUS)
+                .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)));
+    }
+
+    /** The personas the village's people serve as, troops among them (what they wear and ride). */
+    public Personas personas() {
+        return personas;
     }
 
     /**
@@ -858,17 +967,13 @@ public final class LevelDefense {
      * it, with what, doing what, and what threatens it. Empty if it stands in no village's land.
      */
     public Optional<com.devscafe.citymustgrow.protocol.GarrisonPanel> garrison(BlockPos pos) {
-        var here = com.devscafe.citymustgrow.common.world.SettlementScanner.position(pos);
-        return villages.all().stream()
-                .filter(village -> village.site().center().horizontalDistanceSquared(here)
-                        <= (long) StrategistTables.RADIUS * StrategistTables.RADIUS)
-                .min(Comparator.comparingLong(village -> village.site().center().horizontalDistanceSquared(here)))
+        return tableVillage(pos)
                 .map(village -> {
                     tables.forget(village.id());
                     var anchor = new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(pos.getX() + 0.5, pos.getY() + 0.5,
                             pos.getZ() + 0.5, StrategistTables.REACH);
                     return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor,
-                            personas.tree(), troops);
+                            personas, troops, content.get().recruitment());
                 });
     }
 
@@ -1085,5 +1190,68 @@ public final class LevelDefense {
 
     private VillageDefense defense(VillageId village) {
         return defenses.computeIfAbsent(village, id -> new VillageDefense(content.get().defense()));
+    }
+
+    // --- The king's hand on the garrison (decision direito-de-reinar §7) ---
+
+    /** The most guards each village is kept at by its king ({@code Integer.MAX_VALUE}: the village decides). */
+    private static volatile java.util.function.ToIntFunction<Village> kept = village -> Integer.MAX_VALUE;
+
+    /** Set once by the governance: the most guards each village's king keeps in it. */
+    public static void keptBy(java.util.function.ToIntFunction<Village> most) {
+        kept = most;
+    }
+
+    /** How many guards defend {@code village} now (its watch's guards; none if it is not watched now). */
+    public int guards(Village village) {
+        return scan.watch(List.of(village)).stream().findFirst().map(watch -> watch.guards().size()).orElse(0);
+    }
+
+    /**
+     * A king raises a guard now: past the hiring pace, but within the village's cap, from its people
+     * and paid from its stock at the first price it can afford. Whether one was raised.
+     */
+    public boolean raiseNow(Village village) {
+        var watch = scan.watch(List.of(village)).stream().findFirst();
+        var recruitment = content.get().recruitment();
+        if (watch.isEmpty() || watch.get().guards().size() >= guardCap(village) || !canRaise(watch.get(), recruitment)) {
+            return false;
+        }
+        var paid = recruitment.prices().stream()
+                .filter(price -> village.stockpile().tryWithdraw(price.item(), price.amount()))
+                .findFirst();
+        if (paid.isEmpty()) {
+            return false;
+        }
+        var guard = raiseGuard(watch.get(), recruitment, watch.get().guards().size(), false);
+        guard.ifPresentOrElse(raised -> rosters.hire(village.id(), raised.getUUID(), level.getGameTime()),
+                () -> village.stockpile().deposit(paid.get().item(), paid.get().amount()));
+        villages.save(village);
+        return guard.isPresent();
+    }
+
+    /** A king dismisses a guard now, out of danger: the last enlisted goes back to being a villager. Whether one was. */
+    public boolean dismissNow(Village village) {
+        var watch = scan.watch(List.of(village)).stream().findFirst();
+        if (watch.isEmpty() || underAttack(village.id())) {
+            return false;
+        }
+        var guards = new ArrayList<>(watch.get().guards());
+        java.util.Collections.reverse(guards);
+        for (var guard : guards) {
+            if (guard instanceof com.devscafe.citymustgrow.common.actor.Actor actor && Offices.discharge(level, village, actor).isPresent()) {
+                rosters.dismiss(village.id(), actor.getUUID());
+                villages.save(village);
+                CityMustGrow.LOG.info("{} discharges a guard: its king's order", village.name());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The garrison panel of {@code village}, kept open while the player stays by {@code anchor}. */
+    public com.devscafe.citymustgrow.protocol.GarrisonPanel garrisonOf(Village village, com.devscafe.citymustgrow.protocol.MarketOffer.Anchor anchor) {
+        return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor, personas, troops,
+                content.get().recruitment());
     }
 }

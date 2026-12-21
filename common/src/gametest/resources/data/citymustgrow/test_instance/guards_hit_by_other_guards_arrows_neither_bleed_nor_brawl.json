@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:guards_hit_by_other_guards_arrows_neither_bleed_nor_brawl",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 200
+}

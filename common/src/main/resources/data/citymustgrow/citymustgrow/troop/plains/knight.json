@@ -28,5 +28,9 @@
   "scale": 1.12,
   "max_health": 40,
   "attack_damage": 4,
-  "combatant": true
+  "combatant": true,
+  "mount": {
+    "entity": "minecraft:horse",
+    "armor": "minecraft:iron_horse_armor"
+  }
 }

@@ -35,7 +35,9 @@ public final class BuildingIcons {
             Map.entry("lodge", "rabbit_hide"),
             Map.entry("fletcher", "arrow"),
             Map.entry("forge", "anvil"),
-            Map.entry("mason", "stonecutter"));
+            Map.entry("mason", "stonecutter"),
+            Map.entry("tavern", "barrel"),
+            Map.entry("stables", "saddle"));
 
     private BuildingIcons() {
     }

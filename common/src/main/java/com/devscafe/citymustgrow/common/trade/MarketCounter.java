@@ -50,6 +50,11 @@ final class MarketCounter {
         this.purse = new PlayerPurse(player);
     }
 
+    /** The landscape of the village this market is (where its goods are from, decision comercios). */
+    Optional<com.devscafe.citymustgrow.core.village.Landscape> landscape() {
+        return session.village().map(village -> village.site().landscape());
+    }
+
     /** Still trading: the village exists and the player stands within reach of the market. */
     boolean open() {
         return player.isAlive() && session.village().isPresent()

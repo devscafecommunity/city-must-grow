@@ -20,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -172,6 +173,49 @@ final class WorkGameTests {
     }
 
     /**
+     * The land before the stalls (playtest 2026-12-19, a vanilla village taken in): every grown-up
+     * came with a trade of their own, so nobody was unemployed, nobody felled or quarried, nothing
+     * was ever built and the village stood still. Now each land trade nobody holds takes one of
+     * them: the woodcutter's office is taken up, the wood comes in, and the craftsman's own trade is
+     * remembered for when the land no longer needs them.
+     */
+    static void aVillageOfCraftsmenSendsSomeoneToTheLand(GameTestHelper helper) {
+        buildGround(helper);
+        var tree = plantTree(helper, TREE, false);
+        STANDING.forEach(base -> plantSlimTree(helper, base));
+        var level = helper.getLevel();
+        var village = foundWorkingVillage(helper, "Bancas Teste");
+        village.stockpile().deposit(BREAD, 64);
+        var professions = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.VILLAGER_PROFESSION);
+        var trades = List.of(VillagerProfession.FISHERMAN, VillagerProfession.FISHERMAN, VillagerProfession.LIBRARIAN);
+        var spots = List.of(CENTER.east(), CENTER.south(), CENTER.north());
+        var craftsmen = IntStream.range(0, trades.size()).mapToObj(i -> {
+            var actor = GameTestSupport.townsfolk(helper, spots.get(i));
+            actor.setVillagerData(actor.getVillagerData().withProfession(professions.getOrThrow(trades.get(i))));
+            return actor;
+        }).toList();
+        var people = village.census().livingPeople();
+        for (int i = 0; i < craftsmen.size(); i++) {
+            village.census().bind(people.get(i).id(), craftsmen.get(i).getUUID());
+        }
+        villages(helper).save(village);
+
+        helper.succeedWhen(() -> {
+            var woodcutter = village.census().serving().stream()
+                    .filter(person -> person.office().map(Object::toString).equals(java.util.Optional.of("citymustgrow:woodcutter")))
+                    .findFirst();
+            helper.assertTrue(woodcutter.isPresent(), "a craftsman took up the woodcutter's office: " + village.census().serving());
+            helper.assertTrue(woodcutter.get().trade().isPresent(), "and their own trade is remembered: " + woodcutter.get());
+            tree.forEach(log -> helper.assertBlockNotPresent(Blocks.OAK_LOG, log));
+            helper.assertTrue(village.workLedger().delivered(PhysicalWork.WOODCUTTER) == TRUNK_HEIGHT,
+                    "the wood is delivered, ledger has " + village.workLedger().delivered(PhysicalWork.WOODCUTTER));
+            villages(helper).remove(village.id());
+            village.census().serving().forEach(person -> person.body().map(level::getEntity).ifPresent(Entity::discard));
+            craftsmen.forEach(Entity::discard);
+        });
+    }
+
+    /**
      * A gatherer is one of the people: at night it goes home, to a bed of the village, through the
      * door of the house (an actor opens doors), instead of strolling the square with its axe.
      */
@@ -179,11 +223,62 @@ final class WorkGameTests {
         aGathererGoesHome(helper, "Descanso Teste", village -> { });
     }
 
-    /** By day too, while the village takes shelter: the alarm sounds, and the gatherer goes home as the villagers do. */
+    /**
+     * By day too, while the village takes shelter: the alarm sounds, and the gatherer goes home as the villagers do.
+     */
     static void underAlarmAGathererGoesHomeToo(GameTestHelper helper) {
         var defense = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
                 .dimension(helper.getLevel().dimension()).orElseThrow().defense();
         aGathererGoesHome(helper, "Alarme Descanso Teste", village -> helper.onEachTick(() -> defense.soundAlarm(village)));
+    }
+
+    /**
+     * Fixes the walled-town bug the player asked about: "sem casa reúnem-se no centro (bem), mas os
+     * que têm casa deviam ir para casa, não ficar também amontoados". {@code sendHome} used to
+     * round-robin EVERY gatherer onto the beds nearest the village's center: a gatherer that spends
+     * its day on the far side of the village, near its OWN house, still got funnelled to whichever
+     * bed was closest to the bell. It now goes to the free bed nearest to where it actually stands.
+     */
+    static void aGathererWithAHouseOfItsOwnGoesThereNotTheBedNearestTheSquare(GameTestHelper helper) {
+        buildGround(helper);
+        var bedNearCenter = new BlockPos(1, 1, 1);
+        var bedFarFromCenter = new BlockPos(13, 1, 8);
+        // Closer to the far bed than to the one nearest the square (4 blocks vs ~11).
+        var workSpot = new BlockPos(9, 1, 8);
+        var head = net.minecraft.world.level.block.state.properties.BedPart.HEAD;
+        helper.setBlock(bedNearCenter, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART, head));
+        helper.setBlock(bedFarFromCenter, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART, head));
+        var level = helper.getLevel();
+        // The village's center sits right by the near bed: a village with no memory of its own would
+        // send anyone home there first (the old, buggy "nearest the square" order).
+        var village = Village.found(new VillageId(UUID.randomUUID()),
+                VillageSite.at(SettlementScanner.position(helper.absolutePos(bedNearCenter)), Landscape.FOREST),
+                "Casa Longe Teste", level.getSeed(), level.getGameTime());
+        village.growPopulation(1);
+        village.stockpile().deposit(BREAD, 64);
+        villages(helper).save(village);
+        GameTestSupport.garrisoned(helper, village);
+
+        var persona = new com.devscafe.citymustgrow.common.actor.Persona(ResourceId.parse("citymustgrow:woodcutter"), "x", 0,
+                new java.util.EnumMap<net.minecraft.world.entity.EquipmentSlot, net.minecraft.world.item.Item>(
+                        net.minecraft.world.entity.EquipmentSlot.class), 1f, 20, 1, false, java.util.Optional.empty());
+        // Standing on the far side (as it would be, having worked that side of the village all day).
+        var woodcutter = com.devscafe.citymustgrow.common.actor.Actor.spawn(level, persona, helper.absolutePos(workSpot));
+        woodcutter.serve(village.id(), village.name(), persona);
+
+        var farBed = helper.absolutePos(bedFarFromCenter);
+        var nearBed = helper.absolutePos(bedNearCenter);
+        helper.succeedWhen(() -> {
+            var at = woodcutter.blockPosition();
+            helper.assertTrue(at.distManhattan(farBed) <= 2, "at night it should settle by the bed nearest to it, "
+                    + at.subtract(farBed) + " from the far one (" + at.distManhattan(nearBed)
+                    + " from the one nearest the square instead), navigating " + !woodcutter.getNavigation().isDone()
+                    + ", under orders " + woodcutter.underOrders());
+            woodcutter.discard();
+            villages(helper).remove(village.id());
+            helper.setBlock(bedNearCenter, Blocks.AIR);
+            helper.setBlock(bedFarFromCenter, Blocks.AIR);
+        });
     }
 
     private static void aGathererGoesHome(GameTestHelper helper, String name, java.util.function.Consumer<Village> then) {

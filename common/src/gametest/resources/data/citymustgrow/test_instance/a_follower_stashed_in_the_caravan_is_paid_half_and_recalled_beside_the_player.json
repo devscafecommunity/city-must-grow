@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_follower_stashed_in_the_caravan_is_paid_half_and_recalled_beside_the_player",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 400
+}

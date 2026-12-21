@@ -211,14 +211,7 @@ public final class TownHall {
         }
         var inside = inside(level, village, hall);
         int placed = 0;
-        var stations = new java.util.ArrayList<Block>(java.util.List.of(Blocks.LECTERN, Blocks.CARTOGRAPHY_TABLE, Blocks.BREWING_STAND));
-        if (com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.bound()) {
-            stations.add(com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.block());
-        }
-        if (com.devscafe.citymustgrow.common.info.VillageBoardBlocks.bound()) {
-            stations.add(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block());
-        }
-        for (var station : stations) {
+        for (var station : Fittings.stations()) {
             boolean present = BlockPos.betweenClosedStream(from, to)
                     .anyMatch(pos -> level.getBlockState(pos).is(station));
             if (present) {

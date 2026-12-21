@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "S": "minecraft:string"
+  },
+  "pattern": [
+    "##S",
+    "# S",
+    "##S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "citymustgrow:longbow"
+  }
+}

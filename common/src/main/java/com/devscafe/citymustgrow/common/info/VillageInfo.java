@@ -37,7 +37,7 @@ public final class VillageInfo {
         var report = dimension.defense().report(village.id());
         return new VillageStatus(true, village.name(), village.level(),
                 report.map(LevelDefense.Report::alarm).orElse(false),
-                report.map(found -> found.threats().size()).orElse(0));
+                report.map(found -> found.pressing().size()).orElse(0));
     }
 
     /** The kingdom the village is of: its capital's name, whether it is the capital, and how many villages it has. */
@@ -121,13 +121,17 @@ public final class VillageInfo {
                         network.network().road(lane.link()).isPresent()))
                 .sorted(Comparator.comparingInt(VillageBook.Neighbour::distance))
                 .toList();
-        int caravans = (int) network.network().caravans().stream().filter(caravan -> caravan.involves(village.id())).count();
+        // A merchant's caravan on its way with the village's order is a caravan too (village-progression §15).
+        int caravans = (int) network.network().caravans().stream().filter(caravan -> caravan.involves(village.id())).count()
+                + dimension.orders().open(village.id()).size();
         return new VillageBook(village.name(), GameTime.day(gameTime) + 1, village.level(), growth.topLevel(),
                 growth.prosperity(village), village.population(), village.homes(),
                 village.stockpile().amount(Market.CURRENCY), goals, pressures, tree, jobs, stock, needs, wanted, building,
                 dimension.constructionProgress(village).orElse(0), defense, neighbours, caravans, chronicle,
                 kingdom(dimension, village), village.construction().filter(Construction::demolition).isPresent())
-                .withFortune(new VillageBook.Fortune(growth.condition(village).key(), village.peakLevel()));
+                .withFortune(new VillageBook.Fortune(growth.condition(village).key(), village.peakLevel()))
+                .withDays(com.devscafe.citymustgrow.common.chronicle.ChronicleBook.pages(dimension.level(), village,
+                        growth.condition(village).key()));
     }
 
     /** A condition as its data pack wrote it, short enough for the wire. */

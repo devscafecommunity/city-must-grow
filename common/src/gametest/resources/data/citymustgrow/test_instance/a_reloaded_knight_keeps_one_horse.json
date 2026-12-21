@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_reloaded_knight_keeps_one_horse",
+  "environment": "citymustgrow:cavalry",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 400
+}

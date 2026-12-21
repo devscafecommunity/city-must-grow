@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.defense;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -68,6 +69,22 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
     public static final List<ResourceId> DEFAULT_ARCHETYPES =
             List.of(GUARD_PERSONA, ARCHER_PERSONA, GUARD_PERSONA, HEAVY_PERSONA);
 
+    /**
+     * Emeralds a player pays, out of their own purse, to hire a guard of {@code archetype} outright
+     * when the village lacks one but has none to spare on its own ("muralhas e guardas"): any troop
+     * the village could field may be hired this way, at its own price — a cheap recruit, a dearer
+     * archer, the dearest heavy guard, paid for the kit it already wears.
+     */
+    public static final Map<ResourceId, Long> EMERALD_PRICES = Map.of(
+            GUARD_PERSONA, 6L,
+            ARCHER_PERSONA, 10L,
+            HEAVY_PERSONA, 16L);
+
+    /** What hiring a guard of {@code archetype} outright costs in emeralds: the plain guard's price for an unlisted one. */
+    public static long emeraldPrice(ResourceId archetype) {
+        return EMERALD_PRICES.getOrDefault(archetype, EMERALD_PRICES.get(GUARD_PERSONA));
+    }
+
     /** A single archetype: every guard is {@code persona}. */
     public GuardRecruitment(List<Price> prices, int maxGuards, long cooldownTicks, ResourceId persona) {
         this(prices, maxGuards, cooldownTicks, persona,
@@ -97,7 +114,15 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
 
     /** The most guards {@code population} people can field: one in {@link #SHARE}, never past {@code maxGuards}. */
     public int serving(int population) {
-        return population >= SETTLED_POPULATION ? Math.min(maxGuards, population / SHARE) : 0;
+        return serving(population, 0);
+    }
+
+    /**
+     * As {@link #serving(int)}, with a commander whose leadership adds {@code extra} to the most a
+     * village fields (decision ficha-do-jogador §4): still never more than one in {@link #SHARE}.
+     */
+    public int serving(int population, int extra) {
+        return population >= SETTLED_POPULATION ? Math.min(maxGuards + Math.max(0, extra), population / SHARE) : 0;
     }
 
     /**
@@ -106,8 +131,17 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
      * one only its garrison. Guards come from the table: the founding garrison is raised without it.
      */
     public int cap(int population, int level, boolean table) {
-        int byLevel = BY_LEVEL.get(Math.max(0, Math.min(BY_LEVEL.size() - 1, level - 1)));
-        return Math.min(serving(population), table ? Math.min(maxGuards, byLevel) : garrison(population));
+        return cap(population, level, table, 0);
+    }
+
+    /**
+     * As {@link #cap(int, int, boolean)}, with a commander at the table whose leadership adds
+     * {@code extra} guards to the level's cap and to the most (decision ficha-do-jogador §4).
+     */
+    public int cap(int population, int level, boolean table, int extra) {
+        int more = Math.max(0, extra);
+        int byLevel = BY_LEVEL.get(Math.max(0, Math.min(BY_LEVEL.size() - 1, level - 1))) + more;
+        return Math.min(serving(population, more), table ? Math.min(maxGuards + more, byLevel) : garrison(population));
     }
 
     /** The guards a village keeps whatever its needs say: one on each round, as far as its people allow. */
@@ -137,8 +171,14 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
     /** As above, for a village with or without a strategist's table ({@link #cap}). */
     public Optional<Price> tryHire(Village village, int guards, BooleanSupplier more, long ticksSinceLastHire,
                                    boolean everHired, boolean table) {
+        return tryHire(village, guards, more, ticksSinceLastHire, everHired, table, 0);
+    }
+
+    /** As above, with a commander whose leadership adds {@code extra} to the cap ({@link #cap(int, int, boolean, int)}). */
+    public Optional<Price> tryHire(Village village, int guards, BooleanSupplier more, long ticksSinceLastHire,
+                                   boolean everHired, boolean table, int extra) {
         if (ticksSinceLastHire < cooldownTicks
-                || guards >= cap(village.population(), com.devscafe.citymustgrow.core.village.VillageLevel.of(village), table)) {
+                || guards >= cap(village.population(), com.devscafe.citymustgrow.core.village.VillageLevel.of(village), table, extra)) {
             return Optional.empty();
         }
         if (guards >= garrison(village.population()) && !more.getAsBoolean()) {

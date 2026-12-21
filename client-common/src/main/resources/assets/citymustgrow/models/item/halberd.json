@@ -1,0 +1,76 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "citymustgrow:item/halberd"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        55
+      ],
+      "translation": [
+        0,
+        8.200000000000001,
+        0.5
+      ],
+      "scale": [
+        1.1475,
+        1.1475,
+        0.85
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -55
+      ],
+      "translation": [
+        0,
+        8.200000000000001,
+        0.5
+      ],
+      "scale": [
+        1.1475,
+        1.1475,
+        0.85
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        6.000000000000001,
+        1.13
+      ],
+      "scale": [
+        0.9180000000000001,
+        0.9180000000000001,
+        0.68
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        6.000000000000001,
+        1.13
+      ],
+      "scale": [
+        0.9180000000000001,
+        0.9180000000000001,
+        0.68
+      ]
+    }
+  }
+}

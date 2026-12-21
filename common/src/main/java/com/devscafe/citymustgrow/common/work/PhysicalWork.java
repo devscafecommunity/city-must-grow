@@ -23,7 +23,9 @@ import com.devscafe.citymustgrow.core.work.Seeds;
 import com.devscafe.citymustgrow.core.work.FarmZone;
 import com.devscafe.citymustgrow.core.work.ErrandTask;
 import com.devscafe.citymustgrow.core.work.GatheringTask;
+import com.devscafe.citymustgrow.core.work.GoverningTrades;
 import com.devscafe.citymustgrow.core.work.JobQuota;
+import com.devscafe.citymustgrow.core.work.LandFirst;
 import com.devscafe.citymustgrow.core.work.Mining;
 import com.devscafe.citymustgrow.core.work.Quarrying;
 import com.devscafe.citymustgrow.core.work.TreeFelling;
@@ -150,6 +152,10 @@ public final class PhysicalWork {
     private Predicate<Village> sheltering = village -> false;
     private final Personas personas;
     private int speed = 1;
+    /** The jobs that build: their workers can be supervised. */
+    private static final java.util.Set<ResourceId> BUILDS = java.util.Set.of(BUILDER, EXTRA_BUILDER);
+    /** Each supervised builder's carried share of an extra step. */
+    private final Map<UUID, com.devscafe.citymustgrow.core.progression.Pace> paces = new HashMap<>();
 
     public PhysicalWork(ServerLevel level, VillageRepository villages, TemplateBlueprints blueprints,
                         Consumer<Village> onBuilt, Predicate<UUID> offDuty, Personas personas) {
@@ -252,6 +258,17 @@ public final class PhysicalWork {
         return cartography.walkOf(village);
     }
 
+    /** How many guards a village has to watch its wall's gateways ({@link LevelCartography#guardedBy}). */
+    public PhysicalWork guardedBy(java.util.function.Function<Village, Integer> guardsFor) {
+        cartography.guardedBy(guardsFor);
+        return this;
+    }
+
+    /** The gaps of the village's wall ({@link LevelCartography#gatesOf}). */
+    public List<Position> gatesOf(Village village) {
+        return cartography.gatesOf(village);
+    }
+
     /** A walk to the next bridge deck or wall column, laying it there. */
     private Optional<WorkerTask> errandFor(Village village, WorkerBody body, BlockPos near) {
         return cartography.next(village, near).map(spot -> new ErrandTask(body, spot, () -> {
@@ -303,6 +320,25 @@ public final class PhysicalWork {
             assignments.values().stream().filter(assignment -> !assignment.task().finished())
                     .forEach(assignment -> assignment.task().step());
         }
+        supervise();
+    }
+
+    /**
+     * Builders with a player close by are supervised (decision ficha-do-jogador §4): the player
+     * learns engineering, and the best supervisor's work-speed bonus adds up into extra steps.
+     */
+    private void supervise() {
+        paces.keySet().retainAll(assignments.keySet());
+        assignments.forEach((id, assignment) -> {
+            if (!BUILDS.contains(assignment.job()) || assignment.task().finished() || level.getEntity(id) == null) {
+                return;
+            }
+            int bonus = com.devscafe.citymustgrow.common.sheet.Sheets.supervise(level, level.getEntity(id).position());
+            int extra = paces.computeIfAbsent(id, worker -> new com.devscafe.citymustgrow.core.progression.Pace()).extra(bonus);
+            for (int i = 0; i < extra && !assignment.task().finished(); i++) {
+                assignment.task().step();
+            }
+        });
     }
 
     /**
@@ -547,9 +583,10 @@ public final class PhysicalWork {
     /**
      * Gives the village's unemployed their jobs: first the trades the village has always had
      * (builder, farmers, and woodcutters and miners as its workforce plans), then, among those idle
-     * for a day ({@link JobQuota#IDLE_TICKS}), more woodcutters, then miners, up to the level's
-     * quota, then a builder's helper. Returns who does what in this village. Only in
-     * working hours: at night vanilla villagers rest (RP.9); the bookkeeping of who is idle goes on.
+     * for a day ({@link JobQuota#IDLE_TICKS}), more of each land trade (farmers, woodcutters, then
+     * miners), up to the level's quota, then a builder's helper. Returns who does what in this
+     * village. Only in working hours: at night vanilla villagers rest (RP.9); the bookkeeping of
+     * who is idle goes on.
      *
      * <p>Trades with tools are offices (decision §3): an inhabitant of the village given a farmer's,
      * woodcutter's or miner's job takes up the office and works as an actor of it
@@ -585,9 +622,13 @@ public final class PhysicalWork {
         var usual = new LinkedHashMap<ResourceId, Integer>();
         List.of(BUILDER, FARMER, WOODCUTTER, MINER).forEach(job -> usual.put(job, trades.get(job).wanted().applyAsInt(village)));
         var jobs = new LinkedHashMap<>(WorkerAssignment.assign(usual, current, ids));
+        draftForTheLand(village, usual, jobs, candidates, staffed);
 
         int quota = JobQuota.perTrade(VillageLevel.of(village), village.population());
         var extra = new LinkedHashMap<ResourceId, Integer>();
+        // Farmers get the same idle-draft as woodcutters and miners (bug: they never did, so a big
+        // village's farmer count stayed stuck at the economy's initial weighted split forever).
+        extra.put(FARMER, Math.max(0, quota - count(jobs, FARMER)));
         extra.put(WOODCUTTER, Math.max(0, quota - count(jobs, WOODCUTTER)));
         extra.put(MINER, Math.max(0, quota - count(jobs, MINER)));
         extra.put(EXTRA_BUILDER, trades.get(EXTRA_BUILDER).wanted().applyAsInt(village));
@@ -630,10 +671,13 @@ public final class PhysicalWork {
     }
 
     /**
-     * Off work (night, or the village taking shelter) each gatherer walks to a bed of the village
-     * and stays by it: they are people of the village, and sleep where it sleeps. The beds nearest
-     * its center first, one gatherer to a bed while there are beds enough, each the same bed night
-     * after night while the gatherers are the same. A village with no bed leaves them strolling.
+     * Off work (night, or the village taking shelter) each gatherer walks to the free bed nearest
+     * to where IT stands, not to whichever bed happens to be nearest the village's center: a
+     * gatherer whose work keeps it on the far side of a big village goes home on that side too,
+     * instead of every gatherer being funnelled, round-robin, onto the handful of beds closest to
+     * the square (the walled-town bug: residents "amontoados" at the center every night, with or
+     * without a house). While there are enough free beds each gets its own; once they run short,
+     * beds are shared, always picked by the same rule (nearest to the gatherer).
      */
     private void sendHome(Village village, java.util.Collection<Actor> gatherers) {
         if (gatherers.isEmpty()) {
@@ -644,18 +688,26 @@ public final class PhysicalWork {
             return;
         }
         long now = level.getGameTime();
+        var free = new java.util.ArrayList<>(homes);
         var inOrder = gatherers.stream().sorted(Comparator.comparing(Actor::getUUID)).toList();
-        for (int i = 0; i < inOrder.size(); i++) {
-            var actor = inOrder.get(i);
-            var bed = homes.get(i % homes.size());
-            var home = new Position(bed.getX(), bed.getY(), bed.getZ());
-            var body = new ActorBody(actor);
-            if (body.isNear(home, HOME_REACH)) {
-                actor.getNavigation().stop();
-                actor.followOrdersUntil(now + HOME_ORDERS_TICKS);
-            } else {
-                body.walkTo(home);
-            }
+        for (var actor : inOrder) {
+            var at = actor.blockPosition();
+            var pool = free.isEmpty() ? homes : free;
+            var bed = pool.stream().min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(at))
+                    .thenComparingLong(BlockPos::asLong)).orElseThrow();
+            free.remove(bed);
+            goHome(actor, new Position(bed.getX(), bed.getY(), bed.getZ()), now);
+        }
+    }
+
+    /** Walks {@code actor} to {@code home}, or settles it there once it has arrived. */
+    private void goHome(Actor actor, Position home, long now) {
+        var body = new ActorBody(actor);
+        if (body.isNear(home, HOME_REACH)) {
+            actor.getNavigation().stop();
+            actor.followOrdersUntil(now + HOME_ORDERS_TICKS);
+        } else {
+            body.walkTo(home);
         }
     }
 
@@ -757,6 +809,48 @@ public final class PhysicalWork {
                 villages.save(village);
             }
         });
+    }
+
+    /**
+     * The land before the stalls ({@link LandFirst}): each land trade the village wants and nobody
+     * holds takes one of its craftsmen around, who joins {@code candidates} with that job in
+     * {@code jobs} and takes up the office like anyone unemployed.
+     */
+    private void draftForTheLand(Village village, Map<ResourceId, Integer> usual, Map<UUID, ResourceId> jobs,
+                                 Map<UUID, Actor> candidates, Map<UUID, Assignment> staffed) {
+        var land = new LinkedHashMap<ResourceId, Integer>();
+        usual.forEach((job, count) -> {
+            if (WORK_OFFICES.containsKey(job)) {
+                land.put(job, count);
+            }
+        });
+        var held = new LinkedHashMap<ResourceId, Integer>();
+        jobs.values().forEach(job -> held.merge(job, 1, Integer::sum));
+        var craftsmen = craftsmenAround(village).stream()
+                .filter(actor -> !staffed.containsKey(actor.getUUID()))
+                .flatMap(actor -> Townsfolk.tradeId(actor.getVillagerData().profession()).stream()
+                        .map(trade -> new LandFirst.Craftsman<>(actor, trade)))
+                .toList();
+        LandFirst.draft(land, held, craftsmen, GoverningTrades.TRADES).forEach((actor, job) -> {
+            candidates.put(actor.getUUID(), actor);
+            jobs.put(actor.getUUID(), job);
+        });
+    }
+
+    /** Grown-ups of the village around at a trade of their own: one of the people, in its census, not serving. */
+    private List<Actor> craftsmenAround(Village village) {
+        var center = village.site().center();
+        var centerPos = new BlockPos(center.x(), center.y(), center.z());
+        return level.getEntitiesOfClass(Actor.class, new AABB(centerPos).inflate(VILLAGE_RADIUS),
+                        actor -> actor.townsfolk() && Townsfolk.grown(actor) && !offDuty.test(actor.getUUID())
+                                && !actor.getVillagerData().profession().is(VillagerProfession.NONE)
+                                && village.census().byBody(actor.getUUID())
+                                        .filter(com.devscafe.citymustgrow.core.village.Inhabitant::living)
+                                        .filter(inhabitant -> !inhabitant.serving()).isPresent())
+                .stream()
+                .sorted(Comparator.comparingDouble((Actor actor) -> actor.blockPosition().distSqr(centerPos))
+                        .thenComparing(Actor::getUUID))
+                .toList();
     }
 
     private static int count(Map<UUID, ResourceId> jobs, ResourceId job) {

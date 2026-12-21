@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_generated_hall_grown_into_a_manor_leaves_nothing_of_itself_behind",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 100
+}

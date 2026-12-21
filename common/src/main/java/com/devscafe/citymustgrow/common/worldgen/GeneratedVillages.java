@@ -19,8 +19,15 @@ public final class GeneratedVillages {
     public static final ResourceKey<StructurePieceType> HALL_KEY = ResourceKey.create(Registries.STRUCTURE_PIECE,
             Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, "founding_hall"));
 
+    public static final ResourceKey<StructurePieceType> BUILDING_KEY = ResourceKey.create(Registries.STRUCTURE_PIECE,
+            Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, "grown_building"));
+    public static final ResourceKey<StructurePieceType> WAY_KEY = ResourceKey.create(Registries.STRUCTURE_PIECE,
+            Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, "village_way"));
+
     private static StructureType<?> type;
     private static StructurePieceType hall;
+    private static StructurePieceType building;
+    private static StructurePieceType way;
 
     private GeneratedVillages() {
     }
@@ -33,6 +40,22 @@ public final class GeneratedVillages {
         return FoundingHallPiece::new;
     }
 
+    public static StructurePieceType createBuildingPiece() {
+        return GrownBuildingPiece::new;
+    }
+
+    public static StructurePieceType createWayPiece() {
+        return VillageWayPiece::new;
+    }
+
+    public static void bindBuilding(StructurePieceType registered) {
+        building = registered;
+    }
+
+    public static void bindWay(StructurePieceType registered) {
+        way = registered;
+    }
+
     public static void bind(StructureType<?> registered) {
         type = registered;
     }
@@ -43,6 +66,14 @@ public final class GeneratedVillages {
 
     static StructureType<?> type() {
         return Objects.requireNonNull(type, "citymustgrow:village is not registered yet");
+    }
+
+    static StructurePieceType buildingPiece() {
+        return Objects.requireNonNull(building, "citymustgrow:grown_building is not registered yet");
+    }
+
+    static StructurePieceType wayPiece() {
+        return Objects.requireNonNull(way, "citymustgrow:village_way is not registered yet");
     }
 
     static StructurePieceType hallPiece() {

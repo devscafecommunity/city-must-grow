@@ -824,8 +824,116 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
       o que nenhum edifício consegue melhorar (catedral, castelo) faz-se num lote próprio, e a sede
       antiga vem abaixo antes de qualquer obra nova; `debug village room <largura> <fundo>` diz
       quantos sítios servem e porque é que os outros não
+- [x] Encomendas a mercadores (playtest de 2026-12-19: uma vila num mundo superplano parada para
+      sempre com 486 esmeraldas, porque todas as contas pediam pedra e carvão). *Feito*
+      (`feat/encomendas-por-esmeraldas`, complementa o #181): a vila observa o que o próximo
+      edifício lhe falta; passados 3 dias, o que não juntaria em 10 dias ao ritmo visto compra-o
+      com esmeraldas a um mercador, ao preço da curva do mercado com margem (que sobe com a
+      quantidade da semana), com reserva de 32 esmeraldas e limites de 512 unidades e 128
+      esmeraldas por semana; a caravana do mercador (ator e lama) chega 2 dias depois pela borda da
+      terra carregada ou por uma estrada. `debug grow why` mostra a encomenda, `debug orders
+      [place|arrive]` força-a, a crónica do livro regista-a; config `orders` com `enabled`
+      ([decisão](decisions/village-progression.md), §15)
 
 ---
+
+## Missões e cartão das pessoas
+Decisão em [`decisions/missoes.md`](decisions/missoes.md): missões que nascem de problemas reais da
+simulação (origem × forma × reviravolta × escolha), dadas pelas pessoas e pelo quadro da vila, com
+sítios no mundo que são devolvidos quando acabam. Fatias: cartão novo com trocas; núcleo + Rivais e
+Boato; sítios + Covil; Escolta e Obra parada; Amor, Desaparecido e Mapa; Vila a morrer, Cerco e cadeias.
+
+## Ficha do jogador
+Decisão em [`decisions/ficha-do-jogador.md`](decisions/ficha-do-jogador.md): uma placa de identidade
+(fio + ferro) abre a ficha do jogador, à KCD/Warband/Bannerlord. Sete perícias sobem com o uso
+(combate, pontaria, equitação, liderança, comércio, engenharia, lábia), o nível principal sobe com
+elas e cada escalão dá um ponto para perks em pares exclusivos, com efeitos reais nos atributos
+vanilla, na montada, nas flechas, nos guardas, nos preços, nas obras e nas relações.
+- [x] Fatia 1: núcleo, XP de ações reais, 35 perks ligados, item, ecrã (Personagem, Perks,
+      Missões, Estatísticas), interruptor `progression`.
+- [ ] Fatia 2: perícias, perks e números por data pack; mais perícias.
+- [ ] Fatia 3: teto de preço que sobe, séquito de soldados, títulos, figura 3D.
+
+## Tabernas e mercenários
+Decisão em [`decisions/tavernas-e-mercenarios.md`](decisions/tavernas-e-mercenarios.md): a taberna,
+edifício novo das vilas de nível 3 com gerador próprio (balcão, barris, mesas, quartos), e nela o
+recrutamento à Mount & Blade: bandos de mercenários das árvores das culturas, que mudam à semana, e
+companheiros únicos com história, perícias e opiniões, que seguem o jogador como séquito e lutam,
+pagos todos os dias.
+- [x] Fatia 1: taberna e taberneiro, bandos semanais, oito companheiros (data pack), preço e soldo
+      com a ficha, séquito que segue e luta, dia de pagamento, ecrã com figuras 3D, mapa.
+- [ ] Fatia 2: deixar mercenários na guarnição de uma vila, dispensar, painel do séquito.
+- [ ] Fatia 3: moral e opiniões dos companheiros, conversas, saídas por descontentamento.
+- [ ] Fatia 4: viajantes com rumores, menestréis, corretores de resgates, missões de companheiros.
+
+## Livros de perícia
+Decisão em [`decisions/livros.md`](decisions/livros.md): livros à Mount & Blade que levam dias de jogo
+a ler enquanto o jogador os leva consigo, ensinam uma perícia, podem desbloquear o perk do par que a
+escolha fechou e acabam numa citação parafraseada.
+- [x] Fatia 1: livro como item com componentes (id e marcador), 14 livros em data pack, leitura no
+      servidor, rolagem determinística do perk, ecrã da citação, separador Leitura na ficha, stock do
+      livreiro (loot table), comando de depuração, interruptor `reading`, portas para roubo.
+- [ ] Fatia 2: o livreiro viajante vende-os (feat/taverna-viva); livros nas bibliotecas das vilas e
+      nos baús das estruturas; os bandidos levam o livro em leitura (feat/bandidos).
+## Armas e mãos
+Decisão em [`decisions/armas-e-maos.md`](decisions/armas-e-maos.md): armas medievais (adaga, espadas
+curta, de armas e longa, maça, martelo de guerra, alabarda, pique, quatro escudos, arco longo,
+dardo) com os componentes de item do 1.21.11 (alcance, estocada, bloqueio), uma arma de uma mão na
+segunda mão que golpeia a seguir à principal, armas de duas mãos embaraçadas com algo na outra mão,
+e sete proficiências com armas que sobem com o uso e dão efeitos enquanto se empunha a arma, numa
+aba nova do cartão de identidade.
+- [x] Fatia 1: tabela de armas e 14 itens nos dois loaders, etiquetas por proficiência, receitas,
+      pixel art, golpe da segunda mão, embaraço, proficiências com XP e efeitos, aba «Armas»,
+      interruptor `arms`.
+- [ ] Fatia 2: tropas com as armas novas, aço e armas de aço, escudos com as cores das culturas,
+      perks de armas.
+- [ ] Fatia 3: golpes dirigidos, aparar, lança de cavaleiro (`kinetic_weapon`).
+## Bandidos e a desvantagem
+Decisão em [`decisions/bandidos-e-desvantagem.md`](decisions/bandidos-e-desvantagem.md): encontros com
+bandidos na estrada decididos pelo grupo e pelos valores do jogador, sobre uma conta de poder agnóstica
+(a **desvantagem**, `core.power`), e o esconderijo de bandidos no mapa, que atrai encontros e ataca as
+vilas à volta.
+- [x] Fatia 1: desvantagem, tentação e postura; encontros com pausa, orçamento e poupados; bandos por
+      paisagem que exigem, atacam ou fogem; esconderijo gerado com chefe; ataques às vilas; mapa; config.
+- [ ] Fatia 2: pagar a exigência, render-se, prisioneiros.
+- [ ] Fatia 3: missões de limpar esconderijos, bandos que se movem no mapa.
+## Crónicas vivas e lore
+Decisão: [`decisions/lore-e-cronicas.md`](decisions/lore-e-cronicas.md). A crónica conta cada dia em
+prosa, a partir do que a vila viu.
+- [x] Fatia 1: livro-razão do dia (céu, monstros, quem caiu e como), resumo diário em prosa EN e
+      PT-PT com voz por condição (próspera, estável, em dificuldades, abandonada), dias calmos
+      dobrados, últimas páginas de uma vila abandonada.
+- [ ] Fatia 2: ruínas que contam o seu fim (livro nas ruínas de uma vila dissolvida).
+- [ ] Fatia 3: mitos de fundação, gente notável, rixas entre vilas, eras e estações.
+## Direito de Reinar e governação
+Decisão: [`decisions/direito-de-reinar.md`](decisions/direito-de-reinar.md). Uma carta muito cara funda a
+vila do jogador (salão, 10 colonos), de que é rei para sempre; governar mal traz queixas, fome, motins e
+revolta. A porta `Governors` diz quem governa uma vila (rei agora, prefeito eleito depois).
+- [x] Fatia 1: carta e receita, fundação, porta `Governors`, contentamento por tabelas, fome, motim,
+      deserção, revolta, imposto e bolsa, guarnição e decretos (banquete, racionamento, lei marcial),
+      ecrã Governar, crónica, config `governance`.
+- [ ] Fatia 2: rebeldes no mundo e reconquista; comprar a carta numa capital; prioridades e justiça.
+- [ ] Fatia 3: eleições e prefeitos (`WAVE2-ELEICOES`).
+
+## Mão do Cartógrafo (governar a vila)
+
+Decisão: [`decisions/mao-do-cartografo.md`](decisions/mao-do-cartografo.md). Quem governa a vila (o
+prefeito eleito ou o rei do Direito de Reinar) traça-lhe o plano; a vila obedece quando decide e
+quando procura sítio.
+- [x] Fatia 1: o item e o ecrã (mapa do plano, zonas, pino com sítio ou lote proposto, melhorar e
+      demolir, ordem das necessidades, estradas, porquê), ordens guardadas por vila e decididas no
+      servidor, crescimento a obedecer, contornos no chão. Acesso provisório: operador em criativo.
+- [ ] Ligar à porta de governação (`Governors.governs`).
+- [ ] Estradas com nivelamento e pontes; zonas redimensionáveis.
+
+## Mestre da caravana
+Decisão: [`decisions/mestre-da-caravana.md`](decisions/mestre-da-caravana.md). Um item (papel + espada de
+ferro) para gerir o grupo do jogador.
+- [x] Fatia 1: ordens seguir / esperar / recolher (meio soldo, sem corpo) / chamar / dispensar; prisioneiros
+      por rendição (libertar, recrutar, resgatar a um taberneiro ou capitão); menu real do equipamento dos
+      companheiros; níveis e pontos dos companheiros; promoção dos mercenários pela árvore.
+- [ ] Fatia 2: efeitos das outras perícias aprendidas; prisioneiros que fogem; guarnição de uma vila do
+      jogador (`feat/direito-de-reinar`); formações (`feat/formacoes`).
 
 ## Notas de visão (fora do roadmap atual)
 - **Mineração avançada** (objetivo distante): o mod não será apenas medieval (inspiração em Civilization). Quando existir, as vilas passam a produzir parte dos materiais raros que hoje só entram por importação (lotes de caravana) e encomenda.
@@ -834,3 +942,14 @@ Hipóteses do modo só servidor (revistas na transição para cliente):
 Dados e arranque: R0.1, R0.2, R0.4, R0.8, R0.11, R0.13.
 Anti-grief e exploit: R1.7, R1.10, R1.12, R2.2, R4.1, R4.2, R4.3.
 Comportamento estável: R1.1, R1.3, R2.5, R3.1, R3.10.
+
+## Comércios
+Decisão em [`decisions/comercios.md`](decisions/comercios.md): o negociante de cavalos no Estábulo
+(cartas de cavalo com grau e números, mais e melhores cavalos para quem tem Equitação, recompra a
+metade), dez bens de luxo feitos por paisagem e vendidos caros longe da origem (XP de Comércio a
+dobrar nas rotas), e as bancas do armeiro e do couraceiro com as armas e os escudos do mod.
+- [x] Fatia 1: `core.commerce`, oficina `stables` (3 graus), ofício `horse_dealer`, carta de cavalo,
+      10 bens com pixel art, sistema diário dos bens, bancas por `offers/stall/*.json`, interruptor
+      `commerce`.
+- [ ] Fatia 2: caravanas com bens de luxo, ânimo dos bens de fora, cavalos à vista no paddock,
+      vendas do dia guardadas em SavedData.

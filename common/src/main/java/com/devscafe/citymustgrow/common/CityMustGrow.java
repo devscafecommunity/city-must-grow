@@ -61,8 +61,13 @@ public final class CityMustGrow {
     private final Requests requests = new Requests(requestTable, prices);
     private final com.devscafe.citymustgrow.common.social.VillagerSocial social =
             new com.devscafe.citymustgrow.common.social.VillagerSocial(this::runtime);
+    private final com.devscafe.citymustgrow.common.quest.Quests quests = new com.devscafe.citymustgrow.common.quest.Quests(
+            (level, village) -> config.config().switches().enabled(com.devscafe.citymustgrow.core.app.Switches.System.QUESTS,
+                    level.dimension().identifier().toString(), village.id()));
+    private final com.devscafe.citymustgrow.common.quest.QuestDeeds questDeeds = new com.devscafe.citymustgrow.common.quest.QuestDeeds(quests);
     private final com.devscafe.citymustgrow.common.info.VillagerCards cards =
-            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading());
+            new com.devscafe.citymustgrow.common.info.VillagerCards(requests, social, () -> config.config().vanillaTrading(), quests,
+                    id -> this.personas.get(id));
     private final com.devscafe.citymustgrow.common.info.VillageBoards boards = new com.devscafe.citymustgrow.common.info.VillageBoards();
     private final Personas personas = new Personas();
     private final com.devscafe.citymustgrow.common.edit.EditSessions edits = new com.devscafe.citymustgrow.common.edit.EditSessions();
@@ -73,6 +78,31 @@ public final class CityMustGrow {
     /** Every vanilla villager entering the world becomes one of our people. */
     private final com.devscafe.citymustgrow.common.actor.VillagerSwap villagerSwap =
             new com.devscafe.citymustgrow.common.actor.VillagerSwap(com.devscafe.citymustgrow.common.actor.Townsfolk::persona);
+    /** The players' sheets in their bodies: perks as attribute modifiers, riding taught (decision ficha-do-jogador). */
+    private final com.devscafe.citymustgrow.common.sheet.SheetBody sheetBody = new com.devscafe.citymustgrow.common.sheet.SheetBody();
+    /** The weapons in the players' hands: proficiencies, the off hand's strikes (decision armas-e-maos). */
+    private final com.devscafe.citymustgrow.common.arms.ArmsBody armsBody = new com.devscafe.citymustgrow.common.arms.ArmsBody();
+    /** Taverns, their mercenaries and companions, and the players' retinues (decision tavernas-e-mercenarios). */
+    private final com.devscafe.citymustgrow.common.tavern.Companions companions = new com.devscafe.citymustgrow.common.tavern.Companions();
+    /** The travellers who visit the taverns («taberna viva»). */
+    private final com.devscafe.citymustgrow.common.tavern.Visitors visitors = new com.devscafe.citymustgrow.common.tavern.Visitors();
+    private final com.devscafe.citymustgrow.common.tavern.Taverns taverns =
+            new com.devscafe.citymustgrow.common.tavern.Taverns(personas, companions, visitors);
+    /** Bandits on the road, their hideouts and raids (decision bandidos-e-desvantagem). */
+    private final com.devscafe.citymustgrow.common.bandit.Bandits bandits =
+            new com.devscafe.citymustgrow.common.bandit.Bandits(personas, player -> taverns.bodies().of(player.getUUID()));
+    /** The Right to Rule and the royal villages (decision direito-de-reinar). */
+    private final com.devscafe.citymustgrow.common.governance.Governance governance =
+            new com.devscafe.citymustgrow.common.governance.Governance(this::runtime, content::content);
+    /** The Cartographer's Hand: a governor's plan of their village (decision mao-do-cartografo). */
+    private final com.devscafe.citymustgrow.common.cartography.Hands hands = new com.devscafe.citymustgrow.common.cartography.Hands(this::runtime);
+    /** The caravan master: the player's party, its orders, companions' gear and growth, prisoners (decision mestre-da-caravana). */
+    private final com.devscafe.citymustgrow.common.party.Caravan caravan = new com.devscafe.citymustgrow.common.party.Caravan(taverns,
+            personas, companions, body -> bandits.bands().stream().anyMatch(band -> band.phase()
+                    == com.devscafe.citymustgrow.common.bandit.Band.Phase.FLEEING && band.members().contains(body)), this::runtime);
+    /** The troops under each player's command and their battle orders (decision formacoes). */
+    private final com.devscafe.citymustgrow.common.formation.Warband warband =
+            new com.devscafe.citymustgrow.common.formation.Warband(personas, player -> taverns.bodies().of(player));
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -83,8 +113,84 @@ public final class CityMustGrow {
         content.buyingWith(prices::market);
         com.devscafe.citymustgrow.common.contract.ContractHub.install(markets);
         running = this;
+        com.devscafe.citymustgrow.common.sheet.Sheets.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.PROGRESSION, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.actor.Townsfolk.use(() -> personas.get(com.devscafe.citymustgrow.common.actor.Townsfolk.ID)
                 .orElse(com.devscafe.citymustgrow.common.actor.Townsfolk.PERSONA));
+        taverns.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.TAVERNS, level.dimension().identifier().toString()));
+        taverns.visitorsBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.VISITORS, level.dimension().identifier().toString()));
+        com.devscafe.citymustgrow.common.map.MapParties.register(taverns::parties);
+        // Skill books (decision livros): their switch, and the perks they unlock counted beside the sheet's.
+        com.devscafe.citymustgrow.common.reading.Readings.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.READING, level.dimension().identifier().toString()));
+        com.devscafe.citymustgrow.common.sheet.Sheets.learnedFrom(com.devscafe.citymustgrow.common.reading.Readings::perks);
+        com.devscafe.citymustgrow.common.tavern.Stall.alsoSells(com.devscafe.citymustgrow.common.reading.BookStall.WARES,
+                com.devscafe.citymustgrow.common.reading.BookStall::offers);
+        com.devscafe.citymustgrow.common.arms.Armouries.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.ARMS, level.dimension().identifier().toString()));
+        bandits.configuredBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.BANDITS, level.dimension().identifier().toString()),
+                () -> config.config().bandits());
+        com.devscafe.citymustgrow.common.map.MapParties.register(bandits::parties);
+        com.devscafe.citymustgrow.common.map.MapParties.register(com.devscafe.citymustgrow.common.map.VillagePlaces::parties);
+        com.devscafe.citymustgrow.common.cartography.CartographersHandItem.usedWith(hands::open);
+        taverns.bodies().steerWith(warband);
+        // The trades (decision comercios): their switch, and the villages' goods made and used up each day.
+        com.devscafe.citymustgrow.common.commerce.Commerce.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.COMMERCE, level.dimension().identifier().toString()));
+        content.also(com.devscafe.citymustgrow.common.commerce.Commerce.daily(village ->
+                !config.config().switches().offSystems().contains(com.devscafe.citymustgrow.core.app.Switches.System.COMMERCE)
+                        && !config.config().switches().offVillages().contains(village.id())));
+        governance.configuredBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.GOVERNANCE, level.dimension().identifier().toString()),
+                () -> config.config().governance());
+    }
+
+    /** The Right to Rule and the royal villages; who governs a village ({@code Governance.governors}). */
+    public com.devscafe.citymustgrow.common.governance.Governance governance() {
+        return governance;
+    }
+
+    /** Loader hook: what a king does with his village (decision direito-de-reinar §7). */
+    public void onGovernAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.GovernAct act) {
+        governance.onAct(player, act);
+    }
+
+    /** The Cartographer's Hand: who may use it, the plans it shows, the orders it gives. */
+    public com.devscafe.citymustgrow.common.cartography.Hands hands() {
+        return hands;
+    }
+
+    /** Loader hook: an order given with the Cartographer's Hand. */
+    public void onHandAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.HandAct act) {
+        hands.act(player, act);
+    }
+
+    /** The caravan master's party management. */
+    public com.devscafe.citymustgrow.common.party.Caravan caravan() {
+        return caravan;
+    }
+
+    /** Loader hook: the player opened the caravan master or did something on it. */
+    public void onPartyAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.PartyAct act) {
+        caravan.onAct(player, act);
+    }
+
+    /** The troops under each player's command and their battle orders. */
+    public com.devscafe.citymustgrow.common.formation.Warband warband() {
+        return warband;
+    }
+
+    /** Loader hook: an order from the player's formations menu. */
+    public void onFormationCommand(ServerPlayer player, com.devscafe.citymustgrow.protocol.FormationCommand command) {
+        warband.onCommand(player, command);
+    }
+
+    /** Bandits, their hideouts and raids. */
+    public com.devscafe.citymustgrow.common.bandit.Bandits bandits() {
+        return bandits;
     }
 
     /** The mod the loader built, for GameTests that drive what packets would (market orders). */
@@ -92,8 +198,18 @@ public final class CityMustGrow {
         return Optional.ofNullable(running);
     }
 
+    /** The content of the data packs loaded now. */
+    public com.devscafe.citymustgrow.common.content.WorldContent content() {
+        return content.content();
+    }
+
     public Markets markets() {
         return markets;
+    }
+
+    /** The villages' daily simulator as loaded now (GameTests drive days with it). */
+    public com.devscafe.citymustgrow.core.sim.VillageSimulator simulator() {
+        return content.simulator();
     }
 
     public Requests requests() {
@@ -150,12 +266,47 @@ public final class CityMustGrow {
      * sneak + use with a book on a villager opens its requests.
      */
     public InteractionResult onEntityUse(Player player, InteractionHand hand, Entity target) {
+        var steed = com.devscafe.citymustgrow.common.cavalry.Steeds.onEntityUse(player, target);
+        if (steed != InteractionResult.PASS) {
+            return steed;
+        }
+        var traded = com.devscafe.citymustgrow.common.commerce.HorseDeeds.onEntityUse(player, hand, target);
+        if (traded == InteractionResult.PASS) {
+            traded = com.devscafe.citymustgrow.common.commerce.Stalls.onEntityUse(player, hand, target);
+        }
+        if (traded != InteractionResult.PASS) {
+            return traded;
+        }
         var asked = requests.onEntityUse(player, hand, target);
         if (asked != InteractionResult.PASS) {
             return asked;
         }
         var market = markets.onEntityUse(player, hand, target);
-        return market != InteractionResult.PASS ? market : cards.onEntityUse(player, hand, target);
+        if (market != InteractionResult.PASS) {
+            return market;
+        }
+        var tavern = taverns.onEntityUse(player, hand, target);
+        return tavern != InteractionResult.PASS ? tavern : cards.onEntityUse(player, hand, target);
+    }
+
+    /** Taverns, their keepers, the bands and companions for hire, and the players' retinues. */
+    public com.devscafe.citymustgrow.common.tavern.Taverns taverns() {
+        return taverns;
+    }
+
+    /** Companions listener; loaders register it under {@code Companions.ID}. */
+    public PreparableReloadListener companionReloadListener() {
+        return companions;
+    }
+
+    /** Tavern visitors listener; loaders register it under {@code Visitors.ID}. */
+    public PreparableReloadListener visitorReloadListener() {
+        return visitors;
+    }
+
+    /** Loader hook: the player hires a band or asks a companion to join at a tavern. */
+    public void onTavernAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.TavernAct act) {
+        taverns.onAct(player, act);
     }
 
     /**
@@ -246,13 +397,39 @@ public final class CityMustGrow {
         if (defense.isEmpty()) {
             return;
         }
-        defense.get().choose(player, choice.entity(), choice.branch());
+        if (defense.get().choose(player, choice.entity(), choice.branch())) {
+            com.devscafe.citymustgrow.common.sheet.Sheets.practise(player,
+                    com.devscafe.citymustgrow.core.progression.Practice.GARRISON_ORDER, 1);
+        }
+        defense.get().garrison(player.blockPosition())
+                .ifPresent(panel -> com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, panel));
+    }
+
+    /**
+     * Loader hook: at the garrison panel the player pays emeralds to hire a guard outright
+     * (decision muralhas-e-guardas): any troop the village fields may be hired this way, at its own
+     * price, when the village has room for it and the player can pay. The panel is sent again
+     * either way, with a message if it failed.
+     */
+    public void onGarrisonHire(ServerPlayer player, com.devscafe.citymustgrow.protocol.GarrisonHire hire) {
+        var defense = runtime().flatMap(server -> server.dimension(player.level().dimension())).map(dimension -> dimension.defense());
+        if (defense.isEmpty()) {
+            return;
+        }
+        var archetype = com.devscafe.citymustgrow.api.ResourceId.parse(hire.archetype());
+        defense.get().hireForEmeralds(player, player.blockPosition(), archetype)
+                .ifPresent(reason -> player.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable("citymustgrow.garrison.hire." + reason), true));
         defense.get().garrison(player.blockPosition())
                 .ifPresent(panel -> com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, panel));
     }
 
     /** A strategist's table was used: the garrison panel of the village it stands in. */
     public void onStrategistTableUse(ServerPlayer player, BlockPos pos) {
+        // Who uses the table commands the village: their leadership raises its guard cap (decision ficha-do-jogador).
+        runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.defense().tableVillage(pos))
+                .ifPresent(village -> com.devscafe.citymustgrow.common.sheet.Sheets.command(player, village.id()));
         var panel = runtime().flatMap(server -> server.dimension(player.level().dimension()))
                 .flatMap(dimension -> dimension.defense().garrison(pos));
         if (panel.isEmpty()) {
@@ -303,6 +480,50 @@ public final class CityMustGrow {
         return true;
     }
 
+    /**
+     * Loader hook: what the player does with a mission (decision missoes): on a card, at the board
+     * they used, or from the journal. Each answer is the screen sent again as it now is.
+     */
+    public void onQuestAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.QuestAct act) {
+        var level = player.level();
+        boolean atBoard = act.entity() == com.devscafe.citymustgrow.protocol.QuestAct.BOARD_ENTITY;
+        switch (act.action()) {
+            case JOURNAL -> ClientPayloads.send(player, quests.journal(player, level));
+            case ABANDON -> {
+                quests.abandon(player, level, act.quest());
+                ClientPayloads.send(player, quests.journal(player, level));
+            }
+            case BOARD -> boardVillage(player).ifPresent(village -> ClientPayloads.send(player, quests.boardList(level, village)));
+            case ACCEPT -> {
+                if (!atBoard) {
+                    cards.onQuestAct(player, act);
+                    return;
+                }
+                boardVillage(player).ifPresent(village -> {
+                    quests.accept(player, level, village, act.key(), java.util.Optional.empty());
+                    ClientPayloads.send(player, quests.boardList(level, village));
+                });
+            }
+            case ASK, CHOOSE -> cards.onQuestAct(player, act);
+        }
+    }
+
+    /** The village of the board the player used last, if it still stands within reach. */
+    private java.util.Optional<com.devscafe.citymustgrow.core.village.Village> boardVillage(ServerPlayer player) {
+        return boards.by(player).flatMap(pos -> runtime().flatMap(server -> server.dimension(player.level().dimension()))
+                .flatMap(dimension -> dimension.boardVillage(pos)));
+    }
+
+    /** The missions of the world (GameTests and commands). */
+    public com.devscafe.citymustgrow.common.quest.Quests quests() {
+        return quests;
+    }
+
+    /** The errands' deeds out in the world (decision missoes §11). */
+    public com.devscafe.citymustgrow.common.quest.QuestDeeds questDeeds() {
+        return questDeeds;
+    }
+
     /** Loader hook: from a villager's card, the player asks them something. */
     public boolean onVillagerAsk(ServerPlayer player, com.devscafe.citymustgrow.protocol.VillagerAsk ask) {
         return cards.onAsk(player, ask);
@@ -346,13 +567,94 @@ public final class CityMustGrow {
     /** Loader hook: an entity entered a server level (spawned, generated or loaded with its chunk). */
     public void onEntityLoad(Entity entity) {
         villagerSwap.entered(entity);
+        com.devscafe.citymustgrow.common.cavalry.Steeds.entered(entity);
+        com.devscafe.citymustgrow.common.sheet.SheetBody.loaded(entity);
+        com.devscafe.citymustgrow.common.arms.ArmsBody.loaded(entity);
+    }
+
+    /** Loader hook: a living entity took {@code damage} (fighting teaches: decision ficha-do-jogador). */
+    public void onLivingHurt(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source,
+                             float damage) {
+        com.devscafe.citymustgrow.common.sheet.SheetPractice.hurt(victim, source, damage);
+        armsBody.hurt(victim, source, damage);
+        caravan.hurt(victim, source);
+    }
+
+    /**
+     * Loader hook, before a living entity is hurt: whether the blow lands. One of the realm's arms
+     * never hurts their own side, the player who leads them included ({@code FriendlyFire}).
+     */
+    public boolean allowDamage(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
+        return !com.devscafe.citymustgrow.common.actor.FriendlyFire.spared(victim, source);
+    }
+
+    /** Loader hook: a living entity died. */
+    public void onLivingDeath(net.minecraft.world.entity.LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
+        com.devscafe.citymustgrow.common.sheet.SheetPractice.died(victim, source);
+        armsBody.died(victim, source);
+        com.devscafe.citymustgrow.common.chronicle.DayWitness.died(victim, source);
+        caravan.died(victim, source);
+        questDeeds.died(victim, source);
+    }
+
+    /**
+     * Loader hook: the player opened their character sheet (the identity tag) or asked for a perk
+     * on it (decision ficha-do-jogador). Taken or not, the sheet is sent again as it is now.
+     */
+    public void onSheetAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.SheetAct act) {
+        if (act.action() == com.devscafe.citymustgrow.protocol.SheetAct.Action.TAKE) {
+            com.devscafe.citymustgrow.common.sheet.Sheets.take(player, act.perk());
+            sheetBody.follow(player);
+        }
+        // The reading tab's first, so the sheet opens with it (decision livros §7).
+        ClientPayloads.send(player, com.devscafe.citymustgrow.common.reading.Readings.view(player));
+        ClientPayloads.send(player, armsView(player));
+        ClientPayloads.send(player, sheetView(player));
+    }
+
+    /** {@code player}'s weapon proficiencies and hands as the identity tag's «Armas» tab shows them (decision armas-e-maos). */
+    public com.devscafe.citymustgrow.protocol.ArmsView armsView(ServerPlayer player) {
+        var level = player.level();
+        return com.devscafe.citymustgrow.common.arms.ArmsViews.of(com.devscafe.citymustgrow.common.arms.Armouries.on(level),
+                com.devscafe.citymustgrow.common.arms.Armouries.of(level, player.getUUID()), player);
+    }
+
+    /** The weapons in the players' hands (GameTests). */
+    public com.devscafe.citymustgrow.common.arms.ArmsBody armsBody() {
+        return armsBody;
+    }
+
+    /** {@code player}'s character sheet as the identity tag shows it, with their journal of missions. */
+    public com.devscafe.citymustgrow.protocol.PlayerSheetView sheetView(ServerPlayer player) {
+        var level = player.level();
+        return com.devscafe.citymustgrow.common.sheet.SheetViews.of(player.getName().getString(),
+                com.devscafe.citymustgrow.common.sheet.Sheets.on(level),
+                com.devscafe.citymustgrow.common.sheet.Sheets.of(level, player.getUUID()),
+                com.devscafe.citymustgrow.core.progression.PerkTree.DEFAULT, quests.journal(player, level).quests());
+    }
+
+    /** The players' sheets in their bodies (GameTests). */
+    public com.devscafe.citymustgrow.common.sheet.SheetBody sheetBody() {
+        return sheetBody;
     }
 
     public void onServerTick(MinecraftServer server) {
         villagerSwap.tick();
+        sheetBody.tick(server);
+        armsBody.tick(server);
+        taverns.tick(server);
+        bandits.tick(server);
+        governance.tick(server);
+        hands.tick(server);
+        caravan.tick(server);
+        warband.tick(server);
+        questDeeds.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));
+        if (server.getTickCount() % com.devscafe.citymustgrow.common.chronicle.DayWitness.LOOK_TICKS == 0) {
+            runtime().ifPresent(running -> running.dimensions().forEach(com.devscafe.citymustgrow.common.chronicle.DayWitness::look));
+        }
     }
 
     /** Loader hook: a player typed in the search box of the village chest they have open. */
@@ -402,6 +704,7 @@ public final class CityMustGrow {
         RequestDebug.register(dispatcher, requests);
         ContractDebug.register(dispatcher);
         ActorDebug.register(dispatcher, personas);
+        com.devscafe.citymustgrow.common.command.SocialDebug.register(dispatcher, social, this::runtime);
     }
 
     public Optional<ServerRuntime> runtime() {

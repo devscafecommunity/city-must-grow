@@ -86,7 +86,10 @@ public final class LevelConstruction implements ConstructionWorld {
         return replacing(List.of(old));
     }
 
-    /** As above, for every building a work takes down (the one improved and the neighbours joined to it, or the one demolished). */
+    /**
+     * As above, for every building a work takes down (the one improved and the neighbours joined to
+     * it, or the one demolished), and the workstations the village set in them ({@link Fittings}).
+     */
     public LevelConstruction replacing(List<Construction.Replaced> olds) {
         var own = new HashMap<BlockPos, Block>();
         for (var old : olds) {
@@ -96,6 +99,9 @@ public final class LevelConstruction implements ConstructionWorld {
                         var at = Orientation.place(old.lot(), loaded.blueprint(), old.rotation(), placement);
                         own.put(new BlockPos(at.x(), at.y(), at.z()), loaded.palette().get(placement.state()).getBlock());
                     }));
+            // What the village set in it (its hall's workstations) is in the way like the building itself.
+            blueprints.find(old.blueprint()).ifPresent(loaded -> own.putAll(Fittings.stationsIn(level, old.lot(),
+                    loaded.blueprint().height())));
         }
         return new LevelConstruction(level, blueprints, Map.copyOf(own));
     }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_knight_gets_off_at_a_door_and_back_on",
+  "environment": "citymustgrow:cavalry",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 900
+}

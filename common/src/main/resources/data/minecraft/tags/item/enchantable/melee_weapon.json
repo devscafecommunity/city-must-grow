@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "citymustgrow:dagger",
+    "citymustgrow:short_sword",
+    "citymustgrow:arming_sword",
+    "citymustgrow:flanged_mace",
+    "citymustgrow:longsword",
+    "citymustgrow:war_hammer",
+    "citymustgrow:halberd",
+    "citymustgrow:pike"
+  ]
+}

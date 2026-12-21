@@ -16,7 +16,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
@@ -25,7 +27,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * do). Natural ground is buildable; water is water; lava is lava (no lot near it, R2.3); a village
  * path or road is a way (lots beside it are preferred, R2.4), and so is its paved main street
  * ({@link StreetsSavedData}); the trunk of a wild tree on natural ground is a tree, built on
- * once the builder fells it; everything else (beams, planks, player
+ * once the builder fells it; a slab lying in the bottom half of its block ({@link #isFlatStep})
+ * is flat, walkable ground like the block under it, not an obstacle (player feedback: slabs and
+ * grass got in the way of a lot's own ground reading); everything else (beams, planks, player
  * builds) and unloaded columns are blocked. So is ground inside a vanilla
  * structure that is not a village, and ground a claim check protects.
  */
@@ -67,7 +71,16 @@ public final class LevelTerrain implements Terrain {
         if (state.is(BlockTags.LOGS)) {
             return tree(top, state);
         }
+        if (isFlatStep(state)) {
+            return new Column(top.getY(), Surface.BUILDABLE);
+        }
         return new Column(top.getY(), surfaceOf(state));
+    }
+
+    /** A slab resting in the bottom half of its block, dry: flat, occupable ground like the block under it. */
+    public static boolean isFlatStep(BlockState state) {
+        return state.getBlock() instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.BOTTOM
+                && state.getFluidState().isEmpty();
     }
 
     /** The trunk of a tree at {@code top}: a wild one on natural ground is a {@link Surface#TREE}; a beam is something built. */

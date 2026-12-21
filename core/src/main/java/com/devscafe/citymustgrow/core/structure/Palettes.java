@@ -266,6 +266,7 @@ public final class Palettes {
         blocks.put(Role.HUNTERS_RACK, own("hunters_rack"));
         blocks.put(Role.BEE_SKEP, own("bee_skep"));
         blocks.put(Role.CHARCOAL_KILN, own("charcoal_kiln"));
+        blocks.put(Role.SADDLE_RACK, own("saddle_rack"));
     }
 
     private static ResourceId own(String path) {

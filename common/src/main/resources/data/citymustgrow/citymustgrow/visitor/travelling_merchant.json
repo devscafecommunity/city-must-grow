@@ -1,0 +1,10 @@
+{
+  "kind": "merchant",
+  "persona": "citymustgrow:caravaneer",
+  "every": 10,
+  "chance": 60,
+  "stay": {
+    "min": 2,
+    "max": 4
+  }
+}

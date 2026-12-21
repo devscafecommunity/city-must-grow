@@ -116,8 +116,13 @@ public final class Walls {
      * slips through at a corner. Empty if there is nothing to wall or it would be longer than
      * {@link #MAX_LENGTH}.
      */
+    /** A village opens this many of its up to {@value #MAX_AXIS_GATES} cardinal gateways with no guard to spare it at all: one, by the main approach. */
+    public static final int MIN_GATES = 1;
+    /** The ring never opens more than this many gateways on the cardinal lines, whatever the garrison. */
+    public static final int MAX_AXIS_GATES = 4;
+
     public static List<Position> outline(List<Position> points, Position center) {
-        return outline(points, center, true);
+        return outline(points, center, true, MAX_AXIS_GATES);
     }
 
     /**
@@ -126,6 +131,26 @@ public final class Walls {
      * there, where its people walk, and the wall is whole elsewhere).
      */
     public static List<Position> outline(List<Position> points, Position center, boolean axisGates) {
+        return outline(points, center, axisGates, axisGates ? MAX_AXIS_GATES : 0);
+    }
+
+    /**
+     * As {@link #outline(List, Position)}, but opening at most {@code maxGates} of the up to
+     * {@value #MAX_AXIS_GATES} cardinal gateways (clamped to {@code 0..4}): a village short of
+     * guards to watch them has fewer, narrower breaches to mind (a village with none at all still
+     * gets {@link #MIN_GATES}, or nobody could ever walk in or out). Which gateways open, fewest
+     * guards first: the south approach, then north, then east, then west ({@link #gatesAllowed}).
+     */
+    public static List<Position> outline(List<Position> points, Position center, int maxGates) {
+        return outline(points, center, true, Math.clamp(maxGates, 0, MAX_AXIS_GATES));
+    }
+
+    /** How many of the wall's cardinal gateways a village with {@code guards} to watch them may open: at least {@link #MIN_GATES}. */
+    public static int gatesAllowed(int guards) {
+        return Math.clamp(guards, MIN_GATES, MAX_AXIS_GATES);
+    }
+
+    private static List<Position> outline(List<Position> points, Position center, boolean axisGates, int maxGates) {
         if (points.isEmpty()) {
             return List.of();
         }
@@ -163,8 +188,7 @@ public final class Walls {
             for (var cell : loop) {
                 int wx = cell[0] + minX;
                 int wz = cell[1] + minZ;
-                boolean gate = axisGates
-                        && (Math.abs(wx - center.x()) <= GATE_WIDTH / 2 || Math.abs(wz - center.z()) <= GATE_WIDTH / 2);
+                boolean gate = axisGates && isGate(wx, wz, center, maxGates);
                 if (!gate) {
                     columns.add(new Position(wx, 0, wz));
                 }
@@ -344,6 +368,23 @@ public final class Walls {
             return roll < 8 ? Weathering.MOSSY : Weathering.NONE;
         }
         return roll < 5 ? Weathering.MOSSY : roll < 10 ? Weathering.CRACKED : Weathering.NONE;
+    }
+
+    /**
+     * Whether the column {@code (wx, wz)} is one of the up to {@value #MAX_AXIS_GATES} gateways the
+     * axes through {@code center} cut on the ring, and one of the first {@code maxGates} of them: the
+     * south approach (the x line, below the center) first, then north, then east (the z line, past
+     * the center), then west — so a village short of guards keeps the gates nearest its main approach
+     * and closes the rest, rather than a quarter of each.
+     */
+    private static boolean isGate(int wx, int wz, Position center, int maxGates) {
+        boolean onXLine = Math.abs(wx - center.x()) <= GATE_WIDTH / 2;
+        boolean onZLine = Math.abs(wz - center.z()) <= GATE_WIDTH / 2;
+        if (!onXLine && !onZLine) {
+            return false;
+        }
+        int index = onXLine ? (wz < center.z() ? 0 : 1) : (wx < center.x() ? 2 : 3);
+        return index < maxGates;
     }
 
     private static boolean gate(int along, int middle) {

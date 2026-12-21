@@ -803,4 +803,34 @@ final class CartographyGameTests {
         garrisoned(helper, village);
         return village;
     }
+
+    /**
+     * The player's fix for mobs slipping through an unwatched breach: a village short of guards
+     * opens fewer of its wall's cardinal gateways ({@link Walls#gatesAllowed}), and
+     * {@link LevelCartography#gatesOf} never counts more of them than the village has guards to spare.
+     */
+    static void aVillageWithFewGuardsOpensFewerGatewaysInItsWall(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, BIG_ROOF, 0), new BlockPos(BIG, BIG_ROOF, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(BIG, 0, BIG))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var center = new BlockPos(24, 1, 24);
+        var village = village(helper, center);
+        addLot(helper, village, VillageLevel.TOWN_HALL, new BlockPos(23, 0, 23), 3);
+        village.raiseLevel(VillageLevel.TOWN);
+
+        var fewGuards = new LevelCartography(level).orderedBy((asked, work) -> work == VillageWork.WALL).guardedBy(v -> 1);
+        var manyGuards = new LevelCartography(level).orderedBy((asked, work) -> work == VillageWork.WALL).guardedBy(v -> 4);
+
+        var fewGates = fewGuards.gatesOf(village);
+        var manyGates = manyGuards.gatesOf(village);
+
+        helper.assertTrue(!fewGates.isEmpty(), "even one guard's village has a way in: " + fewGates);
+        helper.assertTrue(fewGates.size() < manyGates.size(),
+                "fewer guards leave fewer gateways open: " + fewGates.size() + " vs " + manyGates.size());
+        helper.assertTrue(manyGates.size() <= Walls.MAX_AXIS_GATES, "never more than the four cardinal gateways: " + manyGates);
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
 }

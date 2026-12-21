@@ -19,7 +19,8 @@ public final class Themes {
                     Map.entry(Frame.INSET, Insets.all(4)), Map.entry(Frame.PLANK, Insets.of(4, 7)),
                     Map.entry(Frame.BUTTON, Insets.of(4, 6)), Map.entry(Frame.BUTTON_HOVER, Insets.of(4, 6)),
                     Map.entry(Frame.BUTTON_PRESSED, new Insets(5, 6, 3, 6)), Map.entry(Frame.BUTTON_DISABLED, Insets.of(4, 6)),
-                    Map.entry(Frame.GAUGE, Insets.all(1)), Map.entry(Frame.BADGE, Insets.of(2, 4))),
+                    Map.entry(Frame.GAUGE, Insets.all(1)), Map.entry(Frame.BADGE, Insets.of(2, 4)),
+                    Map.entry(Frame.STAGE, Insets.all(3))),
             new Theme.Spacing(2, 4, 6, 10), 0x30604020, 0x50A07020, 0x40604020, 0xA0100804);
 
     private Themes() {

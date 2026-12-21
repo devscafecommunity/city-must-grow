@@ -650,3 +650,101 @@ Por resolver:
   `DimensionRuntime`; os testes cobrem cada peça, não essa ligação.
 - A reserva de materiais para emergências (nota do passo 2) continua por fazer.
 
+
+## 15. Encomendas: o que a vila não consegue juntar, compra-o com esmeraldas (feito)
+
+Estado: aceite e implementado (2026-12-19). Complementa o #181 (os artesãos ocupam os ofícios da
+terra vazios): esse dá mãos à vila; este dá-lhe a pedra e o carvão que essas mãos não encontram.
+
+### O problema (playtest de 2026-12-19)
+
+Mundo superplano "Test2", vila "Vale do Sol", nível 3, 12 pessoas para 5 camas. No baú: 1038 pães,
+448 toros de carvalho-escuro, 431 de abeto, 486 esmeraldas, 24 pedregulhos e nenhum carvão. O
+`debug grow why` dizia "not affordable" a todos os edifícios (casa 93, poço 54, torre 334, mercado
+168, capela 777, armazém 267, câmara 348, até a quinta, por causa das lanternas): todas as contas
+pedem pedregulho (a pedra cortada e a lisa também se pagam em pedregulho) e carvão (tochas e
+lanternas). Num mundo superplano não há pedra nem carvão a juntar, por isso a vila ficava parada
+para sempre com as esmeraldas no baú (que, acima do teto do tesouro, ainda se gastam sozinhas).
+
+### A regra (`core.order.MaterialOrders`)
+
+Uma vez por dia, cada vila olha para o que lhe falta para o edifício que mais quer
+(`LevelGrowth.nextBill`: aquele para que está a juntar, senão a primeira resposta da necessidade
+que mais aperta), contado como o `Payment` paga: itens específicos primeiro, pedra cortada pelo
+pedregulho, um item nunca conta duas vezes. Não se usa o `materialsWanted` da última decisão: no
+e2e do mundo do jogador a vila quase nunca chegava a decidir "não consigo pagar", porque antes
+disso a obra era travada pelas ameaças da noite (`not_now`) ou pela falta de cartógrafo, e o
+`materialsWanted` ficava vazio; a primeira versão não observava nada.
+
+1. **Observa antes de comprar.** Cada material em falta fica em observação (`Account.Watch`: desde
+   que dia e quanto faltava então). Durante `patience_days` (3) não compra nada.
+2. **Nunca compra o que consegue juntar.** Passada a paciência, mede o ritmo a que fechou a falta
+   desde que começou a observar (os seus mineiros, o jogador que lhe vendeu, as caravanas dos
+   vizinhos que já vêm a caminho). O que juntaria a esse ritmo em `reach_days` (10) não se compra;
+   compra-se só o resto. Num mundo superplano o ritmo é zero e compra a falta toda; numa vila com
+   pedreira, nada.
+3. **O que já vem a caminho não se encomenda outra vez**: as caravanas da rede (a rede já pede aos
+   vizinhos os materiais da obra, `TradeNeeds`) e as encomendas da própria vila.
+4. **Preço da curva do mercado, com a margem do mercador.** Cada bem paga o valor da curva da vila
+   (`TradeGood.curve(população, falta)`, a mesma do mercado) mais `markup_basis_points` (+50%), e
+   uma margem que sobe com as unidades encomendadas na semana (`rise_basis_points`: +100% a mais
+   quando chega a `weekly_units`). Sem margem já é mais caro do que o que a vila paga a um
+   jogador (`Market.orderCost` > `saleValue`, propriedade jqwik): vender à vila é sempre melhor
+   negócio, e o mercador é o último recurso.
+5. **Limites.** Guarda `reserve_emeralds` (32) que nunca gasta; no máximo `weekly_units` (512)
+   unidades e `weekly_emeralds` (128) esmeraldas por semana; no máximo uma encomenda por dia.
+6. **Etiquetas e preços.** Uma etiqueta (`#minecraft:logs`) compra-se como o membro com preço mais
+   barato; um material sem preço no data pack nunca se encomenda.
+7. **Paga logo e chega depois.** As esmeraldas saem do baú quando encomenda; os bens chegam
+   `travel_days` (2) depois. Pelo caminho não são de ninguém, como os de uma caravana. Uma
+   encomenda para uma vila que desapareceu perde-se.
+
+Desligada (`orders.enabled: false`), nenhuma vila encomenda nem observa: é o comportamento antigo.
+A secção `orders` da config lê-se todos os dias (`Supplier`), por isso um `/reload` da config
+aplica-se sem reiniciar.
+
+### A caravana do mercador (`common.order.MerchantWalkers`)
+
+No último dia da viagem, com a vila carregada, aparece um caravaneiro (o mesmo ator das caravanas
+da rede) com um lama de alforges, vindo da borda da terra carregada: por uma estrada da vila,
+quando ela tem uma; senão, pelo ponto seco mais afastado (até 48 blocos) numa direção tirada da
+encomenda. Caminha até à vila e, ao chegar, entrega (antes do dia). A encomenda é o único registo
+dos bens, por isso nada se duplica. Se o caravaneiro morre, se a terra descarrega, ou se fica
+preso três minutos, as figuras saem e a encomenda chega no seu dia na mesma (matá-lo não dá nada
+ao jogador). As figuras nunca se gravam com o mundo.
+
+### Onde se vê
+
+- `debug grow why` acaba com `orders: ordered 3 coal, 76 cobblestone, arriving day 15 (24 emeralds)` (o dia contado como no `debug villages`).
+- `/citymustgrow debug orders` mostra as encomendas a caminho, o que a vila observa e o gasto da
+  semana; `debug orders place` encomenda já (sem a paciência; decide primeiro se a vila ainda não
+  decidiu desde o arranque); `debug orders arrive` traz as encomendas já.
+- Na crónica do livro da vila: "Encomendou a um mercador (N)" e "Chegou a caravana de um mercador
+  (N)". O número de caravanas do livro conta também as encomendas a caminho.
+- No log do servidor: a encomenda, a caravana que aparece e a entrega.
+
+Sem payloads novos: o protocolo não muda.
+
+### Guardado
+
+`data/citymustgrow_orders.dat` por dimensão (`OrdersSavedData`, formato 1): as encomendas a
+caminho e a conta de cada vila (observações, semana, último dia), por isso reiniciar o servidor
+não apaga a paciência já cumprida.
+
+### Testes
+
+- `MaterialOrdersTest` (18): paciência, só o que não junta, o ritmo lento compra só o resto, o que
+  vem a caminho (vizinhos e encomendas próprias), etiqueta pelo mais barato, sem preço nunca,
+  reserva, limites da semana (unidades e esmeraldas) e a semana seguinte, uma por dia, à força,
+  desligado, a chegada e o caminho de uma vila que desapareceu, e a gravação do livro.
+- `MarketOrderCostTest`: o preço com a margem, e duas propriedades jqwik (o mercador é sempre mais
+  caro do que qualquer jogador; mais unidades nunca custam menos).
+- `PaymentMissingTest`: o que falta, chave a chave, contado como se paga.
+- `OrdersSavedDataTest`, `ServerConfigTest` (secção `orders`), `ArchitectureTest` (o pacote
+  `core.order` só vê o domínio, a economia e o mercado; nada abaixo de `app` o usa).
+- GameTests (`OrderGameTests`): uma vila do deserto num chão de erva, com toros e esmeraldas mas
+  sem pedra nem carvão, e com as obras travadas (como pelas ameaças da noite) enquanto espera, não
+  começa nada; ao fim da paciência encomenda a pedra, paga-a, recebe-a no dia e, calma outra vez,
+  começa a construir. Os comandos `debug orders place/arrive` e o `debug grow why` na vila
+  verdadeira do servidor. A caravana do mercador aparece a 20 blocos, caminha e entrega antes do
+  dia.

@@ -206,18 +206,39 @@ class VillagePayloadsTest {
     }
 
     @Test
+    void a_face_is_one_of_the_men_or_one_of_the_women_of_its_outfit() {
+        for (long n = 0; n < 200; n++) {
+            var who = new java.util.UUID(n * 7919, n * 104729 + 3);
+            assertThat(ActorView.look(who, ActorView.Sex.MAN, "farmer")).isBetween(0, ActorView.LOOKS / 2 - 1);
+            assertThat(ActorView.look(who, ActorView.Sex.WOMAN, "farmer")).isBetween(ActorView.LOOKS / 2, ActorView.LOOKS - 1);
+            assertThat(ActorView.look(who, ActorView.Sex.WOMAN, "troop/desert/militia"))
+                    .isBetween(ActorView.TROOP_LOOKS / 2, ActorView.TROOP_LOOKS - 1);
+            assertThat(ActorView.look(who, ActorView.Sex.UNKNOWN, "farmer")).as("unknown: as before")
+                    .isEqualTo(ActorView.look(who, "farmer"));
+        }
+        assertThat(java.util.stream.LongStream.range(0, 200)
+                .mapToObj(n -> ActorView.look(new java.util.UUID(n, n * 31), ActorView.Sex.WOMAN, "farmer")).distinct().count())
+                .as("every woman of the outfit is worn by someone").isEqualTo(ActorView.LOOKS / 2);
+        assertThat(ActorView.Sex.of(9)).isEqualTo(ActorView.Sex.UNKNOWN);
+        assertThat(Face.NONE.shown()).isFalse();
+    }
+
+    @Test
     void a_census_and_a_garrison_survive_the_wire() {
         var anchor = new MarketOffer.Anchor(1.5, 64, -3.5, 8);
         var census = new CensusPanel("Ribeira Alegre", 9, 4, 3, 2, List.of(
-                new CensusPanel.Person(42, "Violante Reis", "minecraft:farmer", false, 2, false, "work", true, 80),
+                new CensusPanel.Person(42, "Violante Reis", "minecraft:farmer", false, 2, false, "work", true, 80,
+                        new Face("farmer", new java.util.UUID(1, 2), ActorView.Sex.WOMAN)),
                 new CensusPanel.Person(-1, "Duarte Pereira", "citymustgrow:guard", true, 0, false, "", false, 100)), anchor);
         var garrison = new GarrisonPanel("Ribeira Alegre", 4, 9, true, List.of(
-                new GarrisonPanel.Guard(43, "Rui Reis", "citymustgrow:archer", false, "post", "minecraft:bow", 5, 60),
+                new GarrisonPanel.Guard(43, "Rui Reis", "citymustgrow:archer", false, "post", "minecraft:bow", 5, 60)
+                        .withFace(new Face("archer", new java.util.UUID(7, 8), ActorView.Sex.MAN)),
                 new GarrisonPanel.Guard(-1, "Ana Lopes", "citymustgrow:guard", true, "", "", 0, 100),
                 new GarrisonPanel.Guard(44, "Brás Lopes", "citymustgrow:troop/desert/militia", false, "round", "minecraft:stone_spear",
                         3, 100, 2, 85, 80, List.of("citymustgrow:troop/desert/footman", "citymustgrow:troop/desert/spearman"),
                         "citymustgrow:troop/desert/spearman")),
-                1, List.of(new VillageBook.Count("minecraft:zombie", 3)), new VillageBook.Lately(4, 2, 0, 1), anchor);
+                1, List.of(new VillageBook.Count("minecraft:zombie", 3)), new VillageBook.Lately(4, 2, 0, 1), anchor,
+                List.of(new GarrisonPanel.Recruit("citymustgrow:guard", 6), new GarrisonPanel.Recruit("citymustgrow:archer", 10)));
         var buffer = buffer();
 
         CensusRequest.CODEC.encode(buffer, CensusRequest.INSTANCE);
@@ -226,12 +247,15 @@ class VillagePayloadsTest {
         var choice = new GarrisonBranch(44, "citymustgrow:troop/desert/footman");
         GarrisonBranch.CODEC.encode(buffer, choice);
         GarrisonBranch.CODEC.encode(buffer, new GarrisonBranch(44, ""));
+        var hire = new GarrisonHire("citymustgrow:archer");
+        GarrisonHire.CODEC.encode(buffer, hire);
 
         assertThat(CensusRequest.CODEC.decode(buffer)).isEqualTo(CensusRequest.INSTANCE);
         assertThat(CensusPanel.CODEC.decode(buffer)).isEqualTo(census);
         assertThat(GarrisonPanel.CODEC.decode(buffer)).isEqualTo(garrison);
         assertThat(GarrisonBranch.CODEC.decode(buffer)).isEqualTo(choice);
         assertThat(GarrisonBranch.CODEC.decode(buffer).branch()).as("the village chooses").isEmpty();
+        assertThat(GarrisonHire.CODEC.decode(buffer)).isEqualTo(hire);
         assertThat(buffer.readableBytes()).isZero();
         assertThat(census.freeBeds()).isEqualTo(7);
         assertThat(garrison.serving()).isEqualTo(2);
@@ -241,10 +265,36 @@ class VillagePayloadsTest {
     }
 
     @Test
+    void missions_on_a_card_on_the_board_in_the_journal_and_what_is_done_with_them_survive_the_wire() {
+        var line = new Spoken("citymustgrow.quest.rivals.title", "", List.of(new Spoken.Part(Spoken.Kind.TEXT, "Ana", 0),
+                new Spoken.Part(Spoken.Kind.TEXT, "Rui", 0)));
+        var quest = new QuestView(7, "rivals:a:b", line, line, "Ribeira Alegre", "Ana Reis",
+                List.of(new QuestView.Step(line, true, true, false), new QuestView.Step(line, false, false, true)),
+                List.of(new QuestView.Choice("side_giver", line)), 3, QuestView.State.ACTIVE, QuestView.NOTHING);
+        var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "minecraft:farmer", 1, false, false, "", "", List.of(),
+                0, "work", true, false, new MarketOffer.Anchor(0, 64, 0, 8), true, 0, "neutral", false, "shy", List.of(quest),
+                new Face("farmer", new java.util.UUID(3, 4), ActorView.Sex.WOMAN));
+        var journal = new QuestList(QuestList.Kind.JOURNAL, "", List.of(quest, quest));
+        var acts = List.of(new QuestAct(QuestAct.Action.CHOOSE, 42, 7, "side_giver"), QuestAct.journal(), QuestAct.board());
+        var buffer = buffer();
+
+        VillagerCard.CODEC.encode(buffer, card);
+        QuestList.CODEC.encode(buffer, journal);
+        acts.forEach(act -> QuestAct.CODEC.encode(buffer, act));
+
+        assertThat(VillagerCard.CODEC.decode(buffer)).isEqualTo(card);
+        assertThat(QuestList.CODEC.decode(buffer)).isEqualTo(journal);
+        acts.forEach(act -> assertThat(QuestAct.CODEC.decode(buffer)).isEqualTo(act));
+        assertThat(buffer.readableBytes()).isZero();
+        assertThat(quest.asksHere()).as("the second step waits on the card's person").isTrue();
+        assertThat(List.of(QuestList.TYPE.id(), QuestAct.TYPE.id())).allMatch(id -> id.getPath().endsWith("/v" + ProtocolVersion.CURRENT));
+    }
+
+    @Test
     void a_villagers_card_and_what_is_asked_of_them_survive_the_wire() {
         var card = new VillagerCard(42, "Violante Reis", "Ribeira Alegre", "citymustgrow:guard", 0, false, true,
                 "minecraft:farmer", "Duarte Pereira", List.of("Ana Reis", "Rui Reis"), 2, "serve", true, false,
-                new MarketOffer.Anchor(1.5, 64, -3.5, 8), true, -23, "wary");
+                new MarketOffer.Anchor(1.5, 64, -3.5, 8), true, -23, "wary", true, "gruff", List.of(), Face.NONE);
         var ask = new VillagerAsk(42, VillagerAsk.What.REQUESTS);
         var gift = new VillagerAsk(42, VillagerAsk.What.GIFT);
         var buffer = buffer();

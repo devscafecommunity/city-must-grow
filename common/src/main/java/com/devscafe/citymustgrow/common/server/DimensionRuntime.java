@@ -185,6 +185,9 @@ public final class DimensionRuntime {
         var growthLater = new java.util.concurrent.atomic.AtomicReference<LevelGrowth>();
         var workLater = new java.util.concurrent.atomic.AtomicReference<PhysicalWork>();
         Consumer<Village> finishBuilding = village -> {
+            // What the village set in the buildings the work took down goes with them (playtest 2026-12-20).
+            village.construction().ifPresent(work -> com.devscafe.citymustgrow.common.building.Fittings.afterWork(level, village,
+                    work, blueprints));
             var demolition = village.construction().filter(Construction::demolition);
             if (demolition.isPresent()) {
                 // The building is down: its ground is the village's street now, its material back in stock.
@@ -259,7 +262,8 @@ public final class DimensionRuntime {
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))
                 .decidedBy(village -> config.get().cartographerRequired() ? cartographers.librarianLevelOf(village)
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))
-                .declining(() -> config.get().decline());
+                .declining(() -> config.get().decline())
+                .governedBy(level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.cartography.HandOrdersSavedData.TYPE));
         var groups = new LevelItemGroups();
         var network = NetworkRuntime.create(level, villages, content, storehouses::keep,
                 (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups),
@@ -267,7 +271,10 @@ public final class DimensionRuntime {
         var defense = new LevelDefense(level, villages, content::content, personas, network)
                 .mannedOn(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.wallWalk(village))
                         .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE));
-        growth.limitedBy(defense::calmFor, serverWorks, () -> config.get().maxConcurrentWorks());
+        growth.limitedBy(village -> {
+            var land = growth.lands().of(village);
+            return defense.calmFor(village, position -> land.contains(position.x(), position.z()));
+        }, serverWorks, () -> config.get().maxConcurrentWorks());
         var dimensionName = level.dimension().identifier().toString();
         var colony = level.dimension() == Level.OVERWORLD
                 ? new ColonyService(villages, network.store(), clock, () -> config.get().colonization(),
@@ -293,7 +300,8 @@ public final class DimensionRuntime {
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
                 remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
                         java.util.Optional.of(() -> content.content().materials()))
-                        .shelteringWhen(village -> defense.underAttack(village.id()))),
+                        .shelteringWhen(village -> defense.underAttack(village.id()))
+                        .guardedBy(defense::guardCap)),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
@@ -304,6 +312,8 @@ public final class DimensionRuntime {
                 new com.devscafe.citymustgrow.common.defense.FoundingTruce(level, villages, growth.lands()::of,
                         () -> config.get().boom()));
         runtime.mapShowsPlayers = () -> config.get().mapShowsPlayers();
+        runtime.orders = com.devscafe.citymustgrow.common.order.LevelOrders.create(level, villages, growth, network, content,
+                () -> config.get().orders(), personas);
         return runtime;
     }
 
@@ -364,7 +374,8 @@ public final class DimensionRuntime {
     /** The census panel of {@code village}, asked from {@code anchor}. */
     public com.devscafe.citymustgrow.protocol.CensusPanel census(Village village, com.devscafe.citymustgrow.protocol.MarketOffer.Anchor anchor) {
         return com.devscafe.citymustgrow.common.census.CensusPanels.of(level, village,
-                com.devscafe.citymustgrow.core.rules.VillageMetrics.foodDays(village, content.content().economy().diet()), anchor);
+                com.devscafe.citymustgrow.core.rules.VillageMetrics.foodDays(village, content.content().economy().diet()), anchor,
+                defense.personas());
     }
 
     public LevelDefense defense() {
@@ -387,6 +398,13 @@ public final class DimensionRuntime {
                     () -> Optional.ofNullable(network).map(NetworkRuntime::network)).showingPlayers(mapShowsPlayers);
         }
         return mapFeed;
+    }
+
+    private com.devscafe.citymustgrow.common.order.LevelOrders orders;
+
+    /** What this dimension's villages order from travelling merchants (decision village-progression §15). */
+    public com.devscafe.citymustgrow.common.order.LevelOrders orders() {
+        return orders;
     }
 
     /** Relations, caravans and roads between the villages of this dimension. */
@@ -558,6 +576,7 @@ public final class DimensionRuntime {
     public void forget(Village village) {
         villages.remove(village.id());
         network.forget(village.id());
+        orders.forget(village.id());
         constructionWatch.forget(village);
         level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.BuildersTablesSavedData.TYPE)
                 .forget(village.id());

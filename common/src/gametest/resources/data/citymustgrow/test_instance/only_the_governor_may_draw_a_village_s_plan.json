@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:only_the_governor_may_draw_a_village_s_plan",
+  "environment": "citymustgrow:hand",
+  "structure": "minecraft:empty",
+  "max_ticks": 100
+}

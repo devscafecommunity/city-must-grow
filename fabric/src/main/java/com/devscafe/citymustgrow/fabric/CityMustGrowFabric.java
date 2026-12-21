@@ -31,6 +31,7 @@ import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -65,7 +66,32 @@ public final class CityMustGrowFabric implements ModInitializer {
         com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(kingdomMap);
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(kingdomMap));
-        registerPilgrimsGarb();
+        var identityTag = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.sheet.IdentityTagItem.KEY,
+                com.devscafe.citymustgrow.common.sheet.IdentityTagItem.create());
+        com.devscafe.citymustgrow.common.sheet.IdentityTagItem.bind(identityTag);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(identityTag));
+        var cartographersHand = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.cartography.CartographersHandItem.KEY,
+                com.devscafe.citymustgrow.common.cartography.CartographersHandItem.create());
+        com.devscafe.citymustgrow.common.cartography.CartographersHandItem.bind(cartographersHand);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(cartographersHand));
+        registerBooks();
+        // The Right to Rule (decision direito-de-reinar): the charter, in the tools tab.
+        var charter = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.governance.RightToRuleItem.KEY,
+                com.devscafe.citymustgrow.common.governance.RightToRuleItem.create());
+        com.devscafe.citymustgrow.common.governance.RightToRuleItem.bind(charter);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(charter));
+        registerCaravanMaster(mod);
+        // The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab.
+        com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> com.devscafe.citymustgrow.common.arms.WeaponItems
+                .bind(weapon, Registry.register(BuiltInRegistries.ITEM, weapon.key(), weapon.create())));
+        com.devscafe.citymustgrow.common.arms.ThrownJavelin.bind(Registry.register(BuiltInRegistries.ENTITY_TYPE,
+                com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, com.devscafe.citymustgrow.common.arms.ThrownJavelin.create()));
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.COMBAT)
+                .register(entries -> com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(entries::accept));
+        registerCommerce();
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
@@ -99,23 +125,40 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.common.info.VillageBoardBlocks.createItem(com.devscafe.citymustgrow.common.info.VillageBoardBlocks.block()));
         VillageChestMenu.bind(Registry.register(BuiltInRegistries.MENU, VillageChestMenu.KEY,
                 new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET)));
+        TradeMenu.bind(Registry.register(BuiltInRegistries.MENU, TradeMenu.KEY,
+                new MenuType<>(TradeMenu::new, FeatureFlags.VANILLA_SET)));
         // The villages the world generates: ours, under vanilla's names (decision geracao-de-vilas).
         GeneratedVillages.bind(Registry.register(BuiltInRegistries.STRUCTURE_TYPE, GeneratedVillages.TYPE_KEY,
                 GeneratedVillages.createType()));
         GeneratedVillages.bind(Registry.register(BuiltInRegistries.STRUCTURE_PIECE, GeneratedVillages.HALL_KEY,
                 GeneratedVillages.createHallPiece()));
+        GeneratedVillages.bindBuilding(Registry.register(BuiltInRegistries.STRUCTURE_PIECE, GeneratedVillages.BUILDING_KEY,
+                GeneratedVillages.createBuildingPiece()));
+        GeneratedVillages.bindWay(Registry.register(BuiltInRegistries.STRUCTURE_PIECE, GeneratedVillages.WAY_KEY,
+                GeneratedVillages.createWayPiece()));
         ServerLifecycleEvents.SERVER_STARTED.register(mod::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> mod.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(mod::onServerTick);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> mod.onEntityLoad(entity));
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register(
+                (entity, source, baseDamageTaken, damageTaken, blocked) -> mod.onLivingHurt(entity, source, damageTaken));
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register(mod::onLivingDeath);
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                (entity, source, amount) -> mod.allowDamage(entity, source));
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) ->
                 mod.registerCommands(dispatcher, registries));
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(ContentReloadListener.ID, mod.reloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(PriceReloadListener.ID, mod.priceReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(RequestReloadListener.ID, mod.requestReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(PersonaReloadListener.ID, mod.personaReloadListener());
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloader(com.devscafe.citymustgrow.common.tavern.Companions.ID,
+                mod.companionReloadListener());
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloader(com.devscafe.citymustgrow.common.tavern.Visitors.ID,
+                mod.visitorReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(
                 com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID, mod.offersReloadListener());
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloader(com.devscafe.citymustgrow.common.reading.Books.ID,
+                new com.devscafe.citymustgrow.common.reading.Books());
         // Fabric fires for both interact packets; the positioned one (hit != null) always precedes the plain one.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
@@ -147,24 +190,50 @@ public final class CityMustGrowFabric implements ModInitializer {
                 .register(entries -> items.forEach(entries::accept));
     }
 
-    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items, the combat tab. */
-    private static void registerPilgrimsGarb() {
-        var hood = Registry.register(BuiltInRegistries.ITEM,
-                com.devscafe.citymustgrow.common.item.Wearables.HOOD_KEY, com.devscafe.citymustgrow.common.item.Wearables.createHood());
-        var cloak = Registry.register(BuiltInRegistries.ITEM,
-                com.devscafe.citymustgrow.common.item.Wearables.CLOAK_KEY, com.devscafe.citymustgrow.common.item.Wearables.createCloak());
-        var leggings = Registry.register(BuiltInRegistries.ITEM,
-                com.devscafe.citymustgrow.common.item.Wearables.LEGGINGS_KEY, com.devscafe.citymustgrow.common.item.Wearables.createLeggings());
-        var boots = Registry.register(BuiltInRegistries.ITEM,
-                com.devscafe.citymustgrow.common.item.Wearables.BOOTS_KEY, com.devscafe.citymustgrow.common.item.Wearables.createBoots());
-        com.devscafe.citymustgrow.common.item.Wearables.bind(hood, cloak, leggings, boots);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.COMBAT)
-                .register(entries -> {
-                    entries.accept(hood);
-                    entries.accept(cloak);
-                    entries.accept(leggings);
-                    entries.accept(boots);
-                });
+    /** The caravan master (decision mestre-da-caravana): the item, the companion gear menu and the party's payloads. */
+    private static void registerCaravanMaster(CityMustGrow mod) {
+        var caravanMaster = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.party.CaravanMasterItem.KEY,
+                com.devscafe.citymustgrow.common.party.CaravanMasterItem.create());
+        com.devscafe.citymustgrow.common.party.CaravanMasterItem.bind(caravanMaster);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(caravanMaster));
+        com.devscafe.citymustgrow.protocol.CompanionGearMenu.bind(Registry.register(BuiltInRegistries.MENU,
+                com.devscafe.citymustgrow.protocol.CompanionGearMenu.KEY,
+                new MenuType<>(com.devscafe.citymustgrow.protocol.CompanionGearMenu::new, FeatureFlags.VANILLA_SET)));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.PartyView.TYPE,
+                com.devscafe.citymustgrow.protocol.PartyView.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.PartyAct.TYPE,
+                com.devscafe.citymustgrow.protocol.PartyAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PartyAct.TYPE,
+                (payload, context) -> mod.onPartyAct(context.player(), payload));
+    }
+
+    /** The trades (decision comercios): the goods of no use but their worth, the horse deed, their creative tab. */
+    private static void registerCommerce() {
+        com.devscafe.citymustgrow.common.commerce.LuxuryItems.all().forEach(good -> com.devscafe.citymustgrow.common.commerce.LuxuryItems
+                .bind(good, Registry.register(BuiltInRegistries.ITEM, good.key(), good.create())));
+        var deed = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.commerce.HorseDeedItem.KEY,
+                com.devscafe.citymustgrow.common.commerce.HorseDeedItem.create());
+        com.devscafe.citymustgrow.common.commerce.HorseDeedItem.bind(deed);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.INGREDIENTS)
+                .register(entries -> com.devscafe.citymustgrow.common.commerce.LuxuryItems.items().forEach(entries::accept));
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(deed));
+    }
+
+    /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
+    private static void registerBooks() {
+        com.devscafe.citymustgrow.common.reading.BookComponents.bind(
+                Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, com.devscafe.citymustgrow.common.reading.BookComponents.BOOK_ID,
+                        com.devscafe.citymustgrow.common.reading.BookComponents.createBook()),
+                Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+                        com.devscafe.citymustgrow.common.reading.BookComponents.BOOKMARK_ID,
+                        com.devscafe.citymustgrow.common.reading.BookComponents.createBookmark()));
+        var book = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.reading.SkillBookItem.KEY,
+                com.devscafe.citymustgrow.common.reading.SkillBookItem.create());
+        com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(book);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(book));
     }
 
     /** The market screen: offers go to the client, orders and the closing come back. */
@@ -190,9 +259,45 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(VillagerCard.TYPE, VillagerCard.CODEC);
         PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE,
                 com.devscafe.citymustgrow.protocol.VillagerSays.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.QuestList.TYPE,
+                com.devscafe.citymustgrow.protocol.QuestList.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.QuestAct.TYPE,
+                com.devscafe.citymustgrow.protocol.QuestAct.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE,
+                com.devscafe.citymustgrow.protocol.PlayerSheetView.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.SheetAct.TYPE,
+                com.devscafe.citymustgrow.protocol.SheetAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.SheetAct.TYPE,
+                (payload, context) -> mod.onSheetAct(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE,
+                com.devscafe.citymustgrow.protocol.TavernTalk.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.ArmsView.TYPE,
+                com.devscafe.citymustgrow.protocol.ArmsView.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,
+                com.devscafe.citymustgrow.protocol.TavernAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,
+                (payload, context) -> mod.onTavernAct(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.FormationState.TYPE,
+                com.devscafe.citymustgrow.protocol.FormationState.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.FormationCommand.TYPE,
+                com.devscafe.citymustgrow.protocol.FormationCommand.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.FormationCommand.TYPE,
+                (payload, context) -> mod.onFormationCommand(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.ReadingView.TYPE,
+                com.devscafe.citymustgrow.protocol.ReadingView.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.BookQuote.TYPE,
+                com.devscafe.citymustgrow.protocol.BookQuote.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.QuestAct.TYPE,
+                (payload, context) -> mod.onQuestAct(context.player(), payload));
         PayloadTypeRegistry.playC2S().register(VillagerAsk.TYPE, VillagerAsk.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillagerAsk.TYPE,
                 (payload, context) -> mod.onVillagerAsk(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE,
+                com.devscafe.citymustgrow.protocol.GovernPanel.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.GovernAct.TYPE,
+                com.devscafe.citymustgrow.protocol.GovernAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GovernAct.TYPE,
+                (payload, context) -> mod.onGovernAct(context.player(), payload));
     }
 
     /** The village HUD and book: status and book go to the client, the book request comes back. */
@@ -212,6 +317,9 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.GarrisonBranch.TYPE, com.devscafe.citymustgrow.protocol.GarrisonBranch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GarrisonBranch.TYPE,
                 (payload, context) -> mod.onGarrisonBranch(context.player(), payload));
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.GarrisonHire.TYPE, com.devscafe.citymustgrow.protocol.GarrisonHire.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GarrisonHire.TYPE,
+                (payload, context) -> mod.onGarrisonHire(context.player(), payload));
         PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE, com.devscafe.citymustgrow.protocol.CensusRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE,
                 (payload, context) -> mod.onCensusRequest(context.player()));
@@ -219,6 +327,10 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BuildZonesWatch.TYPE,
                 (payload, context) -> mod.onBuildZonesWatch(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.HandView.TYPE, com.devscafe.citymustgrow.protocol.HandView.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.HandAct.TYPE, com.devscafe.citymustgrow.protocol.HandAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.HandAct.TYPE,
+                (payload, context) -> mod.onHandAct(context.player(), payload));
     }
 
     /**

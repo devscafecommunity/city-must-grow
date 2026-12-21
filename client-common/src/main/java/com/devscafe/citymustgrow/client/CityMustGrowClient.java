@@ -35,6 +35,15 @@ public final class CityMustGrowClient {
     private final BuildZoneOutline zones = new BuildZoneOutline();
     private final com.devscafe.citymustgrow.client.map.KingdomMaps maps = new com.devscafe.citymustgrow.client.map.KingdomMaps();
     private final com.devscafe.citymustgrow.client.village.Highlight highlight = new com.devscafe.citymustgrow.client.village.Highlight();
+    /** The plan of the village the player governs, on the ground while the Cartographer's Hand is held. */
+    private final com.devscafe.citymustgrow.client.cartography.HandOutline hand = new com.devscafe.citymustgrow.client.cartography.HandOutline();
+    /** The formations' menu and HUD (decision formacoes). */
+    private final com.devscafe.citymustgrow.client.formation.ClientFormations formations =
+            new com.devscafe.citymustgrow.client.formation.ClientFormations(command -> {
+                if (session.connectedToCityMustGrow()) {
+                    send(command);
+                }
+            });
 
     public void onHandshake(Handshake handshake) {
         session.onHandshake(handshake);
@@ -45,7 +54,24 @@ public final class CityMustGrowClient {
         session.onDisconnect();
         status = VillageStatus.OUTSIDE;
         zones.off();
+        hand.update(com.devscafe.citymustgrow.protocol.HandView.NONE);
         maps.leave();
+        formations.onDisconnect();
+    }
+
+    /** The formations' menu and HUD. */
+    public com.devscafe.citymustgrow.client.formation.ClientFormations formations() {
+        return formations;
+    }
+
+    /** The troops under the player's command and their standing orders, as the server last said. */
+    public void onFormationState(com.devscafe.citymustgrow.protocol.FormationState state) {
+        formations.onState(state);
+    }
+
+    /** Start of each client tick, before vanilla reads its keys: the formations' menu takes the number keys while open. */
+    public void onClientTickStart(Minecraft minecraft) {
+        formations.beforeTick(minecraft);
     }
 
     /** What the kingdom's map shows, as the server last said. */
@@ -68,11 +94,120 @@ public final class CityMustGrowClient {
         zones.update(received);
     }
 
+    /**
+     * The server sent the plan of the village the player governs (decision mao-do-cartografo): the
+     * Hand was used (the screen opens), an order was ruled or the plan changed (shown in place if the
+     * screen is open), and in any case the outlines on the ground follow it.
+     */
+    public void onHandView(com.devscafe.citymustgrow.protocol.HandView view) {
+        hand.update(view);
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.cartography.HandScreen screen) {
+            if (view.inside()) {
+                screen.update(view);
+            }
+        } else if (view.open()) {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.cartography.HandScreen(view, CityMustGrowClient::send,
+                    java.util.Optional.of(maps.painter()), maps.dimension()));
+        }
+    }
+
+    /** The plan the Cartographer's Hand shows on the ground. */
+    public com.devscafe.citymustgrow.client.cartography.HandOutline hand() {
+        return hand;
+    }
+
     /** The server answered a book request: show it. */
     public void onVillageBook(VillageBook book) {
         Minecraft.getInstance().setScreen(new VillageBookScreen(book,
                 () -> send(com.devscafe.citymustgrow.protocol.BoardMarketRequest.INSTANCE),
-                () -> send(com.devscafe.citymustgrow.protocol.CensusRequest.INSTANCE)));
+                () -> send(com.devscafe.citymustgrow.protocol.CensusRequest.INSTANCE),
+                () -> send(com.devscafe.citymustgrow.protocol.QuestAct.board())));
+    }
+
+    /** The server sent a list of missions: the board's or the journal; refreshed in place if it is open. */
+    public void onQuestList(com.devscafe.citymustgrow.protocol.QuestList list) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.quest.QuestScreen screen && screen.kind() == list.kind()) {
+            screen.update(list);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.quest.QuestScreen(list, CityMustGrowClient::send,
+                    key -> maps.openAt(java.util.Optional.of(key)),
+                    () -> minecraft.player != null && com.devscafe.citymustgrow.client.map.KingdomMaps.carries(minecraft.player)));
+        }
+    }
+
+    /** The identity tag was used: ask the server for the player's character sheet (decision ficha-do-jogador). */
+    public void openSheet() {
+        if (Minecraft.getInstance().getConnection() != null && session.connectedToCityMustGrow()) {
+            send(com.devscafe.citymustgrow.protocol.SheetAct.open());
+        }
+    }
+
+    /** The identity tag was used sneaking: a king asks to govern the village he stands in (decision direito-de-reinar). */
+    public void openGovernance() {
+        if (Minecraft.getInstance().getConnection() != null && session.connectedToCityMustGrow()) {
+            send(com.devscafe.citymustgrow.protocol.GovernAct.open());
+        }
+    }
+
+    /** The server sent a king's village as he governs it: refreshed in place if the screen is open. */
+    public void onGovernPanel(com.devscafe.citymustgrow.protocol.GovernPanel panel) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.governance.GovernScreen screen) {
+            screen.update(panel);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.governance.GovernScreen(panel, CityMustGrowClient::send));
+        }
+    }
+
+    /** The caravan master was used: ask the server for the player's party (decision mestre-da-caravana). */
+    public void openParty() {
+        if (Minecraft.getInstance().getConnection() != null && session.connectedToCityMustGrow()) {
+            send(com.devscafe.citymustgrow.protocol.PartyAct.open());
+        }
+    }
+
+    /** The server sent the player's party: refreshed in place if it is open; a gear menu open stays open. */
+    public void onPartyView(com.devscafe.citymustgrow.protocol.PartyView party) {
+        com.devscafe.citymustgrow.client.party.PartyNotes.received(party, CityMustGrowClient::send);
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.party.PartyScreen screen) {
+            screen.update(party);
+        } else if (!(minecraft.screen instanceof com.devscafe.citymustgrow.client.party.CompanionGearScreen)) {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.party.PartyScreen(party, CityMustGrowClient::send));
+        }
+    }
+
+    /** The server sent the player's character sheet: refreshed in place if it is open. */
+    public void onPlayerSheet(com.devscafe.citymustgrow.protocol.PlayerSheetView sheet) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen) {
+            screen.update(sheet);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.sheet.SheetScreen(sheet, CityMustGrowClient::send));
+        }
+    }
+
+    /** The server sent the player's reading (decision livros): kept for the sheet, which shows it again if open. */
+    public void onReading(com.devscafe.citymustgrow.protocol.ReadingView reading) {
+        com.devscafe.citymustgrow.client.reading.ReadingNotes.update(reading);
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen) {
+            screen.readingChanged();
+        }
+    }
+
+    /** A book was closed: its quote on a page of its own. */
+    public void onBookQuote(com.devscafe.citymustgrow.protocol.BookQuote quote) {
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.reading.QuoteScreen(quote));
+    }
+
+    /** The server sent the player's weapon proficiencies (decision armas-e-maos), just before their sheet. */
+    public void onArmsView(com.devscafe.citymustgrow.protocol.ArmsView view) {
+        com.devscafe.citymustgrow.client.arms.ArmsTab.received(view);
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen) {
+            screen.refreshArms();
+        }
     }
 
     /** The server sent the census asked for from the book. */
@@ -83,7 +218,17 @@ public final class CityMustGrowClient {
     /** The player used a strategist's table: its village's garrison. */
     public void onGarrisonPanel(com.devscafe.citymustgrow.protocol.GarrisonPanel panel) {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.defense.GarrisonScreen(panel, highlight::show,
-                CityMustGrowClient::send));
+                CityMustGrowClient::send, archetype -> send(new com.devscafe.citymustgrow.protocol.GarrisonHire(archetype))));
+    }
+
+    /** The server sent a talk in a tavern (someone there was used, or an act answered): refreshed in place if it is open. */
+    public void onTavernTalk(com.devscafe.citymustgrow.protocol.TavernTalk talk) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.tavern.TavernTalkScreen screen && screen.with(talk)) {
+            screen.update(talk);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.tavern.TavernTalkScreen(talk, CityMustGrowClient::send));
+        }
     }
 
     /** Who the census or the garrison points out in the world now. */
@@ -93,6 +238,10 @@ public final class CityMustGrowClient {
 
     /** The server sent the card of a villager the player used. */
     public void onVillagerCard(com.devscafe.citymustgrow.protocol.VillagerCard card) {
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.villager.VillagerScreen screen
+                && screen.refresh(card)) {
+            return;
+        }
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.villager.VillagerScreen(card, CityMustGrowClient::send));
     }
 
@@ -160,7 +309,13 @@ public final class CityMustGrowClient {
                         Component.translatable(on ? "citymustgrow.zones.on" : "citymustgrow.zones.off"), true);
             }
         }
+        while (VillageKeys.JOURNAL.consumeClick()) {
+            if (minecraft.getConnection() != null && minecraft.screen == null && session.connectedToCityMustGrow()) {
+                send(com.devscafe.citymustgrow.protocol.QuestAct.journal());
+            }
+        }
         zones.tick(minecraft);
+        hand.tick(minecraft);
         highlight.tick(minecraft);
         maps.tick(minecraft);
     }

@@ -863,3 +863,150 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   dentro de cada faixa, primeiro do menor id para o maior.
 - **Desempenho**: o grafo é O(n²) por dia, com n vilas da dimensão; o planeamento de estradas é
   limitado a 20 000 nós e a uma estrada a cada 10 s; o pavimento a 32 colunas por segundo.
+
+## Missões (`core.quest`, decisão [`missoes.md`](decisions/missoes.md))
+
+- **Fontes (`QuestSource`).** Cada origem lê a vila (`QuestContext`: a gente crescida e o dia) e
+  propõe uma missão por problema que encontra (`QuestOffer`: fonte, origem, papéis, reviravolta).
+  Dá também o plano de uma missão (`QuestPlan`: título, o que o pedinte diz, os passos — falar com
+  alguém de um papel — e as maneiras de acabar, cada uma com a resposta do pedinte e os
+  `Effect`s). O plano não se guarda: faz-se outra vez da oferta, sempre igual.
+  - `RivalsSource`: dois rivais (`Bond.RIVALS`); testemunha amiga do rival; reviravolta: mente o
+    pedinte, mente o rival, ou um terceiro (rival de um deles) atiça os dois.
+  - `RumourSource`: falam nas costas do pedinte; suspeitos são os seus rivais e os faladores
+    (`Temper.CHATTY`); cada um tem quem o abone, e só o abonador do culpado o desmente.
+- **Quadro (`QuestBoard`).** De todas as ofertas, `OFFERS` por vila, sorteadas de novo a cada
+  `EPOCH_DAYS` dias do fluxo da própria vila; nunca duas com a mesma pessoa, nenhuma de um problema
+  a descansar ou com alguém ocupado noutra missão.
+- **Registo (`QuestLog`).** Aceitar (no máximo `MOST_ACTIVE` por jogador, uma missão por problema),
+  perguntar a quem um passo espera, resolver com o pedinte quando os passos obrigatórios estão
+  feitos, desistir, e falhar por prazo ou por já não ser possível. Resolvido, o problema descansa
+  `REST_DAYS` dias (para sempre com `Effect.Settled`).
+- **Mundo (`common.quest.Quests`).** Guarda o registo com o overworld (`QuestSavedData`), monta as
+  vistas para o cartão, o quadro e o diário (`QuestView`, `QuestList`), e aplica os efeitos:
+  relação com cada papel (`Acquaintances.moved`), conduta (`Conduct.Event`), esmeraldas do tesouro
+  da vila (só as que há). O interruptor é o sistema `QUESTS` dos `switches`.
+- **Rede.** `QuestAct` (cliente → servidor: aceitar, perguntar, resolver, desistir, abrir o diário
+  ou o quadro), `QuestList` (o quadro ou o diário) e a lista `quests` do `VillagerCard`.
+
+
+## Ficha do jogador (`core.progression`, decisão [`ficha-do-jogador.md`](decisions/ficha-do-jogador.md))
+
+- **Núcleo (`core.progression`, puro, sem dependências noutros pacotes do core).** `Skill` (sete
+  perícias), `XpCurve` (`50 × L × (L + 3)`, máximo 20), `Practice` (cada ação → perícia e
+  centésimos de XP por unidade), `Effect` (o que um perk muda, com a sua unidade), `Perk` e
+  `PerkTree` (a tabela da decisão: dois pares e um perk de mestre por perícia), `Sheet` (registo
+  imutável: XP em centésimos, perks por ordem, contagens; `practise`, `verdict`/`take` com as regras
+  numa tabela — já escolhido, par escolhido, nível de perícia, nível principal —, `modifier`,
+  `points`) e `Pace` (percentagem de rapidez → passos extra).
+- **Mundo (`common.sheet`).** `SheetSavedData` (as fichas por UUID e o comandante de cada vila, com
+  o overworld), `Sheets` (a fachada: `practise`, `modifier`, `leadership`, `supervise`,
+  `relationBonus`, `take`; tudo a zero com o sistema `PROGRESSION` desligado), `SheetBody`
+  (modificadores transitórios de atributo no jogador e na montada, distância a cavalo; flechas mais
+  rápidas ao entrar no mundo), `SheetPractice` (dano e mortes de monstros pelos eventos dos
+  loaders), `SheetViews` (a vista para o ecrã), `IdentityTagItem`.
+- **Ganchos nos sistemas.** `Markets` (XP por esmeralda negociada; os pontos de preço somados à
+  reputação, dentro do teto), `LevelDefense` (o comandante soma guardas ao teto: `GuardRecruitment`
+  com `extra`), `PhysicalWork` (supervisão dos construtores), `VillagerSocial` (relação ganha ensina
+  Lábia e sobe a percentagem dos perks), `Quests` (missão cumprida).
+- **Rede.** `SheetAct` (cliente → servidor: abrir, escolher perk) e `PlayerSheetView` (a ficha toda,
+  com o diário); o ecrã `client.sheet.SheetScreen` usa o kit (separadores).
+## Cavalaria montada (decisão arvores-de-tropas §11)
+
+- **Regras (`core.defense.cavalry`).** `Saddle`: tabela de regras (a primeira que serve decide) que,
+  dada a situação de um soldado montável (quer montada, onde está o cavalo, se vai montado, quem
+  chega aonde vai, porquê, se descansa, se já assentou), diz ficar, devolver o cavalo, receber um,
+  substituí-lo, apear, largar o passeio, montar ou ir buscar o cavalo. `SteedLink`: o livro do
+  cavalo (qual, onde visto, quando perdido, quando mudou; substituição um dia depois, 3 esmeraldas e
+  16 de trigo, tudo ou nada). `Charge`: +2 a trote, +4 a galope.
+- **Mundo (`common.cavalry`).** `Cavalry` (um por `Actor`, gravado com ele): a cada 10 ticks procura o
+  cavalo, vê o caminho (o do cavalo pelo vanilla, que deixa o passageiro guiar; o dos pés pela
+  `footNavigation`) e cumpre a decisão. `Steeds`: cavalo vanilla domado, selado, com a armadura da
+  tropa, dono = soldado, etiqueta `citymustgrow.troop_steed`; recusa a interação de jogadores (gancho
+  `onEntityUse` dos dois loaders). `SteedsSavedData` (`citymustgrow_steeds.dat`): cavalos a tirar do
+  mundo quando carregarem.
+
+
+
+## Tabernas e mercenários (`core.tavern`, decisão [`tavernas-e-mercenarios.md`](decisions/tavernas-e-mercenarios.md))
+
+- **Gerador (`core.structure.TavernGenerator`).** Uma casa de dois pisos do `HouseGenerator`,
+  mobilada peça a peça no rés-do-chão (balcão com barris e o lugar do taberneiro, `WORK_SPOT`; mesas
+  com cadeiras), cada peça só se o `VoxelValidator` continuar sem falhas; os quartos são as camas de
+  cima.
+- **Núcleo (`core.tavern`, puro; vê só `kernel`, `village`, `defense.troop` e `progression`).**
+  `Terms` (preço e soldo por nível, descontos de Comércio e Liderança, tamanho do séquito),
+  `MercenaryBand`, `TavernRoster` (três bandos por semana e taberna, semeados), `Week`,
+  `Companion`, `Whereabouts` (onde se senta cada companheiro livre esta semana), `Retinue` (o
+  séquito: membros por ordem de chegada, até que dia está pago), `Payroll` (dia de pagamento) e
+  `Hiring` (as condições numa tabela de verificações).
+- **Mundo (`common.tavern`).** `CompanionFiles`/`Companions` (data pack `companion/*.json`, reload
+  listener nos dois loaders), `TavernSavedData` (`citymustgrow_taverns`: séquitos por UUID, bandos
+  contratados por semana), `TavernPlaces` (tabernas de pé e o lugar do taberneiro pelas âncoras da
+  planta), `Purse` (esmeraldas do inventário), `RetinueBodies` (corpos efémeros que seguem o jogador)
+  e `Taverns` (a fachada: uso do taberneiro, vista, contratar, seguir, pagar, grupos no mapa;
+  sistema `TAVERNS`).
+- **Rede.** `TavernTalk` (servidor → cliente, com a `TavernView` dentro) e `TavernAct` (cliente →
+  servidor: contratar, convidar, pedir uma canção, ver a mercadoria), protocolo 33; o ecrã
+  `client.tavern.TavernTalkScreen` usa o kit, os palcos e as figuras 3D.
+- **Taberna viva.** `core.tavern.Presence` (quem está hoje: um homem por bando, no máximo dois bandos,
+  os companheiros, dias calmos; viajantes a rondas) e `Visitor`; `common.tavern.TavernFolk` (os corpos
+  efémeros na sala, de pé ou sentados num `item_display` vazio sobre a cadeira), `TavernRoom` (cadeiras
+  e chão livre lidos dos blocos), `Stall` (o *merchant* do taberneiro e dos viajantes, ofertas pelo
+  formato dos ofícios), `Travellers` (o que dizem; o comerciante vanilla do *spawner* reformado),
+  `Visitors`/`VisitorFiles` (data pack `visitor/*.json`, reload listener nos dois loaders);
+  interruptor `visitors`.
+- **Fogo amigo.** `core.defense.Allegiance` (o reino é um lado: vilas, as suas gentes, séquitos) e
+  `common.actor.FriendlyFire`: a mira vanilla nunca escolhe um aliado (`Actor#considersEntityAsAlly`)
+  e o gancho de dano dos dois loaders (`CityMustGrow#allowDamage`) segura o golpe das armas do reino
+  num aliado.
+- **Rede.** `TavernView` (servidor → cliente) e `TavernAct` (cliente → servidor), protocolo 32; o
+  ecrã `client.tavern.TavernScreen` usa o kit, os palcos e as figuras 3D.
+
+## Armas e mãos (`core.arms`, decisão [`armas-e-maos.md`](decisions/armas-e-maos.md))
+
+- **Núcleo (`core.arms`, puro; vê só `progression` pela curva de XP).** `Armoury`/`Weapon` (a tabela
+  das 14 armas: proficiência, pega, dano, velocidade, alcance, estocada, escudo), `Proficiency`,
+  `Grip`, `Hold`/`Hands`/`Stance` (as regras das duas mãos: golpe da segunda mão, embaraço, escudo que
+  bloqueia), `Drill` (o que cada proficiência dá por nível, em centésimas), `Arms` (XP por
+  proficiência, `effects(stance)`), `Drilling` e `OffHand` (intervalo e dano do golpe da segunda mão).
+- **Mundo (`common.arms`).** `WeaponItems` (os itens montados da tabela com os componentes vanilla
+  `attack_range`, `swing_animation`, `weapon`, `blocks_attacks`; registados nos dois loaders),
+  `LongbowItem`, `JavelinItem` + `ThrownJavelin` (entidade, desenhada com o `ThrownItemRenderer`),
+  `WeaponTags` (etiquetas `citymustgrow:weapons/*`), `WeaponStats`, `ArmsSavedData`
+  (`citymustgrow_arms`, por UUID), `Armouries` (fachada; sistema `ARMS`), `ArmsBody` (modificadores
+  transitórios `citymustgrow:arms/*`, golpe da segunda mão agendado no tick do servidor, escudo que não
+  bloqueia com arma de duas mãos, XP do escudo pela estatística vanilla, tiros mais rápidos) e
+  `ArmsViews`.
+- **Rede.** `ArmsView` (servidor → cliente, antes de cada ficha), protocolo 33; a aba
+  `client.arms.ArmsTab` no `SheetScreen`.
+## Bandidos e a desvantagem (`core.power`, `core.bandit`, decisão [`bandidos-e-desvantagem.md`](decisions/bandidos-e-desvantagem.md))
+
+- **Poder (`core.power`, puro; não vê nada além de si e de `java`).** `Fighter` (vida, armadura, dano,
+  perícia → poder), `Strength` (lei quadrática de Lanchester), `Disadvantage` (log₂ da razão das
+  forças, antissimétrica e monótona, provada com jqwik), `Valuables` (valor e tentação) e `Stance`
+  (exigir, atacar, fugir; aguentar ou debandar).
+- **Bandidos (`core.bandit`, puro; vê `kernel`, `village` e `power`).** `BanditSettings` (secção
+  `bandits` da config), `EncounterOdds` (regras que poupam numa tabela, fatores da probabilidade,
+  sorteio por mundo/jogador/verificação), `Ledger`, `Traveller`, `BanditKind`/`BanditBand` (tropas e
+  bandos por paisagem), `HutSites` (um sítio por região de 768 blocos, pela semente), `HutPlan` (o
+  gerador da cabana) e `HutRaids`.
+- **Mundo (`common.bandit`).** `Bandits` (fachada: verificação de 30 em 30 s, bandos, mapa; sistema
+  `BANDITS`), `BandSteering` (o que um bando faz a cada segundo), `Hideouts` (erguer, guardar,
+  limpar, ataques), `BanditSavedData` (`citymustgrow_bandits`), `FighterOf`, `PlayerValuables`,
+  `HutBuilder`, `Ground`, `BanditDebug`; `common.actor.Foes` (a marca `citymustgrow.outlaw`, que os
+  combatentes atacam, as pessoas evitam e a defesa conta como ameaça).
+
+## Governação (`core.governance`, decisão [`direito-de-reinar.md`](decisions/direito-de-reinar.md))
+
+- `core.governance`: `Ruler` e a porta `Governors` (quem governa uma vila: rei, prefeito, ninguém);
+  `Realms` (os reinos, implementa a porta; prefeito `// WAVE2-ELEICOES`); `Reign` (estado de uma vila
+  real); `Factor`, `Tax`, `Decree`, `Unrest` (tabelas); `Reigning` (o dia de uma vila real e as
+  mazelas, devolvendo `Event`s para o mundo); `Charter` (onde se pode fundar). Vê só `kernel`,
+  `village` e `economy` (ArchUnit).
+- `common.governance`: `RightToRuleItem` (a carta), `RoyalFounding` (salão de worldgen + vila + rei),
+  `RealmsSavedData` (`citymustgrow_realms.dat`, com o overworld), `Governance` (dias, mundo, atos do
+  rei, painel; `Governance.governors(level)` é a porta no mundo), `GovernanceDebug`.
+- Protocolo 38: `GovernPanel` (S2C), `GovernAct` (C2S). Cliente: `client.governance.GovernScreen`,
+  aberto agachado com a placa de identidade.
+

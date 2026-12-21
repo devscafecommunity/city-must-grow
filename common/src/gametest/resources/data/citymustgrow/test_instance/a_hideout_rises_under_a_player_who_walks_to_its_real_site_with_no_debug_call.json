@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_hideout_rises_under_a_player_who_walks_to_its_real_site_with_no_debug_call",
+  "environment": "citymustgrow:bandits",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 400
+}

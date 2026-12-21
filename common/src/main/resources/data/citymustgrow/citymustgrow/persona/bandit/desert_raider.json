@@ -1,0 +1,13 @@
+{
+  "name": "citymustgrow.persona.bandit.desert_raider",
+  "clothes_color": "#B08A50",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate",
+    "legs": "minecraft:leather_leggings"
+  },
+  "max_health": 20,
+  "attack_damage": 1,
+  "combatant": true
+}

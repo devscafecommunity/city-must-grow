@@ -184,7 +184,7 @@ tropa) e o painel volta atualizado. `GarrisonPanel.Guard` ganhou `tier`, `xp`, `
 | Uma cultura por paisagem (planícies, deserto, savana, taiga, neve, + pântano, selva, desfiladeiro) | 8 culturas; floresta, cerejeiras e costa são das planícies, montanha da taiga | As 12 paisagens existem; 8 chegam para sabores distintos sem árvores repetidas |
 | ~15–20 tropas por cultura, 100+ no total | 15–18, **129** | Linhas comuns + extras por sabor |
 | Linha de apoio (batedor/vigia, médico/clérigo) | Escaramuça (batedor, explorador) na árvore; vigia e clérigo ficam ofícios à parte | O vigia e o clérigo são reconhecidos pelo id da persona (`ClericWard`, `Census.hasCleric`, `LevelDefense.SPOTTER`); um clérigo que sobe e deixa de curar seria um erro. Ver §10 |
-| Tropas a cavalo se der | Desenhadas, por fazer | Não há cavalos nos atores; montar, pathfinding e combate montado são trabalho à parte |
+| Tropas a cavalo se der | Montadas no mundo (campo `mount`, ver §11) | O Cavaleiro (ferro) e os Exploradores das Planícies e da Savana (couro) aparecem montados no cartão, Censo e Guarnição (decisão ui-kit, «Figuras») e andam, patrulham e combatem a cavalo |
 | Árvore de mercenários a esmeraldas | Por fazer | Opcional; precisa de quem os contrate (taberna?) |
 | Experiência por `InhabitantId` | Por UUID do corpo | O corpo é o mesmo toda a vida; serve também soldados fora do censo |
 | Escolha de ramo no painel | Feito, `GarrisonBranch` | — |
@@ -215,7 +215,9 @@ tropa) e o painel volta atualizado. `GarrisonPanel.Guard` ganhou `tier`, `xp`, `
 ## 10. Decisões em aberto (com predefinição)
 
 1. **Cavalaria.** Predefinição: linha `cavalry` (e arqueiros montados nas planícies e na savana) quando
-   os atores souberem montar cavalos da vila; até lá nada nos dados.
+   os atores souberem montar cavalos da vila. Já nos dados: o campo `mount` de uma persona ou tropa
+   (`{"entity": "minecraft:horse", "armor": "minecraft:iron_horse_armor"}`, `Steed`) diz em que vai;
+   por agora só os ecrãs o mostram (Cavaleiro, Exploradores das Planícies e da Savana).
 2. **Mercenários.** Predefinição: uma árvore sem cultura (`troop/mercenary/*`) contratada a esmeraldas
    numa taberna/mesa, que não conta como população da vila (vêm de fora) — contra a regra "atores são
    população"; por isso fica à espera de decisão do jogador sobre gente de fora.
@@ -228,3 +230,80 @@ tropa) e o painel volta atualizado. `GarrisonPanel.Guard` ganhou `tier`, `xp`, `
    esmeraldas no 5–6). Ajustar depois de um playtest: uma vila pobre fica com recrutas.
 6. **Experiência ao dispensar.** Predefinição: fica com o corpo (veterano que volta a alistar-se sobe
    depressa); um soldado morto deixa uma entrada que não faz mal.
+
+## 11. Cavaleiros montados no mundo
+
+> Pedido (2026-12-19): "um cavaleiro aparece como figura 3D em cima de um cavalo equipado com as suas
+> armas"; e a promessa seguinte: os cavaleiros montam mesmo no mundo, cavalaria ao jeito do Mount & Blade.
+
+Estado: **feito** no ramo `feat/cavaleiros-montados` (depois do PR #182).
+
+**O cavalo.** Quem tem `mount` na persona ou tropa (Cavaleiro, Exploradores) recebe o seu cavalo na
+primeira vez que pensa no mundo (alistado, promovido, criado por debug ou carregado de um save antigo):
+um cavalo vanilla do tipo de `mount.entity`, domado, selado, com a armadura de `mount.armor`, persistente,
+com a etiqueta `citymustgrow.troop_steed`; o dono vanilla do cavalo é o soldado e o soldado guarda o UUID
+do cavalo (ligação gravada nos dois sentidos). Cavalo de guerra com números fixos (vida 30, velocidade
+0,3), não os do acaso vanilla. Sela e armadura nunca caem (probabilidade de queda 0): matar o cavalo de
+um soldado não dá armadura de ferro. Um corpo sem IA (`NoAI`, as figuras dos testes) não recebe cavalo.
+
+**Quem guia.** O vanilla já faz o essencial: um mob que vai como primeiro passageiro de outro mob é o
+passageiro que manda (`Mob#getControllingPassenger`), e `Mob#getNavigation`/`getMoveControl` do cavaleiro
+devolvem as do cavalo; o cavalo larga os seus próprios objetivos de movimento (`updateControlFlags`).
+Assim as ordens da defesa (`GuardCommands`: ronda, posto, reunião, perseguir), o passeio e o ataque
+corpo a corpo andam com o caminho do cavalo (do tamanho do cavalo) sem tocar em nada disso. O alcance do
+golpe já conta a caixa do cavalo (`Mob#getAttackBoundingBox`). Acrescenta-se só uma **carga**: um golpe
+dado com o cavalo a trote soma +2 de dano, a galope +4 (`Charge`, pela velocidade do cavalo nesse tick).
+
+**Apear e montar** (`core.defense.cavalry.Saddle`, uma tabela de regras, a primeira que serve decide),
+avaliado a cada 10 ticks por soldado montável:
+
+| Situação | Decisão |
+|---|---|
+| A persona já não tem montada e há cavalo | o cavalo volta às cavalariças (sai do mundo) |
+| Nunca teve cavalo | recebe-o (vem com a tropa, sem custo) |
+| O cavalo morreu ou desapareceu | a pé; a aldeia substitui-o mais tarde (abaixo) |
+| A cavalo, a dormir/abrigado | apeia |
+| A cavalo, o cavalo não chega aonde o dever o chama (ordens ou alvo) mas a pé chega-se, ou a cabeça do cavaleiro bate num teto à frente | apeia ali e o cavalo fica preso nesse sítio |
+| A cavalo, só a passear e o cavalo não chega lá | larga o passeio, fica montado |
+| A pé, com o caminho para o destino só a pé (porta, buraco de 1, escadas da torre, casa) | fica a pé |
+| A pé, cavalo ao lado, e já passou o tempo de assentar | monta |
+| A pé, cavalo vivo por perto e que lhe chega | vai ter com o cavalo (e o cavalo vem ter com ele) |
+| Cavalo num pedaço do mundo por carregar | espera, nunca faz outro |
+
+"Chegar" é o caminho vanilla dar `canReach()`: o do cavalo (1,4 de largo) não passa portas nem
+buracos de 1, o do soldado a pé sim. Um caminho do cavalo que fica curto só conta como "só a pé" quando
+o cavalo já chegou ao fim dele e ficou entre 3 e 8 blocos do destino (uma parede ou porta pelo meio);
+mais longe, o cavalo só não planeou tão longe (vê um número limitado de passos) e segue, a planear de
+novo pelo caminho; mais perto, chegou (como as ordens da defesa contam, 2,5).
+
+**Um soldado alto passa portas.** Achado pelo teste da porta: o corpo de um ator é o do aldeão (1,95)
+vezes a escala da persona, e qualquer escala acima de 1,025 dava mais de 2 blocos — o pathfinding
+conta então 3 blocos de altura livre e **nenhum soldado** (1,03 a 1,15) passava uma porta, nem a pé; e
+um cavaleiro de 0,67 de largo ficava encostado à folha aberta da porta (3/16 do bloco). O corpo para agora
+em 1,99 de altura e 0,6 de largo, o de um jogador (`Actor.DOORWAY`, `Actor.SHOULDERS`); o desenho continua
+do tamanho da persona. Há 3 s de assentamento entre apear e voltar a montar (e vice-versa),
+para não andar a subir e descer à porta. O cavalo deixado fica preso num raio de 4 blocos de onde ficou
+(`setHomeTo`) e não foge.
+
+**Substituição.** Cavalo morto: um dia de jogo depois, a aldeia do soldado paga **3 esmeraldas e 16 de
+trigo** do stock (tudo ou nada, como as promoções) e o cavalo novo, arreado como a tropa manda, chega das
+cavalariças para junto do cavaleiro. Sem stock tenta outra vez no dia seguinte; um soldado sem aldeia
+(debug) fica a pé. Esmeraldas e trigo porque são o que todas as aldeias têm desde a fundação (40 e 80).
+
+**Jogadores.** Ninguém monta, prende com trela, abre o inventário, alimenta ou dá nome a um cavalo de
+um soldado: a interação é recusada (mensagem "Este cavalo é de …"), nos dois loaders, pelo mesmo gancho
+de interação que abre o cartão.
+
+**Morte e saída do ofício.** Soldado morto, dispensado ou de tropa sem montada: o cavalo vai-se (fumo,
+como um despawn). Se o cavalo estiver num pedaço por carregar, fica numa lista própria
+(`SteedsSavedData`, `citymustgrow_steeds.dat`) e sai do mundo quando esse pedaço carregar.
+
+**Saves.** A cavalo, o vanilla grava o cavaleiro dentro do cavalo (`Passengers`): carregam juntos. A pé,
+cada um no seu pedaço; o soldado só dá o cavalo por perdido quando o pedaço onde o viu pela última vez
+tem as entidades carregadas e o cavalo não está lá — nunca há dois cavalos depois de recarregar.
+
+![O cavaleiro no mundo, no seu cavalo em ferro](img/cavaleiro-montado-no-mundo.png)
+![O cartão do mesmo cavaleiro: o mesmo cavalo](img/cavaleiro-montado-no-cartao.png)
+
+Por fazer: estábulos construídos (o cavalo preso a uma vedação do estábulo da aldeia), arqueiros a
+cavalo a disparar em movimento, a linha `cavalry` na árvore (§10.1).

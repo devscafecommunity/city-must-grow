@@ -8,7 +8,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
  * "using item" state, which the model shows as the bow pose) and looses a vanilla arrow, like a
  * skeleton. Out of range or sight it closes in, unless the defense posted it (on a tower, on the
  * wall): then it stays where it was put and waits for the target to come within range. With
- * arrows from its village's stock (the fletcher's) it looses twice as often.
+ * arrows from its village's stock (the fletcher's) it looses twice as often. Ordered to hold fire
+ * (decision formacoes) it does not draw.
  */
 final class ActorBowGoal extends Goal {
 
@@ -33,7 +34,8 @@ final class ActorBowGoal extends Goal {
     @Override
     public boolean canUse() {
         var target = actor.getTarget();
-        return actor.combatant() && actor.holdsRangedWeapon() && target != null && target.isAlive();
+        return actor.combatant() && actor.holdsRangedWeapon() && target != null && target.isAlive()
+                && !actor.drill().holdsFire(actor.level().getGameTime());
     }
 
     @Override

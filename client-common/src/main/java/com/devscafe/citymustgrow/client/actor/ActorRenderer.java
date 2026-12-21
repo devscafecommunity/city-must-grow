@@ -1,11 +1,14 @@
 package com.devscafe.citymustgrow.client.actor;
 
 import com.devscafe.citymustgrow.protocol.ActorView;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Mob;
 
@@ -37,6 +40,24 @@ public final class ActorRenderer<T extends Mob & ActorView> extends HumanoidMobR
         return state.skin;
     }
 
+    /**
+     * On a screen, an actor shown riding ({@link ActorRenderState#mount}) is drawn on its beast: the
+     * beast first, by its own renderer, then the actor raised to the saddle, both in one picture.
+     */
+    @Override
+    public void submit(ActorRenderState state, PoseStack pose, SubmitNodeCollector nodes, CameraRenderState camera) {
+        var mount = state.mount;
+        if (mount == null) {
+            super.submit(state, pose, nodes, camera);
+            return;
+        }
+        entityRenderDispatcher.submit(mount, camera, 0, 0, 0, pose, nodes);
+        pose.pushPose();
+        pose.translate(0, state.seat, 0);
+        super.submit(state, pose, nodes, camera);
+        pose.popPose();
+    }
+
     @Override
     public ActorRenderState createRenderState() {
         return new ActorRenderState();
@@ -46,6 +67,6 @@ public final class ActorRenderer<T extends Mob & ActorView> extends HumanoidMobR
     public void extractRenderState(T actor, ActorRenderState state, float partialTick) {
         super.extractRenderState(actor, state, partialTick);
         state.clothesColor = actor.clothesColor();
-        state.skin = PeopleSkins.of(actor.outfit(), actor.getUUID());
+        state.skin = PeopleSkins.of(actor.outfit(), actor.getUUID(), actor.sex());
     }
 }
