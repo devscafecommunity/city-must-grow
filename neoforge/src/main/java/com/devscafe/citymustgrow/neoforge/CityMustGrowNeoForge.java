@@ -108,6 +108,7 @@ public final class CityMustGrowNeoForge {
         registerGeneratedVillages(modBus);
         registerVillageChest(modBus);
         registerKingdomMap(modBus);
+        registerPilgrimsGarb(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
@@ -257,6 +258,28 @@ public final class CityMustGrowNeoForge {
         modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
                 event.accept(com.devscafe.citymustgrow.common.map.KingdomMapItem.get());
+            }
+        });
+    }
+
+    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items, the combat tab. */
+    private static void registerPilgrimsGarb(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var hood = com.devscafe.citymustgrow.common.item.Wearables.createHood();
+            var cloak = com.devscafe.citymustgrow.common.item.Wearables.createCloak();
+            var leggings = com.devscafe.citymustgrow.common.item.Wearables.createLeggings();
+            var boots = com.devscafe.citymustgrow.common.item.Wearables.createBoots();
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.HOOD_KEY, hood);
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.CLOAK_KEY, cloak);
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.LEGGINGS_KEY, leggings);
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.BOOTS_KEY, boots);
+            com.devscafe.citymustgrow.common.item.Wearables.bind(hood, cloak, leggings, boots);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.COMBAT)) {
+                for (var item : com.devscafe.citymustgrow.common.item.Wearables.all()) {
+                    event.accept(item);
+                }
             }
         });
     }

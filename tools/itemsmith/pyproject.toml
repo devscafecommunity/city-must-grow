@@ -1,0 +1,19 @@
+[project]
+name = "itemsmith"
+version = "0.1.0"
+description = "Draws the mod's item icons (16x16), 64x32 equipped-armor textures (1.21.2+ equipment-asset system) and 3D previews of either without the game"
+requires-python = ">=3.11"
+dependencies = ["pillow"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+itemsmith = "itemsmith.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["itemsmith"]

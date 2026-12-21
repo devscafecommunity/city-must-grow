@@ -65,6 +65,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(kingdomMap);
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(kingdomMap));
+        registerPilgrimsGarb();
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
@@ -144,6 +145,26 @@ public final class CityMustGrowFabric implements ModInitializer {
         }
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(entries -> items.forEach(entries::accept));
+    }
+
+    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items, the combat tab. */
+    private static void registerPilgrimsGarb() {
+        var hood = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.HOOD_KEY, com.devscafe.citymustgrow.common.item.Wearables.createHood());
+        var cloak = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.CLOAK_KEY, com.devscafe.citymustgrow.common.item.Wearables.createCloak());
+        var leggings = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.LEGGINGS_KEY, com.devscafe.citymustgrow.common.item.Wearables.createLeggings());
+        var boots = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.BOOTS_KEY, com.devscafe.citymustgrow.common.item.Wearables.createBoots());
+        com.devscafe.citymustgrow.common.item.Wearables.bind(hood, cloak, leggings, boots);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.COMBAT)
+                .register(entries -> {
+                    entries.accept(hood);
+                    entries.accept(cloak);
+                    entries.accept(leggings);
+                    entries.accept(boots);
+                });
     }
 
     /** The market screen: offers go to the client, orders and the closing come back. */

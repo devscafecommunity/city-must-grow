@@ -1582,5 +1582,9 @@
   "citymustgrow.troop.jungle.jaguar_warrior": "Guerreiro Jaguar",
   "citymustgrow.troop.jungle.vine_runner": "Corredor das Lianas",
   "citymustgrow.troop.jungle.canopy_shadow": "Sombra da Copa",
-  "citymustgrow.culture.jungle": "Tribos da Selva"
+  "citymustgrow.culture.jungle": "Tribos da Selva",
+  "item.citymustgrow.pilgrim_hood": "Capuz de Peregrino",
+  "item.citymustgrow.pilgrim_cloak": "Capa de Peregrino",
+  "item.citymustgrow.pilgrim_leggings": "Calções de Peregrino",
+  "item.citymustgrow.pilgrim_boots": "Botas de Peregrino"
 }
