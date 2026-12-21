@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "EGE",
+    "DWD",
+    "EBE"
+  ],
+  "key": {
+    "E": "minecraft:emerald_block",
+    "G": "minecraft:gold_block",
+    "D": "minecraft:diamond_block",
+    "W": "minecraft:writable_book",
+    "B": "minecraft:bell"
+  },
+  "result": {
+    "id": "citymustgrow:right_to_rule",
+    "count": 1
+  }
+}

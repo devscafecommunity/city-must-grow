@@ -131,6 +131,7 @@ public final class CityMustGrowNeoForge {
         registerVillageChest(modBus);
         registerKingdomMap(modBus);
         registerIdentityTag(modBus);
+        registerRightToRule(modBus);
         registerBooks(modBus);
         registerArms(modBus);
         registerStrategistTable(modBus);
@@ -288,6 +289,20 @@ public final class CityMustGrowNeoForge {
         modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
                 event.accept(com.devscafe.citymustgrow.common.map.KingdomMapItem.get());
+            }
+        });
+    }
+
+    /** The Right to Rule (decision direito-de-reinar): the charter, in the tools tab. */
+    private static void registerRightToRule(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var item = com.devscafe.citymustgrow.common.governance.RightToRuleItem.create();
+            helper.register(com.devscafe.citymustgrow.common.governance.RightToRuleItem.KEY, item);
+            com.devscafe.citymustgrow.common.governance.RightToRuleItem.bind(item);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.governance.RightToRuleItem.get());
             }
         });
     }
@@ -477,7 +492,14 @@ public final class CityMustGrowNeoForge {
                             }
                         })
                 .playToClient(com.devscafe.citymustgrow.protocol.ReadingView.TYPE, com.devscafe.citymustgrow.protocol.ReadingView.CODEC)
-                .playToClient(com.devscafe.citymustgrow.protocol.BookQuote.TYPE, com.devscafe.citymustgrow.protocol.BookQuote.CODEC));
+                .playToClient(com.devscafe.citymustgrow.protocol.BookQuote.TYPE, com.devscafe.citymustgrow.protocol.BookQuote.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE, com.devscafe.citymustgrow.protocol.GovernPanel.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.GovernAct.TYPE, com.devscafe.citymustgrow.protocol.GovernAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onGovernAct(player, payload);
+                            }
+                        }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));
     }
 }

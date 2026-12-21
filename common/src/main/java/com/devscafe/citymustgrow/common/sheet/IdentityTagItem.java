@@ -13,7 +13,8 @@ import net.minecraft.world.level.Level;
 /**
  * The player's identity tag (decision ficha-do-jogador): a small iron plate with letters stamped
  * on it, hung on a string. Used, it opens the player's character sheet: the client asks the server
- * for it, the server sends it. Crafted from a string and an iron ingot.
+ * for it, the server sends it. Used sneaking, a king asks to govern the village he stands in
+ * (decision direito-de-reinar). Crafted from a string and an iron ingot.
  */
 public final class IdentityTagItem extends Item {
 
@@ -23,6 +24,9 @@ public final class IdentityTagItem extends Item {
     private static Item item;
     /** What a use does on the client (asks for the sheet); the client sets it, a server has none. */
     private static volatile Runnable openOnClient = () -> {
+    };
+    /** What a sneaking use does on the client: asks for the governance of the king's village (decision direito-de-reinar). */
+    private static volatile Runnable governOnClient = () -> {
     };
 
     private IdentityTagItem(Properties properties) {
@@ -51,10 +55,15 @@ public final class IdentityTagItem extends Item {
         openOnClient = open;
     }
 
+    /** The client tells what a sneaking use of the tag does there: the king asks to govern his village. */
+    public static void governsWith(Runnable govern) {
+        governOnClient = govern;
+    }
+
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (level.isClientSide()) {
-            openOnClient.run();
+            (player.isShiftKeyDown() ? governOnClient : openOnClient).run();
         }
         return InteractionResult.SUCCESS;
     }

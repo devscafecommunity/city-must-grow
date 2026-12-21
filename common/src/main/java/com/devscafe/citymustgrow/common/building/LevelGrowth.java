@@ -422,6 +422,19 @@ public final class LevelGrowth {
         return hall.isPresent();
     }
 
+    /**
+     * A village born right now with {@code piece} as its hall (the Right to Rule, decision
+     * direito-de-reinar): the hall is its own at once, as a generated village's is when it is found.
+     */
+    public void bornWith(Village village, com.devscafe.citymustgrow.common.worldgen.FoundingHallPiece piece) {
+        var found = GeneratedHall.adopt(level, village, piece);
+        works.finished(village.id(), found.lot(), found.blueprint(), found.rotation());
+        faces(found.lot(), found.front());
+        TownHall.furnish(level, village, found.lot());
+        villages.save(village);
+        CityMustGrow.LOG.info("{} was founded with its town hall at {}", village.name(), found.lot().origin());
+    }
+
     private static boolean needsTownHallPlot(Village village) {
         var plot = Plots.of(TownHall.ID);
         return village.plan().lots().stream()

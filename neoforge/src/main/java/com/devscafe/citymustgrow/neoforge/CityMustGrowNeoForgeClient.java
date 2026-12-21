@@ -56,6 +56,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE, (payload, context) -> client.onTavernTalk(payload));
             event.register(com.devscafe.citymustgrow.protocol.ReadingView.TYPE, (payload, context) -> client.onReading(payload));
             event.register(com.devscafe.citymustgrow.protocol.BookQuote.TYPE, (payload, context) -> client.onBookQuote(payload));
+            event.register(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE, (payload, context) -> client.onGovernPanel(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> {
             event.registerAboveAll(VillageHud.ID, client.hud()::render);
@@ -63,6 +64,7 @@ public final class CityMustGrowNeoForgeClient {
         });
         com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
+        com.devscafe.citymustgrow.common.sheet.IdentityTagItem.governsWith(client::openGovernance);
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
             event.register(com.devscafe.citymustgrow.client.map.KingdomMaps.OPEN);
             event.register(VillageKeys.SUMMARY);

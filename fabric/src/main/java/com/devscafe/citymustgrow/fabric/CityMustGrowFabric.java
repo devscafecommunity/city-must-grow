@@ -72,6 +72,12 @@ public final class CityMustGrowFabric implements ModInitializer {
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(identityTag));
         registerBooks();
+        // The Right to Rule (decision direito-de-reinar): the charter, in the tools tab.
+        var charter = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.governance.RightToRuleItem.KEY,
+                com.devscafe.citymustgrow.common.governance.RightToRuleItem.create());
+        com.devscafe.citymustgrow.common.governance.RightToRuleItem.bind(charter);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(charter));
         // The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab.
         com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> com.devscafe.citymustgrow.common.arms.WeaponItems
                 .bind(weapon, Registry.register(BuiltInRegistries.ITEM, weapon.key(), weapon.create())));
@@ -242,6 +248,12 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(VillagerAsk.TYPE, VillagerAsk.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(VillagerAsk.TYPE,
                 (payload, context) -> mod.onVillagerAsk(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE,
+                com.devscafe.citymustgrow.protocol.GovernPanel.CODEC);
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.GovernAct.TYPE,
+                com.devscafe.citymustgrow.protocol.GovernAct.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GovernAct.TYPE,
+                (payload, context) -> mod.onGovernAct(context.player(), payload));
     }
 
     /** The village HUD and book: status and book go to the client, the book request comes back. */

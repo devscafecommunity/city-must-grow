@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_right_to_rule_founds_a_village_with_its_hall_ten_settlers_and_a_king",
+  "environment": "citymustgrow:realm",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 200
+}

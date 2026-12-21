@@ -725,6 +725,10 @@ public final class LevelDefense {
         if (dischargeExtra(watch, recruitment)) {
             return;
         }
+        // A king keeps the garrison where he set it (decision direito-de-reinar §7).
+        if (watch.guards().size() >= kept.applyAsInt(village)) {
+            return;
+        }
         var lastHire = rosters.lastHire(village.id());
         // R3.5: a guard that fell is replaced first, without waiting for the hiring pace (out of danger).
         boolean replacing = rosters.unreplaced(village.id()) > 0 && !underAttack(village.id());
@@ -1132,5 +1136,67 @@ public final class LevelDefense {
 
     private VillageDefense defense(VillageId village) {
         return defenses.computeIfAbsent(village, id -> new VillageDefense(content.get().defense()));
+    }
+
+    // --- The king's hand on the garrison (decision direito-de-reinar §7) ---
+
+    /** The most guards each village is kept at by its king ({@code Integer.MAX_VALUE}: the village decides). */
+    private static volatile java.util.function.ToIntFunction<Village> kept = village -> Integer.MAX_VALUE;
+
+    /** Set once by the governance: the most guards each village's king keeps in it. */
+    public static void keptBy(java.util.function.ToIntFunction<Village> most) {
+        kept = most;
+    }
+
+    /** How many guards defend {@code village} now (its watch's guards; none if it is not watched now). */
+    public int guards(Village village) {
+        return scan.watch(List.of(village)).stream().findFirst().map(watch -> watch.guards().size()).orElse(0);
+    }
+
+    /**
+     * A king raises a guard now: past the hiring pace, but within the village's cap, from its people
+     * and paid from its stock at the first price it can afford. Whether one was raised.
+     */
+    public boolean raiseNow(Village village) {
+        var watch = scan.watch(List.of(village)).stream().findFirst();
+        var recruitment = content.get().recruitment();
+        if (watch.isEmpty() || watch.get().guards().size() >= guardCap(village) || !canRaise(watch.get(), recruitment)) {
+            return false;
+        }
+        var paid = recruitment.prices().stream()
+                .filter(price -> village.stockpile().tryWithdraw(price.item(), price.amount()))
+                .findFirst();
+        if (paid.isEmpty()) {
+            return false;
+        }
+        var guard = raiseGuard(watch.get(), recruitment, watch.get().guards().size(), false);
+        guard.ifPresentOrElse(raised -> rosters.hire(village.id(), raised.getUUID(), level.getGameTime()),
+                () -> village.stockpile().deposit(paid.get().item(), paid.get().amount()));
+        villages.save(village);
+        return guard.isPresent();
+    }
+
+    /** A king dismisses a guard now, out of danger: the last enlisted goes back to being a villager. Whether one was. */
+    public boolean dismissNow(Village village) {
+        var watch = scan.watch(List.of(village)).stream().findFirst();
+        if (watch.isEmpty() || underAttack(village.id())) {
+            return false;
+        }
+        var guards = new ArrayList<>(watch.get().guards());
+        java.util.Collections.reverse(guards);
+        for (var guard : guards) {
+            if (guard instanceof com.devscafe.citymustgrow.common.actor.Actor actor && Offices.discharge(level, village, actor).isPresent()) {
+                rosters.dismiss(village.id(), actor.getUUID());
+                villages.save(village);
+                CityMustGrow.LOG.info("{} discharges a guard: its king's order", village.name());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The garrison panel of {@code village}, kept open while the player stays by {@code anchor}. */
+    public com.devscafe.citymustgrow.protocol.GarrisonPanel garrisonOf(Village village, com.devscafe.citymustgrow.protocol.MarketOffer.Anchor anchor) {
+        return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor, personas, troops);
     }
 }

@@ -46,7 +46,13 @@ public final class Beats {
             fact("caravan_windfall", Shape.NONE, 2, false),
             fact("chain_crafted", Shape.NUMBER, 2, false),
             fact("colony_departs", Shape.NUMBER, 2, false),
-            fact("colony_founded", Shape.NONE, 2, false));
+            fact("colony_founded", Shape.NONE, 2, false),
+            fact("realm_founded", Shape.NONE, 2, false),
+            fact("realm_complaints", Shape.NONE, 2, false),
+            fact("realm_famine", Shape.NUMBER, 2, true),
+            fact("realm_riot", Shape.NONE, 2, false),
+            fact("realm_revolt_crushed", Shape.NONE, 2, false),
+            fact("realm_revolt", Shape.NONE, 2, false));
 
     private Beats() {
     }

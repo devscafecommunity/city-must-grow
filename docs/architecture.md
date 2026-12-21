@@ -997,3 +997,16 @@ common.command      NetworkDebug (/citymustgrow debug network ...)
   `HutBuilder`, `Ground`, `BanditDebug`; `common.actor.Foes` (a marca `citymustgrow.outlaw`, que os
   combatentes atacam, as pessoas evitam e a defesa conta como ameaça).
 
+## Governação (`core.governance`, decisão [`direito-de-reinar.md`](decisions/direito-de-reinar.md))
+
+- `core.governance`: `Ruler` e a porta `Governors` (quem governa uma vila: rei, prefeito, ninguém);
+  `Realms` (os reinos, implementa a porta; prefeito `// WAVE2-ELEICOES`); `Reign` (estado de uma vila
+  real); `Factor`, `Tax`, `Decree`, `Unrest` (tabelas); `Reigning` (o dia de uma vila real e as
+  mazelas, devolvendo `Event`s para o mundo); `Charter` (onde se pode fundar). Vê só `kernel`,
+  `village` e `economy` (ArchUnit).
+- `common.governance`: `RightToRuleItem` (a carta), `RoyalFounding` (salão de worldgen + vila + rei),
+  `RealmsSavedData` (`citymustgrow_realms.dat`, com o overworld), `Governance` (dias, mundo, atos do
+  rei, painel; `Governance.governors(level)` é a porta no mundo), `GovernanceDebug`.
+- Protocolo 38: `GovernPanel` (S2C), `GovernAct` (C2S). Cliente: `client.governance.GovernScreen`,
+  aberto agachado com a placa de identidade.
+

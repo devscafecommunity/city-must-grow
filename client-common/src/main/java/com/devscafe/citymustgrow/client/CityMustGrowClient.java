@@ -95,6 +95,23 @@ public final class CityMustGrowClient {
         }
     }
 
+    /** The identity tag was used sneaking: a king asks to govern the village he stands in (decision direito-de-reinar). */
+    public void openGovernance() {
+        if (Minecraft.getInstance().getConnection() != null && session.connectedToCityMustGrow()) {
+            send(com.devscafe.citymustgrow.protocol.GovernAct.open());
+        }
+    }
+
+    /** The server sent a king's village as he governs it: refreshed in place if the screen is open. */
+    public void onGovernPanel(com.devscafe.citymustgrow.protocol.GovernPanel panel) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.governance.GovernScreen screen) {
+            screen.update(panel);
+        } else {
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.governance.GovernScreen(panel, CityMustGrowClient::send));
+        }
+    }
+
     /** The server sent the player's character sheet: refreshed in place if it is open. */
     public void onPlayerSheet(com.devscafe.citymustgrow.protocol.PlayerSheetView sheet) {
         var minecraft = Minecraft.getInstance();
