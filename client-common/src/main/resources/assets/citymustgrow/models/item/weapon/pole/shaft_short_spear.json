@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "citymustgrow:item/weapon/pole/shaft_short_spear"
-  }
-}

@@ -78,20 +78,6 @@
       }
      },
      {
-      "when": "pole/shaft_long_pike",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/shaft_long_pike"
-      }
-     },
-     {
-      "when": "pole/shaft_pike",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/shaft_pike"
-      }
-     },
-     {
       "when": "pole/shaft_pole",
       "model": {
        "type": "minecraft:model",
@@ -106,17 +92,31 @@
       }
      },
      {
-      "when": "pole/shaft_short_spear",
+      "when": "spear/shaft_long_pike",
       "model": {
        "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/shaft_short_spear"
+       "model": "citymustgrow:item/weapon/spear/shaft_long_pike"
       }
      },
      {
-      "when": "pole/shaft_spear",
+      "when": "spear/shaft_pike",
       "model": {
        "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/shaft_spear"
+       "model": "citymustgrow:item/weapon/spear/shaft_pike"
+      }
+     },
+     {
+      "when": "spear/shaft_short_spear",
+      "model": {
+       "type": "minecraft:model",
+       "model": "citymustgrow:item/weapon/spear/shaft_short_spear"
+      }
+     },
+     {
+      "when": "spear/shaft_spear",
+      "model": {
+       "type": "minecraft:model",
+       "model": "citymustgrow:item/weapon/spear/shaft_spear"
       }
      },
      {
@@ -798,10 +798,10 @@
       }
      },
      {
-      "when": "pole/pike_square",
+      "when": "spear/pike_square",
       "model": {
        "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/pike_square",
+       "model": "citymustgrow:item/weapon/spear/pike_square",
        "tints": [
         {
          "type": "minecraft:custom_model_data",
@@ -812,10 +812,10 @@
       }
      },
      {
-      "when": "pole/spear_awl",
+      "when": "spear/spear_awl",
       "model": {
        "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/spear_awl",
+       "model": "citymustgrow:item/weapon/spear/spear_awl",
        "tints": [
         {
          "type": "minecraft:custom_model_data",
@@ -826,10 +826,10 @@
       }
      },
      {
-      "when": "pole/spear_leaf",
+      "when": "spear/spear_leaf",
       "model": {
        "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/spear_leaf",
+       "model": "citymustgrow:item/weapon/spear/spear_leaf",
        "tints": [
         {
          "type": "minecraft:custom_model_data",
@@ -840,10 +840,10 @@
       }
      },
      {
-      "when": "pole/spear_ox_tongue",
+      "when": "spear/spear_ox_tongue",
       "model": {
        "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/spear_ox_tongue",
+       "model": "citymustgrow:item/weapon/spear/spear_ox_tongue",
        "tints": [
         {
          "type": "minecraft:custom_model_data",
@@ -854,10 +854,10 @@
       }
      },
      {
-      "when": "pole/spear_winged",
+      "when": "spear/spear_winged",
       "model": {
        "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/spear_winged",
+       "model": "citymustgrow:item/weapon/spear/spear_winged",
        "tints": [
         {
          "type": "minecraft:custom_model_data",

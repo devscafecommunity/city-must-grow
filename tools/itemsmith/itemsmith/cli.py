@@ -133,10 +133,14 @@ def _weapon(args):
     img.save(out)
     render3d.views(img).save(out.with_name(out.stem + '_3d.png'))
     if args.character:
+        # The mannequin holds 16-pixel icons: a 32x32 layer is the same weapon at twice the grain.
         icon.ICONS['__weapon__'] = lambda: img
+        held = character.HELD_SCALE
+        character.HELD_SCALE = held * 16 / img.width
         try:
             character.views('__weapon__').save(out.with_name(out.stem + '_character.png'))
         finally:
+            character.HELD_SCALE = held
             del icon.ICONS['__weapon__']
     print(f"wrote {out}")
 

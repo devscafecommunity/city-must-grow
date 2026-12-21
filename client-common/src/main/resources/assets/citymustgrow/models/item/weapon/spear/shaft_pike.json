@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "citymustgrow:item/weapon/pole/spear_winged"
+    "layer0": "citymustgrow:item/weapon/spear/shaft_pike"
   }
 }
