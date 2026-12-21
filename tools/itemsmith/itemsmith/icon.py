@@ -74,30 +74,36 @@ def pilgrim_boots(cloth=(120, 72, 48, 255), trim=(80, 48, 32, 255)):
     return img
 
 
-def shield(metal=(150, 154, 160, 255), field=(58, 84, 132, 255), charge=(226, 222, 210, 255)):
-    """A kite-shaped heater shield, front on: a boss and rim of {@code metal}, a field of
-    {@code charge}'s colour with a plain cross as its charge — a culture's shield would swap
-    {@code field}/{@code charge} for its heraldic colours (core.defense.troop.Culture)."""
+def shield(metal=(190, 190, 196, 255), wood=(150, 104, 60, 255), charge=(226, 222, 210, 255)):
+    """A shield in the vanilla kit's own proportions (reworked per review: ours used to be a narrow,
+    elongated kite — vanilla's is almost square, fills nearly the whole 16x16, a plain metal rim
+    the same width all the way round, plank boards and a row of rivets). The silhouette keeps its
+    own slight taper at the foot (that part of the brief was proportions, not shape); everything
+    else now follows the real plate: see docs/decisions/itens-do-mod.md §4.1."""
     img = _blank()
-    dark = (metal[0] - 60, metal[1] - 58, metal[2] - 56, 255)
-    outline = [
-        (6, 1), (7, 1), (8, 1), (9, 1),
-        (4, 2), (5, 2), (10, 2), (11, 2),
-        (3, 3), (12, 3),
-        (3, 4), (12, 4), (3, 5), (12, 5), (3, 6), (12, 6), (3, 7), (12, 7),
-        (4, 8), (11, 8), (5, 9), (10, 9), (6, 10), (9, 10), (7, 11), (8, 11),
-        (7, 12), (8, 12),
-    ]
-    _fill(img, outline, dark)
-    face = [(x, y) for y in range(2, 11) for x in range(4, 12)
-            if (x, y) not in ((4, 2), (11, 2)) and not (y == 10 and x in (4, 11))]
-    face = [cell for cell in face if cell not in outline]
-    _fill(img, face, field)
-    cross = [(x, 6) for x in range(5, 11)] + [(7, y) for y in range(3, 10)] + [(8, y) for y in range(3, 10)]
-    _fill(img, [cell for cell in cross if cell in face or cell not in outline], charge)
-    boss = [(7, 5), (8, 5), (7, 6), (8, 6), (7, 7), (8, 7)]
+    dark_metal = (metal[0] - 70, metal[1] - 68, metal[2] - 66, 255)
+    wood_dark = (wood[0] - 30, wood[1] - 22, wood[2] - 14, 255)
+    # Each row's silhouette, full width at (left, right) inclusive: a gently rounded top, most of
+    # the height a plain rectangle (as vanilla's plate is), and a short taper at the foot.
+    rows = {
+        0: (4, 11), 1: (2, 13),
+        **{y: (1, 14) for y in range(2, 12)},
+        12: (2, 13), 13: (4, 11), 14: (6, 9), 15: (7, 8),
+    }
+    for y, (left, right) in rows.items():
+        _fill(img, [(left, y), (right, y)], dark_metal if right > left else metal)
+        for x in range(left + 1, right):
+            board = wood if (x // 2) % 2 == 0 else wood_dark
+            img.putpixel((x, y), board)
+    img.putpixel((1, 2), metal)
+    img.putpixel((14, 2), metal)  # the rim catches a little light at its top corners
+    rivets = [(4, 3), (11, 3), (4, 8), (11, 8), (4, 12), (11, 12)]
+    _fill(img, [cell for cell in rivets if img.getpixel(cell)[3] > 0], metal)
+    boss = [(7, 6), (8, 6), (6, 7), (9, 7), (6, 8), (9, 8), (7, 9), (8, 9)]
+    cross = [(7, y) for y in range(5, 11)] + [(8, y) for y in range(5, 11)] + \
+            [(x, 7) for x in range(5, 11)] + [(x, 8) for x in range(5, 11)]
+    _fill(img, cross, charge)
     _fill(img, boss, metal)
-    img.putpixel((7, 5), (metal[0] + 40, metal[1] + 40, metal[2] + 40, 255))  # catches the light
     return img
 
 
