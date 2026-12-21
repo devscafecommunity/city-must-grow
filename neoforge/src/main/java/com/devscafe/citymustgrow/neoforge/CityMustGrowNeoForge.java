@@ -346,11 +346,6 @@ public final class CityMustGrowNeoForge {
             helper.register(com.devscafe.citymustgrow.common.governance.RightToRuleItem.KEY, item);
             com.devscafe.citymustgrow.common.governance.RightToRuleItem.bind(item);
         }));
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.governance.RightToRuleItem.get());
-            }
-        });
     }
 
     private static void registerIdentityTag(IEventBus modBus) {
@@ -359,28 +354,18 @@ public final class CityMustGrowNeoForge {
             helper.register(com.devscafe.citymustgrow.common.sheet.IdentityTagItem.KEY, item);
             com.devscafe.citymustgrow.common.sheet.IdentityTagItem.bind(item);
         }));
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.sheet.IdentityTagItem.get());
-            }
-        });
     }
 
-    /** The Cartographer's Hand (decision mao-do-cartografo): the item and its place in the creative tabs. */
+    /** The Cartographer's Hand (decision mao-do-cartografo): the item. */
     private static void registerCartographersHand(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
             var item = com.devscafe.citymustgrow.common.cartography.CartographersHandItem.create();
             helper.register(com.devscafe.citymustgrow.common.cartography.CartographersHandItem.KEY, item);
             com.devscafe.citymustgrow.common.cartography.CartographersHandItem.bind(item);
         }));
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.cartography.CartographersHandItem.get());
-            }
-        });
     }
 
-    /** The caravan master (decision mestre-da-caravana): the item, its place in the tools' tab and the companion gear menu. */
+    /** The caravan master (decision mestre-da-caravana): the item and the companion gear menu. */
     private static void registerCaravanMaster(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.ITEM, helper -> {
@@ -394,14 +379,9 @@ public final class CityMustGrowNeoForge {
                 com.devscafe.citymustgrow.protocol.CompanionGearMenu.bind(menu);
             });
         });
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.party.CaravanMasterItem.get());
-            }
-        });
     }
 
-    /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
+    /** Skill books (decision livros): what a book carries and the book item. */
     private static void registerBooks(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.DATA_COMPONENT_TYPE, helper -> {
@@ -417,14 +397,9 @@ public final class CityMustGrowNeoForge {
                 com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(item);
             });
         });
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.reading.SkillBookItem.get());
-            }
-        });
     }
 
-    /** The trades (decision comercios): the goods of no use but their worth, the horse deed, their creative tabs. */
+    /** The trades (decision comercios): the goods of no use but their worth and the horse deed. */
     private static void registerCommerce(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
             com.devscafe.citymustgrow.common.commerce.LuxuryItems.all().forEach(good -> {
@@ -436,17 +411,9 @@ public final class CityMustGrowNeoForge {
             helper.register(com.devscafe.citymustgrow.common.commerce.HorseDeedItem.KEY, deed);
             com.devscafe.citymustgrow.common.commerce.HorseDeedItem.bind(deed);
         }));
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.INGREDIENTS)) {
-                com.devscafe.citymustgrow.common.commerce.LuxuryItems.items().forEach(event::accept);
-            }
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.commerce.HorseDeedItem.get());
-            }
-        });
     }
 
-    /** The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab. */
+    /** The weapons (decision armas-e-maos): the items of the table and the thrown javelin. */
     private static void registerArms(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.ITEM, helper -> com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> {
@@ -459,11 +426,6 @@ public final class CityMustGrowNeoForge {
                 helper.register(com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, type);
                 com.devscafe.citymustgrow.common.arms.ThrownJavelin.bind(type);
             });
-        });
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.COMBAT)) {
-                com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(event::accept);
-            }
         });
     }
 

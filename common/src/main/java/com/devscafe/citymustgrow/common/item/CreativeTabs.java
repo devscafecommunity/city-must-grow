@@ -1,15 +1,25 @@
 package com.devscafe.citymustgrow.common.item;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.arms.WeaponItems;
 import com.devscafe.citymustgrow.common.building.BuildersTableBlocks;
+import com.devscafe.citymustgrow.common.cartography.CartographersHandItem;
+import com.devscafe.citymustgrow.common.commerce.HorseDeedItem;
+import com.devscafe.citymustgrow.common.commerce.LuxuryItems;
 import com.devscafe.citymustgrow.common.contract.ContractBlocks;
+import com.devscafe.citymustgrow.common.governance.RightToRuleItem;
 import com.devscafe.citymustgrow.common.info.VillageBoardBlocks;
 import com.devscafe.citymustgrow.common.map.KingdomMapItem;
+import com.devscafe.citymustgrow.common.party.CaravanMasterItem;
 import com.devscafe.citymustgrow.common.profession.OwnProfession;
+import com.devscafe.citymustgrow.common.reading.Books;
+import com.devscafe.citymustgrow.common.reading.Readings;
+import com.devscafe.citymustgrow.common.sheet.IdentityTagItem;
 import com.devscafe.citymustgrow.common.trade.TradingDeskBlocks;
 import com.devscafe.citymustgrow.common.weapon.Armouries;
 import com.devscafe.citymustgrow.common.weapon.WeaponItem;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,25 +34,33 @@ import net.minecraft.world.item.Items;
 /**
  * The mod's own tabs of the creative inventory (decision forja-e-armas, section 9), and what goes
  * in each: the one list both loaders read, so they cannot drift. A loader builds each tab with its
- * own builder and hands {@link #title}, {@link #icon} and {@link #contents} to it.
+ * own builder and hands {@link #title}, {@link #icon} and {@link #contents} to it. Everything the
+ * mod registers is on one of these pages and on none of vanilla's.
  */
 public enum CreativeTabs {
-    /** The kingdom's map, the village's tables and workstations, contracts. */
-    VILLAGE("village"),
-    /** The forge's stations, tools, metals and parts (phase 2 fills it; a sample of metalwork until then). */
-    FORGE("forge"),
-    /** One assembled weapon of each family in each material. */
-    WEAPONS("weapons"),
+    /** The tools of rule and of the road, the village's tables and workstations, contracts. */
+    VILLAGE("village", () -> new ItemStack(KingdomMapItem.get()), CreativeTabs::village),
+    /** The forge's stations, tools, metals and parts. */
+    FORGE("forge", () -> weapon("war_hammer", "wrought_iron").orElseGet(() -> new ItemStack(OwnProfession.CHARCOAL_BURNER.block())),
+            CreativeTabs::forge),
+    /** One assembled weapon of each family in each material, then the bows, javelins and shields. */
+    WEAPONS("weapons", () -> weapon("arming_sword", "steel").orElseGet(() -> new ItemStack(WeaponItem.get())), CreativeTabs::weapons),
     /** The Pilgrim's Garb and the sets to come. */
-    GARMENTS("garments");
+    GARMENTS("garments", () -> new ItemStack(Wearables.cloak()), CreativeTabs::garments),
+    /** The trades' goods, the horse deed and a copy of each book. */
+    GOODS("goods", () -> new ItemStack(HorseDeedItem.get()), CreativeTabs::goods);
 
     /** The quality the weapons' tab shows. */
     public static final String SAMPLE_QUALITY = "common";
 
     private final Identifier id;
+    private final Supplier<ItemStack> icon;
+    private final Supplier<List<ItemStack>> contents;
 
-    CreativeTabs(String name) {
+    CreativeTabs(String name, Supplier<ItemStack> icon, Supplier<List<ItemStack>> contents) {
         this.id = Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, name);
+        this.icon = icon;
+        this.contents = contents;
     }
 
     public Identifier id() {
@@ -59,40 +77,52 @@ public enum CreativeTabs {
 
     /** The tab's icon: an item of ours. */
     public Supplier<ItemStack> icon() {
-        return () -> switch (this) {
-            case VILLAGE -> new ItemStack(KingdomMapItem.get());
-            case FORGE -> weapon("war_hammer", "wrought_iron").orElseGet(() -> new ItemStack(OwnProfession.CHARCOAL_BURNER.block()));
-            case WEAPONS -> weapon("arming_sword", "steel").orElseGet(() -> new ItemStack(WeaponItem.get()));
-            case GARMENTS -> new ItemStack(Wearables.cloak());
-        };
+        return icon;
     }
 
     /** What the tab shows, in order. */
     public List<ItemStack> contents() {
+        return contents.get();
+    }
+
+    /** The village's tab: what a ruler and a traveller carry, then the tables, the chest, the contract and the workstations. */
+    public static List<ItemStack> village() {
         var stacks = new ArrayList<ItemStack>();
-        switch (this) {
-            case VILLAGE -> {
-                stacks.add(new ItemStack(KingdomMapItem.get()));
-                for (var id : List.of(VillageBoardBlocks.ITEM_KEY, BuildersTableBlocks.ITEM_KEY, TradingDeskBlocks.ITEM_KEY,
-                        com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.ITEM_KEY,
-                        com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks.ITEM_KEY, ContractBlocks.ITEM_KEY)) {
-                    BuiltInRegistries.ITEM.getOptional(id.identifier()).filter(item -> item != Items.AIR)
-                            .ifPresent(item -> stacks.add(new ItemStack(item)));
-                }
-                for (var own : OwnProfession.values()) {
-                    if (own != OwnProfession.CHARCOAL_BURNER) {
-                        stacks.add(new ItemStack(own.block()));
-                    }
-                }
-            }
-            case FORGE -> stacks.addAll(forge());
-            case WEAPONS -> stacks.addAll(sampleWeapons());
-            case GARMENTS -> {
-                for (var piece : Wearables.all()) {
-                    stacks.add(new ItemStack(piece));
-                }
+        for (var tool : List.of(KingdomMapItem.get(), IdentityTagItem.get(), CartographersHandItem.get(), RightToRuleItem.get(),
+                CaravanMasterItem.get())) {
+            stacks.add(new ItemStack(tool));
+        }
+        for (var id : List.of(VillageBoardBlocks.ITEM_KEY, BuildersTableBlocks.ITEM_KEY, TradingDeskBlocks.ITEM_KEY,
+                com.devscafe.citymustgrow.common.defense.StrategistTableBlocks.ITEM_KEY,
+                com.devscafe.citymustgrow.common.storehouse.VillageChestBlocks.ITEM_KEY, ContractBlocks.ITEM_KEY)) {
+            BuiltInRegistries.ITEM.getOptional(id.identifier()).filter(item -> item != Items.AIR)
+                    .ifPresent(item -> stacks.add(new ItemStack(item)));
+        }
+        for (var own : OwnProfession.values()) {
+            if (own != OwnProfession.CHARCOAL_BURNER) {
+                stacks.add(new ItemStack(own.block()));
             }
         }
+        return stacks;
+    }
+
+    /** The weapons' tab: the forge's sample, then the weapons of the table (bows, javelins, shields and the plain iron ones). */
+    public static List<ItemStack> weapons() {
+        var stacks = new ArrayList<ItemStack>(sampleWeapons());
+        WeaponItems.items().forEach(item -> stacks.add(new ItemStack(item)));
+        return stacks;
+    }
+
+    public static List<ItemStack> garments() {
+        return Arrays.stream(Wearables.all()).map(ItemStack::new).toList();
+    }
+
+    /** The goods' tab: the trades' goods of no use but their worth, the horse deed, and a copy of each shipped book. */
+    public static List<ItemStack> goods() {
+        var stacks = new ArrayList<ItemStack>();
+        LuxuryItems.items().forEach(item -> stacks.add(new ItemStack(item)));
+        stacks.add(new ItemStack(HorseDeedItem.get()));
+        Books.all().values().forEach(book -> stacks.add(Readings.stack(book)));
         return stacks;
     }
 
