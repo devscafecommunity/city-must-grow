@@ -1,0 +1,17 @@
+{
+  "slot": "head",
+  "families": [
+    "two_handed_sword"
+  ],
+  "tags": [
+    "blade",
+    "heavy_head"
+  ],
+  "requires": [
+    "two_hand_grip"
+  ],
+  "mass": 2000,
+  "length": 128,
+  "damage": "cut",
+  "damage_multiplier": 1.1
+}

@@ -1,0 +1,16 @@
+{
+  "slot": "head",
+  "families": [
+    "spear",
+    "pike"
+  ],
+  "tags": [
+    "spearhead"
+  ],
+  "requires": [
+    "pole_shaft"
+  ],
+  "mass": 320,
+  "length": 30,
+  "damage": "pierce"
+}

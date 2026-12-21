@@ -1,0 +1,16 @@
+{
+  "slot": "head",
+  "families": [
+    "pike"
+  ],
+  "tags": [
+    "spearhead"
+  ],
+  "requires": [
+    "pike_shaft"
+  ],
+  "mass": 300,
+  "length": 25,
+  "damage": "pierce",
+  "damage_multiplier": 1.05
+}

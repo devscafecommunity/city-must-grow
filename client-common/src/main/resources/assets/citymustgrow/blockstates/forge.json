@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "lit=false,holding=false": {
+      "model": "citymustgrow:block/forge"
+    },
+    "lit=false,holding=true": {
+      "model": "citymustgrow:block/forge_holding"
+    },
+    "lit=true,holding=false": {
+      "model": "citymustgrow:block/forge_lit"
+    },
+    "lit=true,holding=true": {
+      "model": "citymustgrow:block/forge_lit_holding"
+    }
+  }
+}

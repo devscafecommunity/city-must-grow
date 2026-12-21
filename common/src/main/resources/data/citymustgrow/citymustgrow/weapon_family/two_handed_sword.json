@@ -1,0 +1,19 @@
+{
+  "slots": [
+    "head",
+    "guard",
+    "grip",
+    "pommel"
+  ],
+  "hold": "two_hand",
+  "min_mass": 1800,
+  "max_mass": 3200,
+  "damage": 8.5,
+  "speed": 1.1,
+  "durability": 520,
+  "balance": 22.1,
+  "balance_penalty": 0.025,
+  "hand": 0,
+  "head_extends": true,
+  "frame": "longsword"
+}

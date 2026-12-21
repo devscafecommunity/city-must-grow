@@ -1,0 +1,11 @@
+{
+  "slot": "grip",
+  "families": [
+    "dagger"
+  ],
+  "tags": [
+    "one_hand_grip"
+  ],
+  "mass": 40,
+  "length": 9
+}

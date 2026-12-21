@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:bone"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "grip_dagger_horn"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "dagger/grip_dagger_horn"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}

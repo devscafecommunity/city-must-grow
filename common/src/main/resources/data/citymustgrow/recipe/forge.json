@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "S S",
+    "SCS",
+    "SSS"
+  ],
+  "key": {
+    "S": "minecraft:stone_bricks",
+    "C": "minecraft:campfire"
+  },
+  "result": {
+    "id": "citymustgrow:forge",
+    "count": 1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "#minecraft:planks",
+    "#minecraft:planks"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "grip_long_scales"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "sword/grip_long_scales"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}

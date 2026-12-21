@@ -104,6 +104,10 @@ public final class CityMustGrowNeoForge {
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID,
                         mod.offersReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.weapon.WeaponReloadListener.ID,
+                        mod.weaponReloadListener()));
+        registerWeaponsAndTabs(modBus);
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
             var result = mod.onEntityUse(event.getEntity(), event.getHand(), event.getTarget());
             if (result != InteractionResult.PASS) {
@@ -146,8 +150,8 @@ public final class CityMustGrowNeoForge {
 
     /**
      * The mod's own trades (decision oficios-proprios): each one's workstation block and item, its job
-     * site and its profession, in the order the registries open; the workstations in the functional
-     * blocks' tab.
+     * site and its profession, in the order the registries open; the workstations in the mod's
+     * own tabs.
      */
     private static void registerOwnProfessions(IEventBus modBus) {
         var professions = com.devscafe.citymustgrow.common.profession.OwnProfession.values();
@@ -174,13 +178,6 @@ public final class CityMustGrowNeoForge {
                     helper.register(own.professionKey(), own.createProfession());
                 }
             });
-        });
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
-                for (var own : professions) {
-                    event.accept(own.block().asItem());
-                }
-            }
         });
     }
 
@@ -283,17 +280,62 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    /**
+     * Weapons by parts (decision forja-e-armas): the stack's component and the one item that carries
+     * it; and the mod's own creative tabs, whose contents {@code CreativeTabs} says for both loaders.
+     */
+    private static void registerWeaponsAndTabs(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.DATA_COMPONENT_TYPE, helper -> {
+                var type = com.devscafe.citymustgrow.common.weapon.WeaponComponent.create();
+                helper.register(com.devscafe.citymustgrow.common.weapon.WeaponComponent.ID, type);
+                com.devscafe.citymustgrow.common.weapon.WeaponComponent.bind(type);
+            });
+            event.register(Registries.ITEM, helper -> {
+                var item = com.devscafe.citymustgrow.common.weapon.WeaponItem.create();
+                helper.register(com.devscafe.citymustgrow.common.weapon.WeaponItem.KEY, item);
+                com.devscafe.citymustgrow.common.weapon.WeaponItem.bind(item);
+            });
+            // The forge (phase 2): its stations, the metal on its way, the tools and the bench's menu.
+            event.register(Registries.DATA_COMPONENT_TYPE, helper ->
+                    com.devscafe.citymustgrow.common.forge.ForgeContent.components((id, type) -> register(helper, id, type)));
+            event.register(Registries.BLOCK, helper -> com.devscafe.citymustgrow.common.forge.ForgeContent.blocks(helper::register));
+            event.register(Registries.ITEM, helper -> com.devscafe.citymustgrow.common.forge.ForgeContent.items(helper::register));
+            event.register(Registries.BLOCK_ENTITY_TYPE, helper -> {
+                var type = new BlockEntityType<>(com.devscafe.citymustgrow.common.forge.StationBlockEntity::new,
+                        java.util.Set.copyOf(com.devscafe.citymustgrow.common.forge.ForgeContent.holdingBlocks()));
+                helper.register(com.devscafe.citymustgrow.common.forge.ForgeContent.ENTITY_KEY, type);
+                com.devscafe.citymustgrow.common.forge.ForgeContent.bind(type);
+            });
+            event.register(Registries.MENU, helper -> {
+                var menu = new MenuType<>(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.KEY, menu);
+                com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.bind(menu);
+            });
+            event.register(Registries.CREATIVE_MODE_TAB, helper -> {
+                for (var tab : com.devscafe.citymustgrow.common.item.CreativeTabs.values()) {
+                    helper.register(tab.key(), net.minecraft.world.item.CreativeModeTab.builder()
+                            .title(tab.title())
+                            .icon(tab.icon())
+                            .displayItems((parameters, output) -> output.acceptAll(tab.contents()))
+                            .build());
+                }
+            });
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> void register(net.neoforged.neoforge.registries.RegisterEvent.RegisterHelper<T> helper,
+                                     net.minecraft.resources.Identifier id, Object value) {
+        helper.register(id, (T) value);
+    }
+
     private static void registerKingdomMap(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
             var item = com.devscafe.citymustgrow.common.map.KingdomMapItem.create();
             helper.register(com.devscafe.citymustgrow.common.map.KingdomMapItem.KEY, item);
             com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(item);
         }));
-        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
-            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
-                event.accept(com.devscafe.citymustgrow.common.map.KingdomMapItem.get());
-            }
-        });
     }
 
     /** The Right to Rule (decision direito-de-reinar): the charter, in the tools tab. */

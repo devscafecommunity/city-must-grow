@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:stick",
+    "minecraft:stick",
+    "minecraft:leather"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "shaft_spear"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "spear/shaft_spear"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}

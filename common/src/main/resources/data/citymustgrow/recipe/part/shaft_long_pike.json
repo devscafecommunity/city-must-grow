@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:stick",
+    "minecraft:stick",
+    "minecraft:stick",
+    "#minecraft:planks"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "shaft_long_pike"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "spear/shaft_long_pike"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}

@@ -38,6 +38,13 @@ Correr a partir de `tools/itemsmith`, num ambiente com Pillow (por exemplo `../.
         o boneco a vestir um conjunto (NOME em itemsmith.sets.SETS) ou a segurar um item
         (qualquer outro nome de itemsmith.icon.ICONS) — o item no personagem
 
+    python -m itemsmith weapon FAMÍLIA --head X [--guard Y] --grip Z [--pommel W] [--material M] [--character] SAIDA.png
+        compõe uma arma das suas peças (decisão forja-e-armas): o ícone em SAIDA.png, as vistas 3D em
+        SAIDA_3d.png e, com --character, o boneco a segurá-la em SAIDA_character.png
+    python -m itemsmith weapons [PASTA_DOS_ASSETS] [--sheet folha.png]
+        escreve a camada de cada peça (textura + modelo) e o `items/weapon.json` que as compõe, a partir
+        do data pack do mod; por omissão, nos assets do client-common. `--sheet` é a folha de revisão
+
 Para a Veste de Peregrino do mod:
 
     python -m itemsmith set pilgrim /tmp/pilgrim-out --preview /tmp/pilgrim-out/preview.png
@@ -83,3 +90,22 @@ substituiu.
 
 O `render3d` não usa a iluminação do jogo. Serve para ver se a silhueta se lê; a prova final é no
 cliente.
+
+## Armas por peças (`weapons.py`)
+
+Uma arma do mod é um só item cujo ícone o jogo compõe das camadas das peças (`minecraft:composite` de
+`minecraft:select` sobre as *strings* de `custom_model_data`), tingindo o metal pela cor do material.
+Por isso cada peça é uma camada transparente em cinzento de aço neutro, e as camadas de uma
+**moldura** (`FRAMES`: onde ficam o pé, a guarda ou o topo da haste, e a ponta) alinham entre si.
+Espadas, facalhões e adagas desenham-se a 16x16; as armas de cabo e de haste (`haft`, `pole`, `spear`)
+a 32x32, onde uma cabeça tem espaço para se ler.
+
+As cabeças de haste (`HEADS`) escrevem-se como polígonos nos eixos da própria arma: `u` ao longo da
+haste, do topo para a ponta, e `v` atravessado, positivo para o lado do gume (em cima à esquerda no
+ícone, como o machado vanilla). Um perfil histórico escreve-se assim como se mede: o gume, a barba, o
+olhal e o contrapeso de um machado; a lâmina, o espigão e o bico de uma alabarda.
+
+Juntar uma peça: o JSON no data pack, uma entrada em `PARTS` (ou `HEADS`), os nomes nos dois ficheiros
+de língua, `python -m itemsmith weapons --sheet folha.png`, **olhar para a folha**, e os testes
+(`tests/test_weapons.py` aqui e `ShippedWeaponsTest` no `common`).
+

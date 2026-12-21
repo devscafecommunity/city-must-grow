@@ -1,0 +1,14 @@
+{
+  "slot": "head",
+  "families": [
+    "dagger"
+  ],
+  "tags": [
+    "blade"
+  ],
+  "mass": 230,
+  "length": 38,
+  "damage": "cut",
+  "damage_multiplier": 1.05,
+  "speed_multiplier": 0.96
+}

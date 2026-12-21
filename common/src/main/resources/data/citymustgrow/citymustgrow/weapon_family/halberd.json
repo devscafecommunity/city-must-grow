@@ -1,0 +1,17 @@
+{
+  "slots": [
+    "head",
+    "grip"
+  ],
+  "hold": "pole",
+  "min_mass": 1800,
+  "max_mass": 3500,
+  "damage": 9.0,
+  "speed": 0.8,
+  "durability": 460,
+  "balance": 63.0,
+  "balance_penalty": 0.008,
+  "hand": 0.4,
+  "head_extends": true,
+  "frame": "pole"
+}

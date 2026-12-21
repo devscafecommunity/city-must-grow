@@ -175,7 +175,7 @@ public final class CityMustGrowFabric implements ModInitializer {
 
     /**
      * The mod's own trades (decision oficios-proprios): each one's workstation block and item, its job
-     * site and its profession; the workstations in the functional blocks' tab.
+     * site and its profession; the workstations in the mod's own tabs.
      */
     private static void registerOwnProfessions() {
         var items = new java.util.ArrayList<net.minecraft.world.item.Item>();
@@ -186,8 +186,6 @@ public final class CityMustGrowFabric implements ModInitializer {
             net.fabricmc.fabric.api.object.builder.v1.world.poi.PointOfInterestHelper.register(own.stationId(), 1, 1, block);
             Registry.register(BuiltInRegistries.VILLAGER_PROFESSION, own.professionKey(), own.createProfession());
         }
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)
-                .register(entries -> items.forEach(entries::accept));
     }
 
     /** The caravan master (decision mestre-da-caravana): the item, the companion gear menu and the party's payloads. */

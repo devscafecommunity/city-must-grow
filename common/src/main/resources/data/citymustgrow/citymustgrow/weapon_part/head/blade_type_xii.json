@@ -1,0 +1,12 @@
+{
+  "slot": "head",
+  "families": [
+    "arming_sword"
+  ],
+  "tags": [
+    "blade"
+  ],
+  "mass": 660,
+  "length": 81,
+  "damage": "cut"
+}

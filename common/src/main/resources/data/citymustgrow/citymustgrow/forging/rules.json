@@ -1,0 +1,22 @@
+{
+  "grams_per_unit": 450,
+  "grams_per_blow": 55,
+  "min_blows": 4,
+  "max_blows": 16,
+  "grind_sweet_from": 6,
+  "grind_sweet_to": 10,
+  "metals": {
+    "minecraft:iron_ingot": "wrought_iron",
+    "minecraft:copper_ingot": "bronze"
+  },
+  "parts": {
+    "blade_montante": {
+      "blows": 18,
+      "metal": 4
+    },
+    "pike_square": {
+      "blows": 5,
+      "metal": 1
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "citymustgrow:item/weapon/dagger/pommel_dagger_button"
+  }
+}

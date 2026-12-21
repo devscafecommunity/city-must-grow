@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:rabbit_hide"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "grip_dagger"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "dagger/grip_dagger"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}
