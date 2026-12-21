@@ -33,6 +33,8 @@ public final class VillagerScreen extends KitScreen {
 
     /** The answer is wrapped to at most this many lines. */
     private static final int SPEECH_LINES = 2;
+    /** The face by the name, pixels a side. */
+    static final int FACE = 12;
     /** The rows of buttons a tab's page has room for, so the window keeps its size from tab to tab. */
     static final int PAGE_ROWS = 2;
 
@@ -158,7 +160,8 @@ public final class VillagerScreen extends KitScreen {
 
     @Override
     protected Widget build(Ui ui) {
-        var title = ui.row(ui.text(Component.literal(card.name()), Tone.ON_WOOD).width(Sizing.fill())).width(Sizing.fill());
+        var title = ui.row(com.devscafe.citymustgrow.client.census.CensusScreen.face(ui, card.face(), FACE),
+                ui.text(Component.literal(card.name()), Tone.ON_WOOD).width(Sizing.fill())).gap(4).width(Sizing.fill());
         var standing = standing(band, relation);
         if (card.known()) {
             title.add(ui.badge(standing.text(), standing.tone()));

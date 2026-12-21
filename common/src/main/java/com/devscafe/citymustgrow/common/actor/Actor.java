@@ -82,6 +82,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> CLOTHES_COLOR =
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.INT);
+    /** Man, woman, or unknown ({@link ActorView.Sex}): the census says so by the name it gave (playtest 2026-12-19). */
+    private static final EntityDataAccessor<Byte> SEX =
+            SynchedEntityData.defineId(Actor.class, EntityDataSerializers.BYTE);
     /** How much a path avoids the blocks next to water (vanilla default: 8, the same as no penalty for most mobs: 0). */
     private static final float WATER_BORDER_MALUS = 8.0F;
     /** About one ambient particle burst every five seconds. */
@@ -599,10 +602,28 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     }
 
     @Override
+    public ActorView.Sex sex() {
+        return ActorView.Sex.of(entityData.get(SEX));
+    }
+
+    /** Draws them as a man or a woman: as the census's name for them says. */
+    public void sex(ActorView.Sex drawn) {
+        if (sex() != drawn) {
+            entityData.set(SEX, (byte) drawn.ordinal());
+        }
+    }
+
+    /** Their face, as the screens draw it next to their name. */
+    public com.devscafe.citymustgrow.protocol.Face face() {
+        return new com.devscafe.citymustgrow.protocol.Face(outfit(), getUUID(), sex());
+    }
+
+    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(CLOTHES_COLOR, ActorView.DEFAULT_CLOTHES_COLOR);
         builder.define(OUTFIT, ActorView.DEFAULT_OUTFIT);
+        builder.define(SEX, (byte) ActorView.Sex.UNKNOWN.ordinal());
     }
 
     @Override
@@ -789,6 +810,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         persona.ifPresent(id -> output.store("persona", VillageCodecs.RESOURCE_ID, id));
         village.ifPresent(id -> output.store("village", VillageCodecs.VILLAGE_ID, id));
         output.putInt("clothes_color", clothesColor());
+        output.putByte("sex", (byte) sex().ordinal());
         output.putBoolean("combatant", combatant);
         ambientParticle.ifPresent(particle -> output.store("ambient_particle", ParticleTypes.CODEC, particle));
         formerLife.ifPresent(life -> output.store("former_life", VillagerLife.CODEC, life));
@@ -803,6 +825,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         persona = input.read("persona", VillageCodecs.RESOURCE_ID);
         village = input.read("village", VillageCodecs.VILLAGE_ID);
         entityData.set(CLOTHES_COLOR, input.getIntOr("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR));
+        entityData.set(SEX, (byte) ActorView.Sex.of(input.getByteOr("sex", (byte) 0)).ordinal());
         entityData.set(OUTFIT, persona.map(id -> ActorView.outfitOf(id.path())).orElse(ActorView.DEFAULT_OUTFIT));
         combatant = input.getBooleanOr("combatant", false);
         ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);

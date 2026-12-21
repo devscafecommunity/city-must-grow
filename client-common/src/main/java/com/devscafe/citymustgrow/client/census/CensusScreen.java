@@ -24,7 +24,9 @@ import net.minecraft.network.chat.Component;
  */
 public final class CensusScreen extends KitScreen {
 
-    private static final int ROW = 12;
+    private static final int ROW = 13;
+    /** A person's face in their row, pixels a side. */
+    static final int FACE = 10;
     private static final int JOB = 96;
     private static final int DOING = 96;
     private static final int HEALTH = 34;
@@ -108,7 +110,7 @@ public final class CensusScreen extends KitScreen {
                     search = text;
                     list.scrollTo(0);
                 }).width(Sizing.fill())).width(Sizing.fill());
-        var header = ui.listHeader(ui.muted(Component.translatable("citymustgrow.census.column.name")).width(Sizing.fill()),
+        var header = ui.listHeader(ui.gap(FACE), ui.muted(Component.translatable("citymustgrow.census.column.name")).width(Sizing.fill()),
                 ui.muted(Component.translatable("citymustgrow.census.column.job")).width(Sizing.fixed(JOB)),
                 ui.muted(Component.translatable("citymustgrow.census.column.doing")).width(Sizing.fixed(DOING)),
                 ui.muted(Component.translatable("citymustgrow.census.column.health")).width(Sizing.fixed(HEALTH)))
@@ -128,13 +130,20 @@ public final class CensusScreen extends KitScreen {
 
     private Widget row(Ui ui, CensusPanel.Person person) {
         var tone = person.loaded() ? Tone.INK : Tone.MUTED;
-        var row = ui.listRow(ui.text(Component.literal(person.name()), tone).width(Sizing.fill()),
+        var row = ui.listRow(face(ui, person.face(), FACE), ui.text(Component.literal(person.name()), tone).width(Sizing.fill()),
                 ui.text(job(person), tone).width(Sizing.fixed(JOB)),
                 ui.text(doing(person), person.loaded() && !person.home() && !person.serving() ? Tone.ALARM : tone)
                         .width(Sizing.fixed(DOING)),
                 ui.text(Component.literal(person.loaded() ? person.health() + "%" : "\u2014"), person.hurt() ? Tone.ALARM : tone)
                         .width(Sizing.fixed(HEALTH)));
         return person.loaded() ? row.tooltip(Component.translatable("citymustgrow.census.point_out")) : row;
+    }
+
+    /** Someone's face, as they look in the world; nothing for no face. */
+    public static Widget face(Ui ui, com.devscafe.citymustgrow.protocol.Face face, int size) {
+        var skin = face.shown() ? java.util.Optional.of(com.devscafe.citymustgrow.client.actor.PeopleSkins.of(face))
+                : java.util.Optional.<net.minecraft.resources.Identifier>empty();
+        return ui.portrait(() -> skin, size);
     }
 
     private Component jobLabel() {
