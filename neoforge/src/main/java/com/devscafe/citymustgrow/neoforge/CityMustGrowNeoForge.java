@@ -100,6 +100,8 @@ public final class CityMustGrowNeoForge {
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.tavern.Visitors.ID, mod.visitorReloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.reading.Books.ID, new com.devscafe.citymustgrow.common.reading.Books()));
+        bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID,
                         mod.offersReloadListener()));
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
@@ -129,6 +131,7 @@ public final class CityMustGrowNeoForge {
         registerVillageChest(modBus);
         registerKingdomMap(modBus);
         registerIdentityTag(modBus);
+        registerBooks(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
@@ -301,6 +304,29 @@ public final class CityMustGrowNeoForge {
         });
     }
 
+    /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
+    private static void registerBooks(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.DATA_COMPONENT_TYPE, helper -> {
+                var book = com.devscafe.citymustgrow.common.reading.BookComponents.createBook();
+                var bookmark = com.devscafe.citymustgrow.common.reading.BookComponents.createBookmark();
+                helper.register(com.devscafe.citymustgrow.common.reading.BookComponents.BOOK_ID, book);
+                helper.register(com.devscafe.citymustgrow.common.reading.BookComponents.BOOKMARK_ID, bookmark);
+                com.devscafe.citymustgrow.common.reading.BookComponents.bind(book, bookmark);
+            });
+            event.register(Registries.ITEM, helper -> {
+                var item = com.devscafe.citymustgrow.common.reading.SkillBookItem.create();
+                helper.register(com.devscafe.citymustgrow.common.reading.SkillBookItem.KEY, item);
+                com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(item);
+            });
+        });
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.reading.SkillBookItem.get());
+            }
+        });
+    }
+
     private static void registerVillageChest(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> {
             event.register(Registries.BLOCK, helper -> {
@@ -426,7 +452,9 @@ public final class CityMustGrowNeoForge {
                             if (context.player() instanceof ServerPlayer player) {
                                 mod.onTavernAct(player, payload);
                             }
-                        }));
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.ReadingView.TYPE, com.devscafe.citymustgrow.protocol.ReadingView.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.BookQuote.TYPE, com.devscafe.citymustgrow.protocol.BookQuote.CODEC));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));
     }
 }

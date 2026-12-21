@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_book_away_from_its_reader_waits_and_whoever_else_opens_it_starts_over",
+  "environment": "citymustgrow:books",
+  "structure": "minecraft:empty",
+  "max_ticks": 200
+}

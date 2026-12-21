@@ -105,6 +105,19 @@ public final class CityMustGrowClient {
         }
     }
 
+    /** The server sent the player's reading (decision livros): kept for the sheet, which shows it again if open. */
+    public void onReading(com.devscafe.citymustgrow.protocol.ReadingView reading) {
+        com.devscafe.citymustgrow.client.reading.ReadingNotes.update(reading);
+        if (Minecraft.getInstance().screen instanceof com.devscafe.citymustgrow.client.sheet.SheetScreen screen) {
+            screen.readingChanged();
+        }
+    }
+
+    /** A book was closed: its quote on a page of its own. */
+    public void onBookQuote(com.devscafe.citymustgrow.protocol.BookQuote quote) {
+        Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.reading.QuoteScreen(quote));
+    }
+
     /** The server sent the census asked for from the book. */
     public void onCensusPanel(com.devscafe.citymustgrow.protocol.CensusPanel panel) {
         Minecraft.getInstance().setScreen(new com.devscafe.citymustgrow.client.census.CensusScreen(panel, highlight::show));

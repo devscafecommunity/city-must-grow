@@ -71,6 +71,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.bind(identityTag);
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(identityTag));
+        registerBooks();
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
@@ -136,6 +137,8 @@ public final class CityMustGrowFabric implements ModInitializer {
                 mod.visitorReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(
                 com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID, mod.offersReloadListener());
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloader(com.devscafe.citymustgrow.common.reading.Books.ID,
+                new com.devscafe.citymustgrow.common.reading.Books());
         // Fabric fires for both interact packets; the positioned one (hit != null) always precedes the plain one.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
@@ -165,6 +168,21 @@ public final class CityMustGrowFabric implements ModInitializer {
         }
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(entries -> items.forEach(entries::accept));
+    }
+
+    /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
+    private static void registerBooks() {
+        com.devscafe.citymustgrow.common.reading.BookComponents.bind(
+                Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, com.devscafe.citymustgrow.common.reading.BookComponents.BOOK_ID,
+                        com.devscafe.citymustgrow.common.reading.BookComponents.createBook()),
+                Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+                        com.devscafe.citymustgrow.common.reading.BookComponents.BOOKMARK_ID,
+                        com.devscafe.citymustgrow.common.reading.BookComponents.createBookmark()));
+        var book = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.reading.SkillBookItem.KEY,
+                com.devscafe.citymustgrow.common.reading.SkillBookItem.create());
+        com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(book);
+        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
+                .register(entries -> entries.accept(book));
     }
 
     /** The market screen: offers go to the client, orders and the closing come back. */
@@ -206,6 +224,10 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.protocol.TavernAct.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,
                 (payload, context) -> mod.onTavernAct(context.player(), payload));
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.ReadingView.TYPE,
+                com.devscafe.citymustgrow.protocol.ReadingView.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.BookQuote.TYPE,
+                com.devscafe.citymustgrow.protocol.BookQuote.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.QuestAct.TYPE,
                 (payload, context) -> mod.onQuestAct(context.player(), payload));
         PayloadTypeRegistry.playC2S().register(VillagerAsk.TYPE, VillagerAsk.CODEC);

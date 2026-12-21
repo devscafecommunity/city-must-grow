@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:books_load_the_stock_gives_them_dressed_and_the_switch_stops_them",
+  "environment": "citymustgrow:books",
+  "structure": "minecraft:empty",
+  "max_ticks": 200
+}
