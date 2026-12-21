@@ -1,0 +1,16 @@
+{
+  "slot": "head",
+  "families": [
+    "halberd"
+  ],
+  "tags": [
+    "heavy_head"
+  ],
+  "requires": [
+    "pole_shaft"
+  ],
+  "mass": 800,
+  "length": 50,
+  "damage": "pierce",
+  "damage_multiplier": 1.05
+}

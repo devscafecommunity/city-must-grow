@@ -1,0 +1,13 @@
+{
+  "slot": "head",
+  "families": [
+    "war_hammer"
+  ],
+  "tags": [
+    "hammer"
+  ],
+  "mass": 560,
+  "length": 16,
+  "damage": "pierce",
+  "damage_multiplier": 1.05
+}

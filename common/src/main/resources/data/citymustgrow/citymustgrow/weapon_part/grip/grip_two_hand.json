@@ -1,0 +1,12 @@
+{
+  "slot": "grip",
+  "families": [
+    "two_handed_sword"
+  ],
+  "tags": [
+    "long_grip",
+    "two_hand_grip"
+  ],
+  "mass": 190,
+  "length": 30
+}

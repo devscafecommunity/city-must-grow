@@ -1,0 +1,18 @@
+{
+  "slot": "head",
+  "families": [
+    "messer"
+  ],
+  "tags": [
+    "blade",
+    "heavy_head"
+  ],
+  "requires": [
+    "long_grip"
+  ],
+  "mass": 980,
+  "length": 98,
+  "damage": "cut",
+  "damage_multiplier": 1.15,
+  "speed_multiplier": 0.92
+}

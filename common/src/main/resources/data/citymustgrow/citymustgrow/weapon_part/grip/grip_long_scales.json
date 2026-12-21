@@ -1,0 +1,11 @@
+{
+  "slot": "grip",
+  "families": [
+    "messer"
+  ],
+  "tags": [
+    "long_grip"
+  ],
+  "mass": 150,
+  "length": 22
+}

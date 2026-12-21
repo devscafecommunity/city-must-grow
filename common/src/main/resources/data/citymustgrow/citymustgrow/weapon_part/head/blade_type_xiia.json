@@ -1,0 +1,13 @@
+{
+  "slot": "head",
+  "families": [
+    "bastard_sword"
+  ],
+  "tags": [
+    "blade"
+  ],
+  "mass": 900,
+  "length": 95,
+  "damage": "cut",
+  "damage_multiplier": 1.06
+}

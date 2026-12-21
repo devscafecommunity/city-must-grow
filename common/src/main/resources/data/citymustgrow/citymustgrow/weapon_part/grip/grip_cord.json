@@ -1,0 +1,12 @@
+{
+  "slot": "grip",
+  "families": [
+    "arming_sword",
+    "messer"
+  ],
+  "tags": [
+    "one_hand_grip"
+  ],
+  "mass": 80,
+  "length": 10
+}

@@ -1,0 +1,11 @@
+{
+  "slot": "grip",
+  "families": [
+    "two_handed_axe"
+  ],
+  "tags": [
+    "two_hand_shaft"
+  ],
+  "mass": 1100,
+  "length": 150
+}

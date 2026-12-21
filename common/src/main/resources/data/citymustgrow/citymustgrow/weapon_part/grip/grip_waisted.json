@@ -1,0 +1,11 @@
+{
+  "slot": "grip",
+  "families": [
+    "bastard_sword"
+  ],
+  "tags": [
+    "long_grip"
+  ],
+  "mass": 125,
+  "length": 19
+}

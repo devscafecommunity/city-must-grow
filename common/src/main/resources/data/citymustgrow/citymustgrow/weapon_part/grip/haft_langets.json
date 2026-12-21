@@ -1,0 +1,14 @@
+{
+  "slot": "grip",
+  "families": [
+    "one_handed_axe",
+    "mace",
+    "war_hammer"
+  ],
+  "tags": [
+    "one_hand_shaft"
+  ],
+  "mass": 380,
+  "length": 62,
+  "speed_multiplier": 0.98
+}
