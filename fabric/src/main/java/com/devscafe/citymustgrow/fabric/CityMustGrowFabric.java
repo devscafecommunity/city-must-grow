@@ -132,6 +132,8 @@ public final class CityMustGrowFabric implements ModInitializer {
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(PersonaReloadListener.ID, mod.personaReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(com.devscafe.citymustgrow.common.tavern.Companions.ID,
                 mod.companionReloadListener());
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloader(com.devscafe.citymustgrow.common.tavern.Visitors.ID,
+                mod.visitorReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(
                 com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID, mod.offersReloadListener());
         // Fabric fires for both interact packets; the positioned one (hit != null) always precedes the plain one.
@@ -198,8 +200,8 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.protocol.SheetAct.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.SheetAct.TYPE,
                 (payload, context) -> mod.onSheetAct(context.player(), payload));
-        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.TavernView.TYPE,
-                com.devscafe.citymustgrow.protocol.TavernView.CODEC);
+        PayloadTypeRegistry.playS2C().register(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE,
+                com.devscafe.citymustgrow.protocol.TavernTalk.CODEC);
         PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,
                 com.devscafe.citymustgrow.protocol.TavernAct.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernAct.TYPE,

@@ -350,7 +350,11 @@ public final class CityMustGrowGameTests {
             new Entry("retinue_archers_hit_by_their_comrades_arrows_neither_bleed_nor_brawl",
                     FriendlyFireGameTests::retinueArchersHitByTheirComradesArrowsNeitherBleedNorBrawl),
             new Entry("guards_hit_by_other_guards_arrows_neither_bleed_nor_brawl",
-                    FriendlyFireGameTests::guardsHitByOtherGuardsArrowsNeitherBleedNorBrawl));
+                    FriendlyFireGameTests::guardsHitByOtherGuardsArrowsNeitherBleedNorBrawl),
+            new Entry("the_taverns_people_are_there_in_body_and_are_hired_from_where_they_stand",
+                    TavernLifeGameTests::theTavernsPeopleAreThereInBodyAndAreHiredFromWhereTheyStand),
+            new Entry("the_spawners_wandering_trader_makes_way_for_the_taverns_merchant",
+                    TavernLifeGameTests::theSpawnersWanderingTraderMakesWayForTheTavernsMerchant));
 
     private CityMustGrowGameTests() {
     }

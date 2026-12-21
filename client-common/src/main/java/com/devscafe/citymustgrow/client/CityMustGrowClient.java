@@ -116,14 +116,13 @@ public final class CityMustGrowClient {
                 CityMustGrowClient::send));
     }
 
-    /** The server sent a tavern (its keeper was used, or a hire was answered): refreshed in place if it is open. */
-    public void onTavern(com.devscafe.citymustgrow.protocol.TavernView tavern) {
+    /** The server sent a talk in a tavern (someone there was used, or an act answered): refreshed in place if it is open. */
+    public void onTavernTalk(com.devscafe.citymustgrow.protocol.TavernTalk talk) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.tavern.TavernScreen screen
-                && screen.tavern().tavern().equals(tavern.tavern())) {
-            screen.update(tavern);
+        if (minecraft.screen instanceof com.devscafe.citymustgrow.client.tavern.TavernTalkScreen screen && screen.with(talk)) {
+            screen.update(talk);
         } else {
-            minecraft.setScreen(new com.devscafe.citymustgrow.client.tavern.TavernScreen(tavern, CityMustGrowClient::send));
+            minecraft.setScreen(new com.devscafe.citymustgrow.client.tavern.TavernTalkScreen(talk, CityMustGrowClient::send));
         }
     }
 

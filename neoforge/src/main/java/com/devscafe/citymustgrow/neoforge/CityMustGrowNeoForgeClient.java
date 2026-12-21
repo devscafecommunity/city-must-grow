@@ -52,7 +52,7 @@ public final class CityMustGrowNeoForgeClient {
             event.register(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE, (payload, context) -> client.onGarrisonPanel(payload));
             event.register(BuildZones.TYPE, (payload, context) -> client.onBuildZones(payload));
             event.register(com.devscafe.citymustgrow.protocol.KingdomMap.TYPE, (payload, context) -> client.onKingdomMap(payload));
-            event.register(com.devscafe.citymustgrow.protocol.TavernView.TYPE, (payload, context) -> client.onTavern(payload));
+            event.register(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE, (payload, context) -> client.onTavernTalk(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> {
             event.registerAboveAll(VillageHud.ID, client.hud()::render);

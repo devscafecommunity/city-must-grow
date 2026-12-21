@@ -98,6 +98,8 @@ public final class CityMustGrowNeoForge {
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.tavern.Companions.ID, mod.companionReloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.tavern.Visitors.ID, mod.visitorReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID,
                         mod.offersReloadListener()));
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
@@ -418,7 +420,7 @@ public final class CityMustGrowNeoForge {
                                 mod.onSheetAct(player, payload);
                             }
                         })
-                .playToClient(com.devscafe.citymustgrow.protocol.TavernView.TYPE, com.devscafe.citymustgrow.protocol.TavernView.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE, com.devscafe.citymustgrow.protocol.TavernTalk.CODEC)
                 .playToServer(com.devscafe.citymustgrow.protocol.TavernAct.TYPE, com.devscafe.citymustgrow.protocol.TavernAct.CODEC,
                         (payload, context) -> {
                             if (context.player() instanceof ServerPlayer player) {

@@ -22,6 +22,7 @@ import com.devscafe.citymustgrow.core.structure.Palettes;
 import com.devscafe.citymustgrow.core.structure.StructureRecipe;
 import com.devscafe.citymustgrow.core.structure.Structures;
 import com.devscafe.citymustgrow.core.tavern.Hiring;
+import com.devscafe.citymustgrow.core.tavern.Presence;
 import com.devscafe.citymustgrow.core.tavern.Retinue;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.core.village.Lot;
@@ -64,16 +65,40 @@ final class TavernGameTests {
     }
 
     /** A town of {@link #PEOPLE}, fed and roomy, saved with the level, whose tavern lot has its north-west corner at {@code origin}. */
-    private record Town(Village village, Lot lot, StructureRecipe recipe) {
+    record Town(Village village, Lot lot, StructureRecipe recipe) {
     }
 
-    private static Town town(GameTestHelper helper, String name, BlockPos origin) {
+    static Town town(GameTestHelper helper, String name, BlockPos origin) {
         return town(helper, name, origin, VillageLevel.TOWN);
     }
 
     private static Town town(GameTestHelper helper, String name, BlockPos origin, int villageLevel) {
+        return town(helper, name, origin, villageLevel, new VillageId(UUID.randomUUID()));
+    }
+
+    /**
+     * A standing town tavern whose taproom today holds what {@code wanted} asks («taberna viva»: who
+     * is in goes by the day, and a tavern's own draw by its village): the first of a fixed row of
+     * villages whose day it is.
+     */
+    static Town lively(GameTestHelper helper, String name, BlockPos origin, java.util.function.Predicate<Presence.Today> wanted) {
+        var mod = CityMustGrow.running().orElseThrow();
         var level = helper.getLevel();
-        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(SettlementScanner.position(origin),
+        for (int attempt = 0; attempt < 96; attempt++) {
+            var town = town(helper, name, origin, VillageLevel.TOWN, new VillageId(new UUID(name.hashCode(), attempt)));
+            stands(helper, town);
+            var tavern = TavernPlaces.of(level, town.village().id()).orElseThrow();
+            if (wanted.test(mod.taverns().today(level, tavern))) {
+                return town;
+            }
+            forget(helper, town);
+        }
+        throw helper.assertionException(net.minecraft.network.chat.Component.literal("no village of " + name + " has its day today"));
+    }
+
+    private static Town town(GameTestHelper helper, String name, BlockPos origin, int villageLevel, VillageId id) {
+        var level = helper.getLevel();
+        var village = Village.found(id, VillageSite.at(SettlementScanner.position(origin),
                 Landscape.PLAINS), name, level.getSeed(), level.getGameTime());
         for (int i = 0; i < PEOPLE; i++) {
             village.census().arrive(village.day());
@@ -91,35 +116,36 @@ final class TavernGameTests {
     }
 
     /** The town's tavern stands: its lot is in its plan, built from its recipe. */
-    private static void stands(GameTestHelper helper, Town town) {
+    static void stands(GameTestHelper helper, Town town) {
         town.village().plan().add(town.lot());
         villages(helper).save(town.village());
         helper.getLevel().getDataStorage().computeIfAbsent(WorksSavedData.TYPE).finished(town.village().id(), town.lot(),
                 town.recipe().id(), 0);
     }
 
-    private static void forget(GameTestHelper helper, Town town) {
+    static void forget(GameTestHelper helper, Town town) {
         var level = helper.getLevel();
         level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE).forget(town.village().id(), town.lot());
         villages(helper).remove(town.village().id());
         keepers(level, town).forEach(Actor::discard);
+        CityMustGrow.running().orElseThrow().taverns().folk().clear(town.village().id());
     }
 
     /** The lowest corner of the test's box, so a structure laid from it stays inside however the test is turned. */
-    private static BlockPos corner(GameTestHelper helper, int inset) {
+    static BlockPos corner(GameTestHelper helper, int inset) {
         var a = helper.absolutePos(new BlockPos(inset, 0, inset));
         var b = helper.absolutePos(new BlockPos(23 - inset, 0, 23 - inset));
         return new BlockPos(Math.min(a.getX(), b.getX()), a.getY(), Math.min(a.getZ(), b.getZ()));
     }
 
-    private static List<Actor> keepers(ServerLevel level, Town town) {
+    static List<Actor> keepers(ServerLevel level, Town town) {
         return level.getEntitiesOfClass(Actor.class, new AABB(town.lot().origin().x() - 16, town.lot().origin().y() - 4,
                         town.lot().origin().z() - 16, town.lot().maxX() + 16, town.lot().origin().y() + 16, town.lot().maxZ() + 16),
                 actor -> actor.persona().filter(Taverns.KEEPER::equals).isPresent()
                         && actor.village().filter(town.village().id()::equals).isPresent());
     }
 
-    private static ServerPlayer player(GameTestHelper helper, String name, BlockPos at, int emeralds) {
+    static ServerPlayer player(GameTestHelper helper, String name, BlockPos at, int emeralds) {
         var player = GameTestSupport.connectPlayer(helper, name);
         player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         if (emeralds > 0) {
@@ -131,7 +157,7 @@ final class TavernGameTests {
         return player;
     }
 
-    private static void leave(GameTestHelper helper, ServerPlayer... players) {
+    static void leave(GameTestHelper helper, ServerPlayer... players) {
         var mod = CityMustGrow.running().orElseThrow();
         for (var player : players) {
             Taverns.data(helper.getLevel()).put(player.getUUID(), Retinue.NONE);
@@ -140,7 +166,7 @@ final class TavernGameTests {
         }
     }
 
-    private static BlockPos keeperSpot(GameTestHelper helper, Town town) {
+    static BlockPos keeperSpot(GameTestHelper helper, Town town) {
         return TavernPlaces.of(helper.getLevel(), town.village().id()).orElseThrow().keeper();
     }
 
@@ -191,14 +217,25 @@ final class TavernGameTests {
         var player = player(helper, "tavern-goer", spot, 0);
         var used = mod.onEntityUse(player, InteractionHand.MAIN_HAND, keepers.getFirst());
         helper.assertTrue(used == InteractionResult.SUCCESS, "using the keeper is the tavern's: " + used);
-        helper.assertTrue(mod.onEntityUse(player, InteractionHand.OFF_HAND, keepers.getFirst()) == InteractionResult.PASS,
+        // «Taberna viva»: the keeper is a plain seller of the tavern's goods, no more the hiring board.
+        helper.assertTrue(player.containerMenu instanceof com.devscafe.citymustgrow.protocol.TradeMenu trade
+                        && trade.getOffers().size() >= 5
+                        && trade.getOffers().stream().anyMatch(offer -> offer.getResult().is(Items.HONEY_BOTTLE)),
+                "the keeper sells drink and food: " + player.containerMenu);
+        player.closeContainer();
+        helper.assertTrue(mod.onEntityUse(player, InteractionHand.OFF_HAND, keepers.getFirst()) == InteractionResult.SUCCESS
+                        && !(player.containerMenu instanceof com.devscafe.citymustgrow.protocol.TradeMenu),
                 "the off hand opens nothing more");
         var view = mod.taverns().view(player, town.village().id()).orElseThrow();
         helper.assertTrue(view.bands().size() == 3 && view.village().equals("Taberneira") && view.cap() == 4,
                 "this week's three bands, for a player of four men: " + view.bands());
+        var today = mod.taverns().today(level, TavernPlaces.of(level, town.village().id()).orElseThrow());
         helper.assertTrue(view.bands().stream().noneMatch(band -> band.verdict() == TavernView.Verdict.OK)
-                        && view.bands().stream().anyMatch(band -> band.verdict() == TavernView.Verdict.PURSE),
-                "a player with no emeralds can hire none: " + view.bands().stream().map(TavernView.Band::verdict).toList());
+                        && view.bands().stream().allMatch(band -> today.bands().contains(band.index())
+                        ? band.verdict() == TavernView.Verdict.PURSE || band.verdict() == TavernView.Verdict.FULL
+                        : band.verdict() == TavernView.Verdict.GONE),
+                "a player with no emeralds can hire none, and a band not in today none at all: "
+                        + view.bands().stream().map(TavernView.Band::verdict).toList() + " " + today);
 
         leave(helper, player);
         forget(helper, town);
@@ -212,8 +249,7 @@ final class TavernGameTests {
     static void aMercenaryBandIsHiredAndFollowsItsPlayer(GameTestHelper helper) {
         var mod = CityMustGrow.running().orElseThrow();
         var level = helper.getLevel();
-        var town = town(helper, "Mercenaria", corner(helper, 2));
-        stands(helper, town);
+        var town = lively(helper, "Mercenaria", corner(helper, 2), today -> !today.bands().isEmpty());
         var spot = keeperSpot(helper, town);
         var player = player(helper, "band-hirer", spot, 128);
         // Leadership enough to lead the biggest band a town's tavern has.
@@ -282,12 +318,12 @@ final class TavernGameTests {
     static void aCompanionJoinsOnePlayerOnlyOncePerWorld(GameTestHelper helper) {
         var mod = CityMustGrow.running().orElseThrow();
         var level = helper.getLevel();
-        var town = town(helper, "Companheira", corner(helper, 2));
-        stands(helper, town);
+        var town = lively(helper, "Companheira", corner(helper, 2), today -> !today.companions().isEmpty());
         var spot = keeperSpot(helper, town);
         var seated = mod.taverns().seated(level).getOrDefault(town.village().id(), List.of());
         helper.assertTrue(!seated.isEmpty(), "companions sit in the tavern this week: " + mod.taverns().seated(level));
-        var companion = seated.getFirst();
+        var downstairs = mod.taverns().today(level, TavernPlaces.of(level, town.village().id()).orElseThrow()).companions();
+        var companion = seated.stream().filter(sitting -> downstairs.contains(sitting.id())).findFirst().orElseThrow();
         var keeperAt = keeperSpot(helper, town);
         helper.assertTrue(mod.taverns().parties(level).stream().anyMatch(party -> party.kind().equals(Taverns.TAVERN_PARTY)
                         && party.x() == keeperAt.getX() && party.z() == keeperAt.getZ() && party.name().contains(companion.name())
