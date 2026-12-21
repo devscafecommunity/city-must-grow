@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "grip_cord"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "sword/grip_cord"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}

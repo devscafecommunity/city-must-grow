@@ -262,6 +262,22 @@ public final class CityMustGrowNeoForge {
                 helper.register(com.devscafe.citymustgrow.common.weapon.WeaponItem.KEY, item);
                 com.devscafe.citymustgrow.common.weapon.WeaponItem.bind(item);
             });
+            // The forge (phase 2): its stations, the metal on its way, the tools and the bench's menu.
+            event.register(Registries.DATA_COMPONENT_TYPE, helper ->
+                    com.devscafe.citymustgrow.common.forge.ForgeContent.components((id, type) -> register(helper, id, type)));
+            event.register(Registries.BLOCK, helper -> com.devscafe.citymustgrow.common.forge.ForgeContent.blocks(helper::register));
+            event.register(Registries.ITEM, helper -> com.devscafe.citymustgrow.common.forge.ForgeContent.items(helper::register));
+            event.register(Registries.BLOCK_ENTITY_TYPE, helper -> {
+                var type = new BlockEntityType<>(com.devscafe.citymustgrow.common.forge.StationBlockEntity::new,
+                        java.util.Set.copyOf(com.devscafe.citymustgrow.common.forge.ForgeContent.holdingBlocks()));
+                helper.register(com.devscafe.citymustgrow.common.forge.ForgeContent.ENTITY_KEY, type);
+                com.devscafe.citymustgrow.common.forge.ForgeContent.bind(type);
+            });
+            event.register(Registries.MENU, helper -> {
+                var menu = new MenuType<>(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.KEY, menu);
+                com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.bind(menu);
+            });
             event.register(Registries.CREATIVE_MODE_TAB, helper -> {
                 for (var tab : com.devscafe.citymustgrow.common.item.CreativeTabs.values()) {
                     helper.register(tab.key(), net.minecraft.world.item.CreativeModeTab.builder()
@@ -272,6 +288,12 @@ public final class CityMustGrowNeoForge {
                 }
             });
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> void register(net.neoforged.neoforge.registries.RegisterEvent.RegisterHelper<T> helper,
+                                     net.minecraft.resources.Identifier id, Object value) {
+        helper.register(id, (T) value);
     }
 
     private static void registerKingdomMap(IEventBus modBus) {

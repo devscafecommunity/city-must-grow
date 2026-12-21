@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:stick",
+    "minecraft:stick"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "shaft_pole"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "pole/shaft_pole"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}

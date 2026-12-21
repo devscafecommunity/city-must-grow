@@ -85,7 +85,7 @@ public enum CreativeTabs {
                     }
                 }
             }
-            case FORGE -> stacks.add(new ItemStack(OwnProfession.CHARCOAL_BURNER.block()));
+            case FORGE -> stacks.addAll(forge());
             case WEAPONS -> stacks.addAll(sampleWeapons());
             case GARMENTS -> {
                 for (var piece : Wearables.all()) {
@@ -113,6 +113,34 @@ public enum CreativeTabs {
                 }
                 nth++;
             }
+        }
+        return stacks;
+    }
+
+    /**
+     * The forge's tab: the charcoal kiln, the six stations in the order metal visits them, the tools,
+     * a bloom and a workpiece of each metal, and every part (the metal ones in wrought iron).
+     */
+    public static List<ItemStack> forge() {
+        var stacks = new ArrayList<ItemStack>();
+        stacks.add(new ItemStack(OwnProfession.CHARCOAL_BURNER.block()));
+        if (!com.devscafe.citymustgrow.common.forge.ForgeContent.bound()) {
+            return stacks;
+        }
+        for (var station : com.devscafe.citymustgrow.common.forge.Station.values()) {
+            stacks.add(new ItemStack(station.block()));
+        }
+        stacks.add(new ItemStack(com.devscafe.citymustgrow.common.forge.ForgeContent.item(com.devscafe.citymustgrow.common.forge.ForgeContent.HAMMER)));
+        stacks.add(new ItemStack(com.devscafe.citymustgrow.common.forge.ForgeContent.item(com.devscafe.citymustgrow.common.forge.ForgeContent.TONGS)));
+        var armoury = Armouries.current();
+        for (var material : armoury.materials()) {
+            stacks.add(com.devscafe.citymustgrow.common.forge.MetalItem.bloom(material.id()));
+        }
+        for (var material : armoury.materials()) {
+            stacks.add(com.devscafe.citymustgrow.common.forge.MetalItem.workpiece(material.id(), 2));
+        }
+        for (var part : armoury.parts()) {
+            stacks.add(com.devscafe.citymustgrow.common.forge.MetalItem.part(part.id(), part.metal() ? "wrought_iron" : "", SAMPLE_QUALITY));
         }
         return stacks;
     }

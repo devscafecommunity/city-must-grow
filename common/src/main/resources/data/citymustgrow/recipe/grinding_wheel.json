@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "SIS",
+    "L L"
+  ],
+  "key": {
+    "S": "minecraft:stone",
+    "I": "minecraft:iron_ingot",
+    "L": "#minecraft:logs"
+  },
+  "result": {
+    "id": "citymustgrow:grinding_wheel",
+    "count": 1
+  }
+}

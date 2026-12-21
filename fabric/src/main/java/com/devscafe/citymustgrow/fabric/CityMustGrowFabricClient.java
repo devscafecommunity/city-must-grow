@@ -50,6 +50,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         EntityRenderers.<Actor>register(ActorType.get(), ActorRenderer::new);
         MenuScreens.register(ContractMenu.type(), ContractScreen::new);
         MenuScreens.register(VillageChestMenu.type(), VillageChestScreen::new);
+        MenuScreens.register(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.type(),
+                com.devscafe.citymustgrow.client.forge.ArmourersBenchScreen::new);
         ClientPlayNetworking.registerGlobalReceiver(VillageStatus.TYPE,
                 (payload, context) -> client.onVillageStatus(payload));
         ClientPlayNetworking.registerGlobalReceiver(VillageBook.TYPE,

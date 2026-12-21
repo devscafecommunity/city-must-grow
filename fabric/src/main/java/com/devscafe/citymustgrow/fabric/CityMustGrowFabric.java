@@ -65,6 +65,7 @@ public final class CityMustGrowFabric implements ModInitializer {
         com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(kingdomMap);
         registerPilgrimsGarb();
         registerWeapons();
+        registerForge();
         registerCreativeTabs();
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
@@ -167,6 +168,21 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.common.weapon.WeaponComponent.create()));
         com.devscafe.citymustgrow.common.weapon.WeaponItem.bind(Registry.register(BuiltInRegistries.ITEM,
                 com.devscafe.citymustgrow.common.weapon.WeaponItem.KEY, com.devscafe.citymustgrow.common.weapon.WeaponItem.create()));
+    }
+
+    /** The forge (decision forja-e-armas, phase 2): its stations, the metal on its way, the tools and the bench's menu. */
+    private static void registerForge() {
+        com.devscafe.citymustgrow.common.forge.ForgeContent.components((id, type) ->
+                Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id, type));
+        com.devscafe.citymustgrow.common.forge.ForgeContent.blocks((key, block) -> Registry.register(BuiltInRegistries.BLOCK, key, block));
+        com.devscafe.citymustgrow.common.forge.ForgeContent.items((key, item) -> Registry.register(BuiltInRegistries.ITEM, key, item));
+        com.devscafe.citymustgrow.common.forge.ForgeContent.bind(Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                com.devscafe.citymustgrow.common.forge.ForgeContent.ENTITY_KEY,
+                FabricBlockEntityTypeBuilder.create(com.devscafe.citymustgrow.common.forge.StationBlockEntity::new,
+                        com.devscafe.citymustgrow.common.forge.ForgeContent.holdingBlocks().toArray(net.minecraft.world.level.block.Block[]::new)).build()));
+        com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.bind(Registry.register(BuiltInRegistries.MENU,
+                com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.KEY,
+                new MenuType<>(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu::new, FeatureFlags.VANILLA_SET)));
     }
 
     /** The mod's own creative tabs; what goes in each is {@code CreativeTabs}' to say, for both loaders. */

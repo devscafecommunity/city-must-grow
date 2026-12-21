@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:leather"
+  ],
+  "result": {
+    "id": "citymustgrow:weapon_part",
+    "count": 1,
+    "components": {
+      "citymustgrow:piece": {
+        "part": "grip_leather"
+      },
+      "minecraft:custom_model_data": {
+        "strings": [
+          "sword/grip_leather"
+        ],
+        "colors": [
+          -1
+        ]
+      }
+    }
+  }
+}

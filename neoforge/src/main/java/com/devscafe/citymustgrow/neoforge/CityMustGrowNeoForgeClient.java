@@ -64,6 +64,8 @@ public final class CityMustGrowNeoForgeClient {
         modBus.addListener(RegisterMenuScreensEvent.class, event -> {
             event.register(ContractMenu.type(), ContractScreen::new);
             event.register(VillageChestMenu.type(), VillageChestScreen::new);
+            event.register(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.type(),
+                    com.devscafe.citymustgrow.client.forge.ArmourersBenchScreen::new);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> event.<Actor>registerEntityRenderer(ActorType.get(), ActorRenderer::new));

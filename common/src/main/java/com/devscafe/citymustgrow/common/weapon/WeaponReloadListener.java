@@ -21,6 +21,7 @@ public final class WeaponReloadListener extends SimplePreparableReloadListener<A
     @Override
     protected void apply(Armoury loaded, ResourceManager resources, ProfilerFiller profiler) {
         Armouries.use(loaded);
+        com.devscafe.citymustgrow.common.forge.ForgeRules.load(resources);
         CityMustGrow.LOG.info("City Must Grow weapons loaded: {} families, {} parts, {} materials, {} qualities",
                 loaded.families().size(), loaded.parts().size(), loaded.materials().size(), loaded.qualities().size());
     }
