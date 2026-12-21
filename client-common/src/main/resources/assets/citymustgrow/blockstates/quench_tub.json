@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "holding=false,lit=false": {
+      "model": "citymustgrow:block/quench_tub"
+    },
+    "holding=true,lit=false": {
+      "model": "citymustgrow:block/quench_tub_filled"
+    },
+    "holding=false,lit=true": {
+      "model": "citymustgrow:block/quench_tub"
+    },
+    "holding=true,lit=true": {
+      "model": "citymustgrow:block/quench_tub_filled"
+    }
+  }
+}

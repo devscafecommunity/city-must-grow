@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TTT",
+    "T T",
+    "TCT"
+  ],
+  "key": {
+    "T": "minecraft:terracotta",
+    "C": "minecraft:charcoal"
+  },
+  "result": {
+    "id": "citymustgrow:bloomery",
+    "count": 1
+  }
+}

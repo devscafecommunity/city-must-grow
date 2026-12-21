@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IL",
+    "PP",
+    "PP"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "L": "minecraft:leather",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "citymustgrow:armourers_bench",
+    "count": 1
+  }
+}

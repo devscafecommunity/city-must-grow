@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "holding=false,lit=false": {
+      "model": "citymustgrow:block/smiths_anvil"
+    },
+    "holding=true,lit=false": {
+      "model": "citymustgrow:block/smiths_anvil_holding"
+    },
+    "holding=false,lit=true": {
+      "model": "citymustgrow:block/smiths_anvil"
+    },
+    "holding=true,lit=true": {
+      "model": "citymustgrow:block/smiths_anvil_holding"
+    }
+  }
+}

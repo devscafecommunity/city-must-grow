@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "lit=false,holding=false": {
+      "model": "citymustgrow:block/bloomery"
+    },
+    "lit=false,holding=true": {
+      "model": "citymustgrow:block/bloomery_full"
+    },
+    "lit=true,holding=false": {
+      "model": "citymustgrow:block/bloomery_lit"
+    },
+    "lit=true,holding=true": {
+      "model": "citymustgrow:block/bloomery_lit"
+    }
+  }
+}
