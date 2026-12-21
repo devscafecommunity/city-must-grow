@@ -121,6 +121,8 @@ public final class RetinueBodies {
         body.applyPersona(look.persona());
         body.makeEphemeral();
         body.addTag(TAG);
+        // On their player's side: no comrade's stray arrow sets them on one another, nor on the player.
+        body.leadBy(player.getUUID());
         body.setCustomName(look.name());
         body.setCustomNameVisible(true);
         look.sex().ifPresent(body::sex);

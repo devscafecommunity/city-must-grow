@@ -346,7 +346,11 @@ public final class CityMustGrowGameTests {
             new Entry("unpaid_followers_leave_and_paid_ones_stay",
                     TavernGameTests::unpaidFollowersLeaveAndPaidOnesStay),
             new Entry("a_companion_joins_one_player_only_once_per_world",
-                    TavernGameTests::aCompanionJoinsOnePlayerOnlyOncePerWorld));
+                    TavernGameTests::aCompanionJoinsOnePlayerOnlyOncePerWorld),
+            new Entry("retinue_archers_hit_by_their_comrades_arrows_neither_bleed_nor_brawl",
+                    FriendlyFireGameTests::retinueArchersHitByTheirComradesArrowsNeitherBleedNorBrawl),
+            new Entry("guards_hit_by_other_guards_arrows_neither_bleed_nor_brawl",
+                    FriendlyFireGameTests::guardsHitByOtherGuardsArrowsNeitherBleedNorBrawl));
 
     private CityMustGrowGameTests() {
     }
