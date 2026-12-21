@@ -258,6 +258,17 @@ public final class PhysicalWork {
         return cartography.walkOf(village);
     }
 
+    /** How many guards a village has to watch its wall's gateways ({@link LevelCartography#guardedBy}). */
+    public PhysicalWork guardedBy(java.util.function.Function<Village, Integer> guardsFor) {
+        cartography.guardedBy(guardsFor);
+        return this;
+    }
+
+    /** The gaps of the village's wall ({@link LevelCartography#gatesOf}). */
+    public List<Position> gatesOf(Village village) {
+        return cartography.gatesOf(village);
+    }
+
     /** A walk to the next bridge deck or wall column, laying it there. */
     private Optional<WorkerTask> errandFor(Village village, WorkerBody body, BlockPos near) {
         return cartography.next(village, near).map(spot -> new ErrandTask(body, spot, () -> {

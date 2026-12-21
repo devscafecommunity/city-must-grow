@@ -169,6 +169,8 @@ public final class LevelDefense {
     private final TroopsSavedData troops;
     private final Map<VillageId, VillageDefense> defenses = new HashMap<>();
     private final Map<VillageId, Report> reports = new HashMap<>();
+    /** The gaps of each village's wall, for {@code GateDuty}: unlimited until wired by {@link #gatedBy}. */
+    private java.util.function.Function<Village, List<Position>> gatesFor = village -> List.of();
     /** When each village was first watched since the server started: its garrison comes half a minute later. */
     private final Map<VillageId, Long> firstSeen = new HashMap<>();
     /** Since when each garrisoned village has been without its spotter. */
@@ -229,6 +231,16 @@ public final class LevelDefense {
      */
     public LevelDefense mannedOn(java.util.function.Function<Village, WallWalk> walls) {
         scan.wallsFrom(walls);
+        return this;
+    }
+
+    /**
+     * The gaps of each village's wall ("muralhas e guardas"): each gets a sentinel ({@code GateDuty},
+     * wired at every step so an opening left for its people is never left unwatched). None until
+     * this is called.
+     */
+    public LevelDefense gatedBy(java.util.function.Function<Village, List<Position>> gatesFor) {
+        this.gatesFor = gatesFor;
         return this;
     }
 
@@ -392,7 +404,7 @@ public final class LevelDefense {
         if (watch.bellRinging()) {
             defense.soundAlarm(now);
         }
-        var orders = defense.step(watch.situation(now));
+        var orders = defense.step(watch.situation(now), gatesFor.apply(watch.village()));
         var raid = Optional.ofNullable(level.getRaidAt(watch.center())).filter(Raid::isActive);
         // R3.11: between two waves, with nothing left to fight, the guards regroup at the rally
         // point (the archers keep their posts) and wait for the next wave together.
@@ -815,17 +827,59 @@ public final class LevelDefense {
 
     /** A grown villager of the village (unemployed first) becomes a guard actor of {@code persona}. */
     private Optional<PathfinderMob> enlist(VillageWatch watch, Persona persona) {
-        var village = watch.village();
+        return enlist(watch.village(), watch.center(), persona);
+    }
+
+    /** As above, without a watch: anywhere a guard may be hired for a village directly (a player's emeralds, not a watch step). */
+    private Optional<PathfinderMob> enlist(Village village, BlockPos center, Persona persona) {
         return Offices.recruits(level, village).stream().findFirst().map(recruit -> {
             var actor = Offices.enlist(level, village, recruit, persona);
             kitFromStock(persona, village);
             actor.serve(village.id(), village.name(), persona);
             actor.setCustomName(Offices.name(village.census().find(recruit.person().id()).orElseThrow(),
                     actor.getCustomName()));
-            actor.setHomeTo(watch.center(), ACTOR_HOME_RADIUS);
+            actor.setHomeTo(center, ACTOR_HOME_RADIUS);
             CityMustGrow.LOG.info("{} enlists {} as {}", village.name(), recruit.person().fullName(), persona.id());
             return actor;
         });
+    }
+
+    /**
+     * The player pays emeralds, out of their own purse, to hire a guard of {@code archetype}
+     * outright for the village a strategist's table at {@code pos} stands in, when it has room for
+     * one more and the player can pay ("muralhas e guardas"): any troop the village could field may
+     * be hired this way, at its own price ({@link GuardRecruitment#emeraldPrice}), paid for the kit
+     * it already wears. Returns why it failed ({@code no_village}, {@code full}, {@code poor},
+     * {@code no_recruit}), or empty once hired.
+     */
+    public Optional<String> hireForEmeralds(ServerPlayer player, BlockPos pos, ResourceId archetype) {
+        var found = tableVillage(pos);
+        if (found.isEmpty()) {
+            return Optional.of("no_village");
+        }
+        var village = found.get();
+        if (rosters.hired(village.id()).size() >= guardCap(village)) {
+            return Optional.of("full");
+        }
+        var persona = personas.get(archetype);
+        if (persona.isEmpty() || !Offices.recruits(level, village).stream().findAny().isPresent()) {
+            return Optional.of("no_recruit");
+        }
+        long price = GuardRecruitment.emeraldPrice(archetype);
+        if (!com.devscafe.citymustgrow.common.tavern.Purse.take(player, (int) Math.min(Integer.MAX_VALUE, price))) {
+            return Optional.of("poor");
+        }
+        var center = village.site().center();
+        var guard = enlist(village, new BlockPos(center.x(), center.y(), center.z()), persona.get());
+        if (guard.isEmpty()) {
+            player.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD,
+                    (int) price));
+            return Optional.of("no_recruit");
+        }
+        rosters.hire(village.id(), guard.get().getUUID(), level.getGameTime());
+        villages.save(village);
+        CityMustGrow.LOG.info("{} hires a guard of {} for {} emeralds, paid by a player", village.name(), archetype, price);
+        return Optional.empty();
     }
 
     /**
@@ -919,7 +973,7 @@ public final class LevelDefense {
                     var anchor = new com.devscafe.citymustgrow.protocol.MarketOffer.Anchor(pos.getX() + 0.5, pos.getY() + 0.5,
                             pos.getZ() + 0.5, StrategistTables.REACH);
                     return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor,
-                            personas, troops);
+                            personas, troops, content.get().recruitment());
                 });
     }
 
@@ -1197,6 +1251,7 @@ public final class LevelDefense {
 
     /** The garrison panel of {@code village}, kept open while the player stays by {@code anchor}. */
     public com.devscafe.citymustgrow.protocol.GarrisonPanel garrisonOf(Village village, com.devscafe.citymustgrow.protocol.MarketOffer.Anchor anchor) {
-        return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor, personas, troops);
+        return Garrisons.of(level, village, guardCap(village), report(village.id()), borrowedBy(village.id()), anchor, personas, troops,
+                content.get().recruitment());
     }
 }

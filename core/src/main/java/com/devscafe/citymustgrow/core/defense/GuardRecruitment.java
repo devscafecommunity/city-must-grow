@@ -3,6 +3,7 @@ package com.devscafe.citymustgrow.core.defense;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.core.village.Village;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -67,6 +68,22 @@ public record GuardRecruitment(List<Price> prices, int maxGuards, long cooldownT
     /** Soldier, archer, soldier, heavy: the line a village fields as it grows. */
     public static final List<ResourceId> DEFAULT_ARCHETYPES =
             List.of(GUARD_PERSONA, ARCHER_PERSONA, GUARD_PERSONA, HEAVY_PERSONA);
+
+    /**
+     * Emeralds a player pays, out of their own purse, to hire a guard of {@code archetype} outright
+     * when the village lacks one but has none to spare on its own ("muralhas e guardas"): any troop
+     * the village could field may be hired this way, at its own price — a cheap recruit, a dearer
+     * archer, the dearest heavy guard, paid for the kit it already wears.
+     */
+    public static final Map<ResourceId, Long> EMERALD_PRICES = Map.of(
+            GUARD_PERSONA, 6L,
+            ARCHER_PERSONA, 10L,
+            HEAVY_PERSONA, 16L);
+
+    /** What hiring a guard of {@code archetype} outright costs in emeralds: the plain guard's price for an unlisted one. */
+    public static long emeraldPrice(ResourceId archetype) {
+        return EMERALD_PRICES.getOrDefault(archetype, EMERALD_PRICES.get(GUARD_PERSONA));
+    }
 
     /** A single archetype: every guard is {@code persona}. */
     public GuardRecruitment(List<Price> prices, int maxGuards, long cooldownTicks, ResourceId persona) {

@@ -237,7 +237,8 @@ class VillagePayloadsTest {
                 new GarrisonPanel.Guard(44, "Brás Lopes", "citymustgrow:troop/desert/militia", false, "round", "minecraft:stone_spear",
                         3, 100, 2, 85, 80, List.of("citymustgrow:troop/desert/footman", "citymustgrow:troop/desert/spearman"),
                         "citymustgrow:troop/desert/spearman")),
-                1, List.of(new VillageBook.Count("minecraft:zombie", 3)), new VillageBook.Lately(4, 2, 0, 1), anchor);
+                1, List.of(new VillageBook.Count("minecraft:zombie", 3)), new VillageBook.Lately(4, 2, 0, 1), anchor,
+                List.of(new GarrisonPanel.Recruit("citymustgrow:guard", 6), new GarrisonPanel.Recruit("citymustgrow:archer", 10)));
         var buffer = buffer();
 
         CensusRequest.CODEC.encode(buffer, CensusRequest.INSTANCE);
@@ -246,12 +247,15 @@ class VillagePayloadsTest {
         var choice = new GarrisonBranch(44, "citymustgrow:troop/desert/footman");
         GarrisonBranch.CODEC.encode(buffer, choice);
         GarrisonBranch.CODEC.encode(buffer, new GarrisonBranch(44, ""));
+        var hire = new GarrisonHire("citymustgrow:archer");
+        GarrisonHire.CODEC.encode(buffer, hire);
 
         assertThat(CensusRequest.CODEC.decode(buffer)).isEqualTo(CensusRequest.INSTANCE);
         assertThat(CensusPanel.CODEC.decode(buffer)).isEqualTo(census);
         assertThat(GarrisonPanel.CODEC.decode(buffer)).isEqualTo(garrison);
         assertThat(GarrisonBranch.CODEC.decode(buffer)).isEqualTo(choice);
         assertThat(GarrisonBranch.CODEC.decode(buffer).branch()).as("the village chooses").isEmpty();
+        assertThat(GarrisonHire.CODEC.decode(buffer)).isEqualTo(hire);
         assertThat(buffer.readableBytes()).isZero();
         assertThat(census.freeBeds()).isEqualTo(7);
         assertThat(garrison.serving()).isEqualTo(2);

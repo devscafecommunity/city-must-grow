@@ -166,4 +166,19 @@ class GuardRecruitmentTest {
 
         org.assertj.core.api.Assertions.assertThat(recruitment.personaFor(1)).isEqualTo(custom);
     }
+
+    /** Any troop may be hired outright for emeralds: a cheap recruit, a dearer archer, the dearest heavy guard. */
+    @Test
+    void every_archetype_has_its_own_emerald_price_a_veteran_costs_more_than_a_recruit() {
+        assertThat(GuardRecruitment.emeraldPrice(GuardRecruitment.GUARD_PERSONA)).isPositive();
+        assertThat(GuardRecruitment.emeraldPrice(GuardRecruitment.ARCHER_PERSONA))
+                .as("an archer is a dearer hire than a plain recruit")
+                .isGreaterThan(GuardRecruitment.emeraldPrice(GuardRecruitment.GUARD_PERSONA));
+        assertThat(GuardRecruitment.emeraldPrice(GuardRecruitment.HEAVY_PERSONA))
+                .as("the heavy guard is the dearest of all")
+                .isGreaterThan(GuardRecruitment.emeraldPrice(GuardRecruitment.ARCHER_PERSONA));
+        assertThat(GuardRecruitment.emeraldPrice(com.devscafe.citymustgrow.api.ResourceId.parse("mymod:unknown")))
+                .as("an archetype with no price of its own costs a plain recruit's")
+                .isEqualTo(GuardRecruitment.emeraldPrice(GuardRecruitment.GUARD_PERSONA));
+    }
 }

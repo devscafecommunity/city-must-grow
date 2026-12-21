@@ -317,6 +317,9 @@ public final class CityMustGrowFabric implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.GarrisonBranch.TYPE, com.devscafe.citymustgrow.protocol.GarrisonBranch.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GarrisonBranch.TYPE,
                 (payload, context) -> mod.onGarrisonBranch(context.player(), payload));
+        PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.GarrisonHire.TYPE, com.devscafe.citymustgrow.protocol.GarrisonHire.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GarrisonHire.TYPE,
+                (payload, context) -> mod.onGarrisonHire(context.player(), payload));
         PayloadTypeRegistry.playC2S().register(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE, com.devscafe.citymustgrow.protocol.CensusRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE,
                 (payload, context) -> mod.onCensusRequest(context.player()));

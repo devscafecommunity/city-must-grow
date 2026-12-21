@@ -61,6 +61,14 @@ public final class VillageDefense {
     }
 
     public Orders step(Situation seen) {
+        return step(seen, List.of());
+    }
+
+    /**
+     * As {@link #step(Situation)}, with {@code gates} the village's wall gateways: each gets a
+     * sentinel ({@link GateDuty}), so an opening left for its people is never left unwatched.
+     */
+    public Orders step(Situation seen, List<Position> gates) {
         if (seen.raid()) {
             soundAlarm(seen.now());
         }
@@ -84,8 +92,8 @@ public final class VillageDefense {
         situation.guards().forEach(guard -> walkers.add(guard.id()));
         walkers.addAll(roundWalkers);
         rounds.keepOnly(walkers);
-        var guardOrders = calledBack(situation, commitment.apply(situation.now(), tactics.plan(situation, chased, alarm,
-                squad, Refuges.holdPoints(situation, civilianOrders), rounds, refuges), situation, chased));
+        var guardOrders = calledBack(situation, commitment.apply(situation.now(), GateDuty.apply(tactics.plan(situation, chased, alarm,
+                squad, Refuges.holdPoints(situation, civilianOrders), rounds, refuges), situation.guards(), gates), situation, chased));
         pursuit.follow(guardOrders, situation, situation.now());
         followToPosts(guardOrders, situation);
         return new Orders(guardOrders, civilianOrders);

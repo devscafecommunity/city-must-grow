@@ -484,6 +484,11 @@ public final class CityMustGrowNeoForge {
                         mod.onGarrisonBranch(player, payload);
                     }
                 })
+                .playToServer(com.devscafe.citymustgrow.protocol.GarrisonHire.TYPE, com.devscafe.citymustgrow.protocol.GarrisonHire.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onGarrisonHire(player, payload);
+                    }
+                })
                 .playToServer(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE, com.devscafe.citymustgrow.protocol.CensusRequest.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onCensusRequest(player);

@@ -300,7 +300,8 @@ public final class DimensionRuntime {
                         .mergingWithin(() -> config.get().mergeWithinBlocks()),
                 remember(workLater, new PhysicalWork(level, villages, blueprints, finishBuilding, defense::isOffDuty, personas,
                         java.util.Optional.of(() -> content.content().materials()))
-                        .shelteringWhen(village -> defense.underAttack(village.id()))),
+                        .shelteringWhen(village -> defense.underAttack(village.id()))
+                        .guardedBy(defense::guardCap)),
                 storehouses, blueprints, content, growth, network, defense, new LevelMerchants(level, villages),
                 colony, materializer,
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),

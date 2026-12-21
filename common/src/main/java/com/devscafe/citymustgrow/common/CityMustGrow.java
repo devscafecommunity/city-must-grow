@@ -405,6 +405,25 @@ public final class CityMustGrow {
                 .ifPresent(panel -> com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, panel));
     }
 
+    /**
+     * Loader hook: at the garrison panel the player pays emeralds to hire a guard outright
+     * (decision muralhas-e-guardas): any troop the village fields may be hired this way, at its own
+     * price, when the village has room for it and the player can pay. The panel is sent again
+     * either way, with a message if it failed.
+     */
+    public void onGarrisonHire(ServerPlayer player, com.devscafe.citymustgrow.protocol.GarrisonHire hire) {
+        var defense = runtime().flatMap(server -> server.dimension(player.level().dimension())).map(dimension -> dimension.defense());
+        if (defense.isEmpty()) {
+            return;
+        }
+        var archetype = com.devscafe.citymustgrow.api.ResourceId.parse(hire.archetype());
+        defense.get().hireForEmeralds(player, player.blockPosition(), archetype)
+                .ifPresent(reason -> player.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable("citymustgrow.garrison.hire." + reason), true));
+        defense.get().garrison(player.blockPosition())
+                .ifPresent(panel -> com.devscafe.citymustgrow.common.connection.ClientPayloads.send(player, panel));
+    }
+
     /** A strategist's table was used: the garrison panel of the village it stands in. */
     public void onStrategistTableUse(ServerPlayer player, BlockPos pos) {
         // Who uses the table commands the village: their leadership raises its guard cap (decision ficha-do-jogador).

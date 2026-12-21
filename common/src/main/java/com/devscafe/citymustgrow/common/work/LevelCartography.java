@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -111,6 +112,8 @@ public final class LevelCartography {
     private final Map<VillageId, Map<Position, Long>> notBefore = new HashMap<>();
     /** One gate for each gap of the village's ring: where its main street leads. */
     private final Map<VillageId, List<Position>> gates = new HashMap<>();
+    /** How many guards a village has to watch its wall's gateways: unlimited until wired by {@link #guardedBy}. */
+    private Function<Village, Integer> guardsFor = village -> Integer.MAX_VALUE;
     /** The ring's columns no way crosses: the main street never runs over them. */
     private final Map<VillageId, List<Position>> closed = new HashMap<>();
     private final LevelStreets streets;
@@ -189,6 +192,23 @@ public final class LevelCartography {
     }
 
     /**
+     * How many guards a village has to watch its wall's gateways ("muralhas e guardas"): the
+     * village opens only as many of its cardinal gateways as that allows ({@link Walls#gatesAllowed}),
+     * narrower and fewer breaches for a village short of guards, and each gets its sentinel
+     * ({@code GateDuty}, wired at the defense). Unlimited until this is called.
+     */
+    public LevelCartography guardedBy(Function<Village, Integer> guardsFor) {
+        this.guardsFor = guardsFor;
+        return this;
+    }
+
+    /** The gaps of the village's wall ({@link Streets#gates}): where its ways cross it, and the gateways cut on its axes (RP.6). */
+    public List<Position> gatesOf(Village village) {
+        wallOf(village);
+        return gates.getOrDefault(village.id(), List.of());
+    }
+
+    /**
      * The wall of whole blocks has its towers and gatehouses ({@link WallPieces}), drawn from
      * {@code blueprints} and paid for at the prices of {@code costs}. Without them the wall is
      * columns and stairs only.
@@ -223,7 +243,8 @@ public final class LevelCartography {
             var passages = started(village).stream().flatMap(piece -> piece.passage().stream())
                     .filter(column -> !onAxis(column, village.site().center())).collect(java.util.stream.Collectors.toSet());
             var crossed = whole.stream().filter(column -> isCrossed(column) || passages.contains(column)).toList();
-            var wall = crossed.size() >= MIN_WAY_GATES ? whole : Walls.outline(points, village.site().center());
+            var wall = crossed.size() >= MIN_WAY_GATES ? whole
+                    : Walls.outline(points, village.site().center(), Walls.gatesAllowed(guardsFor.apply(village)));
             walls.put(village.id(), wall);
             rings.put(village.id(), whole);
             plans.remove(village.id());

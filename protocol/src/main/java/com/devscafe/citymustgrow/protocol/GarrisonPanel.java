@@ -9,7 +9,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /**
  * Server to client, when the player uses a strategist's table: the village's garrison (decision
  * villagers-oficios-e-governacao §5). Who defends it, with what, doing what; how many it may field;
- * what threatens it now and lately. Ids, not text. Read-only.
+ * what threatens it now and lately. Ids, not text. Read-only except for who the village may hire
+ * outright for the player's own emeralds ({@link #recruits}, decision muralhas-e-guardas).
  *
  * @param village  the village's name
  * @param cap      the most guards it may field now; {@code population} its people
@@ -19,9 +20,11 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param threats  the hostiles it knows of now, by entity type id
  * @param lately   what threatened it these last days
  * @param anchor   where the table is: the screen closes when the player walks away
+ * @param recruits the troops the player may hire outright with emeralds ({@link GarrisonHire}), each at its own price
  */
 public record GarrisonPanel(String village, int cap, int population, boolean alarm, List<Guard> guards, int golems,
-                            List<VillageBook.Count> threats, VillageBook.Lately lately, MarketOffer.Anchor anchor)
+                            List<VillageBook.Count> threats, VillageBook.Lately lately, MarketOffer.Anchor anchor,
+                            List<Recruit> recruits)
         implements CustomPacketPayload {
 
     /**
@@ -119,6 +122,27 @@ public record GarrisonPanel(String village, int cap, int population, boolean ala
         }
     }
 
+    /**
+     * One the village could hire outright for emeralds, paid by the player ({@link GarrisonHire}):
+     * a cheap recruit, a dearer archer, the dearest heavy guard.
+     *
+     * @param archetype the persona id this would hire ({@code citymustgrow:guard}, {@code citymustgrow:archer}...)
+     * @param price     the emeralds it costs, out of the player's own purse
+     */
+    public record Recruit(String archetype, long price) {
+
+        static final StreamCodec<FriendlyByteBuf, Recruit> CODEC = StreamCodec.of(
+                (buffer, recruit) -> {
+                    buffer.writeUtf(recruit.archetype(), Wire.MAX_STRING);
+                    buffer.writeVarLong(recruit.price());
+                },
+                buffer -> new Recruit(Wire.readString(buffer), buffer.readVarLong()));
+
+        public Recruit {
+            Objects.requireNonNull(archetype, "archetype");
+        }
+    }
+
     public static final Type<GarrisonPanel> TYPE = new Type<>(ProtocolVersion.channel("garrison_panel"));
 
     public static final StreamCodec<FriendlyByteBuf, GarrisonPanel> CODEC = StreamCodec.of(
@@ -132,10 +156,18 @@ public record GarrisonPanel(String village, int cap, int population, boolean ala
                 Wire.writeList(buffer, panel.threats(), VillageBook.Count.CODEC);
                 VillageBook.Lately.CODEC.encode(buffer, panel.lately());
                 MarketOffer.Anchor.CODEC.encode(buffer, panel.anchor());
+                Wire.writeList(buffer, panel.recruits(), Recruit.CODEC);
             },
             buffer -> new GarrisonPanel(Wire.readString(buffer), buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean(),
                     Wire.readList(buffer, Guard.CODEC), buffer.readVarInt(), Wire.readList(buffer, VillageBook.Count.CODEC),
-                    VillageBook.Lately.CODEC.decode(buffer), MarketOffer.Anchor.CODEC.decode(buffer)));
+                    VillageBook.Lately.CODEC.decode(buffer), MarketOffer.Anchor.CODEC.decode(buffer),
+                    Wire.readList(buffer, Recruit.CODEC)));
+
+    /** One without anyone the player may hire outright: the plain census, no strategist's table wired to it. */
+    public GarrisonPanel(String village, int cap, int population, boolean alarm, List<Guard> guards, int golems,
+                         List<VillageBook.Count> threats, VillageBook.Lately lately, MarketOffer.Anchor anchor) {
+        this(village, cap, population, alarm, guards, golems, threats, lately, anchor, List.of());
+    }
 
     public GarrisonPanel {
         Objects.requireNonNull(village, "village");
@@ -143,6 +175,7 @@ public record GarrisonPanel(String village, int cap, int population, boolean ala
         Objects.requireNonNull(anchor, "anchor");
         guards = List.copyOf(guards);
         threats = List.copyOf(threats);
+        recruits = List.copyOf(recruits);
     }
 
     /** Those of its own serving, lent ones not counted. */
