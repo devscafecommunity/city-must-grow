@@ -107,6 +107,7 @@ public final class CityMustGrowNeoForge {
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.weapon.WeaponReloadListener.ID,
                         mod.weaponReloadListener()));
+        registerPilgrimsGarb(modBus);
         registerWeaponsAndTabs(modBus);
         bus.addListener(PlayerInteractEvent.EntityInteract.class, event -> {
             var result = mod.onEntityUse(event.getEntity(), event.getHand(), event.getTarget());
@@ -464,6 +465,21 @@ public final class CityMustGrowNeoForge {
                 com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(event::accept);
             }
         });
+    }
+
+    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items. */
+    private static void registerPilgrimsGarb(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var hood = com.devscafe.citymustgrow.common.item.Wearables.createHood();
+            var cloak = com.devscafe.citymustgrow.common.item.Wearables.createCloak();
+            var leggings = com.devscafe.citymustgrow.common.item.Wearables.createLeggings();
+            var boots = com.devscafe.citymustgrow.common.item.Wearables.createBoots();
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.HOOD_KEY, hood);
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.CLOAK_KEY, cloak);
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.LEGGINGS_KEY, leggings);
+            helper.register(com.devscafe.citymustgrow.common.item.Wearables.BOOTS_KEY, boots);
+            com.devscafe.citymustgrow.common.item.Wearables.bind(hood, cloak, leggings, boots);
+        }));
     }
 
     private static void registerVillageChest(IEventBus modBus) {

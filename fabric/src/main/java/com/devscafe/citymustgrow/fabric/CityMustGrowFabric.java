@@ -92,6 +92,10 @@ public final class CityMustGrowFabric implements ModInitializer {
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.COMBAT)
                 .register(entries -> com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(entries::accept));
         registerCommerce();
+        registerPilgrimsGarb();
+        registerWeapons();
+        registerForge();
+        registerCreativeTabs();
         FabricDefaultAttributeRegistry.register(ActorType.get(), Actor.createAttributes());
         var contract = Registry.register(BuiltInRegistries.BLOCK, ContractBlocks.BLOCK_KEY, ContractBlocks.createBlock());
         Registry.register(BuiltInRegistries.ITEM, ContractBlocks.ITEM_KEY, ContractBlocks.createItem(contract));
@@ -159,6 +163,8 @@ public final class CityMustGrowFabric implements ModInitializer {
                 com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID, mod.offersReloadListener());
         ResourceLoader.get(PackType.SERVER_DATA).registerReloader(com.devscafe.citymustgrow.common.reading.Books.ID,
                 new com.devscafe.citymustgrow.common.reading.Books());
+        ResourceLoader.get(PackType.SERVER_DATA).registerReloader(
+                com.devscafe.citymustgrow.common.weapon.WeaponReloadListener.ID, mod.weaponReloadListener());
         // Fabric fires for both interact packets; the positioned one (hit != null) always precedes the plain one.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 hit == null ? mod.onEntityUse(player, hand, entity) : InteractionResult.PASS);
@@ -232,6 +238,55 @@ public final class CityMustGrowFabric implements ModInitializer {
         com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(book);
         net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
                 .register(entries -> entries.accept(book));
+    }
+
+    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items. */
+    private static void registerPilgrimsGarb() {
+        var hood = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.HOOD_KEY, com.devscafe.citymustgrow.common.item.Wearables.createHood());
+        var cloak = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.CLOAK_KEY, com.devscafe.citymustgrow.common.item.Wearables.createCloak());
+        var leggings = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.LEGGINGS_KEY, com.devscafe.citymustgrow.common.item.Wearables.createLeggings());
+        var boots = Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.item.Wearables.BOOTS_KEY, com.devscafe.citymustgrow.common.item.Wearables.createBoots());
+        com.devscafe.citymustgrow.common.item.Wearables.bind(hood, cloak, leggings, boots);
+    }
+
+    /** Weapons by parts (decision forja-e-armas): the stack's component and the one item that carries it. */
+    private static void registerWeapons() {
+        com.devscafe.citymustgrow.common.weapon.WeaponComponent.bind(Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
+                com.devscafe.citymustgrow.common.weapon.WeaponComponent.ID,
+                com.devscafe.citymustgrow.common.weapon.WeaponComponent.create()));
+        com.devscafe.citymustgrow.common.weapon.WeaponItem.bind(Registry.register(BuiltInRegistries.ITEM,
+                com.devscafe.citymustgrow.common.weapon.WeaponItem.KEY, com.devscafe.citymustgrow.common.weapon.WeaponItem.create()));
+    }
+
+    /** The forge (decision forja-e-armas, phase 2): its stations, the metal on its way, the tools and the bench's menu. */
+    private static void registerForge() {
+        com.devscafe.citymustgrow.common.forge.ForgeContent.components((id, type) ->
+                Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id, type));
+        com.devscafe.citymustgrow.common.forge.ForgeContent.blocks((key, block) -> Registry.register(BuiltInRegistries.BLOCK, key, block));
+        com.devscafe.citymustgrow.common.forge.ForgeContent.items((key, item) -> Registry.register(BuiltInRegistries.ITEM, key, item));
+        com.devscafe.citymustgrow.common.forge.ForgeContent.bind(Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                com.devscafe.citymustgrow.common.forge.ForgeContent.ENTITY_KEY,
+                FabricBlockEntityTypeBuilder.create(com.devscafe.citymustgrow.common.forge.StationBlockEntity::new,
+                        com.devscafe.citymustgrow.common.forge.ForgeContent.holdingBlocks().toArray(net.minecraft.world.level.block.Block[]::new)).build()));
+        com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.bind(Registry.register(BuiltInRegistries.MENU,
+                com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.KEY,
+                new MenuType<>(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu::new, FeatureFlags.VANILLA_SET)));
+    }
+
+    /** The mod's own creative tabs; what goes in each is {@code CreativeTabs}' to say, for both loaders. */
+    private static void registerCreativeTabs() {
+        for (var tab : com.devscafe.citymustgrow.common.item.CreativeTabs.values()) {
+            Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tab.key(),
+                    net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()
+                            .title(tab.title())
+                            .icon(tab.icon())
+                            .displayItems((parameters, output) -> output.acceptAll(tab.contents()))
+                            .build());
+        }
     }
 
     /** The market screen: offers go to the client, orders and the closing come back. */

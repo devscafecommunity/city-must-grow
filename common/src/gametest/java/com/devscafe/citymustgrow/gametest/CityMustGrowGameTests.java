@@ -470,7 +470,16 @@ public final class CityMustGrowGameTests {
                     WorkGameTests::aGathererWithAHouseOfItsOwnGoesThereNotTheBedNearestTheSquare),
             new Entry("a_slime_is_a_threat_like_any_other_hostile", DefenseGameTests::aSlimeIsAThreatLikeAnyOtherHostile),
             new Entry("a_village_with_few_guards_opens_fewer_gateways_in_its_wall",
-                    CartographyGameTests::aVillageWithFewGuardsOpensFewerGatewaysInItsWall));
+                    CartographyGameTests::aVillageWithFewGuardsOpensFewerGatewaysInItsWall),
+            new Entry("a_mission_is_taken_asked_about_and_settled_at_the_cards",
+                    QuestGameTests::aMissionIsTakenAskedAboutAndSettledAtTheCards),
+            new Entry("a_mission_is_taken_at_the_board_and_given_up_from_the_journal",
+                    QuestGameTests::aMissionIsTakenAtTheBoardAndGivenUpFromTheJournal),
+            new Entry("a_village_with_no_stone_about_orders_it_with_its_emeralds_and_builds",
+                    OrderGameTests::aVillageWithNoStoneAboutOrdersItWithItsEmeraldsAndBuilds),
+            new Entry("debug_commands_place_and_bring_a_villages_order", OrderGameTests::debugCommandsPlaceAndBringAVillagesOrder),
+            new Entry("a_merchants_caravan_walks_in_and_delivers_ahead_of_its_day",
+                    OrderGameTests::aMerchantsCaravanWalksInAndDeliversAheadOfItsDay));
 
     private CityMustGrowGameTests() {
     }

@@ -270,7 +270,9 @@ public final class DimensionRuntime {
                 personas);
         var defense = new LevelDefense(level, villages, content::content, personas, network)
                 .mannedOn(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.wallWalk(village))
-                        .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE));
+                        .orElse(com.devscafe.citymustgrow.common.defense.WallWalk.NONE))
+                .gatedBy(village -> java.util.Optional.ofNullable(workLater.get()).map(work -> work.gatesOf(village))
+                        .orElse(java.util.List.of()));
         growth.limitedBy(village -> {
             var land = growth.lands().of(village);
             return defense.calmFor(village, position -> land.contains(position.x(), position.z()));
