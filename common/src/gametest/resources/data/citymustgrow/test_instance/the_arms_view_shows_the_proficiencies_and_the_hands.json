@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_arms_view_shows_the_proficiencies_and_the_hands",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

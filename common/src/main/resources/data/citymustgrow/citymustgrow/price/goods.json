@@ -1,0 +1,101 @@
+{
+  "prices": {
+    "citymustgrow:silk": {
+      "base": 2.0,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:spices": {
+      "base": 1.6,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:indigo": {
+      "base": 1.0,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:wine": {
+      "base": 0.8,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:salt": {
+      "base": 0.5,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:furs": {
+      "base": 1.2,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:jewelry": {
+      "base": 3.0,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:incense": {
+      "base": 1.4,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:porcelain": {
+      "base": 2.4,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "citymustgrow:amber": {
+      "base": 1.8,
+      "target": 16,
+      "per_villager": 1,
+      "stalls": [
+        "citymustgrow:merchant"
+      ],
+      "rarity": 1
+    },
+    "minecraft:saddle": {
+      "base": 1.5,
+      "target": 8,
+      "stalls": [
+        "citymustgrow:horse_dealer"
+      ]
+    }
+  }
+}

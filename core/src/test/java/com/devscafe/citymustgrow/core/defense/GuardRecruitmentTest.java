@@ -51,6 +51,25 @@ class GuardRecruitmentTest {
     }
 
     @Test
+    void a_commanders_leadership_raises_the_tables_cap_but_never_past_half_the_people() {
+        // Decision ficha-do-jogador §4: the commander's perks add guards to the level's and the most's caps.
+        assertThat(recruitment.cap(20, 1, true, 0)).isEqualTo(recruitment.cap(20, 1, true));
+        assertThat(recruitment.cap(20, 1, true, 1)).isEqualTo(5);
+        assertThat(recruitment.cap(20, 6, true, 2)).isEqualTo(10);
+        assertThat(recruitment.cap(30, 6, true, 4)).isEqualTo(12);
+        assertThat(recruitment.cap(12, 6, true, 2)).isEqualTo(6);
+        // Without a table there is no one to command: only the garrison.
+        assertThat(recruitment.cap(20, 1, false, 2)).isEqualTo(GuardTactics.ROUND_GUARDS);
+        assertThat(recruitment.serving(100, 2)).isEqualTo(GuardRecruitment.MAX_GUARDS + 2);
+        assertThat(recruitment.serving(6, 2)).isEqualTo(3);
+        assertThat(recruitment.serving(1, 2)).isZero();
+        var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
+
+        assertThat(recruitment.tryHire(village, 4, () -> true, Long.MAX_VALUE, true, true, 0)).isEmpty();
+        assertThat(recruitment.tryHire(village, 4, () -> true, Long.MAX_VALUE, true, true, 1)).isPresent();
+    }
+
+    @Test
     void a_guard_beyond_the_garrison_is_hired_only_while_the_needs_ask_for_more() {
         var village = village(12, 2 * GuardRecruitment.IRON_COST, 0);
 
@@ -146,5 +165,20 @@ class GuardRecruitmentTest {
         var recruitment = new GuardRecruitment(GuardRecruitment.defaults().prices(), 3, 100, custom);
 
         org.assertj.core.api.Assertions.assertThat(recruitment.personaFor(1)).isEqualTo(custom);
+    }
+
+    /** Any troop may be hired outright for emeralds: a cheap recruit, a dearer archer, the dearest heavy guard. */
+    @Test
+    void every_archetype_has_its_own_emerald_price_a_veteran_costs_more_than_a_recruit() {
+        assertThat(GuardRecruitment.emeraldPrice(GuardRecruitment.GUARD_PERSONA)).isPositive();
+        assertThat(GuardRecruitment.emeraldPrice(GuardRecruitment.ARCHER_PERSONA))
+                .as("an archer is a dearer hire than a plain recruit")
+                .isGreaterThan(GuardRecruitment.emeraldPrice(GuardRecruitment.GUARD_PERSONA));
+        assertThat(GuardRecruitment.emeraldPrice(GuardRecruitment.HEAVY_PERSONA))
+                .as("the heavy guard is the dearest of all")
+                .isGreaterThan(GuardRecruitment.emeraldPrice(GuardRecruitment.ARCHER_PERSONA));
+        assertThat(GuardRecruitment.emeraldPrice(com.devscafe.citymustgrow.api.ResourceId.parse("mymod:unknown")))
+                .as("an archetype with no price of its own costs a plain recruit's")
+                .isEqualTo(GuardRecruitment.emeraldPrice(GuardRecruitment.GUARD_PERSONA));
     }
 }

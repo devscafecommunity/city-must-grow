@@ -32,8 +32,19 @@ public final class ContentHolder {
     }
 
     public void update(WorldContent content) {
-        var systems = StandardSystems.of(content.economy(), content.rules(), content.crafts(), crafting, tuning);
+        var systems = new java.util.ArrayList<>(StandardSystems.of(content.economy(), content.rules(), content.crafts(), crafting, tuning));
+        systems.addAll(also);
         loaded = new Loaded(content, new VillageSimulator(systems, maxCatchUpDays));
+    }
+
+    /** Daily systems of the mod's other parts, run after the standard ones (the trades' goods, decision comercios). */
+    private final java.util.List<com.devscafe.citymustgrow.core.sim.SimulationSystem> also = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Runs {@code system} every day too, after the standard ones; the simulator is rebuilt at once. */
+    public ContentHolder also(com.devscafe.citymustgrow.core.sim.SimulationSystem system) {
+        also.add(system);
+        update(loaded.content());
+        return this;
     }
 
     private java.util.function.Supplier<com.devscafe.citymustgrow.core.trade.Market> market = () -> null;

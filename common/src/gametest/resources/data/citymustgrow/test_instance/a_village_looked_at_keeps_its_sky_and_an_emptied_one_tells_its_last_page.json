@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_village_looked_at_keeps_its_sky_and_an_emptied_one_tells_its_last_page",
+  "environment": "citymustgrow:isolated",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 40
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:iron_sword",
+    "minecraft:leather"
+  ],
+  "result": {
+    "count": 1,
+    "id": "citymustgrow:arming_sword"
+  }
+}

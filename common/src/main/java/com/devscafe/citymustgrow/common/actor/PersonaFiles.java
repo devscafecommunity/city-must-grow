@@ -39,7 +39,8 @@ import net.minecraft.world.item.Item;
  * {"name": "citymustgrow.persona.guard", "clothes_color": "#3C5A8C",
  *  "equipment": {"mainhand": "minecraft:iron_sword", "head": "minecraft:iron_helmet"},
  *  "scale": 1.05, "max_health": 30, "attack_damage": 3, "combatant": true,
- *  "ambient_particle": {"type": "minecraft:happy_villager"}, "insignia": "#B02E26", "movement_speed": 0.33}
+ *  "ambient_particle": {"type": "minecraft:happy_villager"}, "insignia": "#B02E26", "movement_speed": 0.33,
+ *  "mount": {"entity": "minecraft:horse", "armor": "minecraft:iron_horse_armor"}}
  * }</pre>
  * Vanilla logs and skips files that do not parse; a persona's id is its file's id.
  *
@@ -65,7 +66,16 @@ public final class PersonaFiles {
     public record PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
                               double maxHealth, double attackDamage, boolean combatant,
                               Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
-                              Optional<Double> movementSpeed) {
+                              Optional<Double> movementSpeed, Optional<Steed> steed) {
+
+        /** On foot. */
+        public PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
+                           double maxHealth, double attackDamage, boolean combatant,
+                           Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
+                           Optional<Double> movementSpeed) {
+            this(nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle, insignia,
+                    movementSpeed, Optional.empty());
+        }
 
         /** Without an insignia. */
         public PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
@@ -77,7 +87,7 @@ public final class PersonaFiles {
 
         Persona withId(ResourceId id) {
             return new Persona(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant,
-                    ambientParticle, insignia, movementSpeed);
+                    ambientParticle, insignia, movementSpeed, steed);
         }
     }
 
@@ -113,7 +123,8 @@ public final class PersonaFiles {
             Codec.BOOL.optionalFieldOf("combatant", false).forGetter(PersonaSpec::combatant),
             ParticleTypes.CODEC.optionalFieldOf("ambient_particle").forGetter(PersonaSpec::ambientParticle),
             ExtraCodecs.STRING_RGB_COLOR.optionalFieldOf("insignia").forGetter(PersonaSpec::insignia),
-            Codec.doubleRange(0.05, 1.0).optionalFieldOf("movement_speed").forGetter(PersonaSpec::movementSpeed)
+            Codec.doubleRange(0.05, 1.0).optionalFieldOf("movement_speed").forGetter(PersonaSpec::movementSpeed),
+            Steed.CODEC.optionalFieldOf("mount").forGetter(PersonaSpec::steed)
     ).apply(instance, PersonaSpec::new));
 
     public static final Codec<PersonaSpec> PERSONA = PERSONA_FIELDS.codec();

@@ -116,4 +116,99 @@ final class GeneratedVillageGameTests {
         blocks.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
         helper.succeed();
     }
+
+    /**
+     * Formula das vilas, step 3: a village the world generates grows, before anyone finds it, to the
+     * level its data pack asks (the shipped villages: 3). Its structure holds its hall, a building for
+     * each lot its dry run left standing (the storehouse and the builder's workshop the level asks
+     * among them, none overlapping another) and its footpaths; each chunk places its share; and the
+     * village found at its bell takes every building as its own, at that level. Built far from the
+     * other tests, on the land the world's generator gives there.
+     */
+    static void aGeneratedVillageGrowsToTheLevelOfItsDataPackAndIsTakenAsIt(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var structure = (VillageStructure) level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(BuiltinStructures.VILLAGE_PLAINS).value();
+        helper.assertTrue(structure.grownToLevel() == 3, "the shipped villages grow to level 3, not " + structure.grownToLevel());
+        var generator = level.getChunkSource().getGenerator();
+        var randomState = level.getChunkSource().randomState();
+        FoundingHallPiece hall = null;
+        for (int tries = 0; hall == null && tries < 16; tries++) {
+            hall = structure.plan(level.getSeed(), new ChunkPos(1_250 + tries * 7, 1_250), generator, randomState, level).orElse(null);
+        }
+        helper.assertTrue(hall != null, "no dry land for a village out there");
+        // The hall's floor takes the place of the land's top block, not the one under it (playtest
+        // 2026-12-19: halls and fields sunk a block, the fields' strips with no way out).
+        var lot = hall.lot();
+        int top = generator.getFirstOccupiedHeight(lot.origin().x() + lot.width() / 2, lot.origin().z() + lot.depth() / 2,
+                net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, level, randomState);
+        helper.assertTrue(hall.lot().origin().y() == top, "the hall should stand on the land at " + top + ", not "
+                + hall.lot().origin().y());
+        long began = System.nanoTime();
+        var grown = com.devscafe.citymustgrow.common.worldgen.GrownVillage.grow(
+                com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().content(), hall, hall.bell().orElseThrow(),
+                Landscape.PLAINS, 3, level.getSeed(), generator, randomState, level, level.getServer().getStructureManager());
+        com.devscafe.citymustgrow.common.CityMustGrow.LOG.info("dry run: {} after {} steps, level {}, {} people, {} beds, hall {}, last {}",
+                grown.stop(), grown.steps().size(), grown.village().level(), grown.village().population(), grown.village().homes(),
+                hall.lot(), grown.steps().isEmpty() ? "-" : grown.steps().getLast() + " tried " + grown.lastTried());
+        var pieces = com.devscafe.citymustgrow.common.worldgen.GrownVillage.pieces(hall, Landscape.PLAINS, 3, level.getSeed(),
+                generator, randomState, level, level.getServer().getStructureManager());
+        long took = (System.nanoTime() - began) / 1_000_000;
+        var buildings = pieces.stream().filter(com.devscafe.citymustgrow.common.worldgen.GrownBuildingPiece.class::isInstance)
+                .map(com.devscafe.citymustgrow.common.worldgen.GrownBuildingPiece.class::cast).toList();
+        var kinds = buildings.stream().map(piece -> piece.lot().building().toString()).toList();
+        com.devscafe.citymustgrow.common.CityMustGrow.LOG.info("a generated village grew to level 3 in {} ms: {}", took, kinds);
+        helper.assertTrue(buildings.stream().allMatch(piece -> piece.villageLevel() == 3), "the village reached level 3: " + kinds);
+        helper.assertTrue(kinds.contains("citymustgrow:storehouse") && kinds.contains("citymustgrow:builders_workshop"),
+                "level 3 asks for a storehouse and a builder's workshop: " + kinds);
+        helper.assertTrue(pieces.stream().anyMatch(com.devscafe.citymustgrow.common.worldgen.VillageWayPiece.class::isInstance),
+                "its footpaths are a piece too");
+        var boxes = new java.util.ArrayList<net.minecraft.world.level.levelgen.structure.BoundingBox>();
+        boxes.add(hall.getBoundingBox());
+        buildings.forEach(piece -> boxes.add(piece.getBoundingBox()));
+        for (int i = 0; i < boxes.size(); i++) {
+            for (int j = i + 1; j < boxes.size(); j++) {
+                helper.assertTrue(!boxes.get(i).intersects(boxes.get(j)), "two buildings overlap: " + boxes.get(i) + " " + boxes.get(j));
+            }
+        }
+
+        // Each chunk places its share, as the world's generator does.
+        var all = new java.util.ArrayList<net.minecraft.world.level.levelgen.structure.StructurePiece>();
+        all.add(hall);
+        all.addAll(pieces);
+        var reach = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingBoxes(
+                all.stream().map(net.minecraft.world.level.levelgen.structure.StructurePiece::getBoundingBox).toList()).orElseThrow();
+        for (int cx = reach.minX() >> 4; cx <= reach.maxX() >> 4; cx++) {
+            for (int cz = reach.minZ() >> 4; cz <= reach.maxZ() >> 4; cz++) {
+                level.getChunk(cx, cz);
+                var chunk = new net.minecraft.world.level.levelgen.structure.BoundingBox(cx << 4, level.getMinY(), cz << 4,
+                        (cx << 4) + 15, level.getMaxY(), (cz << 4) + 15);
+                var at = new ChunkPos(cx, cz);
+                for (var piece : all) {
+                    if (piece.getBoundingBox().intersects(chunk)) {
+                        piece.postProcess(level, level.structureManager(), generator, level.getRandom(), chunk, at, at.getWorldPosition());
+                    }
+                }
+            }
+        }
+        for (var piece : buildings) {
+            var box = piece.getBoundingBox();
+            long solid = BlockPos.betweenClosedStream(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())
+                    .filter(pos -> !level.getBlockState(pos).isAir()).count();
+            helper.assertTrue(solid > 20, piece.lot().building() + " should stand at " + box + ", " + solid + " blocks");
+        }
+
+        var bell = hall.bell().orElseThrow();
+        var village = Village.found(new VillageId(UUID.randomUUID()), VillageSite.at(SettlementScanner.position(bell), Landscape.PLAINS),
+                "Crescida Teste", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        var found = GeneratedHall.adopt(level, village, hall, buildings);
+        helper.assertTrue(village.level() == 3 && found.level() == 3, "the village is found at the level it grew to: " + village.level());
+        helper.assertTrue(found.grown().size() == buildings.size(), "every building it grew is its own: " + found.grown().size()
+                + " of " + buildings.size());
+        helper.assertTrue(buildings.stream().allMatch(piece -> village.plan().lots().contains(piece.lot())),
+                "the village's plan holds every building it grew");
+        villages(helper).remove(village.id());
+        helper.succeed();
+    }
 }

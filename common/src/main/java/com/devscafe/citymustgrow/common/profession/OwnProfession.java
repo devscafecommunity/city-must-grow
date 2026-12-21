@@ -55,7 +55,10 @@ public enum OwnProfession implements StringRepresentable {
             () -> SoundEvents.VILLAGER_WORK_FARMER),
     /** Burns wood into charcoal, the forges' and the kitchens' fuel. */
     CHARCOAL_BURNER("charcoal_burner", "charcoal_kiln", () -> Blocks.MUD_BRICKS, Shapes.block(),
-            () -> SoundEvents.VILLAGER_WORK_ARMORER);
+            () -> SoundEvents.VILLAGER_WORK_ARMORER),
+    /** Deals in horses at the stables, and their saddles and armour (decision comercios). */
+    HORSE_DEALER("horse_dealer", "saddle_rack", () -> Blocks.OAK_PLANKS, box(0, 0, 2, 16, 16, 14),
+            () -> SoundEvents.HORSE_SADDLE.value());
 
     /** A box in sixteenths of a block, as {@code Block.box} (kept off the block class, so the enum loads without the game). */
     private static VoxelShape box(double x1, double y1, double z1, double x2, double y2, double z2) {

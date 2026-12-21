@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_beaten_bandit_gives_in_to_a_player_carrying_the_caravan_master",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 400
+}

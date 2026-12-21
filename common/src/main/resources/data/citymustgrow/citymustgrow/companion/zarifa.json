@@ -1,0 +1,25 @@
+{
+  "name": "Zarifa",
+  "culture": "citymustgrow:desert",
+  "woman": true,
+  "troop": "citymustgrow:troop/desert/spearman",
+  "story": 3,
+  "skills": {
+    "trade": 7,
+    "combat": 4,
+    "speech": 3
+  },
+  "traits": [
+    "shrewd",
+    "greedy"
+  ],
+  "price": 30,
+  "wage": 2,
+  "min_level": 1,
+  "likes": [
+    "osk"
+  ],
+  "dislikes": [
+    "tomas"
+  ]
+}

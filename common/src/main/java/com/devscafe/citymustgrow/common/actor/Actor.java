@@ -4,6 +4,7 @@ import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
 import com.devscafe.citymustgrow.core.village.VillageId;
 import com.devscafe.citymustgrow.protocol.ActorView;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -16,6 +17,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -80,6 +82,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> CLOTHES_COLOR =
             SynchedEntityData.defineId(Actor.class, EntityDataSerializers.INT);
+    /** Man, woman, or unknown ({@link ActorView.Sex}): the census says so by the name it gave (playtest 2026-12-19). */
+    private static final EntityDataAccessor<Byte> SEX =
+            SynchedEntityData.defineId(Actor.class, EntityDataSerializers.BYTE);
     /** How much a path avoids the blocks next to water (vanilla default: 8, the same as no penalty for most mobs: 0). */
     private static final float WATER_BORDER_MALUS = 8.0F;
     /** About one ambient particle burst every five seconds. */
@@ -94,6 +99,8 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     private Optional<ResourceId> persona = Optional.empty();
     /** The village this actor serves (a hired guard, a merchant), if any. */
     private Optional<VillageId> village = Optional.empty();
+    /** The player this actor follows (a mercenary, a companion), if any; never saved: the retinue is the truth. */
+    private Optional<java.util.UUID> leader = Optional.empty();
     private boolean combatant;
     private Optional<ParticleOptions> ambientParticle = Optional.empty();
     /** A passing figure (a caravaneer on the road): never saved with the world, the network owns it. */
@@ -114,12 +121,22 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     private Player tradingPlayer;
     /** The day it last restocked its offers at its workstation. */
     private long restockedDay = Long.MIN_VALUE;
+    /** Its horse, for a troop that rides (made lazily, as the lodgings). */
+    private com.devscafe.citymustgrow.common.cavalry.Cavalry cavalry;
+    /** What its standing orders ask of it (decision formacoes): never saved. */
+    private final com.devscafe.citymustgrow.common.formation.Drill drill = new com.devscafe.citymustgrow.common.formation.Drill();
 
     public Actor(EntityType<? extends Actor> type, Level level) {
         super(type, level);
         setPersistenceRequired();
         keepOutOfWater(this);
         getNavigation().setCanOpenDoors(true);
+    }
+
+    /** The people's way-finding: through doors and fence gates ({@link ActorNavigation}). */
+    @Override
+    protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        return new ActorNavigation(this, level);
     }
 
     /**
@@ -130,6 +147,19 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         mob.setPathfindingMalus(PathType.WATER, -1.0F);
         mob.setPathfindingMalus(PathType.WATER_BORDER, WATER_BORDER_MALUS);
     }
+
+    /**
+     * However tall a persona draws one (a knight at 1.12, a captain at 1.15), its body is never
+     * taller than this: it still goes through a door two blocks high. The villager's 1.95 at any
+     * scale above 1.025 was taller than two, and path finding then counts three blocks of headroom:
+     * every soldier stood outside every door (found by the mounted knights' door GameTest).
+     */
+    static final float DOORWAY = 1.99f;
+    /**
+     * Nor wider than a player: an open door's leaf takes 3/16 of its block, and a knight 0.67 wide
+     * stood pressed against it, the door open, his path through it.
+     */
+    static final float SHOULDERS = 0.6f;
 
     /** An actor's own pace; a persona may set another ({@link Persona#movementSpeed}). */
     public static final double MOVEMENT_SPEED = 0.3;
@@ -251,6 +281,47 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         return village;
     }
 
+    /** It follows the player {@code player} (decision tavernas-e-mercenarios §7): on their side. */
+    public void leadBy(java.util.UUID player) {
+        leader = Optional.of(player);
+    }
+
+    /** No longer follows a player (handed over to a village's garrison, decision guarnicao-doacao-de-tropas). */
+    public void clearLeader() {
+        leader = Optional.empty();
+    }
+
+    /** The player it follows, if any. */
+    public Optional<java.util.UUID> leader() {
+        return leader;
+    }
+
+    /**
+     * Whose side it is on: a player's follower, a village's soldier, one of the people, or no one's
+     * (playtest 2026-12-20: comrades' stray arrows set mercenaries on each other).
+     */
+    public com.devscafe.citymustgrow.core.defense.Allegiance allegiance() {
+        if (leader.isPresent()) {
+            return com.devscafe.citymustgrow.core.defense.Allegiance.follower(leader.get());
+        }
+        if (village.isPresent()) {
+            return com.devscafe.citymustgrow.core.defense.Allegiance.garrison(village.get());
+        }
+        return townsfolk() ? com.devscafe.citymustgrow.core.defense.Allegiance.PEOPLE
+                : com.devscafe.citymustgrow.core.defense.Allegiance.NONE;
+    }
+
+    /**
+     * Its comrades are allies: vanilla targeting never picks an ally, so a comrade's stray arrow does
+     * not set it on them (nor them on it, the check runs both ways: an iron golem hit by a guard's
+     * arrow keeps the peace too). The blow itself is held back by the loaders' damage hook
+     * ({@code CityMustGrow#allowDamage}, {@link FriendlyFire#spared}).
+     */
+    @Override
+    protected boolean considersEntityAsAlly(net.minecraft.world.entity.Entity entity) {
+        return FriendlyFire.allies(this, entity) || super.considersEntityAsAlly(entity);
+    }
+
     /** The villager this actor was (its trade, what it learned, what it sells), kept to give back when it leaves its office. */
     public void rememberLife(VillagerLife life) {
         formerLife = Optional.of(life);
@@ -301,6 +372,33 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         if (townsfolk()) {
             entityData.set(OUTFIT, Townsfolk.outfit(data.profession()));
         }
+    }
+
+    /** It and its horse, if its troop rides (decision arvores-de-tropas §11). */
+    public com.devscafe.citymustgrow.common.cavalry.Cavalry cavalry() {
+        if (cavalry == null) {
+            cavalry = new com.devscafe.citymustgrow.common.cavalry.Cavalry();
+        }
+        return cavalry;
+    }
+
+    /** What the orders of the formation it stands in ask of it (decision formacoes §5). */
+    public com.devscafe.citymustgrow.common.formation.Drill drill() {
+        return drill;
+    }
+
+    /**
+     * Its own feet's navigation, whoever steers: riding, {@link #getNavigation} is its horse's
+     * (vanilla: the rider steers), and the saddle asks how it would go on foot.
+     */
+    public net.minecraft.world.entity.ai.navigation.PathNavigation footNavigation() {
+        return navigation;
+    }
+
+    /** A blow from a galloping horse hits harder (a charge). */
+    @Override
+    public boolean doHurtTarget(ServerLevel level, net.minecraft.world.entity.Entity target) {
+        return cavalry().strike(this, () -> super.doHurtTarget(level, target));
     }
 
     Lodgings lodgings() {
@@ -544,18 +642,32 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (!townsfolk() || child || isSleeping()) {
-            return super.mobInteract(player, hand);
-        }
-        if (level().isClientSide()) {
-            return InteractionResult.SUCCESS;
-        }
+        // A use opens the card (VillagerCards, on the server) and the trades open from it, never here.
+        // The client does not know who is one of the people (the persona is the server's): it takes
+        // every use, so the off hand is not tried after it (playtest 2026-12-19: the off hand's use
+        // opened vanilla's trades over the card).
+        return level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.PASS;
+    }
+
+    /**
+     * Opens their trades to {@code player} in the kit's trade screen ({@link TradeMenu}): the vanilla
+     * merchant menu and offers under the mod's menu type. Refused if they do not trade now or trade
+     * with someone else.
+     */
+    public boolean openTrades(Player player) {
         if (!trades() || (tradingPlayer != null && tradingPlayer != player)) {
-            return super.mobInteract(player, hand);
+            return false;
         }
         setTradingPlayer(player);
-        openTradingScreen(player, getDisplayName(), getVillagerData().level());
-        return InteractionResult.SUCCESS_SERVER;
+        var opened = player.openMenu(new SimpleMenuProvider((id, inventory, who) -> new TradeMenu(id, inventory, this),
+                getDisplayName()));
+        if (opened.isEmpty()) {
+            setTradingPlayer(null);
+            return false;
+        }
+        player.sendMerchantOffers(opened.getAsInt(), getOffers(), getVillagerData().level(), getVillagerXp(), showProgressBar(),
+                canRestock());
+        return true;
     }
 
     public Optional<ResourceId> persona() {
@@ -577,16 +689,35 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     }
 
     @Override
+    public ActorView.Sex sex() {
+        return ActorView.Sex.of(entityData.get(SEX));
+    }
+
+    /** Draws them as a man or a woman: as the census's name for them says. */
+    public void sex(ActorView.Sex drawn) {
+        if (sex() != drawn) {
+            entityData.set(SEX, (byte) drawn.ordinal());
+        }
+    }
+
+    /** Their face, as the screens draw it next to their name. */
+    public com.devscafe.citymustgrow.protocol.Face face() {
+        return new com.devscafe.citymustgrow.protocol.Face(outfit(), getUUID(), sex());
+    }
+
+    @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(CLOTHES_COLOR, ActorView.DEFAULT_CLOTHES_COLOR);
         builder.define(OUTFIT, ActorView.DEFAULT_OUTFIT);
+        builder.define(SEX, (byte) ActorView.Sex.UNKNOWN.ordinal());
     }
 
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new OpenDoorGoal(this, true));
+        goalSelector.addGoal(1, new OpenGateGoal(this));
         // The people run from what hurts them and keep away from monsters, as villagers do.
         goalSelector.addGoal(1, new PanicGoal(this, 0.75) {
             @Override
@@ -595,7 +726,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             }
         });
         goalSelector.addGoal(2, new AvoidEntityGoal<>(this, Mob.class, 8, 0.6, 0.75,
-                mob -> mob instanceof Enemy) {
+                mob -> mob instanceof Enemy || Foes.outlaw(mob)) {
             @Override
             public boolean canUse() {
                 return townsfolk() && super.canUse();
@@ -623,8 +754,19 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
                 return !underOrders() && super.canContinueToUse();
             }
         });
-        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
-        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        // Eyes front at a post in formation (decision formacoes): no looking about.
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8) {
+            @Override
+            public boolean canUse() {
+                return !drill.eyesFront(level().getGameTime()) && super.canUse();
+            }
+        });
+        goalSelector.addGoal(8, new RandomLookAroundGoal(this) {
+            @Override
+            public boolean canUse() {
+                return !drill.eyesFront(level().getGameTime()) && super.canUse();
+            }
+        });
         // Only combatants pick fights; the others keep out of them, even when hit.
         targetSelector.addGoal(1, new HurtByTargetGoal(this) {
             @Override
@@ -635,7 +777,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             }
         });
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Mob.class, 5, true, false,
-                (target, level) -> combatant && target instanceof Enemy && !(target instanceof Creeper)));
+                (target, level) -> combatant && (target instanceof Enemy && !(target instanceof Creeper) || Foes.foe(this, target))
+                        // Holding a post in formation (decision formacoes), only foes near it.
+                        && drill.mayEngage(target.getX(), target.getZ(), level.getGameTime())));
     }
 
     /** The hand holding the bow: the main hand unless only the off hand has one. */
@@ -702,22 +846,45 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     /**
      * A shield in the off hand is raised (vanilla blocking, frontal only) while the target is near
-     * but not yet within striking reach, and lowered to strike (R3.30).
+     * but not yet within striking reach, and lowered to strike (R3.30); in a shield wall (decision
+     * formacoes) it stays up whenever it is not striking.
      */
     private void guardWithShield() {
         if (!combatant || !getOffhandItem().is(Items.SHIELD)) {
             return;
         }
         var target = getTarget();
+        boolean striking = target != null && target.isAlive() && distanceToSqr(target) <= STRIKE_RANGE * STRIKE_RANGE;
         boolean raise = target != null && target.isAlive()
                 && distanceToSqr(target) <= SHIELD_UP_RANGE * SHIELD_UP_RANGE
-                && distanceToSqr(target) > STRIKE_RANGE * STRIKE_RANGE;
+                && !striking
+                // In a shield wall the shield stays up, but for the blow.
+                || drill.inShieldWall(level().getGameTime()) && !striking;
         if (raise && !isUsingItem()) {
             startUsingItem(InteractionHand.OFF_HAND);
         } else if (!raise && isUsingItem() && getUsedItemHand() == InteractionHand.OFF_HAND) {
             stopUsingItem();
         }
     }
+
+    /**
+     * Drawn as big as its persona says; its body fits through a door: under its lintel
+     * ({@link #DOORWAY}) and past its open leaf ({@link #SHOULDERS}).
+     */
+    @Override
+    protected net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose) {
+        var dimensions = super.getDefaultDimensions(pose);
+        float scale = Math.max(getScale(), MIN_SCALE);
+        float height = Math.min(dimensions.height(), DOORWAY / scale);
+        float width = Math.min(dimensions.width(), SHOULDERS / scale);
+        return height == dimensions.height() && width == dimensions.width() ? dimensions
+                : new net.minecraft.world.entity.EntityDimensions(width, height,
+                        Math.min(dimensions.eyeHeight(), height * EYE_SHARE), dimensions.attachments(), dimensions.fixed());
+    }
+
+    private static final float MIN_SCALE = 0.0625f;
+    /** The eyes stay where they are on the body (1.62 of 1.95). */
+    private static final float EYE_SHARE = 1.62f / 1.95f;
 
     /** Asleep, it lies still: no goal runs. */
     @Override
@@ -730,6 +897,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         // Dead or gone for good (not a chunk unloading): the bed, workstation and bell are free.
         if (reason.shouldDestroy() && level() instanceof ServerLevel server) {
             lodgings().release(server);
+            cavalry().removed(this, server, reason);
         }
         super.remove(reason);
     }
@@ -739,6 +907,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         super.aiStep();
         if (!level().isClientSide()) {
             guardWithShield();
+        }
+        if (level() instanceof ServerLevel server) {
+            cavalry().tick(this, server);
         }
         if (level() instanceof ServerLevel server && townsfolk()) {
             lodgings().tick(this, server);
@@ -766,12 +937,14 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         persona.ifPresent(id -> output.store("persona", VillageCodecs.RESOURCE_ID, id));
         village.ifPresent(id -> output.store("village", VillageCodecs.VILLAGE_ID, id));
         output.putInt("clothes_color", clothesColor());
+        output.putByte("sex", (byte) sex().ordinal());
         output.putBoolean("combatant", combatant);
         ambientParticle.ifPresent(particle -> output.store("ambient_particle", ParticleTypes.CODEC, particle));
         formerLife.ifPresent(life -> output.store("former_life", VillagerLife.CODEC, life));
         output.putBoolean("child", child);
         output.putLong("restocked_day", restockedDay);
         lodgings().save(output);
+        cavalry().save(output);
     }
 
     @Override
@@ -780,6 +953,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         persona = input.read("persona", VillageCodecs.RESOURCE_ID);
         village = input.read("village", VillageCodecs.VILLAGE_ID);
         entityData.set(CLOTHES_COLOR, input.getIntOr("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR));
+        entityData.set(SEX, (byte) ActorView.Sex.of(input.getByteOr("sex", (byte) 0)).ordinal());
         entityData.set(OUTFIT, persona.map(id -> ActorView.outfitOf(id.path())).orElse(ActorView.DEFAULT_OUTFIT));
         combatant = input.getBooleanOr("combatant", false);
         ambientParticle = input.read("ambient_particle", ParticleTypes.CODEC);
@@ -787,6 +961,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         child = input.getBooleanOr("child", false);
         restockedDay = input.getLongOr("restocked_day", Long.MIN_VALUE);
         lodgings().load(input);
+        cavalry().load(input);
         if (townsfolk()) {
             entityData.set(OUTFIT, Townsfolk.outfit(getVillagerData().profession()));
         }

@@ -19,7 +19,7 @@ public final class ThreatFilter {
     }
 
     public static boolean counts(Mob mob) {
-        return mob.isAlive() && mob instanceof Enemy && !mob.isLeashed() && !mob.isPassenger()
+        return mob.isAlive() && (mob instanceof Enemy || com.devscafe.citymustgrow.common.actor.Foes.outlaw(mob)) && !mob.isLeashed() && !mob.isPassenger()
                 && !sealedIn(mob) && !buried(mob);
     }
 

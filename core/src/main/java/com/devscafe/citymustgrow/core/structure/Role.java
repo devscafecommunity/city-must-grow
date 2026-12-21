@@ -136,7 +136,9 @@ public enum Role {
     /** The beekeeper's skep ({@code citymustgrow:bee_skep}). */
     BEE_SKEP('K', Matter.FURNITURE),
     /** The charcoal burner's kiln ({@code citymustgrow:charcoal_kiln}). */
-    CHARCOAL_KILN('Z', Matter.FURNITURE);
+    CHARCOAL_KILN('Z', Matter.FURNITURE),
+    /** The horse dealer's saddle rack ({@code citymustgrow:saddle_rack}, decision comercios). */
+    SADDLE_RACK('X', Matter.FURNITURE);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {

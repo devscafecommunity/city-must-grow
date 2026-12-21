@@ -51,7 +51,9 @@ public record VillagerAsk(int entity, What what) implements CustomPacketPayload 
         /** Intimidate them into it. */
         INTIMIDATE,
         /** Run off with the one courted, against their family's will. */
-        ELOPE
+        ELOPE,
+        /** Their trades, in the kit's trade screen ({@link TradeMenu}). */
+        TRADE
     }
 
     public static final Type<VillagerAsk> TYPE = new Type<>(ProtocolVersion.channel("villager_ask"));

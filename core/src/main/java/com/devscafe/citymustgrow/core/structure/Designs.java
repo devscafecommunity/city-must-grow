@@ -408,4 +408,49 @@ final class Designs {
             stations(yard, stations, left);
         }
     }
+
+    /**
+     * The stables: a paddock fenced along the yard's longer stretch, with hay at its corner and a
+     * trough of water (a cauldron) by its gate; the saddle racks under a lean-to on the other side.
+     */
+    static final class Stables implements WorkshopDesign {
+
+        @Override
+        public int rows(int grade) {
+            return 6;
+        }
+
+        @Override
+        public void draw(WorkYard yard, List<Role> stations) {
+            var s = Stretches.of(yard);
+            var main = s.main();
+            var racks = new ArrayList<Integer>();
+            if (main.size() >= 3) {
+                int inner = main.getLast() + s.mainIn().dx();
+                for (int row = 1; row <= 3; row++) {
+                    yard.set(row, inner, 1, Role.RAIL);
+                }
+                for (int along : main) {
+                    yard.set(3, along, 1, Role.RAIL);
+                }
+                yard.set(3, main.get(main.size() / 2), 1, Role.GATE, Facing.SOUTH);
+                yard.set(1, main.get(0), 1, Role.HAY);
+                yard.set(1, main.get(0), 2, Role.HAY);
+                yard.set(2, main.get(0), 1, Role.HAY);
+                yard.set(1, main.getLast(), 1, Role.CAULDRON);
+                yard.spot(4, main.get(main.size() / 2), Facing.NORTH);
+            } else {
+                racks.addAll(main);
+            }
+            var side = new ArrayList<>(s.side());
+            if (side.size() >= 3) {
+                // The lean-to over the racks, on a post at the corner where no rack stands.
+                leanTo(yard, side, 2, 3);
+                post(yard, 1, side.getFirst(), 3);
+                side.removeFirst();
+            }
+            racks.addAll(side);
+            stations(yard, stations, racks);
+        }
+    }
 }

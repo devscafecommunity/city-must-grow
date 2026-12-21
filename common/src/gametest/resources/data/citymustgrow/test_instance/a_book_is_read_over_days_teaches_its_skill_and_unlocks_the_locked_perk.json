@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_book_is_read_over_days_teaches_its_skill_and_unlocks_the_locked_perk",
+  "environment": "citymustgrow:books",
+  "structure": "minecraft:empty",
+  "max_ticks": 200
+}

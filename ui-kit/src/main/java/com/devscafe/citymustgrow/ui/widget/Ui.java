@@ -200,6 +200,19 @@ public final class Ui {
         return new ItemIcon(this, stack);
     }
 
+    /** Someone's face, {@code size} pixels a side, from their skin; nothing when there is none. */
+    public Portrait portrait(Supplier<java.util.Optional<net.minecraft.resources.Identifier>> skin, int size) {
+        return new Portrait(this, skin, size);
+    }
+
+    /**
+     * Someone whole, in 3D, on a stage at least {@code width} by {@code height} pixels: see
+     * {@link Figure}; an empty stage when there is no one.
+     */
+    public Figure figure(Supplier<Optional<Figure.Model>> model, int width, int height) {
+        return new Figure(this, model, width, height);
+    }
+
     public ItemIcon item(ItemStack stack) {
         return new ItemIcon(this, () -> stack);
     }

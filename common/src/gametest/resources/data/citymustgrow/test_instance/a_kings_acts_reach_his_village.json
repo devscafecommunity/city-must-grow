@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_kings_acts_reach_his_village",
+  "environment": "citymustgrow:realm",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}

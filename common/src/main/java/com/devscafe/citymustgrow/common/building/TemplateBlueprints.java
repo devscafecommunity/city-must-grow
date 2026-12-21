@@ -102,11 +102,26 @@ public final class TemplateBlueprints {
         var key = Identifier.tryBuild(template.namespace(), template.path());
         return Optional.ofNullable(key)
                 .flatMap(server.getStructureManager()::get)
-                .flatMap(structure -> read(id, structure.save(new CompoundTag()), look, style));
+                .flatMap(structure -> read(server.registryAccess().lookupOrThrow(Registries.BLOCK), id,
+                        structure.save(new CompoundTag()), look, style));
     }
 
-    private Optional<Loaded> read(ResourceId id, CompoundTag tag, Optional<Look> look, Optional<Style> style) {
-        HolderLookup.RegistryLookup<Block> blocks = server.registryAccess().lookupOrThrow(Registries.BLOCK);
+    /**
+     * The template {@code id} read as a builder reads it, undressed, with no server at hand (the
+     * world's generation grows a village with it): the same blueprint and palette
+     * {@link #find} gives later, so what the generation placed is what the village repairs.
+     */
+    public static Optional<Loaded> template(HolderLookup.RegistryLookup<Block> blocks,
+                                            net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates,
+                                            ResourceId id) {
+        var key = Identifier.tryBuild(id.namespace(), id.path());
+        return Optional.ofNullable(key)
+                .flatMap(templates::get)
+                .flatMap(structure -> read(blocks, id, structure.save(new CompoundTag()), Optional.empty(), Optional.empty()));
+    }
+
+    private static Optional<Loaded> read(HolderLookup.RegistryLookup<Block> blocks, ResourceId id, CompoundTag tag, Optional<Look> look,
+                                         Optional<Style> style) {
         var size = tag.getListOrEmpty("size");
         var templatePalette = tag.getListOrEmpty("palette").compoundStream()
                 .map(state -> NbtUtils.readBlockState(blocks, state))

@@ -39,6 +39,7 @@ class ArchitectureTest {
     private static final String TRADE = "com.devscafe.citymustgrow.core.trade..";
     private static final String NETWORK = "com.devscafe.citymustgrow.core.network..";
     private static final String STRUCTURE = "com.devscafe.citymustgrow.core.structure..";
+    private static final String PROGRESSION = "com.devscafe.citymustgrow.core.progression..";
 
     @ArchTest
     static final ArchRule pure_java_modules_never_touch_minecraft_or_loaders = noClasses()
@@ -173,4 +174,142 @@ class ArchitectureTest {
     static final ArchRule only_the_application_layer_trades = noClasses()
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE)
             .should().dependOnClassesThat().resideInAPackage(TRADE);
+
+    // The player's sheet: pure rules over its own records; the villages and the systems it changes ask it.
+
+    @ArchTest
+    static final ArchRule the_players_sheet_stands_alone = noClasses()
+            .that().resideInAPackage(PROGRESSION)
+            .should().dependOnClassesThat().resideInAnyPackage(KERNEL, VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK,
+                    PLANNING, BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE);
+
+    // Taverns: who is for hire and what it costs, over the troop trees, the villages' ids and the sheet.
+
+    private static final String TAVERN = "com.devscafe.citymustgrow.core.tavern..";
+
+    @ArchTest
+    static final ArchRule the_taverns_see_only_the_troops_the_villages_and_the_sheet = noClasses()
+            .that().resideInAPackage(TAVERN)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    TRADE, NETWORK, STRUCTURE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_hires = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION)
+            .should().dependOnClassesThat().resideInAPackage(TAVERN);
+
+    // Skill books: their rules over the kernel's random streams and the player's sheet, nothing else.
+
+    private static final String READING = "com.devscafe.citymustgrow.core.reading..";
+
+    @ArchTest
+    static final ArchRule books_see_only_the_kernel_and_the_sheet = noClasses()
+            .that().resideInAPackage(READING)
+            .should().dependOnClassesThat().resideInAnyPackage(VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING,
+                    BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE, TAVERN, "com.devscafe.citymustgrow.core.arms..");
+
+    // Weapons and the two hands: only the sheet's experience curve, and nothing else of the game.
+
+    private static final String ARMS = "com.devscafe.citymustgrow.core.arms..";
+
+    @ArchTest
+    static final ArchRule the_arms_see_only_the_sheets_curve = noClasses()
+            .that().resideInAPackage(ARMS)
+            .should().dependOnClassesThat().resideInAnyPackage(KERNEL, VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING,
+                    BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE, TAVERN, READING);
+    // Power and bandits: the disadvantage knows nothing but fighters; the bandits see the kernel, the
+    // villages' landscapes and the power comparison.
+
+    private static final String POWER = "com.devscafe.citymustgrow.core.power..";
+    private static final String BANDIT = "com.devscafe.citymustgrow.core.bandit..";
+
+    @ArchTest
+    static final ArchRule the_power_comparison_is_agnostic = noClasses()
+            .that().resideInAPackage(POWER)
+            .should().dependOnClassesThat().resideOutsideOfPackages(POWER, "java..");
+
+    @ArchTest
+    static final ArchRule the_bandits_see_only_the_kernel_the_landscapes_and_the_power = noClasses()
+            .that().resideInAPackage(BANDIT)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_the_bandits = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER)
+            .should().dependOnClassesThat().resideInAPackage(BANDIT);
+    // The chronicle's prose: pure wording over the kernel's random streams and the village's own log.
+
+    private static final String CHRONICLE = "com.devscafe.citymustgrow.core.chronicle..";
+
+    @ArchTest
+    static final ArchRule the_chronicle_tells_only_the_villages_own_facts = noClasses()
+            .that().resideInAPackage(CHRONICLE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT);
+
+    // Governance: who governs a village and how a royal village takes its king's rule, over the
+    // kernel, the village and its diet; nothing below the application reaches it.
+
+    private static final String GOVERNANCE = "com.devscafe.citymustgrow.core.governance..";
+
+    @ArchTest
+    static final ArchRule governance_sees_only_the_kernel_the_village_and_its_diet = noClasses()
+            .that().resideInAPackage(GOVERNANCE)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_governance = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT, CHRONICLE)
+            .should().dependOnClassesThat().resideInAPackage(GOVERNANCE);
+    // The Cartographer's Hand: a governor's orders over the village's land and lots, nothing else.
+
+    private static final String CARTOGRAPHY = "com.devscafe.citymustgrow.core.cartography..";
+
+    @ArchTest
+    static final ArchRule the_governor_s_orders_see_only_the_village_s_land_and_lots = noClasses()
+            .that().resideInAPackage(CARTOGRAPHY)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_takes_the_governor_s_orders = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
+            .should().dependOnClassesThat().resideInAPackage(CARTOGRAPHY);
+    // The caravan master's party: over the taverns' retinue, the troop trees, the sheet's skills and the kernel.
+
+    private static final String PARTY = "com.devscafe.citymustgrow.core.party..";
+
+    @ArchTest
+    static final ArchRule the_party_sees_only_the_retinue_the_troops_and_the_skills = noClasses()
+            .that().resideInAPackage(PARTY)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    TRADE, NETWORK, STRUCTURE, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_the_party = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
+            .should().dependOnClassesThat().resideInAPackage(PARTY);
+    // Trades beyond the market (decision comercios): goods and horses over the kernel, the villages
+    // and the daily system's interface; the application wires them, nothing below it knows them.
+
+    private static final String COMMERCE = "com.devscafe.citymustgrow.core.commerce..";
+
+    @ArchTest
+    static final ArchRule the_trades_see_only_the_kernel_the_villages_and_the_days = noClasses()
+            .that().resideInAPackage(COMMERCE)
+            .should().dependOnClassesThat().resideInAnyPackage(PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS, POWER, BANDIT, CHRONICLE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_the_trades = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
+            .should().dependOnClassesThat().resideInAPackage(COMMERCE);
 }

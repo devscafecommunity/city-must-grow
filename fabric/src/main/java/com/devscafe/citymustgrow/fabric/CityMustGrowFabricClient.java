@@ -9,7 +9,9 @@ import com.devscafe.citymustgrow.common.actor.Actor;
 import com.devscafe.citymustgrow.common.actor.ActorType;
 import com.devscafe.citymustgrow.protocol.BuildZones;
 import com.devscafe.citymustgrow.client.storehouse.VillageChestScreen;
+import com.devscafe.citymustgrow.client.villager.TradeScreen;
 import com.devscafe.citymustgrow.protocol.ContractMenu;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.Handshake;
 import com.devscafe.citymustgrow.protocol.MarketOffer;
@@ -48,10 +50,13 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> client.onDisconnect());
         // Public on Fabric through Fabric API's transitive access wideners.
         EntityRenderers.<Actor>register(ActorType.get(), ActorRenderer::new);
+        EntityRenderers.<com.devscafe.citymustgrow.common.arms.ThrownJavelin>register(
+                com.devscafe.citymustgrow.common.arms.ThrownJavelin.type(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         MenuScreens.register(ContractMenu.type(), ContractScreen::new);
         MenuScreens.register(VillageChestMenu.type(), VillageChestScreen::new);
-        MenuScreens.register(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.type(),
-                com.devscafe.citymustgrow.client.forge.ArmourersBenchScreen::new);
+        MenuScreens.register(TradeMenu.type(), TradeScreen::new);
+        MenuScreens.register(com.devscafe.citymustgrow.protocol.CompanionGearMenu.type(),
+                com.devscafe.citymustgrow.client.party.CompanionGearScreen::new);
         ClientPlayNetworking.registerGlobalReceiver(VillageStatus.TYPE,
                 (payload, context) -> client.onVillageStatus(payload));
         ClientPlayNetworking.registerGlobalReceiver(VillageBook.TYPE,
@@ -64,6 +69,8 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
                 (payload, context) -> client.onVillagerCard(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.VillagerSays.TYPE,
                 (payload, context) -> client.onVillagerSays(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.QuestList.TYPE,
+                (payload, context) -> client.onQuestList(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.CensusPanel.TYPE,
                 (payload, context) -> client.onCensusPanel(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GarrisonPanel.TYPE,
@@ -76,8 +83,33 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         HudElementRegistry.addLast(com.devscafe.citymustgrow.client.map.MinimapHud.ID, client.maps().hud()::render);
         KeyBindingHelper.registerKeyBinding(com.devscafe.citymustgrow.client.map.KingdomMaps.OPEN);
         com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE,
+                (payload, context) -> client.onPlayerSheet(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.ArmsView.TYPE,
+                (payload, context) -> client.onArmsView(payload));
+        com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
+        com.devscafe.citymustgrow.common.sheet.IdentityTagItem.governsWith(client::openGovernance);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE,
+                (payload, context) -> client.onGovernPanel(payload));
+        com.devscafe.citymustgrow.common.party.CaravanMasterItem.opensWith(client::openParty);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PartyView.TYPE,
+                (payload, context) -> client.onPartyView(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE,
+                (payload, context) -> client.onTavernTalk(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.ReadingView.TYPE,
+                (payload, context) -> client.onReading(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.BookQuote.TYPE,
+                (payload, context) -> client.onBookQuote(payload));
         KeyBindingHelper.registerKeyBinding(VillageKeys.SUMMARY);
         KeyBindingHelper.registerKeyBinding(VillageKeys.BUILD_ZONES);
+        KeyBindingHelper.registerKeyBinding(VillageKeys.JOURNAL);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.FormationState.TYPE,
+                (payload, context) -> client.onFormationState(payload));
+        HudElementRegistry.addLast(com.devscafe.citymustgrow.client.formation.FormationHud.ID, client.formations().hud()::render);
+        KeyBindingHelper.registerKeyBinding(com.devscafe.citymustgrow.client.formation.FormationKeys.MENU);
+        ClientTickEvents.START_CLIENT_TICK.register(client::onClientTickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client::onClientTick);
+        ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.HandView.TYPE,
+                (payload, context) -> client.onHandView(payload));
     }
 }

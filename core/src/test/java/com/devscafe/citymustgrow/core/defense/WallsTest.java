@@ -265,4 +265,38 @@ class WallsTest {
         assertThat(whole).anyMatch(at -> at.x() == center.x() || at.z() == center.z());
         assertThat(gated).noneMatch(at -> at.x() == center.x() || at.z() == center.z());
     }
+
+    /** A village short of guards to watch its gateways opens fewer of them: never more than its guards allow. */
+    @Test
+    void the_number_of_gateways_is_proportional_to_the_guards_that_watch_them() {
+        assertThat(Walls.gatesAllowed(-3)).as("a village with no guards still has a way in").isEqualTo(Walls.MIN_GATES);
+        assertThat(Walls.gatesAllowed(0)).isEqualTo(Walls.MIN_GATES);
+        assertThat(Walls.gatesAllowed(1)).isEqualTo(1);
+        assertThat(Walls.gatesAllowed(2)).isEqualTo(2);
+        assertThat(Walls.gatesAllowed(3)).isEqualTo(3);
+        assertThat(Walls.gatesAllowed(4)).isEqualTo(Walls.MAX_AXIS_GATES);
+        assertThat(Walls.gatesAllowed(99)).as("never more than the four cardinal gateways").isEqualTo(Walls.MAX_AXIS_GATES);
+
+        var center = new Position(0, 64, 0);
+        var points = List.of(center, new Position(12, 64, 12), new Position(-12, 64, -12));
+        var whole = Walls.outline(points, center, false);
+
+        var oneGuard = Walls.outline(points, center, Walls.gatesAllowed(1));
+        var twoGuards = Walls.outline(points, center, Walls.gatesAllowed(2));
+        var fourGuards = Walls.outline(points, center, Walls.gatesAllowed(4));
+        var plainA = Walls.outline(points, center);
+
+        assertThat(fourGuards).as("all four gateways open is the same as the plain, unlimited outline").isEqualTo(plainA);
+        assertThat(oneGuard.size()).as("fewer guards leave more of the wall standing (fewer gateways open)")
+                .isGreaterThan(twoGuards.size());
+        assertThat(twoGuards.size()).isGreaterThan(fourGuards.size());
+        assertThat(fourGuards.size()).isLessThan(whole.size());
+        assertThat(oneGuard.size()).isLessThan(whole.size());
+        // Opening more gateways never closes one that was already open: fewer columns stand each time, all of them the smaller garrison's too.
+        assertThat(oneGuard).containsAll(twoGuards);
+        assertThat(twoGuards).containsAll(fourGuards);
+        assertThat(fourGuards).allMatch(whole::contains);
+        // No gateways open at all (every column closed) is the same as never cutting any on the axes.
+        assertThat(Walls.outline(points, center, 0)).isEqualTo(whole);
+    }
 }

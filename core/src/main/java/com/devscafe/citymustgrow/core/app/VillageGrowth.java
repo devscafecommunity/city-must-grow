@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.TreeSet;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
+import java.util.function.UnaryOperator;
 
 /**
  * Use case: a village decides what to build next. It ranks its needs ({@link GrowthNeeds}: how hard
@@ -92,13 +93,24 @@ public final class VillageGrowth {
 
     public static List<Attempt> grow(Village village, Progression progression, Diet diet,
                                      ToIntFunction<Village> cartographer, Weighing weighing, Starter starter) {
+        return grow(village, progression, diet, cartographer, weighing, starter, UnaryOperator.identity());
+    }
+
+    /**
+     * As {@link #grow(Village, Progression, Diet, ToIntFunction, Weighing, Starter)}, the ranking
+     * put in another order first ({@code steer}: a governor's, decision mao-do-cartografo).
+     */
+    public static List<Attempt> grow(Village village, Progression progression, Diet diet,
+                                     ToIntFunction<Village> cartographer, Weighing weighing, Starter starter,
+                                     UnaryOperator<List<GrowthNeeds.Ranked>> steer) {
         var attempts = new ArrayList<Attempt>();
         // Beside the works under way only as many as the village's builder's tables allow.
         if (!BuilderSlots.free(village)) {
             return attempts;
         }
         var tried = new TreeSet<ResourceId>();
-        var ranking = GrowthNeeds.rank(village, progression, diet, weighing.world(), cartographer, weighing.cost(), weighing.committed());
+        var ranking = steer.apply(GrowthNeeds.rank(village, progression, diet, weighing.world(), cartographer, weighing.cost(),
+                weighing.committed()));
         for (var ranked : ranking) {
             if (!ranked.wanted()) {
                 continue;

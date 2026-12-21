@@ -28,18 +28,31 @@ public final class PeopleSkins {
     private PeopleSkins() {
     }
 
-    /** The skin of someone wearing {@code outfit}, who is {@code who}. */
+    /** The skin of someone wearing {@code outfit}, who is {@code who}, of any sex. */
     public static Identifier of(String outfit, UUID who) {
+        return of(outfit, who, ActorView.Sex.UNKNOWN);
+    }
+
+    /**
+     * The skin of someone wearing {@code outfit}, who is {@code who}, drawn as {@code sex}: one of the
+     * outfit's men or women (playtest 2026-12-19: a woman's name on a man's face).
+     */
+    public static Identifier of(String outfit, UUID who, ActorView.Sex sex) {
         var custom = custom();
         if (!custom.isEmpty()) {
             return custom.get(Math.floorMod(who.hashCode(), custom.size()));
         }
         if (ActorView.troop(outfit)) {
-            var skin = generated(outfit, ActorView.look(who, outfit));
+            var skin = generated(outfit, ActorView.look(who, sex, outfit));
             // A troop a data pack added without skins of its own wears the guard's.
-            return drawn(skin) ? skin : generated(FALLBACK_TROOP, ActorView.look(who));
+            return drawn(skin) ? skin : generated(FALLBACK_TROOP, ActorView.look(who, sex, FALLBACK_TROOP));
         }
-        return generated(outfit, ActorView.look(who));
+        return generated(outfit, ActorView.look(who, sex, outfit));
+    }
+
+    /** The skin of the face a screen draws. */
+    public static Identifier of(com.devscafe.citymustgrow.protocol.Face face) {
+        return of(face.outfit(), face.who(), face.sex());
     }
 
     /** Worn by a troop whose skins are not in any resource pack. */

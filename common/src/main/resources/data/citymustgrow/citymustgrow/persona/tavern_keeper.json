@@ -1,0 +1,8 @@
+{
+  "name": "citymustgrow.persona.tavern_keeper",
+  "clothes_color": "#7A4A2A",
+  "equipment": {
+    "mainhand": "minecraft:potion",
+    "chest": "minecraft:leather_chestplate"
+  }
+}

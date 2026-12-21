@@ -34,6 +34,7 @@ import com.devscafe.citymustgrow.protocol.VillageSummaryRequest;
 import com.devscafe.citymustgrow.protocol.BoardMarketRequest;
 import com.devscafe.citymustgrow.protocol.VillagerAsk;
 import com.devscafe.citymustgrow.protocol.VillagerCard;
+import com.devscafe.citymustgrow.protocol.TradeMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestMenu;
 import com.devscafe.citymustgrow.protocol.VillageChestSearch;
 import com.devscafe.citymustgrow.protocol.VillageStatus;
@@ -69,6 +70,21 @@ public final class CityMustGrowNeoForge {
                 mod.onEntityLoad(event.getEntity());
             }
         });
+        bus.addListener(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post.class, event -> {
+            if (!event.getEntity().level().isClientSide()) {
+                mod.onLivingHurt(event.getEntity(), event.getSource(), event.getNewDamage());
+            }
+        });
+        bus.addListener(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent.class, event -> {
+            if (!event.getEntity().level().isClientSide() && !mod.allowDamage(event.getEntity(), event.getSource())) {
+                event.setCanceled(true);
+            }
+        });
+        bus.addListener(net.neoforged.neoforge.event.entity.living.LivingDeathEvent.class, event -> {
+            if (!event.getEntity().level().isClientSide()) {
+                mod.onLivingDeath(event.getEntity(), event.getSource());
+            }
+        });
         bus.addListener(RegisterCommandsEvent.class, event -> mod.registerCommands(event.getDispatcher(),
                 event.getBuildContext()));
         bus.addListener(AddServerReloadListenersEvent.class,
@@ -79,6 +95,12 @@ public final class CityMustGrowNeoForge {
                 event -> event.addListener(RequestReloadListener.ID, mod.requestReloadListener()));
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(PersonaReloadListener.ID, mod.personaReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.tavern.Companions.ID, mod.companionReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.tavern.Visitors.ID, mod.visitorReloadListener()));
+        bus.addListener(AddServerReloadListenersEvent.class,
+                event -> event.addListener(com.devscafe.citymustgrow.common.reading.Books.ID, new com.devscafe.citymustgrow.common.reading.Books()));
         bus.addListener(AddServerReloadListenersEvent.class,
                 event -> event.addListener(com.devscafe.citymustgrow.common.profession.OwnTradesReloadListener.ID,
                         mod.offersReloadListener()));
@@ -112,7 +134,13 @@ public final class CityMustGrowNeoForge {
         registerGeneratedVillages(modBus);
         registerVillageChest(modBus);
         registerKingdomMap(modBus);
-        registerPilgrimsGarb(modBus);
+        registerIdentityTag(modBus);
+        registerRightToRule(modBus);
+        registerCartographersHand(modBus);
+        registerCaravanMaster(modBus);
+        registerBooks(modBus);
+        registerArms(modBus);
+        registerCommerce(modBus);
         registerStrategistTable(modBus);
         registerBuildersTable(modBus);
         registerVillageBoard(modBus);
@@ -165,6 +193,12 @@ public final class CityMustGrowNeoForge {
                 var piece = GeneratedVillages.createHallPiece();
                 helper.register(GeneratedVillages.HALL_KEY, piece);
                 GeneratedVillages.bind(piece);
+                var building = GeneratedVillages.createBuildingPiece();
+                helper.register(GeneratedVillages.BUILDING_KEY, building);
+                GeneratedVillages.bindBuilding(building);
+                var way = GeneratedVillages.createWayPiece();
+                helper.register(GeneratedVillages.WAY_KEY, way);
+                GeneratedVillages.bindWay(way);
             });
         });
     }
@@ -304,19 +338,132 @@ public final class CityMustGrowNeoForge {
         }));
     }
 
-    /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items. */
-    private static void registerPilgrimsGarb(IEventBus modBus) {
+    /** The Right to Rule (decision direito-de-reinar): the charter, in the tools tab. */
+    private static void registerRightToRule(IEventBus modBus) {
         modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
-            var hood = com.devscafe.citymustgrow.common.item.Wearables.createHood();
-            var cloak = com.devscafe.citymustgrow.common.item.Wearables.createCloak();
-            var leggings = com.devscafe.citymustgrow.common.item.Wearables.createLeggings();
-            var boots = com.devscafe.citymustgrow.common.item.Wearables.createBoots();
-            helper.register(com.devscafe.citymustgrow.common.item.Wearables.HOOD_KEY, hood);
-            helper.register(com.devscafe.citymustgrow.common.item.Wearables.CLOAK_KEY, cloak);
-            helper.register(com.devscafe.citymustgrow.common.item.Wearables.LEGGINGS_KEY, leggings);
-            helper.register(com.devscafe.citymustgrow.common.item.Wearables.BOOTS_KEY, boots);
-            com.devscafe.citymustgrow.common.item.Wearables.bind(hood, cloak, leggings, boots);
+            var item = com.devscafe.citymustgrow.common.governance.RightToRuleItem.create();
+            helper.register(com.devscafe.citymustgrow.common.governance.RightToRuleItem.KEY, item);
+            com.devscafe.citymustgrow.common.governance.RightToRuleItem.bind(item);
         }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.governance.RightToRuleItem.get());
+            }
+        });
+    }
+
+    private static void registerIdentityTag(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var item = com.devscafe.citymustgrow.common.sheet.IdentityTagItem.create();
+            helper.register(com.devscafe.citymustgrow.common.sheet.IdentityTagItem.KEY, item);
+            com.devscafe.citymustgrow.common.sheet.IdentityTagItem.bind(item);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.sheet.IdentityTagItem.get());
+            }
+        });
+    }
+
+    /** The Cartographer's Hand (decision mao-do-cartografo): the item and its place in the creative tabs. */
+    private static void registerCartographersHand(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            var item = com.devscafe.citymustgrow.common.cartography.CartographersHandItem.create();
+            helper.register(com.devscafe.citymustgrow.common.cartography.CartographersHandItem.KEY, item);
+            com.devscafe.citymustgrow.common.cartography.CartographersHandItem.bind(item);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.cartography.CartographersHandItem.get());
+            }
+        });
+    }
+
+    /** The caravan master (decision mestre-da-caravana): the item, its place in the tools' tab and the companion gear menu. */
+    private static void registerCaravanMaster(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.ITEM, helper -> {
+                var item = com.devscafe.citymustgrow.common.party.CaravanMasterItem.create();
+                helper.register(com.devscafe.citymustgrow.common.party.CaravanMasterItem.KEY, item);
+                com.devscafe.citymustgrow.common.party.CaravanMasterItem.bind(item);
+            });
+            event.register(Registries.MENU, helper -> {
+                var menu = new MenuType<>(com.devscafe.citymustgrow.protocol.CompanionGearMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(com.devscafe.citymustgrow.protocol.CompanionGearMenu.KEY, menu);
+                com.devscafe.citymustgrow.protocol.CompanionGearMenu.bind(menu);
+            });
+        });
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.party.CaravanMasterItem.get());
+            }
+        });
+    }
+
+    /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
+    private static void registerBooks(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.DATA_COMPONENT_TYPE, helper -> {
+                var book = com.devscafe.citymustgrow.common.reading.BookComponents.createBook();
+                var bookmark = com.devscafe.citymustgrow.common.reading.BookComponents.createBookmark();
+                helper.register(com.devscafe.citymustgrow.common.reading.BookComponents.BOOK_ID, book);
+                helper.register(com.devscafe.citymustgrow.common.reading.BookComponents.BOOKMARK_ID, bookmark);
+                com.devscafe.citymustgrow.common.reading.BookComponents.bind(book, bookmark);
+            });
+            event.register(Registries.ITEM, helper -> {
+                var item = com.devscafe.citymustgrow.common.reading.SkillBookItem.create();
+                helper.register(com.devscafe.citymustgrow.common.reading.SkillBookItem.KEY, item);
+                com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(item);
+            });
+        });
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.reading.SkillBookItem.get());
+            }
+        });
+    }
+
+    /** The trades (decision comercios): the goods of no use but their worth, the horse deed, their creative tabs. */
+    private static void registerCommerce(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> event.register(Registries.ITEM, helper -> {
+            com.devscafe.citymustgrow.common.commerce.LuxuryItems.all().forEach(good -> {
+                var item = good.create();
+                helper.register(good.key(), item);
+                com.devscafe.citymustgrow.common.commerce.LuxuryItems.bind(good, item);
+            });
+            var deed = com.devscafe.citymustgrow.common.commerce.HorseDeedItem.create();
+            helper.register(com.devscafe.citymustgrow.common.commerce.HorseDeedItem.KEY, deed);
+            com.devscafe.citymustgrow.common.commerce.HorseDeedItem.bind(deed);
+        }));
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.INGREDIENTS)) {
+                com.devscafe.citymustgrow.common.commerce.LuxuryItems.items().forEach(event::accept);
+            }
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)) {
+                event.accept(com.devscafe.citymustgrow.common.commerce.HorseDeedItem.get());
+            }
+        });
+    }
+
+    /** The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab. */
+    private static void registerArms(IEventBus modBus) {
+        modBus.addListener(RegisterEvent.class, event -> {
+            event.register(Registries.ITEM, helper -> com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> {
+                var item = weapon.create();
+                helper.register(weapon.key(), item);
+                com.devscafe.citymustgrow.common.arms.WeaponItems.bind(weapon, item);
+            }));
+            event.register(Registries.ENTITY_TYPE, helper -> {
+                var type = com.devscafe.citymustgrow.common.arms.ThrownJavelin.create();
+                helper.register(com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, type);
+                com.devscafe.citymustgrow.common.arms.ThrownJavelin.bind(type);
+            });
+        });
+        modBus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.COMBAT)) {
+                com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(event::accept);
+            }
+        });
     }
 
     private static void registerVillageChest(IEventBus modBus) {
@@ -332,6 +479,9 @@ public final class CityMustGrowNeoForge {
                 var menu = new MenuType<>(VillageChestMenu::new, FeatureFlags.VANILLA_SET);
                 helper.register(VillageChestMenu.KEY, menu);
                 VillageChestMenu.bind(menu);
+                var trade = new MenuType<>(TradeMenu::new, FeatureFlags.VANILLA_SET);
+                helper.register(TradeMenu.KEY, trade);
+                TradeMenu.bind(trade);
             });
         });
     }
@@ -376,12 +526,23 @@ public final class CityMustGrowNeoForge {
                         mod.onGarrisonBranch(player, payload);
                     }
                 })
+                .playToServer(com.devscafe.citymustgrow.protocol.GarrisonHire.TYPE, com.devscafe.citymustgrow.protocol.GarrisonHire.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onGarrisonHire(player, payload);
+                    }
+                })
                 .playToServer(com.devscafe.citymustgrow.protocol.CensusRequest.TYPE, com.devscafe.citymustgrow.protocol.CensusRequest.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onCensusRequest(player);
                     }
                 })
                 .playToClient(BuildZones.TYPE, BuildZones.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.HandView.TYPE, com.devscafe.citymustgrow.protocol.HandView.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.HandAct.TYPE, com.devscafe.citymustgrow.protocol.HandAct.CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        mod.onHandAct(player, payload);
+                    }
+                })
                 .playToServer(BuildZonesWatch.TYPE, BuildZonesWatch.CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onBuildZonesWatch(player, payload);
@@ -420,7 +581,52 @@ public final class CityMustGrowNeoForge {
                     if (context.player() instanceof ServerPlayer player) {
                         mod.onVillagerAsk(player, payload);
                     }
-                }));
+                })
+                .playToClient(com.devscafe.citymustgrow.protocol.QuestList.TYPE, com.devscafe.citymustgrow.protocol.QuestList.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.QuestAct.TYPE, com.devscafe.citymustgrow.protocol.QuestAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onQuestAct(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE, com.devscafe.citymustgrow.protocol.PlayerSheetView.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.ArmsView.TYPE, com.devscafe.citymustgrow.protocol.ArmsView.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.SheetAct.TYPE, com.devscafe.citymustgrow.protocol.SheetAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onSheetAct(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.TavernTalk.TYPE, com.devscafe.citymustgrow.protocol.TavernTalk.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.TavernAct.TYPE, com.devscafe.citymustgrow.protocol.TavernAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onTavernAct(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.FormationState.TYPE, com.devscafe.citymustgrow.protocol.FormationState.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.FormationCommand.TYPE, com.devscafe.citymustgrow.protocol.FormationCommand.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onFormationCommand(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.ReadingView.TYPE, com.devscafe.citymustgrow.protocol.ReadingView.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.BookQuote.TYPE, com.devscafe.citymustgrow.protocol.BookQuote.CODEC)
+                .playToClient(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE, com.devscafe.citymustgrow.protocol.GovernPanel.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.GovernAct.TYPE, com.devscafe.citymustgrow.protocol.GovernAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onGovernAct(player, payload);
+                            }
+                        })
+                .playToClient(com.devscafe.citymustgrow.protocol.PartyView.TYPE, com.devscafe.citymustgrow.protocol.PartyView.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.PartyAct.TYPE, com.devscafe.citymustgrow.protocol.PartyAct.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onPartyAct(player, payload);
+                            }
+                        }));
         modBus.addListener(RegisterConfigurationTasksEvent.class, event -> event.register(new HandshakeTask()));
     }
 }

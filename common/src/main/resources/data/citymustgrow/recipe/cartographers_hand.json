@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GCG",
+    "GMG",
+    "GGG"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "C": "minecraft:compass",
+    "M": "minecraft:map"
+  },
+  "result": {
+    "id": "citymustgrow:cartographers_hand",
+    "count": 1
+  }
+}

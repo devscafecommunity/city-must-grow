@@ -1,0 +1,10 @@
+{
+  "pressure": 7,
+  "when": "population >= 14 and food_days >= 3",
+  "answers": [
+    {
+      "building": "citymustgrow:tavern",
+      "when": "buildings.citymustgrow:tavern < 1"
+    }
+  ]
+}

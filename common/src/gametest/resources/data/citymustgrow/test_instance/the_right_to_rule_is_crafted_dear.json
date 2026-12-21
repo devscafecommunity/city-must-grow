@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_right_to_rule_is_crafted_dear",
+  "environment": "citymustgrow:realm",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 100
+}

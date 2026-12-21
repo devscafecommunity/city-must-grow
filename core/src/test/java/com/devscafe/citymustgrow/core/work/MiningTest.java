@@ -144,10 +144,21 @@ class MiningTest {
     void quotas_follow_the_tier_and_the_people() {
         assertThat(JobQuota.perTrade(1, 0)).isZero();
         assertThat(JobQuota.perTrade(1, 3)).isEqualTo(1);
-        assertThat(JobQuota.perTrade(1, 40)).isEqualTo(1);
-        assertThat(JobQuota.perTrade(3, 40)).isEqualTo(3);
-        assertThat(JobQuota.perTrade(4, 12)).isEqualTo(2);
+        assertThat(JobQuota.perTrade(4, 12)).isEqualTo(4);
         assertThat(JobQuota.extraBuilders(true)).isEqualTo(1);
         assertThat(JobQuota.extraBuilders(false)).isZero();
+    }
+
+    /**
+     * Fixes the walled town bug (dozens of residents, only Miner 6 / Woodcutter 9 / Farmer 14 at
+     * work): the tier used to CAP the quota (`min(level, population/6)`), so a young or mid-level
+     * village with a big population never drafted more idle hands no matter how many it had. The
+     * tier is a floor now, never a ceiling: a big population always outgrows it.
+     */
+    @Test
+    void a_big_population_is_never_capped_by_a_low_tier() {
+        assertThat(JobQuota.perTrade(1, 40)).isEqualTo(6);
+        assertThat(JobQuota.perTrade(3, 40)).isEqualTo(6);
+        assertThat(JobQuota.perTrade(6, 3)).isEqualTo(6);
     }
 }

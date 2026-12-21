@@ -127,6 +127,13 @@ public final class VillageDebug {
                 outlook.fedPeople(), StandardSystems.RESERVE_DAYS, outlook.rationing() ? ", rationing: none" : ""));
         long day = village.day();
         var census = village.census();
+        // Offices held (the Work tab's numbers) and idle grown-ups with no office at all: the
+        // walled-town bug (Miner 6, Woodcutter 9, Farmer 14, everyone else idle) shows here.
+        var offices = census.livingPeople().stream().filter(Inhabitant::serving)
+                .collect(java.util.stream.Collectors.groupingBy(person -> person.office().orElseThrow().path(),
+                        java.util.TreeMap::new, java.util.stream.Collectors.counting()));
+        long idle = census.livingPeople().stream().filter(person -> person.adult(day) && !person.serving()).count();
+        reply(context, "  offices: %s, idle grown-ups with no office: %d".formatted(offices, idle));
         census.livingPeople().stream().limit(CENSUS_LINES).forEach(person -> reply(context, "  %s%s%s%s%s".formatted(
                 person.fullName(),
                 person.adult(day) ? "" : " (child)",
