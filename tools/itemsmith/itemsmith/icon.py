@@ -74,11 +74,39 @@ def pilgrim_boots(cloth=(120, 72, 48, 255), trim=(80, 48, 32, 255)):
     return img
 
 
+def shield(metal=(150, 154, 160, 255), field=(58, 84, 132, 255), charge=(226, 222, 210, 255)):
+    """A kite-shaped heater shield, front on: a boss and rim of {@code metal}, a field of
+    {@code charge}'s colour with a plain cross as its charge — a culture's shield would swap
+    {@code field}/{@code charge} for its heraldic colours (core.defense.troop.Culture)."""
+    img = _blank()
+    dark = (metal[0] - 60, metal[1] - 58, metal[2] - 56, 255)
+    outline = [
+        (6, 1), (7, 1), (8, 1), (9, 1),
+        (4, 2), (5, 2), (10, 2), (11, 2),
+        (3, 3), (12, 3),
+        (3, 4), (12, 4), (3, 5), (12, 5), (3, 6), (12, 6), (3, 7), (12, 7),
+        (4, 8), (11, 8), (5, 9), (10, 9), (6, 10), (9, 10), (7, 11), (8, 11),
+        (7, 12), (8, 12),
+    ]
+    _fill(img, outline, dark)
+    face = [(x, y) for y in range(2, 11) for x in range(4, 12)
+            if (x, y) not in ((4, 2), (11, 2)) and not (y == 10 and x in (4, 11))]
+    face = [cell for cell in face if cell not in outline]
+    _fill(img, face, field)
+    cross = [(x, 6) for x in range(5, 11)] + [(7, y) for y in range(3, 10)] + [(8, y) for y in range(3, 10)]
+    _fill(img, [cell for cell in cross if cell in face or cell not in outline], charge)
+    boss = [(7, 5), (8, 5), (7, 6), (8, 6), (7, 7), (8, 7)]
+    _fill(img, boss, metal)
+    img.putpixel((7, 5), (metal[0] + 40, metal[1] + 40, metal[2] + 40, 255))  # catches the light
+    return img
+
+
 ICONS = {
     "pilgrim_hood": pilgrim_hood,
     "pilgrim_cloak": pilgrim_cloak,
     "pilgrim_leggings": pilgrim_leggings,
     "pilgrim_boots": pilgrim_boots,
+    "shield": shield,
 }
 
 

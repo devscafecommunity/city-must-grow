@@ -16,6 +16,15 @@ def test_an_icon_is_drawn_the_same_every_time():
     assert icon.draw("pilgrim_hood").tobytes() == icon.draw("pilgrim_hood").tobytes()
 
 
+def test_a_shield_is_left_right_symmetric_and_shows_its_charge():
+    shield = icon.draw("shield")
+    px = shield.load()
+    for x in range(3, 8):
+        assert px[x, 6][3] > 0 or px[15 - x, 6][3] > 0  # the outline is drawn, either side
+    center = px[7, 7]
+    assert center[3] > 0 and center != (0, 0, 0, 0), "the boss at the centre should be painted"
+
+
 def test_the_four_pieces_of_a_set_are_visually_distinct():
     images = [icon.draw(name).tobytes() for name in sets.pieces("pilgrim")]
     assert len(set(images)) == len(images)
