@@ -41,6 +41,10 @@ public final class QuestLog {
     public record Talked(Quest quest, QuestPlan.Step step) {
     }
 
+    /** A step moved on by a deed: the mission, now, the step's index, and whether that finished it. */
+    public record Advanced(Quest quest, int index, QuestPlan.Step step, boolean finished) {
+    }
+
     /** A mission settled: as it now is, and the choice it was settled by. */
     public record Settled(Quest quest, QuestPlan.Choice choice) {
     }
@@ -116,7 +120,7 @@ public final class QuestLog {
             throw new IllegalStateException(refused + ": " + offer.origin());
         });
         var quest = new Quest(next++, offer.source(), offer.village(), offer.origin(), player, offer.roles(), offer.twist(), day,
-                day + days, List.of(), Quest.State.ACTIVE, "");
+                day + days, List.of(), Quest.State.ACTIVE, "", offer.places(), Map.of());
         quests.put(quest.id(), quest);
         return quest;
     }
@@ -130,7 +134,7 @@ public final class QuestLog {
         for (var quest : active(player)) {
             var steps = plans.apply(quest).steps();
             IntStream.range(0, steps.size())
-                    .filter(index -> !quest.done(index) && person.equals(quest.roles().get(steps.get(index).role())))
+                    .filter(index -> waitsOn(quest, steps.get(index), index, person))
                     .forEach(index -> found.add(new Talked(quest, steps.get(index))));
         }
         return found;
@@ -144,7 +148,7 @@ public final class QuestLog {
         }
         var steps = plans.apply(quest.get()).steps();
         var index = IntStream.range(0, steps.size())
-                .filter(each -> !quest.get().done(each) && person.equals(quest.get().roles().get(steps.get(each).role())))
+                .filter(each -> waitsOn(quest.get(), steps.get(each), each, person))
                 .findFirst();
         if (index.isEmpty()) {
             return Optional.empty();
@@ -152,6 +156,37 @@ public final class QuestLog {
         var now = quest.get().withDone(index.getAsInt());
         quests.put(now.id(), now);
         return Optional.of(new Talked(now, steps.get(index.getAsInt())));
+    }
+
+    /** Whether step {@code index} of {@code quest} is still to do by talking to {@code person}. */
+    private static boolean waitsOn(Quest quest, QuestPlan.Step step, int index, InhabitantId person) {
+        return !quest.done(index) && step.objective().byTalk() && person.equals(quest.roles().get(step.role()));
+    }
+
+    /**
+     * {@code player} did {@code deed} in the world: every step of their missions it gets further is
+     * counted on, and done once it reaches what its objective needs. The steps moved on, for the
+     * server to tell.
+     */
+    public List<Advanced> advance(UUID player, Deed deed, Function<Quest, QuestPlan> plans) {
+        var moved = new ArrayList<Advanced>();
+        for (var quest : active(player)) {
+            var now = quest;
+            var steps = plans.apply(quest).steps();
+            for (int index = 0; index < steps.size(); index++) {
+                var objective = steps.get(index).objective();
+                int credit = now.done(index) ? 0 : objective.credit(deed, now);
+                if (credit <= 0) {
+                    continue;
+                }
+                int tally = Math.min(objective.needed(), now.tally(index) + credit);
+                boolean finished = tally >= objective.needed();
+                now = finished ? now.withTally(index, tally).withDone(index) : now.withTally(index, tally);
+                moved.add(new Advanced(now, index, steps.get(index), finished));
+            }
+            quests.put(now.id(), now);
+        }
+        return moved;
     }
 
     /** Whether every required step of {@code quest} is done: it may be settled. */

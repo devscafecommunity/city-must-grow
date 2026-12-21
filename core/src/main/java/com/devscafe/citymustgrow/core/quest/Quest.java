@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 
@@ -17,9 +18,12 @@ import java.util.UUID;
  *
  * @param done    the indexes of the plan's steps done, in order
  * @param outcome the choice it was settled by; empty until then
+ * @param places  the places it sends the player to, by name (decision missoes §11)
+ * @param tally   how far each counted step has got, by index (the foes killed so far)
  */
 public record Quest(long id, String source, VillageId village, String origin, UUID player, Map<String, InhabitantId> roles,
-                    String twist, long accepted, long deadline, List<Integer> done, State state, String outcome) {
+                    String twist, long accepted, long deadline, List<Integer> done, State state, String outcome,
+                    Map<String, Place> places, Map<Integer, Integer> tally) {
 
     /** Where a mission stands. */
     public enum State {
@@ -41,11 +45,19 @@ public record Quest(long id, String source, VillageId village, String origin, UU
         Objects.requireNonNull(outcome, "outcome");
         roles = Collections.unmodifiableMap(new LinkedHashMap<>(roles));
         done = List.copyOf(new TreeSet<>(done));
+        places = Collections.unmodifiableMap(new TreeMap<>(places));
+        tally = Collections.unmodifiableMap(new TreeMap<>(tally));
+    }
+
+    /** A mission that sends the player to no place. */
+    public Quest(long id, String source, VillageId village, String origin, UUID player, Map<String, InhabitantId> roles,
+                 String twist, long accepted, long deadline, List<Integer> done, State state, String outcome) {
+        this(id, source, village, origin, player, roles, twist, accepted, deadline, done, state, outcome, Map.of(), Map.of());
     }
 
     /** The offer it was taken as: what its source makes the plan of. */
     public QuestOffer offer() {
-        return new QuestOffer(source, village, origin, roles, twist);
+        return new QuestOffer(source, village, origin, roles, twist, places);
     }
 
     public InhabitantId giver() {
@@ -66,13 +78,25 @@ public record Quest(long id, String source, VillageId village, String origin, UU
         return Math.max(0, deadline - day);
     }
 
+    /** How far the counted step {@code index} has got. */
+    public int tally(int index) {
+        return tally.getOrDefault(index, 0);
+    }
+
     Quest withDone(int index) {
         var more = new TreeSet<>(done);
         more.add(index);
-        return new Quest(id, source, village, origin, player, roles, twist, accepted, deadline, List.copyOf(more), state, outcome);
+        return new Quest(id, source, village, origin, player, roles, twist, accepted, deadline, List.copyOf(more), state, outcome,
+                places, tally);
+    }
+
+    Quest withTally(int index, int count) {
+        var more = new TreeMap<>(tally);
+        more.put(index, count);
+        return new Quest(id, source, village, origin, player, roles, twist, accepted, deadline, done, state, outcome, places, more);
     }
 
     Quest ended(State next, String how) {
-        return new Quest(id, source, village, origin, player, roles, twist, accepted, deadline, done, next, how);
+        return new Quest(id, source, village, origin, player, roles, twist, accepted, deadline, done, next, how, places, tally);
     }
 }

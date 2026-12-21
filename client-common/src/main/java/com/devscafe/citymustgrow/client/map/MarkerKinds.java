@@ -45,6 +45,19 @@ public final class MarkerKinds {
             MarkerKind.Plate.NONE, 73));
     public static final MarkerKind RUMOUR = register(new MarkerKind("quest/rumour", MapLayer.QUESTS, MarkerIcon.RUMOUR, 0x3A6AC0,
             MarkerKind.Plate.NONE, 73));
+    /** The errands' places (decision missoes §11): each kind by the look of what it is about. */
+    public static final MarkerKind QUEST_HIDEOUT = register(new MarkerKind("quest/hideout", MapLayer.QUESTS, MarkerIcon.HIDEOUT, 0xD04020,
+            MarkerKind.Plate.NONE, 73));
+    public static final MarkerKind QUEST_RAID = register(new MarkerKind("quest/raid", MapLayer.QUESTS, MarkerIcon.BANDITS, 0xC04030,
+            MarkerKind.Plate.NONE, 73));
+    public static final MarkerKind QUEST_HUNT = register(new MarkerKind("quest/hunt", MapLayer.QUESTS, MarkerIcon.TARGET, 0x5A9A30,
+            MarkerKind.Plate.NONE, 73));
+    public static final MarkerKind QUEST_FAMINE = register(new MarkerKind("quest/famine", MapLayer.QUESTS, MarkerIcon.CRATE, 0xC8A040,
+            MarkerKind.Plate.NONE, 73));
+    public static final MarkerKind QUEST_LETTER = register(new MarkerKind("quest/letter", MapLayer.QUESTS, MarkerIcon.FLAG, 0x3A8AF0,
+            MarkerKind.Plate.NONE, 73));
+    public static final MarkerKind QUEST_TALE = register(new MarkerKind("quest/tale", MapLayer.QUESTS, MarkerIcon.TANKARD, 0xB07030,
+            MarkerKind.Plate.NONE, 73));
     /** A tavern where companions sit this week, and a player's retinue (decision tavernas-e-mercenarios). */
     public static final MarkerKind TAVERN = register(new MarkerKind("party/tavern", MapLayer.PARTIES, MarkerIcon.TANKARD, 0xC88A3A,
             MarkerKind.Plate.BANNER, 46));

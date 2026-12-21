@@ -17,9 +17,10 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The missions on the kingdom's map (decision missoes, «No mapa»): for each mission a player is
- * doing, the giver and the people still to see ({@link QuestTargets}, read from the plan its source
- * makes again of the offer), each where their body stands if it is in the world now, else at their
- * village's center; and what every village of the map offers, at its giver's.
+ * doing, the giver, the people still to see and the places still to go to ({@link QuestTargets}, read
+ * from the plan its source makes again of the offer), each person where their body stands if it is in
+ * the world now, else at their village's center, each place where it is; and what every village of
+ * the map offers, at its giver's.
  */
 public final class QuestMarks {
 
@@ -56,14 +57,25 @@ public final class QuestMarks {
 
     private KingdomMap.QuestPin taken(ServerLevel level, Village village, Quest quest, long day) {
         var plan = quests.plan(village, quest.offer());
-        var targets = QuestTargets.next(quest, plan).stream().map(target -> {
-            var person = quest.roles().get(target.role());
-            var at = where(level, village, person);
-            return new KingdomMap.Target(target.kind() == QuestTargets.Kind.SETTLE, name(village, person), at.at(), at.seen());
-        }).toList();
+        var targets = QuestTargets.next(quest, plan).stream().map(target -> target.kind() == QuestTargets.Kind.GO
+                ? place(quest, target.role())
+                : person(level, village, quest, target)).toList();
         return new KingdomMap.QuestPin(quest.id(), quest.source(), quest.origin(), VillagerSocial.spoken(plan.title()), village.name(),
                 name(village, quest.roles().get(QuestOffer.GIVER)), where(level, village, quest.giver()).at(), targets,
                 (int) Math.min(Integer.MAX_VALUE, quest.daysLeft(day)));
+    }
+
+    private static KingdomMap.Target person(ServerLevel level, Village village, Quest quest, QuestTargets.Target target) {
+        var person = quest.roles().get(target.role());
+        var at = where(level, village, person);
+        return new KingdomMap.Target(target.kind() == QuestTargets.Kind.SETTLE, name(village, person), at.at(), at.seen());
+    }
+
+    /** A place of {@code quest} (decision missoes §11): where it is, its own name if it has one, and its kind. */
+    static KingdomMap.Target place(Quest quest, String name) {
+        var place = Optional.ofNullable(quest.places().get(name));
+        var at = place.map(found -> new KingdomMap.Point(found.at().x(), found.at().z())).orElse(new KingdomMap.Point(0, 0));
+        return new KingdomMap.Target(false, place.map(com.devscafe.citymustgrow.core.quest.Place::name).orElse(""), at, true, name);
     }
 
     /** A place on the map, and whether it is where someone's body stands now. */

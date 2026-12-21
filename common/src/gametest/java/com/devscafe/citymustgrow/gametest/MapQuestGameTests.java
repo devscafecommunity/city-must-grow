@@ -49,7 +49,7 @@ final class MapQuestGameTests {
         var feed = new KingdomMapFeed(level, villages(helper), Optional::empty);
         var center = new KingdomMap.Point(village.site().center().x(), village.site().center().z());
         try {
-            var offers = mod.quests().board(level, village);
+            var offers = PeopleQuests.of(mod.quests().board(level, village));
             helper.assertTrue(!offers.isEmpty(), "a village of " + PEOPLE + " should offer a mission");
             var offer = offers.getFirst();
             var shared = feed.shared();

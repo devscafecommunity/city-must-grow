@@ -1,0 +1,258 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "mircilium_the_great"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "art_of_the_long_war"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "scroll_of_five_stones"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "the_quiet_bowstring"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "on_the_horseman"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "the_riders_almanac"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "wealth_of_kingdoms"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "poor_ricardos_almanac"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "ten_books_of_building"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "on_the_orator"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "three_stones_of_persuasion"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "counsels_to_a_prince"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "lover_of_the_bow"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "citymustgrow:skill_book",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "citymustgrow:book": "archimedons_lever"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:emerald",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.5
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gold_ingot",
+          "weight": 3,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 5
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:amethyst_shard",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 8
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,9 @@ import com.devscafe.citymustgrow.common.persistence.VillagesSavedData;
 import com.devscafe.citymustgrow.common.social.SocialSavedData;
 import com.devscafe.citymustgrow.common.social.VillagerSocial;
 import com.devscafe.citymustgrow.core.kernel.GameTime;
+import com.devscafe.citymustgrow.core.quest.Deed;
 import com.devscafe.citymustgrow.core.quest.Effect;
+import com.devscafe.citymustgrow.core.quest.Errands;
 import com.devscafe.citymustgrow.core.quest.Quest;
 import com.devscafe.citymustgrow.core.quest.QuestBoard;
 import com.devscafe.citymustgrow.core.quest.QuestContext;
@@ -45,8 +47,12 @@ import net.minecraft.world.item.Items;
  */
 public final class Quests {
 
-    /** Every source of missions, in the order the board reads them. */
-    public static final List<QuestSource> SOURCES = List.of(new RivalsSource(), new RumourSource());
+    /** Every source of missions, in the order the board reads them: the people's, then the errands (decision missoes §11). */
+    public static final List<QuestSource> SOURCES = java.util.stream.Stream.concat(
+            java.util.stream.Stream.<QuestSource>of(new RivalsSource(), new RumourSource()), Errands.sources().stream()).toList();
+    /** The plan of a mission whose village is not in the level asked about: nothing to do there. */
+    private static final QuestPlan NOTHING_HERE = new QuestPlan(Line.of(""), Line.of(""), List.of(),
+            List.of(new QuestPlan.Choice("", Line.of(""), Line.of(""), List.of())), 1);
     /** What giving a mission up costs with its giver. */
     static final int ABANDONED = -5;
     private static final com.devscafe.citymustgrow.api.ResourceId EMERALD = com.devscafe.citymustgrow.api.ResourceId.parse("emerald");
@@ -80,9 +86,36 @@ public final class Quests {
             return List.of();
         }
         lapse(level);
+        return QuestBoard.offers(SOURCES, context(level, village), data(level).log());
+    }
+
+    /** What {@code village} holds for missions today: its grown people, where it stands, the leads round it. */
+    private static QuestContext context(ServerLevel level, Village village) {
         long day = today(level);
-        var context = new QuestContext(village.id(), QuestContext.grown(village.census().livingPeople(), day), day);
-        return QuestBoard.offers(SOURCES, context, data(level).log());
+        return new QuestContext(village.id(), QuestContext.grown(village.census().livingPeople(), day), day,
+                QuestLeads.center(village), QuestLeads.of(level, village));
+    }
+
+    /**
+     * Every mission the source {@code source} would offer in {@code village} today, whether or not
+     * the board picked it (none of a problem being done or resting): for the debug command and the
+     * GameTests, which need one kind of errand at hand.
+     */
+    public List<QuestOffer> offers(ServerLevel level, Village village, String source) {
+        return offers(level, village, source, List.of());
+    }
+
+    /** As {@link #offers(ServerLevel, Village, String)}, with {@code more} leads after the world's own (the debug command's). */
+    public List<QuestOffer> offers(ServerLevel level, Village village, String source, List<com.devscafe.citymustgrow.core.quest.Lead> more) {
+        var log = data(level).log();
+        long day = today(level);
+        var world = context(level, village);
+        var leads = new ArrayList<>(world.leads());
+        leads.addAll(more);
+        var context = new QuestContext(world.village(), world.people(), world.day(), world.center(), leads);
+        return Optional.ofNullable(sources.get(source)).stream()
+                .flatMap(found -> found.offers(context, com.devscafe.citymustgrow.core.kernel.SimRandom.seeded(day)).stream())
+                .filter(offer -> log.open(offer.origin(), day)).toList();
     }
 
     /** The plan of a mission of {@code village}: its source's, with the census's names. */
@@ -91,7 +124,8 @@ public final class Quests {
         return sources.get(offer.source()).plan(offer, names);
     }
 
-    private Optional<QuestPlan> plan(ServerLevel level, Quest quest) {
+    /** The plan of {@code quest}, if its village is of {@code level}. */
+    Optional<QuestPlan> plan(ServerLevel level, Quest quest) {
         return villages(level).find(quest.village()).filter(village -> sources.containsKey(quest.source()))
                 .map(village -> plan(village, quest.offer()));
     }
@@ -122,19 +156,25 @@ public final class Quests {
     public boolean accept(ServerPlayer player, ServerLevel level, Village village, String origin, Optional<InhabitantId> at) {
         var offer = board(level, village).stream()
                 .filter(found -> found.origin().equals(origin) && at.map(found.giver()::equals).orElse(true)).findFirst();
-        if (offer.isEmpty()) {
+        return offer.isPresent() && take(player, level, village, offer.get());
+    }
+
+    /** {@code player} takes {@code offer} of {@code village}, wherever it was found. Whether taken. */
+    public boolean take(ServerPlayer player, ServerLevel level, Village village, QuestOffer offer) {
+        if (!sources.containsKey(offer.source())) {
             return false;
         }
         var log = data(level).log();
         long day = today(level);
-        var refused = log.refusal(player.getUUID(), offer.get(), day);
+        var refused = log.refusal(player.getUUID(), offer, day);
         if (refused.isPresent()) {
             player.displayClientMessage(Component.translatable("citymustgrow.quest.refused."
                     + refused.get().name().toLowerCase(java.util.Locale.ROOT), QuestLog.MOST_ACTIVE), true);
             return false;
         }
-        var quest = log.accept(player.getUUID(), offer.get(), day, plan(village, offer.get()).days());
+        var quest = log.accept(player.getUUID(), offer, day, plan(village, offer).days());
         data(level).setDirty();
+        apply(player, level, village, quest, plan(village, quest.offer()).given());
         player.displayClientMessage(Component.translatable("citymustgrow.quest.accepted",
                 VillagerSocial.spoken(plan(village, quest.offer()).title()).component(Spoken::plainJob)), true);
         return true;
@@ -144,6 +184,10 @@ public final class Quests {
     public Optional<Line> ask(ServerPlayer player, ServerLevel level, Village village, InhabitantId person, long id) {
         lapse(level);
         var log = data(level).log();
+        var lacking = Bringing.lacking(player, level, village, log, id, person, quest -> plan(village, quest.offer()));
+        if (lacking.isPresent()) {
+            return lacking;
+        }
         var talked = log.talk(player.getUUID(), id, person, quest -> plan(village, quest.offer()));
         talked.ifPresent(found -> data(level).setDirty());
         return talked.map(found -> found.step().said());
@@ -188,6 +232,12 @@ public final class Quests {
                 case Effect.Shown shown -> social.showed(player.getUUID(), shown.event());
                 case Effect.Emeralds emeralds -> pay(player, level, village, emeralds.count());
                 case Effect.Settled settled -> { }
+                case Effect.Practise practise -> com.devscafe.citymustgrow.common.sheet.Sheets.practise(player, practise.practice(),
+                        practise.units());
+                case Effect.Loot loot -> QuestRewards.loot(player, level, loot.table());
+                case Effect.Stock stock -> QuestRewards.store(level, village, stock.resource(), stock.amount());
+                case Effect.Chronicled chronicled -> QuestRewards.chronicle(level, village, chronicled.key());
+                case Effect.Letter letter -> QuestRewards.letter(player, village, quest, letter.place());
             }
         }
         social.setDirty();
@@ -211,15 +261,49 @@ public final class Quests {
      */
     public void lapse(ServerLevel level) {
         var data = data(level);
-        var failed = data.log().lapse(today(level), quest -> villages(level).find(quest.village())
+        var failed = data.log().lapse(today(level), quest -> anywhere(level, quest.village())
                 .filter(village -> quest.roles().values().stream()
                         .allMatch(person -> village.census().find(person).filter(Inhabitant::living).isPresent()))
+                .filter(village -> plan(level, quest).map(plan -> QuestDeeds.possible(level, quest, plan)).orElse(true))
                 .isPresent());
         if (!failed.isEmpty()) {
             data.setDirty();
             failed.forEach(quest -> Optional.ofNullable(level.getServer().getPlayerList().getPlayer(quest.player()))
                     .ifPresent(player -> player.displayClientMessage(Component.translatable("citymustgrow.quest.failed"), false)));
         }
+    }
+
+    /**
+     * {@code player} did {@code deed} out in the world: the steps of their missions in villages of
+     * {@code level} it moves on, each told to them; a letter delivered is handed over.
+     */
+    public void advance(ServerPlayer player, ServerLevel level, Deed deed) {
+        var data = data(level);
+        var moved = data.log().advance(player.getUUID(), deed, quest -> plan(level, quest).orElse(NOTHING_HERE));
+        for (var step : moved) {
+            var title = plan(level, step.quest()).map(QuestPlan::title).map(Quests::spoken).map(line -> line.component(Spoken::plainJob))
+                    .orElse(Component.empty());
+            if (step.step().objective() instanceof com.devscafe.citymustgrow.core.quest.Objective.Deliver && step.finished()) {
+                QuestLetters.take(player, step.quest().id());
+            }
+            var giver = villages(level).find(step.quest().village()).map(village -> name(village, step.quest().giver())).orElse("");
+            player.displayClientMessage(step.finished()
+                    ? Component.translatable("citymustgrow.quest.deed_done", title, giver)
+                    : Component.translatable("citymustgrow.quest.progress", title, step.quest().tally(step.index()),
+                            step.step().objective().needed()), !step.finished());
+        }
+        if (!moved.isEmpty()) {
+            data.setDirty();
+        }
+    }
+
+    /**
+     * The village {@code id} in whichever level of the server holds it: a mission looked at from
+     * another dimension (the journal opened in the Nether) must not take its village for gone.
+     */
+    private static Optional<Village> anywhere(ServerLevel level, com.devscafe.citymustgrow.core.village.VillageId id) {
+        return java.util.stream.StreamSupport.stream(level.getServer().getAllLevels().spliterator(), false)
+                .map(each -> villages(each).find(id)).flatMap(Optional::stream).findFirst();
     }
 
     /** The board's list: what {@code village} offers. */
@@ -252,7 +336,7 @@ public final class Quests {
         var steps = IntStream.range(0, plan.steps().size()).mapToObj(index -> {
             var step = plan.steps().get(index);
             boolean here = card.filter(person -> person.equals(quest.roles().get(step.role()))).isPresent();
-            return new QuestView.Step(spoken(step.hint()), quest.done(index), step.required(), here);
+            return new QuestView.Step(spoken(step.hintAt(quest.tally(index))), quest.done(index), step.required(), here);
         }).toList();
         boolean settleHere = quest.active() && QuestLog.ripe(quest, plan) && card.map(quest.giver()::equals).orElse(true);
         var choices = settleHere ? plan.choices().stream()
@@ -268,7 +352,7 @@ public final class Quests {
                 name(village, quest.giver()), steps, choices, (int) Math.min(Integer.MAX_VALUE, quest.daysLeft(day)), state, outcome);
     }
 
-    private static String name(Village village, InhabitantId person) {
+    static String name(Village village, InhabitantId person) {
         return village.census().find(person).map(Inhabitant::fullName).orElse("");
     }
 

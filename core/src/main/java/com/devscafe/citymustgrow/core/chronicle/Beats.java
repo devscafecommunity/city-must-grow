@@ -52,7 +52,13 @@ public final class Beats {
             fact("realm_famine", Shape.NUMBER, 2, true),
             fact("realm_riot", Shape.NONE, 2, false),
             fact("realm_revolt_crushed", Shape.NONE, 2, false),
-            fact("realm_revolt", Shape.NONE, 2, false));
+            fact("realm_revolt", Shape.NONE, 2, false),
+            fact("quest_hideout", Shape.NONE, 2, false),
+            fact("quest_raid", Shape.NONE, 2, false),
+            fact("quest_hunt", Shape.NONE, 2, false),
+            fact("quest_famine", Shape.NONE, 2, false),
+            fact("quest_letter", Shape.NONE, 2, false),
+            fact("quest_tale", Shape.NONE, 2, false));
 
     private Beats() {
     }

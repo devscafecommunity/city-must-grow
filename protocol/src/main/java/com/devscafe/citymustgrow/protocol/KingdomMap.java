@@ -186,13 +186,14 @@ public record KingdomMap(List<Place> places, List<Realm> realms, List<Line> road
     }
 
     /**
-     * Someone a mission sends the player to.
+     * Someone (or somewhere) a mission sends the player to.
      *
      * @param settle  whether it is the giver, to settle it with (else someone to hear out)
-     * @param who     their name
-     * @param seen    whether {@code at} is where their body stands now (else their village's center)
+     * @param who     their name; a place's own name, if it has one (a village's)
+     * @param seen    whether {@code at} is where their body stands now (else their village's center); a place is always seen
+     * @param place   the kind of place it is ({@code hideout}, {@code cache}, decision missoes §11); empty for a person
      */
-    public record Target(boolean settle, String who, Point at, boolean seen) {
+    public record Target(boolean settle, String who, Point at, boolean seen, String place) {
 
         static final StreamCodec<FriendlyByteBuf, Target> CODEC = StreamCodec.of(
                 (buffer, target) -> {
@@ -200,12 +201,25 @@ public record KingdomMap(List<Place> places, List<Realm> realms, List<Line> road
                     buffer.writeUtf(target.who(), Wire.MAX_STRING);
                     Point.CODEC.encode(buffer, target.at());
                     buffer.writeBoolean(target.seen());
+                    buffer.writeUtf(target.place(), Wire.MAX_STRING);
                 },
-                buffer -> new Target(buffer.readBoolean(), Wire.readString(buffer), Point.CODEC.decode(buffer), buffer.readBoolean()));
+                buffer -> new Target(buffer.readBoolean(), Wire.readString(buffer), Point.CODEC.decode(buffer), buffer.readBoolean(),
+                        Wire.readString(buffer)));
 
         public Target {
             java.util.Objects.requireNonNull(who, "who");
             java.util.Objects.requireNonNull(at, "at");
+            java.util.Objects.requireNonNull(place, "place");
+        }
+
+        /** Someone to see. */
+        public Target(boolean settle, String who, Point at, boolean seen) {
+            this(settle, who, at, seen, "");
+        }
+
+        /** Whether it is a place (a hideout, a spot in the wilds), not a person. */
+        public boolean isPlace() {
+            return !place.isEmpty();
         }
     }
 

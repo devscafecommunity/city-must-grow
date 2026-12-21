@@ -207,7 +207,8 @@ public final class MapMarkers {
             for (var target : pin.targets()) {
                 var kind = target.settle() ? MarkerKinds.QUEST_SETTLE : MarkerKinds.quest(pin.source());
                 var details = new ArrayList<Component>();
-                details.add(Component.translatable(target.settle() ? "citymustgrow.map.quest.settle" : "citymustgrow.map.quest.talk",
+                details.add(target.isPlace() ? Component.translatable("citymustgrow.map.quest.go", place(target))
+                        : Component.translatable(target.settle() ? "citymustgrow.map.quest.settle" : "citymustgrow.map.quest.talk",
                         target.who()));
                 if (!target.seen()) {
                     details.add(Component.translatable("citymustgrow.map.quest.unseen", pin.village()));
@@ -219,5 +220,10 @@ public final class MapMarkers {
             }
         }
         return marks;
+    }
+
+    /** A mission's place as the map names it: its own name (a village's), else the words for its kind ({@code the hideout}). */
+    static Component place(KingdomMap.Target target) {
+        return target.who().isEmpty() ? Component.translatable("citymustgrow.quest.place." + target.place()) : Component.literal(target.who());
     }
 }

@@ -3,9 +3,11 @@ package com.devscafe.citymustgrow.common.quest;
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.devscafe.citymustgrow.common.persistence.LenientCodecs;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.quest.Place;
 import com.devscafe.citymustgrow.core.quest.Quest;
 import com.devscafe.citymustgrow.core.quest.QuestLog;
 import com.devscafe.citymustgrow.core.village.InhabitantId;
+import com.devscafe.citymustgrow.core.village.Position;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
@@ -26,6 +28,14 @@ public final class QuestSavedData extends SavedData {
 
     private static final Codec<InhabitantId> PERSON = UUIDUtil.CODEC.xmap(InhabitantId::new, InhabitantId::value);
 
+    /** A place a mission sends the player to (decision missoes §11). */
+    private static final Codec<Place> PLACE = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.fieldOf("x").forGetter(place -> place.at().x()),
+            Codec.INT.fieldOf("y").forGetter(place -> place.at().y()),
+            Codec.INT.fieldOf("z").forGetter(place -> place.at().z()),
+            Codec.STRING.optionalFieldOf("name", "").forGetter(Place::name)
+    ).apply(instance, (x, y, z, name) -> new Place(new Position(x, y, z), name)));
+
     private static final Codec<Quest> QUEST = RecordCodecBuilder.create(instance -> instance.group(
             Codec.LONG.fieldOf("id").forGetter(Quest::id),
             Codec.STRING.fieldOf("source").forGetter(Quest::source),
@@ -38,9 +48,12 @@ public final class QuestSavedData extends SavedData {
             Codec.LONG.fieldOf("deadline").forGetter(Quest::deadline),
             Codec.INT.listOf().optionalFieldOf("done", List.of()).forGetter(Quest::done),
             Codec.STRING.xmap(Quest.State::valueOf, Quest.State::name).fieldOf("state").forGetter(Quest::state),
-            Codec.STRING.optionalFieldOf("outcome", "").forGetter(Quest::outcome)
-    ).apply(instance, (id, source, village, origin, player, roles, twist, accepted, deadline, done, state, outcome) ->
-            new Quest(id, source, village, origin, player, ordered(roles), twist, accepted, deadline, done, state, outcome)));
+            Codec.STRING.optionalFieldOf("outcome", "").forGetter(Quest::outcome),
+            Codec.unboundedMap(Codec.STRING, PLACE).optionalFieldOf("places", Map.of()).forGetter(Quest::places),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("tally", Map.of()).forGetter(QuestSavedData::tally)
+    ).apply(instance, (id, source, village, origin, player, roles, twist, accepted, deadline, done, state, outcome, places, tally) ->
+            new Quest(id, source, village, origin, player, ordered(roles), twist, accepted, deadline, done, state, outcome, places,
+                    untally(tally))));
 
     public static final Codec<QuestSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("format").forGetter(data -> FORMAT),
@@ -66,6 +79,25 @@ public final class QuestSavedData extends SavedData {
     /** The log; whoever changes it says so with {@link #setDirty()}. */
     public QuestLog log() {
         return log;
+    }
+
+    /** A mission's tally by step, keyed by the step's index as text (a saved map's keys are text). */
+    private static Map<String, Integer> tally(Quest quest) {
+        var saved = new TreeMap<String, Integer>();
+        quest.tally().forEach((index, count) -> saved.put(Integer.toString(index), count));
+        return saved;
+    }
+
+    private static Map<Integer, Integer> untally(Map<String, Integer> saved) {
+        var tally = new TreeMap<Integer, Integer>();
+        saved.forEach((index, count) -> {
+            try {
+                tally.put(Integer.parseInt(index), count);
+            } catch (NumberFormatException unreadable) {
+                // A step that cannot be read starts its count again.
+            }
+        });
+        return tally;
     }
 
     /**
