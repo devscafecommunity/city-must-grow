@@ -1,6 +1,6 @@
 from PIL import Image
 
-from itemsmith import armor, icon, layout, render3d, sets
+from itemsmith import armor, character, icon, layout, render3d, sets
 from itemsmith.sheet import Sheet
 
 
@@ -78,4 +78,25 @@ def test_the_3d_render_shows_something_not_just_background():
 def test_views_returns_several_angles_side_by_side():
     strip = render3d.views(icon.draw("pilgrim_hood"), scale=4, yaws=(30, 150, -60))
     one = render3d.render(icon.draw("pilgrim_hood"), 30, scale=4)
+    assert strip.size == (one.size[0] * 3, one.size[1])
+
+
+def test_a_worn_set_paints_every_limb_not_just_the_background():
+    rendered = character.render("pilgrim", scale=4)
+    data = rendered.tobytes()
+    background = data[:4]
+    painted = sum(1 for i in range(0, len(data), 4) if data[i:i + 4] != background)
+    assert painted > rendered.size[0] * rendered.size[1] * 0.08
+
+
+def test_a_held_item_shows_up_beside_a_bare_mannequin():
+    hood_in_hand = character.render("pilgrim_hood", scale=4)  # a lone piece, not a set: held, not worn
+    carrying = character.render("shield", scale=4)
+    assert hood_in_hand.size == carrying.size
+    assert hood_in_hand.tobytes() != carrying.tobytes()
+
+
+def test_character_views_returns_several_angles_side_by_side():
+    strip = character.views("shield", scale=3, yaws=(30, 150, -60))
+    one = character.render("shield", 30, scale=3)
     assert strip.size == (one.size[0] * 3, one.size[1])

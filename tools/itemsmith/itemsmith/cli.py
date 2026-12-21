@@ -9,13 +9,17 @@
         both of the above for every piece of a set, in one call (what the demo wearable set uses)
     python -m itemsmith render IN.png OUT.png [--yaw 30 150 -60] [--scale 10]
         shows any flat icon/crop in 3D (vanilla's automatic item/generated extrusion), without the game
+    python -m itemsmith character NAME OUT.png [--yaw 30 150 -60] [--scale 7]
+        a plain mannequin wearing a set (NAME in itemsmith.sets.SETS, head to toe, one shared
+        texture) or holding an item (any other icon in itemsmith.icon.ICONS, beside the right hand)
+        — the item ON the character, not just its own icon or texture sheet
 """
 import argparse
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import armor, icon, render3d, sets
+from . import armor, character, icon, render3d, sets
 
 
 def _icon(args):
@@ -110,6 +114,11 @@ def _render(args):
     print(args.target)
 
 
+def _character(args):
+    character.views(args.name, scale=args.scale, yaws=tuple(args.yaw)).save(args.target)
+    print(args.target)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="itemsmith", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -134,5 +143,11 @@ def main(argv=None):
     r.add_argument("--yaw", type=float, nargs="+", default=[30, 150, -60])
     r.add_argument("--scale", type=float, default=10)
     r.set_defaults(run=_render)
+    c = commands.add_parser("character")
+    c.add_argument("name")
+    c.add_argument("target")
+    c.add_argument("--yaw", type=float, nargs="+", default=[30, 150, -60])
+    c.add_argument("--scale", type=float, default=7)
+    c.set_defaults(run=_character)
     args = parser.parse_args(argv)
     args.run(args)

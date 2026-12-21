@@ -16,6 +16,11 @@ e de Pillow. Pode passar para um repositório próprio sem mudanças.
    armadura), extrude cada pixel opaco numa fatia fina, exatamente como o modelo `item/generated`
    do próprio jogo já faz sozinho ao segurar ou largar um item — isto não gera um modelo 3D novo
    para o jogo, é só uma forma de ver esse resultado sem abrir o jogo (`render3d.py`).
+4. **No boneco** (`character.py`): um boneco liso (cabeça, tronco, dois braços, duas pernas,
+   espelhados) a vestir um conjunto inteiro, da cabeça aos pés, com a sua textura de armadura — ou,
+   para um item que não é um conjunto (por exemplo um escudo), a segurá-lo junto à mão direita,
+   extrudido como no ponto 3, com o resto do corpo nu. É a vista que falta às duas de cima: como o
+   item fica no personagem, não só o seu próprio ícone ou folha.
 
 ## Comandos
 
@@ -29,10 +34,18 @@ Correr a partir de `tools/itemsmith`, num ambiente com Pillow (por exemplo `../.
         os dois comandos acima para cada peça de um conjunto, de uma vez (o que a Veste de Peregrino usa)
     python -m itemsmith render ENTRADA.png SAIDA.png [--yaw 30 150 -60] [--scale 10]
         mostra qualquer ícone/recorte achatado em 3D
+    python -m itemsmith character NOME SAIDA.png [--yaw 30 150 -60] [--scale 7]
+        o boneco a vestir um conjunto (NOME em itemsmith.sets.SETS) ou a segurar um item
+        (qualquer outro nome de itemsmith.icon.ICONS) — o item no personagem
 
 Para a Veste de Peregrino do mod:
 
     python -m itemsmith set pilgrim /tmp/pilgrim-out --preview /tmp/pilgrim-out/preview.png
+    python -m itemsmith character pilgrim /tmp/pilgrim-no-boneco.png
+
+Para um escudo (ou outro item que se segura) no boneco, nu à volta:
+
+    python -m itemsmith character shield /tmp/escudo-no-boneco.png
 
 O `--preview` de `set` é a folha de revisão: cada peça (ícone + 3D) lado a lado, e a textura de
 armadura completa por baixo — a mesma ideia do `--preview` do skinsmith e dos renders de casas do
@@ -51,6 +64,7 @@ os PNGs gerados para lá à mão (ou por um pequeno script, como o `item_icons.p
 | `armor.py` | a textura 64x32 de um conjunto: cor base, relevo e faixa de acabamento |
 | `sets.py` | o catálogo de conjuntos (cores, peças) |
 | `render3d.py` | vista 3D por extrusão de pixel, com rotação e ordem do pintor (cópia própria, não a do skinsmith) |
+| `character.py` | o boneco (cabeça, tronco, 2 braços, 2 pernas) a vestir um conjunto ou a segurar um item |
 | `cli.py` | os comandos de cima |
 
 ## A textura de armadura 64x32 e o sistema de equipamento (1.21.2+)

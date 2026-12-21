@@ -27,6 +27,26 @@ já extrude sozinho cada coluna de pixels opacos do ícone achatado numa fatia f
 O que esta funcionalidade constrói é um visualizador dessa extrusão, para a equipa poder julgar o
 resultado sem abrir o jogo (`itemsmith render3d`), não um gerador de modelos novos.
 
+## 1.1 A quarta vista: no personagem
+
+Depois de entregue, o pedido voltou com mais força: "quero a imagem 3d renderizada no personagem" —
+não bastava ver o ícone extrudido sozinho nem a folha de armadura em bruto; é preciso ver o item
+**sobre um corpo**. `itemsmith/character.py` acrescenta isso: um boneco liso (cabeça, tronco, dois
+braços, duas pernas, espelhados — as mesmas medidas de `layout.PARTS`, só com o lado em falta
+espelhado em x) que:
+
+- **veste um conjunto** (um nome de `itemsmith.sets.SETS`, como `pilgrim`): da cabeça aos pés, com a
+  textura de armadura mapeada para a parte certa do corpo pelos retângulos já em `layout.faces`; onde
+  o conjunto não cobre (um pixel transparente na folha), mostra pele nua, não um buraco;
+- **segura um item que não é um conjunto** (qualquer outro nome de `itemsmith.icon.ICONS`, como o
+  `shield` do catálogo, §4.1): o resto do corpo fica nu, e o ícone é extrudido e deslocado para junto
+  da mão direita, com os mesmos cubos finos do `render3d`, só que postos no mesmo espaço 3D do boneco
+  e ordenados com ele (a frente/trás correta ao rodar, não um recorte colado por cima).
+
+Comando: `python -m itemsmith character NOME SAIDA.png [--yaw ...] [--scale 7]`. Revisto com
+`vision_analyze`: a Veste de Peregrino lê-se como roupa posta, proporções corretas; o escudo aparece
+junto à mão, a um tamanho plausível, sem flutuar longe do corpo.
+
 ## 2. `tools/itemsmith`
 
 Ferramenta à parte (Python + Pillow), irmã do `tools/skinsmith`, sem depender dele (os dois têm em
@@ -111,6 +131,13 @@ tema (viajar com o mapa do reino às costas):
   ainda não têm receita (ver §6).
 - Chaves de língua em `pt_pt.json` e `en_us.json` (conjuntos de chaves idênticos, verificado por um
   diff em Python antes de escrever).
+
+## 4.1 O escudo: um exemplo à parte, no catálogo
+
+Um escudo não é vestido: é segurado. Serve de segundo exemplo no catálogo do `icon.py`
+(`itemsmith.icon.shield`), feito à parte para mostrar a ferramenta a lidar com um item de que só há
+o ícone, sem conjunto nem textura de equipamento — nenhum item do mod ainda o usa, é só um exercício
+de `icon` + `render` + `character` (ver §1.1).
 
 ## 5. Testes
 
