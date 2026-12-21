@@ -48,6 +48,9 @@ class NativeGeneratorsTest {
                         assertThat(cells(grid, Role.CROP)).as(what).hasSameSizeAs(farmland)
                                 .allMatch(crop -> grid.role(crop.x(), 0, crop.z()) == Role.FARMLAND);
                         assertThat(cells(grid, Role.COMPOSTER)).as(what).hasSize(1);
+                        // Playtest 2026-12-19: no strip of the field shuts in whoever stands in it.
+                        assertThat(VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER))).as(what)
+                                .noneMatch(flaw -> flaw.kind() == Flaw.Kind.TRAPPED);
                         // A gap in the front and the back of the fence, over the curb and not into a channel.
                         for (int z : new int[] {0, depth - 1}) {
                             int side = z;
@@ -131,8 +134,9 @@ class NativeGeneratorsTest {
     @Test
     void the_same_recipe_gives_the_same_structure_and_the_seed_changes_a_market() {
         for (var type : List.of(FarmGenerator.TYPE, WellGenerator.TYPE, MarketGenerator.TYPE)) {
-            var first = plan(type, 1, 11, 11, "oak_stone", 42).grid();
-            var again = plan(type, 1, 11, 11, "oak_stone", 42).grid();
+            int version = Structures.generator(type).orElseThrow().version();
+            var first = plan(type, version, 11, 11, "oak_stone", 42).grid();
+            var again = plan(type, version, 11, 11, "oak_stone", 42).grid();
             assertThat(again).as(type).isEqualTo(first);
         }
         long kinds = java.util.stream.LongStream.range(0, 8)

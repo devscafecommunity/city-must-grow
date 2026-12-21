@@ -20,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import com.devscafe.citymustgrow.common.actor.Actor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -168,6 +169,49 @@ final class WorkGameTests {
                     "the wood is delivered, ledger has " + village.workLedger().delivered(PhysicalWork.WOODCUTTER));
             villages(helper).remove(village.id());
             village.census().serving().forEach(person -> person.body().map(level::getEntity).ifPresent(Entity::discard));
+        });
+    }
+
+    /**
+     * The land before the stalls (playtest 2026-12-19, a vanilla village taken in): every grown-up
+     * came with a trade of their own, so nobody was unemployed, nobody felled or quarried, nothing
+     * was ever built and the village stood still. Now each land trade nobody holds takes one of
+     * them: the woodcutter's office is taken up, the wood comes in, and the craftsman's own trade is
+     * remembered for when the land no longer needs them.
+     */
+    static void aVillageOfCraftsmenSendsSomeoneToTheLand(GameTestHelper helper) {
+        buildGround(helper);
+        var tree = plantTree(helper, TREE, false);
+        STANDING.forEach(base -> plantSlimTree(helper, base));
+        var level = helper.getLevel();
+        var village = foundWorkingVillage(helper, "Bancas Teste");
+        village.stockpile().deposit(BREAD, 64);
+        var professions = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.VILLAGER_PROFESSION);
+        var trades = List.of(VillagerProfession.FISHERMAN, VillagerProfession.FISHERMAN, VillagerProfession.LIBRARIAN);
+        var spots = List.of(CENTER.east(), CENTER.south(), CENTER.north());
+        var craftsmen = IntStream.range(0, trades.size()).mapToObj(i -> {
+            var actor = GameTestSupport.townsfolk(helper, spots.get(i));
+            actor.setVillagerData(actor.getVillagerData().withProfession(professions.getOrThrow(trades.get(i))));
+            return actor;
+        }).toList();
+        var people = village.census().livingPeople();
+        for (int i = 0; i < craftsmen.size(); i++) {
+            village.census().bind(people.get(i).id(), craftsmen.get(i).getUUID());
+        }
+        villages(helper).save(village);
+
+        helper.succeedWhen(() -> {
+            var woodcutter = village.census().serving().stream()
+                    .filter(person -> person.office().map(Object::toString).equals(java.util.Optional.of("citymustgrow:woodcutter")))
+                    .findFirst();
+            helper.assertTrue(woodcutter.isPresent(), "a craftsman took up the woodcutter's office: " + village.census().serving());
+            helper.assertTrue(woodcutter.get().trade().isPresent(), "and their own trade is remembered: " + woodcutter.get());
+            tree.forEach(log -> helper.assertBlockNotPresent(Blocks.OAK_LOG, log));
+            helper.assertTrue(village.workLedger().delivered(PhysicalWork.WOODCUTTER) == TRUNK_HEIGHT,
+                    "the wood is delivered, ledger has " + village.workLedger().delivered(PhysicalWork.WOODCUTTER));
+            villages(helper).remove(village.id());
+            village.census().serving().forEach(person -> person.body().map(level::getEntity).ifPresent(Entity::discard));
+            craftsmen.forEach(Entity::discard);
         });
     }
 

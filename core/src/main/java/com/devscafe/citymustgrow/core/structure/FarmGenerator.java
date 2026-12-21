@@ -5,9 +5,11 @@ import java.util.List;
 
 /**
  * A village's field: farmland sown with wheat inside a curb of logs, watered by channels that run
- * the length of the field, as many as it takes for every furrow to lie within
- * {@link #REACH} of one; a fence on the curb, open in the middle of its front and its back, with a
- * lantern on each front corner and a composter on a back one.
+ * the length of the field but for its two end furrows, as many as it takes for every furrow to lie
+ * within {@link #REACH} of one; a fence on the curb, open in the middle of its front and its back,
+ * with a lantern on each front corner and a composter on a back one. The end furrows cross the
+ * channels, so whoever is in the field walks out by a gap (v2; v1 ran its channels into the curb and
+ * shut in the strips with no gap).
  *
  * <p>The channels run along the longer side, so a long field takes few. It has no door, no bed and
  * no roof: the recipe's floors and beds are not asked of it. Which back corner takes the composter
@@ -16,7 +18,7 @@ import java.util.List;
 public final class FarmGenerator implements StructureGenerator {
 
     public static final String TYPE = "farm";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     /** A curb, five furrows (a channel among them) and a curb. */
     public static final int MIN_SIZE = 7;
     public static final int MAX_SIZE = 15;
@@ -61,8 +63,18 @@ public final class FarmGenerator implements StructureGenerator {
             return Math.ceilDiv(across(), 2 * REACH + 1);
         }
 
-        /** Whether the cell inside the curb is in a channel. */
+        /**
+         * Whether the cell inside the curb is in a channel. A channel stops a furrow short of either
+         * end of the field: the furrows at the ends cross over it, so every strip of the field joins
+         * the gaps in the fence (no villager wades a channel: a strip between two of them, or one with
+         * no gap, shut in whoever stood in it).
+         */
         boolean channel(int x, int z) {
+            int along = alongX() ? x : z;
+            int length = alongX() ? width : depth;
+            if (along <= 1 || along >= length - 2) {
+                return false;
+            }
             int at = (alongX() ? z : x) - 1;
             for (int i = 0; i < channels(); i++) {
                 if (at == (2 * i + 1) * across() / (2 * channels())) {
@@ -80,10 +92,9 @@ public final class FarmGenerator implements StructureGenerator {
             return (x == 0 || x == width - 1) && (z == 0 || z == depth - 1);
         }
 
-        /** The gap in the fence on the side {@code z}: the middle, or beside it where a channel ends. */
-        int gap(int z) {
-            int middle = (width - 1) / 2;
-            return channel(middle, z == 0 ? 1 : depth - 2) ? middle + 1 : middle;
+        /** The gap in the fence on either end: the middle, where the end furrow crosses every channel. */
+        int gap() {
+            return (width - 1) / 2;
         }
     }
 
@@ -125,7 +136,7 @@ public final class FarmGenerator implements StructureGenerator {
     private static void curb(Grid grid, Field field, int x, int z, boolean composterEast) {
         grid.set(x, 0, z, Role.BEAM);
         boolean end = z == 0 || z == field.depth() - 1;
-        if (end && !field.corner(x, z) && x == field.gap(z)) {
+        if (end && !field.corner(x, z) && x == field.gap()) {
             return;
         }
         boolean back = z == field.depth() - 1;

@@ -123,6 +123,8 @@ public final class ServerRuntime {
                     gated.apply(Switches.System.ECONOMY, dimension.training()::lessons)));
             scheduler.add(Every.ticks(COLONY_PERIOD_TICKS, level::getGameTime,
                     gated.apply(Switches.System.NETWORK, dimension::colonize)));
+            scheduler.add(Every.ticks(com.devscafe.citymustgrow.common.order.LevelOrders.STEP_TICKS, level::getGameTime,
+                    gated.apply(Switches.System.TRADE, () -> dimension.orders().step())));
         });
         return new ServerRuntime(dimensions, scheduler, settings.tickBudgetNanos());
     }

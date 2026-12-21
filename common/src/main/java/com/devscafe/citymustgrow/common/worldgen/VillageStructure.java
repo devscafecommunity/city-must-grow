@@ -221,10 +221,12 @@ public final class VillageStructure extends Structure {
         int i = 0;
         for (int sx : xs) {
             for (int sz : zs) {
-                int surface = generator.getFirstOccupiedHeight(sx, sz, Heightmap.Types.WORLD_SURFACE_WG, height, randomState);
+                // The highest block of the column, the land's top: the hall's floor takes its place
+                // (playtest 2026-12-19: read one lower, halls and their fields were sunk a block).
+                int top = generator.getFirstOccupiedHeight(sx, sz, Heightmap.Types.WORLD_SURFACE_WG, height, randomState);
                 var column = generator.getBaseColumn(sx, sz, height, randomState);
-                wet |= !column.getBlock(surface - 1).getFluidState().isEmpty();
-                tops[i++] = surface - 1;
+                wet |= !column.getBlock(top).getFluidState().isEmpty();
+                tops[i++] = top;
             }
         }
         return Seat.of(tops, wet, generator.getSeaLevel());
