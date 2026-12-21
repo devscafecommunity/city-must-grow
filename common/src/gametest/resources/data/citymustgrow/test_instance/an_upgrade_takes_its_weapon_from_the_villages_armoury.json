@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:an_upgrade_takes_its_weapon_from_the_villages_armoury",
+  "environment": "minecraft:default",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 100
+}

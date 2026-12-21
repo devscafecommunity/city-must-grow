@@ -20,7 +20,13 @@
   "clothes_color": "#2F4A32",
   "insignia": "#7A5230",
   "equipment": {
-    "mainhand": "minecraft:copper_axe",
+    "mainhand": {
+      "weapon": {
+        "family": "one_handed_axe",
+        "material": "wrought_iron",
+        "quality": "common"
+      }
+    },
     "offhand": "minecraft:shield",
     "head": "minecraft:iron_helmet",
     "chest": "minecraft:chainmail_chestplate",

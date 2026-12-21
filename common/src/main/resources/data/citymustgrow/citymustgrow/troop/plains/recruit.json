@@ -11,7 +11,13 @@
   "clothes_color": "#3C5A8C",
   "insignia": "#D8B040",
   "equipment": {
-    "mainhand": "minecraft:wooden_sword",
+    "mainhand": {
+      "weapon": {
+        "family": "messer",
+        "material": "poor_iron",
+        "quality": "rusty"
+      }
+    },
     "head": "minecraft:leather_helmet"
   },
   "scale": 1.0,

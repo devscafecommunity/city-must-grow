@@ -20,7 +20,13 @@
   "clothes_color": "#4A5A3A",
   "insignia": "#6A3E6E",
   "equipment": {
-    "mainhand": "minecraft:copper_spear",
+    "mainhand": {
+      "weapon": {
+        "family": "spear",
+        "material": "wrought_iron",
+        "quality": "common"
+      }
+    },
     "head": "minecraft:leather_helmet",
     "chest": "minecraft:leather_chestplate",
     "feet": "minecraft:leather_boots"

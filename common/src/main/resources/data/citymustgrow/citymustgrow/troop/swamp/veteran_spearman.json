@@ -18,7 +18,13 @@
   "clothes_color": "#4A5A3A",
   "insignia": "#6A3E6E",
   "equipment": {
-    "mainhand": "minecraft:iron_spear",
+    "mainhand": {
+      "weapon": {
+        "family": "halberd",
+        "material": "steel",
+        "quality": "balanced"
+      }
+    },
     "head": "minecraft:chainmail_helmet",
     "chest": "minecraft:chainmail_chestplate",
     "legs": "minecraft:leather_leggings",

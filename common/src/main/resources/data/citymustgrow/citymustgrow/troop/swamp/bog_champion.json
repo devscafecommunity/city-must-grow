@@ -18,7 +18,13 @@
   "clothes_color": "#4A5A3A",
   "insignia": "#6A3E6E",
   "equipment": {
-    "mainhand": "minecraft:diamond_axe",
+    "mainhand": {
+      "weapon": {
+        "family": "one_handed_axe",
+        "material": "steel",
+        "quality": "tempered"
+      }
+    },
     "offhand": "minecraft:shield",
     "head": "minecraft:iron_helmet",
     "chest": "minecraft:chainmail_chestplate",

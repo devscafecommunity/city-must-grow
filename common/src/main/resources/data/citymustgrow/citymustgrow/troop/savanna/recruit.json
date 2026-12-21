@@ -11,7 +11,13 @@
   "clothes_color": "#A8803A",
   "insignia": "#4E6B2A",
   "equipment": {
-    "mainhand": "minecraft:wooden_spear",
+    "mainhand": {
+      "weapon": {
+        "family": "spear",
+        "material": "poor_iron",
+        "quality": "rusty"
+      }
+    },
     "head": "minecraft:leather_helmet"
   },
   "scale": 1.0,

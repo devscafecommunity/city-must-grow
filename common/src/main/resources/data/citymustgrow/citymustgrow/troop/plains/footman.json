@@ -20,7 +20,13 @@
   "clothes_color": "#3C5A8C",
   "insignia": "#D8B040",
   "equipment": {
-    "mainhand": "minecraft:iron_sword",
+    "mainhand": {
+      "weapon": {
+        "family": "messer",
+        "material": "wrought_iron",
+        "quality": "common"
+      }
+    },
     "offhand": "minecraft:shield",
     "head": "minecraft:iron_helmet",
     "chest": "minecraft:chainmail_chestplate",

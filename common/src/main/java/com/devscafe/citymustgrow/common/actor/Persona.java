@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.actor;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.weapon.Arming;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.particles.ParticleOptions;
@@ -24,15 +25,27 @@ import net.minecraft.world.item.Item;
  * @param combatant       whether it picks fights with hostiles (guards) or keeps out of them
  * @param ambientParticle shown around the actor now and then, if any
  * @param insignia        RGB a dyeable head item (leather helmet) is dyed with: rank and archetype at a glance (R3.26)
+ * @param arms            slots that hold a weapon of ours instead of an item: family, material and quality; the parts
+ *                        are each soldier's own (decision forja-e-armas §7)
  * @param movementSpeed   vanilla {@code movement_speed}, if not the actor's own (light troops are quicker)
  */
 public record Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
                       float scale, double maxHealth, double attackDamage, boolean combatant,
                       Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
-                      Optional<Double> movementSpeed) {
+                      Optional<Double> movementSpeed, Map<EquipmentSlot, Arming> arms) {
 
     public Persona {
         equipment = Map.copyOf(equipment);
+        arms = Map.copyOf(arms);
+    }
+
+    /** With vanilla items only. */
+    public Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
+                   float scale, double maxHealth, double attackDamage, boolean combatant,
+                   Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
+                   Optional<Double> movementSpeed) {
+        this(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle, insignia,
+                movementSpeed, Map.of());
     }
 
     /** At the actor's own pace. */
