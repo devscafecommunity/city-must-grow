@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
+import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -75,13 +76,40 @@ class WeaponDataTest {
             assertThat(ids(recipe)).as("the recipe makes it").contains(id(weapon));
             assertThat(ASSETS.resolve("items/" + weapon.id() + ".json")).exists();
             assertThat(ASSETS.resolve("models/item/" + weapon.id() + ".json")).exists();
-            assertThat(ASSETS.resolve("textures/item/" + weapon.id() + ".png")).exists();
+            assertThat(ASSETS.resolve("textures/item/" + (weapon.grip() == Grip.SHIELD ? "shield/" : "") + weapon.id() + ".png")).exists();
             assertThat(english).contains("\"item.citymustgrow." + weapon.id() + "\"");
             assertThat(portuguese).contains("\"item.citymustgrow." + weapon.id() + "\"");
         }
         for (var frame : List.of("longbow_pulling_0", "longbow_pulling_1", "longbow_pulling_2")) {
             assertThat(ASSETS.resolve("textures/item/" + frame + ".png")).exists();
         }
+    }
+
+    /**
+     * A shield is vanilla's own plate cut to another outline (the art rule): a model of boxes held
+     * where vanilla's shield is held, at rest and raised, never a flat sprite in the hand.
+     */
+    @Test
+    void a_shield_is_a_plate_of_boxes_held_as_vanillas_at_rest_and_raised() throws IOException {
+        var shields = Armoury.DEFAULT.weapons().stream().filter(weapon -> weapon.grip() == Grip.SHIELD).toList();
+        assertThat(shields).isNotEmpty();
+        for (var shield : shields) {
+            String model = "citymustgrow:item/" + shield.id();
+            var item = json("items/" + shield.id() + ".json").getAsJsonObject("model");
+            assertThat(item.get("property").getAsString()).as("%s rises while it is used", shield.id()).isEqualTo("minecraft:using_item");
+            assertThat(item.getAsJsonObject("on_false").get("model").getAsString()).isEqualTo(model);
+            assertThat(item.getAsJsonObject("on_true").get("model").getAsString()).isEqualTo(model + "_blocking");
+            var rest = json("models/item/" + shield.id() + ".json");
+            assertThat(rest.get("parent").getAsString()).as("%s is held where vanilla's shield is", shield.id()).isEqualTo("minecraft:item/shield");
+            assertThat(rest.getAsJsonArray("elements")).as("%s is boxes, not a flat sprite", shield.id()).hasSizeGreaterThan(1);
+            var raised = json("models/item/" + shield.id() + "_blocking.json");
+            assertThat(raised.get("parent").getAsString()).isEqualTo(model);
+            assertThat(raised.getAsJsonObject("display").keySet()).contains("thirdperson_lefthand", "firstperson_lefthand");
+        }
+    }
+
+    private static com.google.gson.JsonObject json(String asset) throws IOException {
+        return GsonHelper.parse(Files.readString(ASSETS.resolve(asset)));
     }
 
     @Test

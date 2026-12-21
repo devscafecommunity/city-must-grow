@@ -49,3 +49,9 @@ dependencies {
     compileOnly 'com.google.errorprone:error_prone_annotations:2.36.0'
     testImplementation testFixtures(project(':core'))
 }
+
+// The shipped-content tests read the client's assets next door (models, textures, lang): a change
+// there alone must rerun them, or an asset-only edit passes on the last run's result.
+tasks.named('test') {
+    inputs.dir(rootProject.file('client-common/src/main/resources/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
+}
