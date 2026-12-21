@@ -218,4 +218,26 @@ class ArchitectureTest {
             .that().resideInAPackage(ARMS)
             .should().dependOnClassesThat().resideInAnyPackage(KERNEL, VILLAGE, SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING,
                     BUILDING, DEFENSE, TRADE, NETWORK, STRUCTURE, TAVERN, READING);
+    // Power and bandits: the disadvantage knows nothing but fighters; the bandits see the kernel, the
+    // villages' landscapes and the power comparison.
+
+    private static final String POWER = "com.devscafe.citymustgrow.core.power..";
+    private static final String BANDIT = "com.devscafe.citymustgrow.core.bandit..";
+
+    @ArchTest
+    static final ArchRule the_power_comparison_is_agnostic = noClasses()
+            .that().resideInAPackage(POWER)
+            .should().dependOnClassesThat().resideOutsideOfPackages(POWER, "java..");
+
+    @ArchTest
+    static final ArchRule the_bandits_see_only_the_kernel_the_landscapes_and_the_power = noClasses()
+            .that().resideInAPackage(BANDIT)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, ECONOMY, RULES, WORK, PLANNING, BUILDING,
+                    DEFENSE, TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, READING, ARMS);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_reaches_the_bandits = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER)
+            .should().dependOnClassesThat().resideInAPackage(BANDIT);
 }

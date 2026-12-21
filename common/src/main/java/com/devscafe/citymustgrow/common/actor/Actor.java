@@ -714,7 +714,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             }
         });
         goalSelector.addGoal(2, new AvoidEntityGoal<>(this, Mob.class, 8, 0.6, 0.75,
-                mob -> mob instanceof Enemy) {
+                mob -> mob instanceof Enemy || Foes.outlaw(mob)) {
             @Override
             public boolean canUse() {
                 return townsfolk() && super.canUse();
@@ -754,7 +754,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             }
         });
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Mob.class, 5, true, false,
-                (target, level) -> combatant && target instanceof Enemy && !(target instanceof Creeper)));
+                (target, level) -> combatant && (target instanceof Enemy && !(target instanceof Creeper) || Foes.foe(this, target))));
     }
 
     /** The hand holding the bow: the main hand unless only the off hand has one. */

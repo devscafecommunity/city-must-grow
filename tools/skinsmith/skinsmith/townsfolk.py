@@ -77,6 +77,9 @@ OUTFITS = {
                       gloves=LEATHER),
     "charcoal_burner": dict(tunic=[WOOL_DARK, WOOL_GREY], sleeve=6, legs=[WOOL_DARK], boots=BLACK, belt=LEATHER_DARK,
                             head=["cap", "none"], apron=LEATHER_DARK, dirt=True),
+    # The bandits (docs/decisions/bandidos-e-desvantagem.md): worn, dark, hooded, cloaked.
+    "bandit": dict(tunic=[WOOL_DARK, (78, 60, 44), (60, 64, 52)], sleeve=12, legs=[WOOL_DARK, (64, 48, 36)], boots=BLACK,
+                   belt=LEATHER_DARK, head=["hood", "hood", "none"], vest=LEATHER_DARK, cloak=(48, 40, 36), dirt=True),
 }
 
 

@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 
 /**
  * The server config, one file for every loader ({@code serverconfig/citymustgrow.json} in the
- * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}: on, they open from the villager's card; off, a village trades at its merchant or its board), how villages decline and how young ones boom, and whether the kingdom's map shows the other players. Read
+ * world folder): switches per system, dimension and village, the detection minimums, the days an empty village waits before it is abandoned and dissolved, the colonization limits, whether villagers keep their vanilla trades ({@code vanillaTrading}: on, they open from the villager's card; off, a village trades at its merchant or its board), how villages decline and how young ones boom, whether the kingdom's map shows the other players, and the bandits' numbers. Read
  * leniently: a bad value is reported and its default kept, never a crash.
  */
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,

@@ -2070,5 +2070,21 @@
   "citymustgrow.arms.stance.shield": "O escudo bloqueia",
   "citymustgrow.arms.stance.none": "Nada de especial nas mãos",
   "citymustgrow.arms.xp": "%s / %s",
-  "citymustgrow.arms.xp.max": "%s (topo)"
+  "citymustgrow.arms.xp.max": "%s (topo)",
+  "citymustgrow.persona.bandit.looter": "Salteador",
+  "citymustgrow.persona.bandit.forest_bandit": "Bandido da floresta",
+  "citymustgrow.persona.bandit.desert_raider": "Salteador do deserto",
+  "citymustgrow.persona.bandit.mountain_bandit": "Bandido da montanha",
+  "citymustgrow.persona.bandit.sea_raider": "Pirata",
+  "citymustgrow.persona.bandit.chief": "Chefe de bandidos",
+  "citymustgrow.bandits.demand": "%s: «A bolsa ou a vida!»",
+  "citymustgrow.bandits.attack": "Bandidos ao ataque!",
+  "citymustgrow.bandits.flee": "Os bandidos veem a tua companhia e fogem.",
+  "citymustgrow.bandits.rout": "Os bandidos debandam!",
+  "citymustgrow.bandits.raid": "Bandidos a atacar %s!",
+  "citymustgrow.bandits.hut.cleared": "O esconderijo de bandidos foi limpo: o chefe caiu.",
+  "citymustgrow.bandits.hut.name": "Esconderijo de bandidos",
+  "citymustgrow.bandits.band.name": "Bandidos",
+  "citymustgrow.map.kind.party.bandit_hut": "Esconderijo de bandidos",
+  "citymustgrow.map.kind.party.bandits": "Um bando de bandidos"
 }

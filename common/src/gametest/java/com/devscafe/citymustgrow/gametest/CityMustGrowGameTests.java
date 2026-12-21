@@ -369,7 +369,18 @@ public final class CityMustGrowGameTests {
                     ArmsGameTests::proficienciesSetTheBodyAndATwoHandedWeaponIsEncumbered),
             new Entry("a_shield_teaches_by_the_damage_it_stops", ArmsGameTests::aShieldTeachesByTheDamageItStops),
             new Entry("a_shot_flies_faster_by_its_weapons_proficiency", ArmsGameTests::aShotFliesFasterByItsWeaponsProficiency),
-            new Entry("the_arms_view_shows_the_proficiencies_and_the_hands", ArmsGameTests::theArmsViewShowsTheProficienciesAndTheHands));
+            new Entry("the_arms_view_shows_the_proficiencies_and_the_hands", ArmsGameTests::theArmsViewShowsTheProficienciesAndTheHands),
+            new Entry("a_lone_player_is_called_on_for_their_purse_then_attacked",
+                    BanditGameTests::aLonePlayerIsCalledOnForTheirPurseThenAttacked),
+            new Entry("a_strong_party_sees_the_bandits_flee_and_vanish",
+                    BanditGameTests::aStrongPartySeesTheBanditsFleeAndVanish),
+            new Entry("the_odds_spare_a_new_player_and_keep_a_cooldown",
+                    BanditGameTests::theOddsSpareANewPlayerAndKeepACooldown),
+            new Entry("a_hideout_is_kept_by_its_chief_and_cleared_when_he_falls",
+                    BanditGameTests::aHideoutIsKeptByItsChiefAndClearedWhenHeFalls),
+            new Entry("raiders_from_a_hideout_come_at_a_village_and_its_guard_fights_them",
+                    BanditGameTests::raidersFromAHideoutComeAtAVillageAndItsGuardFightsThem),
+            new Entry("a_book_being_read_tempts_the_bandits", BanditGameTests::aBookBeingReadTemptsTheBandits));
 
     private CityMustGrowGameTests() {
     }

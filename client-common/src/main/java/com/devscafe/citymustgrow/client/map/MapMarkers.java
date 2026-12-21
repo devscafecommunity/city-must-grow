@@ -117,9 +117,14 @@ public final class MapMarkers {
             var party = parties.get(index);
             var details = party.detail().isEmpty() ? List.<Component>of() : List.<Component>of(Component.literal(party.detail()));
             return new MapMarker(MarkerKinds.party(party.kind()), "party:" + index, party.x() + 0.5, party.z() + 0.5,
-                    Component.literal(party.name()), details, MapMarker.OWN_COLOUR, 0, 0,
+                    partyName(party.name()), details, MapMarker.OWN_COLOUR, 0, 0,
                     Optional.of(new KingdomMapState.Destination(party.x(), party.z(), party.name())));
         }).toList();
+    }
+
+    /** A party's name: a key of the mod's (a hideout, a band of bandits) is translated, anything else is a name. */
+    static Component partyName(String name) {
+        return name.startsWith("citymustgrow.") ? Component.translatable(name) : Component.literal(name);
     }
 
     static List<MapMarker> players(Context context) {

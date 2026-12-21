@@ -1,0 +1,13 @@
+{
+  "name": "citymustgrow.persona.bandit.mountain_bandit",
+  "clothes_color": "#4A4A52",
+  "equipment": {
+    "mainhand": "minecraft:iron_axe",
+    "head": "minecraft:chainmail_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:leather_leggings"
+  },
+  "max_health": 24,
+  "attack_damage": 1,
+  "combatant": true
+}

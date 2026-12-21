@@ -18,7 +18,7 @@ public interface ActorView {
      * each drawn for {@link #LOOKS} people ({@code tools/skinsmith}).
      */
     List<String> OUTFITS = List.of("townsfolk", "farmer", "woodcutter", "miner", "builder", "guard", "heavy_guard", "archer",
-            "spotter", "cleric", "caravaneer", "settler", "baker", "innkeeper", "bard", "hunter", "beekeeper", "charcoal_burner");
+            "spotter", "cleric", "caravaneer", "settler", "baker", "innkeeper", "bard", "hunter", "beekeeper", "charcoal_burner", "bandit");
     /** People drawn in each outfit: the first half men, the rest women. */
     int LOOKS = 8;
     /** Worn by someone of no outfit of their own. */
@@ -66,8 +66,15 @@ public interface ActorView {
 
     /** The outfit someone of {@code persona} (a persona id's path) wears: a troop wears its own. */
     static String outfitOf(String persona) {
+        if (persona.startsWith(BANDIT_PREFIX)) {
+            return BANDIT_OUTFIT;
+        }
         return OUTFITS.contains(persona) || troop(persona) ? persona : DEFAULT_OUTFIT;
     }
+
+    /** Every bandit's persona is {@code bandit/<name>} (decision bandidos-e-desvantagem §3.3), and they all wear the bandit's outfit. */
+    String BANDIT_PREFIX = "bandit/";
+    String BANDIT_OUTFIT = "bandit";
 
     /** Whether {@code outfit} is a troop's. */
     static boolean troop(String outfit) {

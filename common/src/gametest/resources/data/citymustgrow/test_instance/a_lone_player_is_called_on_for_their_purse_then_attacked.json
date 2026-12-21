@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_lone_player_is_called_on_for_their_purse_then_attacked",
+  "environment": "citymustgrow:bandits",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 400
+}

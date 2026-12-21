@@ -145,7 +145,23 @@ public enum MarkerIcon {
             "#ooo#.#",
             "#ooo###",
             "#ooo#..",
-            "#####..");
+            "#####.."),
+    /** A shack with a fire at its door: a bandits' hideout (decision bandidos-e-desvantagem). */
+    HIDEOUT(false,
+            "...#...",
+            "..#o#..",
+            ".#ooo#.",
+            "#ooooo#",
+            ".#k#k#.",
+            ".#k#k#.",
+            ".#####."),
+    /** Two crossed blades: a band of bandits. */
+    BANDITS(true,
+            "w...w",
+            "ww.ww",
+            ".www.",
+            "ww.ww",
+            "w...w");
 
     /** The side of a seal, glyph and border. */
     public static final int TOKEN = 9;

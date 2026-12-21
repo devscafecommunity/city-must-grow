@@ -1,0 +1,16 @@
+{
+  "name": "citymustgrow.persona.bandit.chief",
+  "clothes_color": "#6A1E1E",
+  "equipment": {
+    "mainhand": "minecraft:iron_sword",
+    "offhand": "minecraft:shield",
+    "head": "minecraft:iron_helmet",
+    "chest": "minecraft:chainmail_chestplate",
+    "legs": "minecraft:chainmail_leggings",
+    "feet": "minecraft:leather_boots"
+  },
+  "max_health": 36,
+  "attack_damage": 1,
+  "scale": 1.08,
+  "combatant": true
+}

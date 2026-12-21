@@ -2070,5 +2070,21 @@
   "citymustgrow.arms.stance.shield": "The shield blocks",
   "citymustgrow.arms.stance.none": "Nothing special in hand",
   "citymustgrow.arms.xp": "%s / %s",
-  "citymustgrow.arms.xp.max": "%s (top)"
+  "citymustgrow.arms.xp.max": "%s (top)",
+  "citymustgrow.persona.bandit.looter": "Looter",
+  "citymustgrow.persona.bandit.forest_bandit": "Forest Bandit",
+  "citymustgrow.persona.bandit.desert_raider": "Desert Raider",
+  "citymustgrow.persona.bandit.mountain_bandit": "Mountain Bandit",
+  "citymustgrow.persona.bandit.sea_raider": "Sea Raider",
+  "citymustgrow.persona.bandit.chief": "Bandit Chief",
+  "citymustgrow.bandits.demand": "%s: \"Your purse or your life!\"",
+  "citymustgrow.bandits.attack": "Bandits attack!",
+  "citymustgrow.bandits.flee": "The bandits see your company and run.",
+  "citymustgrow.bandits.rout": "The bandits break and run!",
+  "citymustgrow.bandits.raid": "Bandits are raiding %s!",
+  "citymustgrow.bandits.hut.cleared": "The bandits' hideout is cleared: its chief has fallen.",
+  "citymustgrow.bandits.hut.name": "Bandit hideout",
+  "citymustgrow.bandits.band.name": "Bandits",
+  "citymustgrow.map.kind.party.bandit_hut": "Bandit hideout",
+  "citymustgrow.map.kind.party.bandits": "A band of bandits"
 }

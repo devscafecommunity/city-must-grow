@@ -87,6 +87,9 @@ public final class CityMustGrow {
     private final com.devscafe.citymustgrow.common.tavern.Visitors visitors = new com.devscafe.citymustgrow.common.tavern.Visitors();
     private final com.devscafe.citymustgrow.common.tavern.Taverns taverns =
             new com.devscafe.citymustgrow.common.tavern.Taverns(personas, companions, visitors);
+    /** Bandits on the road, their hideouts and raids (decision bandidos-e-desvantagem). */
+    private final com.devscafe.citymustgrow.common.bandit.Bandits bandits =
+            new com.devscafe.citymustgrow.common.bandit.Bandits(personas, player -> taverns.bodies().of(player.getUUID()));
     private ServerRuntime runtime;
     /** The mod as the loader built it: one per game instance. */
     private static volatile CityMustGrow running;
@@ -114,6 +117,15 @@ public final class CityMustGrow {
                 com.devscafe.citymustgrow.common.reading.BookStall::offers);
         com.devscafe.citymustgrow.common.arms.Armouries.enabledBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.ARMS, level.dimension().identifier().toString()));
+        bandits.configuredBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.BANDITS, level.dimension().identifier().toString()),
+                () -> config.config().bandits());
+        com.devscafe.citymustgrow.common.map.MapParties.register(bandits::parties);
+    }
+
+    /** Bandits, their hideouts and raids. */
+    public com.devscafe.citymustgrow.common.bandit.Bandits bandits() {
+        return bandits;
     }
 
     /** The mod the loader built, for GameTests that drive what packets would (market orders). */
@@ -526,6 +538,7 @@ public final class CityMustGrow {
         sheetBody.tick(server);
         armsBody.tick(server);
         taverns.tick(server);
+        bandits.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));

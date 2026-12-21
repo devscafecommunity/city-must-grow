@@ -1,0 +1,12 @@
+{
+  "name": "citymustgrow.persona.bandit.looter",
+  "clothes_color": "#5A4A3A",
+  "equipment": {
+    "mainhand": "minecraft:wooden_sword",
+    "head": "minecraft:leather_helmet",
+    "chest": "minecraft:leather_chestplate"
+  },
+  "max_health": 16,
+  "attack_damage": 1,
+  "combatant": true
+}

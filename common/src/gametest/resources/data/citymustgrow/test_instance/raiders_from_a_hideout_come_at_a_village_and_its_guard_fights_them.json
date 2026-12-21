@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:raiders_from_a_hideout_come_at_a_village_and_its_guard_fights_them",
+  "environment": "citymustgrow:bandits_night",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 400
+}
