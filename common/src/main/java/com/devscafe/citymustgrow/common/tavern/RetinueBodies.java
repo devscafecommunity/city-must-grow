@@ -33,7 +33,7 @@ public final class RetinueBodies {
     /** Farther than this from their player, they walk after them. */
     static final double FOLLOW = 5;
     /** Farther than this they are put beside them. */
-    static final double CATCH_UP = 32;
+    public static final double CATCH_UP = 32;
     /** A fight farther than this from their player is dropped to follow. */
     static final double LEASH = 20;
     private static final double WALK_SPEED = 1.15;
@@ -46,6 +46,23 @@ public final class RetinueBodies {
     private final Map<String, BlockPos> spots = new LinkedHashMap<>();
     /** Farther than this from their spot, one holding walks back to it. */
     static final double HOLD = 3;
+    /** How the living bodies are moved each step: after their player, unless orders say otherwise. */
+    private Steering steering = (player, followers) -> followers.forEach(follower -> follow(follower.body(), player));
+
+    /** One follower and their living body. */
+    public record Follower(Retinue.Member member, Actor body) {
+    }
+
+    /** Moves a player's followers' living bodies each step (the formations' orders, decision formacoes). */
+    @FunctionalInterface
+    public interface Steering {
+        void steer(ServerPlayer player, List<Follower> followers);
+    }
+
+    /** From now on the bodies are moved by {@code steering}. */
+    public void steerWith(Steering steering) {
+        this.steering = java.util.Objects.requireNonNull(steering, "steering");
+    }
 
     private static String key(UUID player, String member) {
         return player + "/" + member;
@@ -79,6 +96,7 @@ public final class RetinueBodies {
     public List<Retinue.Member> step(ServerPlayer player, Retinue retinue, Function<Retinue.Member, Optional<Look>> looks,
                                      java.util.function.Predicate<Retinue.Member> holding) {
         var fallen = new ArrayList<Retinue.Member>();
+        var living = new ArrayList<Follower>();
         var level = player.level();
         for (var member : retinue.members()) {
             var key = key(player.getUUID(), member.id());
@@ -103,8 +121,9 @@ public final class RetinueBodies {
                 looks.apply(member).map(look -> give(level, player, look)).ifPresent(made -> bodies.put(key, made));
                 continue;
             }
-            follow(body, player);
+            living.add(new Follower(member, body));
         }
+        steering.steer(player, living);
         return fallen;
     }
 
@@ -174,7 +193,8 @@ public final class RetinueBodies {
         return body;
     }
 
-    private static void follow(Actor body, ServerPlayer player) {
+    /** Walks {@code body} after {@code player}, or puts it beside them when far behind; a fight far from them is dropped. */
+    public static void follow(Actor body, ServerPlayer player) {
         double distance = body.distanceTo(player);
         if (distance > CATCH_UP) {
             var at = beside(player.level(), player.blockPosition());
@@ -197,7 +217,7 @@ public final class RetinueBodies {
     }
 
     /** A spot to stand on a step or two from {@code center}; the centre itself if none. */
-    static BlockPos beside(ServerLevel level, BlockPos center) {
+    public static BlockPos beside(ServerLevel level, BlockPos center) {
         for (int ring = 2; ring <= 3; ring++) {
             for (var side : Direction.Plane.HORIZONTAL) {
                 for (int dy = 1; dy >= -2; dy--) {

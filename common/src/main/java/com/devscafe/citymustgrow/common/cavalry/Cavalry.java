@@ -139,7 +139,9 @@ public final class Cavalry {
         var way = found.map(beast -> riding ? riddenWay(rider, beast, purpose) : settled ? footWay(rider, beast) : Way.OPEN)
                 .orElse(Way.OPEN);
         var sighting = found.map(beast -> sight(rider, beast, riding, settled && way == Way.OPEN));
-        return new Situation(wanted, link.beast(sighting), riding, way, purpose, rider.isSleeping(), settled);
+        // Ordered to dismount (decision formacoes) it gets off and stays off, as one going to rest.
+        boolean resting = rider.isSleeping() || rider.drill().onFoot(now);
+        return new Situation(wanted, link.beast(sighting), riding, way, purpose, resting, settled);
     }
 
     /** Where the horse is from it; whether they can walk to each other is only worked out when it matters. */

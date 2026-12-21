@@ -142,7 +142,7 @@ public final class Caravan implements RetinueOrders {
 
     @Override
     public boolean walks(ServerPlayer player, Retinue.Member member) {
-        // WAVE2-FORMACOES: a formation's place for this member would be read here (followers keep their order).
+        // Followers keep their order here; a formation places those who follow (decision formacoes, RetinueBodies.Steering).
         return stance(player, member).walks();
     }
 

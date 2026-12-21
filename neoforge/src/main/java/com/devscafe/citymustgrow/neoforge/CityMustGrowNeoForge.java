@@ -534,6 +534,13 @@ public final class CityMustGrowNeoForge {
                                 mod.onTavernAct(player, payload);
                             }
                         })
+                .playToClient(com.devscafe.citymustgrow.protocol.FormationState.TYPE, com.devscafe.citymustgrow.protocol.FormationState.CODEC)
+                .playToServer(com.devscafe.citymustgrow.protocol.FormationCommand.TYPE, com.devscafe.citymustgrow.protocol.FormationCommand.CODEC,
+                        (payload, context) -> {
+                            if (context.player() instanceof ServerPlayer player) {
+                                mod.onFormationCommand(player, payload);
+                            }
+                        })
                 .playToClient(com.devscafe.citymustgrow.protocol.ReadingView.TYPE, com.devscafe.citymustgrow.protocol.ReadingView.CODEC)
                 .playToClient(com.devscafe.citymustgrow.protocol.BookQuote.TYPE, com.devscafe.citymustgrow.protocol.BookQuote.CODEC)
                 .playToClient(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE, com.devscafe.citymustgrow.protocol.GovernPanel.CODEC)

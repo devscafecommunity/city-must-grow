@@ -37,6 +37,13 @@ public final class CityMustGrowClient {
     private final com.devscafe.citymustgrow.client.village.Highlight highlight = new com.devscafe.citymustgrow.client.village.Highlight();
     /** The plan of the village the player governs, on the ground while the Cartographer's Hand is held. */
     private final com.devscafe.citymustgrow.client.cartography.HandOutline hand = new com.devscafe.citymustgrow.client.cartography.HandOutline();
+    /** The formations' menu and HUD (decision formacoes). */
+    private final com.devscafe.citymustgrow.client.formation.ClientFormations formations =
+            new com.devscafe.citymustgrow.client.formation.ClientFormations(command -> {
+                if (session.connectedToCityMustGrow()) {
+                    send(command);
+                }
+            });
 
     public void onHandshake(Handshake handshake) {
         session.onHandshake(handshake);
@@ -49,6 +56,22 @@ public final class CityMustGrowClient {
         zones.off();
         hand.update(com.devscafe.citymustgrow.protocol.HandView.NONE);
         maps.leave();
+        formations.onDisconnect();
+    }
+
+    /** The formations' menu and HUD. */
+    public com.devscafe.citymustgrow.client.formation.ClientFormations formations() {
+        return formations;
+    }
+
+    /** The troops under the player's command and their standing orders, as the server last said. */
+    public void onFormationState(com.devscafe.citymustgrow.protocol.FormationState state) {
+        formations.onState(state);
+    }
+
+    /** Start of each client tick, before vanilla reads its keys: the formations' menu takes the number keys while open. */
+    public void onClientTickStart(Minecraft minecraft) {
+        formations.beforeTick(minecraft);
     }
 
     /** What the kingdom's map shows, as the server last said. */

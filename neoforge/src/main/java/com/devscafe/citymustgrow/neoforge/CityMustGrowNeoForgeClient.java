@@ -59,10 +59,12 @@ public final class CityMustGrowNeoForgeClient {
             event.register(com.devscafe.citymustgrow.protocol.GovernPanel.TYPE, (payload, context) -> client.onGovernPanel(payload));
             event.register(com.devscafe.citymustgrow.protocol.HandView.TYPE, (payload, context) -> client.onHandView(payload));
             event.register(com.devscafe.citymustgrow.protocol.PartyView.TYPE, (payload, context) -> client.onPartyView(payload));
+            event.register(com.devscafe.citymustgrow.protocol.FormationState.TYPE, (payload, context) -> client.onFormationState(payload));
         });
         modBus.addListener(RegisterGuiLayersEvent.class, event -> {
             event.registerAboveAll(VillageHud.ID, client.hud()::render);
             event.registerAboveAll(com.devscafe.citymustgrow.client.map.MinimapHud.ID, client.maps().hud()::render);
+            event.registerAboveAll(com.devscafe.citymustgrow.client.formation.FormationHud.ID, client.formations().hud()::render);
         });
         com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
@@ -73,7 +75,9 @@ public final class CityMustGrowNeoForgeClient {
             event.register(VillageKeys.SUMMARY);
             event.register(VillageKeys.BUILD_ZONES);
             event.register(VillageKeys.JOURNAL);
+            event.register(com.devscafe.citymustgrow.client.formation.FormationKeys.MENU);
         });
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> client.onClientTickStart(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> client.onClientTick(Minecraft.getInstance()));
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> client.onDisconnect());
         modBus.addListener(RegisterMenuScreensEvent.class, event -> {
