@@ -5,6 +5,7 @@ import com.devscafe.citymustgrow.core.app.Switches;
 import com.devscafe.citymustgrow.core.app.VillageMerger;
 import com.devscafe.citymustgrow.core.colony.ColonySettings;
 import com.devscafe.citymustgrow.core.colony.Composition;
+import com.devscafe.citymustgrow.core.order.OrderSettings;
 import com.devscafe.citymustgrow.core.village.Boom;
 import com.devscafe.citymustgrow.core.village.Decline;
 import com.devscafe.citymustgrow.core.village.Lifecycle;
@@ -27,7 +28,16 @@ import java.util.function.Consumer;
 public record ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
                            Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
                            boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom,
-                           boolean mapShowsPlayers) {
+                           boolean mapShowsPlayers, OrderSettings orders) {
+
+    /** Villages order what they cannot gather as the mod ships it ({@link OrderSettings#DEFAULT}). */
+    public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
+                        Lifecycle.Deadlines lifecycle, int mergeWithinBlocks, ColonySettings colonization,
+                        boolean cartographerRequired, boolean vanillaTrading, Decline decline, Boom boom,
+                        boolean mapShowsPlayers) {
+        this(switches, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired,
+                vanillaTrading, decline, boom, mapShowsPlayers, OrderSettings.DEFAULT);
+    }
 
     /** The kingdom's map shows the other players (decision mapa-do-reino §6). */
     public ServerConfig(Switches switches, DetectionRules detection, int maxConcurrentWorks,
@@ -73,7 +83,7 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
     public static final int DEFAULT_MAX_CONCURRENT_WORKS = 8;
     public static final ServerConfig DEFAULTS = new ServerConfig(OVERWORLD_ONLY, DetectionRules.DEFAULT,
             DEFAULT_MAX_CONCURRENT_WORKS, Lifecycle.Deadlines.DEFAULT, VillageMerger.DEFAULT_DISTANCE,
-            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT, true);
+            ColonySettings.DEFAULT, true, false, Decline.DEFAULT, Boom.DEFAULT, true, OrderSettings.DEFAULT);
 
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
@@ -137,7 +147,22 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
                 flag(object(json, "trading") == null ? null : object(json, "trading").get("vanilla"), false),
                 decline(object(json, "decline"), problems),
                 boom(object(json, "boom"), problems),
-                flag(object(json, "map") == null ? null : object(json, "map").get("show_players"), true));
+                flag(object(json, "map") == null ? null : object(json, "map").get("show_players"), true),
+                orders(object(json, "orders"), problems));
+    }
+
+    /** The orders section (decision village-progression §15): the switch and its numbers. */
+    private static OrderSettings orders(JsonObject json, Consumer<String> problems) {
+        var d = OrderSettings.DEFAULT;
+        return new OrderSettings(json == null || flag(json.get("enabled"), d.enabled()),
+                whole(json, "patience_days", d.patienceDays(), 0, problems),
+                whole(json, "reach_days", d.reachDays(), 0, problems),
+                whole(json, "travel_days", d.travelDays(), 1, problems),
+                whole(json, "reserve_emeralds", (int) d.reserveEmeralds(), 0, problems),
+                whole(json, "weekly_units", (int) d.weeklyUnits(), 1, problems),
+                whole(json, "weekly_emeralds", (int) d.weeklyEmeralds(), 0, problems),
+                whole(json, "markup_basis_points", d.markupBasisPoints(), 0, problems),
+                whole(json, "rise_basis_points", d.riseBasisPoints(), 0, problems));
     }
 
     /** The boom section (decision geracao-de-vilas §10): the switch and its numbers. */
@@ -258,6 +283,17 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
         var mapJson = new JsonObject();
         mapJson.addProperty("show_players", mapShowsPlayers);
         json.add("map", mapJson);
+        var ordersJson = new JsonObject();
+        ordersJson.addProperty("enabled", orders.enabled());
+        ordersJson.addProperty("patience_days", orders.patienceDays());
+        ordersJson.addProperty("reach_days", orders.reachDays());
+        ordersJson.addProperty("travel_days", orders.travelDays());
+        ordersJson.addProperty("reserve_emeralds", orders.reserveEmeralds());
+        ordersJson.addProperty("weekly_units", orders.weeklyUnits());
+        ordersJson.addProperty("weekly_emeralds", orders.weeklyEmeralds());
+        ordersJson.addProperty("markup_basis_points", orders.markupBasisPoints());
+        ordersJson.addProperty("rise_basis_points", orders.riseBasisPoints());
+        json.add("orders", ordersJson);
         return json;
     }
 

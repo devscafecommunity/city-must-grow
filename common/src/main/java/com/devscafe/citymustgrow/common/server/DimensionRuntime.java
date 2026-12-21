@@ -307,6 +307,8 @@ public final class DimensionRuntime {
                 new com.devscafe.citymustgrow.common.defense.FoundingTruce(level, villages, growth.lands()::of,
                         () -> config.get().boom()));
         runtime.mapShowsPlayers = () -> config.get().mapShowsPlayers();
+        runtime.orders = com.devscafe.citymustgrow.common.order.LevelOrders.create(level, villages, growth, network, content,
+                () -> config.get().orders(), personas);
         return runtime;
     }
 
@@ -391,6 +393,13 @@ public final class DimensionRuntime {
                     () -> Optional.ofNullable(network).map(NetworkRuntime::network)).showingPlayers(mapShowsPlayers);
         }
         return mapFeed;
+    }
+
+    private com.devscafe.citymustgrow.common.order.LevelOrders orders;
+
+    /** What this dimension's villages order from travelling merchants (decision village-progression §15). */
+    public com.devscafe.citymustgrow.common.order.LevelOrders orders() {
+        return orders;
     }
 
     /** Relations, caravans and roads between the villages of this dimension. */
@@ -562,6 +571,7 @@ public final class DimensionRuntime {
     public void forget(Village village) {
         villages.remove(village.id());
         network.forget(village.id());
+        orders.forget(village.id());
         constructionWatch.forget(village);
         level.getDataStorage().computeIfAbsent(com.devscafe.citymustgrow.common.building.BuildersTablesSavedData.TYPE)
                 .forget(village.id());
