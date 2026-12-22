@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from . import model3d, vanilla
 
@@ -38,18 +38,32 @@ POINTS = {
     ('longsword', 16): ((2, 13), (6, 9), (14, 1)),
     ('longsword', 24): ((2, 21), (8, 15), (22, 1)),
     ('haft', 16): ((2, 13), (10, 5), (10, 5)),
-    ('pole', 16): ((1, 14), (8, 7), (8, 7)),
-    ('pole', 32): ((1, 30), (16, 15), (16, 15)),
+    ('pole', 16): ((1, 14), (10, 5), (10, 5)),
+    ('pole', 32): ((1, 30), (23, 8), (23, 8)),
     ('spear', 16): ((1, 14), (10, 5), (10, 5)),
-    ('spear', 32): ((1, 30), (20, 11), (20, 11)),
+    ('spear', 32): ((1, 30), (24, 7), (24, 7)),
 }
 # The frames vanilla's spear model holds: its sprite runs the other way, head up and to the left.
 SPEAR_HELD = ('pole', 'spear')
-# The heads' polygons are written for a canvas of this many pixels; smaller canvases shrink them,
-# and the icon a little more: its outline is as thick as the big sprite's, so the head inside it is
-# drawn smaller to stay a head and not a blot.
-HEAD_CANVAS = 32
-ICON_HEAD = 0.75
+# How big a head is drawn on each canvas, against the polygons it is written in. A weapon on a pole
+# is mostly pole: vanilla's spear model closes the hand on the middle of the sprite (cell 17, 18 of
+# its 32), so the shaft runs bare through there and well beyond, and the head is the short end, as
+# vanilla's spearhead is a quarter of its spear. On the icon the head is drawn a little bigger than
+# that, to stay a head and not a blot.
+HEAD_SCALE = {
+    ('haft', 16): 0.375,
+    ('pole', 16): 0.31,
+    ('pole', 32): 0.55,
+    ('spear', 16): 0.375,
+    ('spear', 32): 0.7,
+}
+# A head that sits across the shaft's end (an axe's) is read by its blade's width, and lengthens
+# nothing: where given, it is drawn at this instead (the icon of a great axe is an axe, not a knob).
+ACROSS_SCALE = {
+    ('pole', 16): 0.44,
+}
+# The iron straps under a head (langets), in the units the heads are written in.
+STRAPS = 9
 
 
 @dataclass(frozen=True)
@@ -69,6 +83,10 @@ class Frame:
     @property
     def tip(self):
         return POINTS[(self.name, self.size)][2]
+
+    @property
+    def head(self):
+        return HEAD_SCALE[(self.name, self.size)]
 
 
 def frame(name, held=False):
@@ -272,7 +290,7 @@ def _shaft(f, bands=False, kind='wood'):
     (langets) under the head if ``bands``."""
     (bx, by), (gx, _) = f.butt, f.guard
     n = gx - bx
-    straps = range(n - round(9 * f.size / HEAD_CANVAS), n - 1) if bands else ()
+    straps = range(n - round(STRAPS * f.head), n - 1) if bands else ()
     return {(bx + i, by - i): 'strap' if i in straps else kind for i in range(n + 1)}
 
 
@@ -290,13 +308,14 @@ def _inside(polygon, u, v):
     return hit
 
 
-def _head(f, *polygons, edges=()):
+def _head(f, *polygons, edges=(), across=False):
     """A head from polygons in the weapon's own axes, so a historical profile is written as it is
     measured: ``u`` runs along the shaft from its top toward the tip, ``v`` across it, positive
     toward the cutting side (up-left on the icon, where vanilla's axe has its blade). ``edges``
-    (polygons again) mark the ground cutting edges, painted bright."""
+    (polygons again) mark the ground cutting edges, painted bright. ``across``: the head sits across
+    the shaft's end (``ACROSS_SCALE``)."""
     gx, gy = f.guard
-    k = f.size / HEAD_CANVAS * (ICON_HEAD if f.size == SIZE else 1)
+    k = ACROSS_SCALE.get((f.name, f.size), f.head) if across else f.head
     cells = {}
     for y in range(f.size):
         for x in range(f.size):
@@ -346,9 +365,9 @@ HEADS = {
                                     [(-3.4, -2), (-4.3, -10), (-5.2, -2)],
                                     edges=[[(0.5, 8.9), (0.5, 12), (-9.4, 12), (-9.4, 8.9)]]),
     'axe_dane': lambda f: _head(f, POLL, [(-3.3, 1), (-2.8, 4), (3.5, 10.5), (-3.5, 12), (-10, 10.5), (-6, 4), (-5.5, 1)],
-                                edges=[[(3.5, 9.8), (3.5, 12.5), (-10, 12.5), (-10, 9.8)]]),
+                                edges=[[(3.5, 9.8), (3.5, 12.5), (-10, 12.5), (-10, 9.8)]], across=True),
     'axe_sparth': lambda f: _head(f, POLL, [(-2.5, 1), (0, 4), (8, 9), (0, 11), (-10, 9.5), (-6.5, 1)],
-                                  edges=[[(8, 8.5), (0, 9.8), (-10, 8.5), (-10, 11.5), (8, 11.5)]]),
+                                  edges=[[(8, 8.5), (0, 9.8), (-10, 8.5), (-10, 11.5), (8, 11.5)]], across=True),
     'axe_bardiche': lambda f: _head(f, [(-3, 1), (4, 2.2), (13, 5), (7, 8.6), (-3, 9.6), (-12, 7.5), (-15.5, 1.4),
                                         (-13, 1.4), (-10.5, 4.5), (-6.5, 4.5), (-6, 1)],
                                     edges=[[(13, 5), (7, 7.2), (-3, 8.2), (-12, 6.3), (-12, 10), (13, 10)]]),
@@ -574,6 +593,32 @@ def _hand(name, size):
     return (bx + gx + 1) / 2 * SIZE / size, SIZE - (by + gy + 1) / 2 * SIZE / size, SIZE / 2
 
 
+@lru_cache(maxsize=None)
+def _spear_hand(size):
+    """The cell of a sprite of ``size`` pixels that vanilla's spear model puts in the palm: where its
+    third-person transform lands on the place the sword's grip does under ``item/handheld``."""
+    hand = 'thirdperson_righthand'
+    palm = model3d.displayed(_hand('sword', SIZE), vanilla.model('item/handheld')['display'][hand], False)
+    spear = vanilla.model('item/spear_in_hand')['display'][hand]
+
+    def miss(cell):
+        centre = ((cell[0] + 0.5) * SIZE / size, SIZE - (cell[1] + 0.5) * SIZE / size, SIZE / 2)
+        return sum((a - b) ** 2 for a, b in zip(model3d.displayed(centre, spear, False), palm))
+
+    return min(((x, y) for x in range(size) for y in range(size)), key=miss)
+
+
+def hand_cell(name):
+    """The cell of a frame's held sprite the hand closes on, as the game draws it. Vanilla's
+    ``item/handheld`` closes it on the sword's grip whatever the sprite shows; a stretched hold keeps
+    its own grip there; vanilla's spear model has its own place."""
+    size = HELD[name]
+    if name in SPEAR_HELD:
+        return _spear_hand(size)
+    x, y, _ = _hand(name if size != SIZE else 'sword', size)
+    return int(x * size / SIZE), int((SIZE - y) * size / SIZE)
+
+
 def stretched(name):
     """Vanilla's `item/handheld`, for a sprite on a bigger canvas at the same grain: every hand's
     scale grown by the canvas, and its place moved so the grip stays in the hand, where the grip of
@@ -667,9 +712,22 @@ def _samples(pack, family, count):
     return found
 
 
+HAND_MARK = (255, 0, 0, 255)
+
+
+def _marked(big, name, scale):
+    """A held sprite with the cell the hand closes on framed in red: what is under it is what is held."""
+    x, y = hand_cell(name)
+    reach = 2
+    box = [(x - reach) * scale, (y - reach) * scale, (x + reach + 1) * scale - 1, (y + reach + 1) * scale - 1]
+    ImageDraw.Draw(big).rectangle(box, outline=HAND_MARK, width=2)
+    return big
+
+
 def sheet(pack, per_family=8, scale=10, background=(139, 139, 139, 255), held=False):
     """A review sheet on the inventory's own grey: a row per family, ``per_family`` different valid
-    combinations across the materials; ``held``, the sprites as they are held, at the same grain."""
+    combinations across the materials; ``held``, the sprites as they are held, at the same grain,
+    each with the hand's place framed in red."""
     materials = list(pack.materials)
     canvas = max(HELD.values()) if held else SIZE
     cell = canvas * scale + 6
@@ -678,5 +736,5 @@ def sheet(pack, per_family=8, scale=10, background=(139, 139, 139, 255), held=Fa
         for col, parts in enumerate(_samples(pack, family, per_family)):
             icon = compose(spec['frame'], parts, pack.tint(materials[col % len(materials)]), held)
             big = icon.resize((icon.width * scale, icon.height * scale), Image.NEAREST)
-            out.alpha_composite(big, (6 + col * cell, 6 + row * cell))
+            out.alpha_composite(_marked(big, spec['frame'], scale) if held else big, (6 + col * cell, 6 + row * cell))
     return out

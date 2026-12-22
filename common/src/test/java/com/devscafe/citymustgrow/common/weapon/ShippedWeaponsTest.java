@@ -6,6 +6,7 @@ import com.devscafe.citymustgrow.core.weapon.Armoury;
 import com.devscafe.citymustgrow.core.weapon.DamageKind;
 import com.devscafe.citymustgrow.core.weapon.Slot;
 import com.google.gson.JsonObject;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -16,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
@@ -47,6 +49,17 @@ class ShippedWeaponsTest {
     /** The model the longer sprites hang from: vanilla's own spear in the hand, or the sword's hold stretched. */
     private static final Map<String, String> HELD_AS = Map.of("longsword", "citymustgrow:item/weapon/longsword_in_hand",
             "pole", "minecraft:item/spear_in_hand", "spear", "minecraft:item/spear_in_hand");
+
+    /** The model of vanilla's spear: what hangs from it is held where the spear is. */
+    private static final String SPEAR_MODEL = "minecraft:item/spear_in_hand";
+    /**
+     * The cell of its 32-pixel sprite that vanilla's spear model puts in the palm (the third
+     * person's transform of {@code models/item/spear_in_hand.json}, where the sword's grip lands
+     * under {@code item/handheld}), and how many cells round it the hand closes on.
+     */
+    private static final int HAND_X = 17;
+    private static final int HAND_Y = 18;
+    private static final int HAND_REACH = 2;
 
     private static Armoury shipped;
     private static final List<String> PROBLEMS = new ArrayList<>();
@@ -180,6 +193,59 @@ class ShippedWeaponsTest {
             keys.add("citymustgrow.weapon.name.plain");
             assertThat(keys.stream().filter(key -> !words.has(key)).toList()).as("unworded in " + language).isEmpty();
         }
+    }
+
+    /**
+     * What is held as vanilla's spear is held by its bare shaft, and its head is the shorter part.
+     * The hand closes on the shaft's layer and on no cell of any head's (halberds were held by the
+     * blade: the shaft ended in the middle of the sprite, where the hand is), and along the sprite
+     * no head is as long as the shaft left bare under it (blades were longer than their poles).
+     */
+    @Test
+    void what_is_held_as_a_spear_is_held_by_its_bare_shaft_and_its_head_is_the_shorter_part() throws IOException {
+        var families = shipped.families().stream().filter(family -> SPEAR_MODEL.equals(HELD_AS.get(family.frame()))).toList();
+        assertThat(families).extracting(family -> family.id()).contains("halberd", "two_handed_axe", "spear", "pike");
+        for (var family : families) {
+            for (var grip : shipped.partsFor(family.id(), Slot.GRIP)) {
+                var shaft = held(family.frame(), grip.id());
+                assertThat(inTheHand(shaft)).as("the cells of %s the hand closes on", grip.id()).isPositive();
+                for (var head : shipped.partsFor(family.id(), Slot.HEAD)) {
+                    var blade = held(family.frame(), head.id());
+                    assertThat(inTheHand(blade)).as("the cells of %s the hand closes on", head.id()).isZero();
+                    assertThat(Span.of(blade).length()).as("%s on %s: the head's length against the shaft left bare under it", head.id(), grip.id())
+                            .isLessThan(Span.of(shaft).to() - Span.of(blade).to());
+                }
+            }
+        }
+    }
+
+    /** The cells a held layer covers along the weapon, counted from the tip: the sprite runs from the top left to the bottom right, as vanilla's spear. */
+    private record Span(int from, int to) {
+
+        static Span of(BufferedImage layer) {
+            int side = layer.getWidth();
+            var along = IntStream.range(0, side * layer.getHeight()).filter(cell -> painted(layer, cell % side, cell / side))
+                    .map(cell -> (cell % side + cell / side) / 2).summaryStatistics();
+            return new Span(along.getMin(), along.getMax());
+        }
+
+        int length() {
+            return to - from + 1;
+        }
+    }
+
+    private static BufferedImage held(String frame, String part) throws IOException {
+        return ImageIO.read(ASSETS.resolve(Path.of("textures", "item", "weapon", frame, part + "_in_hand.png")).toFile());
+    }
+
+    private static boolean painted(BufferedImage layer, int x, int y) {
+        return layer.getRGB(x, y) >>> 24 != 0;
+    }
+
+    /** How many cells of a held layer are painted where the hand closes. */
+    private static long inTheHand(BufferedImage layer) {
+        return IntStream.rangeClosed(HAND_X - HAND_REACH, HAND_X + HAND_REACH).mapToLong(x ->
+                IntStream.rangeClosed(HAND_Y - HAND_REACH, HAND_Y + HAND_REACH).filter(y -> painted(layer, x, y)).count()).sum();
     }
 
     /** The model each case of a composed weapon chooses, by its {@code frame/part}. */

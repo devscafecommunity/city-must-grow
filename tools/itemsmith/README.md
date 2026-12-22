@@ -43,7 +43,9 @@ Correr a partir de `tools/itemsmith`, num ambiente com Pillow (por exemplo `../.
         SAIDA_3d.png e, com --character, o boneco a segurá-la em SAIDA_character.png
     python -m itemsmith weapons [PASTA_DOS_ASSETS] [--sheet folha.png]
         escreve a camada de cada peça (textura + modelo) e o `items/weapon.json` que as compõe, a partir
-        do data pack do mod; por omissão, nos assets do client-common. `--sheet` é a folha de revisão
+        do data pack do mod; por omissão, nos assets do client-common. `--sheet` escreve duas folhas de
+        revisão: os ícones, e (`folha-held.png`) os sprites como se seguram, com o sítio onde a mão
+        fecha num quadrado vermelho: o que está dentro dele é o que o jogador segura
 
 Para a Veste de Peregrino do mod:
 
