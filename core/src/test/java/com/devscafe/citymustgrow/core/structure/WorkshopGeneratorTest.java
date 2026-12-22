@@ -92,7 +92,7 @@ class WorkshopGeneratorTest {
 
     @Test
     void each_family_s_yard_has_what_its_trade_is_known_by() {
-        var known = java.util.Map.of(Workshop.FORGE, List.of(Role.CHIMNEY, Role.ANVIL, Role.FURNACE, Role.AWNING),
+        var known = java.util.Map.of(Workshop.FORGE, List.of(Role.CHIMNEY, Role.SMITHS_ANVIL, Role.SMITHS_FORGE, Role.QUENCH_TUB, Role.AWNING),
                 Workshop.FLETCHER, List.of(Role.TARGET, Role.HAY), Workshop.MASON, List.of(Role.MASONRY, Role.DRESSED),
                 Workshop.BUILDERS, List.of(Role.LUMBER, Role.MASONRY), Workshop.FARMSTEAD, List.of(Role.GATE, Role.HAY),
                 Workshop.FISHER, List.of(Role.CHAIN, Role.BEAM), Workshop.INN, List.of(Role.LUMBER, Role.CANOPY),
@@ -140,5 +140,32 @@ class WorkshopGeneratorTest {
     void a_grade_past_the_family_s_last_or_too_small_a_lot_is_no_workshop() {
         assertThat(generate(Workshop.MASON, Workshop.MASON.grades() + 1, 10, 13, "oak", 1)).isInstanceOf(Outcome.Inviable.class);
         assertThat(generate(Workshop.MASON, 1, 9, 9, "oak", 1)).isInstanceOf(Outcome.Inviable.class);
+    }
+
+    /** Decision forja-e-armas §5: the weaponsmith's grade holds every station a weapon is made at, and no job site more. */
+    @Test
+    void the_forge_from_its_second_grade_holds_every_station_a_weapon_is_made_at() {
+        var all = List.of(Role.SMITHS_FORGE, Role.SMITHS_ANVIL, Role.QUENCH_TUB, Role.GRINDING_WHEEL, Role.ARMOURERS_BENCH);
+        int seen = 0;
+        for (var palette : PALETTES) {
+            for (long seed = 0; seed < SEEDS; seed++) {
+                for (int grade = 1; grade <= Workshop.FORGE.grades(); grade++) {
+                    if (!(generate(Workshop.FORGE, grade, 10, 8 + yard(Workshop.FORGE), palette, seed) instanceof Outcome.Built built)) {
+                        continue;
+                    }
+                    seen++;
+                    var what = "forge grade " + grade + " " + palette + " seed " + seed;
+                    var grid = built.plan().grid();
+                    for (var role : all) {
+                        boolean later = role == Role.GRINDING_WHEEL || role == Role.ARMOURERS_BENCH;
+                        assertThat(Houses.cells(grid, role)).as(what + " " + role).hasSize(grade == 1 && later ? 0 : 1);
+                    }
+                    // The stations are no job sites: the workstations are still one for each grade.
+                    assertThat(built.plan().anchors(Anchor.Kind.WORKSTATION)).as(what).hasSize(grade);
+                    assertThat(Houses.cells(grid, Role.CAULDRON)).as(what + ": no job site of another trade").isEmpty();
+                }
+            }
+        }
+        assertThat(seen).isGreaterThan(0);
     }
 }

@@ -267,6 +267,11 @@ public final class Palettes {
         blocks.put(Role.BEE_SKEP, own("bee_skep"));
         blocks.put(Role.CHARCOAL_KILN, own("charcoal_kiln"));
         blocks.put(Role.SADDLE_RACK, own("saddle_rack"));
+        blocks.put(Role.SMITHS_FORGE, own("forge"));
+        blocks.put(Role.SMITHS_ANVIL, own("smiths_anvil"));
+        blocks.put(Role.QUENCH_TUB, own("quench_tub"));
+        blocks.put(Role.GRINDING_WHEEL, own("grinding_wheel"));
+        blocks.put(Role.ARMOURERS_BENCH, own("armourers_bench"));
     }
 
     private static ResourceId own(String path) {

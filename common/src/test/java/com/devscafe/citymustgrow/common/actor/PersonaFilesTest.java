@@ -123,4 +123,26 @@ class PersonaFilesTest {
                     .containsEntry(EquipmentSlot.MAINHAND, Items.IRON_SWORD);
         }
     }
+
+    /** Decision forja-e-armas §7: a slot holds an item id, as ever, or a weapon of ours. */
+    @Test
+    void a_slot_of_equipment_is_an_item_or_a_weapon_of_ours_and_writes_back_the_same() {
+        var spec = parse("""
+                {"name": "x", "equipment": {"mainhand": {"weapon": {"family": "spear", "material": "poor_iron", "quality": "rusty"}},
+                 "offhand": "minecraft:shield", "head": "minecraft:iron_helmet"}}
+                """);
+        assertThat(spec.equipment()).containsExactlyInAnyOrderEntriesOf(
+                Map.of(EquipmentSlot.OFFHAND, Items.SHIELD, EquipmentSlot.HEAD, Items.IRON_HELMET));
+        assertThat(spec.arms()).containsExactlyEntriesOf(Map.of(EquipmentSlot.MAINHAND,
+                new com.devscafe.citymustgrow.core.weapon.Arming("spear", "poor_iron", "rusty")));
+        var written = PersonaFiles.PERSONA.encodeStart(JsonOps.INSTANCE, spec).getOrThrow();
+        assertThat(PersonaFiles.PERSONA.parse(JsonOps.INSTANCE, written).getOrThrow()).isEqualTo(spec);
+        // The quality is common when left out; a weapon without a family is no persona.
+        assertThat(parse("""
+                {"name": "x", "equipment": {"mainhand": {"weapon": {"family": "mace", "material": "steel"}}}}
+                """).arms().get(EquipmentSlot.MAINHAND).quality()).isEqualTo("common");
+        assertThat(PersonaFiles.PERSONA.parse(JsonOps.INSTANCE, GsonHelper.parse("""
+                {"name": "x", "equipment": {"mainhand": {"weapon": {"material": "steel"}}}}
+                """)).isError()).isTrue();
+    }
 }

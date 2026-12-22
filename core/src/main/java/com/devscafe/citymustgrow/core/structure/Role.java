@@ -138,7 +138,13 @@ public enum Role {
     /** The charcoal burner's kiln ({@code citymustgrow:charcoal_kiln}). */
     CHARCOAL_KILN('Z', Matter.FURNITURE),
     /** The horse dealer's saddle rack ({@code citymustgrow:saddle_rack}, decision comercios). */
-    SADDLE_RACK('X', Matter.FURNITURE);
+    SADDLE_RACK('X', Matter.FURNITURE),
+    /** The forge's stations of the mod's own (decision forja-e-armas): no job sites, the weaponsmith works at them. */
+    SMITHS_FORGE('v', Matter.FURNITURE),
+    SMITHS_ANVIL('@', Matter.FURNITURE),
+    QUENCH_TUB('&', Matter.FURNITURE),
+    GRINDING_WHEEL('%', Matter.FURNITURE),
+    ARMOURERS_BENCH('$', Matter.FURNITURE);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {

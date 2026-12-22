@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_novice_weaponsmith_makes_a_poorer_weapon_than_a_master",
+  "environment": "citymustgrow:working_hours_novice_solo",
+  "structure": "citymustgrow:build_area",
+  "max_ticks": 4000
+}

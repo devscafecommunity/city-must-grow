@@ -104,6 +104,47 @@ class ShippedTroopsTest {
         });
     }
 
+    /** Decision forja-e-armas §7: every hand-to-hand troop holds a weapon of ours that the shipped armoury can make. */
+    @Test
+    void every_melee_troop_holds_a_weapon_of_ours_by_its_tier_and_the_armoury_can_make_it() {
+        var armoury = com.devscafe.citymustgrow.common.weapon.Armouries.shipped();
+        var kinds = new TreeSet<String>();
+        tree().troops().forEach(troop -> {
+            var persona = loaded.personas().get(troop.id());
+            var arm = persona.arms().get(EquipmentSlot.MAINHAND);
+            assertThat(arm != null).as(troop.id() + " holds a weapon of ours").isEqualTo(!troop.ranged());
+            assertThat(persona.arms().keySet()).as(troop.id().toString()).isSubsetOf(EquipmentSlot.MAINHAND);
+            persona.arms().values().forEach(asked -> assertThat(asked.problems(armoury)).as(troop.id() + " " + asked).isEmpty());
+            if (arm == null) {
+                return;
+            }
+            kinds.add(arm.family());
+            assertThat(persona.equipment()).as(troop.id().toString()).doesNotContainKey(EquipmentSlot.MAINHAND);
+            // Recruits and militia carry poor iron, the top of a line steel; nothing better than its tier.
+            assertThat(arm.material()).as(troop.id().toString())
+                    .isEqualTo(troop.tier() <= 2 ? "poor_iron" : troop.tier() <= 4 ? "wrought_iron" : "steel");
+            assertThat(arm.quality()).as(troop.id().toString())
+                    .isEqualTo(List.of("rusty", "common", "common", "balanced", "balanced", "tempered").get(troop.tier() - 1));
+            if (troop.tier() <= 2) {
+                assertThat(arm.family()).as(troop.id().toString()).isIn("messer", "spear", "one_handed_axe");
+            }
+            // A shield hand leaves one hand for the weapon.
+            if (persona.equipment().get(EquipmentSlot.OFFHAND) == Items.SHIELD) {
+                assertThat(armoury.family(arm.family()).orElseThrow().hold())
+                        .as(troop.id().toString()).isIn(com.devscafe.citymustgrow.core.weapon.Hold.ONE_HAND,
+                                com.devscafe.citymustgrow.core.weapon.Hold.POLE);
+                assertThat(arm.family()).as(troop.id().toString()).isNotIn("pike", "halberd");
+            }
+            // Each soldier's own weapon is a valid one of that kind.
+            for (long seed = 0; seed < 8; seed++) {
+                var recipe = arm.recipe(armoury, seed).orElseThrow();
+                assertThat(armoury.valid(recipe)).as(troop.id() + " " + recipe).isTrue();
+            }
+        });
+        assertThat(kinds).containsExactlyInAnyOrder("arming_sword", "halberd", "messer", "one_handed_axe", "pike", "spear");
+        assertThat(tree().troops().stream().filter(troop -> !troop.ranged()).count()).isEqualTo(93);
+    }
+
     @Test
     void the_old_guard_personas_load_and_are_troops_of_the_plains() {
         assertThat(loaded.personas()).containsKeys(ResourceId.parse("citymustgrow:guard"), ResourceId.parse("citymustgrow:archer"),

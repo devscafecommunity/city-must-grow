@@ -459,7 +459,7 @@ class ShippedContentTest {
         var content = loadShipped(problems);
 
         assertThat(problems).isEmpty();
-        assertThat(content.crafts().chains()).hasSize(17).allSatisfy(chain -> {
+        assertThat(content.crafts().chains()).hasSize(18).allSatisfy(chain -> {
             assertThat(chain.job().namespace().equals("minecraft")
                     || com.devscafe.citymustgrow.common.profession.OwnProfession.of(chain.job()).isPresent())
                     .as(chain.id().toString()).isTrue();
@@ -471,7 +471,7 @@ class ShippedContentTest {
         // and the lodge's charcoal burner the innkeeper's fire (decision oficios-proprios).
         var made = content.crafts().chains().stream().flatMap(chain -> chain.outputs().keySet().stream())
                 .map(ResourceId::path).toList();
-        assertThat(made).contains("iron_axe", "iron_pickaxe", "iron_hoe", "iron_sword", "iron_chestplate", "arrow",
+        assertThat(made).contains("iron_axe", "iron_pickaxe", "iron_hoe", "iron_sword", "weapon", "iron_chestplate", "arrow",
                 "stone_bricks", "white_wool", "beef", "leather", "cod", "bread", "cooked_beef", "rabbit", "honey_bottle",
                 "charcoal");
     }

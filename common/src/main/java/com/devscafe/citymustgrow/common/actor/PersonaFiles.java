@@ -9,6 +9,8 @@ import com.devscafe.citymustgrow.core.defense.troop.TroopLine;
 import com.devscafe.citymustgrow.core.defense.troop.TroopTree;
 import com.devscafe.citymustgrow.core.village.Landscape;
 import com.devscafe.citymustgrow.protocol.ActorView;
+import com.devscafe.citymustgrow.core.weapon.Arming;
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
@@ -42,6 +44,8 @@ import net.minecraft.world.item.Item;
  *  "ambient_particle": {"type": "minecraft:happy_villager"}, "insignia": "#B02E26", "movement_speed": 0.33,
  *  "mount": {"entity": "minecraft:horse", "armor": "minecraft:iron_horse_armor"}}
  * }</pre>
+ * A slot of {@code equipment} holds an item id or a weapon of ours (decision {@code forja-e-armas} §7):
+ * {@code "mainhand": {"weapon": {"family": "spear", "material": "poor_iron", "quality": "rusty"}}}.
  * Vanilla logs and skips files that do not parse; a persona's id is its file's id.
  *
  * <p>Troops (decision {@code arvores-de-tropas}) are personas too:
@@ -66,15 +70,15 @@ public final class PersonaFiles {
     public record PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
                               double maxHealth, double attackDamage, boolean combatant,
                               Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
-                              Optional<Double> movementSpeed, Optional<Steed> steed) {
+                              Optional<Double> movementSpeed, Optional<Steed> steed, Map<EquipmentSlot, Arming> arms) {
 
-        /** On foot. */
+        /** On foot, with vanilla items only. */
         public PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
                            double maxHealth, double attackDamage, boolean combatant,
                            Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
                            Optional<Double> movementSpeed) {
             this(nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle, insignia,
-                    movementSpeed, Optional.empty());
+                    movementSpeed, Optional.empty(), Map.of());
         }
 
         /** Without an insignia. */
@@ -85,9 +89,17 @@ public final class PersonaFiles {
                     Optional.empty(), Optional.empty());
         }
 
+        /** Every slot as the file says it: an item id or a weapon of ours. */
+        Map<EquipmentSlot, Either<Item, Arming>> held() {
+            var held = new java.util.EnumMap<EquipmentSlot, Either<Item, Arming>>(EquipmentSlot.class);
+            equipment.forEach((slot, item) -> held.put(slot, Either.left(item)));
+            arms.forEach((slot, arm) -> held.put(slot, Either.right(arm)));
+            return held;
+        }
+
         Persona withId(ResourceId id) {
             return new Persona(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant,
-                    ambientParticle, insignia, movementSpeed, steed);
+                    ambientParticle, insignia, movementSpeed, steed, arms);
         }
     }
 
@@ -110,12 +122,33 @@ public final class PersonaFiles {
     public record Loaded(Map<ResourceId, Persona> personas, TroopTree tree) {
     }
 
+    /** {@code {"family": "spear", "material": "poor_iron", "quality": "rusty"}}; the quality is common when left out. */
+    public static final Codec<Arming> ARMING = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.fieldOf("family").forGetter(Arming::family),
+            Codec.STRING.fieldOf("material").forGetter(Arming::material),
+            Codec.STRING.optionalFieldOf("quality", "common").forGetter(Arming::quality)
+    ).apply(instance, Arming::new));
+
+    /** A slot that holds a weapon of ours: {@code {"weapon": {...}}} where an item id would be. */
+    private static final Codec<Arming> ARMED = ARMING.fieldOf("weapon").codec();
+
+    private static PersonaSpec spec(String nameKey, int clothesColor, Map<EquipmentSlot, Either<Item, Arming>> held,
+                                    float scale, double maxHealth, double attackDamage, boolean combatant,
+                                    Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
+                                    Optional<Double> movementSpeed, Optional<Steed> steed) {
+        var items = new java.util.EnumMap<EquipmentSlot, Item>(EquipmentSlot.class);
+        var arms = new java.util.EnumMap<EquipmentSlot, Arming>(EquipmentSlot.class);
+        held.forEach((slot, what) -> what.ifLeft(item -> items.put(slot, item)).ifRight(arm -> arms.put(slot, arm)));
+        return new PersonaSpec(nameKey, clothesColor, items, scale, maxHealth, attackDamage, combatant, ambientParticle,
+                insignia, movementSpeed, steed, arms);
+    }
+
     public static final MapCodec<PersonaSpec> PERSONA_FIELDS = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.STRING.fieldOf("name").forGetter(PersonaSpec::nameKey),
             ExtraCodecs.STRING_RGB_COLOR.optionalFieldOf("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR)
                     .forGetter(PersonaSpec::clothesColor),
-            Codec.unboundedMap(EquipmentSlot.CODEC, BuiltInRegistries.ITEM.byNameCodec())
-                    .optionalFieldOf("equipment", Map.of()).forGetter(PersonaSpec::equipment),
+            Codec.unboundedMap(EquipmentSlot.CODEC, Codec.either(BuiltInRegistries.ITEM.byNameCodec(), ARMED))
+                    .optionalFieldOf("equipment", Map.of()).forGetter(PersonaSpec::held),
             Codec.floatRange(MIN_SCALE, MAX_SCALE).optionalFieldOf("scale", 1.0f).forGetter(PersonaSpec::scale),
             Codec.doubleRange(1, 1024).optionalFieldOf("max_health", DEFAULT_MAX_HEALTH).forGetter(PersonaSpec::maxHealth),
             Codec.doubleRange(0, 2048).optionalFieldOf("attack_damage", DEFAULT_ATTACK_DAMAGE)
@@ -125,7 +158,7 @@ public final class PersonaFiles {
             ExtraCodecs.STRING_RGB_COLOR.optionalFieldOf("insignia").forGetter(PersonaSpec::insignia),
             Codec.doubleRange(0.05, 1.0).optionalFieldOf("movement_speed").forGetter(PersonaSpec::movementSpeed),
             Steed.CODEC.optionalFieldOf("mount").forGetter(PersonaSpec::steed)
-    ).apply(instance, PersonaSpec::new));
+    ).apply(instance, PersonaFiles::spec));
 
     public static final Codec<PersonaSpec> PERSONA = PERSONA_FIELDS.codec();
 

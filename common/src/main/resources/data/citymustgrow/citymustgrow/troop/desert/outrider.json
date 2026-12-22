@@ -18,7 +18,13 @@
   "clothes_color": "#C8A050",
   "insignia": "#8E2A1E",
   "equipment": {
-    "mainhand": "minecraft:iron_sword",
+    "mainhand": {
+      "weapon": {
+        "family": "arming_sword",
+        "material": "wrought_iron",
+        "quality": "balanced"
+      }
+    },
     "head": "minecraft:chainmail_helmet",
     "chest": "minecraft:leather_chestplate",
     "legs": "minecraft:leather_leggings",

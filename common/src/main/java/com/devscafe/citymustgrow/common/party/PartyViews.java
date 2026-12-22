@@ -72,7 +72,7 @@ final class PartyViews {
             var face = body.map(Actor::face).orElse(new Face(member.troop().path(), Taverns.companionBody(member.id()),
                     companion.map(known -> known.woman() ? ActorView.Sex.WOMAN : ActorView.Sex.MAN).orElse(ActorView.Sex.UNKNOWN)));
             var gear = body.map(found -> Gears.of(found, persona))
-                    .orElse(CompanionGear.shown(seen.data().gear(uuid, member.id()), persona, Gears.of(persona)));
+                    .orElse(CompanionGear.shown(seen.data().gear(uuid, member.id()), Gears.of(persona)));
             long next = progress.level() < Growth.MAX_LEVEL ? Growth.xpFor(progress.level() + 1) : 0;
             var skills = companion.map(known -> Arrays.stream(Skill.values())
                     .map(skill -> new PartyView.Skill(skill.key(), Growth.skill(known, progress, skill),

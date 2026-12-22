@@ -193,13 +193,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         // The people's names show as a villager's do, when looked at; an office shows from afar.
         setCustomNameVisible(!townsfolk());
         for (var slot : EquipmentSlot.values()) {
-            var item = persona.equipment().get(slot);
-            var stack = item == null ? ItemStack.EMPTY : new ItemStack(item);
-            if (slot == EquipmentSlot.HEAD && persona.insignia().isPresent() && stack.is(net.minecraft.tags.ItemTags.DYEABLE)) {
-                stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
-                        new net.minecraft.world.item.component.DyedItemColor(persona.insignia().get() & 0xFFFFFF));
-            }
-            setItemSlot(slot, stack);
+            setItemSlot(slot, kit(persona, slot));
             setDropChance(slot, 0);
         }
         setBase(Attributes.SCALE, persona.scale() * (child ? Townsfolk.CHILD_SCALE : 1));
@@ -207,6 +201,33 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         setBase(Attributes.ATTACK_DAMAGE, persona.attackDamage());
         setBase(Attributes.MOVEMENT_SPEED, persona.movementSpeed().orElse(MOVEMENT_SPEED));
         setHealth(getMaxHealth());
+    }
+
+    /**
+     * What {@code persona}'s kit puts in this body's {@code slot}: its item, or this body's own weapon
+     * of ours where the persona arms the slot; a helmet that takes dye wears the insignia.
+     */
+    public ItemStack kit(Persona persona, EquipmentSlot slot) {
+        var arm = persona.arms().get(slot);
+        var item = persona.equipment().get(slot);
+        var stack = arm != null ? armed(arm, persona) : item == null ? ItemStack.EMPTY : new ItemStack(item);
+        if (slot == EquipmentSlot.HEAD && persona.insignia().isPresent() && stack.is(net.minecraft.tags.ItemTags.DYEABLE)) {
+            stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
+                    new net.minecraft.world.item.component.DyedItemColor(persona.insignia().get() & 0xFFFFFF));
+        }
+        return stack;
+    }
+
+    /**
+     * This body's own weapon of the kind its persona asks for: the parts come from its seed (its id and
+     * its persona), so it is the same weapon every time the persona is put on. A vanilla iron sword
+     * where the data pack has no such weapon, so nobody stands unarmed.
+     */
+    private ItemStack armed(com.devscafe.citymustgrow.core.weapon.Arming arm, Persona persona) {
+        long seed = getUUID().getLeastSignificantBits() ^ getUUID().getMostSignificantBits() ^ persona.id().toString().hashCode();
+        return arm.recipe(com.devscafe.citymustgrow.common.weapon.Armouries.current(), seed)
+                .flatMap(com.devscafe.citymustgrow.common.weapon.WeaponItem::stack)
+                .orElseGet(() -> new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
     }
 
     /** A new actor of this persona at {@code pos}, already in the world. */
@@ -526,6 +547,9 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         var offers = trade().offers();
         // The mod's own wares join the trade's (the kingdom's map, sold by cartographers).
         com.devscafe.citymustgrow.common.map.KingdomMapTrade.offerFor(key, tradeLevel).ifPresent(offers::add);
+        // And the weaponsmith's weapons and parts of the mod's own (decision forja-e-armas §5).
+        offers.addAll(com.devscafe.citymustgrow.common.smith.SmithWares.offersFor(key, tradeLevel,
+                getUUID().getLeastSignificantBits(), getName().getString()));
         int added = 0;
         while (added < 2 && !pool.isEmpty()) {
             var offer = pool.remove(getRandom().nextInt(pool.size())).getOffer(server, this, getRandom());
@@ -733,6 +757,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
             }
         });
         // Bed, workstation and bell, by the hour.
+        goalSelector.addGoal(3, new SmithGoal(this));
         goalSelector.addGoal(4, new RoutineGoal(this));
         // Archers shoot (R3.29); everyone else fights hand to hand.
         goalSelector.addGoal(2, new ActorBowGoal(this));

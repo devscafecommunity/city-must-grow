@@ -23,6 +23,8 @@ public final class Gears {
             Gear.Slot.OFFHAND, EquipmentSlot.OFFHAND, Gear.Slot.HEAD, EquipmentSlot.HEAD, Gear.Slot.CHEST, EquipmentSlot.CHEST,
             Gear.Slot.LEGS, EquipmentSlot.LEGS, Gear.Slot.FEET, EquipmentSlot.FEET);
 
+    private static final String WEAPON = com.devscafe.citymustgrow.common.weapon.WeaponItem.KEY.identifier().toString();
+
     private Gears() {
     }
 
@@ -49,11 +51,17 @@ public final class Gears {
     private static Gear dressedBy(Persona persona) {
         var worn = new ArrayList<String>();
         for (var slot : Gear.Slot.values()) {
-            worn.add(Optional.ofNullable(persona.equipment().get(SLOTS.get(slot))).map(Gears::id).orElse(""));
+            worn.add(held(persona, SLOTS.get(slot)));
         }
         // The insignia travels as it is: the client dyes the helmet only if it takes dye, as applyPersona does.
         int dye = persona.insignia().map(color -> color & 0xFFFFFF).orElse(Gear.UNDYED);
         return new Gear(worn, dye, persona.steed().map(Steed::mount).orElse(Gear.Mount.NONE));
+    }
+
+    /** The slot's item; for a weapon of ours the one item that carries them all, as a body in the world tells it. */
+    private static String held(Persona persona, EquipmentSlot slot) {
+        return Optional.ofNullable(persona.equipment().get(slot)).map(Gears::id)
+                .orElseGet(() -> persona.arms().containsKey(slot) ? WEAPON : "");
     }
 
     private static String id(ItemStack stack) {

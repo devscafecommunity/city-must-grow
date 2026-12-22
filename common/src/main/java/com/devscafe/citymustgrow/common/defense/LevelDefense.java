@@ -1,5 +1,8 @@
 package com.devscafe.citymustgrow.common.defense;
 
+import com.devscafe.citymustgrow.core.weapon.Arming;
+import com.devscafe.citymustgrow.core.weapon.SmithOrders;
+import com.devscafe.citymustgrow.core.weapon.WeaponRecipe;
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.CityMustGrow;
 import com.devscafe.citymustgrow.common.actor.Persona;
@@ -220,6 +223,7 @@ public final class LevelDefense {
         this.personas = personas;
         this.rosters = level.getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
         this.troops = level.getDataStorage().computeIfAbsent(TroopsSavedData.TYPE);
+        com.devscafe.citymustgrow.common.smith.SmithWork.garrison(level, this::wanted);
         this.scan = new DefenseScan(level, rosters, content);
         this.lighting = new LevelLighting(level);
         this.ward = new ClericWard(level);
@@ -1090,16 +1094,21 @@ public final class LevelDefense {
                 continue;
             }
             var upgrade = Upgrades.upgrade(tree, troop.get(), troops.xp(soldier.getUUID()), lines,
-                    troops.choice(soldier.getUUID()), village.stockpile());
+                    troops.choice(soldier.getUUID()), village.stockpile(), next -> fromTheArmoury(village, next.id()).isPresent());
             if (upgrade.isEmpty()) {
                 continue;
             }
             var persona = personas.get(upgrade.get().to().id());
             if (persona.isEmpty()) {
-                upgrade.get().to().cost().forEach(price -> village.stockpile().deposit(price.item(), price.amount()));
+                upgrade.get().paid().forEach(price -> village.stockpile().deposit(price.item(), price.amount()));
                 continue;
             }
+            // Looked up before the body changes: the weapon the kit was paid without.
+            var weapon = upgrade.get().armed() ? fromTheArmoury(village, persona.get().id()) : Optional.<WeaponRecipe>empty();
             promote(village, soldier, persona.get());
+            weapon.filter(forged -> armoury().take(village.id(), forged))
+                    .flatMap(com.devscafe.citymustgrow.common.weapon.WeaponItem::stack)
+                    .ifPresent(stack -> soldier.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack));
             troops.upgraded(soldier.getUUID(), upgrade.get().xpLeft());
             lines.merge(upgrade.get().from().line(), -1, Integer::sum);
             lines.merge(upgrade.get().to().line(), 1, Integer::sum);
@@ -1111,6 +1120,50 @@ public final class LevelDefense {
             villages.save(village);
         }
         return made;
+    }
+
+    private com.devscafe.citymustgrow.common.smith.ArmourySavedData armoury() {
+        return com.devscafe.citymustgrow.common.smith.ArmourySavedData.of(level);
+    }
+
+    /** The weapon a troop's main hand calls for, if it is one of ours. */
+    private Optional<Arming> armOf(ResourceId troop) {
+        return personas.get(troop).map(persona -> persona.arms().get(net.minecraft.world.entity.EquipmentSlot.MAINHAND));
+    }
+
+    /** The weapon in the village's armoury that arms a soldier made into {@code troop}, the best made of them. */
+    private Optional<WeaponRecipe> fromTheArmoury(Village village, ResourceId troop) {
+        return armOf(troop).flatMap(arm -> SmithOrders.serving(arm, armoury().weapons(village.id())));
+    }
+
+    /**
+     * What the village's garrison calls for from its smith (decision forja-e-armas §5), most pressing
+     * first: the weapon of each soldier's next upgrade (the branch chosen for it, else its first), the
+     * nearest to its upgrade first; then one of each soldier's own troop, a reserve for those enlisted next.
+     */
+    public List<Arming> wanted(Village village) {
+        var tree = personas.tree();
+        record Need(long lacking, Arming arm) {
+        }
+        var next = new ArrayList<Need>();
+        var reserve = new ArrayList<Arming>();
+        for (var id : rosters.hired(village.id())) {
+            if (!(level.getEntity(id) instanceof com.devscafe.citymustgrow.common.actor.Actor soldier) || !soldier.isAlive()) {
+                continue;
+            }
+            var troop = soldier.persona().flatMap(tree::troop);
+            if (troop.isEmpty()) {
+                continue;
+            }
+            var branch = troops.choice(id).filter(troop.get().upgradesTo()::contains)
+                    .or(() -> troop.get().upgradesTo().stream().filter(to -> armOf(to).isPresent()).findFirst());
+            branch.flatMap(this::armOf).ifPresent(arm -> next.add(new Need(Math.max(0, troop.get().xp() - troops.xp(id)), arm)));
+            armOf(troop.get().id()).ifPresent(reserve::add);
+        }
+        next.sort(java.util.Comparator.comparingLong(Need::lacking));
+        var wanted = new ArrayList<Arming>(next.stream().map(Need::arm).toList());
+        wanted.addAll(reserve);
+        return wanted;
     }
 
     /** The same body takes up the new troop: its persona and kit, its name, and the office in the census. */

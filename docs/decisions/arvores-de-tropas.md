@@ -56,6 +56,12 @@ persona (`name`, `equipment`, `max_health`, `attack_damage`, `scale`, `insignia`
 `movement_speed`) mais `tier`, `line`, `role` (`melee`/`ranged`), `upgrades_to`, `xp` (o que precisa para
 subir) e `cost` (o que a vila paga para fazer um soldado nesta tropa: o equipamento).
 
+Desde a fase 3 da decisão `forja-e-armas` (§14), um slot de `equipment` aceita um id de item ou uma
+**arma nossa**: `"mainhand": {"weapon": {"family": "spear", "material": "poor_iron", "quality": "rusty"}}`.
+As 93 tropas de corpo a corpo empunham armas nossas pelo nível (ferro pobre enferrujado nos recrutas,
+aço temperado no topo); arcos, bestas e escudos continuam vanilla. As peças de cada arma são do
+soldado (pela sua semente). `ShippedTroopsTest` verifica que o arsenal consegue fazer cada uma.
+
 **Uma tropa é uma persona**: o id é `citymustgrow:troop/<cultura>/<nome>`, o mesmo que fica como ofício no
 censo; `PersonaFiles.loadAll` carrega personas, tropas e culturas juntos, e `Personas.tree()` dá a
 árvore (`core.defense.troop.TroopTree`). `Offices`, `LevelDefense`, o censo e o painel continuam a

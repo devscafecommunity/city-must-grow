@@ -349,6 +349,75 @@ final class BuildingGameTests {
         });
     }
 
+    /**
+     * The forge of the second grade, the weaponsmith's, is built with every station a weapon is made
+     * at (decision forja-e-armas §5): the fire, the smith's anvil, the tub, the wheel and the bench,
+     * none of them a job site; its job sites are still the toolsmith's table and the weaponsmith's
+     * grindstone, one each, and from the grindstone a smith finds the whole shop.
+     */
+    static void aForgeOfTheSecondGradeIsBuiltWithTheStationsAWeaponIsMadeAt(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = foundVillage(helper);
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var recipe = java.util.stream.LongStream.range(1, 12).boxed()
+                .flatMap(seed -> Structures.design(new Brief("forge", 2, 1, 10, 10, 13, 13, Palettes.DEFAULT, Storage.BASE / 2, seed)).stream())
+                .findFirst().orElseThrow(() -> helper.assertionException(Component.literal("no forge was designed")));
+        var id = new Look(Look.NO_STYLE, Look.colourOf(village)).on(recipe.id());
+        var workshop = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 200);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 200);
+        village.stockpile().deposit(ResourceId.parse("coal"), 8);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        var outcome = service.start(village, ResourceId.of("citymustgrow", "forge_2"), workshop.blueprint(), new LevelTerrain(level));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "the forge should start (its stations are priced), got " + outcome
+                + " for cost " + materials.costOf(workshop.blueprint().bill()));
+        var site = village.construction().orElseThrow();
+        buildAtOnce(village, workshop.blueprint(), new LevelConstruction(level, blueprints));
+        service.finish(village);
+
+        var lot = site.lot();
+        var counts = new java.util.HashMap<net.minecraft.world.level.block.Block, Integer>();
+        BlockPos grindstone = null;
+        for (var pos : BlockPos.betweenClosed(new BlockPos(lot.origin().x(), lot.origin().y(), lot.origin().z()),
+                new BlockPos(lot.maxX(), lot.origin().y() + ROOF, lot.maxZ()))) {
+            var block = level.getBlockState(pos).getBlock();
+            counts.merge(block, 1, Integer::sum);
+            if (block == Blocks.GRINDSTONE) {
+                grindstone = pos.immutable();
+            }
+        }
+        boolean stations = true;
+        for (var station : java.util.List.of(com.devscafe.citymustgrow.common.forge.Station.FORGE, com.devscafe.citymustgrow.common.forge.Station.ANVIL,
+                com.devscafe.citymustgrow.common.forge.Station.QUENCH_TUB, com.devscafe.citymustgrow.common.forge.Station.GRINDSTONE,
+                com.devscafe.citymustgrow.common.forge.Station.BENCH)) {
+            stations &= counts.getOrDefault(station.block(), 0) == 1;
+        }
+        boolean jobSites = counts.getOrDefault(Blocks.GRINDSTONE, 0) == 1 && counts.getOrDefault(Blocks.SMITHING_TABLE, 0) == 1
+                && java.util.List.of(Blocks.BLAST_FURNACE, Blocks.CAULDRON, Blocks.FLETCHING_TABLE, Blocks.SMOKER, Blocks.STONECUTTER,
+                        Blocks.LOOM)
+                .stream().noneMatch(counts::containsKey);
+        boolean found = grindstone != null && com.devscafe.citymustgrow.common.smith.SmithWork.Shop.around(level, grindstone).whole();
+        boolean fireKeepsAPiece = stations && grindstone != null && level.getBlockEntity(
+                com.devscafe.citymustgrow.common.smith.SmithWork.Shop.around(level, grindstone).stations()
+                        .get(com.devscafe.citymustgrow.common.forge.Station.FORGE))
+                instanceof com.devscafe.citymustgrow.common.forge.StationBlockEntity;
+        // What the workshop leaves (its bed, its job sites: points of interest) would change the tests around it.
+        BlockPos.betweenClosed(new BlockPos(lot.origin().x(), lot.origin().y(), lot.origin().z()),
+                        new BlockPos(lot.maxX(), lot.origin().y() + ROOF, lot.maxZ()))
+                .forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS));
+        villages(helper).remove(village.id());
+        helper.assertTrue(stations, "the forge should hold one of each station a weapon is made at");
+        helper.assertTrue(jobSites, "the forge's job sites should be the smithing table and the grindstone, one each, and no other trade's");
+        helper.assertTrue(found, "a smith at the grindstone should find the whole shop");
+        helper.assertTrue(fireKeepsAPiece, "the built fire should be a working station");
+        helper.succeed();
+    }
+
     /** Where a cell of the blueprint is in the world, on the work's lot and turned as it is. */
     /**
      * Sixth playtest: the houses the village of that playtest built (the very recipes in its log)
