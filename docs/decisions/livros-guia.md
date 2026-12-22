@@ -200,3 +200,10 @@ Um por ofício ou mecânica, cada um com o seu teste de verdade:
 
 Feito no ramo `feat/livros-guia`: o sistema, o item, o ecrã, o Man at Forge (14 capítulos, EN e
 PT-PT), o teste de verdade, a pré-visualização, a venda no armeiro e o GameTest.
+
+## Como se obtém o livro (em mudança)
+
+O mestre ferreiro entrega «O Homem à Forja» ao aceitar um aprendiz, uma só vez (decisão
+[aprendizes](aprendizes.md), feito no servidor). **Por fazer:** retirar a receita de mesa e a venda
+a qualquer um no nível 1 (hoje ainda existem as duas), manter a venda só como reposição para quem é
+ou foi aprendiz de ferreiro, e acrescentar ao livro o capítulo sobre a aprendizagem.

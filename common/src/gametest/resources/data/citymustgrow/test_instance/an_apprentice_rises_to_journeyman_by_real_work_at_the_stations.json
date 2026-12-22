@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:an_apprentice_rises_to_journeyman_by_real_work_at_the_stations",
+  "environment": "citymustgrow:apprentice_solo",
+  "structure": "minecraft:empty",
+  "max_ticks": 400
+}

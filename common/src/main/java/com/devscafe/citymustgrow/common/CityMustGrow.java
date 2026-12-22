@@ -115,6 +115,9 @@ public final class CityMustGrow {
         content.buyingWith(prices::market);
         com.devscafe.citymustgrow.common.contract.ContractHub.install(markets);
         running = this;
+        com.devscafe.citymustgrow.common.apprentice.Apprentices.enabledBy(() -> !config.config().switches().offSystems()
+                .contains(com.devscafe.citymustgrow.core.app.Switches.System.APPRENTICESHIPS));
+        com.devscafe.citymustgrow.common.apprentice.Apprentices.watchTheForge();
         com.devscafe.citymustgrow.common.sheet.Sheets.enabledBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.PROGRESSION, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.actor.Townsfolk.use(() -> personas.get(com.devscafe.citymustgrow.common.actor.Townsfolk.ID)

@@ -546,3 +546,12 @@ O dano da carga é o do vanilla (a base de quem ataca mais a velocidade relativa
 armadura das nossas regras de golpe não entra, porque o vanilla não pergunta ao item nesse caminho.
 
 ![Em riste: a lança de ferro vanilla e a nossa, em terceira e primeira pessoa](img/lancas-em-riste.png)
+
+## O teto de qualidade e o grau de ferreiro
+
+Uma arma feita por um jogador não passava de `balanced`: os punhos e hastes da mesa de trabalho são
+sempre `common` e a montagem arredonda para baixo. Desde a decisão [aprendizes](aprendizes.md) as
+guarnições que não se forjam saem na bancada conforme o grau de ferreiro de quem monta
+(`SmithsCraft.fittings`: sem ofício e aprendiz `common`, oficial `balanced`, mestre `tempered`;
+`Stations.assemble(..., rank)`). Quem não é ferreiro fica como estava; a espada de aço sem falhas de
+um mestre chega a `tempered`. O livro «O Homem à Forja» ainda descreve o teto antigo (por atualizar).

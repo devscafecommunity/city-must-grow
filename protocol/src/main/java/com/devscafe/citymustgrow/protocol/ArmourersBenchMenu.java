@@ -92,6 +92,10 @@ public final class ArmourersBenchMenu extends AbstractContainerMenu {
 
         /** What the parts make; null leaves the menu as it is. */
         Outcome assemble(List<ItemStack> parts, int choice, Player player, long seed);
+
+        /** {@code taker} took {@code weapon} off the bench. */
+        default void taken(Player taker, ItemStack weapon) {
+        }
     }
 
     private static MenuType<ArmourersBenchMenu> type;
@@ -145,6 +149,7 @@ public final class ArmourersBenchMenu extends AbstractContainerMenu {
 
             @Override
             public void onTake(Player taker, ItemStack stack) {
+                bench.taken(taker, stack);
                 assembled();
                 super.onTake(taker, stack);
             }
