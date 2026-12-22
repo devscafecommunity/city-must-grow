@@ -71,7 +71,7 @@ def test_the_assets_in_the_mod_are_the_ones_the_tool_writes(shape):
     assert json.loads((ASSETS / f'items/{shape.name}.json').read_text()) == shields.item(shape)
     from PIL import Image
     shipped = Image.open(ASSETS / f'textures/item/shield/{shape.name}.png').convert('RGBA')
-    assert list(shipped.getdata()) == list(shields.texture(shape).getdata())
+    assert shipped.tobytes() == shields.texture(shape).tobytes()
 
 
 def test_a_raised_shield_is_held_as_vanillas_raised_shield():

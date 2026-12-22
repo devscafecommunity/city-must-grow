@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/spear_in_hand",
+  "textures": {
+    "layer0": "citymustgrow:item/weapon/pole/haft_long_langets_in_hand"
+  }
+}

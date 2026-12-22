@@ -1,14 +1,23 @@
 package com.devscafe.citymustgrow.fabric.gametest;
 
 import com.devscafe.citymustgrow.common.item.CreativeTabs;
+import com.devscafe.citymustgrow.common.weapon.Armouries;
+import com.devscafe.citymustgrow.common.weapon.WeaponItem;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SequencedMap;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.itemgroup.v1.FabricCreativeInventoryScreen;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * The mod's items in the real client (decision forja-e-armas, section 9): each of the mod's own
@@ -26,9 +35,43 @@ final class ItemClientTests {
     private static final List<String> SHIELDS = List.of("minecraft:shield", "citymustgrow:round_shield", "citymustgrow:kite_shield",
             "citymustgrow:heater_shield", "citymustgrow:tower_shield");
     /** The way an armor stand faces for the player before it to see its shield arm, and its other arm. */
+    /** The rows of armor stands: each between two of vanilla's own weapons of the kind. */
+    private static final SequencedMap<String, List<Supplier<ItemStack>>> ROWS = rows();
+    /** What the player holds for the views from the front and in the first person: vanilla's, then ours. */
+    private static final SequencedMap<String, Supplier<ItemStack>> IN_HAND = inHand();
+    private static final SequencedMap<String, CameraType> VIEWS = views();
     private static final List<Map.Entry<String, Integer>> SIDES = List.of(Map.entry("shield_side", -90), Map.entry("sword_side", 90));
 
     private ItemClientTests() {
+    }
+
+    private static SequencedMap<String, List<Supplier<ItemStack>>> rows() {
+        var rows = new LinkedHashMap<String, List<Supplier<ItemStack>>>();
+        rows.put("one_hand", List.of(vanilla("iron_sword"), ours("arming_sword", "steel", 0), ours("messer", "bronze", 1),
+                ours("dagger", "steel", 2), ours("one_handed_axe", "wrought_iron", 0), ours("mace", "steel", 0),
+                ours("war_hammer", "tempered_steel", 1), vanilla("iron_axe")));
+        rows.put("long", List.of(vanilla("iron_spear"), ours("spear", "steel", 0), ours("pike", "wrought_iron", 1),
+                ours("halberd", "steel", 0), ours("two_handed_axe", "bronze", 1), ours("bastard_sword", "steel", 0),
+                ours("two_handed_sword", "tempered_steel", 2), vanilla("trident")));
+        return rows;
+    }
+
+    private static SequencedMap<String, Supplier<ItemStack>> inHand() {
+        var held = new LinkedHashMap<String, Supplier<ItemStack>>();
+        held.put("vanilla_iron_sword", vanilla("iron_sword"));
+        held.put("arming_sword", ours("arming_sword", "steel", 0));
+        held.put("two_handed_sword", ours("two_handed_sword", "steel", 0));
+        held.put("vanilla_iron_spear", vanilla("iron_spear"));
+        held.put("spear", ours("spear", "steel", 0));
+        held.put("halberd", ours("halberd", "steel", 0));
+        return held;
+    }
+
+    private static SequencedMap<String, CameraType> views() {
+        var views = new LinkedHashMap<String, CameraType>();
+        views.put("third_person", CameraType.THIRD_PERSON_FRONT);
+        views.put("first_person", CameraType.FIRST_PERSON);
+        return views;
     }
 
     static void run(ClientGameTestContext context, TestDedicatedServerContext server) {
@@ -85,6 +128,58 @@ final class ItemClientTests {
         context.getInput().releaseKey(options -> options.keyUse);
         server.runCommand("item replace entity @a weapon.mainhand with air");
         server.runCommand("item replace entity @a weapon.offhand with air");
+    }
+
+    /**
+     * The weapons by parts beside vanilla's (decision forja-e-armas, the art rule): on armor stands
+     * side on, what is held in one hand in a row and what is long in another, each row between two
+     * of vanilla's own; then in the player's hand from the front and in the first person. They are
+     * painted as vanilla paints its tools and held at vanilla's grain: what is longer than a sword
+     * is longer in the hand, as vanilla's spear is.
+     */
+    static void weapons(ClientGameTestContext context, TestDedicatedServerContext server) {
+        server.runCommand("gamemode survival @a");
+        server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 10");
+        for (var row : ROWS.entrySet()) {
+            var held = row.getValue();
+            for (int i = 0; i < held.size(); i++) {
+                server.runCommand("execute as @a at @s run summon minecraft:armor_stand ~" + (1.6 * (held.size() - 1) / 2 - 1.6 * i)
+                        + " ~ ~5 {ShowArms:1b,NoGravity:1b,Invulnerable:1b,Rotation:[90f,0f],Tags:[\"held" + i + "\"]}");
+            }
+            server.runOnServer(minecraft -> minecraft.getPlayerList().getPlayers().forEach(player -> {
+                for (int i = 0; i < held.size(); i++) {
+                    String tag = "held" + i;
+                    var stack = held.get(i).get();
+                    player.level().getEntities(EntityType.ARMOR_STAND, stand -> stand.getTags().contains(tag))
+                            .forEach(stand -> stand.setItemSlot(EquipmentSlot.MAINHAND, stack.copy()));
+                }
+            }));
+            shot(context, "weapons_on_armor_stands_" + row.getKey());
+            server.runCommand("kill @e[type=armor_stand]");
+        }
+        for (var view : VIEWS.entrySet()) {
+            context.runOnClient(client -> client.options.setCameraType(view.getValue()));
+            for (var hand : IN_HAND.entrySet()) {
+                server.runOnServer(minecraft -> minecraft.getPlayerList().getPlayers()
+                        .forEach(player -> player.setItemSlot(EquipmentSlot.MAINHAND, hand.getValue().get())));
+                shot(context, "weapons_" + view.getKey() + "_" + hand.getKey());
+            }
+        }
+        context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+        server.runCommand("item replace entity @a weapon.mainhand with air");
+    }
+
+    private static Supplier<ItemStack> vanilla(String item) {
+        return () -> new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(item)));
+    }
+
+    /** The {@code pick}-th weapon of a family in a material, of the common quality. */
+    private static Supplier<ItemStack> ours(String family, String material, int pick) {
+        return () -> {
+            var armoury = Armouries.current();
+            return armoury.sample(family, material, CreativeTabs.SAMPLE_QUALITY, pick).flatMap(recipe -> WeaponItem.stack(armoury, recipe))
+                    .orElseThrow(() -> new AssertionError("no " + family + " of " + material + " in the shipped armoury"));
+        };
     }
 
     private static void shot(ClientGameTestContext context, String name) {

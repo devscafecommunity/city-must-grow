@@ -1,0 +1,6 @@
+{
+  "parent": "citymustgrow:item/weapon/longsword_in_hand",
+  "textures": {
+    "layer0": "citymustgrow:item/weapon/longsword/grip_two_hand_in_hand"
+  }
+}
