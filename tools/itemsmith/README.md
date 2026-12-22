@@ -102,12 +102,20 @@ cliente.
 
 ## Armas por peças (`weapons.py`)
 
-Uma arma do mod é um só item cujo ícone o jogo compõe das camadas das peças (`minecraft:composite` de
+Uma arma do mod é um só item que o jogo compõe das camadas das peças (`minecraft:composite` de
 `minecraft:select` sobre as *strings* de `custom_model_data`), tingindo o metal pela cor do material.
-Por isso cada peça é uma camada transparente em cinzento de aço neutro, e as camadas de uma
-**moldura** (`FRAMES`: onde ficam o pé, a guarda ou o topo da haste, e a ponta) alinham entre si.
-Espadas, facalhões e adagas desenham-se a 16x16; as armas de cabo e de haste (`haft`, `pole`, `spear`)
-a 32x32, onde uma cabeça tem espaço para se ler.
+
+Uma peça aqui é uma **forma**: as células do seu miolo numa **moldura** (`POINTS`: onde ficam o pé, a
+guarda ou o topo da haste, e a ponta). A tinta é uma só, a do vanilla (`paint`): a silhueta é o miolo
+e as células à volta; o contorno é o de dois tons do vanilla, o claro para cima e para a esquerda, o
+escuro para baixo e para a direita; por dentro, os cinzentos da espada de ferro, os castanhos do
+pau, e para os outros punhos as paletas do couro, da trela, do carvão e das tábuas. As cores leem-se
+das texturas do vanilla, nenhuma se escreve à mão.
+
+O grão é o do jogo: todo o ícone tem 16x16. O que é mais comprido que uma espada é maior **na mão**
+(`HELD`), num *sprite* maior com o mesmo grão, como a lança vanilla: 24x24 para as espadas longas,
+32x32 para hastes e lanças (viradas como a lança vanilla, cabeça em cima à esquerda, sob o modelo
+`minecraft:item/spear_in_hand`).
 
 As cabeças de haste (`HEADS`) escrevem-se como polígonos nos eixos da própria arma: `u` ao longo da
 haste, do topo para a ponta, e `v` atravessado, positivo para o lado do gume (em cima à esquerda no

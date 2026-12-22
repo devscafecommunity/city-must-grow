@@ -1,1279 +1,2570 @@
 {
  "model": {
-  "type": "minecraft:composite",
-  "models": [
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [
    {
-    "type": "minecraft:select",
-    "property": "minecraft:custom_model_data",
-    "index": 2,
-    "cases": [
-     {
-      "when": "dagger/grip_dagger",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/grip_dagger"
-      }
-     },
-     {
-      "when": "dagger/grip_dagger_horn",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/grip_dagger_horn"
-      }
-     },
-     {
-      "when": "haft/haft_horseman",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/haft_horseman"
-      }
-     },
-     {
-      "when": "haft/haft_langets",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/haft_langets"
-      }
-     },
-     {
-      "when": "haft/haft_short",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/haft_short"
-      }
-     },
-     {
-      "when": "longsword/grip_hand_and_half",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/grip_hand_and_half"
-      }
-     },
-     {
-      "when": "longsword/grip_two_hand",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/grip_two_hand"
-      }
-     },
-     {
-      "when": "longsword/grip_waisted",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/grip_waisted"
-      }
-     },
-     {
-      "when": "pole/haft_long",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/haft_long"
-      }
-     },
-     {
-      "when": "pole/haft_long_langets",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/haft_long_langets"
-      }
-     },
-     {
-      "when": "pole/shaft_pole",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/shaft_pole"
-      }
-     },
-     {
-      "when": "pole/shaft_pole_langets",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/shaft_pole_langets"
-      }
-     },
-     {
-      "when": "spear/shaft_long_pike",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/shaft_long_pike"
-      }
-     },
-     {
-      "when": "spear/shaft_pike",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/shaft_pike"
-      }
-     },
-     {
-      "when": "spear/shaft_short_spear",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/shaft_short_spear"
-      }
-     },
-     {
-      "when": "spear/shaft_spear",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/shaft_spear"
-      }
-     },
-     {
-      "when": "sword/grip_cord",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/grip_cord"
-      }
-     },
-     {
-      "when": "sword/grip_leather",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/grip_leather"
-      }
-     },
-     {
-      "when": "sword/grip_long_scales",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/grip_long_scales"
-      }
-     },
-     {
-      "when": "sword/grip_scales",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/grip_scales"
-      }
-     }
+    "when": [
+     "gui",
+     "ground",
+     "fixed",
+     "on_shelf"
     ],
-    "fallback": {
-     "type": "minecraft:empty"
-    }
-   },
-   {
-    "type": "minecraft:select",
-    "property": "minecraft:custom_model_data",
-    "index": 3,
-    "cases": [
-     {
-      "when": "dagger/pommel_dagger_button",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/pommel_dagger_button",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "dagger/pommel_rondel",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/pommel_rondel",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/pommel_disc",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/pommel_disc",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/pommel_fishtail",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/pommel_fishtail",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/pommel_heavy_globe",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/pommel_heavy_globe",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/pommel_scent_stopper",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/pommel_scent_stopper",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/pommel_wheel",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/pommel_wheel",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/pommel_brazil_nut",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/pommel_brazil_nut",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/pommel_disc",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/pommel_disc",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/pommel_lobed",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/pommel_lobed",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/pommel_messer_cap",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/pommel_messer_cap",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/pommel_scent_stopper",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/pommel_scent_stopper",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/pommel_wheel",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/pommel_wheel",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     }
-    ],
-    "fallback": {
-     "type": "minecraft:empty"
-    }
-   },
-   {
-    "type": "minecraft:select",
-    "property": "minecraft:custom_model_data",
-    "index": 0,
-    "cases": [
-     {
-      "when": "dagger/blade_baselard",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/blade_baselard",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "dagger/blade_bollock",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/blade_bollock",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "dagger/blade_quillon_dagger",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/blade_quillon_dagger",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "dagger/blade_rondel",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/blade_rondel",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "dagger/blade_seax",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/blade_seax",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/axe_bearded",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/axe_bearded",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/axe_broad",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/axe_broad",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/axe_francisca",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/axe_francisca",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/axe_horseman",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/axe_horseman",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/hammer_horseman",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/hammer_horseman",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/hammer_raven_beak",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/hammer_raven_beak",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/hammer_spiked",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/hammer_spiked",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/mace_flanged",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/mace_flanged",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/mace_knobbed",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/mace_knobbed",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/mace_morning_star",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/mace_morning_star",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "haft/mace_pear",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/haft/mace_pear",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_montante",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_montante",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_type_xiia",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_type_xiia",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_type_xiiia",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_type_xiiia",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_type_xv",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_type_xv",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_type_xvia",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_type_xvia",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_type_xvii",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_type_xvii",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_type_xviii",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_type_xviii",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/blade_type_xx",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/blade_type_xx",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/axe_bardiche",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/axe_bardiche",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/axe_dane",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/axe_dane",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/axe_sparth",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/axe_sparth",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_bill",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_bill",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_fauchard",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_fauchard",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_glaive",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_glaive",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_head",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_head",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_lucerne",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_lucerne",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_partisan",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_partisan",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_pollaxe",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_pollaxe",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "pole/halberd_voulge",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/pole/halberd_voulge",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "spear/pike_square",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/pike_square",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "spear/spear_awl",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/spear_awl",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "spear/spear_lance",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/spear_lance",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "spear/spear_leaf",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/spear_leaf",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "spear/spear_ox_tongue",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/spear_ox_tongue",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "spear/spear_winged",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/spear/spear_winged",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_falchion_cleaver",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_falchion_cleaver",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_falchion_cusped",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_falchion_cusped",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_kriegsmesser",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_kriegsmesser",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_messer",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_messer",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_type_x",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_type_x",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_type_xii",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_type_xii",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_type_xiv",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_type_xiv",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_type_xv",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_type_xv",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/blade_type_xviii",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/blade_type_xviii",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     }
-    ],
-    "fallback": {
-     "type": "minecraft:empty"
-    }
-   },
-   {
-    "type": "minecraft:select",
-    "property": "minecraft:custom_model_data",
-    "index": 1,
-    "cases": [
-     {
-      "when": "dagger/guard_bollock",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/guard_bollock",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "dagger/guard_dagger_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/guard_dagger_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "dagger/guard_rondel",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/dagger/guard_rondel",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/guard_bow_tie",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/guard_bow_tie",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/guard_curved_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/guard_curved_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/guard_long_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/guard_long_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/guard_ringed_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/guard_ringed_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/guard_s_curved",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/guard_s_curved",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "longsword/guard_straight_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/longsword/guard_straight_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/guard_bow_tie",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/guard_bow_tie",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/guard_curved_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/guard_curved_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/guard_nagel",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/guard_nagel",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/guard_s_curved",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/guard_s_curved",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/guard_short_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/guard_short_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     },
-     {
-      "when": "sword/guard_straight_cross",
-      "model": {
-       "type": "minecraft:model",
-       "model": "citymustgrow:item/weapon/sword/guard_straight_cross",
-       "tints": [
-        {
-         "type": "minecraft:custom_model_data",
-         "index": 0,
-         "default": -1
-        }
-       ]
-      }
-     }
-    ],
-    "fallback": {
-     "type": "minecraft:empty"
+    "model": {
+     "type": "minecraft:composite",
+     "models": [
+      {
+       "type": "minecraft:select",
+       "property": "minecraft:custom_model_data",
+       "index": 2,
+       "cases": [
+        {
+         "when": "dagger/grip_dagger",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/grip_dagger"
+         }
+        },
+        {
+         "when": "dagger/grip_dagger_horn",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/grip_dagger_horn"
+         }
+        },
+        {
+         "when": "haft/haft_horseman",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/haft_horseman"
+         }
+        },
+        {
+         "when": "haft/haft_langets",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/haft_langets"
+         }
+        },
+        {
+         "when": "haft/haft_short",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/haft_short"
+         }
+        },
+        {
+         "when": "longsword/grip_hand_and_half",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/grip_hand_and_half"
+         }
+        },
+        {
+         "when": "longsword/grip_two_hand",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/grip_two_hand"
+         }
+        },
+        {
+         "when": "longsword/grip_waisted",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/grip_waisted"
+         }
+        },
+        {
+         "when": "pole/haft_long",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/haft_long"
+         }
+        },
+        {
+         "when": "pole/haft_long_langets",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/haft_long_langets"
+         }
+        },
+        {
+         "when": "pole/shaft_pole",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/shaft_pole"
+         }
+        },
+        {
+         "when": "pole/shaft_pole_langets",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/shaft_pole_langets"
+         }
+        },
+        {
+         "when": "spear/shaft_long_pike",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/shaft_long_pike"
+         }
+        },
+        {
+         "when": "spear/shaft_pike",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/shaft_pike"
+         }
+        },
+        {
+         "when": "spear/shaft_short_spear",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/shaft_short_spear"
+         }
+        },
+        {
+         "when": "spear/shaft_spear",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/shaft_spear"
+         }
+        },
+        {
+         "when": "sword/grip_cord",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/grip_cord"
+         }
+        },
+        {
+         "when": "sword/grip_leather",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/grip_leather"
+         }
+        },
+        {
+         "when": "sword/grip_long_scales",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/grip_long_scales"
+         }
+        },
+        {
+         "when": "sword/grip_scales",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/grip_scales"
+         }
+        }
+       ],
+       "fallback": {
+        "type": "minecraft:empty"
+       }
+      },
+      {
+       "type": "minecraft:select",
+       "property": "minecraft:custom_model_data",
+       "index": 3,
+       "cases": [
+        {
+         "when": "dagger/pommel_dagger_button",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/pommel_dagger_button",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "dagger/pommel_rondel",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/pommel_rondel",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/pommel_disc",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/pommel_disc",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/pommel_fishtail",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/pommel_fishtail",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/pommel_heavy_globe",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/pommel_heavy_globe",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/pommel_scent_stopper",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/pommel_scent_stopper",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/pommel_wheel",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/pommel_wheel",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/pommel_brazil_nut",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/pommel_brazil_nut",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/pommel_disc",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/pommel_disc",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/pommel_lobed",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/pommel_lobed",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/pommel_messer_cap",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/pommel_messer_cap",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/pommel_scent_stopper",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/pommel_scent_stopper",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/pommel_wheel",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/pommel_wheel",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        }
+       ],
+       "fallback": {
+        "type": "minecraft:empty"
+       }
+      },
+      {
+       "type": "minecraft:select",
+       "property": "minecraft:custom_model_data",
+       "index": 0,
+       "cases": [
+        {
+         "when": "dagger/blade_baselard",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/blade_baselard",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "dagger/blade_bollock",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/blade_bollock",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "dagger/blade_quillon_dagger",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/blade_quillon_dagger",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "dagger/blade_rondel",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/blade_rondel",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "dagger/blade_seax",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/blade_seax",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/axe_bearded",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/axe_bearded",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/axe_broad",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/axe_broad",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/axe_francisca",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/axe_francisca",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/axe_horseman",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/axe_horseman",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/hammer_horseman",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/hammer_horseman",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/hammer_raven_beak",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/hammer_raven_beak",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/hammer_spiked",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/hammer_spiked",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/mace_flanged",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/mace_flanged",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/mace_knobbed",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/mace_knobbed",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/mace_morning_star",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/mace_morning_star",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "haft/mace_pear",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/haft/mace_pear",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_montante",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_montante",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_type_xiia",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_type_xiia",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_type_xiiia",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_type_xiiia",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_type_xv",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_type_xv",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_type_xvia",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_type_xvia",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_type_xvii",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_type_xvii",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_type_xviii",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_type_xviii",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/blade_type_xx",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/blade_type_xx",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/axe_bardiche",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/axe_bardiche",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/axe_dane",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/axe_dane",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/axe_sparth",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/axe_sparth",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_bill",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_bill",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_fauchard",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_fauchard",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_glaive",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_glaive",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_head",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_head",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_lucerne",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_lucerne",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_partisan",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_partisan",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_pollaxe",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_pollaxe",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "pole/halberd_voulge",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/pole/halberd_voulge",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "spear/pike_square",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/pike_square",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "spear/spear_awl",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/spear_awl",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "spear/spear_lance",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/spear_lance",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "spear/spear_leaf",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/spear_leaf",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "spear/spear_ox_tongue",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/spear_ox_tongue",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "spear/spear_winged",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/spear/spear_winged",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_falchion_cleaver",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_falchion_cleaver",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_falchion_cusped",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_falchion_cusped",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_kriegsmesser",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_kriegsmesser",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_messer",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_messer",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_type_x",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_type_x",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_type_xii",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_type_xii",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_type_xiv",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_type_xiv",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_type_xv",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_type_xv",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/blade_type_xviii",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/blade_type_xviii",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        }
+       ],
+       "fallback": {
+        "type": "minecraft:empty"
+       }
+      },
+      {
+       "type": "minecraft:select",
+       "property": "minecraft:custom_model_data",
+       "index": 1,
+       "cases": [
+        {
+         "when": "dagger/guard_bollock",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/guard_bollock",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "dagger/guard_dagger_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/guard_dagger_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "dagger/guard_rondel",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/dagger/guard_rondel",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/guard_bow_tie",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/guard_bow_tie",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/guard_curved_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/guard_curved_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/guard_long_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/guard_long_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/guard_ringed_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/guard_ringed_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/guard_s_curved",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/guard_s_curved",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "longsword/guard_straight_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/longsword/guard_straight_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/guard_bow_tie",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/guard_bow_tie",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/guard_curved_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/guard_curved_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/guard_nagel",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/guard_nagel",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/guard_s_curved",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/guard_s_curved",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/guard_short_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/guard_short_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        },
+        {
+         "when": "sword/guard_straight_cross",
+         "model": {
+          "type": "minecraft:model",
+          "model": "citymustgrow:item/weapon/sword/guard_straight_cross",
+          "tints": [
+           {
+            "type": "minecraft:custom_model_data",
+            "index": 0,
+            "default": -1
+           }
+          ]
+         }
+        }
+       ],
+       "fallback": {
+        "type": "minecraft:empty"
+       }
+      }
+     ]
     }
    }
-  ]
+  ],
+  "fallback": {
+   "type": "minecraft:composite",
+   "models": [
+    {
+     "type": "minecraft:select",
+     "property": "minecraft:custom_model_data",
+     "index": 2,
+     "cases": [
+      {
+       "when": "dagger/grip_dagger",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/grip_dagger"
+       }
+      },
+      {
+       "when": "dagger/grip_dagger_horn",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/grip_dagger_horn"
+       }
+      },
+      {
+       "when": "haft/haft_horseman",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/haft_horseman"
+       }
+      },
+      {
+       "when": "haft/haft_langets",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/haft_langets"
+       }
+      },
+      {
+       "when": "haft/haft_short",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/haft_short"
+       }
+      },
+      {
+       "when": "longsword/grip_hand_and_half",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/grip_hand_and_half_in_hand"
+       }
+      },
+      {
+       "when": "longsword/grip_two_hand",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/grip_two_hand_in_hand"
+       }
+      },
+      {
+       "when": "longsword/grip_waisted",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/grip_waisted_in_hand"
+       }
+      },
+      {
+       "when": "pole/haft_long",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/haft_long_in_hand"
+       }
+      },
+      {
+       "when": "pole/haft_long_langets",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/haft_long_langets_in_hand"
+       }
+      },
+      {
+       "when": "pole/shaft_pole",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/shaft_pole_in_hand"
+       }
+      },
+      {
+       "when": "pole/shaft_pole_langets",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/shaft_pole_langets_in_hand"
+       }
+      },
+      {
+       "when": "spear/shaft_long_pike",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/shaft_long_pike_in_hand"
+       }
+      },
+      {
+       "when": "spear/shaft_pike",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/shaft_pike_in_hand"
+       }
+      },
+      {
+       "when": "spear/shaft_short_spear",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/shaft_short_spear_in_hand"
+       }
+      },
+      {
+       "when": "spear/shaft_spear",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/shaft_spear_in_hand"
+       }
+      },
+      {
+       "when": "sword/grip_cord",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/grip_cord"
+       }
+      },
+      {
+       "when": "sword/grip_leather",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/grip_leather"
+       }
+      },
+      {
+       "when": "sword/grip_long_scales",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/grip_long_scales"
+       }
+      },
+      {
+       "when": "sword/grip_scales",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/grip_scales"
+       }
+      }
+     ],
+     "fallback": {
+      "type": "minecraft:empty"
+     }
+    },
+    {
+     "type": "minecraft:select",
+     "property": "minecraft:custom_model_data",
+     "index": 3,
+     "cases": [
+      {
+       "when": "dagger/pommel_dagger_button",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/pommel_dagger_button",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "dagger/pommel_rondel",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/pommel_rondel",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/pommel_disc",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/pommel_disc_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/pommel_fishtail",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/pommel_fishtail_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/pommel_heavy_globe",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/pommel_heavy_globe_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/pommel_scent_stopper",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/pommel_scent_stopper_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/pommel_wheel",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/pommel_wheel_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/pommel_brazil_nut",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/pommel_brazil_nut",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/pommel_disc",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/pommel_disc",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/pommel_lobed",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/pommel_lobed",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/pommel_messer_cap",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/pommel_messer_cap",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/pommel_scent_stopper",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/pommel_scent_stopper",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/pommel_wheel",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/pommel_wheel",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      }
+     ],
+     "fallback": {
+      "type": "minecraft:empty"
+     }
+    },
+    {
+     "type": "minecraft:select",
+     "property": "minecraft:custom_model_data",
+     "index": 0,
+     "cases": [
+      {
+       "when": "dagger/blade_baselard",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/blade_baselard",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "dagger/blade_bollock",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/blade_bollock",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "dagger/blade_quillon_dagger",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/blade_quillon_dagger",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "dagger/blade_rondel",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/blade_rondel",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "dagger/blade_seax",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/blade_seax",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/axe_bearded",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/axe_bearded",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/axe_broad",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/axe_broad",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/axe_francisca",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/axe_francisca",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/axe_horseman",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/axe_horseman",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/hammer_horseman",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/hammer_horseman",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/hammer_raven_beak",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/hammer_raven_beak",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/hammer_spiked",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/hammer_spiked",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/mace_flanged",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/mace_flanged",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/mace_knobbed",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/mace_knobbed",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/mace_morning_star",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/mace_morning_star",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "haft/mace_pear",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/haft/mace_pear",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_montante",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_montante_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_type_xiia",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_type_xiia_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_type_xiiia",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_type_xiiia_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_type_xv",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_type_xv_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_type_xvia",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_type_xvia_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_type_xvii",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_type_xvii_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_type_xviii",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_type_xviii_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/blade_type_xx",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/blade_type_xx_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/axe_bardiche",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/axe_bardiche_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/axe_dane",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/axe_dane_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/axe_sparth",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/axe_sparth_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_bill",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_bill_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_fauchard",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_fauchard_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_glaive",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_glaive_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_head",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_head_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_lucerne",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_lucerne_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_partisan",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_partisan_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_pollaxe",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_pollaxe_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "pole/halberd_voulge",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/pole/halberd_voulge_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "spear/pike_square",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/pike_square_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "spear/spear_awl",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/spear_awl_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "spear/spear_lance",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/spear_lance_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "spear/spear_leaf",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/spear_leaf_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "spear/spear_ox_tongue",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/spear_ox_tongue_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "spear/spear_winged",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/spear/spear_winged_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_falchion_cleaver",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_falchion_cleaver",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_falchion_cusped",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_falchion_cusped",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_kriegsmesser",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_kriegsmesser",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_messer",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_messer",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_type_x",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_type_x",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_type_xii",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_type_xii",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_type_xiv",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_type_xiv",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_type_xv",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_type_xv",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/blade_type_xviii",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/blade_type_xviii",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      }
+     ],
+     "fallback": {
+      "type": "minecraft:empty"
+     }
+    },
+    {
+     "type": "minecraft:select",
+     "property": "minecraft:custom_model_data",
+     "index": 1,
+     "cases": [
+      {
+       "when": "dagger/guard_bollock",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/guard_bollock",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "dagger/guard_dagger_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/guard_dagger_cross",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "dagger/guard_rondel",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/dagger/guard_rondel",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/guard_bow_tie",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/guard_bow_tie_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/guard_curved_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/guard_curved_cross_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/guard_long_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/guard_long_cross_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/guard_ringed_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/guard_ringed_cross_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/guard_s_curved",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/guard_s_curved_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "longsword/guard_straight_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/longsword/guard_straight_cross_in_hand",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/guard_bow_tie",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/guard_bow_tie",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/guard_curved_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/guard_curved_cross",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/guard_nagel",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/guard_nagel",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/guard_s_curved",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/guard_s_curved",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/guard_short_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/guard_short_cross",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      },
+      {
+       "when": "sword/guard_straight_cross",
+       "model": {
+        "type": "minecraft:model",
+        "model": "citymustgrow:item/weapon/sword/guard_straight_cross",
+        "tints": [
+         {
+          "type": "minecraft:custom_model_data",
+          "index": 0,
+          "default": -1
+         }
+        ]
+       }
+      }
+     ],
+     "fallback": {
+      "type": "minecraft:empty"
+     }
+    }
+   ]
+  }
  }
 }

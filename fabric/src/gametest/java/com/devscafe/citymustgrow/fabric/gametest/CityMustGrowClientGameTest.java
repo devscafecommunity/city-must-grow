@@ -31,6 +31,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     private static final Map<String, BiConsumer<ClientGameTestContext, TestDedicatedServerContext>> ALONE = Map.of(
             "items", ItemClientTests::run,
             "shields", ItemClientTests::shields,
+            "weapons", ItemClientTests::weapons,
             "arms", ArmsClientTests::run);
 
     @Override
@@ -100,6 +101,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             ErrandClientTests.run(context, server);
             ItemClientTests.run(context, server);
             ItemClientTests.shields(context, server);
+            ItemClientTests.weapons(context, server);
         }
     }
 

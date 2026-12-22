@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/spear_in_hand",
+  "textures": {
+    "layer0": "citymustgrow:item/weapon/pole/halberd_bill_in_hand"
+  }
+}

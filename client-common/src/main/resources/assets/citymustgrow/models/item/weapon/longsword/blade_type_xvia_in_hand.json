@@ -1,0 +1,6 @@
+{
+  "parent": "citymustgrow:item/weapon/longsword_in_hand",
+  "textures": {
+    "layer0": "citymustgrow:item/weapon/longsword/blade_type_xvia_in_hand"
+  }
+}

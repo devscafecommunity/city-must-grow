@@ -12,9 +12,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import javax.imageio.ImageIO;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
@@ -38,6 +40,13 @@ class ShippedWeaponsTest {
     private static final Path ASSETS = Path.of("..", "client-common", "src", "main", "resources", "assets", "citymustgrow");
     /** The fewest ways a shipped family can be assembled in any one material. */
     private static final int FEWEST_COMBINATIONS = 5;
+    /** An icon's side in pixels: vanilla's. */
+    private static final int ICON = 16;
+    /** The side of the sprite each frame is held as: the icon's for what is held in one hand, vanilla's spear's for poles. */
+    private static final Map<String, Integer> HELD = Map.of("sword", 16, "dagger", 16, "haft", 16, "longsword", 24, "pole", 32, "spear", 32);
+    /** The model the longer sprites hang from: vanilla's own spear in the hand, or the sword's hold stretched. */
+    private static final Map<String, String> HELD_AS = Map.of("longsword", "citymustgrow:item/weapon/longsword_in_hand",
+            "pole", "minecraft:item/spear_in_hand", "spear", "minecraft:item/spear_in_hand");
 
     private static Armoury shipped;
     private static final List<String> PROBLEMS = new ArrayList<>();
@@ -118,35 +127,40 @@ class ShippedWeaponsTest {
         assertThat((long) shipped.combinations("bastard_sword", "wrought_iron", "common").size()).isLessThan(every);
     }
 
+    /**
+     * The art rule in what ships: a weapon's icon is sixteen pixels, vanilla's grain, and what is
+     * longer than a sword is longer in the hand on a bigger sprite at the same grain, as vanilla's
+     * spear is ({@code items/iron_spear.json}: the icon where an icon is shown, the held sprite in
+     * every hand).
+     */
     @Test
     void every_part_has_its_layer_its_model_its_case_and_its_names() throws IOException {
         var item = GsonHelper.parse(Files.readString(ASSETS.resolve(Path.of("items", "weapon.json")))).getAsJsonObject("model");
-        assertThat(item.get("type").getAsString()).isEqualTo("minecraft:composite");
-        var cases = new TreeSet<String>();
-        for (var select : item.getAsJsonArray("models")) {
-            var chosen = select.getAsJsonObject();
-            assertThat(chosen.get("type").getAsString()).isEqualTo("minecraft:select");
-            assertThat(chosen.get("property").getAsString()).isEqualTo("minecraft:custom_model_data");
-            for (var each : chosen.getAsJsonArray("cases")) {
-                cases.add(each.getAsJsonObject().get("when").getAsString());
-            }
-        }
+        assertThat(item.get("type").getAsString()).isEqualTo("minecraft:select");
+        assertThat(item.get("property").getAsString()).isEqualTo("minecraft:display_context");
+        var icon = item.getAsJsonArray("cases").get(0).getAsJsonObject();
+        assertThat(icon.getAsJsonArray("when")).extracting(each -> each.getAsString()).containsExactly("gui", "ground", "fixed", "on_shelf");
         var wanted = new TreeSet<String>();
         for (var family : shipped.families()) {
+            assertThat(HELD).as("how the frame %s is held", family.frame()).containsKey(family.frame());
             for (var slot : family.slots()) {
                 for (var part : shipped.partsFor(family.id(), slot)) {
                     wanted.add(family.frame() + "/" + part.id());
                 }
             }
         }
-        assertThat(cases).as("the cases of items/weapon.json").containsExactlyElementsOf(wanted);
+        assertThat(models(icon.getAsJsonObject("model"))).as("the icons of items/weapon.json").containsOnlyKeys(wanted);
+        var held = models(item.getAsJsonObject("fallback"));
+        assertThat(held).as("the held sprites of items/weapon.json").containsOnlyKeys(wanted);
         for (var layer : wanted) {
-            assertThat(ASSETS.resolve(Path.of("textures", "item", "weapon", layer + ".png"))).exists();
-            var model = ASSETS.resolve(Path.of("models", "item", "weapon", layer + ".json"));
-            assertThat(model).exists();
-            JsonObject parsed = GsonHelper.parse(Files.readString(model));
-            assertThat(parsed.get("parent").getAsString()).isEqualTo("minecraft:item/handheld");
-            assertThat(parsed.getAsJsonObject("textures").get("layer0").getAsString()).isEqualTo("citymustgrow:item/weapon/" + layer);
+            int canvas = HELD.get(layer.substring(0, layer.indexOf('/')));
+            boolean longer = canvas > ICON;
+            assertThat(models(icon.getAsJsonObject("model")).get(layer)).isEqualTo("citymustgrow:item/weapon/" + layer);
+            assertThat(held.get(layer)).isEqualTo("citymustgrow:item/weapon/" + layer + (longer ? "_in_hand" : ""));
+            assertLayer(layer, ICON, longer ? "minecraft:item/generated" : "minecraft:item/handheld");
+            if (longer) {
+                assertLayer(layer + "_in_hand", canvas, HELD_AS.get(layer.substring(0, layer.indexOf('/'))));
+            }
         }
         for (var language : List.of("pt_pt", "en_us")) {
             var words = GsonHelper.parse(Files.readString(ASSETS.resolve(Path.of("lang", language + ".json"))));
@@ -166,5 +180,34 @@ class ShippedWeaponsTest {
             keys.add("citymustgrow.weapon.name.plain");
             assertThat(keys.stream().filter(key -> !words.has(key)).toList()).as("unworded in " + language).isEmpty();
         }
+    }
+
+    /** The model each case of a composed weapon chooses, by its {@code frame/part}. */
+    private static Map<String, String> models(JsonObject composite) {
+        assertThat(composite.get("type").getAsString()).isEqualTo("minecraft:composite");
+        var models = new TreeMap<String, String>();
+        for (var select : composite.getAsJsonArray("models")) {
+            var chosen = select.getAsJsonObject();
+            assertThat(chosen.get("type").getAsString()).isEqualTo("minecraft:select");
+            assertThat(chosen.get("property").getAsString()).isEqualTo("minecraft:custom_model_data");
+            for (var each : chosen.getAsJsonArray("cases")) {
+                models.put(each.getAsJsonObject().get("when").getAsString(),
+                        each.getAsJsonObject().getAsJsonObject("model").get("model").getAsString());
+            }
+        }
+        return models;
+    }
+
+    /** A layer's model hangs from {@code parent} and paints its own texture, a square of {@code side} pixels. */
+    private static void assertLayer(String layer, int side, String parent) throws IOException {
+        var model = ASSETS.resolve(Path.of("models", "item", "weapon", layer + ".json"));
+        assertThat(model).exists();
+        JsonObject parsed = GsonHelper.parse(Files.readString(model));
+        assertThat(parsed.get("parent").getAsString()).as("the parent of %s", layer).isEqualTo(parent);
+        assertThat(parsed.getAsJsonObject("textures").get("layer0").getAsString()).isEqualTo("citymustgrow:item/weapon/" + layer);
+        var texture = ASSETS.resolve(Path.of("textures", "item", "weapon", layer + ".png"));
+        assertThat(texture).exists();
+        var image = ImageIO.read(texture.toFile());
+        assertThat(List.of(image.getWidth(), image.getHeight())).as("the canvas of %s", layer).containsExactly(side, side);
     }
 }

@@ -1,55 +1,201 @@
-"""Weapons by parts (decision forja-e-armas, section 8): one transparent layer per part.
+"""Weapons by parts (decision forja-e-armas, section 8): one transparent layer per part, painted
+the way vanilla paints its own tools.
 
-The game composes a weapon's icon from its parts' layers (``minecraft:composite`` of ``select`` on
-the stack's ``custom_model_data`` strings) and tints the metal by the material. So every layer here
-is drawn in a neutral steel grey, and the layers of one FRAME line up: a frame fixes where the butt,
-the guard (or the shaft's top) and the tip sit on the canvas, running bottom-left to top-right like
-vanilla's sword. A part that serves families of two frames is drawn once per frame.
+The game composes a weapon from its parts' layers (``minecraft:composite`` of ``select`` on the
+stack's ``custom_model_data`` strings) and tints the metal by the material. A part here is a SHAPE:
+the cells of its core on a frame's canvas. The paint is vanilla's (the art rule: nothing coloured by
+hand): a part's silhouette is its core and the cells round it, as vanilla's sword is a blade three
+wide inside an outline; the outline is vanilla's two tones, the lighter up and to the left, the
+darker down and to the right; inside it the iron sword's own greys, the stick's own browns, and for
+the other grips the palettes of vanilla's leather, string and charcoal.
+
+The grain is vanilla's too: every icon is sixteen pixels, and what is longer than a sword is longer
+IN THE HAND, as vanilla's spear is, on a bigger canvas held at the same size of pixel (``HELD``).
+The layers of one FRAME line up: a frame fixes where the butt, the guard (or the shaft's top) and
+the tip sit, running bottom-left to top-right like vanilla's sword.
 
 Adding a part: its JSON in the data pack + an entry in ``PARTS`` here; ``python -m itemsmith
 weapons`` then writes the textures, the models and ``items/weapon.json``.
 """
 import json
+from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image
 
+from . import model3d, vanilla
+
+MOD = 'citymustgrow'
 SIZE = 16
-# Neutral steel, meant to be multiplied by the material's tint.
-LIGHT, MID, DARK, EDGE = (246, 246, 246, 255), (205, 205, 205, 255), (150, 150, 150, 255), (88, 88, 88, 255)
-WOOD, WOOD_DARK, WOOD_LIGHT = (133, 88, 45, 255), (90, 58, 28, 255), (164, 114, 62, 255)
-LEATHER, LEATHER_DARK, CORD = (96, 60, 36, 255), (64, 40, 24, 255), (150, 126, 86, 255)
-
-# frame: (butt, guard, tip) — the butt pixel, the pixel the guard (or the shaft's top) sits on, the tip.
-FRAMES = {
-    'sword': ((2, 13), (5, 10), (13, 2)),
-    'longsword': ((1, 14), (5, 10), (14, 1)),
-    'dagger': ((4, 11), (7, 8), (11, 4)),
-    'haft': ((3, 28), (20, 11), (20, 11)),
-    'pole': ((1, 30), (16, 15), (16, 15)),
-    'spear': ((1, 30), (21, 10), (21, 10)),
+# The canvas a frame's weapon is held on (its icon is always SIZE): vanilla's spear is a 16-pixel
+# icon and a 32-pixel sprite in the hand, twice as long at the same grain.
+HELD = {'sword': 16, 'dagger': 16, 'haft': 16, 'longsword': 24, 'pole': 32, 'spear': 32}
+# (frame, canvas): the butt's cell, the cell the guard (or the shaft's top) sits on, the tip's.
+POINTS = {
+    ('sword', 16): ((2, 13), (5, 10), (13, 2)),
+    ('dagger', 16): ((3, 12), (6, 9), (12, 3)),
+    ('longsword', 16): ((2, 13), (6, 9), (14, 1)),
+    ('longsword', 24): ((2, 21), (8, 15), (22, 1)),
+    ('haft', 16): ((2, 13), (10, 5), (10, 5)),
+    ('pole', 16): ((1, 14), (8, 7), (8, 7)),
+    ('pole', 32): ((1, 30), (16, 15), (16, 15)),
+    ('spear', 16): ((1, 14), (10, 5), (10, 5)),
+    ('spear', 32): ((1, 30), (20, 11), (20, 11)),
 }
-# The canvas of each frame: hafted and pole weapons are drawn at 32x32, where a head has room to
-# read as what it is (the item model takes any square texture).
-SIZES = {'sword': 16, 'longsword': 16, 'dagger': 16, 'haft': 32, 'pole': 32, 'spear': 32}
+# The frames vanilla's spear model holds: its sprite runs the other way, head up and to the left.
+SPEAR_HELD = ('pole', 'spear')
+# The heads' polygons are written for a canvas of this many pixels; smaller canvases shrink them,
+# and the icon a little more: its outline is as thick as the big sprite's, so the head inside it is
+# drawn smaller to stay a head and not a blot.
+HEAD_CANVAS = 32
+ICON_HEAD = 0.75
 
 
-def _new(frame='sword'):
-    size = SIZES[frame]
-    return Image.new('RGBA', (size, size), (0, 0, 0, 0))
+@dataclass(frozen=True)
+class Frame:
+    """A frame on one canvas: where a part's cells go."""
+    name: str
+    size: int
+
+    @property
+    def butt(self):
+        return POINTS[(self.name, self.size)][0]
+
+    @property
+    def guard(self):
+        return POINTS[(self.name, self.size)][1]
+
+    @property
+    def tip(self):
+        return POINTS[(self.name, self.size)][2]
 
 
-def _put(img, x, y, colour):
-    if 0 <= x < img.width and 0 <= y < img.height:
-        img.putpixel((x, y), colour)
+def frame(name, held=False):
+    return Frame(name, HELD[name] if held else SIZE)
 
 
-def _blade(frame, width=2, tip='point', fuller=False, belly=0, short=0, clip=False, lugs=False):
-    """A blade from just beyond the guard to the tip: ``width`` pixels across, lit along its upper
-    edge, dark along its lower; ``belly`` widens it toward the tip (falchions), ``clip`` cuts the back
-    of the point (messers), ``lugs`` adds the parrying hooks of a montante."""
-    img = _new(frame)
-    (_, (gx, gy), (tx, ty)) = FRAMES[frame]
+# --- vanilla's paint ---------------------------------------------------------------------------
+
+def _at(texture, *cells):
+    return tuple(vanilla.texture(texture).getpixel(cell)[:3] for cell in cells)
+
+
+def _palette(texture, *ranks):
+    """Colours of a vanilla texture by rank of brightness, 0 the darkest and 1 the brightest."""
+    img = vanilla.texture(texture)
+    seen = sorted({colour[:3] for _, colour in img.getcolors(img.width * img.height) if colour[3] > 0},
+                  key=lambda c: (c[0] * 3 + c[1] * 6 + c[2], c))
+    return tuple(seen[round(rank * (len(seen) - 1))] for rank in ranks)
+
+
+@dataclass(frozen=True)
+class Paint:
+    """How a kind of cell is coloured: its two outlines, and inside by what it lies beside."""
+    light: tuple
+    dark: tuple
+    by_light: tuple
+    by_dark: tuple
+    within: tuple
+    # What alternates with the rest inside, along the length (the stick's grain); None, nothing does.
+    grain: tuple = None
+
+    def colour(self, role, alternate):
+        inside = role not in ('light', 'dark')
+        return self.grain if inside and self.grain and alternate else getattr(self, role)
+
+
+def _iron():
+    """The iron sword's own greys, where the sword has them: outline up-left, blade's bright edge,
+    outline down-right, the blade's middle, its lower edge, the guard's two."""
+    light, bright, dark, middle, lower, low, mid = _at('item/iron_sword', (13, 0), (13, 1), (15, 1), (13, 2), (12, 4), (3, 7), (4, 8))
+    return {
+        # A blade and a head: bright beside the lighter outline, the blade's lower edge beside the
+        # darker, the middle grey within (vanilla's blade is exactly this, three wide).
+        'blade': Paint(light, dark, bright, lower, middle),
+        # A fuller, and a ground edge: the middle of a wide blade cut darker, an edge ground bright.
+        'fuller': Paint(light, dark, bright, lower, mid),
+        'edge': Paint(light, dark, bright, bright, bright),
+        # Guards, pommels and straps are vanilla's guard: darker steel than the blade.
+        'fitting': Paint(light, dark, low, low, mid),
+    }
+
+
+def _stick(texture='item/stick', cells=((13, 2), (14, 2), (13, 3), (11, 5))):
+    light, dark, pale, deep = _at(texture, *cells)
+    return Paint(light, dark, pale, deep, pale, grain=deep)
+
+
+def _of(texture, light, dark, pale, deep):
+    """A grip's paint from a vanilla texture's own colours, by rank of brightness."""
+    light, dark, pale, deep = _palette(texture, light, dark, pale, deep)
+    return Paint(light, dark, pale, deep, pale, grain=deep)
+
+
+def _planks(texture, pale, deep):
+    """Another wood: the stick's own outlines round the colours of vanilla's planks of that wood."""
+    stick = _stick()
+    pale, deep = _palette(texture, pale, deep)
+    return Paint(stick.light, stick.dark, pale, deep, pale, grain=deep)
+
+
+@lru_cache(maxsize=1)
+def _paints():
+    paints = _iron()
+    paints['strap'] = paints['fitting']
+    paints['wood'] = _stick()
+    paints['pale_wood'] = _planks('block/birch_planks', 0.9, 0.2)
+    paints['dark_wood'] = _of('block/dark_oak_planks', 0.3, 0.0, 1.0, 0.6)
+    paints['leather'] = _of('item/leather', 0.2, 0.0, 0.6, 0.4)
+    paints['dark_leather'] = _of('item/leather', 0.2, 0.0, 0.4, 0.2)
+    paints['cord'] = _of('item/lead', 0.3, 0.0, 0.9, 0.6)
+    paints['horn'] = _of('item/charcoal', 0.4, 0.0, 0.9, 0.7)
+    return paints
+
+
+SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+
+def paint(cells, size):
+    """The layer of a part: ``cells`` (cell -> kind) is its core. Its silhouette is the core and the
+    cells beside it; a cell of the silhouette open up or to the left is the lighter outline, open
+    down or to the right the darker (open both ways it is the lighter, unless it is a corner turned
+    down and right); the rest is painted by which outline it lies beside."""
+    paints = _paints()
+    kinds = dict(cells)
+    for (x, y), kind in cells.items():
+        for dx, dy in SIDES:
+            kinds.setdefault((x + dx, y + dy), kind)
+
+    def open_to(x, y, dx, dy):
+        return (x + dx, y + dy) not in kinds
+
+    roles = {}
+    for (x, y) in kinds:
+        up, left, down, right = open_to(x, y, 0, -1), open_to(x, y, -1, 0), open_to(x, y, 0, 1), open_to(x, y, 1, 0)
+        lit, shaded = up or left, down or right
+        if shaded and (not lit or (down and right)):
+            roles[(x, y)] = 'dark'
+        elif lit:
+            roles[(x, y)] = 'light'
+    img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    for (x, y), kind in kinds.items():
+        if not (0 <= x < size and 0 <= y < size):
+            continue
+        beside = {roles.get((x + dx, y + dy)) for dx, dy in SIDES}
+        role = roles.get((x, y)) or ('by_light' if 'light' in beside else 'by_dark' if 'dark' in beside else 'within')
+        img.putpixel((x, y), (*paints[kind].colour(role, ((x - y) // 2) % 2 == 1), 255))
+    return img
+
+
+# --- the shapes ---------------------------------------------------------------------------------
+
+def _blade(f, width=2, tip='point', fuller=False, belly=0, short=0, clip=False, lugs=False):
+    """A blade from just beyond the guard to the tip. ``width`` 1 is a needle, 2 vanilla's own blade,
+    3 a broad one; ``belly`` widens it toward the tip (falchions), ``clip`` cuts the back of the
+    point (messers), ``lugs`` adds the parrying hooks of a montante, ``fuller`` cuts its middle."""
+    cells = {}
+    (gx, gy), (tx, ty) = f.guard, f.tip
     length = tx - gx - short
     for i in range(1, length + 1):
         x, y = gx + i, gy - i
@@ -59,100 +205,78 @@ def _blade(frame, width=2, tip='point', fuller=False, belly=0, short=0, clip=Fal
             wide = max(1, wide - 1)
         if last and tip in ('point', 'taper'):
             wide = 1
-        _put(img, x, y, MID if not fuller else DARK)
+        cells[(x, y)] = 'fuller' if fuller and wide >= 2 and not last else 'blade'
         if wide >= 2:
-            _put(img, x - 1, y, LIGHT)
-            _put(img, x, y + 1, DARK if not clip or not last else (0, 0, 0, 0))
-        else:
-            _put(img, x, y, LIGHT if not last else MID)
-        if wide >= 3:
-            _put(img, x - 1, y - 1, LIGHT if not last else MID)
-            _put(img, x + 1, y + 1, EDGE)
-    if tip == 'round':
-        _put(img, tx - short, ty - short, DARK)
+            cells[(x - 1, y)] = 'blade'
+            if not (clip and last):
+                cells[(x, y + 1)] = 'blade'
+        if wide >= 3 and not last:
+            cells[(x + 1, y + 1)] = 'blade'
     if lugs:
-        _put(img, gx + 2, gy - 4, DARK)
-        _put(img, gx + 4, gy - 2, DARK)
-    return img
+        cells[(gx + 1, gy - 4)] = 'blade'
+        cells[(gx + 4, gy - 1)] = 'blade'
+    return cells
 
 
-def _guard(frame, reach=2, curve=0, thick=False, rings=False, nagel=False, disc=False):
-    """A cross through the guard's pixel, across the blade: ``reach`` pixels each way, its ends bent
-    toward the tip by ``curve`` (or one each way for an S), a nail or rings beside it."""
-    img = _new(frame)
-    (_, (gx, gy), _) = FRAMES[frame]
+def _guard(f, reach=2, curve=0, thick=False, rings=False, nagel=False, disc=False):
+    """A cross through the guard's cell, across the blade: ``reach`` cells each way corner to corner,
+    as vanilla's sword has its own (``thick``, a stair of them), its ends bent toward the tip by
+    ``curve`` (or one each way for an S), a nail or rings beside it."""
+    cells = {}
+    gx, gy = f.guard
     for k in range(-reach, reach + 1):
         bend = 0
         if abs(k) == reach and curve:
             bend = curve if curve != 9 else (1 if k > 0 else -1)
         x, y = gx + k + bend, gy + k - bend
-        _put(img, x, y, MID if abs(k) < reach else DARK)
-        if thick or disc:
-            _put(img, x + 1, y, DARK)
-    _put(img, gx, gy, LIGHT)
+        cells[(x, y)] = 'fitting'
+        if (thick or disc) and k < reach:
+            cells[(x + 1, y)] = 'fitting'
     if rings:
-        _put(img, gx + 2, gy - 1, DARK)
-        _put(img, gx + 1, gy - 2, DARK)
+        cells[(gx + 2, gy - 1)] = 'fitting'
+        cells[(gx + 1, gy - 2)] = 'fitting'
     if nagel:
-        _put(img, gx + 1, gy - 1, EDGE)
-    return img
+        cells[(gx + 2, gy - 2)] = 'fitting'
+    return cells
 
 
-def _grip(frame, colours=(LEATHER, LEATHER_DARK), wrap=None):
-    """The grip between pommel and guard, one pixel thick with a shaded under-side."""
-    img = _new(frame)
-    ((bx, by), (gx, gy), _) = FRAMES[frame]
-    for i in range(1, gx - bx):
-        x, y = bx + i, by - i
-        _put(img, x, y, colours[0] if not wrap or i % 2 else wrap)
-        _put(img, x, y + 1, colours[1])
-    return img
+def _grip(f, *kinds):
+    """The grip between pommel and guard: one cell thick, as vanilla's; ``kinds`` turn along it (a wrap)."""
+    (bx, by), (gx, _) = f.butt, f.guard
+    kinds = kinds or ('wood',)
+    return {(bx + i, by - i): kinds[i % len(kinds)] for i in range(1, gx - bx)}
 
 
-def _pommel(frame, shape='disc'):
-    img = _new(frame)
-    ((bx, by), _, _) = FRAMES[frame]
-    cells = {
-        'disc': [(0, 0, MID), (-1, 0, DARK), (0, 1, DARK), (-1, 1, EDGE), (0, -1, LIGHT), (1, 0, LIGHT)],
-        'wheel': [(0, 0, LIGHT), (-1, 0, MID), (0, 1, MID), (-1, 1, DARK), (0, -1, MID), (1, 0, MID), (-1, -1, DARK), (1, 1, DARK)],
-        'nut': [(0, 0, MID), (-1, -1, DARK), (1, 1, DARK), (0, 1, EDGE)],
-        'lobed': [(0, 0, MID), (-1, -1, MID), (1, 1, MID), (-1, 0, LIGHT), (0, 1, DARK), (-1, 1, DARK)],
-        'pear': [(0, 0, MID), (-1, 1, MID), (0, 1, DARK), (-1, 0, LIGHT), (-2, 2, DARK)],
-        'fishtail': [(0, 0, MID), (-1, 1, MID), (-2, 1, DARK), (-1, 2, DARK), (-1, 0, LIGHT), (0, 1, DARK)],
-        'globe': [(0, 0, LIGHT), (-1, 0, MID), (0, 1, MID), (-1, 1, MID), (-2, 1, DARK), (-1, 2, DARK), (0, -1, MID), (1, 0, MID)],
-        'cap': [(0, 0, MID), (0, 1, DARK), (1, 1, DARK)],
-        'button': [(0, 0, MID)],
-        'rondel': [(0, 0, MID), (-1, -1, DARK), (1, 1, DARK)],
-    }[shape]
-    for dx, dy, colour in cells:
-        _put(img, bx + dx, by + dy, colour)
-    return img
+# A pommel's cells from the butt: the butt itself, the cells across the grip, and toward the grip.
+POMMELS = {
+    'disc': ((0, 0),),
+    'button': ((0, 0),),
+    'cap': ((0, 0), (0, 1)),
+    'pear': ((0, 0), (1, -1)),
+    'nut': ((-1, 0), (0, 0), (0, 1)),
+    'rondel': ((-1, 0), (0, 0), (0, 1)),
+    'lobed': ((-1, 0), (0, 0), (0, 1), (1, -1)),
+    'fishtail': ((-1, 0), (0, 0), (0, 1), (-1, 1)),
+    'wheel': ((0, 0), (-1, 0), (0, 1), (-1, 1)),
+    'globe': ((0, 0), (-1, 0), (0, 1), (-1, 1), (1, -1)),
+}
 
 
-def _shaft(frame, bands=False, light=False):
-    """A wooden shaft from the butt to its top, two pixels thick on the big canvases, with iron
-    straps (langets) under the head if ``bands``."""
-    img = _new(frame)
-    ((bx, by), (gx, gy), _) = FRAMES[frame]
+def _pommel(f, shape='disc'):
+    bx, by = f.butt
+    return {(bx + dx, by + dy): 'fitting' for dx, dy in POMMELS[shape]}
+
+
+def _shaft(f, bands=False, kind='wood'):
+    """A shaft from the butt to its top, one cell thick as vanilla's stick, with iron straps
+    (langets) under the head if ``bands``."""
+    (bx, by), (gx, _) = f.butt, f.guard
     n = gx - bx
-    big = SIZES[frame] > 16
-    for i in range(n + 1):
-        x, y = bx + i, by - i
-        strap = bands and n - (9 if big else 4) <= i < n - 1
-        top = (176, 176, 182, 255) if strap else (WOOD_LIGHT if light or big else WOOD)
-        under = (118, 118, 124, 255) if strap else (WOOD if big else WOOD_DARK)
-        _put(img, x, y, top)
-        if big:
-            _put(img, x + 1, y, under)
-            _put(img, x + 1, y + 1, WOOD_DARK if not strap else (84, 84, 90, 255))
-        elif i < n:
-            _put(img, x, y + 1, under)
-    return img
+    straps = range(n - round(9 * f.size / HEAD_CANVAS), n - 1) if bands else ()
+    return {(bx + i, by - i): 'strap' if i in straps else kind for i in range(n + 1)}
 
 
 ROOT2 = 2 ** 0.5
-# A head's flat is darker than a blade's, so its bright ground edge and lit rim show.
-BODY, RIM = (176, 176, 176, 255), (214, 214, 214, 255)
 
 
 def _inside(polygon, u, v):
@@ -166,20 +290,16 @@ def _inside(polygon, u, v):
     return hit
 
 
-def _head(frame, *polygons, edges=()):
-    """A head drawn from polygons in the weapon's own axes, so a historical profile is written as
-    it is measured: ``u`` runs along the shaft from its top toward the tip, ``v`` across it, positive
-    toward the cutting side (up-left on the icon, where vanilla's axe has its blade). The silhouette
-    is lit from the upper left, shaded below, and outlined; ``edges`` (polygons again) mark the
-    ground cutting edges, drawn bright."""
-    img = _new(frame)
-    size = SIZES[frame]
-    (_, (gx, gy), _) = FRAMES[frame]
-    k = 1.0 if size > 16 else 0.5
-    mask = [[False] * size for _ in range(size)]
-    sharp = [[False] * size for _ in range(size)]
-    for y in range(size):
-        for x in range(size):
+def _head(f, *polygons, edges=()):
+    """A head from polygons in the weapon's own axes, so a historical profile is written as it is
+    measured: ``u`` runs along the shaft from its top toward the tip, ``v`` across it, positive
+    toward the cutting side (up-left on the icon, where vanilla's axe has its blade). ``edges``
+    (polygons again) mark the ground cutting edges, painted bright."""
+    gx, gy = f.guard
+    k = f.size / HEAD_CANVAS * (ICON_HEAD if f.size == SIZE else 1)
+    cells = {}
+    for y in range(f.size):
+        for x in range(f.size):
             hits = 0
             keen = 0
             for sx, sy in ((0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)):
@@ -189,29 +309,9 @@ def _head(frame, *polygons, edges=()):
                     hits += 1
                     if any(_inside(edge, u, v) for edge in edges):
                         keen += 1
-            mask[y][x] = hits >= 2
-            sharp[y][x] = keen >= 2
-
-    def filled(x, y):
-        return 0 <= x < size and 0 <= y < size and mask[y][x]
-
-    for y in range(size):
-        for x in range(size):
-            if not mask[y][x]:
-                continue
-            lit = not filled(x, y - 1) or not filled(x - 1, y)
-            shaded = not filled(x, y + 1) or not filled(x + 1, y)
-            colour = BODY
-            if shaded and lit:
-                colour = DARK
-            elif shaded:
-                colour = EDGE
-            elif sharp[y][x]:
-                colour = LIGHT
-            elif lit:
-                colour = RIM
-            img.putpixel((x, y), colour)
-    return img
+            if hits >= 2:
+                cells[(x, y)] = 'edge' if keen >= 2 else 'blade'
+    return cells
 
 
 def _mirror(polygon):
@@ -322,7 +422,7 @@ HEADS = {
     'spear_lance': lambda f: _head(f, [(-5, -1.7), (-5, 1.7), (0.5, 1.7), (0.5, -1.7)], [(0, 1.2), (2.6, 2.6), (9, 0), (2.6, -2.6), (0, -1.2)]),
 }
 
-# part id -> how it is drawn on a frame.
+# part id -> its core's cells on a frame.
 PARTS = {
     'blade_type_x': lambda f: _blade(f, 3, 'round', fuller=True),
     'blade_type_xii': lambda f: _blade(f, 2, 'point', fuller=True),
@@ -365,37 +465,44 @@ PARTS = {
     'pommel_messer_cap': lambda f: _pommel(f, 'cap'),
     'pommel_rondel': lambda f: _pommel(f, 'rondel'),
     'pommel_dagger_button': lambda f: _pommel(f, 'button'),
-    'grip_leather': lambda f: _grip(f),
-    'grip_cord': lambda f: _grip(f, wrap=CORD),
-    'grip_hand_and_half': lambda f: _grip(f),
-    'grip_waisted': lambda f: _grip(f, (LEATHER_DARK, (40, 26, 16, 255)), wrap=LEATHER),
-    'grip_two_hand': lambda f: _grip(f, wrap=LEATHER_DARK),
-    'grip_scales': lambda f: _grip(f, (WOOD, WOOD_DARK), wrap=(190, 190, 190, 255)),
-    'grip_long_scales': lambda f: _grip(f, (WOOD, WOOD_DARK), wrap=(190, 190, 190, 255)),
-    'grip_dagger': lambda f: _grip(f, (WOOD, WOOD_DARK)),
-    'grip_dagger_horn': lambda f: _grip(f, ((70, 64, 56, 255), (44, 40, 36, 255))),
+    'grip_leather': lambda f: _grip(f, 'leather'),
+    'grip_cord': lambda f: _grip(f, 'cord', 'leather'),
+    'grip_hand_and_half': lambda f: _grip(f, 'leather'),
+    'grip_waisted': lambda f: _grip(f, 'dark_leather', 'leather'),
+    'grip_two_hand': lambda f: _grip(f, 'leather', 'dark_leather'),
+    'grip_scales': lambda f: _grip(f, 'wood', 'strap'),
+    'grip_long_scales': lambda f: _grip(f, 'wood', 'wood', 'strap'),
+    'grip_dagger': lambda f: _grip(f, 'wood'),
+    'grip_dagger_horn': lambda f: _grip(f, 'horn'),
     'haft_short': lambda f: _shaft(f),
     'haft_langets': lambda f: _shaft(f, bands=True),
-    'haft_horseman': lambda f: _shaft(f, light=True),
+    'haft_horseman': lambda f: _shaft(f, kind='pale_wood'),
     'haft_long': lambda f: _shaft(f),
     'haft_long_langets': lambda f: _shaft(f, bands=True),
-    'shaft_spear': lambda f: _shaft(f, light=True),
-    'shaft_short_spear': lambda f: _shaft(f),
+    'shaft_spear': lambda f: _shaft(f, kind='pale_wood'),
+    'shaft_short_spear': lambda f: _shaft(f, kind='dark_wood'),
     'shaft_pole': lambda f: _shaft(f),
     'shaft_pole_langets': lambda f: _shaft(f, bands=True),
-    'shaft_pike': lambda f: _shaft(f, light=True),
-    'shaft_long_pike': lambda f: _shaft(f),
+    'shaft_pike': lambda f: _shaft(f, kind='pale_wood'),
+    'shaft_long_pike': lambda f: _shaft(f, kind='dark_wood'),
 }
 PARTS.update(HEADS)
 
 SLOTS = ('head', 'guard', 'grip', 'pommel')
 # Drawn bottom to top: the grip under the pommel and guard, the head over the shaft.
 ORDER = ('grip', 'pommel', 'head', 'guard')
+# The slot the material does not tint: wood, leather and their straps keep their own colour.
+UNTINTED = 'grip'
+# Where the icon is used, as vanilla's spear has it; in every other place the held sprite.
+ICON_CONTEXTS = ['gui', 'ground', 'fixed', 'on_shelf']
 
 
-def layer(frame, part):
-    """The layer of ``part`` on ``frame`` (16x16, or 32x32 on the hafted and pole frames)."""
-    return PARTS[part](frame)
+def layer(name, part, held=False):
+    """The layer of ``part`` on the frame ``name``: its icon, or the sprite it is held as (the same
+    for what is no longer than a sword; turned head up and left where vanilla's spear model holds it)."""
+    f = frame(name, held)
+    img = paint(PARTS[part](f), f.size)
+    return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if held and name in SPEAR_HELD else img
 
 
 def tint(img, colour):
@@ -410,14 +517,15 @@ def tint(img, colour):
     return out
 
 
-def compose(frame, parts, colour=0xD3D8DE):
-    """A weapon's icon: ``parts`` is slot -> part id (absent slots left out); metal tinted, wood not."""
-    img = _new(frame)
+def compose(name, parts, colour=0xFFFFFF, held=False):
+    """A weapon's icon (or held sprite): ``parts`` is slot -> part id (absent slots left out); metal tinted, the grip not."""
+    size = HELD[name] if held else SIZE
+    img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     for slot in ORDER:
         part = parts.get(slot)
         if part:
-            drawn = layer(frame, part)
-            img.alpha_composite(tint(drawn, colour) if slot != 'grip' else drawn)
+            drawn = layer(name, part, held)
+            img.alpha_composite(drawn if slot == UNTINTED else tint(drawn, colour))
     return img
 
 
@@ -454,55 +562,121 @@ class Pack:
         return all(r in tags for p in chosen for r in p.get('requires', []))
 
 
-def write_assets(pack, assets_dir):
-    """Every layer's texture and model, and ``items/weapon.json`` that composes them. Returns the count."""
-    assets = Path(assets_dir)
-    layers = pack.layers()
-    for frame, slot, part in layers:
-        texture = assets / 'textures' / 'item' / 'weapon' / frame / f'{part}.png'
-        texture.parent.mkdir(parents=True, exist_ok=True)
-        layer(frame, part).save(texture)
-        model = assets / 'models' / 'item' / 'weapon' / frame / f'{part}.json'
-        model.parent.mkdir(parents=True, exist_ok=True)
-        model.write_text(json.dumps({'parent': 'minecraft:item/handheld',
-                                     'textures': {'layer0': f'citymustgrow:item/weapon/{frame}/{part}'}}, indent=2) + '\n')
+def _held_model(name):
+    """The id of the model a frame's held layers hang from: vanilla's own spear, or the sword's
+    hold stretched to the longer canvas."""
+    return 'minecraft:item/spear_in_hand' if name in SPEAR_HELD else f'{MOD}:item/weapon/{name}_in_hand'
+
+
+def _hand(name, size):
+    """The middle of a frame's grip on a canvas, in the model's sixteenths."""
+    (bx, by), (gx, gy) = POINTS[(name, size)][:2]
+    return (bx + gx + 1) / 2 * SIZE / size, SIZE - (by + gy + 1) / 2 * SIZE / size, SIZE / 2
+
+
+def stretched(name):
+    """Vanilla's `item/handheld`, for a sprite on a bigger canvas at the same grain: every hand's
+    scale grown by the canvas, and its place moved so the grip stays in the hand, where the grip of
+    the 16-pixel sword is."""
+    factor = HELD[name] / SIZE
+    display = {}
+    for hand, place in vanilla.model('item/handheld')['display'].items():
+        left = 'left' in hand
+        grown = {**place, 'scale': [place['scale'][0] * factor, place['scale'][1] * factor, place['scale'][2]]}
+        there = model3d.displayed(_hand('sword', SIZE), place, left)
+        here = model3d.displayed(_hand(name, HELD[name]), grown, left)
+        flips = (-1 if left else 1, 1, 1)
+        display[hand] = {'rotation': place['rotation'],
+                         'translation': [round(place['translation'][i] + flips[i] * (there[i] - here[i]) * 16, 2) + 0.0 for i in range(3)],
+                         'scale': [round(value, 4) for value in grown['scale']]}
+    return {'parent': 'minecraft:item/handheld', 'display': display}
+
+
+def _layer_models(name, part):
+    """The models of one layer: its icon's, and its held sprite's where the frame is held bigger."""
+    icon = f'{MOD}:item/weapon/{name}/{part}'
+    long = HELD[name] != SIZE
+    models = {icon: {'parent': 'minecraft:item/generated' if long else 'minecraft:item/handheld', 'textures': {'layer0': icon}}}
+    if long:
+        models[f'{icon}_in_hand'] = {'parent': _held_model(name), 'textures': {'layer0': f'{icon}_in_hand'}}
+    return models
+
+
+def _composite(layers, held):
+    """The weapon of its layers: one choice per slot by the stack's ``custom_model_data`` strings."""
     models = []
     for slot in ORDER:
         cases = []
-        for frame, of, part in layers:
+        for name, of, part in layers:
             if of != slot:
                 continue
-            leaf = {'type': 'minecraft:model', 'model': f'citymustgrow:item/weapon/{frame}/{part}'}
-            if slot != 'grip':
+            suffix = '_in_hand' if held and HELD[name] != SIZE else ''
+            leaf = {'type': 'minecraft:model', 'model': f'{MOD}:item/weapon/{name}/{part}{suffix}'}
+            if slot != UNTINTED:
                 leaf['tints'] = [{'type': 'minecraft:custom_model_data', 'index': 0, 'default': -1}]
-            cases.append({'when': f'{frame}/{part}', 'model': leaf})
+            cases.append({'when': f'{name}/{part}', 'model': leaf})
         models.append({'type': 'minecraft:select', 'property': 'minecraft:custom_model_data', 'index': SLOTS.index(slot),
                        'cases': cases, 'fallback': {'type': 'minecraft:empty'}})
-    item = assets / 'items' / 'weapon.json'
-    item.parent.mkdir(parents=True, exist_ok=True)
-    item.write_text(json.dumps({'model': {'type': 'minecraft:composite', 'models': models}}, indent=1) + '\n')
+    return {'type': 'minecraft:composite', 'models': models}
+
+
+def item(pack):
+    """``items/weapon.json``: the icon where an icon is shown, the held sprite in every hand (as vanilla's spear)."""
+    layers = pack.layers()
+    return {'model': {'type': 'minecraft:select', 'property': 'minecraft:display_context',
+                      'cases': [{'when': ICON_CONTEXTS, 'model': _composite(layers, held=False)}],
+                      'fallback': _composite(layers, held=True)}}
+
+
+def write_assets(pack, assets_dir):
+    """Every layer's textures and models, and ``items/weapon.json`` that composes them. Returns the count."""
+    assets = Path(assets_dir)
+    layers = pack.layers()
+    for name, _, part in layers:
+        for held in {False, HELD[name] != SIZE}:
+            texture = assets / 'textures/item/weapon' / name / f"{part}{'_in_hand' if held else ''}.png"
+            texture.parent.mkdir(parents=True, exist_ok=True)
+            layer(name, part, held).save(texture)
+        for model, content in _layer_models(name, part).items():
+            _write(assets / 'models' / f"{model.split(':')[1]}.json", content)
+    for name in HELD:
+        if HELD[name] != SIZE and name not in SPEAR_HELD:
+            _write(assets / 'models/item/weapon' / f'{name}_in_hand.json', stretched(name))
+    item_file = assets / 'items' / 'weapon.json'
+    item_file.parent.mkdir(parents=True, exist_ok=True)
+    item_file.write_text(json.dumps(item(pack), indent=1) + '\n')
     return len(layers)
 
 
-def sheet(pack, per_family=8, scale=10, background=(70, 66, 60, 255)):
-    """A review sheet: a row per family, ``per_family`` different valid combinations across the materials."""
+def _write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content, indent=2) + '\n')
+
+
+def _samples(pack, family, count):
+    """``count`` different valid combinations of a family: every head once, then again with other furniture."""
+    options = {slot: pack.choices(family, slot) for slot in SLOTS}
+    found = []
+    n = 0
+    while len(found) < count and n < 400:
+        parts = {slot: options[slot][(n if slot == 'head' else n * (i + 1) + n // 3) % len(options[slot])]
+                 for i, slot in enumerate(SLOTS)}
+        n += 1
+        if pack.fits(family, parts):
+            found.append(parts)
+    return found
+
+
+def sheet(pack, per_family=8, scale=10, background=(139, 139, 139, 255), held=False):
+    """A review sheet on the inventory's own grey: a row per family, ``per_family`` different valid
+    combinations across the materials; ``held``, the sprites as they are held, at the same grain."""
     materials = list(pack.materials)
-    cell = SIZE * scale + 6
+    canvas = max(HELD.values()) if held else SIZE
+    cell = canvas * scale + 6
     out = Image.new('RGBA', (per_family * cell + 6, len(pack.families) * cell + 6), background)
     for row, (family, spec) in enumerate(pack.families.items()):
-        options = {slot: pack.choices(family, slot) for slot in SLOTS}
-        # Every head of the family once, left to right in the data pack's order, then again with
-        # other furniture: the other slots turn as the columns go.
-        col = 0
-        n = 0
-        while col < per_family and n < 400:
-            parts = {slot: options[slot][(n if slot == 'head' else n * (i + 1) + n // 3) % len(options[slot])]
-                     for i, slot in enumerate(SLOTS)}
-            n += 1
-            if not pack.fits(family, parts):
-                continue
-            icon = compose(spec['frame'], parts, pack.tint(materials[col % len(materials)]))
-            big = icon.resize((SIZE * scale, SIZE * scale), Image.NEAREST)
+        for col, parts in enumerate(_samples(pack, family, per_family)):
+            icon = compose(spec['frame'], parts, pack.tint(materials[col % len(materials)]), held)
+            big = icon.resize((icon.width * scale, icon.height * scale), Image.NEAREST)
             out.alpha_composite(big, (6 + col * cell, 6 + row * cell))
-            col += 1
     return out

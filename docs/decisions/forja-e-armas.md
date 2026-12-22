@@ -130,7 +130,8 @@ que possível; ecrã só na montagem.
   pelo modelo de item do 1.21.4+: `minecraft:composite` de `minecraft:select` sobre as *strings* de
   `custom_model_data` (uma por slot), tingidas pelo material (`tints` de `custom_model_data`).
   Confirmado no jarro do 1.21.11 que `select` e `tints` existem (`items/leather_helmet.json`).
-  Armas de haste e de duas mãos: textura 32x32 no mesmo esquema.
+  O ícone é sempre 16x16; o que é mais comprido que uma espada é maior **na mão**, como a lança
+  vanilla (§15).
 - As silhuetas das cabeças seguem os objetos reais da lista de armas medievais da Wikipédia
   (<https://en.wikipedia.org/wiki/List_of_medieval_weapons>): antes de desenhar uma família, abrir a
   fotografia e depois comparar a folha com ela.
@@ -203,9 +204,9 @@ Factos corrigidos e desvios:
   "index": n, "cases": [{"when": "...", "model": {...}}], "fallback": {"type": "minecraft:empty"}}`;
   tinta `{"type": "minecraft:custom_model_data", "index": 0, "default": -1}`.
 - **Molduras**: uma peça desenha-se por *moldura* e a *string* de cada slot é `moldura/peça`.
-  `sword`, `longsword` e `dagger` a 16x16; `haft` (machado, maça e martelo de uma mão), `pole`
-  (alabardas e machados de duas mãos) e `spear` (lanças e piques) a **32x32**. As cabeças de haste
-  desenham-se como polígonos nos eixos da própria arma (ao longo da haste e para o lado do gume).
+  Todas têm ícone a 16x16; na mão, `longsword` tem 24x24 e `pole` e `spear` 32x32 (§15). As
+  cabeças de haste escrevem-se como polígonos nos eixos da própria arma (ao longo da haste e para o
+  lado do gume).
 - **Armadura ignorada = dano a mais**, calculado da armadura do alvo em `Item.getAttackDamageBonus`
   (sem mixin, igual nos dois loaders, para jogadores e mobs). O GameTest confirma que o resultado é
   o da armadura reduzida (35% e 50%). É uma aproximação: outro efeito que escale o golpe entre os
@@ -487,3 +488,43 @@ Como todas as ofertas, só chegam ao jogador com `trading.vanilla` ligado.
 - Forno de fundição no pátio do grau mais alto: não feito.
 - O NeoForge só foi compilado. Nada foi visto dentro do jogo (regra: só testes sem janela): a oficina
   com as estações foi construída e verificada em GameTest, não olhada.
+
+## 15. A arte refeita ao jeito do vanilla (2026-12-21)
+
+Feedback do jogador, com capturas lado a lado: «o Mine tem este outline que o deixa mais bonito, e o
+vanilla é muito mais estilizado e bonito que o nosso, mesmo o nosso tendo mais píxeis»; «as nossas
+armas estão limitadas ao tamanho da hotbar, mesmo o vanilla tendo armas maiores». As camadas eram
+pintadas com cinzentos escolhidos à mão, sem contorno, e as armas de haste tinham textura 32x32 num
+modelo do tamanho de uma espada: grão mais fino que o do jogo e nenhum tamanho a mais na mão.
+
+| Questão | Decisão | Porquê |
+|---|---|---|
+| O que é uma peça | uma **forma**: as células do seu miolo numa moldura | a tinta deixa de ser de cada peça; é uma só, a do vanilla |
+| Contorno | a silhueta é o miolo **e as células à volta**; aberta para cima ou para a esquerda leva o contorno claro, para baixo ou para a direita o escuro | é como a espada vanilla é feita: uma lâmina de três dentro de um contorno de dois tons |
+| Cores | lidas das texturas do vanilla: os cinzentos da espada de ferro, os castanhos do pau, e para os outros punhos as paletas do couro, da trela, do carvão e das tábuas de bétula e carvalho escuro | nada colorido à mão; um teste garante que nenhuma camada tem uma cor que não exista nessas texturas |
+| Prova | a lâmina atravessada tem **as cinco cores da espada de ferro vanilla pela mesma ordem**, e a haste as três do pau | é um teste (`test_a_blade_is_vanillas_blade_across`), não uma impressão |
+| Grão | todo o ícone tem 16x16 | o do jogo; mais píxeis não deram mais beleza |
+| Tamanho na mão | o que é mais comprido que uma espada tem um *sprite* maior **com o mesmo grão**: espadas de mão e meia e montantes 24x24 (o punho da espada vanilla esticado 1,5x), hastes e lanças 32x32 sob o modelo `minecraft:item/spear_in_hand` do próprio vanilla | é o que o vanilla faz com a lança (`items/iron_spear.json`): ícone onde se mostra um ícone, o *sprite* grande em cada mão |
+| Cores dos materiais | mais claras: o aço passa a ser o ferro vanilla (o gume fica branco) | a tinta multiplica; com o aço a `#D3D8DE` nenhuma arma chegava ao brilho de uma espada de ferro |
+| Cabeças no ícone | desenhadas a 75% antes do contorno | o contorno tem a mesma espessura no ícone e no *sprite* grande; sem isto uma alabarda a 16x16 é um borrão |
+
+As formas das cabeças continuam a ser as nossas (os perfis históricos do §8); o vanilla não tem
+alabardas nem martelos de guerra de onde as cortar. O que passou a ser do vanilla é tudo o resto: o
+contorno, as cores, o grão, o tamanho na mão e o modelo que as segura.
+
+![Os ícones, uma família por linha](img/armas-icones.png)
+![Os sprites como se seguram, ao mesmo grão](img/armas-na-mao.png)
+![No jogo: espada de ferro vanilla, as nossas de uma mão, machado de ferro vanilla](img/armas-nos-suportes-uma-mao.png)
+![No jogo: lança de ferro vanilla, as nossas longas, tridente vanilla](img/armas-nos-suportes-longas.png)
+![Primeira pessoa: espada vanilla, espada de armas, montante; lança vanilla, lança, alabarda](img/armas-primeira-pessoa.png)
+![As abas Forja e Armas no criativo](img/armas-no-criativo.png)
+
+Por fazer:
+
+- As lanças ainda não se põem em riste como as do vanilla (o componente `kinetic_weapon`).
+- As armas de ferro da primeira vaga (`arming_sword`, `pike`…) continuam com a arte antiga, até
+  passarem para este sistema.
+- Os ícones das peças soltas na aba Forja usam a camada no sítio em que fica na arma (um pomo é um
+  ponto ao canto); deviam estar centrados.
+- A alabarda na primeira pessoa ocupa bastante do canto: o modelo da lança vanilla foi pensado para
+  uma ponta fina.

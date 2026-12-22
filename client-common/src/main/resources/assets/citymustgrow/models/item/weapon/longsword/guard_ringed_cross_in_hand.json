@@ -1,0 +1,6 @@
+{
+  "parent": "citymustgrow:item/weapon/longsword_in_hand",
+  "textures": {
+    "layer0": "citymustgrow:item/weapon/longsword/guard_ringed_cross_in_hand"
+  }
+}
