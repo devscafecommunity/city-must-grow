@@ -67,10 +67,19 @@ public final class LevelFootpaths {
 
     private final ServerLevel level;
     private final StreetsSavedData streets;
+    /** The avenues of the village at a center: each is laid out to the buildings that front it. */
+    private final java.util.function.Function<Position, com.devscafe.citymustgrow.core.planning.Avenues> avenues;
 
+    /** The ways of villages with no avenues. */
     public LevelFootpaths(ServerLevel level) {
+        this(level, center -> com.devscafe.citymustgrow.core.planning.Avenues.NONE);
+    }
+
+    /** The ways of villages that grow along {@code avenues}: those the planner of their lots keeps clear. */
+    public LevelFootpaths(ServerLevel level, java.util.function.Function<Position, com.devscafe.citymustgrow.core.planning.Avenues> avenues) {
         this.level = level;
         this.streets = StreetsSavedData.of(level);
+        this.avenues = avenues;
     }
 
     /** The ground as people walk it, with the village's ways (paths, gravel lanes, its paved street). */
@@ -80,18 +89,22 @@ public final class LevelFootpaths {
 
     /**
      * Lays the footpath of the building on {@code lot}, whose front (where its door should be)
-     * faces {@code front} if known, else the village center. Returns the number of blocks laid.
+     * faces {@code front} if known, else the village center; and first, out to it, the avenue it
+     * fronts if it fronts one, which its own path then joins. Returns the number of blocks laid.
      */
     public int connect(Village village, Lot lot, Optional<Facing> front) {
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING) || Plots.isPlot(lot)) {
             return 0;
         }
+        var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
+        var before = new Ground();
+        int avenue = (int) avenues.apply(village.site().center()).towards(lot, others, before::terrain).stream()
+                .filter(at -> lay(at, before)).count();
         var ground = new Ground();
         var path = Footpaths.smooth(path(village, lot, front, ground));
         int laid = (int) path.stream().filter(at -> lay(at, ground)).count();
-        var others = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
         Footpaths.railings(path, others, new Ground()).forEach(this::rail);
-        return laid;
+        return avenue + laid;
     }
 
     /** A fence beside the path where the ground drops away, so nobody walks off the edge at night. */

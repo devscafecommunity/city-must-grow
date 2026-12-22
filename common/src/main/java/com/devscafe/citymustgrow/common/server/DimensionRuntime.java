@@ -136,7 +136,7 @@ public final class DimensionRuntime {
         this.detector = detector;
         this.physicalWork = physicalWork;
         this.storehouses = storehouses;
-        this.lotPlanning = new LotPlanning(villages, new LotPlanner(LotPlanner.Settings.defaults()));
+        this.lotPlanning = new LotPlanning(villages, com.devscafe.citymustgrow.common.building.VillageAvenues.planner(level));
         this.terrain = new LevelTerrain(level);
         this.blueprints = blueprints;
         this.content = content;
@@ -193,7 +193,7 @@ public final class DimensionRuntime {
                 // The building is down: its ground is the village's street now, its material back in stock.
                 var lot = demolition.get().lot();
                 var back = blueprints.find(demolition.get().blueprint())
-                        .map(found -> constructions(villages, content).demolished(village, found.blueprint()))
+                        .map(found -> constructions(level, villages, content).demolished(village, found.blueprint()))
                         .orElse(Map.of());
                 if (village.construction().isPresent()) {
                     village.plan().remove(lot);
@@ -210,7 +210,7 @@ public final class DimensionRuntime {
             }
             if (village.construction().filter(Construction::repair).isPresent()) {
                 // A repair (R3.12): the building was there all along; only the work is done.
-                constructions(villages, content).finish(village);
+                constructions(level, villages, content).finish(village);
                 return;
             }
             var building = village.construction().map(construction -> construction.lot().building());
@@ -250,13 +250,13 @@ public final class DimensionRuntime {
                     .filter(lot -> VillageLevel.isTownHall(lot.building()))
                     .ifPresent(hall -> report.flatMap(BuildingInspection.Report::door).ifPresent(door ->
                             BuildingInspection.hangBanner(level, door, hall, Look.colourOf(village))));
-            constructions(villages, content).finish(village);
+            constructions(level, villages, content).finish(village);
             java.util.Optional.ofNullable(growthLater.get()).ifPresent(growth -> growth.layWays(village));
             building.ifPresent(built -> VillageNews.finished(level, village, built));
         };
         var cartographers = new LevelCartographers(level);
         var growth = remember(growthLater, new LevelGrowth(level, villages, blueprints, content::content,
-                new LotPlanner(LotPlanner.Settings.defaults())))
+                com.devscafe.citymustgrow.common.building.VillageAvenues.planner(level)))
                 .onItsLand()
                 .planningBy(village -> config.get().cartographerRequired() ? cartographers.levelOf(village)
                         : VillageGrowth.ANY_LEVEL.applyAsInt(village))
@@ -309,7 +309,7 @@ public final class DimensionRuntime {
                 new LevelCrafting(level, () -> content.content().crafts(), content.crafting(),
                         (village, material) -> MarketDemand.forBuildings(growth.materialsWanted(village.id()), material, groups)),
                 new LevelFastGrowth(level, villages, growth, content::content, personas),
-                remember(repairsLater, new LevelRepairs(level, villages, blueprints, () -> constructions(villages, content),
+                remember(repairsLater, new LevelRepairs(level, villages, blueprints, () -> constructions(level, villages, content),
                         defense::underAttack)),
                 new com.devscafe.citymustgrow.common.defense.FoundingTruce(level, villages, growth.lands()::of,
                         () -> config.get().boom()));
@@ -325,8 +325,8 @@ public final class DimensionRuntime {
     }
 
     /** Built on demand so reloaded material costs take effect at once. */
-    private static ConstructionService constructions(VillagesSavedData villages, ContentHolder content) {
-        return new ConstructionService(villages, new LotPlanner(LotPlanner.Settings.defaults()),
+    private static ConstructionService constructions(ServerLevel level, VillagesSavedData villages, ContentHolder content) {
+        return new ConstructionService(villages, com.devscafe.citymustgrow.common.building.VillageAvenues.planner(level),
                 content.content().materials(), new LevelItemGroups());
     }
 
@@ -441,7 +441,7 @@ public final class DimensionRuntime {
     /** Starts building a structure template in the village, if it can afford it and has room. */
     public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId blueprintId) {
         return blueprints.find(blueprintId)
-                .map(loaded -> constructions(villages, content).start(village, loaded.blueprint(), terrain));
+                .map(loaded -> constructions(level, villages, content).start(village, loaded.blueprint(), terrain));
     }
 
     /** {@code blueprintId} as the village dresses what it builds: its landscape's style, its colour. */
@@ -456,7 +456,7 @@ public final class DimensionRuntime {
     public Optional<ConstructionService.Outcome> startConstruction(Village village, ResourceId building,
                                                                    ResourceId blueprintId) {
         return blueprints.find(blueprintId)
-                .map(loaded -> constructions(villages, content).start(village, building, loaded.blueprint(), terrain));
+                .map(loaded -> constructions(level, villages, content).start(village, building, loaded.blueprint(), terrain));
     }
 
     /**
@@ -542,7 +542,7 @@ public final class DimensionRuntime {
         }
         var refund = village.construction()
                 .flatMap(construction -> blueprints.find(construction.blueprint()))
-                .map(found -> constructions(villages, content).abandon(village, found.blueprint()))
+                .map(found -> constructions(level, villages, content).abandon(village, found.blueprint()))
                 .orElse(Map.of());
         if (village.construction().isPresent()) {
             village.finishConstruction();
@@ -565,7 +565,7 @@ public final class DimensionRuntime {
         if (blueprint.isEmpty()) {
             return Optional.empty();
         }
-        var outcome = constructions(villages, content).demolish(village, lot, blueprint.get().blueprint(),
+        var outcome = constructions(level, villages, content).demolish(village, lot, blueprint.get().blueprint(),
                 work.get().rotation(), whateverTheBeds);
         if (outcome == ConstructionService.Outcome.STARTED) {
             works.forget(village.id(), lot);

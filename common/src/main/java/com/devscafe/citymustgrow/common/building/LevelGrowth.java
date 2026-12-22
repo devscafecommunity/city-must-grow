@@ -147,7 +147,7 @@ public final class LevelGrowth {
         this.terrain = new LevelTerrain(level);
         this.lands = new VillageLands(level, villages);
         this.room = village -> planner.heart(village.site().center());
-        this.footpaths = new LevelFootpaths(level);
+        this.footpaths = new LevelFootpaths(level, planner.avenues());
         this.works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
     }
 

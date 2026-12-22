@@ -18,12 +18,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 /**
  * Chooses where the next building goes, on the village's {@link Land}. Candidate lots are tried ring
  * by ring outwards from the village center, so the village grows compactly around its plaza; within a ring the spot that
  * needs the least earth moved wins (then the closest, then x, z), so it also prefers flat land.
+ * A village with {@link Avenues} grows along them instead: land counts as far from the square as
+ * {@link Avenues#reach} says, so the rings stretch out in arms, and no lot is planned across an
+ * avenue but the town hall and the plot set aside for it, which stand at the square.
  * A spot with a village path or road within {@link #STREET_REACH} counts as if it needed
  * {@link #OFF_STREET} fewer blocks moved than one without (R2.4: the village grows along its
  * streets), and no lot is planned within {@link #LAVA_REACH} of lava (R2.3).
@@ -91,12 +95,46 @@ public final class LotPlanner {
     static final int LARGE_CUT = 6;
 
     private final Settings settings;
-    /** Lot-center offsets as far as any land reaches, ring by ring; they depend on the settings only. */
+    /** Lot-center offsets as far as any land reaches, ring by ring, of a village with no avenues; they depend on the settings only. */
     private final List<int[][]> rings;
+    /** The avenues of the village at a center. */
+    private final Function<Position, Avenues> avenues;
 
+    /** A planner of villages with no avenues: they grow round their square. */
     public LotPlanner(Settings settings) {
+        this(settings, center -> Avenues.NONE);
+    }
+
+    /** A planner of villages that grow along the avenues {@code avenues} gives for their center. */
+    public LotPlanner(Settings settings, Function<Position, Avenues> avenues) {
         this.settings = settings;
-        this.rings = offsetsByRing(settings);
+        this.rings = offsetsByRing(settings, Avenues.NONE, Math.max(settings.maxRadius(), Land.MAX_REACH));
+        this.avenues = java.util.Objects.requireNonNull(avenues, "avenues");
+    }
+
+    /** The avenues this planner keeps its lots off, for whoever lays the ways of the villages it plans. */
+    public Function<Position, Avenues> avenues() {
+        return avenues;
+    }
+
+    /** What a plan is tried over: the village's avenues, and the lot-center offsets of its land ring by ring, the nearest first. */
+    private record Rings(Avenues streets, List<int[][]> offsets, int width) {
+
+        /** The ring {@code lot} lies in, seen from {@code center}. */
+        int of(Lot lot, Position center) {
+            return (int) (streets.reach(lot.origin().x() + lot.width() / 2 - center.x(), lot.origin().z() + lot.depth() / 2 - center.z())
+                    / width);
+        }
+    }
+
+    /** The rings of {@code land}: those every village with no avenues shares, or those along the avenues of this one. */
+    private Rings rings(Land land) {
+        var streets = avenues.apply(land.center());
+        int width = 2 * settings.step();
+        var offsets = streets.arms().isEmpty()
+                ? rings.subList(0, Math.min(rings.size(), land.radius() / width + 1))
+                : offsetsByRing(settings, streets, land.radius());
+        return new Rings(streets, offsets, width);
     }
 
     public Optional<Lot> plan(ResourceId building, int width, int depth, Position center, VillagePlan plan, Terrain terrain) {
@@ -130,18 +168,19 @@ public final class LotPlanner {
         var existing = plan.lots();
         var heights = new int[width * depth];
         var access = new Access(ground, center, existing, ACCESS_TRIES);
+        var tried = rings(land);
         Lot dry = null;
         int dryRing = -1;
-        for (int ring : order(placement, existing, center, land)) {
+        for (int ring : order(placement, existing, center, tried)) {
             if (dry != null && ring - dryRing > WATER_SEARCH_RINGS) {
                 break;
             }
             var found = new ArrayList<Candidate>();
-            for (var offset : rings.get(ring)) {
+            for (var offset : tried.offsets().get(ring)) {
                 if (!land.contains(center.x() + offset[0], center.z() + offset[1])) {
                     continue;
                 }
-                var candidate = candidate(building, width, depth, center, offset, existing, ground, heights, why -> { });
+                var candidate = candidate(building, width, depth, center, offset, existing, ground, heights, tried.streets(), why -> { });
                 if (candidate != null) {
                     found.add(candidate);
                 }
@@ -171,16 +210,13 @@ public final class LotPlanner {
      * The order rings are tried in, as far as the land reaches: outwards, or for the edge from
      * just past the outermost lot.
      */
-    private List<Integer> order(Placement placement, List<Lot> existing, Position center, Land land) {
-        int ringWidth = 2 * settings.step();
-        int count = Math.min(rings.size(), land.radius() / ringWidth + 1);
+    private List<Integer> order(Placement placement, List<Lot> existing, Position center, Rings tried) {
+        int count = tried.offsets().size();
         var all = IntStream.range(0, count).boxed().toList();
         if (placement != Placement.EDGE || existing.isEmpty()) {
             return all;
         }
-        int outermost = existing.stream()
-                .mapToInt(lot -> (int) (Math.sqrt(lot.distanceSquaredTo(center)) / ringWidth))
-                .max().orElse(0);
+        int outermost = existing.stream().mapToInt(lot -> tried.of(lot, center)).max().orElse(0);
         int target = Math.min(count - 1, outermost + 1);
         return all.stream()
                 .sorted(Comparator.comparingInt((Integer ring) -> ring >= target ? ring - target : count + target - ring))
@@ -296,6 +332,8 @@ public final class LotPlanner {
             return Optional.empty();
         }
         var others = plan.lots().stream().filter(lot -> !lot.equals(old) && !absorbed.filter(lot::equals).isPresent()).toList();
+        // A building grows into an avenue no more than it is built across one; one that stands across it already grows as it can.
+        var streets = atTheSquare(old) || avenues.apply(center).crosses(old) ? Avenues.NONE : avenues.apply(center);
         int fromX = Math.min(old.origin().x(), old.maxX() - width + 1);
         int toX = Math.max(old.origin().x(), old.maxX() - width + 1);
         int fromZ = Math.min(old.origin().z(), old.maxZ() - depth + 1);
@@ -307,6 +345,7 @@ public final class LotPlanner {
                 // A building that already stands on the plaza (the town hall at the center) grows where it is.
                 long near = lot.distanceSquaredTo(center);
                 if (near < plaza && near < old.distanceSquaredTo(center)
+                        || streets.crosses(lot)
                         || others.stream().anyMatch(other -> other.overlaps(lot, settings.pathMargin()))
                         || absorbed.filter(gone -> !gone.overlaps(lot, settings.pathMargin())).isPresent()) {
                     continue;
@@ -367,6 +406,11 @@ public final class LotPlanner {
      */
     private static boolean seat(Lot lot) {
         return com.devscafe.citymustgrow.core.village.VillageLevel.isTownHall(lot.building());
+    }
+
+    /** Whether the lot is the town hall's or the plot set aside for it: they stand at the square, whatever avenue leaves it there. */
+    private static boolean atTheSquare(Lot lot) {
+        return seat(lot) || lot.building().equals(Plots.of(com.devscafe.citymustgrow.core.village.VillageLevel.TOWN_HALL));
     }
 
     /** Ground a lot may cover: bare natural ground, or a wild tree the builder fells. */
@@ -507,26 +551,35 @@ public final class LotPlanner {
         return Footpaths.over(ground::column);
     }
 
-    /** Lot-center offsets as far as a land may reach, grouped in rings two steps wide. */
-    private static List<int[][]> offsetsByRing(Settings settings) {
-        int radius = Math.max(settings.maxRadius(), Land.MAX_REACH);
+    /**
+     * Lot-center offsets as far as {@code radius} from the center, grouped in rings two steps wide
+     * by how far from the square {@code streets} count them ({@link Avenues#reach}): the nearest first.
+     */
+    private static List<int[][]> offsetsByRing(Settings settings, Avenues streets, int radius) {
         int ringWidth = 2 * settings.step();
-        var offsets = IntStream.rangeClosed(-radius / settings.step(), radius / settings.step()).boxed()
-                .flatMap(i -> IntStream.rangeClosed(-radius / settings.step(), radius / settings.step())
-                        .mapToObj(j -> new int[] {i * settings.step(), j * settings.step()}))
-                .filter(offset -> distanceSquared(offset) <= (long) radius * radius)
-                .toList();
-        var rings = new TreeMap<Integer, List<int[]>>();
-        offsets.forEach(offset -> rings.computeIfAbsent((int) (Math.sqrt(distanceSquared(offset)) / ringWidth),
-                ring -> new ArrayList<>()).add(offset));
-        return rings.values().stream().map(ring -> ring.toArray(int[][]::new)).toList();
+        int steps = radius / settings.step();
+        var rings = new ArrayList<List<int[]>>();
+        for (int i = -steps; i <= steps; i++) {
+            for (int j = -steps; j <= steps; j++) {
+                int[] offset = {i * settings.step(), j * settings.step()};
+                if (distanceSquared(offset) > (long) radius * radius) {
+                    continue;
+                }
+                int ring = (int) (streets.reach(offset[0], offset[1]) / ringWidth);
+                while (rings.size() <= ring) {
+                    rings.add(new ArrayList<>());
+                }
+                rings.get(ring).add(offset);
+            }
+        }
+        return rings.stream().map(ring -> ring.toArray(int[][]::new)).toList();
     }
 
     /** The lot centered at {@code offset}, levelled, or null if it cannot go there. */
     /**
      * Why a building this size finds no lot on the village's land: of every place tried, how many
      * were refused for what (the first reason found at each): {@code plaza}, {@code lot} (too near
-     * another), {@code ground:<surface>} (a column of it under the lot), {@code steep},
+     * another), {@code avenue} (across one), {@code ground:<surface>} (a column of it under the lot), {@code steep},
      * {@code no access}, {@code lava}, {@code no way} (no footpath could reach it); and {@code fits}
      * for those that would do ({@code fits, way unchecked} past {@link #WHY_ACCESS_TRIES}). For the debug
      * command and the playtests: the first look when a village says it has no room.
@@ -537,13 +590,14 @@ public final class LotPlanner {
         var heights = new int[width * depth];
         var access = new Access(ground, center, plan.lots(), WHY_ACCESS_TRIES);
         var why = new TreeMap<String, Long>();
-        for (int ring : order(Placement.CENTER, plan.lots(), center, land)) {
-            for (var offset : rings.get(ring)) {
+        var tried = rings(land);
+        for (int ring : order(Placement.CENTER, plan.lots(), center, tried)) {
+            for (var offset : tried.offsets().get(ring)) {
                 if (!land.contains(center.x() + offset[0], center.z() + offset[1])) {
                     continue;
                 }
                 var refused = new String[1];
-                var candidate = candidate(building, width, depth, center, offset, plan.lots(), ground, heights,
+                var candidate = candidate(building, width, depth, center, offset, plan.lots(), ground, heights, tried.streets(),
                         reason -> refused[0] = reason);
                 why.merge(candidate == null ? refused[0] : access.why(candidate.lot()), 1L, Long::sum);
             }
@@ -552,7 +606,8 @@ public final class LotPlanner {
     }
 
     private Candidate candidate(ResourceId building, int width, int depth, Position center, int[] offset,
-                                List<Lot> existing, Ground ground, int[] heights, java.util.function.Consumer<String> why) {
+                                List<Lot> existing, Ground ground, int[] heights, Avenues streets,
+                                java.util.function.Consumer<String> why) {
         var origin = new Position(center.x() + offset[0] - width / 2, center.y(), center.z() + offset[1] - depth / 2);
         var footprint = new Lot(building, origin, width, depth);
         long plaza = (long) settings.plazaRadius() * settings.plazaRadius();
@@ -562,6 +617,10 @@ public final class LotPlanner {
         }
         if (existing.stream().anyMatch(lot -> lot.overlaps(footprint, settings.pathMargin()))) {
             why.accept("lot");
+            return null;
+        }
+        if (!atTheSquare(footprint) && streets.crosses(footprint)) {
+            why.accept("avenue");
             return null;
         }
         if (!ground.read(origin.x(), origin.z(), width, depth, heights)) {
