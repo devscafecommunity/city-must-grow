@@ -202,18 +202,17 @@ public record Avenues(Position center, List<Arm> arms) {
         return lots.stream().anyMatch(lot -> x >= lot.origin().x() && x <= lot.maxX() && z >= lot.origin().z() && z <= lot.maxZ());
     }
 
-    /** The columns the line of {@code arm} runs along from the heart out to {@code end}, each {@code {x, z}} and beside the one before. */
+    /**
+     * The columns the line of {@code arm} runs along from the heart out to {@code end}, each
+     * {@code {x, z}}, in the order it runs. Where the line steps across a corner, the columns laid
+     * beside it ({@link #WIDTH}) join the two: the avenue is walked side to side all its way.
+     */
     private List<int[]> line(Arm arm, double end) {
         var columns = new ArrayList<int[]>();
         for (double along = HEART; along <= end; along += 0.5) {
             int x = center.x() + (int) Math.floor(0.5 + along * arm.east());
             int z = center.z() + (int) Math.floor(0.5 + along * arm.south());
-            int[] before = columns.isEmpty() ? new int[] {x, z} : columns.getLast();
-            if (before[0] != x && before[1] != z) {
-                // A step across a corner: the column between, so the line is walked side to side.
-                columns.add(new int[] {x, before[1]});
-            }
-            if (columns.isEmpty() || before[0] != x || before[1] != z) {
+            if (columns.isEmpty() || columns.getLast()[0] != x || columns.getLast()[1] != z) {
                 columns.add(new int[] {x, z});
             }
         }

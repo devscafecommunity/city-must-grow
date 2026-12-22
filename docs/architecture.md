@@ -219,6 +219,26 @@ não é um círculo à volta do sino:
   camas contam como casas (`SettlementScanner.homesOn`), em que vila está o jogador (HUD, livro, atril) e
   que borda o cliente desenha (`BuildZones.edge`, protocolo v10).
 
+**Avenidas** (`core.planning.Avenues`, decisão `forma-das-vilas.md`). Cada vila tem três ou quatro
+avenidas: linhas retas que saem da praça, com o rumo tirado da seed do mundo e do centro da vila
+(`Avenues.of(seed, centro)`, a mesma resposta sempre que se pergunta), nunca a menos de 15° dos eixos
+da grelha nem a menos de 36° umas das outras.
+
+- Começam na orla do coração da vila (`HEART`, 12 blocos): dentro dele a vila é como era.
+- Nenhum lote é planeado em cima de uma (`crosses`: a coluna da linha e 3 de cada lado ficam livres),
+  nem uma casa cresce para dentro dela. A câmara e o lote reservado para ela ficam na praça seja qual
+  for a avenida que de lá sai.
+- O chão junto a uma avenida conta como mais perto da praça do que o chão entre duas (`reach`: a
+  distância mais a distância à avenida mais próxima), e os anéis do planeador seguem essa medida: a
+  vila estica-se em braços ao longo das avenidas em vez de crescer em disco.
+- A vila calça a avenida até cada edifício que lhe fica de frente (`towards`), com 3 de largura, antes
+  do carreiro do próprio edifício, que assim se liga a ela. Só em chão natural e seco; contorna um lote
+  na linha (a câmara) e pára na água ou num degrau de mais de um bloco.
+- `LotPlanner(Settings)` planeia sem avenidas (testes, colónias); `LotPlanner(Settings, avenidas)`
+  com elas. No jogo, `VillageAvenues` (common) dá as avenidas de um nível a quem planeia lotes e a quem
+  calça caminhos; o ensaio das vilas geradas (`GrowthReplay`) usa as mesmas. O sistema `avenues` em
+  `systems` desliga-as para as vilas que crescem em jogo (as geradas nascem com elas).
+
 O planeador:
 
 - Candidatos em anéis à volta do centro, de dentro para fora (a vila cresce compacta à volta da

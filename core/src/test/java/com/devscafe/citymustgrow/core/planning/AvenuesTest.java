@@ -73,6 +73,7 @@ class AvenuesTest {
         assertThat(distinct.size()).as("different layouts among 1000 villages").isGreaterThan(900);
         assertThat(Avenues.of(20_261_221L, CENTER).bearings()).isNotEqualTo(here.bearings());
         assertThat(Avenues.of(20_261_220L, new Position(101, 64, -40)).bearings()).isNotEqualTo(here.bearings());
+        assertThat(Avenues.of(20_261_220L, new Position(100, 64, -39)).bearings()).isNotEqualTo(here.bearings());
     }
 
     @Test
@@ -150,7 +151,10 @@ class AvenuesTest {
         Terrain cliff = (x, z) -> new Column(x >= 130 ? 66 : 63, Surface.BUILDABLE);
         Terrain walked = (x, z) -> x <= 125 && z == -40 ? new Column(63, Surface.WAY) : FLAT.column(x, z);
 
-        var past = EAST.towards(house, List.of(house, hall), FLAT);
+        // As the game reads it: what is built is no ground to walk, and the ground under it is not looked at.
+        Terrain withTheHall = (x, z) -> x >= 110 && x <= 122 && z >= -46 && z <= -36 ? new Column(70, Surface.BLOCKED) : FLAT.column(x, z);
+
+        var past = EAST.towards(house, List.of(house, hall), withTheHall);
         assertThat(past).as("no column of the hall is laid").noneMatch(at -> at.x() >= 110 && at.x() <= 122 && at.z() >= -46 && at.z() <= -36);
         assertThat(past).extracting(Position::x).as("and the avenue goes on past it").contains(123, 156);
 
