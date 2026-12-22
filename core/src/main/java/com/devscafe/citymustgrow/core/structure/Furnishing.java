@@ -4,12 +4,15 @@ import com.devscafe.citymustgrow.core.building.Facing;
 import com.devscafe.citymustgrow.core.kernel.SimRandom;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * What stands in the rooms of a structure once its walls, doors, stairs, beds and lights are
@@ -34,23 +37,42 @@ public final class Furnishing {
     /** What the structure is, which says what its rooms are for. */
     public enum Use {
         /** A living room with a hearth below, bedrooms wherever the beds are. */
-        HOUSE,
+        HOUSE(false, 2, true),
         /** A common room with a hearth and a kitchen behind the bar, guest rooms off a corridor above. */
-        TAVERN,
+        TAVERN(false, 1, false),
         /** A council table with its seats, the archive's cases and chests along the walls. */
-        HALL,
+        HALL(false, 0, false),
         /** A tally table by the stacks, shelves over a chest. */
-        STOREHOUSE,
+        STOREHOUSE(true, 0, false),
         /** A mess table, a chest at the foot of each bunk, racks on the walls. */
-        GARRISON,
+        GARRISON(false, 0, false),
         /** A runner up the aisle between the pews; nothing else is the congregation's to move. */
-        CHURCH
+        CHURCH(true, 0, false);
+
+        /** Whether the way in runs on clear to the far wall: carts are driven up a storehouse, a procession walks up a church. */
+        private final boolean aisle;
+        /** How many beds a room shut off upstairs is for (a couple's or the children's room, a guest's); none where a storey is not divided. */
+        private final int bedsToARoom;
+        /** Whether the room the stairs come up into is slept in too (a house's), or left a passage (a tavern's landing). */
+        private final boolean landingSleeps;
+
+        Use(boolean aisle, int bedsToARoom, boolean landingSleeps) {
+            this.aisle = aisle;
+            this.bedsToARoom = bedsToARoom;
+            this.landingSleeps = landingSleeps;
+        }
     }
 
     /** The share of the floor that stays free to walk on, whatever the room could still take. */
     public static final double ROOM_TO_WALK = 0.55;
     /** A stretch of floor smaller than this is a landing or a cupboard, not a room. */
     static final int SMALLEST_ROOM = 4;
+    /** How far inside a door nothing stands, where the way in is not an aisle. */
+    private static final int WAY_IN = 2;
+    /** A rug of one cell is not a runner. */
+    private static final int SHORTEST_RUNNER = 2;
+    /** The two ways a strip of floor or a wall of boards runs. */
+    private static final List<Facing> ALONG = List.of(Facing.EAST, Facing.SOUTH);
 
     /** The roles this pass puts, the hearth's oven and the work table included: what {@link Measures} counts as furnishings. */
     static final Set<Role> PIECES = EnumSet.of(Role.TABLE, Role.SEAT, Role.CHEST, Role.CARPET, Role.CARPET_B, Role.CARPET_C,
@@ -60,7 +82,7 @@ public final class Furnishing {
     static final Set<Role> DIVIDERS = EnumSet.of(Role.PARTITION, Role.INNER_DOOR_LOWER, Role.INNER_DOOR_UPPER, Role.LIGHT);
     /** A room cut off from a storey keeps at least this much floor, and so does what is left. */
     static final int SMALLEST_CUT = 6;
-    private static final List<Role> RUGS = List.of(Role.CARPET, Role.CARPET_B, Role.CARPET_C);
+    static final List<Role> RUGS = List.of(Role.CARPET, Role.CARPET_B, Role.CARPET_C);
 
     /** What a room's floor is made of: not the top of a table, a stair or a stack. */
     private static final Set<Role> GROUNDS = EnumSet.of(Role.FLOOR, Role.PAVING, Role.DECK, Role.MASONRY, Role.DRESSED,
@@ -98,6 +120,7 @@ public final class Furnishing {
     }
 
     private final StructurePlan plan;
+    private final Use use;
     private final List<Anchor> anchors;
     /** The cells round a stair's foot and head: the room they are in is the one the others open onto. */
     private final boolean[] landing;
@@ -106,13 +129,15 @@ public final class Furnishing {
     private final boolean[] kept;
     private final SimRandom random;
     private final int wealth;
-    private final int floor;
+    /** The floor of the rooms and how much of it is still walked on, as {@link Measures} counts them. */
+    private int floor;
     private int walked;
     /** The rug of the room being furnished: one of the palette's three. */
     private Role rug = Role.CARPET;
 
-    private Furnishing(StructurePlan plan, SimRandom random) {
+    private Furnishing(StructurePlan plan, Use use, SimRandom random) {
         this.plan = plan;
+        this.use = use;
         this.grid = plan.grid().copy();
         this.indoors = Indoors.of(plan);
         this.kept = new boolean[grid.size()];
@@ -131,12 +156,12 @@ public final class Furnishing {
      * put, or if what was put broke one of the structure's checks.
      */
     public static StructurePlan furnish(StructurePlan plan, Use use, SimRandom random) {
-        var pass = new Furnishing(plan, random);
+        var pass = new Furnishing(plan, use, random);
         if (pass.rooms().isEmpty()) {
             return plan;
         }
-        if (use == Use.HOUSE || use == Use.TAVERN) {
-            pass.divide(use);
+        if (use.bedsToARoom > 0) {
+            pass.divide();
         }
         var rooms = pass.rooms();
         int ground = rooms.stream().mapToInt(room -> room.y).min().orElse(1);
@@ -144,7 +169,7 @@ public final class Furnishing {
         for (var room : rooms) {
             pass.rug = RUGS.get(room == rooms.getFirst() ? 0 : random.nextInt(RUGS.size()));
             switch (use) {
-                case HOUSE, TAVERN -> pass.room(room, use, room.y == ground);
+                case HOUSE, TAVERN -> pass.room(room, room.y == ground);
                 case HALL -> pass.hall(room, room == largest);
                 case STOREHOUSE -> pass.storehouse(room, room == largest);
                 case GARRISON -> pass.garrison(room);
@@ -161,12 +186,12 @@ public final class Furnishing {
 
     /** The rooms of a plan, from the ground up: what the pass furnishes, for those who measure it. */
     static List<Room> rooms(StructurePlan plan) {
-        return new Furnishing(plan, SimRandom.seeded(0)).rooms();
+        return new Furnishing(plan, Use.HOUSE, SimRandom.seeded(0)).rooms();
     }
 
     // ---------------------------------------------------------------- the rooms
 
-    private void room(Room room, Use use, boolean ground) {
+    private void room(Room room, boolean ground) {
         boolean living = ground || (room.beds.isEmpty() && !corridor(room) && use == Use.HOUSE);
         boolean fireplace = living && hearth(room);
         if (living && !fireplace) {
@@ -191,7 +216,7 @@ public final class Furnishing {
             rug(room, 2 + Math.min(wealth, 1), 2 + wealth / 2, table.orElse(centre(room)));
         } else if (room.beds.isEmpty()) {
             // A passage, or the landing the guests' rooms open onto.
-            runner(room);
+            runner(passage(room), room);
         } else {
             if (wealth >= 2) {
                 // A writing table by the wall.
@@ -250,7 +275,7 @@ public final class Furnishing {
     /** A church: a runner up the aisle, from the door towards the altar. */
     private void church(Room room, boolean great) {
         if (great) {
-            runner(room);
+            runner(aisle(room), room);
         }
     }
 
@@ -263,34 +288,47 @@ public final class Furnishing {
         return Math.min(maxX - minX, maxZ - minZ) < 2;
     }
 
-    /** A runner: the longest straight strip of bare floor in the room, one wide, laid as a rug. */
-    private boolean runner(Room room) {
-        List<Spot> best = List.of();
-        var middle = centre(room);
-        for (var start : room.cells) {
-            for (var along : List.of(Facing.EAST, Facing.SOUTH)) {
-                if (bare(room, start.towards(along.rotated(2)), 1, 1)) {
-                    continue;
-                }
-                var strip = new ArrayList<Spot>();
-                for (var spot = start; bare(room, spot, 1, 1); spot = spot.towards(along)) {
-                    strip.add(spot);
-                }
-                // The strip nearest the room's middle among the longest.
-                if (strip.size() > best.size() || (strip.size() == best.size() && !strip.isEmpty()
-                        && strip.get(strip.size() / 2).distanceTo(middle) < best.get(best.size() / 2).distanceTo(middle))) {
-                    best = strip;
-                }
-            }
-        }
-        if (best.size() < 3) {
+    /** A runner: a rug one wide along the strip, never a single cell of it. */
+    private boolean runner(List<Spot> strip, Room room) {
+        if (strip.size() < SHORTEST_RUNNER) {
             return false;
         }
-        // Not to the very walls: a cell of floor shows at each end.
-        for (var spot : best.subList(1, best.size() - 1)) {
-            grid.set(spot.x(), room.y, spot.z(), rug);
-        }
+        strip.forEach(spot -> grid.set(spot.x(), room.y, spot.z(), rug));
         return true;
+    }
+
+    /** The bare floor from {@code from} straight on. */
+    private List<Spot> strip(Room room, Spot from, Facing along) {
+        var strip = new ArrayList<Spot>();
+        for (var spot = from; bare(room, spot, 1, 1); spot = spot.towards(along)) {
+            strip.add(spot);
+        }
+        return strip;
+    }
+
+    /** The longest straight strip of bare floor in the room, the one nearest its middle among the longest, less a cell of floor at each end. */
+    private List<Spot> passage(Room room) {
+        var middle = centre(room);
+        var nearest = Comparator.<List<Spot>>comparingInt(List::size)
+                .thenComparing(strip -> -strip.get(strip.size() / 2).distanceTo(middle));
+        var longest = room.cells.stream()
+                .flatMap(start -> ALONG.stream()
+                        .filter(along -> !bare(room, start.towards(along.rotated(2)), 1, 1))
+                        .map(along -> strip(room, start, along)))
+                .filter(strip -> !strip.isEmpty())
+                .reduce((best, strip) -> nearest.compare(strip, best) > 0 ? strip : best)
+                .orElse(List.of());
+        return longest.size() < 2 ? List.of() : longest.subList(1, longest.size() - 1);
+    }
+
+    /** The aisle: the bare floor from the way in straight on, less the cell inside the door. */
+    private List<Spot> aisle(Room room) {
+        return plan.anchors(Anchor.Kind.ENTRANCE).stream().findFirst()
+                .map(door -> {
+                    var in = door.facing().rotated(2);
+                    return strip(room, new Spot(door.x(), door.z()).towards(in).towards(in), in);
+                })
+                .orElse(List.of());
     }
 
     /**
@@ -335,7 +373,7 @@ public final class Furnishing {
         spots.sort(Comparator.comparingInt(spot -> spot.distanceTo(middle)));
         for (var spot : spots.subList(0, Math.min(spots.size(), 9))) {
             int y = room.y + 2;
-            if (grid.role(spot.x(), y, spot.z()) == Role.CLEAR && grid.role(spot.x(), y + 1, spot.z()) == Role.FLOOR
+            if (open(spot.x(), y, spot.z()) && grid.role(spot.x(), y + 1, spot.z()) == Role.FLOOR
                     && grid.role(spot.x(), room.y, spot.z()).matter() == Role.Matter.OPEN) {
                 grid.set(spot.x(), y, spot.z(), Role.LAMP);
                 return;
@@ -346,8 +384,7 @@ public final class Furnishing {
     /** A pot of flowers on the table at the spot where a window is over it; else a lantern, in a house that can afford the oil. */
     private void light(Room room, Spot table) {
         int y = room.y + 1;
-        if (grid.role(table.x(), room.y, table.z()) != Role.TABLE || grid.role(table.x(), y, table.z()) != Role.CLEAR
-                || !indoors.contains(new Indoors.Cell(table.x(), y, table.z()))) {
+        if (grid.role(table.x(), room.y, table.z()) != Role.TABLE || !open(table.x(), y, table.z())) {
             return;
         }
         if (windowed(table, y)) {
@@ -378,7 +415,7 @@ public final class Furnishing {
      * passage). Each room so made gets a light of its own. Taken back whole if the structure is
      * no longer sound with it.
      */
-    private void divide(Use use) {
+    private void divide() {
         var before = grid.copy();
         var places = new ArrayList<>(anchors);
         int ground = rooms().stream().mapToInt(room -> room.y).min().orElse(1);
@@ -386,7 +423,7 @@ public final class Furnishing {
         for (int round = 0; cut && round < 6; round++) {
             cut = false;
             for (var room : rooms()) {
-                if (room.y > ground && cut(room, use)) {
+                if (room.y > ground && cut(room)) {
                     cut = true;
                     break;
                 }
@@ -399,95 +436,85 @@ public final class Furnishing {
         }
     }
 
-    private boolean cut(Room room, Use use) {
-        int want = use == Use.TAVERN ? 1 : 2;
-        if (room.beds.size() <= (use == Use.TAVERN ? 0 : 2)) {
+    /** A wall of boards across a room and the door in it: the part it leaves with the stairs, and the part it shuts off. */
+    private record Cut(List<Spot> wall, Spot door, Facing across, Set<Spot> near, Set<Spot> far, int score) {
+    }
+
+    /** Cuts a room in two with the best wall there is for it; false if it is to stay whole. */
+    private boolean cut(Room room) {
+        if (room.beds.size() <= (use.landingSleeps ? use.bedsToARoom : 0)) {
             return false;
         }
-        Spot home = null;
-        for (var spot : room.cells) {
-            if (landing[grid.index(spot.x(), room.y, spot.z())]) {
-                home = spot;
-                break;
-            }
+        var cut = room.cells.stream()
+                .filter(spot -> landing[grid.index(spot.x(), room.y, spot.z())])
+                .findFirst()
+                .flatMap(home -> room.cells.stream()
+                        .flatMap(from -> ALONG.stream().map(along -> cut(room, home, from, along)))
+                        .flatMap(Optional::stream)
+                        .reduce((best, other) -> other.score() < best.score() ? other : best));
+        cut.ifPresent(found -> build(room, found));
+        return cut.isPresent();
+    }
+
+    /**
+     * The wall from the solid behind {@code from} straight {@code along} to the next solid, if it
+     * makes two rooms that work: each big enough and in one piece, beds behind it (and before it,
+     * where the landing is slept in), a place for a door with floor on both sides, and every bed
+     * still walked to from the stairs. The nearer its far room is to the beds it is for, and the
+     * evener the two parts (or the smaller the guest's room), the better.
+     */
+    private Optional<Cut> cut(Room room, Spot home, Spot from, Facing along) {
+        var behind = from.towards(along.rotated(2));
+        if (room.cells.contains(behind) || !grid.role(behind.x(), room.y, behind.z()).solid()) {
+            return Optional.empty();
         }
-        if (home == null) {
-            return false;
+        var wall = new ArrayList<Spot>();
+        var end = from;
+        for (; wallable(room, end); end = end.towards(along)) {
+            wall.add(end);
         }
-        List<Spot> bestRun = null;
-        Spot bestDoor = null;
-        Facing bestAcross = null;
-        Set<Spot> bestNear = null;
-        int bestScore = Integer.MAX_VALUE;
-        for (var start : room.cells) {
-            for (var along : List.of(Facing.EAST, Facing.SOUTH)) {
-                var behind = start.towards(along.rotated(2));
-                if (room.cells.contains(behind) || !grid.role(behind.x(), room.y, behind.z()).solid()) {
-                    continue;
-                }
-                var run = new ArrayList<Spot>();
-                var end = start;
-                while (wallable(room, end)) {
-                    run.add(end);
-                    end = end.towards(along);
-                }
-                if (run.size() < 2 || room.cells.contains(end) || !grid.role(end.x(), room.y, end.z()).solid()) {
-                    continue;
-                }
-                var near = reach(room, home, run);
-                var far = new LinkedHashSet<>(room.cells);
-                far.removeAll(run);
-                far.removeAll(near);
-                if (near.size() < SMALLEST_CUT || far.size() < SMALLEST_CUT || !reach(room, far.iterator().next(), run).equals(far)) {
-                    continue;
-                }
-                int bedsFar = (int) room.beds.stream().filter(bed -> far.contains(new Spot(bed.x(), bed.z()))).count();
-                int bedsNear = room.beds.size() - bedsFar;
-                if (bedsFar == 0 || (use == Use.HOUSE && bedsNear == 0)) {
-                    continue;
-                }
-                var across = along.rotated(1);
-                Spot door = null;
-                for (var spot : run) {
-                    var one = spot.towards(across);
-                    var other = spot.towards(across.rotated(2));
-                    if (bare(room, one, 1, 1) && bare(room, other, 1, 1)
-                            && (door == null || spot.distanceTo(home) < door.distanceTo(home))) {
-                        door = spot;
-                    }
-                }
-                if (door == null) {
-                    continue;
-                }
-                int score = 20 * Math.abs(bedsFar - want) + (use == Use.HOUSE ? Math.abs(near.size() - far.size()) : far.size());
-                if (score < bestScore) {
-                    bestScore = score;
-                    bestRun = run;
-                    bestDoor = door;
-                    bestAcross = across;
-                    bestNear = near;
-                }
-            }
+        if (wall.size() < 2 || room.cells.contains(end) || !grid.role(end.x(), room.y, end.z()).solid()) {
+            return Optional.empty();
         }
-        if (bestRun == null) {
-            return false;
+        var near = reach(room, home, wall);
+        var far = new LinkedHashSet<>(room.cells);
+        far.removeAll(wall);
+        far.removeAll(near);
+        if (near.size() < SMALLEST_CUT || far.size() < SMALLEST_CUT || !reach(room, far.iterator().next(), wall).equals(far)) {
+            return Optional.empty();
         }
-        for (var spot : bestRun) {
+        int bedsFar = (int) room.beds.stream().filter(bed -> far.contains(new Spot(bed.x(), bed.z()))).count();
+        if (bedsFar == 0 || (use.landingSleeps && bedsFar == room.beds.size()) || walked - wall.size() < ROOM_TO_WALK * floor) {
+            return Optional.empty();
+        }
+        var across = along.rotated(1);
+        int evenness = use.landingSleeps ? Math.abs(near.size() - far.size()) : far.size();
+        return wall.stream()
+                .filter(spot -> bare(room, spot.towards(across), 1, 1) && bare(room, spot.towards(across.rotated(2)), 1, 1))
+                .min(Comparator.comparingInt(spot -> spot.distanceTo(home)))
+                .filter(door -> bedsBeside(room, walked(List.of(home),
+                        spot -> spot.equals(door) || (walkable(room, spot) && !wall.contains(spot)))))
+                .map(door -> new Cut(wall, door, across, near, far, 20 * Math.abs(bedsFar - use.bedsToARoom) + evenness));
+    }
+
+    /** Raises the wall to the ceiling, hangs its door, keeps the floor before and behind the door free, and lights both parts. */
+    private void build(Room room, Cut cut) {
+        for (var spot : cut.wall()) {
             for (int y = room.y; grid.role(spot.x(), y, spot.z()) == Role.CLEAR
                     && indoors.contains(new Indoors.Cell(spot.x(), y, spot.z())); y++) {
                 grid.set(spot.x(), y, spot.z(), Role.PARTITION);
             }
         }
-        grid.set(bestDoor.x(), room.y, bestDoor.z(), Role.INNER_DOOR_LOWER, bestAcross);
-        grid.set(bestDoor.x(), room.y + 1, bestDoor.z(), Role.INNER_DOOR_UPPER, bestAcross);
-        keep(bestDoor.towards(bestAcross), room.y);
-        keep(bestDoor.towards(bestAcross.rotated(2)), room.y);
-        var far = new LinkedHashSet<>(room.cells);
-        far.removeAll(bestRun);
-        far.removeAll(bestNear);
-        lit(room, bestNear);
-        lit(room, far);
-        return true;
+        var door = cut.door();
+        grid.set(door.x(), room.y, door.z(), Role.INNER_DOOR_LOWER, cut.across());
+        grid.set(door.x(), room.y + 1, door.z(), Role.INNER_DOOR_UPPER, cut.across());
+        keep(door.towards(cut.across()), room.y);
+        keep(door.towards(cut.across().rotated(2)), room.y);
+        // The boards stand on floor that was walked on; the door's sill is floor still, but not to stand on.
+        floor -= cut.wall().size() - 1;
+        walked -= cut.wall().size();
+        lit(room, cut.near());
+        lit(room, cut.far());
     }
 
     /** Whether a partition may stand on the cell: bare floor of the room, not kept free, with air over it to build in. */
@@ -561,8 +588,7 @@ public final class Furnishing {
                 }
                 keep(spot.towards(into), room.y);
                 int hood = room.y + 2;
-                if (grid.role(spot.x(), hood, spot.z()) == Role.CLEAR && grid.role(stack.x(), hood, stack.z()) == Role.CHIMNEY
-                        && indoors.contains(new Indoors.Cell(spot.x(), hood, spot.z()))) {
+                if (open(spot.x(), hood, spot.z()) && grid.role(stack.x(), hood, stack.z()) == Role.CHIMNEY) {
                     grid.set(spot.x(), hood, spot.z(), Role.HOOD);
                 }
                 for (var side : List.of(wall.rotated(1), wall.rotated(3))) {
@@ -584,8 +610,7 @@ public final class Furnishing {
                 continue;
             }
             keep(spot.at().towards(into), room.y);
-            if (grid.role(spot.at().x(), room.y + 1, spot.at().z()) == Role.CLEAR
-                    && indoors.contains(new Indoors.Cell(spot.at().x(), room.y + 1, spot.at().z()))) {
+            if (open(spot.at().x(), room.y + 1, spot.at().z())) {
                 grid.set(spot.at().x(), room.y + 1, spot.at().z(), Role.HOOD);
             }
             return true;
@@ -675,8 +700,7 @@ public final class Furnishing {
     /** A shelf on the wall over what stands at the spot, where the wall has no window there. */
     private void shelf(Spot under, int y, Facing wall) {
         var beyond = under.towards(wall);
-        if (grid.role(under.x(), y, under.z()) == Role.CLEAR && indoors.contains(new Indoors.Cell(under.x(), y, under.z()))
-                && grid.role(beyond.x(), y, beyond.z()).solid() && !windowed(under, y)) {
+        if (open(under.x(), y, under.z()) && grid.role(beyond.x(), y, beyond.z()).solid() && !windowed(under, y)) {
             grid.set(under.x(), y, under.z(), Role.SHELF, wall.rotated(2));
         }
     }
@@ -705,8 +729,7 @@ public final class Furnishing {
 
     private void taller(Room room, Spot spot) {
         int y = room.y + 1;
-        if (grid.role(spot.x(), y, spot.z()) == Role.CLEAR && !windowed(spot, y)
-                && indoors.contains(new Indoors.Cell(spot.x(), y, spot.z()))) {
+        if (open(spot.x(), y, spot.z()) && !windowed(spot, y)) {
             grid.set(spot.x(), y, spot.z(), Role.BOOKSHELF);
         }
     }
@@ -808,6 +831,15 @@ public final class Furnishing {
         return false;
     }
 
+    /**
+     * Whether something may be put in the cell over a piece of furniture: empty air of the house,
+     * and not kept free (a case of books two high beside a stair stands in the climber's way as
+     * one on the floor does).
+     */
+    private boolean open(int x, int y, int z) {
+        return grid.role(x, y, z) == Role.CLEAR && !kept[grid.index(x, y, z)] && indoors.contains(new Indoors.Cell(x, y, z));
+    }
+
     /** Whether the cell is floor of the room with nothing on it, and not one kept free. */
     private boolean free(Room room, Spot spot) {
         return room.cells.contains(spot) && grid.role(spot.x(), room.y, spot.z()) == Role.CLEAR
@@ -842,26 +874,52 @@ public final class Furnishing {
         return stretches;
     }
 
+    /**
+     * Whether every bed of the room has a cell beside it that is walked to from the room's ways in.
+     * A free cell is not enough: beds and a stair's block can close a corner of floor off, and the
+     * cell beside a bed there is no way to it.
+     */
     private boolean bedsReached(Room room) {
-        for (var bed : room.beds) {
-            var foot = new Spot(bed.x(), bed.z());
-            boolean beside = false;
-            for (var cell : List.of(foot, foot.towards(bed.facing()))) {
-                for (var side : Facing.values()) {
-                    beside |= walkable(room, cell.towards(side));
-                }
-            }
-            if (!beside) {
-                return false;
-            }
-        }
-        return true;
+        var waysIn = room.cells.stream().filter(spot -> walkable(room, spot) && kept[grid.index(spot.x(), room.y, spot.z())]).toList();
+        return bedsBeside(room, walked(waysIn, spot -> walkable(room, spot)));
     }
 
-    /** Whether the cell is the room's and a wall stands beside it on the {@code wall} side. */
+    /** The floor walked to from {@code from} over the cells that let one {@code through}. */
+    private static Set<Spot> walked(List<Spot> from, Predicate<Spot> through) {
+        var reached = new LinkedHashSet<>(from);
+        var queue = new ArrayDeque<>(from);
+        while (!queue.isEmpty()) {
+            var spot = queue.poll();
+            for (var side : Facing.values()) {
+                var next = spot.towards(side);
+                if (through.test(next) && reached.add(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+        return reached;
+    }
+
+    /** Whether every bed of the room has a cell of {@code floor} beside it. */
+    private static boolean bedsBeside(Room room, Set<Spot> floor) {
+        return room.beds.stream().allMatch(bed -> beside(bed).anyMatch(floor::contains));
+    }
+
+    /** The cells round a bed, its foot and its head. */
+    private static Stream<Spot> beside(Anchor bed) {
+        var foot = new Spot(bed.x(), bed.z());
+        return Stream.of(foot, foot.towards(bed.facing())).flatMap(cell -> Arrays.stream(Facing.values()).map(cell::towards));
+    }
+
+    /**
+     * Whether the cell is the room's and a wall stands beside it on the {@code wall} side: solid as
+     * high as one stands, not a counter or a stair's block (what is put against it leans on it, and
+     * a hood over an oven hangs from it).
+     */
     private boolean against(Room room, Spot spot, Facing wall) {
         var beyond = spot.towards(wall);
-        return room.cells.contains(spot) && !room.cells.contains(beyond) && grid.role(beyond.x(), room.y, beyond.z()).solid();
+        return room.cells.contains(spot) && !room.cells.contains(beyond) && grid.role(beyond.x(), room.y, beyond.z()).solid()
+                && grid.role(beyond.x(), room.y + 1, beyond.z()).solid();
     }
 
     private boolean cornered(Room room, WallSpot spot) {
@@ -911,9 +969,9 @@ public final class Furnishing {
     }
 
     /**
-     * The cells nothing may stand on: beside every door (two deep inside the way in), round the
-     * foot and the head of every stair, where one stands to work, and beside what is worked at or
-     * opened.
+     * The cells nothing may stand on: beside every door, the way in (two deep, or all the way to
+     * the far wall where it is an aisle), round the foot and the head of every stair, where one
+     * stands to work, and beside what is worked at or opened.
      */
     private void keep() {
         for (int y = 1; y < grid.height(); y++) {
@@ -942,11 +1000,7 @@ public final class Furnishing {
         for (var anchor : anchors) {
             var at = new Spot(anchor.x(), anchor.z());
             switch (anchor.kind()) {
-                case ENTRANCE -> {
-                    var in = anchor.facing().rotated(2);
-                    keep(at.towards(in), anchor.y());
-                    keep(at.towards(in).towards(in), anchor.y());
-                }
+                case ENTRANCE -> wayIn(at, anchor.facing().rotated(2), anchor.y());
                 case WORK_SPOT, LOOKOUT, MUSTER -> keep(at, anchor.y());
                 case WORKSTATION, STORAGE -> {
                     for (var side : Facing.values()) {
@@ -956,6 +1010,16 @@ public final class Furnishing {
                 default -> {
                 }
             }
+        }
+    }
+
+    /** Keeps the way in from a door free: as far as the use asks, and no further than the first thing that stands in it. */
+    private void wayIn(Spot door, Facing in, int y) {
+        int deep = use.aisle ? Math.max(grid.width(), grid.depth()) : WAY_IN;
+        var spot = door.towards(in);
+        for (int step = 0; step < deep && grid.holds(spot.x(), y, spot.z()) && !grid.role(spot.x(), y, spot.z()).solid(); step++) {
+            keep(spot, y);
+            spot = spot.towards(in);
         }
     }
 

@@ -27,6 +27,11 @@ class ChurchGeneratorTest {
     }
 
     /** The footprints tried at each grade: every span, short, middling and long naves. */
+    /** Whether one walks through the cell: empty, or a rug underfoot. */
+    private static boolean walked(Role role) {
+        return role == Role.CLEAR || Furnishing.RUGS.contains(role);
+    }
+
     private static List<int[]> footprints() {
         var found = new ArrayList<int[]>();
         for (int span = 7; span <= 11; span++) {
@@ -111,12 +116,21 @@ class ChurchGeneratorTest {
                 int x = door.x() + in.dx();
                 int z = door.z() + in.dz();
                 int clear = 0;
-                while (grid.role(x, 1, z) == Role.CLEAR && grid.role(x, 2, z) == Role.CLEAR) {
+                var runner = new ArrayList<Houses.Cell>();
+                // Nothing stands in the aisle; the runner lies along it and is walked over.
+                while (walked(grid.role(x, 1, z)) && grid.role(x, 2, z) == Role.CLEAR) {
                     assertThat(grid.role(x, 0, z)).as(what).isEqualTo(Role.FLOOR);
+                    if (grid.role(x, 1, z) != Role.CLEAR) {
+                        runner.add(new Houses.Cell(x, 1, z));
+                    }
                     clear++;
                     x += in.dx();
                     z += in.dz();
                 }
+                // The runner is the church's only rug, and all of it is in the aisle.
+                assertThat(runner).as(what).hasSizeGreaterThanOrEqualTo(2);
+                assertThat(Furnishing.RUGS.stream().flatMap(rug -> Houses.cells(grid, rug).stream())).as(what)
+                        .containsExactlyInAnyOrderElementsOf(runner);
                 // The aisle ends at the sanctuary's step, which leads on to the altar.
                 assertThat(clear).as(what).isGreaterThanOrEqualTo(footprint[1] / 3);
                 assertThat(grid.role(x, 1, z)).as(what).isEqualTo(Role.MASONRY_SLAB);

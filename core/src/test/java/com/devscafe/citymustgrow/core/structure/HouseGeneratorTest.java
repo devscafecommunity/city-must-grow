@@ -351,7 +351,8 @@ class HouseGeneratorTest {
                     assertThat(grid.role(window.x(), 3, window.z())).as(what).isIn(Role.WALL, Role.BEAM, Role.GABLE);
                     assertThat(grid.role(window.x() + out.dx(), 2, window.z() + out.dz()).matter()).as(what)
                             .isEqualTo(Role.Matter.OPEN);
-                    assertThat(grid.role(window.x() - out.dx(), 2, window.z() - out.dz())).as(what).isEqualTo(Role.CLEAR);
+                    // Nothing stands before it inside but a pot of flowers on what is under the sill.
+                    assertThat(grid.role(window.x() - out.dx(), 2, window.z() - out.dz())).as(what).isIn(Role.CLEAR, Role.POT);
                 }
             }
         }

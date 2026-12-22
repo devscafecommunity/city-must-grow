@@ -487,6 +487,30 @@
     },
     "minecraft:torch": {
       "minecraft:coal": 0.25
+    },
+    "minecraft:oak_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:spruce_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:birch_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:jungle_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:acacia_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:dark_oak_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:mangrove_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:cherry_shelf": {
+      "#minecraft:logs": 1.0
     }
   }
 }

@@ -89,7 +89,9 @@ class EmissionTest {
                 .isEqualTo(Houses.cells(grid, Role.ROOF).size() + Houses.cells(grid, Role.SEAT).size());
         assertThat(bill.get(ResourceId.parse("cobblestone")))
                 .isEqualTo(Houses.cells(grid, Role.PLINTH).size() + Houses.cells(grid, Role.BASE).size());
-        assertThat(bill.get(ResourceId.parse("stone_bricks"))).isEqualTo(Houses.cells(grid, Role.CHIMNEY).size());
+        // The stack and the hood over the hearth are of one stone.
+        assertThat(bill.get(ResourceId.parse("stone_bricks")))
+                .isEqualTo(Houses.cells(grid, Role.CHIMNEY).size() + Houses.cells(grid, Role.HOOD).size());
         assertThat(bill).doesNotContainKey(ResourceId.parse("air"));
         assertThat(bill.values()).allMatch(amount -> amount > 0);
     }

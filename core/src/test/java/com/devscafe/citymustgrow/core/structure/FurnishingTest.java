@@ -35,6 +35,42 @@ class FurnishingTest {
         return houses;
     }
 
+    /** Houses with more beds than a storey sleeps in one room: where the pass has rooms to divide. */
+    private static List<StructurePlan> crowded() {
+        var houses = new ArrayList<StructurePlan>();
+        for (var palette : PALETTES) {
+            for (int size = 7; size <= 13; size += 2) {
+                for (long seed = 1; seed <= 8; seed++) {
+                    var recipe = new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, size, size + 2, 2, 4, palette, seed);
+                    if (Structures.generate(recipe) instanceof Outcome.Built built) {
+                        houses.add(built.plan());
+                    }
+                }
+            }
+        }
+        assertThat(houses).hasSizeGreaterThan(100);
+        return houses;
+    }
+
+    private static List<StructurePlan> taverns() {
+        var taverns = new ArrayList<StructurePlan>();
+        for (var palette : PALETTES) {
+            for (int size = 9; size <= 13; size += 2) {
+                for (int floors = 1; floors <= 2; floors++) {
+                    for (long seed = 1; seed <= 6; seed++) {
+                        var recipe = new StructureRecipe(TavernGenerator.TYPE, TavernGenerator.VERSION, size, size + 2, floors,
+                                2 * floors, palette, seed);
+                        if (Structures.generate(recipe) instanceof Outcome.Built built) {
+                            taverns.add(built.plan());
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(taverns).hasSizeGreaterThan(100);
+        return taverns;
+    }
+
     private static List<int[]> cells(Grid grid, Role role) {
         var cells = new ArrayList<int[]>();
         for (int y = 0; y < grid.height(); y++) {
@@ -97,6 +133,68 @@ class FurnishingTest {
                 }
             }
         }
+    }
+
+    /**
+     * The pass gives the structure back as it was if what it put breaks one of its checks, so a
+     * mistake of the pass shows as a house with nothing in it, not as a flaw. None is left so: a
+     * crowded house keeps a way to every bed, and what a tavern's oven wears hangs from a wall.
+     */
+    @Test
+    void no_crowded_house_and_no_tavern_is_left_a_bare_box() {
+        for (var plan : crowded()) {
+            var what = plan.recipe().id() + "\n" + plan.grid().render();
+            assertThat(Measures.of(plan).get(Measures.FURNISHINGS)).as(what).isGreaterThanOrEqualTo(3);
+            assertThat(Measures.of(plan).get(Measures.FREE_FLOOR)).as(what).isGreaterThanOrEqualTo(Furnishing.ROOM_TO_WALK);
+        }
+        for (var plan : taverns()) {
+            var what = plan.recipe().id() + "\n" + plan.grid().render();
+            // What only the pass puts: the tavern's own tables and seats are there before it.
+            assertThat(cells(plan.grid(), Role.CHEST).size() + cells(plan.grid(), Role.HEARTH).size()
+                    + cells(plan.grid(), Role.FURNACE).size()).as(what).isPositive();
+            assertThat(VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER, AgentProfile.PLAYER))).as(what).isEmpty();
+        }
+    }
+
+    @Test
+    void a_wall_of_boards_has_a_door_one_walks_through_and_a_light_in_every_bedroom() {
+        int dividedTaverns = 0;
+        int dividedHouses = 0;
+        var taverns = taverns();
+        var all = new ArrayList<>(taverns);
+        all.addAll(crowded());
+        for (var plan : all) {
+            var grid = plan.grid();
+            var what = plan.recipe().id() + "\n" + grid.render();
+            var doors = cells(grid, Role.INNER_DOOR_LOWER);
+            assertThat(doors.isEmpty()).as(what).isEqualTo(cells(grid, Role.PARTITION).isEmpty());
+            if (doors.isEmpty()) {
+                continue;
+            }
+            dividedTaverns += plan.recipe().type().equals(TavernGenerator.TYPE) ? 1 : 0;
+            dividedHouses += plan.recipe().type().equals(HouseGenerator.TYPE) ? 1 : 0;
+            for (var door : doors) {
+                var through = grid.facing(door[0], door[1], door[2]);
+                assertThat(grid.role(door[0], door[1] + 1, door[2])).as(what).isEqualTo(Role.INNER_DOOR_UPPER);
+                for (var side : List.of(through, through.rotated(2))) {
+                    assertThat(grid.role(door[0] + side.dx(), door[1], door[2] + side.dz()).matter()).as(what).isEqualTo(Role.Matter.OPEN);
+                }
+            }
+            // The boards go up to what is over them: no gap to look through over the wall.
+            for (var board : cells(grid, Role.PARTITION)) {
+                assertThat(grid.role(board[0], board[1] + 1, board[2])).as(what).isNotEqualTo(Role.CLEAR);
+            }
+            // A house's wall leaves sleepers on both sides of it; a tavern's may shut all its guests off the landing.
+            boolean house = plan.recipe().type().equals(HouseGenerator.TYPE);
+            var slept = Furnishing.rooms(plan).stream().filter(room -> room.y == doors.getFirst()[1] && !room.beds.isEmpty()).toList();
+            assertThat(slept).as(what).hasSizeGreaterThanOrEqualTo(house ? 2 : 1);
+            for (var room : slept) {
+                assertThat(room.cells.stream().filter(spot -> grid.role(spot.x(), room.y, spot.z()) == Role.LIGHT)).as(what).isNotEmpty();
+            }
+        }
+        // Every guest has a room where the storey has the floor for it; a house only where its beds leave a wall room.
+        assertThat(dividedTaverns * 10).isGreaterThanOrEqualTo(taverns.size() * 8);
+        assertThat(dividedHouses).isGreaterThanOrEqualTo(10);
     }
 
     @Test
