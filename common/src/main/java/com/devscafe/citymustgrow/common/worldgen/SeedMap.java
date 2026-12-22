@@ -22,8 +22,9 @@ import net.minecraft.world.level.levelgen.RandomState;
 /**
  * The plan of a region's villages drawn from the seed alone (playtest 2026-12-22: seeing the plan
  * without walking the world): the land as the noise sketches it (water, height, a tint by biome),
- * every start the game's placement gives (a grey cross), the site its survey chose (a disc, larger
- * and warmer the higher the level) or why it has none (a red cross and the reason's first letter),
+ * the site each start's survey chose (a disc, larger and warmer the higher the level) or why a
+ * start in a village's biome has none (a red cross and the reason's first letter; faint where the
+ * game itself starts no village),
  * a line from each village to its nearest neighbour, and each capital ringed in gold with lines to
  * the two villages nearest it, the allies a kingdom asks. Nothing is generated or loaded.
  */
@@ -33,6 +34,8 @@ public final class SeedMap {
     static final int SAMPLES = 200;
     /** Pixels a sample is drawn as. */
     static final int SCALE = 4;
+    /** Letters of the legend to a line. */
+    private static final int LEGEND_WIDTH = 125;
     /** The allies a capital is drawn with. */
     static final int ALLIES = GrownVillage.CAPITAL_ALLIES;
 
@@ -93,17 +96,21 @@ public final class SeedMap {
             if (cell.survey().site().isEmpty()) {
                 var why = cell.survey().refusal().name().toLowerCase(Locale.ROOT);
                 refused.merge(why, 1, Integer::sum);
+                if (!cell.survey().biome()) {
+                    // Where the game itself starts no village (sea, forest, mountains): a faint mark, they are most of the map.
+                    pen.setColor(new Color(0, 0, 0, 90));
+                    pen.setStroke(new BasicStroke(1));
+                    pen.drawLine(sx - 2, sz - 2, sx + 2, sz + 2);
+                    pen.drawLine(sx - 2, sz + 2, sx + 2, sz - 2);
+                    continue;
+                }
                 pen.setColor(new Color(0xD50000));
                 pen.setStroke(new BasicStroke(2));
-                pen.drawLine(sx - 4, sz - 4, sx + 4, sz + 4);
-                pen.drawLine(sx - 4, sz + 4, sx + 4, sz - 4);
-                pen.drawString(why.substring(0, 1).toUpperCase(Locale.ROOT), sx + 6, sz + 4);
+                pen.drawLine(sx - 5, sz - 5, sx + 5, sz + 5);
+                pen.drawLine(sx - 5, sz + 5, sx + 5, sz - 5);
+                pen.drawString(why.substring(0, 1).toUpperCase(Locale.ROOT), sx + 7, sz + 4);
                 continue;
             }
-            pen.setColor(Color.DARK_GRAY);
-            pen.setStroke(new BasicStroke(1));
-            pen.drawLine(sx - 3, sz, sx + 3, sz);
-            pen.drawLine(sx, sz - 3, sx, sz + 3);
             int level = village.levelAt(registries, seed, cell.start(), generator, random);
             var isolation = village.isolation(registries, seed, cell.start(), generator, random).orElseThrow();
             marks.add(new Mark(cell.start(), cell.survey().site().orElseThrow(), level, isolation));
@@ -151,11 +158,17 @@ public final class SeedMap {
     }
 
     private static void legend(java.awt.Graphics2D pen, String summary, long seed, int x, int z, int radius) {
-        var lines = List.of("seed %d, %d blocks round %d %d".formatted(seed, radius, x, z), summary,
-                "disc = village (number and colour: level 1-6); gold ring and dashes = capital and its two nearest villages;",
-                "grey + = the game's start; red x = no village (W water, B below sea, S steep, N no land, biome); line = nearest neighbour");
-        pen.setColor(new Color(0, 0, 0, 170));
-        pen.fillRect(0, 0, 790, 14 * lines.size() + 6);
+        var lines = new ArrayList<String>();
+        lines.add("seed %d, %d blocks round %d %d (north up; from %d %d to %d %d)".formatted(seed, radius, x, z, x - radius, z - radius,
+                x + radius, z + radius));
+        for (int from = 0; from < summary.length(); from += LEGEND_WIDTH) {
+            lines.add(summary.substring(from, Math.min(summary.length(), from + LEGEND_WIDTH)));
+        }
+        lines.add("disc = village, at its surveyed site (number and colour: level 1-6); white line = its nearest neighbour;");
+        lines.add("gold ring and dashes = a capital and the two villages nearest it; red X = a start in a village's biome with no");
+        lines.add("site (W water, B below sea, S steep, N no land); faint x = a start where the game starts no village (biome)");
+        pen.setColor(new Color(0, 0, 0, 185));
+        pen.fillRect(0, 0, 800, 14 * lines.size() + 6);
         pen.setColor(Color.WHITE);
         for (int i = 0; i < lines.size(); i++) {
             pen.drawString(lines.get(i), 4, 14 * (i + 1));

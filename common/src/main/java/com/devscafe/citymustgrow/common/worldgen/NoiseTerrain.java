@@ -8,7 +8,8 @@ import net.minecraft.world.level.levelgen.RandomState;
 /**
  * The land as the world's generator shapes it, before anything stands on it (no trees, no
  * buildings): what a generated village's dry run plans on. Read every {@link #STEP} blocks, each
- * sample once (the generator's noise is costly), and the heights between them drawn as a plane; a
+ * sample once (the generator's noise is costly) and by the {@link #probe} of its density, never by
+ * making a column, and the heights between them drawn as a plane; a
  * column is water or lava as its nearest sample is. The structure's terrain adaptation shapes the
  * ground round the buildings, and the village repairs what is amiss once it lives.
  */
@@ -77,7 +78,10 @@ public final class NoiseTerrain implements Terrain {
 
     /** One column, as the generator makes it. */
     private Column read(int x, int z) {
-        return read(generator, random, height, x, z);
+        // The probe, not the column the generator makes: measured some twenty times cheaper and within two
+        // blocks nine times in ten, and reading the land was nearly all a village's growing cost (playtest
+        // 2026-12-22: 6 to 40 s a village). The structure's terrain adaptation fits the ground to what is built.
+        return probe(generator, random, height, x, z);
     }
 
     /**
@@ -152,7 +156,7 @@ public final class NoiseTerrain implements Terrain {
     }
 
     /** One column of {@code generator}'s land: its highest block, and what lies on it. */
-    static Column read(ChunkGenerator generator, RandomState random, LevelHeightAccessor height, int x, int z) {
+    public static Column read(ChunkGenerator generator, RandomState random, LevelHeightAccessor height, int x, int z) {
         // The highest block of the column (the land's top, as the live world's terrain reads it).
         // Read from the column alone: asking the generator for the height as well costs its noise twice.
         var column = generator.getBaseColumn(x, z, height, random);

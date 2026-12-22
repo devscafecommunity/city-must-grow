@@ -38,6 +38,42 @@ public final class IsolationDebug {
     private IsolationDebug() {
     }
 
+    /**
+     * {@code /citymustgrow debug seedmap [radius] [x z]}: the plan of the villages round here (or
+     * round {@code x z}: the console has no place of its own) drawn from the seed alone
+     * ({@link com.devscafe.citymustgrow.common.worldgen.SeedMap}) and written as a PNG in the server's
+     * folder; nothing is generated.
+     */
+    public static LiteralArgumentBuilder<CommandSourceStack> seedMap() {
+        return literal("seedmap")
+                .executes(ctx -> seedMap(ctx, DEFAULT_RADIUS, null))
+                .then(argument("radius", IntegerArgumentType.integer(VillageNeighbours.REACH / 4, MOST_RADIUS))
+                        .executes(ctx -> seedMap(ctx, IntegerArgumentType.getInteger(ctx, "radius"), null))
+                        .then(argument("x", IntegerArgumentType.integer()).then(argument("z", IntegerArgumentType.integer())
+                                .executes(ctx -> seedMap(ctx, IntegerArgumentType.getInteger(ctx, "radius"),
+                                        new BlockPos(IntegerArgumentType.getInteger(ctx, "x"), 0, IntegerArgumentType.getInteger(ctx, "z")))))));
+    }
+
+    private static int seedMap(CommandContext<CommandSourceStack> context, int radius, BlockPos centre) {
+        var level = context.getSource().getLevel();
+        var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(BuiltinStructures.VILLAGE_PLAINS);
+        if (!(structure instanceof VillageStructure village) || VillageNeighbours.of(level.registryAccess(), village).isEmpty()) {
+            return fail(context, "the plains village is not ours here, or is placed by no set spread at random");
+        }
+        var here = new ChunkPos(centre != null ? centre : BlockPos.containing(context.getSource().getPosition()));
+        var drawn = com.devscafe.citymustgrow.common.worldgen.SeedMap.draw(village, level.registryAccess(), level.getSeed(), here, radius,
+                level.getChunkSource().getGenerator(), level.getChunkSource().randomState());
+        var file = level.getServer().getServerDirectory().resolve("seedmap_%d_%d_%d_r%d.png".formatted(level.getSeed(),
+                here.getMiddleBlockX(), here.getMiddleBlockZ(), radius)).toAbsolutePath().normalize();
+        try {
+            javax.imageio.ImageIO.write(drawn.image(), "png", file.toFile());
+        } catch (java.io.IOException failed) {
+            return fail(context, "could not write " + file + ": " + failed.getMessage());
+        }
+        context.getSource().sendSuccess(() -> Component.literal(PREFIX + drawn.summary() + "\nwritten to " + file), false);
+        return drawn.villages().size();
+    }
+
     /** The {@code isolation} branch of {@code /citymustgrow debug}. */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return literal("isolation")
