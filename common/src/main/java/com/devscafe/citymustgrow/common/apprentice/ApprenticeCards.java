@@ -54,6 +54,9 @@ public final class ApprenticeCards {
     public static final long OTHER_MASTER = -7003;
     /** The craft's book bought again by someone who lost theirs. */
     public static final long BOOK = -7004;
+    /** The village's armoury, buying a ranked smith's work. */
+    public static final long ARMOURY = -7005;
+    private static final com.devscafe.citymustgrow.api.ResourceId EMERALD = com.devscafe.citymustgrow.api.ResourceId.parse("emerald");
     /** What an offer to be taken on is taken by: this and the craft's id. */
     public static final String ORIGIN = "apprentice:";
     /** A chapter with no days to keep, as a mission's days. */
@@ -193,6 +196,9 @@ public final class ApprenticeCards {
         if (asks(craft, now, CraftEvent.DELIVER, "to", "armoury")) {
             choices.add(act("armoury"));
         }
+        if (sells(player, craft)) {
+            choices.add(act("sell"));
+        }
         if (lacksBook(player, craft)) {
             choices.add(act("book"));
         }
@@ -244,6 +250,48 @@ public final class ApprenticeCards {
         return true;
     }
 
+    /** Whether the armoury buys from {@code player}: a journeyman or a master of the smith's craft. */
+    public static boolean sells(ServerPlayer player, Craft craft) {
+        return craft.id().equals(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.ID)
+                && Apprentices.rank(player, craft.id()).atLeast(com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN);
+    }
+
+    private static QuestView armoury(Craft craft, Village village, Inhabitant person) {
+        return new QuestView(ARMOURY, ORIGIN + craft.id(), spoken(craft.key("armoury")), spoken(craft.key("sell.offer")), village.name(),
+                person.fullName(), List.of(), List.of(act("sell")), NO_HURRY, QuestView.State.ACTIVE, QuestView.NOTHING);
+    }
+
+    /**
+     * The armoury of {@code village} buys the weapon in {@code player}'s main hand: only a weapon of
+     * the player's own making, of common make or better, while the garrison lacks one like it or the
+     * stock is short ({@code SmithOrders#wants}), and only when the village's own emeralds pay what
+     * it is worth ({@code SmithsCraft#worth}). Returns the line the smith says to it ({@code sell.sold} when bought).
+     */
+    public static String sell(ServerPlayer player, ServerLevel level, Village village) {
+        var held = player.getMainHandItem();
+        var recipe = com.devscafe.citymustgrow.common.weapon.WeaponItem.recipe(held);
+        int worth = recipe.filter(made -> made.maker().equals(player.getGameProfile().name()))
+                .flatMap(made -> com.devscafe.citymustgrow.common.weapon.Armouries.current().family(made.family())
+                        .map(family -> com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(family, made.material(), made.quality())))
+                .orElse(0);
+        if (worth <= 0) {
+            return "sell.not_wanted";
+        }
+        var racks = com.devscafe.citymustgrow.common.smith.ArmourySavedData.of(level);
+        if (!com.devscafe.citymustgrow.core.weapon.SmithOrders.wants(com.devscafe.citymustgrow.common.smith.SmithWork.wanted(level, village),
+                racks.weapons(village.id()), recipe.get())) {
+            return "sell.no_demand";
+        }
+        if (!village.stockpile().tryWithdraw(EMERALD, worth)) {
+            return "sell.no_coin";
+        }
+        level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE).save(village);
+        racks.deliver(village.id(), recipe.get());
+        held.shrink(1);
+        player.getInventory().placeItemBackInInventory(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD, worth));
+        return "sell.sold";
+    }
+
     private static QuestView offer(Craft craft, Village village, Inhabitant person) {
         return new QuestView(0, ORIGIN + craft.id(), spoken(craft.key("path")), spoken(craft.key("offer")), village.name(),
                 person.fullName(), List.of(), List.of(), NO_HURRY, QuestView.State.OFFERED, QuestView.NOTHING);
@@ -269,13 +317,23 @@ public final class ApprenticeCards {
             if (!now.get().village().equals(village.id().value().toString())
                     && asks(craft.get(), now.get(), CraftEvent.TALK, "who", Chapter.OTHER_MASTER)) {
                 var chapter = Apprenticeships.chapter(craft.get(), now.get());
-                return List.of(new QuestView(OTHER_MASTER, ORIGIN + craft.get().id(), spoken(craft.get().key(chapter.id() + ".title")),
+                var word = new ArrayList<QuestView>();
+                word.add(new QuestView(OTHER_MASTER, ORIGIN + craft.get().id(), spoken(craft.get().key(chapter.id() + ".title")),
                         spoken(craft.get().key(chapter.id() + ".brief")), village.name(), person.fullName(),
                         steps(craft.get(), now.get(), true), List.of(), NO_HURRY, QuestView.State.ACTIVE, QuestView.NOTHING));
+                if (sells(player, craft.get())) {
+                    word.add(armoury(craft.get(), village, person));
+                }
+                return word;
             }
         }
         var views = new ArrayList<QuestView>();
-        views.add(offer(craft.get(), village, person));
+        if (!Apprentices.ledger(level, player.getUUID()).mastered(craft.get().id())) {
+            views.add(offer(craft.get(), village, person));
+        }
+        if (sells(player, craft.get())) {
+            views.add(armoury(craft.get(), village, person));
+        }
         if (lacksBook(player, craft.get())) {
             views.add(bookAgain(craft.get(), village, person));
         }
@@ -305,7 +363,7 @@ public final class ApprenticeCards {
     /** Whether {@code act} is about an apprenticeship rather than a mission. */
     public static boolean ours(QuestAct act) {
         return act.key().startsWith(ORIGIN) || act.quest() == CHAPTER || act.quest() == PATH || act.quest() == OTHER_MASTER
-                || act.quest() == BOOK;
+                || act.quest() == BOOK || act.quest() == ARMOURY;
     }
 
     private static int standing(ServerLevel level, Village village, Inhabitant person, ServerPlayer player) {
@@ -360,6 +418,10 @@ public final class ApprenticeCards {
             var answer = Apprentices.ask(player, craft, who, village.id().value().toString(), standing(level, village, person, player), gone);
             mindTheRoad(player, craft);
             return Optional.of(Line.of(answer.line()));
+        }
+        if (act.action() == QuestAct.Action.CHOOSE && act.key().equals("sell")) {
+            LEAVING.remove(player);
+            return sells(player, craft) ? Optional.of(Line.of(craft.key(sell(player, level, village)))) : Optional.empty();
         }
         if (act.action() == QuestAct.Action.CHOOSE && act.key().equals("book")) {
             LEAVING.remove(player);
@@ -416,7 +478,14 @@ public final class ApprenticeCards {
                     : chapter.id() + ".remark." + shown.remarks().get(0))));
         }
         if (key.equals("report") || key.startsWith(OPTION)) {
-            var reported = Apprentices.report(player, craft, key.startsWith(OPTION) ? key.substring(OPTION.length()) : "");
+            // The chapter's emeralds are the village's: its chest pays what it has of them.
+            var reported = Apprentices.report(player, craft, key.startsWith(OPTION) ? key.substring(OPTION.length()) : "", owed -> {
+                int paid = (int) village.stockpile().withdrawUpTo(EMERALD, owed);
+                if (paid > 0) {
+                    level.getDataStorage().computeIfAbsent(VillagesSavedData.TYPE).save(village);
+                }
+                return paid;
+            });
             int standing = reported.ended().map(ended -> ended.reward().standing()).orElse(0)
                     + reported.option().map(Chapter.Option::standing).orElse(0);
             moved(level, village, person, player, standing);

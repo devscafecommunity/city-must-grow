@@ -3473,5 +3473,12 @@
   "citymustgrow.guide.man_at_forge.help.quick.7": "Água. Mergulha ao *rubro*, uma vez.",
   "citymustgrow.guide.man_at_forge.help.quick.8": "Cabeças com gume, frias: {grind.from} a {grind.to} passagens.",
   "citymustgrow.guide.man_at_forge.help.quick.9": "Cabeça, guarda, punho, pomo. A cabeça conta {quality.head_weight} vezes.",
-  "citymustgrow.guide.man_at_forge.help.quick.10": "O melhor que hoje fazes sozinho: cabeça de aço, todos os golpes a quente, temperada ao rubro, {grind.from} passagens na mó, com peças forjadas da mesma maneira."
+  "citymustgrow.guide.man_at_forge.help.quick.10": "O melhor que hoje fazes sozinho: cabeça de aço, todos os golpes a quente, temperada ao rubro, {grind.from} passagens na mó, com peças forjadas da mesma maneira.",
+  "citymustgrow.apprentice.act.sell": "Vender ao arsenal a arma que tens na mão",
+  "citymustgrow.apprentice.smith.armoury": "O Arsenal da Vila",
+  "citymustgrow.apprentice.smith.sell.offer": "O arsenal fica com o trabalho de um ferreiro enquanto faltarem armas à guarnição, e a vila paga-o. Põe a arma na mão.",
+  "citymustgrow.apprentice.smith.sell.sold": "Bom trabalho. Vai para o cabide, e aqui tens por ela o dinheiro da vila.",
+  "citymustgrow.apprentice.smith.sell.no_demand": "Os cabides estão cheios e nenhum soldado espera por lâmina. Guarda-a, ou volta quando a guarnição crescer.",
+  "citymustgrow.apprentice.smith.sell.no_coin": "Ficava com ela, mas a arca da vila hoje não a paga. Eu não compro a fiado.",
+  "citymustgrow.apprentice.smith.sell.not_wanted": "O arsenal compra trabalho do próprio ferreiro, e trabalho são. Isso não é uma coisa nem outra."
 }

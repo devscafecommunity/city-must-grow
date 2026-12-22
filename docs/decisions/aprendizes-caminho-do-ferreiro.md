@@ -69,6 +69,31 @@
 - **greet.master** (`greet.master`)
   - pt: Bom dia, colega. Que o teu ferro venha limpo.
   - en: Good day, colleague. May your iron be clean.
+- **sell.offer** (`sell.offer`)
+  - pt: O arsenal fica com o trabalho de um ferreiro enquanto faltarem armas à guarnição, e a vila paga-o. Põe a arma na mão.
+  - en: The armoury takes a smith's own work while the garrison lacks arms, and the village pays for it. Put the weapon in your hand.
+- **sell.sold** (`sell.sold`)
+  - pt: Bom trabalho. Vai para o cabide, e aqui tens por ela o dinheiro da vila.
+  - en: Sound work. It goes on the rack, and here is the village's coin for it.
+- **sell.no_demand** (`sell.no_demand`)
+  - pt: Os cabides estão cheios e nenhum soldado espera por lâmina. Guarda-a, ou volta quando a guarnição crescer.
+  - en: The racks are full and no soldier is waiting on a blade. Keep it, or come back when the garrison grows.
+- **sell.no_coin** (`sell.no_coin`)
+  - pt: Ficava com ela, mas a arca da vila hoje não a paga. Eu não compro a fiado.
+  - en: I would take it, but the village chest cannot pay for it today. I do not buy on a promise.
+- **sell.not_wanted** (`sell.not_wanted`)
+  - pt: O arsenal compra trabalho do próprio ferreiro, e trabalho são. Isso não é uma coisa nem outra.
+  - en: The armoury buys a smith's own work, and sound work. That is neither.
+
+## O que o grau dá
+
+| Grau | Guarnições na bancada | Preço nas bancas dos ferreiros | O arsenal compra-lhe armas |
+|---|---|---|---|
+| apprentice | common | 100% | não |
+| journeyman | balanced | 90% | sim |
+| master | tempered | 75% | sim |
+
+O arsenal paga, do tesouro da vila: 2 esmeraldas por uma arma de haste comum de ferro, 3 por uma arma de quatro peças; ×2 em aço ou melhor; ×2 equilibrada, ×3 temperada, ×4 obra-prima. Nada abaixo de comum.
 
 ## 1. Carvão e Lume / Charcoal and Fire
 

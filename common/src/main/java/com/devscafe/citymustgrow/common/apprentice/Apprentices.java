@@ -273,6 +273,16 @@ public final class Apprentices {
      * is the caller's, from the answer.
      */
     public static Apprenticeships.Reported report(ServerPlayer player, Craft craft, String choice) {
+        return report(player, craft, choice, owed -> owed);
+    }
+
+    /**
+     * The same, the chapter's emeralds coming out of {@code treasury} (the master's village's): it is
+     * asked for what the chapter gives and answers with what it could pay. What a way of settling
+     * the chapter gives beyond that (the traveller's gold) is not the village's and is paid whole.
+     */
+    public static Apprenticeships.Reported report(ServerPlayer player, Craft craft, String choice,
+                                                  java.util.function.IntUnaryOperator treasury) {
         var level = player.level();
         var data = data(level);
         var before = data.ledger(player.getUUID());
@@ -295,7 +305,7 @@ public final class Apprentices {
                 var ended = reported.ended().get();
                 reported.option().ifPresent(option -> tell(player, said(craft, ended.id() + ".chose." + option.id())));
                 tell(player, said(craft, ended.id() + ".done"));
-                pay(player, ended.reward(), reported.option());
+                pay(player, ended.reward(), reported.option(), treasury);
                 reported.rank().ifPresent(rank -> {
                     var gained = Component.translatable("citymustgrow.apprentice.rank_gained",
                             Component.translatable("citymustgrow.apprentice.rank." + rank.key()), said(craft, "name")).withStyle(ChatFormatting.GOLD);
@@ -309,8 +319,10 @@ public final class Apprentices {
         return reported;
     }
 
-    private static void pay(ServerPlayer player, Chapter.Reward reward, Optional<Chapter.Option> option) {
-        int emeralds = reward.emeralds() + option.map(Chapter.Option::emeralds).orElse(0);
+    private static void pay(ServerPlayer player, Chapter.Reward reward, Optional<Chapter.Option> option,
+                            java.util.function.IntUnaryOperator treasury) {
+        int owed = reward.emeralds();
+        int emeralds = (owed > 0 ? Math.clamp(treasury.applyAsInt(owed), 0, owed) : 0) + option.map(Chapter.Option::emeralds).orElse(0);
         if (emeralds > 0) {
             player.getInventory().placeItemBackInInventory(new ItemStack(Items.EMERALD, emeralds));
         }

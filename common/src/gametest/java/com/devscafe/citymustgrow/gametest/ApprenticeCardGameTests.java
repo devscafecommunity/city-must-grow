@@ -52,6 +52,8 @@ import net.minecraft.world.level.block.Blocks;
 final class ApprenticeCardGameTests {
 
     private static final BlockPos AT = new BlockPos(8, 1, 5);
+    private static final com.devscafe.citymustgrow.api.ResourceId EMERALD = com.devscafe.citymustgrow.api.ResourceId.parse("emerald");
+    private static final int TREASURY = 100;
 
     private ApprenticeCardGameTests() {
     }
@@ -67,6 +69,7 @@ final class ApprenticeCardGameTests {
                     level.getGameTime());
             village.census().arrive(village.day());
             village.stockpile().deposit(com.devscafe.citymustgrow.api.ResourceId.parse("bread"), 64);
+            village.stockpile().deposit(EMERALD, TREASURY);
             villages(helper).save(village);
             garrisoned(helper, village);
             return village;
@@ -92,6 +95,8 @@ final class ApprenticeCardGameTests {
             var player = connectPlayer(helper, name);
             var at = helper.absolutePos(AT.above());
             player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            // The hand is the last slot of the bar, so what is put in it never lands on what the player was given.
+            player.getInventory().setSelectedSlot(8);
             return new Fixture(helper, home, away, master, other, masterBody, otherBody, player, Crafts.craft(SmithsCraft.ID).orElseThrow());
         }
 
@@ -158,6 +163,17 @@ final class ApprenticeCardGameTests {
             return VillagerSocial.social(helper.getLevel()).conduct(player.getUUID()).honesty();
         }
 
+        /** The emeralds in the chest of {@code village}, read from the save as the card does. */
+        long treasury(Village village) {
+            return villages(helper).find(village.id()).orElseThrow().stockpile().amount(EMERALD);
+        }
+
+        /** A weapon of the player's own making (or of {@code maker}'s) put in their main hand. */
+        void hold(String family, String material, String quality, String maker) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, WeaponItem.stack(Armouries.current().sample(family, material, quality, 0)
+                    .orElseThrow().madeBy(maker)).orElseThrow());
+        }
+
         int emeralds() {
             return player.getInventory().countItem(Items.EMERALD);
         }
@@ -176,6 +192,9 @@ final class ApprenticeCardGameTests {
             helper.getLevel().getServer().getPlayerList().remove(player);
             masterBody.discard();
             otherBody.discard();
+            var racks = com.devscafe.citymustgrow.common.smith.ArmourySavedData.of(helper.getLevel());
+            racks.forget(home.id());
+            racks.forget(away.id());
             villages(helper).remove(home.id());
             villages(helper).remove(away.id());
         }
@@ -203,6 +222,7 @@ final class ApprenticeCardGameTests {
                     && fixture.choices().equals(List.of("hear", "abandon")), "the master's card should show the chapter: " + chapter);
             fixture.choose("report");
             helper.assertTrue(fixture.now().chapter() == 0, "nothing done, nothing ends");
+            helper.assertFalse(ApprenticeCards.sells(fixture.player(), fixture.craft()), "an apprentice does not sell to the armoury");
 
             // The book lost: only now does the master sell another, for an emerald.
             helper.assertFalse(ApprenticeCards.lacksBook(fixture.player(), fixture.craft()), "with the book in hand none is sold");
@@ -279,10 +299,56 @@ final class ApprenticeCardGameTests {
             helper.assertTrue(fixture.choices().contains("report"), "a chapter done offers to report: " + fixture.choices());
             fixture.choose("report");
             helper.assertTrue(fixture.ledger().rank(SmithsCraft.ID) == Rank.JOURNEYMAN && !fixture.now().without()
-                    && fixture.emeralds() == 4, "the spear should make a journeyman on the road: " + fixture.ledger());
+                    && fixture.emeralds() == 4, "the spear should make a journeyman on the road, paid 4: " + fixture.ledger());
             helper.assertTrue(CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats().getFirst()
                     .equals(new com.devscafe.citymustgrow.protocol.PlayerSheetView.Stat("craft.smith", Rank.JOURNEYMAN.ordinal())),
                     "the sheet should show the rank: " + CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats());
+            helper.assertTrue(fixture.treasury(fixture.home()) == TREASURY - 4, "the chapter's emeralds come out of the village's chest: "
+                    + fixture.treasury(fixture.home()));
+
+            // The armoury buys a journeyman's own work, from the village's emeralds, while it has a use for it.
+            String name = fixture.player().getGameProfile().name();
+            var racks = com.devscafe.citymustgrow.common.smith.ArmourySavedData.of(level);
+            helper.assertTrue(fixture.choices().contains("sell") && fixture.card(fixture.otherBody()).stream()
+                    .anyMatch(view -> view.id() == ApprenticeCards.ARMOURY), "a journeyman may sell at his master's and at any smith's: " + fixture.choices());
+            fixture.hold("spear", "wrought_iron", "balanced", "Outro");
+            fixture.choose("sell");
+            helper.assertTrue(!fixture.player().getMainHandItem().isEmpty() && racks.weapons(fixture.home().id()).isEmpty(), "another's work is not bought");
+            fixture.hold("spear", "wrought_iron", "rusty", name);
+            fixture.choose("sell");
+            helper.assertTrue(!fixture.player().getMainHandItem().isEmpty(), "nor work below common");
+            fixture.hold("spear", "wrought_iron", "balanced", name);
+            fixture.choose("sell");
+            helper.assertTrue(fixture.player().getMainHandItem().isEmpty() && fixture.emeralds() == 4 + 4 && racks.weapons(fixture.home().id()).size() == 1
+                    && fixture.treasury(fixture.home()) == TREASURY - 8, "a balanced iron spear is bought for 4 of the village's emeralds: purse "
+                    + fixture.emeralds() + ", chest " + fixture.treasury(fixture.home()) + ", racks " + racks.weapons(fixture.home().id()).size());
+            // At the other village's smith: its chest is emptied, and it cannot pay.
+            var away = villages(helper).find(fixture.away().id()).orElseThrow();
+            away.stockpile().withdrawUpTo(EMERALD, TREASURY);
+            villages(helper).save(away);
+            fixture.hold("arming_sword", "steel", "balanced", name);
+            fixture.act(fixture.otherBody(), QuestAct.Action.CHOOSE, ApprenticeCards.ARMOURY, "sell");
+            helper.assertTrue(!fixture.player().getMainHandItem().isEmpty() && racks.weapons(fixture.away().id()).isEmpty() && fixture.emeralds() == 8,
+                    "a village that cannot pay does not buy");
+            away.stockpile().deposit(EMERALD, TREASURY);
+            villages(helper).save(away);
+            fixture.act(fixture.otherBody(), QuestAct.Action.CHOOSE, ApprenticeCards.ARMOURY, "sell");
+            helper.assertTrue(fixture.player().getMainHandItem().isEmpty() && fixture.emeralds() == 8 + 12 && fixture.treasury(fixture.away()) == TREASURY - 12,
+                    "a balanced steel sword is worth 12: purse " + fixture.emeralds() + ", chest " + fixture.treasury(fixture.away()));
+            // With the racks full and no soldier waiting, nothing more is bought.
+            fixture.hold("spear", "wrought_iron", "balanced", name);
+            fixture.choose("sell");
+            helper.assertTrue(fixture.player().getMainHandItem().isEmpty() && racks.weapons(fixture.home().id()).size() == 2, "the second fills the stock for sale");
+            fixture.hold("spear", "wrought_iron", "balanced", name);
+            fixture.choose("sell");
+            helper.assertTrue(!fixture.player().getMainHandItem().isEmpty() && racks.weapons(fixture.home().id()).size() == 2
+                    && fixture.emeralds() == 8 + 12 + 4, "with no demand the armoury does not buy: racks " + racks.weapons(fixture.home().id()).size()
+                    + ", purse " + fixture.emeralds());
+            fixture.player().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            fixture.player().getInventory().clearContent();
+            racks.forget(fixture.home().id());
+            racks.forget(fixture.away().id());
+
             helper.assertTrue(fixture.greeting(fixture.masterBody(), fixture.master()).endsWith("smith.greet.journeyman")
                     && fixture.greeting(fixture.otherBody(), fixture.other()).isEmpty(), "a journeyman is greeted by his own master, and by no other: "
                     + fixture.greeting(fixture.masterBody(), fixture.master()) + " / " + fixture.greeting(fixture.otherBody(), fixture.other()));
@@ -290,7 +356,7 @@ final class ApprenticeCardGameTests {
                     && !fixture.stall(fixture.otherBody()).equals(plain), "a journeyman pays a colleague's price: " + plain + " to "
                     + fixture.stall(fixture.otherBody()));
             var word = fixture.card(fixture.otherBody());
-            helper.assertTrue(word.size() == 1 && word.getFirst().id() == ApprenticeCards.OTHER_MASTER && word.getFirst().asksHere(),
+            helper.assertTrue(word.size() == 2 && word.getFirst().id() == ApprenticeCards.OTHER_MASTER && word.getFirst().asksHere(),
                     "the other village's smith should have the word the journeyman came for: " + word);
             fixture.act(fixture.otherBody(), QuestAct.Action.ASK, ApprenticeCards.OTHER_MASTER, "");
             helper.assertTrue(fixture.now().progress("letter") == 1, "the word with the other master should count: " + fixture.now().progress());
@@ -336,7 +402,6 @@ final class ApprenticeCardGameTests {
 
             // The masterpiece, at the new master's card: iron is handed back, steel of one's own is taken, and judged.
             var armoury = Armouries.current();
-            String name = fixture.player().getGameProfile().name();
             fixture.player().setItemInHand(InteractionHand.MAIN_HAND, WeaponItem.stack(armoury.sample("arming_sword", "wrought_iron", "balanced", 0)
                     .orElseThrow().madeBy(name)).orElseThrow());
             fixture.act(fixture.otherBody(), QuestAct.Action.CHOOSE, ApprenticeCards.CHAPTER, "show");

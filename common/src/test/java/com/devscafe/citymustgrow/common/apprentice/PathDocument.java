@@ -58,8 +58,23 @@ final class PathDocument {
                 .append(craft.abandonStanding()).append(" de reputação na vila do mestre\n\n");
         out.append("## Falas gerais do mestre\n\n");
         for (var rest : List.of("offer", "taken_on", "taken_back", "new_master", "colleague", "refuse.bound", "refuse.anothers",
-                "refuse.too_soon", "refuse.unwelcome", "not_yet", "taken", "not_this", "late", "abandon_ask", "stay", "abandon", "book_again", "book_poor", "greet.journeyman", "greet.master")) {
+                "refuse.too_soon", "refuse.unwelcome", "not_yet", "taken", "not_this", "late", "abandon_ask", "stay", "abandon", "book_again", "book_poor", "greet.journeyman", "greet.master", "sell.offer", "sell.sold", "sell.no_demand",
+                "sell.no_coin", "sell.not_wanted")) {
             line(out, rest, craft, rest, portuguese, english);
+        }
+        if (craft.id().equals(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.ID)) {
+            out.append("\n## O que o grau dá\n\n");
+            out.append("| Grau | Guarnições na bancada | Preço nas bancas dos ferreiros | O arsenal compra-lhe armas |\n|---|---|---|---|\n");
+            for (var rank : List.of(Rank.APPRENTICE, Rank.JOURNEYMAN, Rank.MASTER)) {
+                out.append("| ").append(rank.key()).append(" | ").append(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.fittings(rank))
+                        .append(" | ").append(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.price(100, rank)).append("% | ")
+                        .append(rank.atLeast(Rank.JOURNEYMAN) ? "sim" : "não").append(" |\n");
+            }
+            out.append("\nO arsenal paga, do tesouro da vila: ").append(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.POLE_WORTH)
+                    .append(" esmeraldas por uma arma de haste comum de ferro, ")
+                    .append(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.WHOLE_WORTH)
+                    .append(" por uma arma de quatro peças; ×").append(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.STEEL_WORTH)
+                    .append(" em aço ou melhor; ×2 equilibrada, ×3 temperada, ×4 obra-prima. Nada abaixo de comum.\n");
         }
         for (int index = 0; index < craft.chapters().size(); index++) {
             var chapter = craft.chapters().get(index);

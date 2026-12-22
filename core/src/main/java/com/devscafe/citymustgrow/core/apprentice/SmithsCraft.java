@@ -18,6 +18,13 @@ public final class SmithsCraft {
     /** What a smith's price is to a colleague of each rank, in hundredths. */
     public static final int JOURNEYMANS_PRICE = 90;
     public static final int MASTERS_PRICE = 75;
+    /** What the armoury pays for a common iron weapon: a head on a shaft, and one of blade, guard, grip and pommel. */
+    public static final int POLE_WORTH = 2;
+    public static final int WHOLE_WORTH = 3;
+    /** The parts of a whole weapon. */
+    public static final int WHOLE_PARTS = 4;
+    /** How many times more steel (or better) is worth. */
+    public static final int STEEL_WORTH = 2;
 
     private SmithsCraft() {
     }
@@ -44,6 +51,21 @@ public final class SmithsCraft {
     public static int price(int price, Rank rank) {
         int share = rank == Rank.MASTER ? MASTERS_PRICE : rank == Rank.JOURNEYMAN ? JOURNEYMANS_PRICE : 100;
         return Math.max(1, (price * share + 99) / 100);
+    }
+
+    /**
+     * What a village pays a journeyman or a master for a weapon of their making, in emeralds: more
+     * for a weapon of four parts than for a head on a shaft, twice for steel or better, and once
+     * more for each step of make from common up. Nothing for work below common: it is not bought.
+     */
+    public static int worth(Family family, String material, String quality) {
+        int make = Forging.LADDER.indexOf(quality) - Forging.LADDER.indexOf("common") + 1;
+        if (make <= 0) {
+            return 0;
+        }
+        int parts = family.slots().size() >= WHOLE_PARTS ? WHOLE_WORTH : POLE_WORTH;
+        int metal = Scales.METALS.indexOf(material) >= Scales.METALS.indexOf("steel") ? STEEL_WORTH : 1;
+        return parts * metal * make;
     }
 
     /**

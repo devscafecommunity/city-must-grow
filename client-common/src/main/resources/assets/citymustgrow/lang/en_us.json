@@ -3473,5 +3473,12 @@
   "citymustgrow.guide.man_at_forge.help.quick.7": "Water. Plunge at *red*, once.",
   "citymustgrow.guide.man_at_forge.help.quick.8": "Cold, edged heads: {grind.from} to {grind.to} passes.",
   "citymustgrow.guide.man_at_forge.help.quick.9": "Head, guard, grip, pommel. Head counts {quality.head_weight} times.",
-  "citymustgrow.guide.man_at_forge.help.quick.10": "The best you can make alone today: a steel head, every blow hot, quenched at red, ground {grind.from} passes, on fittings forged the same way."
+  "citymustgrow.guide.man_at_forge.help.quick.10": "The best you can make alone today: a steel head, every blow hot, quenched at red, ground {grind.from} passes, on fittings forged the same way.",
+  "citymustgrow.apprentice.act.sell": "Sell the weapon you hold to the armoury",
+  "citymustgrow.apprentice.smith.armoury": "The Village Armoury",
+  "citymustgrow.apprentice.smith.sell.offer": "The armoury takes a smith's own work while the garrison lacks arms, and the village pays for it. Put the weapon in your hand.",
+  "citymustgrow.apprentice.smith.sell.sold": "Sound work. It goes on the rack, and here is the village's coin for it.",
+  "citymustgrow.apprentice.smith.sell.no_demand": "The racks are full and no soldier is waiting on a blade. Keep it, or come back when the garrison grows.",
+  "citymustgrow.apprentice.smith.sell.no_coin": "I would take it, but the village chest cannot pay for it today. I do not buy on a promise.",
+  "citymustgrow.apprentice.smith.sell.not_wanted": "The armoury buys a smith's own work, and sound work. That is neither."
 }

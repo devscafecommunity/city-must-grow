@@ -53,7 +53,7 @@ class ShippedApprenticeshipsTest {
     /** Every line a craft says, by the convention of its keys. */
     static List<String> lines(Craft craft) {
         var keys = new ArrayList<String>();
-        for (var general : List.of("name", "path", "offer", "taken", "not_this", "abandon_ask", "stay", "taken_on", "taken_back", "new_master", "colleague", "refuse.bound",
+        for (var general : List.of("name", "path", "armoury", "sell.offer", "sell.sold", "sell.no_demand", "sell.no_coin", "sell.not_wanted", "offer", "taken", "not_this", "abandon_ask", "stay", "taken_on", "taken_back", "new_master", "colleague", "refuse.bound",
                 "refuse.anothers", "refuse.too_soon", "refuse.unwelcome", "abandon", "not_yet", "late", "book_again", "book_poor",
                 "greet.journeyman", "greet.master")) {
             keys.add(craft.key(general));
@@ -222,6 +222,24 @@ class ShippedApprenticeshipsTest {
         var iron = armoury.material("wrought_iron").orElseThrow();
         assertThat(SmithsCraft.best(rules, spear, iron, Rank.APPRENTICE)).isEqualTo("common");
         assertThat(SmithsCraft.best(rules, spear, iron, Rank.JOURNEYMAN)).isEqualTo("balanced");
+    }
+
+    @Test
+    void theArmouryPaysASmithByFamilyMetalAndMake() {
+        var armoury = Armouries.shipped();
+        var spear = armoury.family("spear").orElseThrow();
+        var sword = armoury.family("arming_sword").orElseThrow();
+        assertThat(SmithsCraft.worth(spear, "wrought_iron", "common")).isEqualTo(2);
+        assertThat(SmithsCraft.worth(spear, "wrought_iron", "balanced")).isEqualTo(4);
+        assertThat(SmithsCraft.worth(spear, "steel", "balanced")).isEqualTo(8);
+        assertThat(SmithsCraft.worth(sword, "wrought_iron", "common")).isEqualTo(3);
+        assertThat(SmithsCraft.worth(sword, "steel", "tempered")).isEqualTo(18);
+        assertThat(SmithsCraft.worth(sword, "steel", "rusty")).as("work below common is not bought").isZero();
+        assertThat(SmithsCraft.worth(sword, "steel", "cracked")).isZero();
+        // Whatever is sold, the price is paid in one stack of emeralds.
+        for (var family : armoury.families()) {
+            assertThat(SmithsCraft.worth(family, "tempered_steel", "masterwork")).as(family.id()).isBetween(1, 64);
+        }
     }
 
     @Test
