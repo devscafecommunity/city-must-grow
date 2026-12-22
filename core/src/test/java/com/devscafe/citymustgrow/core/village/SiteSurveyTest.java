@@ -127,4 +127,46 @@ class SiteSurveyTest {
         }
         assertThat(expected).isSortedAccordingTo((one, other) -> Integer.compare(other.score(), one.score()));
     }
+
+    /** Rings round a floor at 70 whose first {@code good} rings are flat land and the rest sea. */
+    private static SiteSurvey.Rings rings(int good) {
+        var tops = new int[6][8];
+        var wet = new boolean[6][8];
+        for (int ring = 0; ring < 6; ring++) {
+            for (int point = 0; point < 8; point++) {
+                tops[ring][point] = ring < good ? 70 : WATER;
+                wet[ring][point] = ring >= good;
+            }
+        }
+        return new SiteSurvey.Rings(70, tops, wet, SEA);
+    }
+
+    @Test
+    void the_rings_of_land_round_a_site_cap_the_level_it_may_reach() {
+        assertThat(SiteSurvey.mostLevel(rings(6))).isEqualTo(VillageLevel.CAPITAL);
+        assertThat(SiteSurvey.landPercent(rings(6))).isEqualTo(100);
+        assertThat(SiteSurvey.mostLevel(rings(0))).isEqualTo(VillageLevel.HAMLET);
+        assertThat(SiteSurvey.landPercent(rings(0))).isZero();
+        // Three good rings of five are six tenths: the fifth level still holds, the sixth (three of six) does not.
+        assertThat(SiteSurvey.mostLevel(rings(3))).isEqualTo(5);
+        int last = VillageLevel.HAMLET;
+        for (int good = 0; good <= 6; good++) {
+            assertThat(SiteSurvey.mostLevel(rings(good))).isGreaterThanOrEqualTo(last);
+            last = SiteSurvey.mostLevel(rings(good));
+        }
+    }
+
+    @Test
+    void land_too_far_above_or_below_the_floor_is_not_land_a_village_builds_on() {
+        var tops = new int[6][8];
+        var wet = new boolean[6][8];
+        for (int ring = 0; ring < 6; ring++) {
+            java.util.Arrays.fill(tops[ring], 70 + 20);
+        }
+        assertThat(SiteSurvey.mostLevel(new SiteSurvey.Rings(70, tops, wet, SEA))).isEqualTo(VillageLevel.HAMLET);
+        for (int ring = 0; ring < 6; ring++) {
+            java.util.Arrays.fill(tops[ring], 70 + SiteSurvey.GENTLE);
+        }
+        assertThat(SiteSurvey.mostLevel(new SiteSurvey.Rings(70, tops, wet, SEA))).isEqualTo(VillageLevel.CAPITAL);
+    }
 }

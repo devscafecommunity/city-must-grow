@@ -50,6 +50,11 @@ public record IsolationLevels(List<Band> bands, List<Nudge> jitter) {
 
     private static final int DRAWS = 100;
 
+    /** The blocks a village of each level takes round its hall, from the hamlet to the capital. */
+    public static List<Integer> radii() {
+        return RADII;
+    }
+
     public IsolationLevels {
         bands = List.copyOf(bands);
         jitter = List.copyOf(jitter);

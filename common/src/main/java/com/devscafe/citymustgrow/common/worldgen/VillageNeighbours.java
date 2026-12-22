@@ -112,6 +112,12 @@ public final class VillageNeighbours {
         return VillageSites.of(placement.spread(), seed, chunk, generator, random, height, placement::takes);
     }
 
+    /** What the land round the village starting in {@code chunk} holds ({@link VillageSites#land}). */
+    public static VillageSites.Land land(Placement placement, long seed, ChunkPos chunk, ChunkGenerator generator,
+                                         RandomState random, LevelHeightAccessor height) {
+        return VillageSites.land(placement.spread(), seed, chunk, generator, random, height, placement::takes);
+    }
+
     /** The heights {@code generator} shapes its land within. */
     public static LevelHeightAccessor heights(ChunkGenerator generator) {
         return LevelHeightAccessor.create(generator.getMinY(), generator.getGenDepth());

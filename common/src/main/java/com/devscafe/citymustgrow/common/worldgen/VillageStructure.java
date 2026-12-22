@@ -142,6 +142,14 @@ public final class VillageStructure extends Structure {
                 .orElseGet(() -> VillageSites.of(this, seed, chunk, generator, random, height, biomes()::contains));
     }
 
+    /** What the land round the village starting in {@code chunk} holds: the level it may reach at most. */
+    public VillageSites.Land land(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator, RandomState random) {
+        var height = VillageNeighbours.heights(generator);
+        return placement(registries)
+                .map(set -> VillageNeighbours.land(set, seed, chunk, generator, random, height))
+                .orElseGet(() -> VillageSites.land(this, seed, chunk, generator, random, height, biomes()::contains));
+    }
+
     /**
      * The level the village starting in {@code chunk} has grown to by the time it is found: by how
      * remote it stands and the seed's nudge ({@link IsolationLevels}), or {@code grown_to_level} when
@@ -153,8 +161,7 @@ public final class VillageStructure extends Structure {
         }
         long draw = SimRandom.seeded(seed).fork(LEVEL_SALT).fork(chunk.toLong()).nextLong();
         // Never a level the land cannot hold (playtest 2026-12-22: a "level 3" of five pieces).
-        int holds = site(registries, seed, chunk, generator, random, VillageNeighbours.heights(generator)).site()
-                .map(VillageSites.Site::mostLevel).orElse(MOST_LEVEL);
+        int holds = land(registries, seed, chunk, generator, random).mostLevel();
         return isolation(registries, seed, chunk, generator, random)
                 .map(isolation -> Math.min(holds, Math.min(byIsolation.mostLevel(), IsolationLevels.DEFAULT.level(isolation, draw))))
                 .orElse(grownToLevel);
@@ -225,25 +232,10 @@ public final class VillageStructure extends Structure {
         int depth = turned ? blueprint.width() : blueprint.depth();
         int x = site.get().x() - width / 2;
         int z = site.get().z() - depth / 2;
-        // The survey chose the place from the noise's sketch of the land; the floor is the land the
-        // generator really makes there. A site is never given up here: what the seed promised stands.
-        int ground = ground(generator, randomState, height, x, z, width, depth);
+        // A site is never given up here: what the seed's survey promised stands, on the floor it found.
+        int ground = site.get().floor();
         return Optional.of(new FoundingHallPiece(recipe.get().id(), new BlockPos(x, ground, z), rotation, width,
                 blueprint.height(), depth, founders));
-    }
-
-    /**
-     * The y of the ground the hall stands on: the mean of the land's tops at its corners and its
-     * middle, as the generator makes them, and never under the sea (the game floods what is dug there).
-     */
-    private static int ground(ChunkGenerator generator, RandomState randomState, LevelHeightAccessor height,
-                              int x, int z, int width, int depth) {
-        int[][] points = {{x, z}, {x + width - 1, z}, {x + width / 2, z + depth / 2}, {x, z + depth - 1}, {x + width - 1, z + depth - 1}};
-        int sum = 0;
-        for (int[] point : points) {
-            sum += NoiseTerrain.read(generator, randomState, height, point[0], point[1]).groundY();
-        }
-        return Math.max(generator.getSeaLevel(), Math.round(sum / (float) points.length));
     }
 
     @Override

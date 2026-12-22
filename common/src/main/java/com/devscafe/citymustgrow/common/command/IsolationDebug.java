@@ -44,6 +44,9 @@ public final class IsolationDebug {
                 .executes(ctx -> show(ctx, DEFAULT_RADIUS))
                 .then(argument("radius", IntegerArgumentType.integer(VillageNeighbours.REACH / 4, MOST_RADIUS))
                         .executes(ctx -> show(ctx, IntegerArgumentType.getInteger(ctx, "radius"))))
+                .then(literal("calibrate").executes(ctx -> calibrate(ctx, 20))
+                        .then(argument("side", IntegerArgumentType.integer(2, 60))
+                                .executes(ctx -> calibrate(ctx, IntegerArgumentType.getInteger(ctx, "side")))))
                 .then(literal("grow").then(argument("level", IntegerArgumentType.integer(1, 6))
                         .executes(ctx -> grow(ctx, IntegerArgumentType.getInteger(ctx, "level")))));
     }
@@ -89,6 +92,65 @@ public final class IsolationDebug {
         return fail(context, "no village the seed starts round here has dry land for its hall");
     }
 
+    /**
+     * {@code debug isolation calibrate [side]}: the cheap readings of the land the site survey uses
+     * (the noise's sketch and the probe of its density) against the columns the generator really
+     * makes, on {@code side} x {@code side} points 97 blocks apart round here: how far each is off, how
+     * often each takes land for water or water for land, and what each costs.
+     */
+    private static int calibrate(CommandContext<CommandSourceStack> context, int side) {
+        var level = context.getSource().getLevel();
+        var generator = level.getChunkSource().getGenerator();
+        var random = level.getChunkSource().randomState();
+        var here = BlockPos.containing(context.getSource().getPosition());
+        var nanos = new long[3];
+        var names = new String[] {"sketch", "probe"};
+        var off = new java.util.ArrayList<java.util.List<Integer>>(java.util.List.of(new java.util.ArrayList<>(), new java.util.ArrayList<>()));
+        var landAsWater = new int[2];
+        var waterAsLand = new int[2];
+        int land = 0;
+        int water = 0;
+        for (int row = 0; row < side; row++) {
+            for (int column = 0; column < side; column++) {
+                int x = here.getX() + (column - side / 2) * 97;
+                int z = here.getZ() + (row - side / 2) * 97;
+                var read = com.devscafe.citymustgrow.common.worldgen.NoiseTerrain.readings(generator, random, level, x, z, nanos);
+                boolean dry = read[0].surface() == com.devscafe.citymustgrow.core.planning.Terrain.Surface.BUILDABLE;
+                land += dry ? 1 : 0;
+                water += dry ? 0 : 1;
+                for (int i = 0; i < 2; i++) {
+                    boolean saysDry = read[i + 1].surface() == com.devscafe.citymustgrow.core.planning.Terrain.Surface.BUILDABLE;
+                    if (dry && !saysDry) {
+                        landAsWater[i]++;
+                    } else if (!dry && saysDry) {
+                        waterAsLand[i]++;
+                    }
+                    if (dry) {
+                        off.get(i).add(read[i + 1].groundY() - read[0].groundY());
+                    }
+                }
+            }
+        }
+        int points = side * side;
+        var text = new StringBuilder("%d points: %d land, %d water; a real column %.0f us".formatted(points, land, water,
+                nanos[0] / 1e3 / points));
+        for (int i = 0; i < 2; i++) {
+            var errors = off.get(i);
+            java.util.Collections.sort(errors);
+            int within2 = (int) errors.stream().filter(e -> Math.abs(e) <= 2).count();
+            int within4 = (int) errors.stream().filter(e -> Math.abs(e) <= 4).count();
+            int within8 = (int) errors.stream().filter(e -> Math.abs(e) <= 8).count();
+            text.append("\n%s: %.1f us; land read as water %d, water read as land %d; on land off by (tenths) %s; within 2: %d, 4: %d, 8: %d of %d"
+                    .formatted(names[i], nanos[i + 1] / 1e3 / points, landAsWater[i], waterAsLand[i],
+                            errors.isEmpty() ? "" : java.util.stream.IntStream.rangeClosed(0, 10)
+                                    .mapToObj(tenth -> Integer.toString(errors.get(Math.min(errors.size() - 1, errors.size() * tenth / 10))))
+                                    .collect(Collectors.joining(" ")), within2, within4, within8, errors.size()));
+        }
+        var message = text.toString();
+        context.getSource().sendSuccess(() -> Component.literal(PREFIX + message), false);
+        return points;
+    }
+
     private static int show(CommandContext<CommandSourceStack> context, int radius) {
         var level = context.getSource().getLevel();
         var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(BuiltinStructures.VILLAGE_PLAINS);
@@ -113,40 +175,48 @@ public final class IsolationDebug {
         var middles = new TreeMap<String, Integer>();
         var remoteness = new java.util.ArrayList<Integer>();
         long samples = 0;
+        int byBiome = 0;
         var spots = new java.util.ArrayList<Isolation.Spot>();
         var sorted = cells.stream().sorted(Comparator.comparingLong(
                 cell -> squared(cell.spot().orElseGet(() -> VillageNeighbours.middle(cell.start())), centre))).toList();
         for (var cell : sorted) {
-            samples += cell.survey().samples();
-            // What seating the hall in the middle of the chunk, as before the survey, would have answered.
-            middles.merge(cell.survey().middle().name().toLowerCase(Locale.ROOT), 1, Integer::sum);
+            samples += cell.survey().columns();
+            byBiome += cell.survey().biome() ? 1 : 0;
             if (cell.spot().isEmpty()) {
                 refused.merge(cell.survey().refusal().name().toLowerCase(Locale.ROOT), 1, Integer::sum);
                 continue;
             }
             var spot = cell.spot().orElseThrow();
-            var site = cell.survey().site().orElseThrow();
             spots.add(spot);
             var chunk = cell.start();
             var isolation = village.isolation(level.registryAccess(), seed, chunk, generator, random).orElseThrow();
             int born = village.levelAt(level.registryAccess(), seed, chunk, generator, random);
+            var land = village.land(level.registryAccess(), seed, chunk, generator, random);
             byLevel.merge(born, 1, Integer::sum);
             remoteness.add(isolation.remoteness());
             if (lines.size() < LISTED) {
                 lines.add("%d %d (start chunk %d %d, land %d%%, holds %d): nearest %d, crowd %d, remoteness %d -> level %d (expected %.2f)"
-                        .formatted(spot.x(), spot.z(), chunk.x, chunk.z, site.land(), site.mostLevel(),
+                        .formatted(spot.x(), spot.z(), chunk.x, chunk.z, land.percent(), land.mostLevel(),
                                 isolation.nearest(), isolation.crowd(), isolation.remoteness(), born,
                                 IsolationLevels.DEFAULT.expected(isolation)));
             }
         }
         long rated = System.nanoTime();
+        // What seating the hall in the middle of the chunk alone, as before the survey, would have answered.
+        for (var cell : sorted) {
+            if (cell.survey().biome()) {
+                middles.merge(com.devscafe.citymustgrow.common.worldgen.VillageSites.seat(generator, random, level,
+                        cell.start().getMiddleBlockX(), cell.start().getMiddleBlockZ(), generator.getSeaLevel()).refusal().name()
+                        .toLowerCase(Locale.ROOT), 1, Integer::sum);
+            }
+        }
         java.util.Collections.sort(remoteness);
         var deciles = remoteness.isEmpty() ? "" : java.util.stream.IntStream.rangeClosed(1, 9)
                 .mapToObj(tenth -> Integer.toString(remoteness.get(remoteness.size() * tenth / 10)))
                 .collect(Collectors.joining(" "));
-        var summary = ("%d starts, %d villages within %d blocks; no site: %s; the chunk's middle alone: %s; %d columns read; "
+        var summary = ("%d starts, %d in a village's biome, %d villages within %d blocks; no site: %s; the chunk's middle alone: %s; %d points read; "
                 + "by level %s; remoteness by tenths %s; found in %.1f ms, rated in %.1f ms (%.3f ms each)")
-                .formatted(cells.size(), spots.size(), radius, refused, middles, samples, byLevel.entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue())
+                .formatted(cells.size(), byBiome, spots.size(), radius, refused, middles, samples, byLevel.entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue())
                         .collect(Collectors.joining(" ")), deciles,
                 (found - began) / NANOS_PER_MILLI, (rated - found) / NANOS_PER_MILLI,
                 spots.isEmpty() ? 0.0 : (rated - found) / NANOS_PER_MILLI / spots.size());

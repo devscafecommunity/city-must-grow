@@ -12,13 +12,14 @@ import net.minecraft.world.level.levelgen.RandomState;
  * column is water or lava as its nearest sample is. The structure's terrain adaptation shapes the
  * ground round the buildings, and the village repairs what is amiss once it lives.
  */
-final class NoiseTerrain implements Terrain {
+public final class NoiseTerrain implements Terrain {
 
     /**
-     * How far the land's top lies above the preliminary surface: the game itself reads the surface as
-     * eight blocks above it (its aquifers and surface rules do). Not yet calibrated against real columns.
+     * How far the land's top lies above the preliminary surface (the top of the 8-block cell where
+     * the density without its jagged part turns solid): measured against real columns on 576 points,
+     * the median land lay 13 blocks above it, 8 in 10 within some 6 blocks of that.
      */
-    static final int SKETCH_LIFT = 8;
+    static final int SKETCH_LIFT = 13;
 
     /** Blocks between two samples. */
     static final int STEP = 4;
@@ -94,6 +95,60 @@ final class NoiseTerrain implements Terrain {
         int top = net.minecraft.util.Mth.floor(random.router().preliminarySurfaceLevel()
                 .compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x, 0, z))) + SKETCH_LIFT - 1;
         return new Column(top, top < generator.getSeaLevel() - 1 ? Surface.WATER : Surface.BUILDABLE);
+    }
+
+    /**
+     * One column of {@code generator}'s land read from its final density at single points, without
+     * making the column: from where the sketch puts the land, up or down two blocks at a time to
+     * where solid meets air, then to the very block. The game shapes its land by interpolating that
+     * same density between the corners of 4 x 8 x 4 cells, so this is the land within a block or two;
+     * water is wherever the top lies under the sea (lakes the aquifers leave above it are not seen).
+     * Some ten times cheaper than {@link #read}.
+     */
+    public static Column probe(ChunkGenerator generator, RandomState random, LevelHeightAccessor height, int x, int z) {
+        if (!(generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator)) {
+            return read(generator, random, height, x, z);
+        }
+        var density = random.router().finalDensity();
+        int lowest = height.getMinY();
+        int highest = lowest + height.getHeight() - 1;
+        int y = Math.clamp(sketch(generator, random, height, x, z).groundY(), lowest, highest);
+        if (solid(density, x, y, z)) {
+            while (y + PROBE_STEP <= highest && solid(density, x, y + PROBE_STEP, z)) {
+                y += PROBE_STEP;
+            }
+        } else {
+            do {
+                y -= PROBE_STEP;
+            } while (y > lowest && !solid(density, x, y, z));
+        }
+        // y is solid (or the bottom) and y + PROBE_STEP is air: the top is y or the block above it.
+        if (y < highest && solid(density, x, y + 1, z)) {
+            y++;
+        }
+        return new Column(y, y < generator.getSeaLevel() - 1 ? Surface.WATER : Surface.BUILDABLE);
+    }
+
+    /** Blocks {@link #probe} steps by until solid meets air. */
+    static final int PROBE_STEP = 2;
+
+    private static boolean solid(net.minecraft.world.level.levelgen.DensityFunction density, int x, int y, int z) {
+        return density.compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x, y, z)) > 0;
+    }
+
+    /** The three readings of one column, for {@code debug isolation calibrate}: the real one, the sketch, the probe. */
+    public static Column[] readings(ChunkGenerator generator, RandomState random, LevelHeightAccessor height, int x, int z, long[] nanos) {
+        long began = System.nanoTime();
+        var real = read(generator, random, height, x, z);
+        long one = System.nanoTime();
+        var sketch = sketch(generator, random, height, x, z);
+        long two = System.nanoTime();
+        var probe = probe(generator, random, height, x, z);
+        long three = System.nanoTime();
+        nanos[0] += one - began;
+        nanos[1] += two - one;
+        nanos[2] += three - two;
+        return new Column[] {real, sketch, probe};
     }
 
     /** One column of {@code generator}'s land: its highest block, and what lies on it. */

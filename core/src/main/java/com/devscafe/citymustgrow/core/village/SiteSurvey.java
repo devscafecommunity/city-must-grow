@@ -174,6 +174,61 @@ public final class SiteSurvey {
         return most;
     }
 
+    /**
+     * The land round a site read on rings: ring {@code i} lies at the radius a village of level
+     * {@code i + 1} takes ({@link IsolationLevels#radii}), and holds the tops of its points and
+     * whether a fluid lies on each. {@code here} is the y of the site's floor.
+     */
+    public record Rings(int here, int[][] tops, boolean[][] wet, int seaLevel) {
+
+        public Rings {
+            Objects.requireNonNull(tops, "tops");
+            Objects.requireNonNull(wet, "wet");
+            if (tops.length != wet.length || tops.length > IsolationLevels.RADII.size()) {
+                throw new IllegalArgumentException("a ring for each level's radius at most: " + tops.length);
+            }
+        }
+
+        /** Good points and points at all on the rings up to {@code level}'s. */
+        int[] counted(int level) {
+            int good = 0;
+            int all = 0;
+            for (int ring = 0; ring < Math.min(level, tops.length); ring++) {
+                int gentle = GENTLE + IsolationLevels.RADII.get(ring) / GENTLE_RUN;
+                for (int point = 0; point < tops[ring].length; point++) {
+                    all++;
+                    if (!wet[ring][point] && tops[ring][point] >= seaLevel && Math.abs(tops[ring][point] - here) <= gentle) {
+                        good++;
+                    }
+                }
+            }
+            return new int[] {good, all};
+        }
+    }
+
+    /**
+     * The highest level the land on {@code rings} holds: a level holds when {@link #HOLDS_PERCENT} of
+     * the points on the rings up to its own are good land (dry, above the sea, within a gentle slope
+     * of the site's floor), and every level below it holds. A hamlet's hall always holds.
+     */
+    public static int mostLevel(Rings rings) {
+        int most = VillageLevel.HAMLET;
+        for (int level = VillageLevel.HAMLET + 1; level <= Math.min(VillageLevel.CAPITAL, rings.tops().length); level++) {
+            int[] counted = rings.counted(level);
+            if (counted[1] == 0 || counted[0] * 100 < HOLDS_PERCENT * counted[1]) {
+                break;
+            }
+            most = level;
+        }
+        return most;
+    }
+
+    /** The good land on all of {@code rings}, in hundredths. */
+    public static int landPercent(Rings rings) {
+        int[] counted = rings.counted(rings.tops().length);
+        return counted[1] == 0 ? 0 : counted[0] * 100 / counted[1];
+    }
+
     /** Samples of good land, and samples at all, within {@code reach} blocks of a place. */
     private static int[] land(Field field, int column, int row, int reach) {
         int span = reach / field.step();
