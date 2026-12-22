@@ -1,0 +1,2472 @@
+{
+ "title": "citymustgrow.guide.man_at_forge.title",
+ "subtitle": "citymustgrow.guide.man_at_forge.subtitle",
+ "cover": "#7A2E1E",
+ "facts": {
+  "forging.grams_per_unit": "450",
+  "forging.grams_per_blow": "55",
+  "forging.min_blows": "4",
+  "forging.max_blows": "16",
+  "grind.from": "6",
+  "grind.to": "10",
+  "grind.over": "11",
+  "montante.blows": "18",
+  "montante.metal": "4",
+  "pike.blows": "5",
+  "pike.metal": "1",
+  "heat.max": "1200",
+  "heat.warm": "300",
+  "heat.red": "650",
+  "heat.white": "1000",
+  "heat.gain_per_second": "100",
+  "heat.loss_per_second": "20",
+  "heat.seconds_to_red": "7",
+  "heat.seconds_to_white": "10",
+  "heat.seconds_to_max": "12",
+  "heat.red_window": "17",
+  "heat.work_window": "27",
+  "bloomery.charge": "4",
+  "bloomery.seconds": "60",
+  "bloomery.bellows_work": "3",
+  "bloomery.fastest_seconds": "20",
+  "bloomery.pump_seconds": "2",
+  "bloomery.draft_seconds": "6",
+  "bloomery.steel_share": "60",
+  "bloomery.wrought_share": "20",
+  "bloomery.blooms_from_full": "6",
+  "bloomery.bloom_heat": "900",
+  "bloomery.bloom_window": "12",
+  "forge.fuel_seconds": "80",
+  "forge.max_fuel": "4",
+  "anvil.shatter": "6",
+  "anvil.crack": "4",
+  "tools.uses": "384",
+  "burn.every_seconds": "2",
+  "burn.points": "1",
+  "hand.points": "2",
+  "quality.head_weight": "3",
+  "quality.cracked_below": "38",
+  "quality.balanced_from": "66",
+  "quality.tempered_from": "78",
+  "quality.masterwork_from": "90",
+  "share.edged.hammer": "50",
+  "share.edged.quench": "30",
+  "share.edged.edge": "20",
+  "share.plain.hammer": "60",
+  "share.plain.quench": "40",
+  "quench.right": "100",
+  "quench.none": "50",
+  "quench.too_cold": "35",
+  "quench.too_hot": "10",
+  "edge.keen": "100",
+  "edge.unground": "40",
+  "edge.thin": "30",
+  "hit.pierce": "35",
+  "hit.blunt": "50",
+  "hit.blunt_damage": "85",
+  "hit.blunt_knockback": "0.6",
+  "hit.axe_shield": "2",
+  "hit.axe_disable": "5",
+  "smith.1.price": "4",
+  "smith.2.price": "7",
+  "smith.3.price": "12",
+  "smith.4.price": "20",
+  "smith.5.price": "32",
+  "smith.1.part_price": "2",
+  "smith.2.part_price": "3",
+  "smith.3.part_price": "2",
+  "smith.4.part_price": "3",
+  "smith.5.part_price": "12",
+  "smith.guide_price": "1",
+  "family.arming_sword.damage": "6",
+  "family.arming_sword.speed": "1.6",
+  "family.arming_sword.min": "0.9",
+  "family.arming_sword.max": "1.3",
+  "family.arming_sword.uses": "420",
+  "family.bastard_sword.damage": "7",
+  "family.bastard_sword.speed": "1.45",
+  "family.bastard_sword.min": "1.2",
+  "family.bastard_sword.max": "1.7",
+  "family.bastard_sword.uses": "460",
+  "family.two_handed_sword.damage": "8.5",
+  "family.two_handed_sword.speed": "1.1",
+  "family.two_handed_sword.min": "1.8",
+  "family.two_handed_sword.max": "3.2",
+  "family.two_handed_sword.uses": "520",
+  "family.messer.damage": "6.5",
+  "family.messer.speed": "1.5",
+  "family.messer.min": "0.85",
+  "family.messer.max": "1.5",
+  "family.messer.uses": "440",
+  "family.dagger.damage": "3.5",
+  "family.dagger.speed": "2.4",
+  "family.dagger.min": "0.2",
+  "family.dagger.max": "0.55",
+  "family.dagger.uses": "300",
+  "family.one_handed_axe.damage": "7.5",
+  "family.one_handed_axe.speed": "1",
+  "family.one_handed_axe.min": "0.7",
+  "family.one_handed_axe.max": "1.4",
+  "family.one_handed_axe.uses": "380",
+  "family.two_handed_axe.damage": "10",
+  "family.two_handed_axe.speed": "0.8",
+  "family.two_handed_axe.min": "1.5",
+  "family.two_handed_axe.max": "3",
+  "family.two_handed_axe.uses": "440",
+  "family.mace.damage": "6",
+  "family.mace.speed": "1.05",
+  "family.mace.min": "0.85",
+  "family.mace.max": "1.8",
+  "family.mace.uses": "620",
+  "family.war_hammer.damage": "6",
+  "family.war_hammer.speed": "1.05",
+  "family.war_hammer.min": "0.8",
+  "family.war_hammer.max": "1.6",
+  "family.war_hammer.uses": "580",
+  "family.spear.damage": "6.5",
+  "family.spear.speed": "1.2",
+  "family.spear.min": "1",
+  "family.spear.max": "2.2",
+  "family.spear.uses": "360",
+  "family.pike.damage": "7",
+  "family.pike.speed": "0.7",
+  "family.pike.min": "2.5",
+  "family.pike.max": "5",
+  "family.pike.uses": "340",
+  "family.halberd.damage": "9",
+  "family.halberd.speed": "0.8",
+  "family.halberd.min": "1.8",
+  "family.halberd.max": "3.5",
+  "family.halberd.uses": "460",
+  "material.poor_iron.hardness": "0.85",
+  "material.poor_iron.uses": "0.6",
+  "material.poor_iron.score": "0",
+  "material.poor_iron.best": "67",
+  "material.bronze.hardness": "0.88",
+  "material.bronze.uses": "0.7",
+  "material.bronze.score": "12",
+  "material.bronze.best": "71",
+  "material.wrought_iron.hardness": "0.93",
+  "material.wrought_iron.uses": "0.8",
+  "material.wrought_iron.score": "32",
+  "material.wrought_iron.best": "77",
+  "material.steel.hardness": "1",
+  "material.steel.uses": "1",
+  "material.steel.score": "60",
+  "material.steel.best": "87",
+  "material.pattern_welded_steel.hardness": "1.04",
+  "material.pattern_welded_steel.uses": "1.15",
+  "material.pattern_welded_steel.score": "76",
+  "material.pattern_welded_steel.best": "92",
+  "material.tempered_steel.hardness": "1.1",
+  "material.tempered_steel.uses": "1.4",
+  "material.tempered_steel.score": "100",
+  "material.tempered_steel.best": "100",
+  "quality.cracked.damage": "0.9",
+  "quality.cracked.speed": "1",
+  "quality.cracked.durability": "0.3",
+  "quality.rusty.damage": "0.85",
+  "quality.rusty.speed": "0.97",
+  "quality.rusty.durability": "0.5",
+  "quality.common.damage": "1",
+  "quality.common.speed": "1",
+  "quality.common.durability": "1",
+  "quality.balanced.damage": "1",
+  "quality.balanced.speed": "1.08",
+  "quality.balanced.durability": "1",
+  "quality.tempered.damage": "1.08",
+  "quality.tempered.speed": "1",
+  "quality.tempered.durability": "1.3",
+  "quality.masterwork.damage": "1.12",
+  "quality.masterwork.speed": "1.08",
+  "quality.masterwork.durability": "1.6",
+  "count.head": "48",
+  "count.guard": "11",
+  "count.grip": "20",
+  "count.pommel": "10",
+  "count.families": "12"
+ },
+ "chapters": [
+  {
+   "id": "road",
+   "title": "citymustgrow.guide.man_at_forge.road.title",
+   "pages": [
+    {
+     "id": "welcome",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.road.welcome.1"
+      },
+      {
+       "type": "items",
+       "items": [
+        "citymustgrow:bloomery",
+        "citymustgrow:forge",
+        "citymustgrow:smiths_anvil",
+        "citymustgrow:quench_tub",
+        "citymustgrow:grinding_wheel",
+        "citymustgrow:armourers_bench"
+       ],
+       "caption": "citymustgrow.guide.man_at_forge.road.welcome.2"
+      },
+      {
+       "type": "steps",
+       "steps": [
+        {
+         "hold": "minecraft:raw_iron",
+         "text": "citymustgrow.guide.man_at_forge.road.welcome.3"
+        },
+        {
+         "hold": {
+          "id": "citymustgrow:iron_bloom",
+          "tint": "#C2C3C7"
+         },
+         "text": "citymustgrow.guide.man_at_forge.road.welcome.4"
+        },
+        {
+         "hold": "citymustgrow:smiths_hammer",
+         "text": "citymustgrow.guide.man_at_forge.road.welcome.5"
+        },
+        {
+         "hold": "minecraft:water_bucket",
+         "text": "citymustgrow.guide.man_at_forge.road.welcome.6"
+        },
+        {
+         "hold": {
+          "id": "citymustgrow:weapon_part",
+          "model": [
+           "sword/blade_type_xii"
+          ],
+          "tint": "#C2C3C7"
+         },
+         "text": "citymustgrow.guide.man_at_forge.road.welcome.7"
+        },
+        {
+         "hold": "citymustgrow:armourers_bench",
+         "text": "citymustgrow.guide.man_at_forge.road.welcome.8"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "use",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.road.use.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.road.use.2"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.road.use.3"
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.road.use.4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "weapon",
+   "title": "citymustgrow.guide.man_at_forge.weapon.title",
+   "pages": [
+    {
+     "id": "parts",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.weapon.parts.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        2,
+        5,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.weapon.parts.2",
+        "citymustgrow.guide.man_at_forge.weapon.parts.3",
+        "citymustgrow.guide.man_at_forge.weapon.parts.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.weapon.parts.5",
+         "citymustgrow.guide.man_at_forge.weapon.parts.6",
+         "{count.head}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.weapon.parts.7",
+         "citymustgrow.guide.man_at_forge.weapon.parts.8",
+         "{count.guard}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.weapon.parts.9",
+         "citymustgrow.guide.man_at_forge.weapon.parts.10",
+         "{count.grip}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.weapon.parts.11",
+         "citymustgrow.guide.man_at_forge.weapon.parts.12",
+         "{count.pommel}"
+        ]
+       ]
+      },
+      {
+       "type": "items",
+       "items": [
+        {
+         "id": "citymustgrow:weapon_part",
+         "model": [
+          "sword/blade_type_xii"
+         ],
+         "tint": "#C2C3C7"
+        },
+        {
+         "id": "citymustgrow:weapon_part",
+         "model": [
+          "sword/guard_straight_cross"
+         ],
+         "tint": "#C2C3C7"
+        },
+        {
+         "id": "citymustgrow:weapon_part",
+         "model": [
+          "sword/grip_leather"
+         ],
+         "tint": "#FFFFFF"
+        },
+        {
+         "id": "citymustgrow:weapon_part",
+         "model": [
+          "sword/pommel_wheel"
+         ],
+         "tint": "#C2C3C7"
+        }
+       ],
+       "caption": "citymustgrow.guide.man_at_forge.weapon.parts.13"
+      }
+     ]
+    },
+    {
+     "id": "mass",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.weapon.mass.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.weapon.mass.2"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.weapon.mass.3"
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.weapon.mass.4"
+      }
+     ]
+    },
+    {
+     "id": "refused",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.weapon.refused.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.weapon.refused.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        2,
+        3
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.weapon.refused.3",
+        "citymustgrow.guide.man_at_forge.weapon.refused.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.forge.refusal.missing_part",
+         "citymustgrow.guide.man_at_forge.weapon.refused.5"
+        ],
+        [
+         "citymustgrow.forge.refusal.slot_not_in_family",
+         "citymustgrow.guide.man_at_forge.weapon.refused.6"
+        ],
+        [
+         "citymustgrow.forge.refusal.part_not_for_family",
+         "citymustgrow.guide.man_at_forge.weapon.refused.7"
+        ],
+        [
+         "citymustgrow.forge.refusal.missing_tag",
+         "citymustgrow.guide.man_at_forge.weapon.refused.8"
+        ],
+        [
+         "citymustgrow.forge.refusal.too_light",
+         "citymustgrow.guide.man_at_forge.weapon.refused.9"
+        ],
+        [
+         "citymustgrow.forge.refusal.too_heavy",
+         "citymustgrow.guide.man_at_forge.weapon.refused.10"
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hurt",
+   "title": "citymustgrow.guide.man_at_forge.hurt.title",
+   "pages": [
+    {
+     "id": "kinds",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.hurt.kinds.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        2,
+        3,
+        4
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.hurt.kinds.2",
+        "citymustgrow.guide.man_at_forge.hurt.kinds.3",
+        "citymustgrow.guide.man_at_forge.hurt.kinds.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.weapon.damage.cut",
+         "citymustgrow.guide.man_at_forge.hurt.kinds.5",
+         "citymustgrow.guide.man_at_forge.hurt.kinds.6"
+        ],
+        [
+         "citymustgrow.weapon.damage.pierce",
+         "{hit.pierce}%",
+         "citymustgrow.guide.man_at_forge.hurt.kinds.7"
+        ],
+        [
+         "citymustgrow.weapon.damage.blunt",
+         "{hit.blunt}%",
+         "citymustgrow.guide.man_at_forge.hurt.kinds.8"
+        ]
+       ]
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.hurt.kinds.9"
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.hurt.kinds.10"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stations",
+   "title": "citymustgrow.guide.man_at_forge.stations.title",
+   "pages": [
+    {
+     "id": "tools",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.tools.1"
+      },
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.tools.2"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:smiths_hammer",
+       "grid": [
+        "minecraft:iron_ingot",
+        "minecraft:iron_ingot",
+        null,
+        "minecraft:iron_ingot",
+        "minecraft:stick",
+        null,
+        null,
+        "minecraft:stick",
+        null
+       ],
+       "result": "citymustgrow:smiths_hammer",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.tools.3"
+      },
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.tools.4"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:smiths_tongs",
+       "grid": [
+        "minecraft:iron_ingot",
+        null,
+        "minecraft:iron_ingot",
+        null,
+        "minecraft:iron_ingot",
+        null,
+        "minecraft:stick",
+        null,
+        "minecraft:stick"
+       ],
+       "result": "citymustgrow:smiths_tongs",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.tools.5"
+      }
+     ]
+    },
+    {
+     "id": "bloomery",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.1"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:bloomery",
+       "grid": [
+        "minecraft:terracotta",
+        "minecraft:terracotta",
+        "minecraft:terracotta",
+        "minecraft:terracotta",
+        null,
+        "minecraft:terracotta",
+        "minecraft:terracotta",
+        "minecraft:charcoal",
+        "minecraft:terracotta"
+       ],
+       "result": "citymustgrow:bloomery",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.2"
+      },
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.3"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:forge",
+       "grid": [
+        "minecraft:stone_bricks",
+        null,
+        "minecraft:stone_bricks",
+        "minecraft:stone_bricks",
+        "minecraft:campfire",
+        "minecraft:stone_bricks",
+        "minecraft:stone_bricks",
+        "minecraft:stone_bricks",
+        "minecraft:stone_bricks"
+       ],
+       "result": "citymustgrow:forge",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.4"
+      }
+     ]
+    },
+    {
+     "id": "smiths_anvil",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.1"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:smiths_anvil",
+       "grid": [
+        null,
+        "minecraft:iron_block",
+        null,
+        null,
+        "minecraft:iron_ingot",
+        null,
+        null,
+        "minecraft:oak_log",
+        null
+       ],
+       "result": "citymustgrow:smiths_anvil",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.2"
+      },
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.3"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:quench_tub",
+       "grid": [
+        "minecraft:oak_planks",
+        null,
+        "minecraft:oak_planks",
+        "minecraft:oak_planks",
+        "minecraft:iron_ingot",
+        "minecraft:oak_planks",
+        "minecraft:oak_planks",
+        "minecraft:oak_planks",
+        "minecraft:oak_planks"
+       ],
+       "result": "citymustgrow:quench_tub",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.4"
+      }
+     ]
+    },
+    {
+     "id": "grinding_wheel",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.1"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:grinding_wheel",
+       "grid": [
+        null,
+        "minecraft:stone",
+        null,
+        "minecraft:stone",
+        "minecraft:iron_ingot",
+        "minecraft:stone",
+        "minecraft:oak_log",
+        null,
+        "minecraft:oak_log"
+       ],
+       "result": "citymustgrow:grinding_wheel",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.2"
+      },
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.3"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:armourers_bench",
+       "grid": [
+        "minecraft:iron_ingot",
+        "minecraft:leather",
+        null,
+        "minecraft:oak_planks",
+        "minecraft:oak_planks",
+        null,
+        "minecraft:oak_planks",
+        "minecraft:oak_planks",
+        null
+       ],
+       "result": "citymustgrow:armourers_bench",
+       "shapeless": false
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.4"
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.5"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smelting",
+   "title": "citymustgrow.guide.man_at_forge.smelting.title",
+   "pages": [
+    {
+     "id": "steps",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smelting.steps.1"
+      },
+      {
+       "type": "steps",
+       "steps": [
+        {
+         "hold": "minecraft:raw_iron",
+         "text": "citymustgrow.guide.man_at_forge.smelting.steps.2"
+        },
+        {
+         "hold": "minecraft:charcoal",
+         "text": "citymustgrow.guide.man_at_forge.smelting.steps.3"
+        },
+        {
+         "hold": "minecraft:flint_and_steel",
+         "text": "citymustgrow.guide.man_at_forge.smelting.steps.4"
+        },
+        {
+         "text": "citymustgrow.guide.man_at_forge.smelting.steps.5"
+        },
+        {
+         "hold": "citymustgrow:smiths_tongs",
+         "text": "citymustgrow.guide.man_at_forge.smelting.steps.6"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "bellows",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.smelting.bellows.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smelting.bellows.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        3,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.smelting.bellows.3",
+        "citymustgrow.guide.man_at_forge.smelting.bellows.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.smelting.bellows.5",
+         "citymustgrow.weapon.material.poor_iron"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.smelting.bellows.6",
+         "citymustgrow.weapon.material.wrought_iron"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.smelting.bellows.7",
+         "citymustgrow.weapon.material.steel"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.smelting.bellows.8"
+      }
+     ]
+    },
+    {
+     "id": "blooms",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.smelting.blooms.1"
+      },
+      {
+       "type": "items",
+       "items": [
+        {
+         "id": "citymustgrow:iron_bloom",
+         "tint": "#C2C3C7"
+        },
+        {
+         "id": "citymustgrow:workpiece",
+         "tint": "#C2C3C7"
+        }
+       ],
+       "caption": "citymustgrow.guide.man_at_forge.smelting.blooms.2"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smelting.blooms.3"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smelting.blooms.4"
+      },
+      {
+       "type": "callout",
+       "kind": "warning",
+       "text": "citymustgrow.guide.man_at_forge.smelting.blooms.5"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "heating",
+   "title": "citymustgrow.guide.man_at_forge.heating.title",
+   "pages": [
+    {
+     "id": "steps",
+     "elements": [
+      {
+       "type": "steps",
+       "steps": [
+        {
+         "hold": "minecraft:charcoal",
+         "text": "citymustgrow.guide.man_at_forge.heating.steps.1"
+        },
+        {
+         "hold": "minecraft:flint_and_steel",
+         "text": "citymustgrow.guide.man_at_forge.heating.steps.2"
+        },
+        {
+         "hold": {
+          "id": "citymustgrow:workpiece",
+          "tint": "#C2C3C7"
+         },
+         "text": "citymustgrow.guide.man_at_forge.heating.steps.3"
+        },
+        {
+         "hold": "citymustgrow:smiths_tongs",
+         "text": "citymustgrow.guide.man_at_forge.heating.steps.4"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.heating.steps.5"
+      }
+     ]
+    },
+    {
+     "id": "bands",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.heating.bands.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        3,
+        2,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.heating.bands.2",
+        "citymustgrow.guide.man_at_forge.heating.bands.3",
+        "citymustgrow.guide.man_at_forge.heating.bands.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.forge.heat.cold",
+         "citymustgrow.guide.man_at_forge.heating.bands.5",
+         "citymustgrow.guide.man_at_forge.heating.bands.6"
+        ],
+        [
+         "citymustgrow.forge.heat.warm",
+         "{heat.warm}°",
+         "citymustgrow.guide.man_at_forge.heating.bands.7"
+        ],
+        [
+         "citymustgrow.forge.heat.red",
+         "{heat.red}°",
+         "citymustgrow.guide.man_at_forge.heating.bands.8"
+        ],
+        [
+         "citymustgrow.forge.heat.white",
+         "{heat.white}°",
+         "citymustgrow.guide.man_at_forge.heating.bands.9"
+        ]
+       ]
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.heating.bands.10"
+      },
+      {
+       "type": "callout",
+       "kind": "warning",
+       "text": "citymustgrow.guide.man_at_forge.heating.bands.11"
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.heating.bands.12"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "anvil",
+   "title": "citymustgrow.guide.man_at_forge.anvil.title",
+   "pages": [
+    {
+     "id": "steps",
+     "elements": [
+      {
+       "type": "steps",
+       "steps": [
+        {
+         "hold": {
+          "id": "citymustgrow:workpiece",
+          "tint": "#C2C3C7"
+         },
+         "text": "citymustgrow.guide.man_at_forge.anvil.steps.1"
+        },
+        {
+         "hold": {
+          "id": "citymustgrow:workpiece",
+          "tint": "#C2C3C7"
+         },
+         "text": "citymustgrow.guide.man_at_forge.anvil.steps.2"
+        },
+        {
+         "hold": "citymustgrow:smiths_tongs",
+         "text": "citymustgrow.guide.man_at_forge.anvil.steps.3"
+        },
+        {
+         "hold": "citymustgrow:smiths_hammer",
+         "text": "citymustgrow.guide.man_at_forge.anvil.steps.4"
+        },
+        {
+         "text": "citymustgrow.guide.man_at_forge.anvil.steps.5"
+        }
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "warning",
+       "text": "citymustgrow.guide.man_at_forge.anvil.steps.6"
+      }
+     ]
+    },
+    {
+     "id": "need",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.anvil.need.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.anvil.need.2"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.anvil.need.3"
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.anvil.need.4"
+      }
+     ]
+    },
+    {
+     "id": "cold",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.anvil.cold.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.anvil.cold.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        2,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.anvil.cold.3",
+        "citymustgrow.guide.man_at_forge.anvil.cold.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.anvil.cold.5",
+         "citymustgrow.guide.man_at_forge.anvil.cold.6"
+        ],
+        [
+         "{anvil.crack}",
+         "citymustgrow.guide.man_at_forge.anvil.cold.7"
+        ],
+        [
+         "{anvil.shatter}",
+         "citymustgrow.guide.man_at_forge.anvil.cold.8"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.anvil.cold.9"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quenching",
+   "title": "citymustgrow.guide.man_at_forge.quenching.title",
+   "pages": [
+    {
+     "id": "steps",
+     "elements": [
+      {
+       "type": "steps",
+       "steps": [
+        {
+         "hold": "minecraft:water_bucket",
+         "text": "citymustgrow.guide.man_at_forge.quenching.steps.1"
+        },
+        {
+         "hold": {
+          "id": "citymustgrow:weapon_part",
+          "model": [
+           "sword/blade_type_xii"
+          ],
+          "tint": "#C2C3C7"
+         },
+         "text": "citymustgrow.guide.man_at_forge.quenching.steps.2"
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "widths": [
+        3,
+        3,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.quenching.steps.3",
+        "citymustgrow.guide.man_at_forge.quenching.steps.4",
+        "citymustgrow.guide.man_at_forge.quenching.steps.5"
+       ],
+       "rows": [
+        [
+         "citymustgrow.forge.heat.red",
+         "citymustgrow.guide.man_at_forge.quenching.steps.6",
+         "{quench.right}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quenching.steps.7",
+         "citymustgrow.guide.man_at_forge.quenching.steps.8",
+         "{quench.none}"
+        ],
+        [
+         "citymustgrow.forge.heat.warm",
+         "citymustgrow.guide.man_at_forge.quenching.steps.9",
+         "{quench.too_cold}"
+        ],
+        [
+         "citymustgrow.forge.heat.white",
+         "citymustgrow.guide.man_at_forge.quenching.steps.10",
+         "{quench.too_hot}"
+        ],
+        [
+         "citymustgrow.forge.heat.cold",
+         "citymustgrow.guide.man_at_forge.quenching.steps.11",
+         "citymustgrow.guide.man_at_forge.quenching.steps.12"
+        ]
+       ]
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.quenching.steps.13"
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.quenching.steps.14"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grinding",
+   "title": "citymustgrow.guide.man_at_forge.grinding.title",
+   "pages": [
+    {
+     "id": "steps",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.grinding.steps.1"
+      },
+      {
+       "type": "steps",
+       "steps": [
+        {
+         "hold": {
+          "id": "citymustgrow:weapon_part",
+          "model": [
+           "sword/blade_type_xii"
+          ],
+          "tint": "#C2C3C7"
+         },
+         "text": "citymustgrow.guide.man_at_forge.grinding.steps.2"
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "widths": [
+        3,
+        3,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.grinding.steps.3",
+        "citymustgrow.guide.man_at_forge.grinding.steps.4",
+        "citymustgrow.guide.man_at_forge.grinding.steps.5"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.grinding.steps.6",
+         "citymustgrow.guide.man_at_forge.grinding.steps.7",
+         "{edge.unground}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.grinding.steps.8",
+         "citymustgrow.guide.man_at_forge.grinding.steps.9",
+         "citymustgrow.guide.man_at_forge.grinding.steps.10"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.grinding.steps.11",
+         "citymustgrow.guide.man_at_forge.grinding.steps.12",
+         "{edge.keen}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.grinding.steps.13",
+         "citymustgrow.guide.man_at_forge.grinding.steps.14",
+         "{edge.thin}"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "warning",
+       "text": "citymustgrow.guide.man_at_forge.grinding.steps.15"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bench",
+   "title": "citymustgrow.guide.man_at_forge.bench.title",
+   "pages": [
+    {
+     "id": "screen",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.bench.screen.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        2,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.bench.screen.2",
+        "citymustgrow.guide.man_at_forge.bench.screen.3"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.bench.screen.4",
+         "citymustgrow.guide.man_at_forge.bench.screen.5"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.bench.screen.6",
+         "citymustgrow.guide.man_at_forge.bench.screen.7"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.bench.screen.8",
+         "citymustgrow.guide.man_at_forge.bench.screen.9"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.bench.screen.10",
+         "citymustgrow.guide.man_at_forge.bench.screen.11"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.bench.screen.12",
+         "citymustgrow.guide.man_at_forge.bench.screen.13"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.bench.screen.14",
+         "citymustgrow.guide.man_at_forge.bench.screen.15"
+        ]
+       ]
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.bench.screen.16"
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.bench.screen.17"
+      }
+     ]
+    },
+    {
+     "id": "grips",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.bench.grips.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.bench.grips.2"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_cord",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:string",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "sword/grip_cord"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_cord"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_dagger",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:rabbit_hide",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "dagger/grip_dagger"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_dagger"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_dagger_horn",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:bone",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "dagger/grip_dagger_horn"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_dagger_horn"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_hand_and_half",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:leather",
+        "minecraft:string",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "longsword/grip_hand_and_half"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_hand_and_half"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_leather",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:leather",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "sword/grip_leather"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_leather"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_long_scales",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:oak_planks",
+        "minecraft:oak_planks",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "sword/grip_long_scales"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_long_scales"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_scales",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:oak_planks",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "sword/grip_scales"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_scales"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_two_hand",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:leather",
+        "minecraft:leather",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "longsword/grip_two_hand"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_two_hand"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/grip_waisted",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:leather",
+        "minecraft:rabbit_hide",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "longsword/grip_waisted"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.grip_waisted"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/haft_horseman",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:leather",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "haft/haft_horseman"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.haft_horseman"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/haft_langets",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:iron_nugget",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "haft/haft_langets"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.haft_langets"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/haft_long",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:oak_planks",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "pole/haft_long"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.haft_long"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/haft_long_langets",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:oak_planks",
+        "minecraft:iron_nugget",
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "pole/haft_long_langets"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.haft_long_langets"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/haft_short",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "haft/haft_short"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.haft_short"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/shaft_long_pike",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:oak_planks",
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "spear/shaft_long_pike"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.shaft_long_pike"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/shaft_pike",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "spear/shaft_pike"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.shaft_pike"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/shaft_pole",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "pole/shaft_pole"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.shaft_pole"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/shaft_pole_langets",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:iron_nugget",
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "pole/shaft_pole_langets"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.shaft_pole_langets"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/shaft_short_spear",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:string",
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "spear/shaft_short_spear"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.shaft_short_spear"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:part/shaft_spear",
+       "grid": [
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:stick",
+        "minecraft:leather",
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:weapon_part",
+        "model": [
+         "spear/shaft_spear"
+        ]
+       },
+       "shapeless": true,
+       "label": "citymustgrow.weapon.part.shaft_spear"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quality",
+   "title": "citymustgrow.guide.man_at_forge.quality.title",
+   "pages": [
+    {
+     "id": "ladder",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.quality.ladder.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        4,
+        2,
+        2,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.quality.ladder.2",
+        "citymustgrow.guide.man_at_forge.quality.ladder.3",
+        "citymustgrow.guide.man_at_forge.quality.ladder.4",
+        "citymustgrow.guide.man_at_forge.quality.ladder.5"
+       ],
+       "rows": [
+        [
+         "citymustgrow.weapon.quality.cracked",
+         "x{quality.cracked.damage}",
+         "x{quality.cracked.speed}",
+         "x{quality.cracked.durability}"
+        ],
+        [
+         "citymustgrow.weapon.quality.rusty",
+         "x{quality.rusty.damage}",
+         "x{quality.rusty.speed}",
+         "x{quality.rusty.durability}"
+        ],
+        [
+         "citymustgrow.weapon.quality.common",
+         "x{quality.common.damage}",
+         "x{quality.common.speed}",
+         "x{quality.common.durability}"
+        ],
+        [
+         "citymustgrow.weapon.quality.balanced",
+         "x{quality.balanced.damage}",
+         "x{quality.balanced.speed}",
+         "x{quality.balanced.durability}"
+        ],
+        [
+         "citymustgrow.weapon.quality.tempered",
+         "x{quality.tempered.damage}",
+         "x{quality.tempered.speed}",
+         "x{quality.tempered.durability}"
+        ],
+        [
+         "citymustgrow.weapon.quality.masterwork",
+         "x{quality.masterwork.damage}",
+         "x{quality.masterwork.speed}",
+         "x{quality.masterwork.durability}"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.quality.ladder.6"
+      }
+     ]
+    },
+    {
+     "id": "score",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.quality.score.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.quality.score.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        4,
+        2,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.quality.score.3",
+        "citymustgrow.guide.man_at_forge.quality.score.4",
+        "citymustgrow.guide.man_at_forge.quality.score.5"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.6",
+         "{share.edged.hammer}%",
+         "{share.plain.hammer}%"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.7",
+         "{share.edged.quench}%",
+         "{share.plain.quench}%"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.8",
+         "{share.edged.edge}%",
+         "citymustgrow.guide.man_at_forge.quality.score.9"
+        ]
+       ]
+      },
+      {
+       "type": "table",
+       "widths": [
+        4,
+        3
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.quality.score.10",
+        "citymustgrow.guide.man_at_forge.quality.score.11"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.12",
+         "citymustgrow.weapon.quality.cracked"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.13",
+         "citymustgrow.weapon.quality.common"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.14",
+         "citymustgrow.weapon.quality.balanced"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.15",
+         "citymustgrow.weapon.quality.tempered"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.score.16",
+         "citymustgrow.weapon.quality.masterwork"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "warning",
+       "text": "citymustgrow.guide.man_at_forge.quality.score.17"
+      }
+     ]
+    },
+    {
+     "id": "metal",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.quality.metal.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        4,
+        2,
+        2,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.quality.metal.2",
+        "citymustgrow.guide.man_at_forge.quality.metal.3",
+        "citymustgrow.guide.man_at_forge.quality.metal.4",
+        "citymustgrow.guide.man_at_forge.quality.metal.5"
+       ],
+       "rows": [
+        [
+         "citymustgrow.weapon.material.poor_iron",
+         "{material.poor_iron.hardness}",
+         "{material.poor_iron.score}",
+         "{material.poor_iron.best}"
+        ],
+        [
+         "citymustgrow.weapon.material.bronze",
+         "{material.bronze.hardness}",
+         "{material.bronze.score}",
+         "{material.bronze.best}"
+        ],
+        [
+         "citymustgrow.weapon.material.wrought_iron",
+         "{material.wrought_iron.hardness}",
+         "{material.wrought_iron.score}",
+         "{material.wrought_iron.best}"
+        ],
+        [
+         "citymustgrow.weapon.material.steel",
+         "{material.steel.hardness}",
+         "{material.steel.score}",
+         "{material.steel.best}"
+        ],
+        [
+         "citymustgrow.weapon.material.pattern_welded_steel",
+         "{material.pattern_welded_steel.hardness}",
+         "{material.pattern_welded_steel.score}",
+         "{material.pattern_welded_steel.best}"
+        ],
+        [
+         "citymustgrow.weapon.material.tempered_steel",
+         "{material.tempered_steel.hardness}",
+         "{material.tempered_steel.score}",
+         "{material.tempered_steel.best}"
+        ]
+       ]
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.quality.metal.6"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.quality.metal.7"
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.quality.metal.8"
+      }
+     ]
+    },
+    {
+     "id": "assembled",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.quality.assembled.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.quality.assembled.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        5,
+        3
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.quality.assembled.3",
+        "citymustgrow.guide.man_at_forge.quality.assembled.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.quality.assembled.5",
+         "citymustgrow.weapon.quality.common"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.assembled.6",
+         "citymustgrow.weapon.quality.common"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.assembled.7",
+         "citymustgrow.weapon.quality.balanced"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.quality.assembled.8",
+         "citymustgrow.weapon.quality.balanced"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "warning",
+       "text": "citymustgrow.guide.man_at_forge.quality.assembled.9"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "families",
+   "title": "citymustgrow.guide.man_at_forge.families.title",
+   "pages": [
+    {
+     "id": "numbers",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.families.numbers.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        6,
+        2,
+        2,
+        4
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.families.numbers.2",
+        "citymustgrow.guide.man_at_forge.families.numbers.3",
+        "citymustgrow.guide.man_at_forge.families.numbers.4",
+        "citymustgrow.guide.man_at_forge.families.numbers.5"
+       ],
+       "rows": [
+        [
+         "citymustgrow.weapon.family.arming_sword",
+         "{family.arming_sword.damage}",
+         "{family.arming_sword.speed}",
+         "{family.arming_sword.min}–{family.arming_sword.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.bastard_sword",
+         "{family.bastard_sword.damage}",
+         "{family.bastard_sword.speed}",
+         "{family.bastard_sword.min}–{family.bastard_sword.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.two_handed_sword",
+         "{family.two_handed_sword.damage}",
+         "{family.two_handed_sword.speed}",
+         "{family.two_handed_sword.min}–{family.two_handed_sword.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.messer",
+         "{family.messer.damage}",
+         "{family.messer.speed}",
+         "{family.messer.min}–{family.messer.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.dagger",
+         "{family.dagger.damage}",
+         "{family.dagger.speed}",
+         "{family.dagger.min}–{family.dagger.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.one_handed_axe",
+         "{family.one_handed_axe.damage}",
+         "{family.one_handed_axe.speed}",
+         "{family.one_handed_axe.min}–{family.one_handed_axe.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.two_handed_axe",
+         "{family.two_handed_axe.damage}",
+         "{family.two_handed_axe.speed}",
+         "{family.two_handed_axe.min}–{family.two_handed_axe.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.mace",
+         "{family.mace.damage}",
+         "{family.mace.speed}",
+         "{family.mace.min}–{family.mace.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.war_hammer",
+         "{family.war_hammer.damage}",
+         "{family.war_hammer.speed}",
+         "{family.war_hammer.min}–{family.war_hammer.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.spear",
+         "{family.spear.damage}",
+         "{family.spear.speed}",
+         "{family.spear.min}–{family.spear.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.pike",
+         "{family.pike.damage}",
+         "{family.pike.speed}",
+         "{family.pike.min}–{family.pike.max}"
+        ],
+        [
+         "citymustgrow.weapon.family.halberd",
+         "{family.halberd.damage}",
+         "{family.halberd.speed}",
+         "{family.halberd.min}–{family.halberd.max}"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "swords",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.families.swords.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.families.swords.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        3,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.families.swords.3",
+        "citymustgrow.guide.man_at_forge.families.swords.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.weapon.family.arming_sword",
+         "citymustgrow.guide.man_at_forge.families.swords.5"
+        ],
+        [
+         "citymustgrow.weapon.family.bastard_sword",
+         "citymustgrow.guide.man_at_forge.families.swords.6"
+        ],
+        [
+         "citymustgrow.weapon.family.two_handed_sword",
+         "citymustgrow.guide.man_at_forge.families.swords.7"
+        ],
+        [
+         "citymustgrow.weapon.family.messer",
+         "citymustgrow.guide.man_at_forge.families.swords.8"
+        ],
+        [
+         "citymustgrow.weapon.family.dagger",
+         "citymustgrow.guide.man_at_forge.families.swords.9"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "hafted",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.families.hafted.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.families.hafted.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        3,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.families.hafted.3",
+        "citymustgrow.guide.man_at_forge.families.hafted.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.weapon.family.one_handed_axe",
+         "citymustgrow.guide.man_at_forge.families.hafted.5"
+        ],
+        [
+         "citymustgrow.weapon.family.two_handed_axe",
+         "citymustgrow.guide.man_at_forge.families.hafted.6"
+        ],
+        [
+         "citymustgrow.weapon.family.mace",
+         "citymustgrow.guide.man_at_forge.families.hafted.7"
+        ],
+        [
+         "citymustgrow.weapon.family.war_hammer",
+         "citymustgrow.guide.man_at_forge.families.hafted.8"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "poles",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.families.poles.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.families.poles.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        3,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.families.poles.3",
+        "citymustgrow.guide.man_at_forge.families.poles.4"
+       ],
+       "rows": [
+        [
+         "citymustgrow.weapon.family.spear",
+         "citymustgrow.guide.man_at_forge.families.poles.5"
+        ],
+        [
+         "citymustgrow.weapon.family.pike",
+         "citymustgrow.guide.man_at_forge.families.poles.6"
+        ],
+        [
+         "citymustgrow.weapon.family.halberd",
+         "citymustgrow.guide.man_at_forge.families.poles.7"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.families.poles.8"
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.families.poles.9"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "smith",
+   "title": "citymustgrow.guide.man_at_forge.smith.title",
+   "pages": [
+    {
+     "id": "work",
+     "elements": [
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smith.work.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smith.work.2"
+      },
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.smith.work.3"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smith.work.4"
+      }
+     ]
+    },
+    {
+     "id": "wares",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.smith.wares.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smith.wares.2"
+      },
+      {
+       "type": "table",
+       "widths": [
+        1,
+        6,
+        2
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.smith.wares.3",
+        "citymustgrow.guide.man_at_forge.smith.wares.4",
+        "citymustgrow.guide.man_at_forge.smith.wares.5"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.smith.wares.6",
+         "citymustgrow.guide.man_at_forge.smith.wares.7",
+         "{smith.1.price}; {smith.1.part_price}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.smith.wares.8",
+         "citymustgrow.guide.man_at_forge.smith.wares.9",
+         "{smith.2.price}; {smith.2.part_price}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.smith.wares.10",
+         "citymustgrow.guide.man_at_forge.smith.wares.11",
+         "{smith.3.price}; {smith.3.part_price}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.smith.wares.12",
+         "citymustgrow.guide.man_at_forge.smith.wares.13",
+         "{smith.4.price}; {smith.4.part_price}"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.smith.wares.14",
+         "citymustgrow.guide.man_at_forge.smith.wares.15",
+         "{smith.5.price}; {smith.5.part_price}"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "note",
+       "text": "citymustgrow.guide.man_at_forge.smith.wares.16"
+      },
+      {
+       "type": "recipe",
+       "recipe": "citymustgrow:guide_book_man_at_forge",
+       "grid": [
+        "minecraft:book",
+        "minecraft:iron_ingot",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "result": {
+        "id": "citymustgrow:guide_book",
+        "tint": "#7A2E1E"
+       },
+       "shapeless": true
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smith.wares.17"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "help",
+   "title": "citymustgrow.guide.man_at_forge.help.title",
+   "pages": [
+    {
+     "id": "troubles",
+     "elements": [
+      {
+       "type": "table",
+       "widths": [
+        3,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.help.troubles.1",
+        "citymustgrow.guide.man_at_forge.help.troubles.2"
+       ],
+       "rows": [
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.3",
+         "citymustgrow.guide.man_at_forge.help.troubles.4"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.5",
+         "citymustgrow.guide.man_at_forge.help.troubles.6"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.7",
+         "citymustgrow.guide.man_at_forge.help.troubles.8"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.9",
+         "citymustgrow.guide.man_at_forge.help.troubles.10"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.11",
+         "citymustgrow.guide.man_at_forge.help.troubles.12"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.13",
+         "citymustgrow.guide.man_at_forge.help.troubles.14"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.15",
+         "citymustgrow.guide.man_at_forge.help.troubles.16"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.17",
+         "citymustgrow.guide.man_at_forge.help.troubles.18"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.19",
+         "citymustgrow.guide.man_at_forge.help.troubles.20"
+        ],
+        [
+         "citymustgrow.guide.man_at_forge.help.troubles.21",
+         "citymustgrow.guide.man_at_forge.help.troubles.22"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "quick",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.help.quick.1"
+      },
+      {
+       "type": "table",
+       "widths": [
+        2,
+        5
+       ],
+       "header": [
+        "citymustgrow.guide.man_at_forge.help.quick.2",
+        "citymustgrow.guide.man_at_forge.help.quick.3"
+       ],
+       "rows": [
+        [
+         "block.citymustgrow.bloomery",
+         "citymustgrow.guide.man_at_forge.help.quick.4"
+        ],
+        [
+         "block.citymustgrow.forge",
+         "citymustgrow.guide.man_at_forge.help.quick.5"
+        ],
+        [
+         "block.citymustgrow.smiths_anvil",
+         "citymustgrow.guide.man_at_forge.help.quick.6"
+        ],
+        [
+         "block.citymustgrow.quench_tub",
+         "citymustgrow.guide.man_at_forge.help.quick.7"
+        ],
+        [
+         "block.citymustgrow.grinding_wheel",
+         "citymustgrow.guide.man_at_forge.help.quick.8"
+        ],
+        [
+         "block.citymustgrow.armourers_bench",
+         "citymustgrow.guide.man_at_forge.help.quick.9"
+        ]
+       ]
+      },
+      {
+       "type": "callout",
+       "kind": "tip",
+       "text": "citymustgrow.guide.man_at_forge.help.quick.10"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

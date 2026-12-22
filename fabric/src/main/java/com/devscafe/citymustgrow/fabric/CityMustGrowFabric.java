@@ -220,6 +220,13 @@ public final class CityMustGrowFabric implements ModInitializer {
         var book = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.reading.SkillBookItem.KEY,
                 com.devscafe.citymustgrow.common.reading.SkillBookItem.create());
         com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(book);
+        // Guide books (decision livros-guia): one item, the book in its component.
+        com.devscafe.citymustgrow.common.guide.GuideBookItem.bindGuide(
+                Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, com.devscafe.citymustgrow.common.guide.GuideBookItem.GUIDE_ID,
+                        com.devscafe.citymustgrow.common.guide.GuideBookItem.createGuide()));
+        com.devscafe.citymustgrow.common.guide.GuideBookItem.bind(
+                Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.guide.GuideBookItem.KEY,
+                        com.devscafe.citymustgrow.common.guide.GuideBookItem.create()));
     }
 
     /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items. */

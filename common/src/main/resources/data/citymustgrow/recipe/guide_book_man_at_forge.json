@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "citymustgrow:guide_book",
+    "count": 1,
+    "components": {
+      "citymustgrow:guide": "man_at_forge",
+      "minecraft:custom_model_data": {
+        "colors": [
+          8007198
+        ]
+      }
+    }
+  }
+}

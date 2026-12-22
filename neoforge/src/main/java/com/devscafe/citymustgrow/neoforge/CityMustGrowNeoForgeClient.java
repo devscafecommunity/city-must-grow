@@ -67,6 +67,7 @@ public final class CityMustGrowNeoForgeClient {
             event.registerAboveAll(com.devscafe.citymustgrow.client.formation.FormationHud.ID, client.formations().hud()::render);
         });
         com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
+        com.devscafe.citymustgrow.common.guide.GuideBookItem.opensWith(com.devscafe.citymustgrow.client.guide.GuideBooks::open);
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.opensWith(client::openSheet);
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.governsWith(client::openGovernance);
         com.devscafe.citymustgrow.common.party.CaravanMasterItem.opensWith(client::openParty);
