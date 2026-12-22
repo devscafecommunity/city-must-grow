@@ -62,7 +62,10 @@ public enum Role {
     GATE('q', Matter.DOOR),
     /** A lantern standing on what is under it. */
     LANTERN('L', Matter.OPEN),
-    /** A barrel: stores, standing in the way. */
+    /**
+     * A barrel: the fisher's workstation, and nothing else (it is a villager's job site: stores are
+     * {@link #CRATE}s and {@link #KEG}s, which no villager takes for work).
+     */
     BARREL('z', Matter.FURNITURE),
     /** A bale of hay: fodder stacked in a store or a stable. */
     HAY('y', Matter.SOLID),
@@ -158,7 +161,27 @@ public enum Role {
     /** The hearth before the chimney: logs laid ready, never left alight beside the house's wood. */
     HEARTH('!', Matter.FURNITURE),
     /** A case of books against a wall. */
-    BOOKSHELF(']', Matter.FURNITURE);
+    BOOKSHELF(']', Matter.FURNITURE),
+    /** A crate of stores, standing in the way: what a storehouse, a garrison, a hall or a stall keeps its goods in. */
+    CRATE('{', Matter.FURNITURE),
+    /** A keg standing on its end behind a bar. */
+    KEG('}', Matter.FURNITURE),
+    /** A wall of boards between two rooms of a storey. */
+    PARTITION('|', Matter.SOLID),
+    /** The halves of a door between two rooms: the air of the house goes through it, as its people do. */
+    INNER_DOOR_LOWER(';', Matter.DOOR),
+    INNER_DOOR_UPPER('\'', Matter.DOOR),
+    /** The stone of a fireplace: the hood over the hearth, against the chimney, and the jambs at its sides. */
+    HOOD('`', Matter.SOLID),
+    /** A lantern hung from what is over it. */
+    LAMP('(', Matter.OPEN),
+    /** A shelf hung on a wall, over what stands under it; its facing is the way it looks, into the room. */
+    SHELF(')', Matter.FURNITURE),
+    /** A plant in a pot, on a table or a chest by a window. */
+    POT('?', Matter.OPEN),
+    /** A rug of the palette's second and third colours. */
+    CARPET_B('"', Matter.OPEN),
+    CARPET_C('\\', Matter.OPEN);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {
@@ -202,7 +225,13 @@ public enum Role {
 
     /** Whether it goes in once the body stands (a door, a bed, a light, a crop). */
     public boolean detail() {
-        return matter == Matter.DOOR || matter == Matter.FURNITURE || this == LIGHT || this == CROP || this == CARPET;
+        return matter == Matter.DOOR || matter == Matter.FURNITURE || this == LIGHT || this == CROP || this == CARPET
+                || this == CARPET_B || this == CARPET_C || this == POT;
+    }
+
+    /** Whether a detail may stand on it though it is not solid: the top of a table, a chest, a case of books. */
+    public boolean carries() {
+        return this == TABLE || this == BOOKSHELF || this == CHEST || this == CRATE || this == CRAFTING_TABLE || this == FURNACE;
     }
 
     static Role of(int ordinal) {

@@ -127,6 +127,30 @@ public final class Palettes {
         };
     }
 
+    /** The three colours a house's rugs are taken from, its own first: a room's rug is one of them, by the seed. */
+    static List<String> rugs(String colour) {
+        return switch (colour) {
+            case "green" -> List.of("green", "brown", "yellow");
+            case "blue" -> List.of("blue", "light_gray", "cyan");
+            case "yellow" -> List.of("yellow", "brown", "green");
+            case "cyan" -> List.of("cyan", "light_gray", "orange");
+            case "white" -> List.of("white", "pink", "gray");
+            default -> List.of("red", "brown", "light_gray");
+        };
+    }
+
+    /** The flower in a house's pots: of its rugs' colour. */
+    static String flower(String colour) {
+        return switch (colour) {
+            case "green" -> "fern";
+            case "blue" -> "cornflower";
+            case "yellow" -> "dandelion";
+            case "cyan" -> "allium";
+            case "white" -> "oxeye_daisy";
+            default -> "poppy";
+        };
+    }
+
     /** The wood a house of planks is roofed in, and its tables and seats are made of: dark where its walls are light, and the other dark one where they are dark. */
     static String roofWood(String wood) {
         return switch (wood) {
@@ -195,7 +219,16 @@ public final class Palettes {
         // Tables and seats in the roof's darker wood, so they stand out from the boards they stand on.
         blocks.put(Role.TABLE, vanilla(roofWood(wood) + "_slab"));
         blocks.put(Role.SEAT, vanilla(roofWood(wood) + "_stairs"));
-        blocks.put(Role.CARPET, vanilla(rug(wood) + "_carpet"));
+        var rugs = rugs(rug(wood));
+        blocks.put(Role.CARPET, vanilla(rugs.get(0) + "_carpet"));
+        blocks.put(Role.CARPET_B, vanilla(rugs.get(1) + "_carpet"));
+        blocks.put(Role.CARPET_C, vanilla(rugs.get(2) + "_carpet"));
+        blocks.put(Role.POT, vanilla("potted_" + flower(rug(wood))));
+        blocks.put(Role.PARTITION, planks);
+        blocks.put(Role.INNER_DOOR_LOWER, vanilla(wood + "_door"));
+        blocks.put(Role.INNER_DOOR_UPPER, vanilla(wood + "_door"));
+        blocks.put(Role.HOOD, blocks.get(Role.CHIMNEY));
+        blocks.put(Role.SHELF, vanilla(wood + "_shelf"));
         return new Palette(key, blocks);
     }
 
@@ -253,6 +286,14 @@ public final class Palettes {
         blocks.put(Role.TABLE, vanilla("jungle_slab"));
         blocks.put(Role.SEAT, vanilla("sandstone_stairs"));
         blocks.put(Role.CARPET, vanilla("red_carpet"));
+        blocks.put(Role.CARPET_B, vanilla("orange_carpet"));
+        blocks.put(Role.CARPET_C, vanilla("cyan_carpet"));
+        blocks.put(Role.POT, vanilla("potted_dead_bush"));
+        blocks.put(Role.PARTITION, vanilla("cut_sandstone"));
+        blocks.put(Role.INNER_DOOR_LOWER, vanilla("jungle_door"));
+        blocks.put(Role.INNER_DOOR_UPPER, vanilla("jungle_door"));
+        blocks.put(Role.HOOD, vanilla("cut_sandstone"));
+        blocks.put(Role.SHELF, vanilla("jungle_shelf"));
         // The desert builds flat.
         return new Palette(key, blocks, true);
     }
@@ -313,6 +354,10 @@ public final class Palettes {
         blocks.put(Role.CHEST, vanilla("chest"));
         blocks.put(Role.HEARTH, vanilla("campfire"));
         blocks.put(Role.BOOKSHELF, vanilla("bookshelf"));
+        // Stores no villager takes for a job site, as a barrel is the fisher's: a boarded crate, and a keg of dark staves.
+        blocks.put(Role.CRATE, vanilla("note_block"));
+        blocks.put(Role.KEG, vanilla("spruce_log"));
+        blocks.put(Role.LAMP, vanilla("lantern"));
     }
 
     private static ResourceId vanilla(String path) {

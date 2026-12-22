@@ -17,7 +17,7 @@ import java.util.List;
 public final class MarketGenerator implements StructureGenerator {
 
     public static final String TYPE = "market";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     /** Two rows of stalls, four deep each with the awning, and a lane between them. */
     public static final int MIN_SIZE = 9;
     public static final int MAX_SIZE = 15;
@@ -102,8 +102,8 @@ public final class MarketGenerator implements StructureGenerator {
                 row.set(across, y, along + STALL - 1, Role.POST);
             }
         }
-        row.set(0, 1, along + 1, trim.nextInt(3) == 0 ? Role.HAY : Role.BARREL);
-        row.set(2, 1, along + 1, trim.nextInt(2) == 0 ? Role.LEDGE : Role.BARREL);
+        row.set(0, 1, along + 1, trim.nextInt(3) == 0 ? Role.HAY : Role.CRATE);
+        row.set(2, 1, along + 1, trim.nextInt(2) == 0 ? Role.LEDGE : Role.CRATE);
         for (int across = 0; across < REACH; across++) {
             for (int step = 0; step < STALL; step++) {
                 row.set(across, AWNING, along + step, step % 2 == 0 ? Role.CANOPY : Role.STRIPE);

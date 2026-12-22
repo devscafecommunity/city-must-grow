@@ -53,10 +53,10 @@ class TavernGeneratorTest {
                         assertThat(grid.role(spot.x() + spot.facing().dx(), 1, spot.z() + spot.facing().dz()))
                                 .as(what + " counter before the keeper").isEqualTo(Role.LEDGE);
                         assertThat(grid.role(spot.x() - spot.facing().dx(), 1, spot.z() - spot.facing().dz()))
-                                .as(what + " barrel behind the keeper").isEqualTo(Role.BARREL);
+                                .as(what + " barrel behind the keeper").isEqualTo(Role.KEG);
                         var counter = Houses.cells(grid, Role.LEDGE).stream().filter(cell -> taproom(grid, cell)).toList();
                         assertThat(counter).as(what + " counter and tables").hasSizeGreaterThanOrEqualTo(TavernGenerator.COUNTER + 1);
-                        assertThat(Houses.cells(grid, Role.BARREL).stream().filter(cell -> taproom(grid, cell)))
+                        assertThat(Houses.cells(grid, Role.KEG).stream().filter(cell -> taproom(grid, cell)))
                                 .as(what + " barrels").hasSizeGreaterThanOrEqualTo(2);
                         // At least one table, with its chairs facing it.
                         assertThat(TavernGenerator.tables(grid)).as(what + " tables").isPositive();

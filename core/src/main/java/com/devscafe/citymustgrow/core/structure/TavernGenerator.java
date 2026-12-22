@@ -152,13 +152,13 @@ public final class TavernGenerator implements StructureGenerator {
                 int kz = wall.z() + into.dz();
                 var keeper = new Anchor(Anchor.Kind.WORK_SPOT, kx, 1, kz, into);
                 var pieces = List.of(
-                        new Piece(wall.x(), wall.z(), Role.BARREL, into),
-                        new Piece(wall.x() + side.dx(), wall.z() + side.dz(), Role.BARREL, into),
+                        new Piece(wall.x(), wall.z(), Role.KEG, into),
+                        new Piece(wall.x() + side.dx(), wall.z() + side.dz(), Role.KEG, into),
                         new Piece(kx + into.dx(), kz + into.dz(), Role.LEDGE, into),
                         new Piece(kx + into.dx() + side.dx(), kz + into.dz() + side.dz(), Role.LEDGE, into));
                 if (place(pieces, Optional.of(keeper))) {
                     // A third barrel on the other side, if the wall has room.
-                    place(List.of(new Piece(wall.x() - side.dx(), wall.z() - side.dz(), Role.BARREL, into)), Optional.empty());
+                    place(List.of(new Piece(wall.x() - side.dx(), wall.z() - side.dz(), Role.KEG, into)), Optional.empty());
                     return true;
                 }
             }

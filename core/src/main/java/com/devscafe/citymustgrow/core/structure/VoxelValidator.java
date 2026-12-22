@@ -63,8 +63,10 @@ public final class VoxelValidator {
             var role = grid.role(x, y, z);
             boolean hangs = role.solid() && !held[grid.index(x, y, z)];
             // A hatch hangs from the floor round it, as a door's upper half from its lower one.
-            boolean unfounded = role.detail() && role != Role.DOOR_UPPER
-                    && !(role == Role.HATCH ? besideSolid(grid, x, y, z) : isGround(grid, x, y - 1, z));
+            // So does a shelf from its wall; a pot or a book case stands on a table or a case as on the floor.
+            boolean unfounded = role.detail() && role != Role.DOOR_UPPER && role != Role.INNER_DOOR_UPPER
+                    && !(role == Role.HATCH || role == Role.SHELF ? besideSolid(grid, x, y, z)
+                    : isGround(grid, x, y - 1, z) || grid.role(x, y - 1, z).carries());
             if (hangs || unfounded) {
                 flaws.add(new Flaw(Flaw.Kind.UNSUPPORTED, x, y, z, ""));
             }

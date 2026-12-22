@@ -284,6 +284,9 @@
     "minecraft:oak_button": {
       "#minecraft:logs": 0.25
     },
+    "minecraft:note_block": {
+      "#minecraft:logs": 1.75
+    },
     "minecraft:oak_door": {
       "#minecraft:logs": 0.5
     },
