@@ -65,13 +65,14 @@ public final class IsolationDebug {
         long seed = level.getSeed();
         var here = new ChunkPos(BlockPos.containing(context.getSource().getPosition()));
         var centre = VillageNeighbours.middle(here);
-        var spots = VillageNeighbours.of(level.registryAccess(), village)
-                .map(set -> VillageNeighbours.round(set, seed, here, VillageNeighbours.REACH, generator, random))
+        var cells = VillageNeighbours.of(level.registryAccess(), village)
+                .map(set -> VillageNeighbours.cells(set, seed, here, VillageNeighbours.REACH, generator, random))
                 .orElse(java.util.List.of()).stream()
-                .sorted(Comparator.comparingLong(spot -> squared(spot, centre))).toList();
-        for (var spot : spots) {
-            var chunk = new ChunkPos(spot.x() >> 4, spot.z() >> 4);
-            var hall = village.plan(seed, chunk, generator, random, level);
+                .filter(cell -> cell.spot().isPresent())
+                .sorted(Comparator.comparingLong(cell -> squared(cell.spot().orElseThrow(), centre))).toList();
+        for (var cell : cells) {
+            var spot = cell.spot().orElseThrow();
+            var hall = village.plan(level.registryAccess(), seed, cell.start(), generator, random, level);
             if (hall.isEmpty() || hall.get().bell().isEmpty()) {
                 continue;
             }
@@ -103,23 +104,39 @@ public final class IsolationDebug {
         long seed = level.getSeed();
         var here = new ChunkPos(BlockPos.containing(context.getSource().getPosition()));
         long began = System.nanoTime();
-        var spots = VillageNeighbours.round(placement.get(), seed, here, radius, generator, random);
+        var cells = VillageNeighbours.cells(placement.get(), seed, here, radius, generator, random);
         long found = System.nanoTime();
         var centre = VillageNeighbours.middle(here);
         var lines = new java.util.ArrayList<String>();
         var byLevel = new TreeMap<Integer, Integer>();
+        var refused = new TreeMap<String, Integer>();
+        var middles = new TreeMap<String, Integer>();
         var remoteness = new java.util.ArrayList<Integer>();
-        var sorted = spots.stream().sorted(Comparator.comparingLong(spot -> squared(spot, centre))).toList();
-        for (var spot : sorted) {
-            var chunk = new ChunkPos(spot.x() >> 4, spot.z() >> 4);
+        long samples = 0;
+        var spots = new java.util.ArrayList<Isolation.Spot>();
+        var sorted = cells.stream().sorted(Comparator.comparingLong(
+                cell -> squared(cell.spot().orElseGet(() -> VillageNeighbours.middle(cell.start())), centre))).toList();
+        for (var cell : sorted) {
+            samples += cell.survey().samples();
+            // What seating the hall in the middle of the chunk, as before the survey, would have answered.
+            middles.merge(cell.survey().middle().name().toLowerCase(Locale.ROOT), 1, Integer::sum);
+            if (cell.spot().isEmpty()) {
+                refused.merge(cell.survey().refusal().name().toLowerCase(Locale.ROOT), 1, Integer::sum);
+                continue;
+            }
+            var spot = cell.spot().orElseThrow();
+            var site = cell.survey().site().orElseThrow();
+            spots.add(spot);
+            var chunk = cell.start();
             var isolation = village.isolation(level.registryAccess(), seed, chunk, generator, random).orElseThrow();
             int born = village.levelAt(level.registryAccess(), seed, chunk, generator, random);
             byLevel.merge(born, 1, Integer::sum);
             remoteness.add(isolation.remoteness());
             if (lines.size() < LISTED) {
-                lines.add("%d %d: nearest %d, crowd %d, remoteness %d -> level %d (expected %.2f)".formatted(spot.x(), spot.z(),
-                        isolation.nearest(), isolation.crowd(), isolation.remoteness(), born,
-                        IsolationLevels.DEFAULT.expected(isolation)));
+                lines.add("%d %d (start chunk %d %d, land %d%%, holds %d): nearest %d, crowd %d, remoteness %d -> level %d (expected %.2f)"
+                        .formatted(spot.x(), spot.z(), chunk.x, chunk.z, site.land(), site.mostLevel(),
+                                isolation.nearest(), isolation.crowd(), isolation.remoteness(), born,
+                                IsolationLevels.DEFAULT.expected(isolation)));
             }
         }
         long rated = System.nanoTime();
@@ -127,8 +144,9 @@ public final class IsolationDebug {
         var deciles = remoteness.isEmpty() ? "" : java.util.stream.IntStream.rangeClosed(1, 9)
                 .mapToObj(tenth -> Integer.toString(remoteness.get(remoteness.size() * tenth / 10)))
                 .collect(Collectors.joining(" "));
-        var summary = "%d villages within %d blocks; by level %s; remoteness by tenths %s; found in %.1f ms, rated in %.1f ms (%.3f ms each)"
-                .formatted(spots.size(), radius, byLevel.entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue())
+        var summary = ("%d starts, %d villages within %d blocks; no site: %s; the chunk's middle alone: %s; %d columns read; "
+                + "by level %s; remoteness by tenths %s; found in %.1f ms, rated in %.1f ms (%.3f ms each)")
+                .formatted(cells.size(), spots.size(), radius, refused, middles, samples, byLevel.entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue())
                         .collect(Collectors.joining(" ")), deciles,
                 (found - began) / NANOS_PER_MILLI, (rated - found) / NANOS_PER_MILLI,
                 spots.isEmpty() ? 0.0 : (rated - found) / NANOS_PER_MILLI / spots.size());

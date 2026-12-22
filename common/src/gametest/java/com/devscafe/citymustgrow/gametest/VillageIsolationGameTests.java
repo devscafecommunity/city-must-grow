@@ -35,10 +35,15 @@ final class VillageIsolationGameTests {
         var random = level.getChunkSource().randomState();
         var placement = VillageNeighbours.of(level.registryAccess(), plains).orElseThrow();
         // A village the game would start, far from the other tests.
-        var spots = VillageNeighbours.round(placement, level.getSeed(), new ChunkPos(9_000, 9_000), 2_048, generator, random);
-        helper.assertTrue(!spots.isEmpty(), "the game would start villages round there");
-        var spot = spots.getFirst();
-        var chunk = new ChunkPos(spot.x() >> 4, spot.z() >> 4);
+        var cells = VillageNeighbours.cells(placement, level.getSeed(), new ChunkPos(9_000, 9_000), 2_048, generator, random).stream()
+                .filter(cell -> cell.spot().isPresent()).toList();
+        helper.assertTrue(!cells.isEmpty(), "the game would start villages round there");
+        var spot = cells.getFirst().spot().orElseThrow();
+        var chunk = cells.getFirst().start();
+        // A village stands at the site the seed's survey chose, never far from the chunk the game starts it in.
+        helper.assertTrue(Math.abs(spot.x() - chunk.getMiddleBlockX()) <= com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET
+                        && Math.abs(spot.z() - chunk.getMiddleBlockZ()) <= com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET,
+                "the site " + spot + " should lie near its start " + chunk);
         long began = System.nanoTime();
         var isolation = plains.isolation(level.registryAccess(), level.getSeed(), chunk, generator, random).orElseThrow();
         int born = plains.levelAt(level.registryAccess(), level.getSeed(), chunk, generator, random);
@@ -51,7 +56,7 @@ final class VillageIsolationGameTests {
         helper.assertTrue(isolation.equals(again) && born == bornAgain, "the same village, the same isolation and level: "
                 + isolation + " " + again + ", " + born + " " + bornAgain);
         // The vanilla villages' set keeps starts at least 8 chunks apart; nothing farther than the reach is looked at.
-        helper.assertTrue(isolation.nearest() >= 8 * 16 - 16 && isolation.nearest() <= VillageNeighbours.REACH,
+        helper.assertTrue(isolation.nearest() >= 8 * 16 - 16 - 2 * com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET && isolation.nearest() <= VillageNeighbours.REACH,
                 "its nearest neighbour is where the game's spacing puts one: " + isolation);
         int odds = (int) Math.round(IsolationLevels.DEFAULT.odds(isolation).get(born - 1) * 100);
         helper.assertTrue(odds > 0, "level " + born + " is one the rules give such a village: " + IsolationLevels.DEFAULT.odds(isolation));

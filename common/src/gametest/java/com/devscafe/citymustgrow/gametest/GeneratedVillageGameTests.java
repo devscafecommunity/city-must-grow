@@ -134,7 +134,7 @@ final class GeneratedVillageGameTests {
         var randomState = level.getChunkSource().randomState();
         FoundingHallPiece hall = null;
         for (int tries = 0; hall == null && tries < 16; tries++) {
-            hall = structure.plan(level.getSeed(), new ChunkPos(1_250 + tries * 7, 1_250), generator, randomState, level).orElse(null);
+            hall = structure.plan(level.registryAccess(), level.getSeed(), new ChunkPos(1_250 + tries * 7, 1_250), generator, randomState, level).orElse(null);
         }
         helper.assertTrue(hall != null, "no dry land for a village out there");
         // The hall's floor takes the place of the land's top block, not the one under it (playtest

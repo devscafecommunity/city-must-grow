@@ -14,13 +14,11 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -116,13 +114,32 @@ public final class VillageStructure extends Structure {
      */
     public Optional<Isolation> isolation(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator,
                                          RandomState random) {
+        return placement(registries).map(set -> Isolation.of(
+                VillageNeighbours.site(set, seed, chunk, generator, random, VillageNeighbours.heights(generator)).site()
+                        .map(site -> new Isolation.Spot(site.x(), site.z())).orElseGet(() -> VillageNeighbours.middle(chunk)),
+                VillageNeighbours.round(set, seed, chunk, byIsolation.reach(), generator, random), byIsolation.reach()));
+    }
+
+    /** The set this village is placed by, if it is one spread at random. */
+    private Optional<VillageNeighbours.Placement> placement(RegistryAccess registries) {
         var found = placement;
         if (found == null) {
             found = VillageNeighbours.of(registries, this);
             placement = found;
         }
-        return found.map(set -> Isolation.of(VillageNeighbours.middle(chunk),
-                VillageNeighbours.round(set, seed, chunk, byIsolation.reach(), generator, random), byIsolation.reach()));
+        return found;
+    }
+
+    /**
+     * What the seed says of the village starting in {@code chunk}: where it stands, and how much its
+     * land holds ({@link VillageSites}). The villages of one set share the survey, so whichever of
+     * them the game tries there finds the same site.
+     */
+    public VillageSites.Survey site(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator,
+                                    RandomState random, LevelHeightAccessor height) {
+        return placement(registries)
+                .map(set -> VillageNeighbours.site(set, seed, chunk, generator, random, height))
+                .orElseGet(() -> VillageSites.of(this, seed, chunk, generator, random, height, biomes()::contains));
     }
 
     /**
@@ -135,8 +152,11 @@ public final class VillageStructure extends Structure {
             return grownToLevel;
         }
         long draw = SimRandom.seeded(seed).fork(LEVEL_SALT).fork(chunk.toLong()).nextLong();
+        // Never a level the land cannot hold (playtest 2026-12-22: a "level 3" of five pieces).
+        int holds = site(registries, seed, chunk, generator, random, VillageNeighbours.heights(generator)).site()
+                .map(VillageSites.Site::mostLevel).orElse(MOST_LEVEL);
         return isolation(registries, seed, chunk, generator, random)
-                .map(isolation -> Math.min(byIsolation.mostLevel(), IsolationLevels.DEFAULT.level(isolation, draw)))
+                .map(isolation -> Math.min(holds, Math.min(byIsolation.mostLevel(), IsolationLevels.DEFAULT.level(isolation, draw))))
                 .orElse(grownToLevel);
     }
 
@@ -162,7 +182,8 @@ public final class VillageStructure extends Structure {
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         // Where the village stands is cheap to tell (the game asks it of hundreds of chunks for a map or
         // /locate); what it grew into is worked out only when the chunk really makes it.
-        return plan(context.seed(), context.chunkPos(), context.chunkGenerator(), context.randomState(), context.heightAccessor())
+        return plan(context.registryAccess(), context.seed(), context.chunkPos(), context.chunkGenerator(), context.randomState(),
+                context.heightAccessor())
                 .map(piece -> new GenerationStub(piece.getBoundingBox().getCenter().atY(piece.getBoundingBox().minY() + 1),
                         pieces -> {
                             pieces.addPiece(piece);
@@ -173,20 +194,24 @@ public final class VillageStructure extends Structure {
                             var grown = GrownVillage.pieces(piece, landscape, level, context.seed(), context.chunkGenerator(),
                                     context.randomState(), context.heightAccessor(), context.structureTemplateManager());
                             grown.forEach(pieces::addPiece);
-                            CityMustGrow.LOG.info("a village of level {} starts at chunk {}: rated in {} ms, grown in {} ms, {} pieces",
-                                    level, context.chunkPos(), (rated - began) / NANOS_PER_MILLI, (System.nanoTime() - rated) / NANOS_PER_MILLI,
+                            CityMustGrow.LOG.info("a village of level {} starts at chunk {}, its hall at {}: rated in {} ms, grown in {} ms, {} pieces",
+                                    level, context.chunkPos(), piece.getBoundingBox().getCenter().toShortString(), (rated - began) / NANOS_PER_MILLI, (System.nanoTime() - rated) / NANOS_PER_MILLI,
                                     grown.size());
                         }));
     }
 
     /**
      * The hall this village would stand as in {@code chunk} of the world of {@code seed}: drawn from
-     * the seed and the chunk, turned, centred on the chunk (it fits inside it) and seated on the
+     * the seed and the chunk, turned, centred on the site the seed's survey chose near the chunk ({@link VillageSites}) and seated on the
      * ground the generator gives there. The same at worldgen and later, so a village found at a bell
-     * can tell the hall it was born with. Empty over water, or if no hall can be made.
+     * can tell the hall it was born with. Empty where the survey found no site, or if no hall can be made.
      */
-    public Optional<FoundingHallPiece> plan(long seed, ChunkPos chunk, ChunkGenerator generator, RandomState randomState,
-                                            LevelHeightAccessor height) {
+    public Optional<FoundingHallPiece> plan(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator,
+                                            RandomState randomState, LevelHeightAccessor height) {
+        var site = site(registries, seed, chunk, generator, randomState, height).site();
+        if (site.isEmpty()) {
+            return Optional.empty();
+        }
         var draw = SimRandom.seeded(seed).fork(SALT).fork(chunk.toLong());
         var recipe = FoundingHall.recipe(landscape, draw.nextLong());
         var emission = recipe.flatMap(Structures::emit);
@@ -198,38 +223,27 @@ public final class VillageStructure extends Structure {
         boolean turned = rotation % 2 == 1;
         int width = turned ? blueprint.depth() : blueprint.width();
         int depth = turned ? blueprint.width() : blueprint.depth();
-        int x = chunk.getMiddleBlockX() - width / 2;
-        int z = chunk.getMiddleBlockZ() - depth / 2;
-        var ground = ground(generator, randomState, height, x, z, width, depth);
-        if (ground.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(new FoundingHallPiece(recipe.get().id(), new BlockPos(x, ground.getAsInt(), z), rotation, width,
+        int x = site.get().x() - width / 2;
+        int z = site.get().z() - depth / 2;
+        // The survey chose the place from the noise's sketch of the land; the floor is the land the
+        // generator really makes there. A site is never given up here: what the seed promised stands.
+        int ground = ground(generator, randomState, height, x, z, width, depth);
+        return Optional.of(new FoundingHallPiece(recipe.get().id(), new BlockPos(x, ground, z), rotation, width,
                 blueprint.height(), depth, founders));
     }
 
     /**
-     * The y of the ground the hall stands on ({@link Seat}), read at its corners, the middles of
-     * its sides and its middle; empty where a village cannot stand.
+     * The y of the ground the hall stands on: the mean of the land's tops at its corners and its
+     * middle, as the generator makes them, and never under the sea (the game floods what is dug there).
      */
-    private static OptionalInt ground(ChunkGenerator generator, RandomState randomState, LevelHeightAccessor height,
-                                      int x, int z, int width, int depth) {
-        int[] xs = {x, x + width / 2, x + width - 1};
-        int[] zs = {z, z + depth / 2, z + depth - 1};
-        var tops = new int[xs.length * zs.length];
-        boolean wet = false;
-        int i = 0;
-        for (int sx : xs) {
-            for (int sz : zs) {
-                // The highest block of the column, the land's top: the hall's floor takes its place
-                // (playtest 2026-12-19: read one lower, halls and their fields were sunk a block).
-                int top = generator.getFirstOccupiedHeight(sx, sz, Heightmap.Types.WORLD_SURFACE_WG, height, randomState);
-                var column = generator.getBaseColumn(sx, sz, height, randomState);
-                wet |= !column.getBlock(top).getFluidState().isEmpty();
-                tops[i++] = top;
-            }
+    private static int ground(ChunkGenerator generator, RandomState randomState, LevelHeightAccessor height,
+                              int x, int z, int width, int depth) {
+        int[][] points = {{x, z}, {x + width - 1, z}, {x + width / 2, z + depth / 2}, {x, z + depth - 1}, {x + width - 1, z + depth - 1}};
+        int sum = 0;
+        for (int[] point : points) {
+            sum += NoiseTerrain.read(generator, randomState, height, point[0], point[1]).groundY();
         }
-        return Seat.of(tops, wet, generator.getSeaLevel());
+        return Math.max(generator.getSeaLevel(), Math.round(sum / (float) points.length));
     }
 
     @Override

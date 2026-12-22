@@ -1,5 +1,6 @@
 package com.devscafe.citymustgrow.common.worldgen;
 
+import com.devscafe.citymustgrow.core.village.SiteSurvey;
 import java.util.OptionalInt;
 
 /**
@@ -26,8 +27,20 @@ final class Seat {
      * {@code seaLevel} (water fills what lies below it), or the land is too steep.
      */
     static OptionalInt of(int[] tops, boolean wet, int seaLevel) {
-        if (wet || tops.length == 0) {
+        if (why(tops, wet, seaLevel) != SiteSurvey.Refusal.NONE) {
             return OptionalInt.empty();
+        }
+        int sum = 0;
+        for (int top : tops) {
+            sum += top;
+        }
+        return OptionalInt.of(Math.round(sum / (float) tops.length));
+    }
+
+    /** Why a hall cannot be seated over {@code tops} ({@code NONE}: it can). */
+    static SiteSurvey.Refusal why(int[] tops, boolean wet, int seaLevel) {
+        if (wet || tops.length == 0) {
+            return SiteSurvey.Refusal.WATER;
         }
         int sum = 0;
         int lowest = Integer.MAX_VALUE;
@@ -37,10 +50,9 @@ final class Seat {
             lowest = Math.min(lowest, top);
             highest = Math.max(highest, top);
         }
-        int floor = Math.round(sum / (float) tops.length);
-        if (floor < seaLevel || highest - lowest > STEEPEST) {
-            return OptionalInt.empty();
+        if (Math.round(sum / (float) tops.length) < seaLevel) {
+            return SiteSurvey.Refusal.BELOW_SEA;
         }
-        return OptionalInt.of(floor);
+        return highest - lowest > STEEPEST ? SiteSurvey.Refusal.STEEP : SiteSurvey.Refusal.NONE;
     }
 }

@@ -3,7 +3,6 @@ package com.devscafe.citymustgrow.common.worldgen;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 
 /**
@@ -14,6 +13,12 @@ import net.minecraft.world.level.levelgen.RandomState;
  * ground round the buildings, and the village repairs what is amiss once it lives.
  */
 final class NoiseTerrain implements Terrain {
+
+    /**
+     * How far the land's top lies above the preliminary surface: the game itself reads the surface as
+     * eight blocks above it (its aquifers and surface rules do). Not yet calibrated against real columns.
+     */
+    static final int SKETCH_LIFT = 8;
 
     /** Blocks between two samples. */
     static final int STEP = 4;
@@ -71,9 +76,37 @@ final class NoiseTerrain implements Terrain {
 
     /** One column, as the generator makes it. */
     private Column read(int x, int z) {
+        return read(generator, random, height, x, z);
+    }
+
+    /**
+     * One column of {@code generator}'s land as its noise router sketches it, without making the
+     * column: the preliminary surface the game itself uses to tell where the land is (no caves, no
+     * jagged peaks, no lakes above the sea), and water wherever that lies under the sea. Some
+     * thousand times cheaper than {@link #read} (measured: microseconds against milliseconds), which is
+     * what lets a village's site be planned from the seed over a whole region. A generator that is
+     * not made of noise (a flat world) has cheap columns and is read as it is.
+     */
+    static Column sketch(ChunkGenerator generator, RandomState random, LevelHeightAccessor height, int x, int z) {
+        if (!(generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator)) {
+            return read(generator, random, height, x, z);
+        }
+        int top = net.minecraft.util.Mth.floor(random.router().preliminarySurfaceLevel()
+                .compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x, 0, z))) + SKETCH_LIFT - 1;
+        return new Column(top, top < generator.getSeaLevel() - 1 ? Surface.WATER : Surface.BUILDABLE);
+    }
+
+    /** One column of {@code generator}'s land: its highest block, and what lies on it. */
+    static Column read(ChunkGenerator generator, RandomState random, LevelHeightAccessor height, int x, int z) {
         // The highest block of the column (the land's top, as the live world's terrain reads it).
-        int surface = generator.getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, height, random);
-        var top = generator.getBaseColumn(x, z, height, random).getBlock(surface);
+        // Read from the column alone: asking the generator for the height as well costs its noise twice.
+        var column = generator.getBaseColumn(x, z, height, random);
+        int lowest = height.getMinY();
+        int surface = lowest + height.getHeight() - 1;
+        while (surface > lowest && column.getBlock(surface).isAir()) {
+            surface--;
+        }
+        var top = column.getBlock(surface);
         var fluid = top.getFluidState();
         var kind = fluid.isEmpty() ? Surface.BUILDABLE
                 : fluid.is(net.minecraft.tags.FluidTags.LAVA) ? Surface.LAVA : Surface.WATER;
