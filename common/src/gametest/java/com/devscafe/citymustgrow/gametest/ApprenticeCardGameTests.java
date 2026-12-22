@@ -128,6 +128,12 @@ final class ApprenticeCardGameTests {
             act(body, QuestAct.Action.ACCEPT, 0, ApprenticeCards.ORIGIN + SmithsCraft.ID);
         }
 
+        /** What {@code body} says first when the player opens their card, as a smith to a smith; empty for no greeting. */
+        String greeting(Actor body, InhabitantId person) {
+            return ApprenticeCards.greeting(player, helper.getLevel(), (body == masterBody ? home : away).census().find(person).orElseThrow(), body)
+                    .map(line -> line.key()).orElse("");
+        }
+
         Ledger ledger() {
             return Apprentices.ledger(helper.getLevel(), player.getUUID());
         }
@@ -267,6 +273,7 @@ final class ApprenticeCardGameTests {
             long today = Quests.today(level);
             // The road: with another village in the world it asks for its smith, whose card has the word.
             fixture.at("spear", Map.of("assemble", 1, "armoury", 1), today);
+            helper.assertTrue(fixture.greeting(fixture.masterBody(), fixture.master()).isEmpty(), "an apprentice is not greeted as a smith");
             var plain = fixture.stall(fixture.otherBody());
             helper.assertTrue(!plain.isEmpty(), "a weaponsmith's plain use should open his stall");
             helper.assertTrue(fixture.choices().contains("report"), "a chapter done offers to report: " + fixture.choices());
@@ -276,6 +283,9 @@ final class ApprenticeCardGameTests {
             helper.assertTrue(CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats().getFirst()
                     .equals(new com.devscafe.citymustgrow.protocol.PlayerSheetView.Stat("craft.smith", Rank.JOURNEYMAN.ordinal())),
                     "the sheet should show the rank: " + CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats());
+            helper.assertTrue(fixture.greeting(fixture.masterBody(), fixture.master()).endsWith("smith.greet.journeyman")
+                    && fixture.greeting(fixture.otherBody(), fixture.other()).isEmpty(), "a journeyman is greeted by his own master, and by no other: "
+                    + fixture.greeting(fixture.masterBody(), fixture.master()) + " / " + fixture.greeting(fixture.otherBody(), fixture.other()));
             helper.assertTrue(fixture.stall(fixture.otherBody()).equals(plain.stream().map(price -> SmithsCraft.price(price, Rank.JOURNEYMAN)).toList())
                     && !fixture.stall(fixture.otherBody()).equals(plain), "a journeyman pays a colleague's price: " + plain + " to "
                     + fixture.stall(fixture.otherBody()));
@@ -338,6 +348,8 @@ final class ApprenticeCardGameTests {
             helper.assertTrue(fixture.player().getMainHandItem().isEmpty(), "a steel sword of one's own is taken");
             fixture.act(fixture.otherBody(), QuestAct.Action.CHOOSE, ApprenticeCards.CHAPTER, "report");
             helper.assertTrue(fixture.ledger().mastered(SmithsCraft.ID) && !fixture.ledger().bound(), "the masterpiece gives the profession: " + fixture.ledger());
+            helper.assertTrue(fixture.greeting(fixture.otherBody(), fixture.other()).endsWith("smith.greet.master"),
+                    "a master is a colleague to any smith: " + fixture.greeting(fixture.otherBody(), fixture.other()));
             helper.assertTrue(fixture.stall(fixture.otherBody()).equals(plain.stream().map(price -> SmithsCraft.price(price, Rank.MASTER)).toList()),
                     "a master pays less still: " + fixture.stall(fixture.otherBody()));
             var path = CityMustGrow.running().orElseThrow().journal(fixture.player(), level).quests().getFirst();

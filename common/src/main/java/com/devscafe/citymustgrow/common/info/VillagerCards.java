@@ -91,7 +91,21 @@ public final class VillagerCards {
         }
         open.put(reader, target);
         ClientPayloads.send(reader, card.get());
+        greetAColleague(reader, target);
         return InteractionResult.SUCCESS;
+    }
+
+    /** A smith who opens a smith's card is greeted as one of the craft (decision aprendizes): the card's first words. */
+    private void greetAColleague(ServerPlayer reader, Entity target) {
+        if (!(target.level() instanceof ServerLevel level)) {
+            return;
+        }
+        known(level, target).ifPresent(found -> com.devscafe.citymustgrow.common.apprentice.ApprenticeCards
+                .greeting(reader, level, found.getValue(), target).ifPresent(line -> {
+                    var relation = social.relation(level, new VillagerSocial.Person(found.getKey(), found.getValue()), reader.getUUID());
+                    ClientPayloads.send(reader, new VillagerSays(target.getId(), VillagerSocial.spoken(line), relation.value(),
+                            relation.band().key()));
+                }));
     }
 
     /** Loader hook: the player asks something of the person on the card they have open. */

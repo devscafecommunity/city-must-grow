@@ -282,6 +282,26 @@ public final class ApprenticeCards {
         return views;
     }
 
+    /**
+     * What {@code person} says first to a smith who opens their card: a master of the craft is a
+     * colleague to any of its masters, and a journeyman is greeted by the master he serves. Nobody
+     * else is greeted here.
+     */
+    public static Optional<Line> greeting(ServerPlayer player, ServerLevel level, Inhabitant person, Entity body) {
+        var craft = body instanceof Actor actor ? Apprentices.taughtBy(actor) : Optional.<Craft>empty();
+        if (craft.isEmpty() || !Apprentices.enabled()) {
+            return Optional.empty();
+        }
+        var ledger = Apprentices.ledger(level, player.getUUID());
+        if (ledger.mastered(craft.get().id())) {
+            return Optional.of(Line.of(craft.get().key("greet.master")));
+        }
+        boolean mine = ledger.current().filter(now -> now.craft().equals(craft.get().id())
+                && now.master().equals(person.id().value().toString())).isPresent();
+        return mine && ledger.rank(craft.get().id()) == com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN
+                ? Optional.of(Line.of(craft.get().key("greet.journeyman"))) : Optional.empty();
+    }
+
     /** Whether {@code act} is about an apprenticeship rather than a mission. */
     public static boolean ours(QuestAct act) {
         return act.key().startsWith(ORIGIN) || act.quest() == CHAPTER || act.quest() == PATH || act.quest() == OTHER_MASTER
