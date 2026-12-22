@@ -308,6 +308,11 @@ public final class LevelGrowth {
         fronts.put(lot, front);
     }
 
+    /** The ways this growth lays: along the avenues its planner keeps its lots off. */
+    public LevelFootpaths footpaths() {
+        return footpaths;
+    }
+
     /**
      * Lays the footpaths of the village's buildings that have none yet, if a need asks for them
      * ({@link VillageWork#PATHS}): each joins the nearest way, so most are short. A building no way

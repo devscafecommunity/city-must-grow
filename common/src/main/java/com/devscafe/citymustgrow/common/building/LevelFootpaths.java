@@ -82,6 +82,11 @@ public final class LevelFootpaths {
         this.avenues = avenues;
     }
 
+    /** The avenues these ways are laid along: {@link com.devscafe.citymustgrow.core.planning.Avenues#NONE} for every center with none. */
+    public java.util.function.Function<Position, com.devscafe.citymustgrow.core.planning.Avenues> avenues() {
+        return avenues;
+    }
+
     /** The ground as people walk it, with the village's ways (paths, gravel lanes, its paved street). */
     public Footpaths.Ground ground() {
         return new Ground();
