@@ -467,36 +467,55 @@ do assento, 48 dos anéis e o isolamento), 0,1 s a quente.
 `/citymustgrow debug isolation [raio]` dá o mesmo em texto: inícios, quantos têm bioma de vila, vilas,
 recusas por motivo, o que o meio do chunk sozinho daria, níveis e custo.
 
-### 13.7 Reinos: o que uma capital gerada recebe hoje
+### 13.7 O nível que uma vila gerada mantém: medido
 
-Não se mexeu nos reinos nesta fatia. O que o código faz:
+Não se mexeu nos reinos nem no declínio nesta fatia; mediu-se o que acontece a uma vila gerada depois
+de encontrada. `debug grow why` passou a dizer o que falta à vila **para o nível que tem**, com o
+valor de cada métrica e os dias contados para a queda (`VillageProgress.shortOf`, o mesmo que o
+declínio lê).
 
-- O ensaio de uma capital corre com `Goal.withAllies(2)` (`GrownVillage.CAPITAL_ALLIES`): **o mundo
-  diz** que ela tem as duas aliadas que o nível 6 pede (`allies >= 2`), para o ensaio poder chegar a
-  capital. Não são vilas verdadeiras.
-- Em jogo, a métrica `allies` lê a rede diplomática da dimensão (`DimensionRuntime`:
-  `network.allies(village.id())`). Nada no worldgen liga uma capital gerada às vilas vizinhas.
-- **Não se verificou em jogo** o que acontece a uma capital gerada quando é encontrada: se fica
-  capital sem aliadas ou se o declínio a faz descer. Fica por medir.
+Capital da seed 20261220 (88, 216), num servidor dedicado, chunks carregados e o declínio posto a
+2 dias em vez dos 20 por omissão (`decline.level_fall_after_days`), para a queda caber em três dias de
+jogo:
 
-O que falta para um reino natural: (1) ao adotar uma capital gerada, escolher as aliadas entre os
-sítios reais vizinhos do levantamento (o mapa já as desenha: as duas mais próximas) e registar a
-aliança quando cada uma for encontrada; (2) guardar a aliança pendente por (seed, chunk de início),
-porque as vizinhas podem ainda não estar geradas; (3) um GameTest com uma capital e duas vilas.
+| Dia | Nível | O que lhe falta para o nível que tem |
+|---|---|---|
+| 0 (encontrada) | 6 | `prosperity >= 80` (48), `wall_closed >= 1` (0), `allies >= 2` (0) |
+| 1 | cai para 5 | `prosperity >= 60` (57), `wall_closed >= 1` (0) |
+| 3 | cai para 4 | `guards >= 4` (0), `wall_closed >= 1` (0) |
+
+- **Uma vila gerada de nível 4 ou mais não mantém o nível.** Com as regras por omissão cai um nível a
+  cada 20 dias em falta: uma capital é cidade ao dia 20 e vila muralhada ao dia 40, e continua a
+  faltar-lhe a muralha fechada. Em três dias a vila não começou a muralha (pedia quintas e casas).
+- No ensaio do crescimento (`GrowthReplay`) a vila desenha a sua muralha e conta-a como fechada, e
+  o mundo diz à capital que tem duas aliadas (`Goal.withAllies(2)`, `GrownVillage.CAPITAL_ALLIES`).
+  O que se gera não tem nem uma nem outras: nenhuma peça do worldgen (`common.worldgen`) faz a
+  muralha. Em jogo, `allies` lê a rede da dimensão (colónias e vilas ligadas por estrada), e a
+  capital é por regra a vila mais isolada: a vizinha mais próxima desta está a 1316 blocos.
+- Isto é anterior a esta fatia (as vilas já nasciam crescidas no `main`); aqui só ficou medido.
+
+O que falta para uma vila gerada manter o nível com que nasce: (1) a muralha fechada gerada com a
+vila de nível 4 ou mais, e a guarnição do nível; (2) a prosperidade do nível à nascença; (3) para a
+capital, as aliadas escolhidas entre os sítios vizinhos do levantamento (o mapa já as desenha: as
+duas mais próximas), guardadas por (seed, chunk de início) e ligadas quando cada uma for encontrada;
+(4) um GameTest: uma vila nascida no nível N não está em falta para N no dia em que é encontrada.
 
 ### 13.8 Por fazer
 
-- Reinos gerados (13.7), e medir o que uma capital gerada faz hoje quando é encontrada.
-- Verificar o limite do terreno com ensaios por nível numa amostra de sítios: na última corrida
-  e2e (seed 20261220, 34 vilas, a única com o aviso «was to be born at level» no código) nenhuma ficou
-  abaixo do nível prometido, mas só lá nasceram uma capital e duas cidades.
+- **O nível que a vila gerada mantém** (13.7): muralha, guarnição, prosperidade e aliadas à nascença.
+- **Terraplanagem**: as vilas grandes assentam no terreno como ele é. Na capital de 13.4.1, 36 das 55
+  construções ficam sem caminho até à porta, e as casas melhoradas nos dias seguintes acabam «with
+  problems: [BED]».
 - O limite do terreno conta terra seca e declive em 48 pontos; não vê lagos acima do mar (a sonda
   também não) nem árvores.
 - O levantamento a frio custa uns 25 ms por início com bioma de vila e 110 ms por vila com o nível:
   um `debug isolation 12000` leva perto de um minuto. Chega para o jogo (cada vila calcula-se uma
   vez), mas o mapa de regiões grandes é lento.
-- Crescer uma capital ainda leva 10 s num fio de geração.
-- As corridas e2e carregaram os chunks de início à força; não se andou pelo mundo com um jogador.
-- O GameTest novo vive dentro de `a_generated_villages_level_is_read_from_how_remote_it_stands`: como
-  teste próprio deslocava os outros na grelha e fazia falhar os do ferreiro e do padeiro (R0.18).
-
+- A densidade é a do jogo base (34 vilas em 6 × 6 km na seed 20261220): por decidir se se quer mais.
+- Crescer uma capital leva uns 3 s num fio de geração.
+- `ExploreClientTests` com `MOST_SECONDS = 240` e a câmara fora do sítio: o cliente parou aos 242 s
+  sem a mensagem do teste e o processo ficou preso até ser morto; com 90 s falha com a mensagem em
+  144 s. Causa não encontrada.
+- O GameTest da vila que se desloca vive dentro de
+  `a_generated_villages_level_is_read_from_how_remote_it_stands`: como teste próprio deslocava os
+  outros na grelha e fazia falhar os do ferreiro e do padeiro (R0.18).
