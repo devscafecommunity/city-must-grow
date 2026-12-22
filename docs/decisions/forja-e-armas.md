@@ -506,14 +506,17 @@ modelo do tamanho de uma espada: grão mais fino que o do jogo e nenhum tamanho 
 | Grão | todo o ícone tem 16x16 | o do jogo; mais píxeis não deram mais beleza |
 | Tamanho na mão | o que é mais comprido que uma espada tem um *sprite* maior **com o mesmo grão**: espadas de mão e meia e montantes 24x24 (o punho da espada vanilla esticado 1,5x), hastes e lanças 32x32 sob o modelo `minecraft:item/spear_in_hand` do próprio vanilla | é o que o vanilla faz com a lança (`items/iron_spear.json`): ícone onde se mostra um ícone, o *sprite* grande em cada mão |
 | Cores dos materiais | mais claras: o aço passa a ser o ferro vanilla (o gume fica branco) | a tinta multiplica; com o aço a `#D3D8DE` nenhuma arma chegava ao brilho de uma espada de ferro |
-| Cabeças no ícone | desenhadas a 75% antes do contorno | o contorno tem a mesma espessura no ícone e no *sprite* grande; sem isto uma alabarda a 16x16 é um borrão |
+| Cabeças no ícone | desenhadas mais pequenas antes do contorno (`HEAD_SCALE` no `weapons.py`, por moldura e tela) | o contorno tem a mesma espessura no ícone e no *sprite* grande; sem isto uma alabarda a 16x16 é um borrão |
+| Pega das hastes | o modelo da lança vanilla fecha a mão na célula (17, 18) do *sprite* de 32: a haste passa **nua** por aí e continua para trás, como a da lança de ferro | as alabardas acabavam a haste no meio do *sprite*, onde está a mão: o jogador segurava-as pela lâmina |
+| Proporção das hastes | a cabeça é a ponta curta: cerca de um quarto do comprimento, como a da lança de ferro vanilla (8 células em 32); o resto é haste | havia lâminas mais compridas do que o cabo (bardiche, glaive, fauchard) |
+| Machados de duas mãos no ícone | a cabeça que assenta atravessada no topo da haste é desenhada maior no ícone (`ACROSS_SCALE`) | um machado lê-se pela largura da lâmina; à escala das alabardas ficava um nó |
 
 As formas das cabeças continuam a ser as nossas (os perfis históricos do §8); o vanilla não tem
 alabardas nem martelos de guerra de onde as cortar. O que passou a ser do vanilla é tudo o resto: o
 contorno, as cores, o grão, o tamanho na mão e o modelo que as segura.
 
 ![Os ícones, uma família por linha](img/armas-icones.png)
-![Os sprites como se seguram, ao mesmo grão](img/armas-na-mao.png)
+![Os sprites como se seguram, ao mesmo grão; o quadrado vermelho é onde a mão fecha](img/armas-na-mao.png)
 ![No jogo: espada de ferro vanilla, as nossas de uma mão, machado de ferro vanilla](img/armas-nos-suportes-uma-mao.png)
 ![No jogo: lança de ferro vanilla, as nossas longas, tridente vanilla](img/armas-nos-suportes-longas.png)
 ![Primeira pessoa: espada vanilla, espada de armas, montante; lança vanilla, lança, alabarda](img/armas-primeira-pessoa.png)

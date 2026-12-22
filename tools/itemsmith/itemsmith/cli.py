@@ -152,13 +152,16 @@ def _weapon(args):
 
 
 def _weapons(args):
-    """Every part's layer, model and the composed item model into the mod's assets; a review sheet."""
+    """Every part's layer, model and the composed item model into the mod's assets; a review sheet of
+    the icons and one of the sprites as they are held, the hand's place framed."""
     pack = weapons.Pack(args.data)
     count = weapons.write_assets(pack, args.out)
     print(f"wrote {count} layers into {args.out}")
     if args.sheet:
+        held = Path(args.sheet).with_name(Path(args.sheet).stem + '-held.png')
         weapons.sheet(pack).save(args.sheet)
-        print(f"wrote {args.sheet}")
+        weapons.sheet(pack, scale=5, held=True).save(held)
+        print(f"wrote {args.sheet} and {held}")
 
 
 def _model(args):

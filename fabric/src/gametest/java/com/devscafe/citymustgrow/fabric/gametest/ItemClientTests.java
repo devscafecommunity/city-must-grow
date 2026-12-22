@@ -66,6 +66,8 @@ final class ItemClientTests {
         held.put("vanilla_iron_spear", vanilla("iron_spear"));
         held.put("spear", ours("spear", "steel", 0));
         held.put("halberd", ours("halberd", "steel", 0));
+        held.put("glaive", ours("halberd", "steel", 1));
+        held.put("two_handed_axe", ours("two_handed_axe", "bronze", 0));
         return held;
     }
 

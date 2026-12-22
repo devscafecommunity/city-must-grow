@@ -94,6 +94,31 @@ def test_every_part_has_its_whole_outline_on_its_canvas():
             assert not outside, (name, part, f.size, outside)
 
 
+def test_the_hand_closes_where_the_games_own_models_put_it():
+    # Vanilla's spear model puts this cell of its 32-pixel sprite in the palm (the shipped-assets test in
+    # the mod's build holds the same cell); its handheld closes on the sword's grip whatever is drawn.
+    assert weapons.hand_cell('pole') == weapons.hand_cell('spear') == (17, 18)
+    assert weapons.hand_cell('haft') == weapons.hand_cell('sword') == (4, 12)
+
+
+def test_what_is_held_as_a_spear_is_held_by_its_bare_shaft_and_its_head_is_the_shorter_part():
+    def along(img):
+        cells = [(x + y) // 2 for x in range(img.width) for y in range(img.height) if img.getpixel((x, y))[3]]
+        return min(cells), max(cells)
+
+    for name, slot, part in LAYERS:
+        if name not in weapons.SPEAR_HELD:
+            continue
+        img = weapons.layer(name, part, held=True)
+        hx, hy = weapons.hand_cell(name)
+        in_hand = sum(1 for x in range(hx - 2, hx + 3) for y in range(hy - 2, hy + 3) if img.getpixel((x, y))[3])
+        assert (in_hand > 0) == (slot == 'grip'), (name, part, in_hand)
+        if slot == 'head':
+            tip, foot = along(img)
+            butt = weapons.frame(name, held=True).size - 2
+            assert foot - tip + 1 < butt - foot, (name, part, 'the head is as long as the shaft left bare under it')
+
+
 def test_the_outline_is_lighter_up_and_left_and_darker_down_and_right():
     img = weapons.paint({(x, y): 'blade' for x in range(4, 9) for y in range(4, 9)}, 16)
     iron = weapons._paints()['blade']
