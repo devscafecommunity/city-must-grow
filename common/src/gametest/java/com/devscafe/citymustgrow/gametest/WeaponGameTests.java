@@ -36,6 +36,8 @@ final class WeaponGameTests {
                 "balanced", "Mestre Anes", 77);
     }
 
+    // NeoForge deprecates the plain buffer for one that names the connection; the plain one is what both loaders have.
+    @SuppressWarnings("deprecation")
     static void aWeaponIsARecipeOnAStackWithAllItComesTo(GameTestHelper helper) {
         var armoury = Armouries.current();
         var recipe = sword();

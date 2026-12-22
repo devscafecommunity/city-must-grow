@@ -86,6 +86,8 @@ public final class CityMustGrowNeoForgeClient {
             event.register(TradeMenu.type(), TradeScreen::new);
             event.register(com.devscafe.citymustgrow.protocol.CompanionGearMenu.type(),
                     com.devscafe.citymustgrow.client.party.CompanionGearScreen::new);
+            event.register(com.devscafe.citymustgrow.protocol.ArmourersBenchMenu.type(),
+                    com.devscafe.citymustgrow.client.forge.ArmourersBenchScreen::new);
         });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
                 event -> {

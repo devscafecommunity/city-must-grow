@@ -312,4 +312,19 @@ class ArchitectureTest {
             .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
                     TRADE, NETWORK, STRUCTURE, PROGRESSION, TAVERN, POWER, BANDIT)
             .should().dependOnClassesThat().resideInAPackage(COMMERCE);
+    // Material orders (village-progression §15): rules over the domain, the economy's payment and the market's prices.
+
+    private static final String ORDER = "com.devscafe.citymustgrow.core.order..";
+
+    @ArchTest
+    static final ArchRule orders_see_the_domain_the_economy_and_the_market_only = noClasses()
+            .that().resideInAPackage(ORDER)
+            .should().dependOnClassesThat().resideInAnyPackage(SIM, PORT, APP, NAMING, RULES, WORK, PLANNING, BUILDING, DEFENSE,
+                    NETWORK, STRUCTURE);
+
+    @ArchTest
+    static final ArchRule nothing_below_the_application_places_orders = noClasses()
+            .that().resideInAnyPackage(KERNEL, VILLAGE, ECONOMY, RULES, SIM, PORT, NAMING, WORK, PLANNING, BUILDING, DEFENSE,
+                    TRADE, NETWORK, STRUCTURE)
+            .should().dependOnClassesThat().resideInAPackage(ORDER);
 }
