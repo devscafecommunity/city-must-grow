@@ -9,6 +9,9 @@
 
 ## Falas gerais do mestre
 
+- **offer** (`offer`)
+  - pt: Queres o martelo? Então pede-o sem rodeios. Tomo um aprendiz de cada vez e tomo-o inteiro: fazes o que eu disser, ao meu lume, até teres nas mãos o trabalho da guilda.
+  - en: You want the hammer? Then ask plainly. I take one apprentice at a time and I take him whole: you do what I say, at my fire, until the guild's work is in your hands.
 - **taken_on** (`taken_on`)
   - pt: Mostra-me as mãos. Macias. Não faz mal, o ferro endurece mais coisas do que o ferro. Leva este livro, não escrevi uma linha dele e está certo na mesma. Dormes onde quiseres e trabalhas onde eu disser.
   - en: Show me your hands. Soft. No matter, iron hardens more than iron. Take this book, I wrote none of it and it is right all the same. You sleep where you like and you work where I say.
@@ -36,15 +39,30 @@
 - **not_yet** (`not_yet`)
   - pt: Vens de mãos vazias e boca cheia. Faz o que te pedi e depois fala.
   - en: You come with empty hands and a full mouth. Do what I asked, then talk.
+- **taken** (`taken`)
+  - pt: Deixa-a aí. Eu vejo-a.
+  - en: Leave it there. I will look it over.
+- **not_this** (`not_this`)
+  - pt: Não foi isso que te pedi. Põe na mão uma arma feita por ti, a que eu disse, e mostra-ma outra vez.
+  - en: That is not what I asked you for. Put a weapon of your own making in your hand, the right one, and show me again.
 - **late** (`late`)
   - pt: Eu disse um dia e tu trouxeste-me outro. A guarnição não combate com promessas. Recomeça, e desta vez conta os dias.
   - en: I said a day and you brought me another. The garrison does not fight on promises. Begin again, and count the days this time.
+- **abandon_ask** (`abandon_ask`)
+  - pt: Ires-te embora? Pensa antes de o dizeres duas vezes. O que aprendeste fica contigo, mas nenhum mestre te quer durante uns dias, e eu não me esqueço.
+  - en: Leave? Think before you say it twice. What you learned stays yours, but no master will have you for some days, and I will not forget it.
+- **stay** (`stay`)
+  - pt: Bem. Então cala-te e volta para o lume.
+  - en: Good. Then stop talking and go back to the fire.
 - **abandon** (`abandon`)
   - pt: Vai, então. O lume não pede a ninguém que fique. O que aprendeste é teu, o resto deixaste-o no meu chão.
   - en: Go, then. The fire does not ask anyone to stay. What you learned is yours, the rest you left on my floor.
 - **book_again** (`book_again`)
   - pt: Perdeste-o, foi. Um livro arde bem, eu sei. Este custa-te.
   - en: Lost it, did you. A book burns well, I know. This one costs you.
+- **book_poor** (`book_poor`)
+  - pt: Um livro não é esmola. Volta com a esmeralda.
+  - en: A book is not charity. Come back with the emerald.
 - **greet.journeyman** (`greet.journeyman`)
   - pt: Aí está o meu oficial. O lume tem-te tratado bem?
   - en: There is my journeyman. Is the fire treating you well?
@@ -67,8 +85,8 @@
 Objetivos:
 
 - `stoke`: `forge`: done = true, station = forge, step = stoke (×2)
-  - pt: Dá carvão a uma forja
-  - en: Feed a forge charcoal
+  - pt: Dá carvão a uma forja (%1$s/%2$s)
+  - en: Feed a forge charcoal (%1$s/%2$s)
 - `light`: `forge`: done = true, station = forge, step = light (só depois dos anteriores)
   - pt: Acende a forja
   - en: Light the forge
@@ -91,8 +109,8 @@ Objetivos:
   - pt: Acende um forno carregado
   - en: Light a loaded bloomery
 - `pump`: `forge`: done = true, station = bloomery, step = pump (×8)
-  - pt: Dá ao fole
-  - en: Work the bellows
+  - pt: Dá ao fole (%1$s/%2$s)
+  - en: Work the bellows (%1$s/%2$s)
 - `collect`: `forge`: done = true, station = bloomery, step = collect, metal ≥ wrought_iron
   - pt: Tira uma lupa de ferro forjado ou melhor
   - en: Draw a bloom of wrought iron or better
@@ -296,8 +314,8 @@ Objetivos alternativos:
 Objetivos:
 
 - `spears`: `deliver`: family = spear, to = master, own ≥ 1, quality ≥ balanced (×2)
-  - pt: Leva ao teu mestre lanças feitas por ti, equilibradas ou melhores
-  - en: Bring your master spears of your making, balanced or better
+  - pt: Leva ao teu mestre lanças feitas por ti, equilibradas ou melhores (%1$s/%2$s)
+  - en: Bring your master spears of your making, balanced or better (%1$s/%2$s)
 
 Escolha:
 
@@ -317,7 +335,7 @@ Escolha:
 - Capítulo do livro: `quality`
 - Recompensa: 10 esmeraldas, 5 de reputação
 - **O mestre pede** (`masterpiece.brief`)
-  - pt: Falta uma coisa e é a única que conta. Faz-me uma espada de armar, de aço, toda ela tua, e põe-ma nas mãos. Hei de julgá-la como a julgaria a guilda. Se falhares, fazes outra.
+  - pt: Falta uma coisa e é a única que conta. Faz-me uma espada de uma mão, de aço, toda ela tua, e põe-ma nas mãos. Hei de julgá-la como a julgaria a guilda. Se falhares, fazes outra.
   - en: One thing is left and it is the only one that counts. Make me an arming sword of steel, every part of it yours, and put it in my hands. I will judge it as the guild would. Fail and you make another.
 - **O mestre fecha** (`masterpiece.done`)
   - pt: Há uma hora que lhe procuro o defeito e não o encontro. Põe-lhe a tua marca. A partir de hoje és ferreiro, e não me deves mais do que um copo de vinho.
@@ -326,7 +344,7 @@ Escolha:
 Objetivos:
 
 - `sword`: `deliver`: family = arming_sword, to = master, metal ≥ steel, own ≥ 1, quality ≥ balanced
-  - pt: Mostra ao teu mestre uma espada de armar de aço feita por ti, equilibrada ou melhor
+  - pt: Mostra ao teu mestre uma espada de uma mão de aço feita por ti, equilibrada ou melhor
   - en: Show your master a steel arming sword of your making, balanced or better
 
 Reparos do mestre (uma vez cada, nunca obrigatórios):

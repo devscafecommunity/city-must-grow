@@ -88,6 +88,14 @@ for level, price in enumerate((4, 7, 12, 20, 32), start=1):
 for level, price in enumerate((2, 3, 2, 3, 12), start=1):
     F(f"smith.{level}.part_price", price)
 F("smith.guide_price", 1)
+# data/citymustgrow/citymustgrow/apprenticeship/smith.json, core.apprentice
+F("apprentice.chapters", 10)
+F("apprentice.apprentice_chapters", 7)
+F("apprentice.pumps", 8)
+F("apprentice.cold_blows", 2)
+F("apprentice.order_spears", 2)
+F("apprentice.order_days", 6)
+F("apprentice.abandon_days", 3)
 
 FAMILIES = ["arming_sword", "bastard_sword", "two_handed_sword", "messer", "dagger", "one_handed_axe", "two_handed_axe",
             "mace", "war_hammer", "spear", "pike", "halberd"]
@@ -554,12 +562,14 @@ B.table([5, 3], [("Parts", "Peças"), ("Weapon", "Arma")], [
      qual("balanced")],
     [("Sword: good-temper blade, guard and pommel; common grip", "Espada: lâmina, guarda e pomo de boa têmpera; punho comum"), qual("balanced")],
 ])
-B.warn(("The grip you craft is always common, and rounding down is unforgiving: a weapon you make with a crafted grip tops out at "
-        "*balanced*, and only when the blade is of good temper. Grips of better make come from the [village smith](smith), who "
-        "fits his own.",
-        "O punho que fazes na mesa é sempre comum, e arredondar para baixo não perdoa: uma arma tua com punho feito à mesa não "
-        "passa de *bom equilíbrio*, e só com lâmina de boa têmpera. Punhos de melhor feitura vêm do [ferreiro da vila](smith), "
-        "que põe os seus."))
+B.warn(("The grip you craft is common, and rounding down is unforgiving: with it a weapon tops out at *balanced*, and only when "
+        "the blade is of good temper.",
+        "O punho que fazes na mesa é comum, e arredondar para baixo não perdoa: com ele uma arma não passa de *bom equilíbrio*, e "
+        "só com lâmina de boa têmpera."))
+B.p(("A smith's bench does better: a [journeyman](apprentice/ranks) fits grips and shafts of balanced make, a master of good "
+     "temper. A master's faultless steel sword is of *good temper*.",
+     "A bancada de um ferreiro faz melhor: um [oficial](apprentice/ranks) põe punhos e hastes de bom equilíbrio, um mestre de "
+     "boa têmpera. A espada de aço sem falhas de um mestre é de *boa têmpera*."))
 
 # ---- 12. the families ------------------------------------------------------------------------------
 B.chapter("families", ("The Families", "As Famílias"))
@@ -631,10 +641,8 @@ B.p(("He makes first what the garrison waits for: the weapon of each soldier's n
      "vila poupa o ferro; sem ferreiro, as promoções fazem-se na mesma, pagas em ferro."))
 B.page("wares")
 B.h(("What he sells", "O que vende"))
-B.p(("Beside his usual trade, at each level of his craft he offers a weapon and a part, for emeralds. At his first level he also "
-     "sells *this book*, for {smith.guide_price}.",
-     "Além do comércio do costume, em cada nível do ofício oferece uma arma e uma peça, por esmeraldas. No primeiro nível vende "
-     "também *este livro*, por {smith.guide_price}."))
+B.p(("Beside his usual trade, at each level of his craft he offers a weapon and a part, for emeralds.",
+     "Além do comércio do costume, em cada nível do ofício oferece uma arma e uma peça, por esmeraldas."))
 B.table([1, 6, 2], [("Lv", "Nv"), ("Weapon; part", "Arma; peça"), ("Price", "Preço")], [
     [("I", "I"), ("Messer, poor iron, common; leaf spearhead", "Facalhão de ferro pobre, comum; ponta de lança em folha"),
      "{smith.1.price}; {smith.1.part_price}"],
@@ -649,10 +657,79 @@ B.table([1, 6, 2], [("Lv", "Nv"), ("Weapon; part", "Arma; peça"), ("Price", "Pr
 ])
 B.note(("These offers only show where the village trades the old way (the server's vanilla trading switched on).",
         "Estas ofertas só aparecem onde a vila negoceia à moda antiga (o comércio vanilla ligado no servidor)."))
-B.p(("Or write a copy yourself: a book and an iron ingot.", "Ou copia-o tu mesmo: um livro e um lingote de ferro."))
-B.recipe("guide_book_man_at_forge")
 
-# ---- 14. help --------------------------------------------------------------------------------------
+# ---- 14. the apprenticeship ----------------------------------------------------------------------------
+B.chapter("apprentice", ("The Smith's Apprentice", "O Aprendiz de Ferreiro"))
+B.page("asking")
+B.p(("This book is not for sale and no table writes it: a master smith hands it to the apprentice he takes on. If you hold it, "
+     "you have a master, or had one.",
+     "Este livro não se vende nem se escreve à mesa: um mestre ferreiro entrega-o ao aprendiz que toma. Se o tens na mão, tens "
+     "mestre, ou tiveste."))
+B.h(("Asking", "Pedir"))
+B.p(("Go to a village's weaponsmith, *sneak* and use him: his card opens (a plain use opens his stall). On the missions' page he "
+     "offers the craft. Accept, and he takes you on, if he thinks no ill of you.",
+     "Vai ter com o ferreiro de armas de uma vila, *agacha-te* e usa-o: abre-se a ficha dele (um uso simples abre a banca). Na "
+     "página das missões ele oferece o ofício. Aceita, e ele toma-te, se não pensar mal de ti."))
+B.p(("You serve *one* master at a time. A master of another craft will not have you until the smith's trade is yours; another "
+     "smith will not have you while your master lives.",
+     "Serves *um* mestre de cada vez. Um mestre de outro ofício não te quer enquanto o ofício de ferreiro não for teu; outro "
+     "ferreiro não te quer enquanto o teu mestre for vivo."))
+B.h(("With your master", "Com o teu mestre"))
+B.p(("His card then shows the task in hand, and what you may do: tell him it is done, hand him the weapon you hold, hear the "
+     "task again. What he asks is done *at the stations, by your own hand*; he knows when it is. Your journal keeps the task, "
+     "its count and the whole path.",
+     "A ficha dele mostra então a tarefa em curso e o que podes fazer: dizer-lhe que está feito, entregar-lhe a arma que tens na "
+     "mão, ouvir outra vez a tarefa. O que ele pede faz-se *nas estações, pela tua mão*; ele sabe quando está. O teu diário "
+     "guarda a tarefa, a contagem e o caminho todo."))
+B.note(("Lost the book? Any smith sells another, for {smith.guide_price}, to one who is or was a smith's apprentice. To no one "
+        "else.",
+        "Perdeste o livro? Qualquer ferreiro vende outro, por {smith.guide_price}, a quem é ou foi aprendiz de ferreiro. A mais "
+        "ninguém."))
+B.h(("Leaving", "Deixar o mestre"))
+B.p(("You may leave your master, saying it twice. You keep your rank and begin its tasks again when you come back.",
+     "Podes deixar o teu mestre, dizendo-o duas vezes. Ficas com o grau e recomeças as tarefas dele quando voltares."))
+B.warn(("For {apprentice.abandon_days} days no master of any craft takes you, and yours thinks the less of you.",
+        "Durante {apprentice.abandon_days} dias nenhum mestre de ofício nenhum te toma, e o teu fica a pensar pior de ti."))
+B.page("ranks")
+B.h(("The three ranks", "Os três graus"))
+B.table([2, 6], [("Rank", "Grau"), ("What it gives", "O que dá")], [
+    [("Apprentice", "Aprendiz"), ("This book, and a master who watches your work. Your grips and shafts are common, as anyone's.",
+                                  "Este livro, e um mestre que olha para o teu trabalho. Os teus punhos e hastes são comuns, como os de qualquer um.")],
+    [("Journeyman", "Oficial"), ("At the bench your grips and shafts come out *balanced*: a wrought spear that was common is balanced.",
+                                 "Na bancada os teus punhos e hastes saem de *bom equilíbrio*: uma lança de ferro forjado que era comum fica de bom equilíbrio.")],
+    [("Master", "Mestre"), ("The trade is yours for good, and you are free to learn another. Your grips and shafts are of *good temper*.",
+                            "O ofício é teu para sempre, e ficas livre para aprender outro. Os teus punhos e hastes são de *boa têmpera*.")],
+])
+B.p(("If your master dies or gives up the forge, any other smith takes you on where you were.",
+     "Se o teu mestre morrer ou largar a forja, qualquer outro ferreiro fica contigo onde estavas."))
+B.page("path")
+B.h(("The path", "O caminho"))
+B.p(("{apprentice.chapters} tasks, each teaching one thing. The first {apprentice.apprentice_chapters} make a journeyman.",
+     "{apprentice.chapters} tarefas, cada uma a ensinar uma coisa. As primeiras {apprentice.apprentice_chapters} fazem um oficial."))
+B.table([3, 6], [("Task", "Tarefa"), ("What it asks", "O que pede")], [
+    [("Charcoal and Fire", "Carvão e Lume"), ("Feed [the forge](heating) and light it.", "Dar carvão à [forja](heating) e acendê-la.")],
+    [("The Bellows and the Bloom", "O Fole e a Lupa"),
+     ("Work [the bellows](smelting/bellows) {apprentice.pumps} times and draw iron better than poor.",
+      "Dar ao [fole](smelting/bellows) {apprentice.pumps} vezes e tirar ferro melhor do que o pobre.")],
+    [("The Colour of the Iron", "A Cor do Ferro"), ("Take a piece out red, tongs on you.", "Tirar uma peça ao rubro, com a tenaz contigo.")],
+    [("First Blows", "Os Primeiros Golpes"), ("Forge a head with no more than {apprentice.cold_blows} cold blows.",
+                                             "Forjar uma cabeça com {apprentice.cold_blows} golpes a frio, no máximo.")],
+    [("The Quench", "A Têmpera"), ("[Quench](quenching) a part at red.", "[Temperar](quenching) uma peça ao rubro.")],
+    [("The Wheel", "A Mó"), ("[Grind](grinding) an edge keen.", "[Afiar](grinding) um gume até ficar afiado.")],
+    [("A Spear for the Militia", "Uma Lança para a Milícia"),
+     ("Make a whole spear and leave it, through your master, at the armoury.", "Fazer uma lança inteira e deixá-la, pelo teu mestre, no arsenal.")],
+    [("The Journeyman's Road", "A Estrada do Oficial"),
+     ("Speak with a smith of another village, then make steel. Where there is none, your master sets the task at home.",
+      "Falar com um ferreiro de outra vila, depois fazer aço. Onde não houver, o teu mestre dá a tarefa em casa.")],
+    [("The Garrison's Order", "A Encomenda da Guarnição"),
+     ("{apprentice.order_spears} balanced spears of yours within {apprentice.order_days} days, or it begins again.",
+      "{apprentice.order_spears} lanças tuas, de bom equilíbrio, em {apprentice.order_days} dias, ou recomeça.")],
+    [("The Masterpiece", "A Obra-Prima"),
+     ("An arming sword of steel, balanced or better, all yours. He hands back what fails, as often as it takes.",
+      "Uma espada de uma mão, de aço, de bom equilíbrio ou melhor, toda tua. Ele devolve a que falhar, as vezes que for preciso.")],
+])
+
+# ---- 15. help --------------------------------------------------------------------------------------
 B.chapter("help", ("Troubles and Quick Reference", "Percalços e Consulta Rápida"))
 B.page("troubles")
 B.table([3, 5], [("Trouble", "Percalço"), ("Cause and cure", "Causa e remédio")], [

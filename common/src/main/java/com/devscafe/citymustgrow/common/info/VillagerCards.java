@@ -148,7 +148,9 @@ public final class VillagerCards {
         }
         var village = known.get().getKey();
         var person = known.get().getValue();
-        Optional<Line> said = switch (act.action()) {
+        Optional<Line> said = com.devscafe.citymustgrow.common.apprentice.ApprenticeCards.ours(act)
+                ? com.devscafe.citymustgrow.common.apprentice.ApprenticeCards.act(player, level, village, person, target, act)
+                : switch (act.action()) {
             case ACCEPT -> quests.accept(player, level, village, act.key(), Optional.of(person.id()))
                     ? Optional.of(Line.of("citymustgrow.quest.thanks")) : Optional.empty();
             case ASK -> quests.ask(player, level, village, person.id(), act.quest());
@@ -216,8 +218,12 @@ public final class VillagerCards {
         String band = relation.map(found -> found.band().key()).orElse("");
         String villageName = village.map(Village::name).orElse("");
         String temper = person.map(found -> com.devscafe.citymustgrow.core.social.Temper.of(found.id()).key()).orElse("");
-        var missions = known.filter(found -> found.getValue().living())
-                .map(found -> quests.forCard(player, level, found.getKey(), found.getValue())).orElse(java.util.List.of());
+        var missions = new java.util.ArrayList<com.devscafe.citymustgrow.protocol.QuestView>();
+        known.filter(found -> found.getValue().living()).ifPresent(found -> {
+            missions.addAll(com.devscafe.citymustgrow.common.apprentice.ApprenticeCards.forCard(player, level, found.getKey(),
+                    found.getValue(), target));
+            missions.addAll(quests.forCard(player, level, found.getKey(), found.getValue()));
+        });
         if (target instanceof Actor villager && villager.townsfolk()) {
             String profession = villager.getVillagerData().profession().unwrapKey()
                     .filter(key -> !key.identifier().getPath().equals("none"))

@@ -53,8 +53,8 @@ class ShippedApprenticeshipsTest {
     /** Every line a craft says, by the convention of its keys. */
     static List<String> lines(Craft craft) {
         var keys = new ArrayList<String>();
-        for (var general : List.of("name", "path", "taken_on", "taken_back", "new_master", "colleague", "refuse.bound",
-                "refuse.anothers", "refuse.too_soon", "refuse.unwelcome", "abandon", "not_yet", "late", "book_again",
+        for (var general : List.of("name", "path", "offer", "taken", "not_this", "abandon_ask", "stay", "taken_on", "taken_back", "new_master", "colleague", "refuse.bound",
+                "refuse.anothers", "refuse.too_soon", "refuse.unwelcome", "abandon", "not_yet", "late", "book_again", "book_poor",
                 "greet.journeyman", "greet.master")) {
             keys.add(craft.key(general));
         }

@@ -118,7 +118,7 @@ final class ApprenticeGameTests {
         boolean refusedOff;
         boolean worksOff;
         try {
-            refusedOff = !Apprentices.ask(player, craft, who, village.value().toString(), 0).verdict().taken()
+            refusedOff = !Apprentices.ask(player, craft, who, village.value().toString(), 0, false).verdict().taken()
                     && !Apprentices.ledger(level, player.getUUID()).bound() && books(player) == 0;
             worksOff = click(helper, player, forge, new ItemStack(Items.CHARCOAL)).done();
         } finally {
@@ -128,13 +128,13 @@ final class ApprenticeGameTests {
         helper.assertTrue(worksOff, "with apprenticeships off the forge should still take charcoal");
 
         // Taken on, the book handed over once; a second master of another craft refuses.
-        var taken = Apprentices.ask(player, craft, who, village.value().toString(), 0);
+        var taken = Apprentices.ask(player, craft, who, village.value().toString(), 0, false);
         helper.assertTrue(taken.verdict() == Verdict.TAKEN_ON && books(player) == 1, "the smith should take the player on and hand the book: "
                 + taken.verdict() + ", books " + books(player));
-        helper.assertTrue(Apprentices.ask(player, craft, who, village.value().toString(), 0).verdict() == Verdict.YOURS
+        helper.assertTrue(Apprentices.ask(player, craft, who, village.value().toString(), 0, false).verdict() == Verdict.YOURS
                 && books(player) == 1, "asked again, the master hands no second book");
         var other = new Craft("test_baker", "citymustgrow:baker", "", craft.chapters(), 0, 3, 0);
-        var bound = Apprentices.ask(player, other, UUID.randomUUID().toString(), village.value().toString(), 50);
+        var bound = Apprentices.ask(player, other, UUID.randomUUID().toString(), village.value().toString(), 50, false);
         helper.assertTrue(bound.verdict() == Verdict.BOUND && bound.line().endsWith("refuse.bound")
                 && now(player).craft().equals(SmithsCraft.ID), "a master of another craft should refuse someone bound: " + bound.verdict());
         helper.assertTrue(Apprentices.report(player, craft, "").report() == Report.NOT_YET, "nothing done, nothing to report");
@@ -247,7 +247,7 @@ final class ApprenticeGameTests {
                 // Leaving: the rank is kept, and no master takes the player on for some days.
                 helper.assertTrue(Apprentices.abandon(player), "a bound player can leave");
                 var free = Apprentices.ledger(level, player.getUUID());
-                var soon = Apprentices.ask(player, craft, who, village.value().toString(), 0);
+                var soon = Apprentices.ask(player, craft, who, village.value().toString(), 0, false);
                 helper.assertTrue(!free.bound() && free.rank(SmithsCraft.ID) == Rank.JOURNEYMAN && soon.verdict() == Verdict.TOO_SOON
                         && free.freeFrom() == com.devscafe.citymustgrow.common.quest.Quests.today(level) + craft.abandonDays(),
                         "leaving should keep the rank and cost days: " + free + ", then " + soon.verdict());
@@ -294,7 +294,7 @@ final class ApprenticeGameTests {
             helper.assertTrue(judged.report() == Report.MASTERED && ledger.mastered(SmithsCraft.ID) && !ledger.bound(),
                     "the masterpiece should give the profession and free the player: " + judged.report() + " " + ledger);
             var other = new Craft("test_baker", "citymustgrow:baker", "", craft.chapters(), 0, 3, 0);
-            helper.assertTrue(Apprentices.ask(player, other, "baker", "village", 0).verdict() == Verdict.TAKEN_ON,
+            helper.assertTrue(Apprentices.ask(player, other, "baker", "village", 0, false).verdict() == Verdict.TAKEN_ON,
                     "with the profession another craft may be begun");
 
             var parts = List.of(MetalItem.part("blade_type_xii", "steel", "tempered"), MetalItem.part("guard_straight_cross", "steel", "tempered"),

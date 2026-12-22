@@ -494,14 +494,22 @@ public final class CityMustGrow {
      * Loader hook: what the player does with a mission (decision missoes): on a card, at the board
      * they used, or from the journal. Each answer is the screen sent again as it now is.
      */
+    /** The journal of {@code player}: their apprenticeship first (decision aprendizes), then their missions. */
+    public com.devscafe.citymustgrow.protocol.QuestList journal(ServerPlayer player, net.minecraft.server.level.ServerLevel level) {
+        var missions = quests.journal(player, level);
+        var views = new java.util.ArrayList<>(com.devscafe.citymustgrow.common.apprentice.ApprenticeCards.journal(player, level));
+        views.addAll(missions.quests());
+        return new com.devscafe.citymustgrow.protocol.QuestList(missions.kind(), missions.title(), views);
+    }
+
     public void onQuestAct(ServerPlayer player, com.devscafe.citymustgrow.protocol.QuestAct act) {
         var level = player.level();
         boolean atBoard = act.entity() == com.devscafe.citymustgrow.protocol.QuestAct.BOARD_ENTITY;
         switch (act.action()) {
-            case JOURNAL -> ClientPayloads.send(player, quests.journal(player, level));
+            case JOURNAL -> ClientPayloads.send(player, journal(player, level));
             case ABANDON -> {
                 quests.abandon(player, level, act.quest());
-                ClientPayloads.send(player, quests.journal(player, level));
+                ClientPayloads.send(player, journal(player, level));
             }
             case BOARD -> boardVillage(player).ifPresent(village -> ClientPayloads.send(player, quests.boardList(level, village)));
             case ACCEPT -> {
@@ -659,6 +667,7 @@ public final class CityMustGrow {
         caravan.tick(server);
         warband.tick(server);
         questDeeds.tick(server);
+        com.devscafe.citymustgrow.common.apprentice.ApprenticeCards.tick(server);
         server.getAllLevels().forEach(com.devscafe.citymustgrow.common.actor.Prey::step);
         runtime().ifPresent(running -> running.tick(server.getAverageTickTimeNanos(),
                 server.tickRateManager().nanosecondsPerTick()));

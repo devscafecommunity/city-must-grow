@@ -554,4 +554,4 @@ sempre `common` e a montagem arredonda para baixo. Desde a decisão [aprendizes]
 guarnições que não se forjam saem na bancada conforme o grau de ferreiro de quem monta
 (`SmithsCraft.fittings`: sem ofício e aprendiz `common`, oficial `balanced`, mestre `tempered`;
 `Stations.assemble(..., rank)`). Quem não é ferreiro fica como estava; a espada de aço sem falhas de
-um mestre chega a `tempered`. O livro «O Homem à Forja» ainda descreve o teto antigo (por atualizar).
+um mestre chega a `tempered`. O livro «O Homem à Forja» diz o mesmo no capítulo da qualidade.

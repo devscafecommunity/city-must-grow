@@ -156,8 +156,10 @@ public final class Apprentices {
         }
         data.put(player.getUUID(), progress.ledger());
         for (var goal : progress.met()) {
+            int count = Apprenticeships.goals(craft.get(), before.current().get()).stream().filter(each -> each.id().equals(goal))
+                    .mapToInt(com.devscafe.citymustgrow.core.apprentice.Goal::count).findFirst().orElse(1);
             player.displayClientMessage(Component.translatable("citymustgrow.apprentice.goal_met",
-                    said(craft.get(), chapter.id() + ".goal." + goal)).withStyle(ChatFormatting.GREEN), true);
+                    Component.translatable(craft.get().key(chapter.id() + ".goal." + goal), count, count)).withStyle(ChatFormatting.GREEN), true);
         }
         for (var remark : progress.remarks()) {
             tell(player, said(craft.get(), chapter.id() + ".remark." + remark));
@@ -166,16 +168,6 @@ public final class Apprentices {
             tell(player, Component.translatable("citymustgrow.apprentice.ready").withStyle(ChatFormatting.GOLD));
         }
         return progress;
-    }
-
-    private static boolean gone(ServerLevel level, String master, Craft craft) {
-        try {
-            var body = level.getEntity(UUID.fromString(master));
-            return !(body instanceof com.devscafe.citymustgrow.common.actor.Actor actor) || !actor.isAlive()
-                    || !profession(actor).equals(craft.profession());
-        } catch (IllegalArgumentException unreadable) {
-            return true;
-        }
     }
 
     /** The trade of a person, as a craft names it ({@code minecraft:weaponsmith}). */
@@ -190,10 +182,12 @@ public final class Apprentices {
 
     /**
      * {@code player} asks {@code master} (of {@code village}, with {@code standing} there) to be
-     * taken on in {@code craft}. Taken on for the first time, the master hands the craft's book
-     * over; the answer's line is told to the player either way.
+     * taken on in {@code craft}; {@code masterGone} says whether the master the player is bound to
+     * is dead, gone or of another trade. Taken on for the first time, the master hands the craft's
+     * book over; the answer's line is told to the player either way.
      */
-    public static Apprenticeships.Answer ask(ServerPlayer player, Craft craft, String master, String village, int standing) {
+    public static Apprenticeships.Answer ask(ServerPlayer player, Craft craft, String master, String village, int standing,
+                                             boolean masterGone) {
         var level = player.level();
         var data = data(level);
         var before = data.ledger(player.getUUID());
@@ -201,8 +195,6 @@ public final class Apprentices {
             tell(player, Component.translatable("citymustgrow.apprentice.off"));
             return new Apprenticeships.Answer(Apprenticeships.Verdict.UNWELCOME, before, "citymustgrow.apprentice.off");
         }
-        boolean masterGone = before.current().map(now -> !now.master().equals(master) && gone(level, now.master(),
-                Crafts.craft(now.craft()).orElse(craft))).orElse(false);
         var answer = Apprenticeships.ask(before, craft, master, village, Quests.today(level), standing, masterGone);
         data.put(player.getUUID(), answer.ledger());
         tell(player, Component.translatable(answer.line()));
@@ -219,16 +211,20 @@ public final class Apprentices {
         return answer;
     }
 
+    /** What showing a weapon came to: whether it was a weapon, whether it was taken, and what the master remarked. */
+    public record Shown(boolean weapon, boolean taken, java.util.List<String> remarks) {
+    }
+
     /**
-     * {@code player} hands the weapon in their main hand to the master: it is taken only when it
-     * counts for the chapter; one that does not may still draw a remark (the masterpiece judged and
-     * handed back). Returns whether it was taken.
+     * {@code player} hands the weapon in their main hand over ({@code to}: {@code master},
+     * {@code armoury}): it is taken only when it counts for the chapter; one that does not may still
+     * draw a remark (the masterpiece judged and handed back).
      */
-    public static boolean show(ServerPlayer player, String to) {
+    public static Shown showing(ServerPlayer player, String to) {
         var held = player.getMainHandItem();
         var recipe = WeaponItem.recipe(held);
         if (recipe.isEmpty()) {
-            return false;
+            return new Shown(false, false, java.util.List.of());
         }
         var before = ledger(player.level(), player.getUUID());
         var progress = raise(player, weapon(CraftEvent.of(CraftEvent.DELIVER).with("to", to), recipe.get(), player));
@@ -236,7 +232,12 @@ public final class Apprentices {
         if (counted) {
             held.shrink(1);
         }
-        return counted;
+        return new Shown(true, counted, progress.remarks());
+    }
+
+    /** {@link #showing}, as whether the weapon was taken. */
+    public static boolean show(ServerPlayer player, String to) {
+        return showing(player, to).taken();
     }
 
     /**
@@ -286,8 +287,12 @@ public final class Apprentices {
                 reported.option().ifPresent(option -> tell(player, said(craft, ended.id() + ".chose." + option.id())));
                 tell(player, said(craft, ended.id() + ".done"));
                 pay(player, ended.reward(), reported.option());
-                reported.rank().ifPresent(rank -> tell(player, Component.translatable("citymustgrow.apprentice.rank_gained",
-                        Component.translatable("citymustgrow.apprentice.rank." + rank.key()), said(craft, "name")).withStyle(ChatFormatting.GOLD)));
+                reported.rank().ifPresent(rank -> {
+                    var gained = Component.translatable("citymustgrow.apprentice.rank_gained",
+                            Component.translatable("citymustgrow.apprentice.rank." + rank.key()), said(craft, "name")).withStyle(ChatFormatting.GOLD);
+                    tell(player, gained);
+                    player.displayClientMessage(gained, true);
+                });
                 reported.ledger().current().ifPresent(now -> tell(player, said(craft, Apprenticeships.chapter(craft, now).id() + ".brief")));
             }
             default -> { }
@@ -321,6 +326,27 @@ public final class Apprentices {
         }
         data.put(player.getUUID(), Apprenticeships.abandon(before, craft.get(), Quests.today(level)));
         tell(player, said(craft.get(), "abandon"));
+        return true;
+    }
+
+    /**
+     * The day's look at {@code player}'s apprenticeship: a chapter whose days ran out begins again,
+     * and the player is told. Returns whether it did.
+     */
+    public static boolean daily(ServerPlayer player) {
+        if (!enabled()) {
+            return false;
+        }
+        var data = data(player.level());
+        var before = data.ledger(player.getUUID());
+        var craft = before.current().flatMap(now -> Crafts.craft(now.craft()));
+        long today = Quests.today(player.level());
+        if (craft.isEmpty() || !Apprenticeships.late(before, craft.get(), today)) {
+            return false;
+        }
+        data.put(player.getUUID(), Apprenticeships.again(before, craft.get(), today));
+        tell(player, Component.translatable("citymustgrow.apprentice.late").withStyle(ChatFormatting.RED));
+        tell(player, said(craft.get(), "late"));
         return true;
     }
 

@@ -17,16 +17,32 @@ teste).
 | Fatia | Estado |
 |---|---|
 | Regras puras (`core.apprentice`), formato de dados, caminho do ferreiro (10 capítulos), falas pt_pt/en_us, documento de revisão | **feito** |
-| Porta de eventos da forja, deteção de objetivos pelo jogo real, dados guardados por jogador, ser aceite / livro / recusa, interruptor `apprenticeships` | **feito** (só servidor) |
-| Guarnições pelo grau na bancada (correção do teto de qualidade), obra-prima julgada, profissão | **feito** (só servidor) |
-| Ficha do mestre (pedir, ouvir, entregar, ser julgado, abandonar), diário com o caminho | **por fazer** |
-| Reputação/Conduta aplicadas no mundo (as regras já as devolvem), prazo verificado todos os dias | **por fazer** |
-| Detetar «não há outra vila com ferreiro» sozinho, falar com o outro mestre pela ficha | **por fazer** |
-| Arsenal compra armas a oficial/mestre, melhor preço nos ferreiros, saudação a um colega, grau na ficha do jogador | **por fazer** (regra de preço `SmithsCraft.price` feita e sem uso) |
-| Livro: capítulo sobre a aprendizagem, fim da receita de mesa e da venda a qualquer um | **por fazer** |
+| Porta de eventos da forja, objetivos detetados pelo jogo real, dados guardados por jogador, interruptor `apprenticeships` | **feito** |
+| **Em jogo, pela ficha do mestre** (agachar + usar o ferreiro; separador das missões): pedir, ouvir, dizer que está feito, entregar a arma, deixar no arsenal, a escolha da encomenda, dizer que não há estrada, comprar outra vez o livro, abandonar (pergunta duas vezes) | **feito** (servidor testado; ecrã nunca visto no cliente) |
+| Diário: capítulo em curso com objetivos e contagem, prazo, e o caminho inteiro (feitos / atual / por fazer) | **feito** (idem) |
+| Efeitos no mundo: relação com o mestre e Conduta pelas recompensas, pela escolha e por abandonar; esmeraldas; prazo visto de 10 em 10 segundos; conversa com o ferreiro de outra vila; mestre «desaparecido» pelo censo | **feito** |
+| Guarnições pelo grau na bancada (o teto de qualidade), obra-prima julgada, profissão | **feito** |
+| Livro pelo caminho: entregue ao ser aceite; sem receita de mesa; sem venda a qualquer um; reposição por 1 esmeralda só a quem é ou foi aprendiz; capítulo «O Aprendiz de Ferreiro» no livro | **feito** |
+| «Um soldado leva a tua lança»: dito ao autor quando a guarnição arma um soldado com uma arma dele | **feito, sem teste** |
+| Passar sozinho à tarefa alternativa da viagem | **parcial**: automático só quando o mundo não tem mais nenhuma vila; havendo outras vilas, o jogador diz ao mestre que não há ferreiro («Dizer que não há ferreiro a quem ir») |
+| Arsenal compra armas a oficial/mestre; preço melhor nos ferreiros (`SmithsCraft.price` sem uso); saudação a um colega (falas `greet.*` escritas, nunca ditas); grau na ficha do jogador | **por fazer** |
+| Obra-prima alcançada por jogo real a partir do capítulo 9 num GameTest | **por fazer** (os capítulos 1 a 7 são feitos com cliques reais; do 8 ao 10 o teste põe o jogador no capítulo) |
 
-Enquanto a ficha não existir, **um jogador não consegue iniciar a aprendizagem em jogo**: os
-métodos de `common.apprentice.Apprentices` só são chamados pelos GameTests.
+### Como se faz em jogo
+
+1. **Agachado**, usa o ferreiro de armas (o uso simples abre a banca dele). No separador das missões
+   aparece «O Caminho do Ferreiro»: *Ouvir* dá a fala dele, *Aceitar* é pedir.
+2. Aceite, a mesma ficha passa a mostrar o capítulo. A linha de escolhas (`<` `>` e *Decidir*) traz o
+   que se pode fazer: dizer que está feito (só com tudo feito), entregar a arma na mão, deixá-la para
+   o arsenal, ouvir a tarefa outra vez, comprar o livro de novo, deixar o mestre.
+3. O trabalho faz-se nas estações. Cada objetivo cumprido aparece por cima da barra de itens; com
+   todos cumpridos, o chat manda voltar ao mestre.
+4. O diário (o mesmo das missões) mostra o capítulo com a contagem e, a seguir, o caminho inteiro.
+
+Não há ecrã nem pacote novo: um capítulo viaja como `QuestView` (ids abaixo de zero,
+`ApprenticeCards.CHAPTER`/`PATH`/`OTHER_MASTER`/`BOOK`) e volta como `QuestAct`; o protocolo ficou na
+versão 43. No cliente mudou só o `QuestScreen` (dias negativos = «Sem pressa»; o botão de abandonar
+do diário não serve para aprendizagens).
 
 ## 2. Decisões
 
@@ -37,10 +53,13 @@ métodos de `common.apprentice.Apprentices` só são chamados pelos GameTests.
 | 3 | Falas | Chaves por convenção, `citymustgrow.apprentice.<ofício>.<capítulo>.<brief\|done\|goal.<id>\|remark.<id>\|...>`; o JSON não as lista. | Menos sítios para errar; o teste percorre a convenção e exige as duas línguas e que não sobre nenhuma. |
 | 4 | Objetivos | `Goal`: N eventos de um tipo cujas palavras são exatamente `is` e cujos números ficam entre `min` e `max`. O mundo levanta `CraftEvent`s; as regras não sabem o que é uma forja. | O próximo ofício só acrescenta a sua fonte de eventos. |
 | 5 | Limiares com nome | `"quality": "balanced"`, `"metal": "steel"` são lugares numa escada (`Scales`); o evento leva o mesmo lugar como número. | O JSON lê-se; a comparação é numérica. |
+| 5b | Ecrãs | Os das missões, sem nada novo: a ficha do mestre e o diário recebem `QuestView`s feitas por `ApprenticeCards`. A fala do mestre aparece na ficha (e fica no chat). | O separador das missões já tinha oferta, passos, escolhas e «decidir»; um ecrã próprio seria o mesmo outra vez. |
+| 5c | «Reputação» | É a **relação com o mestre** (`Acquaintances`), não há reputação por vila: `min_standing`, as recompensas `standing` e o custo de abandonar mexem nela. A Conduta mexe pelos valores do caminho (`conduct`), eixo a eixo. | É o que existe; uma reputação por vila seria um sistema novo. |
+| 5d | Quem é o mestre | O habitante do censo (`InhabitantId` + `VillageId`), não o corpo. | Um mestre longe ou por carregar não está «desaparecido». |
 | 6 | Fim de capítulo | Com todos os objetivos feitos, o capítulo **fecha junto do mestre** (`report`). | É onde o mestre fala; e a escolha, quando há, faz-se aí. |
 | 7 | Um de cada vez | No máximo uma aprendizagem; outro ofício só com a **profissão** do atual. Um segundo mestre recusa e diz porquê (`refuse.bound`). | Regra do pedido. |
 | 8 | Abandonar | Permitido, sempre: guarda-se o grau atingido, perdem-se os capítulos desse grau, e durante `abandon_days` (3) **nenhum** mestre de nenhum ofício aceita o jogador; custa `abandon_standing` (10) de reputação na vila do mestre. | Ninguém fica preso; e largar não é uma forma grátis de trocar de ofício. |
-| 9 | Mestre morto, vila perdida, mestre mudou de ofício | Qualquer outro mestre do mesmo ofício, em qualquer vila, fica com o aprendiz **no mesmo capítulo e com o que já fez** (`new_master`). Com o mestre vivo, outro recusa (`refuse.anothers`). | Nunca bloquear. «Desaparecido» é hoje «o corpo não está carregado no mundo ou já não tem o ofício»: brando de propósito. |
+| 9 | Mestre morto, vila perdida, mestre mudou de ofício | Qualquer outro mestre do mesmo ofício, em qualquer vila, fica com o aprendiz **no mesmo capítulo e com o que já fez** (`new_master`). Com o mestre vivo, outro recusa (`refuse.anothers`). | Nunca bloquear. «Desaparecido»: a vila já não existe, o censo dá-o por morto ou partido, ou o corpo (se estiver à vista) já não tem o ofício. Longe não conta. |
 | 10 | Multijogador | Um `Ledger` por UUID de jogador (`ApprenticeSavedData`, com o overworld); vários jogadores podem ter o mesmo mestre. | |
 | 11 | Profissão | Fica para sempre; podem juntar-se várias, uma a seguir à outra. | |
 | 12 | Mundos antigos | Sem ficheiro, ninguém tem ofício; uma entrada ilegível é saltada, as outras ficam. Um caminho que já nenhum pacote traz não prende ninguém. | |
@@ -129,7 +148,11 @@ ofícios que já têm cadeia de produção própria.
 
 ## 7. Pendente (para depois)
 
-- Tudo o que a tabela do ponto 1 marca «por fazer».
-- Nada disto foi visto no cliente; NeoForge só compilado.
-- `Apprentices.show` tira a arma da mão quando conta; a entrega de itens simples (carvão) não existe.
-- A linha «um soldado leva a tua lança» (`spear.carried`) está escrita e ainda não é dita.
+- O que a tabela do ponto 1 marca «por fazer» ou «parcial».
+- Nada disto foi visto no cliente (regra dos testes sem janela); NeoForge só compilado.
+- As falas do mestre saem duas vezes: na ficha e no chat. Escolher uma só depois de ver em jogo.
+- No separador das missões da ficha só cabe o título e a linha de ações; os objetivos com contagem
+  leem-se no diário.
+- Os rótulos das ações são compridos para a linha de escolhas da ficha: por ver se cortam.
+- A reposição do livro custa `SmithWares.GUIDE_PRICE` (1 esmeralda): talvez pouco.
+- As esmeraldas das recompensas não saem do tesouro da vila.

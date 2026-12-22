@@ -121,7 +121,7 @@ public final class QuestScreen extends KitScreen {
         var lines = new ArrayList<Widget>();
         lines.add(ui.heading(words(quest.title())));
         lines.add(ui.text(Component.translatable("citymustgrow.quest.asked_by", quest.giver(), quest.village()), Tone.MUTED));
-        lines.add(ui.text(days(quest), quest.state() == QuestView.State.ACTIVE && quest.days() <= 1 ? Tone.ALARM : Tone.INK));
+        lines.add(ui.text(days(quest), quest.state() == QuestView.State.ACTIVE && quest.days() >= 0 && quest.days() <= 1 ? Tone.ALARM : Tone.INK));
         lines.add(ui.text(words(quest.pitch()), Tone.INK).wrap().maxLines(3).width(Sizing.fill()));
         for (var step : quest.steps()) {
             lines.add(ui.text(Component.translatable(step.done() ? "citymustgrow.quest.step.done"
@@ -144,7 +144,8 @@ public final class QuestScreen extends KitScreen {
     private static Component days(QuestView quest) {
         return switch (quest.state()) {
             case OFFERED -> Component.translatable("citymustgrow.quest.days_given", quest.days());
-            case ACTIVE -> Component.translatable("citymustgrow.quest.days_left", quest.days());
+            case ACTIVE -> quest.days() < 0 ? Component.translatable("citymustgrow.quest.no_hurry")
+                    : Component.translatable("citymustgrow.quest.days_left", quest.days());
             case DONE -> Component.translatable("citymustgrow.quest.state.done");
             case FAILED -> Component.translatable("citymustgrow.quest.state.failed");
         };
@@ -157,8 +158,9 @@ public final class QuestScreen extends KitScreen {
                     QuestAct.Action.ACCEPT, QuestAct.BOARD_ENTITY, 0, quest.origin())));
         }
         return ui.button(Component.translatable("citymustgrow.quest.abandon"), () -> server.accept(new QuestAct(
-                QuestAct.Action.ABANDON, QuestAct.BOARD_ENTITY, quest.id(), ""))).enabled(() -> quest.state() == QuestView.State.ACTIVE)
-                .tooltip(Component.translatable("citymustgrow.quest.abandon.tip"));
+                QuestAct.Action.ABANDON, QuestAct.BOARD_ENTITY, quest.id(), "")))
+                .enabled(() -> quest.state() == QuestView.State.ACTIVE && quest.id() >= 0)
+                .tooltip(Component.translatable(quest.id() < 0 ? "citymustgrow.quest.abandon.master" : "citymustgrow.quest.abandon.tip"));
     }
 
     /** Shows the mission on the kingdom's map: one being done or offered, while the player carries a map. */

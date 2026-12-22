@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_road_the_order_and_the_masterpiece_are_settled_at_the_cards",
+  "environment": "citymustgrow:apprentice_solo",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

@@ -57,8 +57,8 @@ final class PathDocument {
         out.append("- Abandonar: ").append(craft.abandonDays()).append(" dias sem que nenhum mestre te aceite, -")
                 .append(craft.abandonStanding()).append(" de reputação na vila do mestre\n\n");
         out.append("## Falas gerais do mestre\n\n");
-        for (var rest : List.of("taken_on", "taken_back", "new_master", "colleague", "refuse.bound", "refuse.anothers",
-                "refuse.too_soon", "refuse.unwelcome", "not_yet", "late", "abandon", "book_again", "greet.journeyman", "greet.master")) {
+        for (var rest : List.of("offer", "taken_on", "taken_back", "new_master", "colleague", "refuse.bound", "refuse.anothers",
+                "refuse.too_soon", "refuse.unwelcome", "not_yet", "taken", "not_this", "late", "abandon_ask", "stay", "abandon", "book_again", "book_poor", "greet.journeyman", "greet.master")) {
             line(out, rest, craft, rest, portuguese, english);
         }
         for (int index = 0; index < craft.chapters().size(); index++) {
