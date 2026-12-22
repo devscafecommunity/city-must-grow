@@ -69,8 +69,6 @@ public final class Furnishing {
     static final int SMALLEST_ROOM = 4;
     /** How far inside a door nothing stands, where the way in is not an aisle. */
     private static final int WAY_IN = 2;
-    /** A rug of one cell is not a runner. */
-    private static final int SHORTEST_RUNNER = 2;
     /** The two ways a strip of floor or a wall of boards runs. */
     private static final List<Facing> ALONG = List.of(Facing.EAST, Facing.SOUTH);
 
@@ -286,13 +284,9 @@ public final class Furnishing {
         return Math.min(maxX - minX, maxZ - minZ) < 2;
     }
 
-    /** A runner: a rug one wide along the strip, never a single cell of it. */
-    private boolean runner(List<Spot> strip, Room room) {
-        if (strip.size() < SHORTEST_RUNNER) {
-            return false;
-        }
+    /** A runner: a rug one wide along the strip. */
+    private void runner(List<Spot> strip, Room room) {
         strip.forEach(spot -> grid.set(spot.x(), room.y, spot.z(), rug));
-        return true;
     }
 
     /** The bare floor from {@code from} straight on. */
@@ -764,16 +758,13 @@ public final class Furnishing {
         return chest;
     }
 
-    /** One chest against a wall, with the floor before it kept to open it from. */
-    private boolean chest(Room room) {
+    /** One chest against a wall of the room, at the first place that takes it. */
+    private void chest(Room room) {
         for (var spot : ordered(room)) {
-            var into = spot.wall().rotated(2);
-            if (place(room, List.of(new Piece(spot.at(), Role.CHEST, into)))) {
-                keep(spot.at().towards(into), room.y);
-                return true;
+            if (place(room, List.of(new Piece(spot.at(), Role.CHEST, spot.wall().rotated(2))))) {
+                return;
             }
         }
-        return false;
     }
 
     /**

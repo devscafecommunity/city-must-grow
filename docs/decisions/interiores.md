@@ -15,10 +15,10 @@ divisão por nível e por troço de chão que se anda sem passar uma porta) e mo
 | Edifício | Divisão | Arranjos |
 |---|---|---|
 | Casa | rés-do-chão (sala/cozinha) | lareira diante da chaminé, com a sua pedra por cima (forno fechado sob uma coifa onde o telhado é plano), mesa com bancos encostada à parede e um vaso ou uma lanterna em cima, arca + mesa de trabalho num canto com uma prateleira por cima, tapete diante da mesa |
-| Casa | quarto (onde há camas) | arca aos pés de cada cama (mesa de cabeceira onde não cabe), tapete para sair da cama |
+| Casa | quarto (onde há camas) | arca aos pés de cada cama (mesa de cabeceira onde não cabe); onde nenhuma cama tem lugar para uma nem outra, uma arca encostada à parede para todas; tapete para sair da cama |
 | Casa | piso de cima com mais de duas camas | uma parede de tábuas com porta faz um segundo quarto, onde as camas deixam sítio para ela |
 | Taberna | sala comum | o balcão e as mesas que já tinha, mais lareira e forno, canto de cozinha com três arcas, uma mesa de parede, estante, uma lanterna pendurada do teto, tapete |
-| Taberna | piso de cima | um quarto fechado para os hóspedes, com porta para o patamar; o patamar fica passagem, com uma passadeira |
+| Taberna | piso de cima | um quarto fechado para os hóspedes, com porta para o patamar e o mesmo que um quarto de casa; o patamar fica passagem, com uma passadeira |
 | Oficinas | a casa da oficina | o mesmo que uma casa (a oficina é uma casa com pátio); as bancadas do ofício não mudam |
 | Câmara | sala grande | a mesa do conselho ao meio, com um banco de cada lado de cada tábua; estantes e arcas do arquivo ao longo das paredes; tapete |
 | Câmara | as outras salas | mesa de parede, estante, tapete; arca aos pés de cada cama |
@@ -119,6 +119,22 @@ Medido (5 paletas, 8 seeds por tamanho):
 Nas casas a parede é rara porque a casca põe as camas sem pensar nela: encostadas umas às outras, com
 os pés para o meio do piso, e a parede tirava-lhes o caminho.
 
+### A arca do quarto
+
+Num quarto estreito as camas ficam lado a lado, de cabeceira para a parede: os pés de cada uma são o
+seu único acesso, e uma arca aí fechava a cama (a passagem recusa-a, e bem). Esses quartos ficavam
+sem nada: 71 de 178 quartos de hóspedes e 13 de 27 quartos de casa atrás de uma parede. Onde nenhuma
+cama fica com arca nem mesa, o quarto leva **uma arca encostada a uma parede** (`Furnishing.chest`).
+Nunca há mais arcas do que camas.
+
+| Quartos com arca ou mesa (atrás de uma parede de tábuas) | Antes | Agora |
+|---|---|---|
+| Tabernas | 107 de 178 | 164 de 178 |
+| Casas | 14 de 27 | 22 de 27 |
+
+Os que ficam vazios são quartos com uma célula de largura: tudo o que lá se pusesse ficava no caminho
+para a cama.
+
 ### Preços
 
 Custo em matéria-prima (troncos, pedra), casa a casa, contra as casas vazias do `main`:
@@ -138,10 +154,16 @@ barata de uma aldeia não passa de 105 (`FIRST_HOUSE`), para a mobília nunca at
 
 ## Antes e depois
 
+Em cima como era, em baixo como fica; à esquerda o rés-do-chão, à direita o piso de cima.
+
 ![Casa de dois pisos, escalão de pedra](img/interiores-casa-dois-pisos.png)
 
+![Taberna de dois pisos: os quartos dos hóspedes atrás de paredes de tábuas](img/interiores-taberna.png)
+
 Mais em `minetest/docs/examples/interiors/`: casa pequena de carvalho, casa de arenito de telhado
-plano, taberna.
+plano, casa com dois quartos, taberna pequena, câmara, armazém, guarnição e igreja. Fazem-se com
+`StructureDump` em cada ramo, `render_layers.py --views storeys` e `before_after.py` (ver
+`minetest/tools/README.md`).
 
 ## Como acrescentar um arranjo
 
@@ -158,6 +180,8 @@ plano, taberna.
 
 - **Paredes nas casas só onde as camas deixam** (ver a tabela): falta a casca pôr as camas a pensar
   nos quartos. Nas tabernas os hóspedes ficam num quarto só quando o piso não dá para um cada.
+- **Quartos com uma célula de largura** (14 de 178 nas tabernas): a parede corta-os assim porque só
+  olha à área (`SMALLEST_CUT`), não à largura. Ficam com a cama, a luz e o tapete.
 - **As casas grandes de madeira ficam despidas**: uma sala de 11x13 leva lareira, mesa, arca e tapete,
   e sobra chão. O escalão manda no que se põe, não o tamanho da sala.
 - As casas mais pequenas (sala de 3x3) levam só lareira, arca e pouco mais: não cabe mesa.
