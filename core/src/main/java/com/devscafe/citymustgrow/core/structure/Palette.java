@@ -68,6 +68,10 @@ public record Palette(String key, Map<Role, ResourceId> blocks, boolean flatRoof
             case WINDOW -> block + (facing.dx() == 0 ? "[east=true,west=true]" : "[north=true,south=true]");
             case DOOR_LOWER -> block + "[facing=" + turned + ",half=lower]";
             case DOOR_UPPER -> block + "[facing=" + turned + ",half=upper]";
+            case TABLE -> block + "[type=top]";
+            case SEAT, CHEST -> block + "[facing=" + turned + "]";
+            // Laid, not lit: an open fire is not left burning beside a wooden house.
+            case HEARTH -> block + "[lit=false]";
             case BED_HEAD -> block + "[facing=" + turned + ",part=head]";
             case BED_FOOT -> block + "[facing=" + turned + ",part=foot]";
             default -> block;

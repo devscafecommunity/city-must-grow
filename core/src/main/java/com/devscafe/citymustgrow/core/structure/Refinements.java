@@ -12,7 +12,10 @@ public final class Refinements {
      */
     public static final List<Refinement> HOUSE = List.of(
             new Refinement("windows", Measures.WINDOW_SHARE, 0.06, 0.25, "a house is neither a shed nor a greenhouse"),
-            new Refinement("room_to_walk", Measures.FREE_FLOOR, 0.6, 1, "most of the floor is left to walk on"),
+            // Half, not more: what furnishes a room stands on its floor (Furnishing.ROOM_TO_WALK keeps it over this).
+            new Refinement("room_to_walk", Measures.FREE_FLOOR, 0.5, 1, "most of the floor is left to walk on"),
+            new Refinement("furnished", Measures.FURNISHINGS, 3, Double.MAX_VALUE,
+                    "no house is a bare box inside: a hearth or an oven, somewhere to sit or to keep things"),
             new Refinement("room_per_sleeper", Measures.FLOOR_PER_BED, 5, Double.MAX_VALUE, "no bed without floor of its own"),
             new Refinement("door_by_the_middle", Measures.DOOR_OFFSET, 0, 0.5, "the door is nearer the middle of its wall than a corner"),
             new Refinement("a_light", Measures.LIGHTS, 1, Double.MAX_VALUE, "no house is dark inside"),

@@ -22,14 +22,14 @@ class HouseGoldenTest {
 
     static List<StructureRecipe> recipes() {
         return List.of(
-                new StructureRecipe("house", 6, 7, 7, "oak", 1L),
-                new StructureRecipe("house", 6, 7, 9, "oak", 2L),
-                new StructureRecipe("house", 6, 9, 7, "spruce", 3L),
-                new StructureRecipe("house", 6, 8, 7, "birch", 4L),
-                new StructureRecipe("house", 6, 11, 11, "oak", 5L),
-                new StructureRecipe("house", 6, 7, 9, 1, 2, "oak_stone", 2L),
-                new StructureRecipe("house", 6, 7, 11, 2, 4, "oak_brick", 2L),
-                new StructureRecipe("house", 6, 9, 11, 2, 4, "sandstone", 6L));
+                new StructureRecipe("house", 7, 7, 7, "oak", 1L),
+                new StructureRecipe("house", 7, 7, 9, "oak", 2L),
+                new StructureRecipe("house", 7, 9, 7, "spruce", 3L),
+                new StructureRecipe("house", 7, 8, 7, "birch", 4L),
+                new StructureRecipe("house", 7, 11, 11, "oak", 5L),
+                new StructureRecipe("house", 7, 7, 9, 1, 2, "oak_stone", 2L),
+                new StructureRecipe("house", 7, 7, 11, 2, 4, "oak_brick", 2L),
+                new StructureRecipe("house", 7, 9, 11, 2, 4, "sandstone", 6L));
     }
 
     @ParameterizedTest

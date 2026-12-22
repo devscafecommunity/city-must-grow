@@ -23,7 +23,9 @@ public enum Phase {
     /** What it costs. */
     BUDGET(0x42554447L),
     /** What dresses the house once its shape is settled: the chimney, the bushes at its foot. */
-    TRIM(0x5452494DL);
+    TRIM(0x5452494DL),
+    /** What furnishes the rooms once the house stands: the hearth, the table, the chests, the rugs ({@link Furnishing}). */
+    FURNISHING(0x4655524EL);
 
     private final long salt;
 

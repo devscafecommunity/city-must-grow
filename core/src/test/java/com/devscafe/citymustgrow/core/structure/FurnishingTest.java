@@ -1,0 +1,190 @@
+package com.devscafe.citymustgrow.core.structure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.devscafe.citymustgrow.core.building.Facing;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class FurnishingTest {
+
+    private static final List<String> PALETTES = List.of("oak", "oak_stone", "oak_brick", "spruce", "sandstone");
+    /** What the game would take for a villager's job site, or for a bed. */
+    private static final Set<String> CLAIMED = Set.of("barrel", "composter", "smoker", "blast_furnace", "lectern",
+            "cartography_table", "loom", "stonecutter", "grindstone", "fletching_table", "smithing_table", "cauldron",
+            "brewing_stand", "bell", "lodestone");
+
+    private static List<StructurePlan> houses() {
+        var houses = new ArrayList<StructurePlan>();
+        for (var palette : PALETTES) {
+            for (int size = 7; size <= 15; size += 2) {
+                for (int floors = 1; floors <= 2; floors++) {
+                    for (long seed = 1; seed <= 6; seed++) {
+                        var recipe = new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, size, Math.min(15, size + 2),
+                                floors, floors, palette, seed);
+                        if (Structures.generate(recipe) instanceof Outcome.Built built) {
+                            houses.add(built.plan());
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(houses).hasSizeGreaterThan(150);
+        return houses;
+    }
+
+    private static List<int[]> cells(Grid grid, Role role) {
+        var cells = new ArrayList<int[]>();
+        for (int y = 0; y < grid.height(); y++) {
+            for (int z = 0; z < grid.depth(); z++) {
+                for (int x = 0; x < grid.width(); x++) {
+                    if (grid.role(x, y, z) == role) {
+                        cells.add(new int[] {x, y, z});
+                    }
+                }
+            }
+        }
+        return cells;
+    }
+
+    private static boolean beside(Grid grid, int[] cell, Role role) {
+        for (var side : Facing.values()) {
+            if (grid.role(cell[0] + side.dx(), cell[1], cell[2] + side.dz()) == role) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    void no_furnishing_is_a_job_site_or_a_bed_in_any_palette() {
+        for (var wood : Palettes.WOODS) {
+            for (var tier : Palettes.Tier.values()) {
+                var palette = Palettes.find(Palettes.key(wood, tier)).orElseThrow();
+                for (var role : Furnishing.PIECES) {
+                    var block = palette.block(role).path();
+                    assertThat(CLAIMED).as(role + " in " + palette.key()).doesNotContain(block);
+                    assertThat(block).as(role + " in " + palette.key()).doesNotEndWith("_bed");
+                }
+            }
+        }
+    }
+
+    @Test
+    void every_house_is_furnished_and_the_beds_stay_where_the_shell_put_them() {
+        for (var plan : houses()) {
+            var what = plan.recipe().id() + "\n" + plan.grid().render();
+            var shell = ((Outcome.Built) new HouseGenerator().shell(plan.recipe())).plan();
+
+            assertThat(plan.anchors()).as(what).isEqualTo(shell.anchors());
+            assertThat(Measures.of(plan).get(Measures.FURNISHINGS)).as(what).isGreaterThanOrEqualTo(3);
+            assertThat(Measures.of(plan).get(Measures.FREE_FLOOR)).as(what).isGreaterThanOrEqualTo(Furnishing.ROOM_TO_WALK);
+            assertThat(VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER, AgentProfile.PLAYER))).as(what).isEmpty();
+            // What the shell built is still there: the pass only stands things on floor that was free.
+            var grid = plan.grid();
+            for (int y = 0; y < grid.height(); y++) {
+                for (int z = 0; z < grid.depth(); z++) {
+                    for (int x = 0; x < grid.width(); x++) {
+                        var before = shell.grid().role(x, y, z);
+                        if (before != Role.CLEAR) {
+                            assertThat(grid.role(x, y, z)).as(what).isEqualTo(before);
+                        } else {
+                            assertThat(grid.role(x, y, z)).as(what).matches(role -> role == Role.CLEAR || Furnishing.PIECES.contains(role));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void nothing_stands_inside_the_door_nor_at_the_foot_of_the_stairs() {
+        for (var plan : houses()) {
+            var grid = plan.grid();
+            var what = plan.recipe().id() + "\n" + grid.render();
+            var door = plan.anchors(Anchor.Kind.ENTRANCE).getFirst();
+            var in = door.facing().rotated(2);
+            for (int step = 1; step <= 2; step++) {
+                assertThat(grid.role(door.x() + step * in.dx(), 1, door.z() + step * in.dz()).matter()).as(what)
+                        .isEqualTo(Role.Matter.OPEN);
+            }
+            for (var stair : cells(grid, Role.STEP)) {
+                for (var side : Facing.values()) {
+                    var beside = grid.role(stair[0] + side.dx(), stair[1], stair[2] + side.dz());
+                    assertThat(beside.matter() == Role.Matter.FURNITURE && Furnishing.PIECES.contains(beside)).as(what).isFalse();
+                }
+            }
+        }
+    }
+
+    @Test
+    void a_hearth_lies_before_the_chimney_with_air_over_it_and_is_not_lit() {
+        int hearths = 0;
+        for (var plan : houses()) {
+            var grid = plan.grid();
+            var what = plan.recipe().id() + "\n" + grid.render();
+            for (var hearth : cells(grid, Role.HEARTH)) {
+                hearths++;
+                assertThat(hearth[1]).as(what).isEqualTo(1);
+                assertThat(beside(grid, hearth, Role.CHIMNEY)).as(what).isTrue();
+                assertThat(grid.role(hearth[0], 2, hearth[2])).as(what).isEqualTo(Role.CLEAR);
+            }
+            if (Palettes.find(plan.recipe().palette()).orElseThrow().flatRoofed()) {
+                // No chimney under a flat roof: a closed oven instead of an open hearth.
+                assertThat(cells(grid, Role.HEARTH)).as(what).isEmpty();
+                assertThat(cells(grid, Role.FURNACE)).as(what).isNotEmpty();
+            }
+        }
+        assertThat(hearths).isGreaterThan(80);
+        assertThat(Palettes.find("oak").orElseThrow().state(Role.HEARTH, Facing.NORTH)).isEqualTo("minecraft:campfire[lit=false]");
+    }
+
+    @Test
+    void a_table_has_a_seat_beside_it_unless_it_stands_at_the_head_of_a_bed() {
+        int tables = 0;
+        for (var plan : houses()) {
+            var grid = plan.grid();
+            for (var table : cells(grid, Role.TABLE)) {
+                tables++;
+                assertThat(beside(grid, table, Role.SEAT) || beside(grid, table, Role.TABLE) || beside(grid, table, Role.BED_HEAD))
+                        .as(plan.recipe().id() + "\n" + grid.render()).isTrue();
+            }
+            for (var seat : cells(grid, Role.SEAT)) {
+                assertThat(beside(grid, seat, Role.TABLE)).as(plan.recipe().id() + "\n" + grid.render()).isTrue();
+            }
+        }
+        assertThat(tables).isGreaterThan(150);
+    }
+
+    @Test
+    void a_richer_tier_is_better_furnished() {
+        double wood = 0;
+        double stone = 0;
+        double brick = 0;
+        for (var plan : houses()) {
+            double pieces = Measures.of(plan).get(Measures.FURNISHINGS);
+            switch (plan.recipe().palette()) {
+                case "oak" -> wood += pieces;
+                case "oak_stone" -> stone += pieces;
+                case "oak_brick" -> brick += pieces;
+                default -> {
+                }
+            }
+        }
+        assertThat(stone).isGreaterThan(wood * 1.15);
+        assertThat(brick).isGreaterThan(stone * 1.05);
+        assertThat(wood).isGreaterThan(0);
+    }
+
+    @Test
+    void the_same_recipe_is_furnished_the_same_way() {
+        var recipe = new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, 11, 13, 2, 4, "oak_stone", 2L);
+        var once = ((Outcome.Built) Structures.generate(recipe)).plan();
+        var again = ((Outcome.Built) Structures.generate(recipe)).plan();
+
+        assertThat(again.grid()).isEqualTo(once.grid());
+        assertThat(Furnishing.rooms(once)).hasSize(2);
+    }
+}

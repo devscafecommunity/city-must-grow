@@ -22,7 +22,7 @@ import java.util.Optional;
 public final class TavernGenerator implements StructureGenerator {
 
     public static final String TYPE = "tavern";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     /** The taproom and, over it, the rooms. */
     public static final int FLOORS = 2;
     /** A taproom of at least seven by seven within its walls, under a sloped roof. */
@@ -74,14 +74,16 @@ public final class TavernGenerator implements StructureGenerator {
         for (int house = 0; house < HOUSES; house++, seed += NEXT) {
             var asked = new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, recipe.width(), recipe.depth(), FLOORS,
                     Math.clamp(recipe.beds(), 1, HouseGenerator.MAX_BEDS), recipe.palette(), seed);
-            if (!(Structures.generate(asked) instanceof Outcome.Built built)) {
+            if (!(new HouseGenerator().shell(asked) instanceof Outcome.Built built)) {
                 last = "no house of " + recipe.width() + "x" + recipe.depth();
                 continue;
             }
             var taproom = new Taproom(recipe, built.plan());
             if (taproom.bar()) {
                 taproom.tables();
-                return new Outcome.Built(taproom.plan());
+                // Then what any room has, round the bar and the tables: the hearth, the kitchen corner, the guests' chests and rugs.
+                return new Outcome.Built(Furnishing.furnish(taproom.plan(), Furnishing.Use.TAVERN,
+                        Phase.FURNISHING.random(recipe.seed())));
             }
         }
         return new Outcome.Inviable(Phase.INTERIOR, last);

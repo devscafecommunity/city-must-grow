@@ -144,7 +144,21 @@ public enum Role {
     SMITHS_ANVIL('@', Matter.FURNITURE),
     QUENCH_TUB('&', Matter.FURNITURE),
     GRINDING_WHEEL('%', Matter.FURNITURE),
-    ARMOURERS_BENCH('$', Matter.FURNITURE);
+    ARMOURERS_BENCH('$', Matter.FURNITURE),
+    // What furnishes a room ({@link Furnishing}): none is a job site, none a bed. Added last: a grid keeps its
+    // roles by their order.
+    /** A table: a board on the upper half of its cell, with room for one's knees under it. */
+    TABLE('+', Matter.FURNITURE),
+    /** A seat: a stool or a bench's end; its facing is the way its back stands, away from the table. */
+    SEAT('~', Matter.FURNITURE),
+    /** A chest; its facing is the way it opens, into the room. */
+    CHEST('[', Matter.FURNITURE),
+    /** A rug on the floor: one walks over it. */
+    CARPET(':', Matter.OPEN),
+    /** The hearth before the chimney: logs laid ready, never left alight beside the house's wood. */
+    HEARTH('!', Matter.FURNITURE),
+    /** A case of books against a wall. */
+    BOOKSHELF(']', Matter.FURNITURE);
 
     /** How a cell stands in the way: of a walker, of the weather. */
     public enum Matter {
@@ -188,7 +202,7 @@ public enum Role {
 
     /** Whether it goes in once the body stands (a door, a bed, a light, a crop). */
     public boolean detail() {
-        return matter == Matter.DOOR || matter == Matter.FURNITURE || this == LIGHT || this == CROP;
+        return matter == Matter.DOOR || matter == Matter.FURNITURE || this == LIGHT || this == CROP || this == CARPET;
     }
 
     static Role of(int ordinal) {

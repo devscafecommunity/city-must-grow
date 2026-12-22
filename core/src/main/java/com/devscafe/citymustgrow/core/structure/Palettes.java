@@ -110,7 +110,24 @@ public final class Palettes {
         return best;
     }
 
-    /** The wood a house of planks is roofed in: dark where its walls are light, and the other dark one where they are dark. */
+    /** How rich the palette of {@code key} is; {@link Tier#WOOD} for a key that is no palette's. */
+    public static Tier tier(String key) {
+        return key.endsWith(Tier.BRICK.mark) ? Tier.BRICK : key.endsWith(Tier.STONE.mark) ? Tier.STONE : Tier.WOOD;
+    }
+
+    /** The colour of the rugs in a house of a wood: one that sets the boards off. */
+    static String rug(String wood) {
+        return switch (wood) {
+            case "spruce", "dark_oak" -> "green";
+            case "birch" -> "blue";
+            case "jungle", "mangrove" -> "yellow";
+            case "acacia" -> "cyan";
+            case "cherry" -> "white";
+            default -> "red";
+        };
+    }
+
+    /** The wood a house of planks is roofed in, and its tables and seats are made of: dark where its walls are light, and the other dark one where they are dark. */
     static String roofWood(String wood) {
         return switch (wood) {
             case "spruce", "acacia", "mangrove", "cherry" -> "dark_oak";
@@ -174,6 +191,11 @@ public final class Palettes {
         blocks.put(Role.DOOR_LOWER, vanilla(wood + "_door"));
         blocks.put(Role.DOOR_UPPER, vanilla(wood + "_door"));
         furnish(blocks);
+        // The rug in a colour that sets the boards off.
+        // Tables and seats in the roof's darker wood, so they stand out from the boards they stand on.
+        blocks.put(Role.TABLE, vanilla(roofWood(wood) + "_slab"));
+        blocks.put(Role.SEAT, vanilla(roofWood(wood) + "_stairs"));
+        blocks.put(Role.CARPET, vanilla(rug(wood) + "_carpet"));
         return new Palette(key, blocks);
     }
 
@@ -228,6 +250,9 @@ public final class Palettes {
         blocks.put(Role.DOOR_LOWER, vanilla("jungle_door"));
         blocks.put(Role.DOOR_UPPER, vanilla("jungle_door"));
         furnish(blocks);
+        blocks.put(Role.TABLE, vanilla("jungle_slab"));
+        blocks.put(Role.SEAT, vanilla("sandstone_stairs"));
+        blocks.put(Role.CARPET, vanilla("red_carpet"));
         // The desert builds flat.
         return new Palette(key, blocks, true);
     }
@@ -284,6 +309,10 @@ public final class Palettes {
         blocks.put(Role.BED_HEAD, vanilla("white_bed"));
         blocks.put(Role.BED_FOOT, vanilla("white_bed"));
         blocks.put(Role.LIGHT, vanilla("torch"));
+        // What furnishes a room and is the same in any landscape. None is a job site.
+        blocks.put(Role.CHEST, vanilla("chest"));
+        blocks.put(Role.HEARTH, vanilla("campfire"));
+        blocks.put(Role.BOOKSHELF, vanilla("bookshelf"));
     }
 
     private static ResourceId vanilla(String path) {

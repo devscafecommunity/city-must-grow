@@ -22,7 +22,7 @@ import java.util.Optional;
  */
 public final class WorkshopGenerator implements StructureGenerator {
 
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     /** The least a yard is: the fence, a row of the trade's things, a row under the eaves. */
     public static final int YARD = 3;
     /** The deepest a design may ask its yard. */
