@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_soldier_armed_with_a_players_spear_tells_its_maker",
+  "environment": "citymustgrow:apprentice_solo",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 100
+}

@@ -15,14 +15,27 @@ public final class Delivered {
     private Delivered() {
     }
 
-    /** A soldier of {@code level} was armed with {@code weapon}: its maker, if a player here, hears of it. */
-    public static void carried(ServerLevel level, WeaponRecipe weapon) {
+    /** How many makers were told so far: what a test watches, since the telling is a line of chat. */
+    private static final java.util.concurrent.atomic.AtomicInteger TOLD = new java.util.concurrent.atomic.AtomicInteger();
+
+    public static int told() {
+        return TOLD.get();
+    }
+
+    /**
+     * A soldier of {@code level} was armed with {@code weapon}: its maker, if a player here, hears
+     * of it. Returns whether someone was told.
+     */
+    public static boolean carried(ServerLevel level, WeaponRecipe weapon) {
         if (weapon.maker().isEmpty() || !Apprentices.enabled()) {
-            return;
+            return false;
         }
         var maker = level.getServer().getPlayerList().getPlayerByName(weapon.maker());
-        if (maker != null) {
-            maker.sendSystemMessage(Component.translatable("citymustgrow.apprentice.smith.spear.carried").withStyle(ChatFormatting.GOLD));
+        if (maker == null) {
+            return false;
         }
+        maker.sendSystemMessage(Component.translatable("citymustgrow.apprentice.smith.spear.carried").withStyle(ChatFormatting.GOLD));
+        TOLD.incrementAndGet();
+        return true;
     }
 }

@@ -308,6 +308,7 @@ public final class CityMustGrowGameTests {
                     ForgeGameTests::aColdBlowFlawsThePieceAndEnoughOfThemShatterIt),
             new Entry("an_upgrade_takes_its_weapon_from_the_villages_armoury",
                     TroopGameTests::anUpgradeTakesItsWeaponFromTheVillagesArmoury),
+            new Entry("a_soldier_armed_with_a_players_spear_tells_its_maker", TroopGameTests::aSoldierArmedWithAPlayersSpearTellsItsMaker),
             new Entry("an_upgrade_without_a_weapon_in_the_armoury_pays_iron_as_ever",
                     TroopGameTests::anUpgradeWithoutAWeaponInTheArmouryPaysIronAsEver),
             new Entry("a_soldier_armed_with_a_weapon_of_ours_fights_with_it",

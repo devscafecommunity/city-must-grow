@@ -176,6 +176,49 @@ final class TroopGameTests {
     }
 
     /**
+     * A soldier armed from the armoury with a weapon a player made and left there: the player, in
+     * the world, is told a soldier carries it (decision aprendizes); for the village's own smith's
+     * work nobody is.
+     */
+    static void aSoldierArmedWithAPlayersSpearTellsItsMaker(GameTestHelper helper) {
+        var village = found(helper, "Lança Alheia Teste", Landscape.PLAINS);
+        var soldier = enlist(helper, village, troop("plains", "militia"));
+        var other = enlist(helper, village, troop("plains", "militia"));
+        var defense = defense(helper);
+        var armoury = com.devscafe.citymustgrow.common.smith.ArmourySavedData.of(helper.getLevel());
+        var player = GameTestSupport.connectPlayer(helper, "Lanceira");
+        try {
+            var hers = made("spear", "wrought_iron", "balanced").madeBy("Lanceira");
+            armoury.deliver(village.id(), hers);
+            defense.troops().earn(soldier.getUUID(), 90);
+            defense.troops().choose(soldier.getUUID(), Optional.of(troop("plains", "spearman")));
+            village.stockpile().deposit(IRON, 10);
+            village.stockpile().deposit(LEATHER, 10);
+            int told = com.devscafe.citymustgrow.common.apprentice.Delivered.told();
+
+            var upgrades = defense.upgrade(village);
+            var held = com.devscafe.citymustgrow.common.weapon.WeaponItem.recipe(soldier.getMainHandItem());
+            helper.assertTrue(upgrades.size() == 1 && held.equals(Optional.of(hers)), "the soldier should carry the player's spear: " + upgrades + ", holds " + held);
+            helper.assertTrue(com.devscafe.citymustgrow.common.apprentice.Delivered.told() == told + 1,
+                    "its maker should be told, once: " + (com.devscafe.citymustgrow.common.apprentice.Delivered.told() - told));
+
+            // The village's own work arms the next soldier, and nobody is told.
+            armoury.deliver(village.id(), made("spear", "wrought_iron", "common"));
+            defense.troops().earn(other.getUUID(), 90);
+            defense.troops().choose(other.getUUID(), Optional.of(troop("plains", "spearman")));
+            helper.assertTrue(defense.upgrade(village).size() == 1 && com.devscafe.citymustgrow.common.apprentice.Delivered.told() == told + 1,
+                    "a spear of the village's own make tells nobody");
+            helper.assertFalse(com.devscafe.citymustgrow.common.apprentice.Delivered.carried(helper.getLevel(), hers.madeBy("Ninguém")),
+                    "a maker who is not in the world is not told");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            armoury.forget(village.id());
+            cleanUp(helper, village);
+        }
+        helper.succeed();
+    }
+
+    /**
      * A village with no such weapon in its armoury (no smith, or one that made something else) is
      * not stuck: the kit is paid in iron, as ever, and the soldier is armed all the same, with a
      * weapon of ours of the kind its troop holds.
