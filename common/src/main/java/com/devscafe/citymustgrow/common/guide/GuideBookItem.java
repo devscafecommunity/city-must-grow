@@ -3,9 +3,7 @@ package com.devscafe.citymustgrow.common.guide;
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -26,7 +24,7 @@ import net.minecraft.world.level.Level;
  * A guide book (decision livros-guia): a manual of a craft, opened at once on the client, teaching
  * nothing but what it says. One item for every book, which one in its {@code citymustgrow:guide}
  * component; the book itself (chapters, pages, pictures) is the client's, in its resources, so the
- * server only knows the ids of the books it hands out ({@link #SHIPPED}). Not a skill book
+ * server only knows the ids of the books it hands out ({@link Guides#SHIPPED}). Not a skill book
  * ({@code citymustgrow:skill_book}, decision livros): no reading time, no experience.
  */
 public final class GuideBookItem extends Item {
@@ -36,11 +34,6 @@ public final class GuideBookItem extends Item {
     public static final Identifier GUIDE_ID = Identifier.fromNamespaceAndPath(CityMustGrowApi.MOD_ID, "guide");
     public static final ResourceKey<DataComponentType<?>> GUIDE_KEY = ResourceKey.create(Registries.DATA_COMPONENT_TYPE, GUIDE_ID);
 
-    /** The forge's manual. */
-    public static final String MAN_AT_FORGE = "man_at_forge";
-    /** The books the mod ships, each with the colour of its cover (the same its book file says; a test holds them together). */
-    public static final Map<String, Integer> SHIPPED = shipped();
-
     private static Item item;
     private static DataComponentType<String> guide;
     /** What a use does on the client (opens the book); the client sets it, a server has none. */
@@ -49,12 +42,6 @@ public final class GuideBookItem extends Item {
 
     private GuideBookItem(Properties properties) {
         super(properties);
-    }
-
-    private static Map<String, Integer> shipped() {
-        var books = new LinkedHashMap<String, Integer>();
-        books.put(MAN_AT_FORGE, 0x7A2E1E);
-        return java.util.Collections.unmodifiableMap(books);
     }
 
     /** A new item, for the loader to register under {@link #KEY}. */
@@ -100,7 +87,7 @@ public final class GuideBookItem extends Item {
     public static ItemStack stack(String book) {
         var stack = new ItemStack(get());
         stack.set(guide(), book);
-        var cover = SHIPPED.get(book);
+        var cover = Guides.SHIPPED.get(book);
         if (cover != null) {
             stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(), List.of(cover)));
         }
@@ -110,7 +97,7 @@ public final class GuideBookItem extends Item {
     /** One stack of each shipped book, for the creative tab. */
     public static List<ItemStack> shippedStacks() {
         var stacks = new ArrayList<ItemStack>();
-        SHIPPED.keySet().forEach(book -> stacks.add(stack(book)));
+        Guides.SHIPPED.keySet().forEach(book -> stacks.add(stack(book)));
         return stacks;
     }
 

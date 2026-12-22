@@ -245,16 +245,18 @@ B.tip(("An *axe* wears a raised shield {hit.axe_shield} times as fast and knocks
 # ---- 4. tools and stations -----------------------------------------------------------------------
 B.chapter("stations", ("Tools and Stations", "Ferramentas e Estações"))
 B.page("tools")
-B.p(("Two tools first. Both last {tools.uses} uses.", "Primeiro duas ferramentas. Ambas duram {tools.uses} usos."))
+B.p(("Two tools first, then the six stations, each with what it takes to make. Both tools last {tools.uses} uses.",
+     "Primeiro duas ferramentas, depois as seis estações, cada uma com o que leva a fazer. As duas ferramentas duram {tools.uses} usos."))
 B.h(("Smith's hammer", "Martelo de ferreiro"))
-B.recipe("smiths_hammer")
 B.p(("Strikes the metal on the anvil: one use a blow.", "Bate o metal na bigorna: um uso por golpe."))
+B.recipe("smiths_hammer")
+B.page("tongs")
 B.h(("Smith's tongs", "Tenaz de ferreiro"))
-B.recipe("smiths_tongs")
 B.p(("Carried *anywhere on you*, they keep hot metal from burning you (one use for each hot piece taken). In the hand, they turn "
      "the anvil's pattern.",
      "Trazida *em qualquer sítio contigo*, não deixa o metal quente queimar-te (um uso por peça quente tirada). Na mão, roda o "
      "molde da bigorna."))
+B.recipe("smiths_tongs")
 for station, en, pt, what_en, what_pt in (
         ("bloomery", "Bloomery", "Forno de fundição", "Turns iron ore and charcoal into blooms. See [smelting](smelting).",
          "Faz lupas de minério de ferro e carvão. Vê [a fundição](smelting)."),
@@ -271,8 +273,8 @@ for station, en, pt, what_en, what_pt in (
     if station in ("bloomery", "smiths_anvil", "grinding_wheel"):
         B.page(station)
     B.h((en, pt))
-    B.recipe(station)
     B.p((what_en, what_pt))
+    B.recipe(station)
 B.note(("Where a recipe shows oak, any log or any planks will do.", "Onde a receita mostra carvalho, serve qualquer tronco ou quaisquer tábuas."))
 
 # ---- 5. smelting -----------------------------------------------------------------------------------
@@ -408,8 +410,8 @@ B.p(("A blow on metal that is no longer red shapes nothing and leaves a *flaw*. 
      "quality down (see [quality](quality)).",
      "Um golpe em metal que já não está ao rubro não molda nada e deixa uma *falha*. As falhas ficam para sempre e cada uma "
      "puxa a qualidade para baixo (vê [a qualidade](quality))."))
-B.table([2, 5], [("Flaws", "Falhas"), ("What happens", "O que acontece")], [
-    [("any", "qualquer"), ("Lower quality; and quenched white-hot, the piece cracks.", "Menos qualidade; e temperada ao branco, a peça racha.")],
+B.table([3, 7], [("Flaws", "Falhas"), ("What happens", "O que acontece")], [
+    [("any", "uma"), ("Lower quality; and quenched white-hot, the piece cracks.", "Menos qualidade; e temperada ao branco, a peça racha.")],
     ["{anvil.crack}", ("The part is cracked whatever else you do.", "A peça fica rachada, faças o que fizeres.")],
     ["{anvil.shatter}", ("The piece shatters on the anvil and is lost.", "A peça estilhaça-se na bigorna e perde-se.")],
 ])
@@ -469,11 +471,11 @@ B.p(("Use the bench with anything in hand and its table opens: four places down 
      "weapon on the right, and between them what it comes to.",
      "Usa a bancada com qualquer coisa na mão e abre-se a mesa: quatro lugares à esquerda (cabeça, guarda, punho ou haste, pomo), "
      "a arma à direita, e entre eles aquilo que ela vale."))
-B.table([2, 5], [("Line", "Linha"), ("What it tells", "O que diz")], [
+B.table([3, 5], [("Line", "Linha"), ("What it tells", "O que diz")], [
     [("Damage", "Dano"), ("Each hit: family, metal's hardness, make, balance.", "Cada golpe: família, dureza do metal, feitura, equilíbrio.")],
     [("Speed", "Velocidade"), ("Hits a second; a far balance slows it.", "Golpes por segundo; equilíbrio longe atrasa.")],
     [("Reach", "Alcance"), ("Blocks added to your arm's (or taken).", "Blocos somados ao teu braço (ou tirados).")],
-    [("Mass, length", "Massa, comprimento"), ("The whole weapon.", "A arma inteira.")],
+    [("Mass, length", "Massa, tamanho"), ("The whole weapon.", "A arma inteira.")],
     [("Balance", "Equilíbrio"), ("How far beyond the hand it sits.", "A que distância da mão fica.")],
     [("Uses", "Usos"), ("How long it lasts: family, metal, make.", "Quanto dura: família, metal, feitura.")],
 ])
@@ -521,12 +523,12 @@ B.warn(("Three rules overrule the score: {anvil.crack} flaws crack the part; a f
         "sem a têmpera certa nada passa de bom equilíbrio."))
 B.page("metal")
 B.h(("What the metal is worth", "O que vale o metal"))
-B.table([4, 2, 2, 2], [("Metal", "Metal"), ("Hard", "Dureza"), ("Worth", "Vale"), ("Best", "Teto")], [
+B.table([4, 2, 2, 2], [("Metal", "Metal"), ("Hard", "Dura"), ("Worth", "Vale"), ("Best", "Teto")], [
     [mat(name), f"{{material.{name}.hardness}}", f"{{material.{name}.score}}", f"{{material.{name}.best}}"] for name in MATERIALS])
-B.p(("\"Best\" is the score of *faultless* work in that metal: every blow hot, quenched at red, ground keen. Hardness also "
+B.p(("\"Best\" is the score of *faultless* work in that metal: every blow hot, quenched at red, ground keen. \"Hard\" is its hardness, which also "
      "multiplies the weapon's damage, and each metal lasts its own while.",
-     "O \"teto\" é a nota de um trabalho *sem falha* nesse metal: todos os golpes a quente, temperado ao rubro, gume afiado. A "
-     "dureza também multiplica o dano da arma, e cada metal dura o seu tempo."))
+     "O \"teto\" é a nota de um trabalho *sem falha* nesse metal: todos os golpes a quente, temperado ao rubro, gume afiado. \"Dura\" é a "
+     "dureza, que também multiplica o dano da arma, e cada metal dura o seu tempo."))
 B.p(("So faultless *wrought iron* reaches {material.wrought_iron.best}: balanced, one point short of good temper. It takes "
      "*steel* ({material.steel.best}) for a part of good temper, and even faultless steel is no masterwork: that needs "
      "{quality.masterwork_from}.",
@@ -647,8 +649,8 @@ B.table([1, 6, 2], [("Lv", "Nv"), ("Weapon; part", "Arma; peça"), ("Price", "Pr
 ])
 B.note(("These offers only show where the village trades the old way (the server's vanilla trading switched on).",
         "Estas ofertas só aparecem onde a vila negoceia à moda antiga (o comércio vanilla ligado no servidor)."))
-B.recipe("guide_book_man_at_forge")
 B.p(("Or write a copy yourself: a book and an iron ingot.", "Ou copia-o tu mesmo: um livro e um lingote de ferro."))
+B.recipe("guide_book_man_at_forge")
 
 # ---- 14. help --------------------------------------------------------------------------------------
 B.chapter("help", ("Troubles and Quick Reference", "Percalços e Consulta Rápida"))

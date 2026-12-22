@@ -500,6 +500,10 @@
        "text": "citymustgrow.guide.man_at_forge.stations.tools.2"
       },
       {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.tools.3"
+      },
+      {
        "type": "recipe",
        "recipe": "citymustgrow:smiths_hammer",
        "grid": [
@@ -515,14 +519,19 @@
        ],
        "result": "citymustgrow:smiths_hammer",
        "shapeless": false
+      }
+     ]
+    },
+    {
+     "id": "tongs",
+     "elements": [
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.stations.tongs.1"
       },
       {
        "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.tools.3"
-      },
-      {
-       "type": "heading",
-       "text": "citymustgrow.guide.man_at_forge.stations.tools.4"
+       "text": "citymustgrow.guide.man_at_forge.stations.tongs.2"
       },
       {
        "type": "recipe",
@@ -540,10 +549,6 @@
        ],
        "result": "citymustgrow:smiths_tongs",
        "shapeless": false
-      },
-      {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.tools.5"
       }
      ]
     },
@@ -553,6 +558,10 @@
       {
        "type": "heading",
        "text": "citymustgrow.guide.man_at_forge.stations.bloomery.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.2"
       },
       {
        "type": "recipe",
@@ -572,12 +581,12 @@
        "shapeless": false
       },
       {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.2"
-      },
-      {
        "type": "heading",
        "text": "citymustgrow.guide.man_at_forge.stations.bloomery.3"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.4"
       },
       {
        "type": "recipe",
@@ -595,10 +604,6 @@
        ],
        "result": "citymustgrow:forge",
        "shapeless": false
-      },
-      {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.bloomery.4"
       }
      ]
     },
@@ -608,6 +613,10 @@
       {
        "type": "heading",
        "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.2"
       },
       {
        "type": "recipe",
@@ -627,12 +636,12 @@
        "shapeless": false
       },
       {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.2"
-      },
-      {
        "type": "heading",
        "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.3"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.4"
       },
       {
        "type": "recipe",
@@ -650,10 +659,6 @@
        ],
        "result": "citymustgrow:quench_tub",
        "shapeless": false
-      },
-      {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.smiths_anvil.4"
       }
      ]
     },
@@ -663,6 +668,10 @@
       {
        "type": "heading",
        "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.1"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.2"
       },
       {
        "type": "recipe",
@@ -682,12 +691,12 @@
        "shapeless": false
       },
       {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.2"
-      },
-      {
        "type": "heading",
        "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.3"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.4"
       },
       {
        "type": "recipe",
@@ -705,10 +714,6 @@
        ],
        "result": "citymustgrow:armourers_bench",
        "shapeless": false
-      },
-      {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.stations.grinding_wheel.4"
       },
       {
        "type": "callout",
@@ -1014,8 +1019,8 @@
       {
        "type": "table",
        "widths": [
-        2,
-        5
+        3,
+        7
        ],
        "header": [
         "citymustgrow.guide.man_at_forge.anvil.cold.3",
@@ -1208,7 +1213,7 @@
       {
        "type": "table",
        "widths": [
-        2,
+        3,
         5
        ],
        "header": [
@@ -2326,6 +2331,10 @@
        "text": "citymustgrow.guide.man_at_forge.smith.wares.16"
       },
       {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.smith.wares.17"
+      },
+      {
        "type": "recipe",
        "recipe": "citymustgrow:guide_book_man_at_forge",
        "grid": [
@@ -2344,10 +2353,6 @@
         "tint": "#7A2E1E"
        },
        "shapeless": true
-      },
-      {
-       "type": "paragraph",
-       "text": "citymustgrow.guide.man_at_forge.smith.wares.17"
       }
      ]
     }

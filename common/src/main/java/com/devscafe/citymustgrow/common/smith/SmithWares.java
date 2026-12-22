@@ -50,7 +50,7 @@ public final class SmithWares {
         if (level == 1) {
             // The craft's manual (decision livros-guia), cheap: the smith would rather be asked less.
             offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, GUIDE_PRICE),
-                    com.devscafe.citymustgrow.common.guide.GuideBookItem.stack(com.devscafe.citymustgrow.common.guide.GuideBookItem.MAN_AT_FORGE),
+                    com.devscafe.citymustgrow.common.guide.GuideBookItem.stack(com.devscafe.citymustgrow.common.guide.Guides.MAN_AT_FORGE),
                     12, 1, 0.05f));
         }
         wares.weapon().recipe(armoury, seed + level).map(recipe -> recipe.madeBy(maker)).flatMap(WeaponItem::stack)

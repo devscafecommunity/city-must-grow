@@ -34,7 +34,7 @@ public record GuideBook(String id, String title, String subtitle, int cover, Map
     public record Chapter(String id, String title, List<Section> sections) {
     }
 
-    /** What the author wants on a page of its own (it runs on to the next page when it is long). */
+    /** A named part of a chapter, what links lead to: it starts a new page when little of the page in hand is left. */
     public record Section(String id, List<Element> elements) {
     }
 

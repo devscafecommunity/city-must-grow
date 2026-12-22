@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
 /**
  * Lays a {@link GuideBook} out in pages (decision livros-guia): wraps every text to the page's
  * width in the reader's language, breaks pages where the next thing does not fit, never leaves a
- * heading at a page's foot, and writes the contents page. Pure: the game's font is only a
+ * heading at a page's foot, starts a section on a new page only when little of the page in hand is
+ * left, and writes the contents page. Pure: the game's font is only a
  * {@link Measure}, so the same code lays the book out in a test and in the headless preview.
  */
 public final class GuideLayout {
@@ -77,8 +78,16 @@ public final class GuideLayout {
     private record Token(String text, Ink ink, String link, boolean spaced, boolean newline) {
     }
 
-    private record Chunk(int height, List<Mark> marks, boolean keep) {
+    /** @param anchor a section starts here (nothing drawn): its name, or empty */
+    private record Chunk(int height, List<Mark> marks, boolean keep, String anchor) {
+        Chunk(int height, List<Mark> marks, boolean keep) {
+            this(height, marks, keep, "");
+        }
     }
+
+    /** A section starts on the page in hand while this share of it is still free; lower down it takes the next. */
+    private static final double SECTION_ROOM = 0.45;
+    private static final int SECTION_GAP = 5;
 
     private final GuideBook book;
     private final UnaryOperator<String> words;
@@ -132,25 +141,29 @@ public final class GuideLayout {
         var anchors = new LinkedHashMap<String, Integer>();
         // The contents first with no numbers, to know how many pages they take; then the chapters;
         // then the contents again with the pages the chapters fell on.
-        int front = paginate("", contents(anchors)).size();
+        int front = paginate("", contents(anchors), 0, null).size();
         var pages = new ArrayList<Page>();
         for (var chapter : book.chapters()) {
-            boolean first = true;
+            var chunks = new ArrayList<Chunk>();
+            chunks.add(chapterTitle(say(chapter.title())));
+            anchors.put(chapter.id(), front + pages.size());
             for (var section : chapter.sections()) {
-                var chunks = new ArrayList<Chunk>();
-                if (first) {
-                    chunks.add(chapterTitle(say(chapter.title())));
-                    anchors.put(chapter.id(), front + pages.size());
+                // Where the section starts: the page is known once the chunks before it are placed.
+                chunks.add(new Chunk(0, List.of(), false, chapter.id() + "/" + section.id()));
+                for (int index = 0; index < section.elements().size(); index++) {
+                    var made = chunks(section.elements().get(index));
+                    // The words that lead into a recipe stay with it.
+                    if (section.elements().get(index) instanceof GuideBook.Paragraph && index + 1 < section.elements().size()
+                            && section.elements().get(index + 1) instanceof GuideBook.Recipe && !made.isEmpty()) {
+                        var last = made.remove(made.size() - 1);
+                        made.add(new Chunk(last.height(), last.marks(), true));
+                    }
+                    chunks.addAll(made);
                 }
-                anchors.put(chapter.id() + "/" + section.id(), front + pages.size());
-                first = false;
-                for (var element : section.elements()) {
-                    chunks.addAll(chunks(element));
-                }
-                pages.addAll(paginate(chapter.id(), chunks));
             }
+            pages.addAll(paginate(chapter.id(), chunks, front + pages.size(), anchors));
         }
-        var all = new ArrayList<>(paginate("", contents(anchors)));
+        var all = new ArrayList<>(paginate("", contents(anchors), 0, null));
         all.addAll(pages);
         var broken = new ArrayList<String>();
         for (var link : links) {
@@ -162,12 +175,26 @@ public final class GuideLayout {
                 List.copyOf(new java.util.TreeSet<>(missing)));
     }
 
-    private List<Page> paginate(String chapter, List<Chunk> chunks) {
+    private List<Page> paginate(String chapter, List<Chunk> chunks, int first, Map<String, Integer> anchors) {
         var pages = new ArrayList<Page>();
         var marks = new ArrayList<Mark>();
         int y = 0;
+        // Whether the page in hand has anything but a chapter's title on it.
+        boolean written = false;
         for (int index = 0; index < chunks.size(); index++) {
             var chunk = chunks.get(index);
+            if (!chunk.anchor().isEmpty()) {
+                if (written && y > metrics.pageHeight() * (1 - SECTION_ROOM)) {
+                    pages.add(new Page(chapter, List.copyOf(marks)));
+                    marks.clear();
+                    y = 0;
+                    written = false;
+                } else if (written) {
+                    y += SECTION_GAP;
+                }
+                anchors.put(chunk.anchor(), first + pages.size());
+                continue;
+            }
             int needed = chunk.height();
             for (int next = index; chunks.get(next).keep() && next + 1 < chunks.size(); next++) {
                 needed += chunks.get(next + 1).height();
@@ -181,6 +208,7 @@ public final class GuideLayout {
                 marks.add(moved(mark, y));
             }
             y += chunk.height();
+            written |= index > 0 || anchors == null;
         }
         if (!marks.isEmpty() || pages.isEmpty()) {
             pages.add(new Page(chapter, List.copyOf(marks)));

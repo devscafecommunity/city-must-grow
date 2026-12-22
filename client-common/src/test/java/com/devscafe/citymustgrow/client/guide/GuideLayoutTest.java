@@ -136,13 +136,13 @@ class GuideLayoutTest {
     }
 
     @Test
-    void the_contents_lead_to_every_chapter_and_sections_start_their_own_page() {
+    void the_contents_lead_to_every_chapter_and_a_section_follows_on_while_there_is_room() {
         var laid = GuideLayout.lay(book(paragraph("words")), key -> key, SIX, PAGE);
 
         assertThat(laid.anchors()).containsKeys("a", "a/one", "b", "b/one", "b/two");
         assertThat(laid.anchors().get("a")).isEqualTo(1);
         assertThat(laid.anchors().get("b")).isEqualTo(2);
-        assertThat(laid.anchors().get("b/two")).isEqualTo(3);
+        assertThat(laid.anchors().get("b/two")).as("a short section before it leaves room").isEqualTo(2);
         assertThat(laid.spreads()).isEqualTo(2);
         var contents = words(laid.pages().get(0));
         assertThat(contents).extracting(GuideLayout.Words::text).contains("The Book", "of tests", "1. First", "2. Second", "2", "3");
@@ -150,8 +150,22 @@ class GuideLayoutTest {
     }
 
     @Test
+    void a_section_that_would_start_low_on_a_page_takes_the_next() {
+        // The first section of the second chapter fills more than half of its page.
+        var long_ = GuideBook.parse("test", GsonHelper.parse("{\"title\":\"T\",\"chapters\":[{\"id\":\"b\",\"title\":\"B\",\"pages\":["
+                + "{\"id\":\"one\",\"elements\":[" + paragraph("lorem ipsum dolor sit amet ".repeat(10).trim()) + "]},"
+                + "{\"id\":\"two\",\"elements\":[" + paragraph("more") + "]}]}]}"));
+        var laid = GuideLayout.lay(long_, key -> key, SIX, PAGE);
+
+        assertFits(laid, SIX, PAGE);
+        assertThat(laid.anchors().get("b/one")).isEqualTo(1);
+        assertThat(laid.anchors().get("b/two")).isEqualTo(2);
+        assertThat(words(laid.pages().get(2))).extracting(GuideLayout.Words::text).containsExactly("more");
+    }
+
+    @Test
     void what_is_written_against_a_word_goes_to_the_next_line_with_it() {
-        // 160 wide: "aaaa bbbb cccc dddd eeee" is 144, and the quoted link would end at 162 + 6.
+        // 160 wide: "aaaa bbbb cccc dddd eeee" is 144, and the quoted link with its comma would run past the edge.
         var laid = GuideLayout.lay(book(paragraph("aaaa bbbb cccc dddd eeee \\\"[ff](b)\\\", gg")), key -> key, SIX, PAGE);
 
         assertFits(laid, SIX, PAGE);
