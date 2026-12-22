@@ -112,6 +112,10 @@ final class GrowthDebug {
 
     /** The village's level and, one per line, what it lacks for the next with what each metric reads now. */
     private static String describe(LevelGrowth.Progress progress) {
+        return rising(progress) + holding(progress);
+    }
+
+    private static String rising(LevelGrowth.Progress progress) {
         var header = "level %d of %d".formatted(progress.level(), progress.top());
         if (progress.level() >= progress.top()) {
             return header + ": the highest there is";
@@ -119,11 +123,22 @@ final class GrowthDebug {
         if (progress.lacking().isEmpty()) {
             return header + ": has all it takes for level %d, rises at its next look".formatted(progress.level() + 1);
         }
-        return progress.lacking().stream()
-                .map(lacking -> "  lacks %s (now %s)".formatted(lacking.requirement().text(), lacking.readings().entrySet()
+        return header + "; for level %d:\n".formatted(progress.level() + 1) + lacks(progress.lacking());
+    }
+
+    /** What the village is short of for the level it has, and how near that brings it to falling; nothing if it holds it. */
+    private static String holding(LevelGrowth.Progress progress) {
+        var holding = progress.holding();
+        return holding.shortOf().isEmpty() ? "" : "\nshort of its own level, judged so %d of the %d days in a row after which it falls to level %d:\n"
+                .formatted(holding.shortDays(), holding.fallsAfter(), progress.level() - 1) + lacks(holding.shortOf());
+    }
+
+    private static String lacks(List<LevelGrowth.Lacking> lacking) {
+        return lacking.stream()
+                .map(lack -> "  lacks %s (now %s)".formatted(lack.requirement().text(), lack.readings().entrySet()
                         .stream().map(reading -> "%s = %s".formatted(reading.getKey(), number(reading.getValue())))
                         .collect(Collectors.joining(", "))))
-                .collect(Collectors.joining("\n", header + "; for level %d:\n".formatted(progress.level() + 1), ""));
+                .collect(Collectors.joining("\n"));
     }
 
     private static String number(double value) {
