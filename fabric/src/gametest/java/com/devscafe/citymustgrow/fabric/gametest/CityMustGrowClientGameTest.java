@@ -34,8 +34,21 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             "weapons", ItemClientTests::weapons,
             "arms", ArmsClientTests::run);
 
+    /** The part that needs a world of its own: {@code -PclientOnly=explore} runs it alone, with no flat world before it. */
+    private static final String EXPLORE = "explore";
+
     @Override
     public void runTest(ClientGameTestContext context) {
+        var only = System.getProperty(ONLY, "");
+        if (!only.equals(EXPLORE)) {
+            onTheFlatWorld(context);
+        }
+        if (only.isEmpty() || only.equals(EXPLORE)) {
+            ExploreClientTests.run(context);
+        }
+    }
+
+    private static void onTheFlatWorld(ClientGameTestContext context) {
         var properties = new Properties();
         properties.setProperty("level-type", "minecraft:flat");
         properties.setProperty("spawn-monsters", "false");

@@ -386,6 +386,46 @@ starts at chunk …, its hall at …» do registo comparadas com o sítio previs
   (o padrão do servidor dedicado) passou de 7 minutos; com `false` parou sozinho em 2 min 20 s. Não se
   mexeu no código; fica a nota para as corridas e2e.
 
+### 13.4.1 A medição repetida, e um jogador a explorar
+
+Repetida em 2026-12-22 no commit `e34e401e`, com um guião (`debug isolation 3000` para o plano, um
+`forceload` por chunk de início, e as linhas «a village of level N starts at chunk …» do registo
+comparadas com o plano: sítio a 16 blocos ou menos, e o mesmo nível):
+
+| Seed (raio 3000) | Com bioma de vila | Vilas previstas | Carregadas | Nasceram no sítio e no nível previstos | Abaixo do nível prometido | Erros no registo |
+|---|---|---|---|---|---|---|
+| 20261220 | 43 | 34 | 34 | **34** | 0 | 0 |
+| 987654321 | 51 | 46 | 40 (as que o comando lista) | **40** | 0 | 0 |
+
+- Recusas iguais às da tabela de cima (água 5, declive 3, abaixo do mar 1; água 3, declive 1 e um
+  bioma do sítio). Só o meio do chunk daria 17 e 28.
+- **O limite pela terra**: nas 74 vilas nenhuma ficou abaixo do nível que a seed prometeu (20 delas de
+  nível 4 ou mais: onze vilas muralhadas, quatro cidades... e uma só capital).
+- **Tempo a crescer na geração**, lido do registo («grown in»), nesta máquina: nível 3, 0,1–0,6 s;
+  nível 4, 0,6–0,9 s; nível 5, 1,0–1,3 s; a capital, 2,9 s (3,2 s com um cliente ligado). Mais
+  depressa do que os números de cima, que são de outra corrida.
+
+**Com um jogador** (`ExploreClientTests`, no teste de cliente: `-PclientOnly=explore` corre-o
+sozinho, 70 a 100 s): um cliente verdadeiro entra num mundo normal da seed 20261220, com estruturas e
+**sem nenhum chunk carregado à força**. O teste lê o plano da seed à volta do jogador, leva-o (a voar,
+em criativo) à vila mais próxima e à mais próxima das que o levantamento deslocou os 32 blocos
+(inícios onde, antes, o jogo não dava vila), e espera que a passagem que procura vilas à volta dos
+jogadores as encontre: a vila tem de estar a 10 blocos ou menos do sítio previsto (um sítio deslocado
+fica a 16 ou 32 do meio do chunk), com a câmara como sua e no nível prometido.
+
+Nesta seed são a capital a 230 blocos da origem (deslocada 16; nasce em 3 s e é encontrada uns 20 s
+depois de o jogador chegar) e uma vila de nível 3 a 1700 blocos (deslocada 32). Dois mutantes, cada um
+sozinho, deixam o teste vermelho: a câmara posta outra vez no meio do chunk («a player came and found
+[Vale Real (level 6) at … z=197]», a 19 blocos do sítio) e o levantamento sem deslocação
+(`MOST_OFFSET = 0`: «should promise … a village moved 32 blocks»).
+
+![A capital que a seed 20261220 põe a 230 blocos da origem, vista por um jogador](img/vilas-capital-explorada.png)
+
+A imagem mostra também o que esta fatia **não** resolve: as 55 construções assentam no terreno como
+ele é (socalcos, um lago a sudeste com quintas na margem), sem ruas entre elas. No registo do
+servidor, ao ser encontrada, 36 das 55 construções desta capital ficam com «the door … opens onto no
+way, even with its footpath laid». É o trabalho da terraplanagem (13.8).
+
 ### 13.5 Os níveis sobre os sítios reais
 
 Mesmas duas regiões da secção 11.1, agora só com as vilas que têm sítio e com o nível limitado pelo

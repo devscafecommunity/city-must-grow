@@ -48,7 +48,8 @@ tasks.named('runGameTest') {
     if (project.hasProperty('gtFilter')) { jvmArgs("-Dfabric-api.gametest.filter=" + gtFilter) }
 }
 
-// One part of the client GameTest alone (see CityMustGrowClientGameTest.ALONE): -PclientOnly=items
+// One part of the client GameTest alone (see CityMustGrowClientGameTest.ALONE): -PclientOnly=items;
+// -PclientOnly=explore is the normal world a player explores (ExploreClientTests), without the flat one.
 tasks.named('runClientGameTest') {
     if (project.hasProperty('clientOnly')) { jvmArgs("-Dcitymustgrow.client.only=" + clientOnly) }
 }
