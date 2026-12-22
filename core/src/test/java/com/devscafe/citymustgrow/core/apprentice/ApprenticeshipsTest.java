@@ -263,4 +263,15 @@ class ApprenticeshipsTest {
         assertThat(Rank.of("journeyman")).isEqualTo(Rank.JOURNEYMAN);
         assertThat(Rank.of("grand vizier")).isEqualTo(Rank.NONE);
     }
+
+    @Test
+    void a_smith_pays_less_at_a_smiths_by_rank_and_never_nothing() {
+        assertThat(SmithsCraft.price(20, Rank.NONE)).isEqualTo(20);
+        assertThat(SmithsCraft.price(20, Rank.APPRENTICE)).isEqualTo(20);
+        assertThat(SmithsCraft.price(20, Rank.JOURNEYMAN)).isEqualTo(18);
+        assertThat(SmithsCraft.price(20, Rank.MASTER)).isEqualTo(15);
+        assertThat(SmithsCraft.price(5, Rank.JOURNEYMAN)).as("rounded up, in the seller's favour").isEqualTo(5);
+        assertThat(SmithsCraft.price(5, Rank.MASTER)).isEqualTo(4);
+        assertThat(SmithsCraft.price(1, Rank.MASTER)).isEqualTo(1);
+    }
 }

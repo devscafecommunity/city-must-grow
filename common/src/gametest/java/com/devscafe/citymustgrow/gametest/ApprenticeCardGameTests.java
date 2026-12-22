@@ -104,6 +104,16 @@ final class ApprenticeCardGameTests {
                     .filter(view -> view.origin().startsWith(ApprenticeCards.ORIGIN)).toList();
         }
 
+        /** Opens {@code body}'s stall, as a plain use does; the emeralds each offer asks. */
+        List<Integer> stall(Actor body) {
+            player.setShiftKeyDown(false);
+            player.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(body, false, InteractionHand.MAIN_HAND));
+            var asked = player.containerMenu instanceof com.devscafe.citymustgrow.protocol.TradeMenu trade
+                    ? trade.getOffers().stream().map(offer -> offer.getCostA().getCount()).toList() : List.<Integer>of();
+            player.closeContainer();
+            return asked;
+        }
+
         /** Opens {@code body}'s card and sends what one of its buttons sends. */
         void act(Actor body, QuestAct.Action action, long quest, String key) {
             card(body);
@@ -257,6 +267,8 @@ final class ApprenticeCardGameTests {
             long today = Quests.today(level);
             // The road: with another village in the world it asks for its smith, whose card has the word.
             fixture.at("spear", Map.of("assemble", 1, "armoury", 1), today);
+            var plain = fixture.stall(fixture.otherBody());
+            helper.assertTrue(!plain.isEmpty(), "a weaponsmith's plain use should open his stall");
             helper.assertTrue(fixture.choices().contains("report"), "a chapter done offers to report: " + fixture.choices());
             fixture.choose("report");
             helper.assertTrue(fixture.ledger().rank(SmithsCraft.ID) == Rank.JOURNEYMAN && !fixture.now().without()
@@ -264,6 +276,9 @@ final class ApprenticeCardGameTests {
             helper.assertTrue(CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats().getFirst()
                     .equals(new com.devscafe.citymustgrow.protocol.PlayerSheetView.Stat("craft.smith", Rank.JOURNEYMAN.ordinal())),
                     "the sheet should show the rank: " + CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats());
+            helper.assertTrue(fixture.stall(fixture.otherBody()).equals(plain.stream().map(price -> SmithsCraft.price(price, Rank.JOURNEYMAN)).toList())
+                    && !fixture.stall(fixture.otherBody()).equals(plain), "a journeyman pays a colleague's price: " + plain + " to "
+                    + fixture.stall(fixture.otherBody()));
             var word = fixture.card(fixture.otherBody());
             helper.assertTrue(word.size() == 1 && word.getFirst().id() == ApprenticeCards.OTHER_MASTER && word.getFirst().asksHere(),
                     "the other village's smith should have the word the journeyman came for: " + word);
@@ -323,6 +338,8 @@ final class ApprenticeCardGameTests {
             helper.assertTrue(fixture.player().getMainHandItem().isEmpty(), "a steel sword of one's own is taken");
             fixture.act(fixture.otherBody(), QuestAct.Action.CHOOSE, ApprenticeCards.CHAPTER, "report");
             helper.assertTrue(fixture.ledger().mastered(SmithsCraft.ID) && !fixture.ledger().bound(), "the masterpiece gives the profession: " + fixture.ledger());
+            helper.assertTrue(fixture.stall(fixture.otherBody()).equals(plain.stream().map(price -> SmithsCraft.price(price, Rank.MASTER)).toList()),
+                    "a master pays less still: " + fixture.stall(fixture.otherBody()));
             var path = CityMustGrow.running().orElseThrow().journal(fixture.player(), level).quests().getFirst();
             helper.assertTrue(path.id() == ApprenticeCards.PATH && path.state() == QuestView.State.DONE
                     && path.steps().stream().allMatch(QuestView.Step::done), "the journal keeps the path done: " + path);
