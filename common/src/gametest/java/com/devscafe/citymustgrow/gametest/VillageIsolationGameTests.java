@@ -60,7 +60,8 @@ final class VillageIsolationGameTests {
                 "its nearest neighbour is where the game's spacing puts one: " + isolation);
         int odds = (int) Math.round(IsolationLevels.DEFAULT.odds(isolation).get(born - 1) * 100);
         helper.assertTrue(odds > 0, "level " + born + " is one the rules give such a village: " + IsolationLevels.DEFAULT.odds(isolation));
-        helper.succeed();
+        // In this same test, not one of its own: one more test moves every other on the tests' grid (R0.18).
+        aVillageWhoseStartIsNoPlaceMovesToTheLandNearbyInsteadOfVanishing(helper);
     }
 
     /** The seed the complaint was measured on (playtest 2026-12-22). */

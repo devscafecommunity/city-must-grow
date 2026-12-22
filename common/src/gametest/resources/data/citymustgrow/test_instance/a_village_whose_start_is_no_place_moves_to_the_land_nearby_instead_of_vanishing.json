@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "function": "citymustgrow:a_village_whose_start_is_no_place_moves_to_the_land_nearby_instead_of_vanishing",
-  "environment": "minecraft:default",
-  "structure": "minecraft:empty",
-  "max_ticks": 100
-}
