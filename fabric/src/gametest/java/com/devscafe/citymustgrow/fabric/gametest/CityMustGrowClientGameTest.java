@@ -30,6 +30,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
     /** The parts that stand on their own: they need the player and the flat world, nothing an earlier part left. */
     private static final Map<String, BiConsumer<ClientGameTestContext, TestDedicatedServerContext>> ALONE = Map.of(
             "items", ItemClientTests::run,
+            "shields", ItemClientTests::shields,
             "arms", ArmsClientTests::run);
 
     @Override
@@ -98,6 +99,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             CommerceClientTests.run(context, server);
             ErrandClientTests.run(context, server);
             ItemClientTests.run(context, server);
+            ItemClientTests.shields(context, server);
         }
     }
 

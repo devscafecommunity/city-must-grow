@@ -8,10 +8,12 @@ import com.devscafe.citymustgrow.common.arms.ThrownJavelin;
 import com.devscafe.citymustgrow.common.arms.WeaponItems;
 import com.devscafe.citymustgrow.common.arms.WeaponStats;
 import com.devscafe.citymustgrow.common.arms.WeaponTags;
+import com.devscafe.citymustgrow.core.arms.Armoury;
 import com.devscafe.citymustgrow.core.arms.Arms;
 import com.devscafe.citymustgrow.core.arms.Grip;
 import com.devscafe.citymustgrow.core.arms.Hold;
 import com.devscafe.citymustgrow.core.arms.Proficiency;
+import com.devscafe.citymustgrow.core.arms.Weapon;
 import com.devscafe.citymustgrow.core.progression.XpCurve;
 import java.util.EnumMap;
 import java.util.List;
@@ -34,6 +36,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -105,6 +108,11 @@ final class ArmsGameTests {
         BlocksAttacks tower = weapon("tower_shield").get(DataComponents.BLOCKS_ATTACKS);
         helper.assertTrue(round != null && tower != null && round.blockDelaySeconds() < tower.blockDelaySeconds(),
                 "the round shield rises faster than the tower shield");
+        // The first person raises only vanilla's ShieldItem as a shield: any other blocking item gets the
+        // old sword-block turn of the hand, which takes a shield's model out of the view.
+        var notShields = Armoury.DEFAULT.weapons().stream().filter(weapon -> weapon.grip() == Grip.SHIELD).map(Weapon::id)
+                .filter(id -> !(WeaponItems.get(id) instanceof ShieldItem)).toList();
+        helper.assertTrue(notShields.isEmpty(), "every shield of the table should be a vanilla ShieldItem, these are not: " + notShields);
         helper.assertTrue(WeaponItems.get("longbow") instanceof LongbowItem, "the longbow is a bow of its own");
         helper.assertTrue(weapon("javelin").getMaxStackSize() == 4, "javelins stack by four");
 
@@ -299,7 +307,7 @@ final class ArmsGameTests {
     /**
      * A shield painted with a village's (or family's) crest keeps it: same owner, same pattern and
      * colour every time, and the real vanilla {@code minecraft:banner_patterns} component carries it
-     * (armas-e-maos: "suporte a brasões no escudo"), so vanilla's own shield rendering draws it.
+     * (armas-e-maos: "suporte a brasões no escudo"): the record of whose shield it is.
      */
     static void aShieldCanCarryAVillageCrest(GameTestHelper helper) {
         var level = helper.getLevel();

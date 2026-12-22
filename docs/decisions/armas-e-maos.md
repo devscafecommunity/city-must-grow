@@ -65,8 +65,8 @@ e 3 fios, mais comprido que o arco), dardos (1 ferro sobre 2 paus dá 4). Os des
 `data/citymustgrow/recipe/*.json`.
 
 As texturas são pixel art 16×16 feitas por um script (`tools/weapon-art/weapons.py`, só biblioteca
-padrão): lâmina de ferro com fio claro, punho de couro, pomo de latão; escudos de madeira com aro de
-ferro e as cores das culturas.
+padrão): lâmina de ferro com fio claro, punho de couro, pomo de latão. Os escudos deixaram de ser um
+ícone achatado: ver §10.
 
 ## 3. As duas mãos
 
@@ -178,3 +178,40 @@ que mostra a armadura +2 na barra; duas espadas na primeira pessoa):
 mãos, sete proficiências, aba «Armas», interruptor `arms`. Verificado com testes unitários (core,
 protocolo, common, cliente), 7 GameTests nos dois loaders, o teste de cliente com capturas e mutantes
 (12 no core, 6 nos adaptadores). As tropas ficam para a fatia 2 (§1).
+
+## 10. Escudos de verdade (2026-12-21)
+
+Feedback do jogador: «os nossos escudos são literalmente um papel e não se equipa». Eram um ícone
+16×16 achatado (`item/generated`) rodado para o lado do braço. A razão dada na altura, que um escudo
+de mod não pode ser 3D porque o desenhador especial do vanilla só conhece a textura dele, estava
+errada: o desenhador especial não é preciso para nada.
+
+| Questão | Decisão | Porquê |
+|---|---|---|
+| Como é o modelo | **caixas** (`elements`), uma por cada série de linhas da mesma largura, mais a pega do vanilla | um modelo de caixas não precisa de código de cliente e deixa mudar o formato, que é a regra de arte: «para os escudos pode modificar o formato» |
+| Onde fica na mão | pai `minecraft:item/shield` (e `item/shield_blocking` levantado), com as caixas **no espaço do escudo vanilla** | o `ShieldModel` do vanilla é desenhado com `scale(1, -1, -1)`: a chapa fica centrada na origem do modelo, a face de fora em z=2, a pega atrás. Com as caixas nesse espaço, os `display` do vanilla servem tal e qual, em cada mão, no inventário e no chão |
+| Textura | os **píxeis do vanilla** (`entity/shield_base_nopattern`): as tábuas repetidas, o aro com as cores do aro vanilla ao longo do novo contorno, os rebites, a pega | nada desenhado de raiz; um teste garante que a textura só tem cores que existem na do vanilla |
+| Classe do item | `ShieldItem` do vanilla | a primeira pessoa só levanta como escudo um `ShieldItem`; qualquer outro item que bloqueie leva a rotação antiga de «bloquear com a espada», que tira o escudo do ecrã |
+| Primeira pessoa em repouso | o bordo de cima fica onde fica o do vanilla | uma rodela (14 de alto) sumia por baixo do ecrã com a posição pensada para uma chapa de 22 |
+| Cores | madeira e ferro, como o vanilla | a cor passa a ser a do brasão, quando o brasão for uma camada do modelo |
+
+Os quatro: rodela (disco de 14 com umbo saliente), amendoado (12×24, topo arredondado, uma só
+ponta), heráldico (12×18, topo direito, ponta de ferro de engomar), pavês (14×24, a chapa vanilla
+maior, cantos cortados).
+
+Ferramenta: `python -m itemsmith shields [--sheet folha.png]` escreve textura, dois modelos e o
+`items/*.json` de cada escudo. `python -m itemsmith model NOME saida.png [--off NOME]` mostra
+**qualquer modelo do jogo** (nosso ou vanilla) na mão do boneco, pela mesma cadeia de transformações
+do `ItemInHandLayer` e pelo `display` do próprio modelo. A folha abaixo saiu daí antes de abrir o
+jogo, e o jogo confirmou-a:
+
+![Os quatro escudos no boneco, com a espada de ferro vanilla](img/escudos-no-boneco.png)
+![No jogo: o escudo vanilla e os nossos quatro, em suportes de armadura](img/escudos-nos-suportes.png)
+![Terceira pessoa: em repouso e levantados (vanilla, rodela, amendoado, heráldico, pavês)](img/escudos-terceira-pessoa.png)
+![Primeira pessoa: vanilla, rodela, amendoado, heráldico, pavês e o pavês levantado](img/escudos-primeira-pessoa.png)
+
+Em repouso o escudo fica deitado ao longo do corpo, com o lado comprido da frente para trás: é assim
+que o vanilla segura o dele. Levantado, fica de pé, com a ponta para baixo.
+
+Por fazer: o brasão (`ShieldCrests` escreve o componente `banner_patterns`, mas a chapa de caixas ainda
+não o desenha; falta uma camada do modelo com os padrões do vanilla recortados ao contorno).

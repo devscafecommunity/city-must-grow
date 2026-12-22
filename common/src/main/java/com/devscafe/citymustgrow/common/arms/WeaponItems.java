@@ -20,6 +20,7 @@ import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.AttackRange;
@@ -31,8 +32,10 @@ import net.minecraft.world.item.component.SwingAnimation;
  * The mod's weapons as items (decision armas-e-maos §2), made from the core's {@link Armoury} with
  * the 1.21.11 item components: damage and speed as attribute modifiers, reach as
  * {@code minecraft:attack_range}, a stab as {@code minecraft:swing_animation}, knocking a shield
- * down as {@code minecraft:weapon}, a shield as {@code minecraft:blocks_attacks}. Iron all. Each
- * loader registers {@link #all()} in its own window and {@link #bind binds} what it registered.
+ * down as {@code minecraft:weapon}, a shield as {@code minecraft:blocks_attacks} on vanilla's
+ * {@link ShieldItem} (the first person raises only that class as a shield; any other blocking item
+ * gets the old sword-block turn of the hand, which takes a shield's model out of the view). Iron
+ * all. Each loader registers {@link #all()} in its own window and {@link #bind binds} what it registered.
  */
 public final class WeaponItems {
 
@@ -90,7 +93,7 @@ public final class WeaponItems {
         var properties = new Item.Properties().setId(key);
         return switch (weapon.grip()) {
             case ONE_HAND, TWO_HANDS -> new Item(melee(weapon, properties));
-            case SHIELD -> new Item(shield(weapon, weapon.shield().orElseThrow(), properties));
+            case SHIELD -> new ShieldItem(shield(weapon, weapon.shield().orElseThrow(), properties));
             default -> weapon.proficiency() == Proficiency.BOW
                     ? new LongbowItem(properties.durability(weapon.durability()).enchantable(1))
                     : new JavelinItem(properties.stacksTo(JAVELIN_STACK), weapon.damage());

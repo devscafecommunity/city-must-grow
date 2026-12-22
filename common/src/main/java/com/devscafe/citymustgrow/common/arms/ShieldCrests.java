@@ -11,9 +11,10 @@ import net.minecraft.world.level.block.entity.BannerPatternLayers;
 
 /**
  * Paints a {@link Crest} (armas-e-maos: "suporte a brasões no escudo", one per village or family)
- * onto a shield item stack, the same {@code minecraft:banner_patterns} component a loom paints on a
- * vanilla shield: the game's own shield rendering already draws it, so a crested shield needs no new
- * texture or model, only this component.
+ * onto a shield item stack, as the {@code minecraft:banner_patterns} component a loom paints on a
+ * vanilla shield. The component is the record of whose shield it is. Vanilla's own shield draws
+ * it; the mod's shields, a plate of boxes cut to their outline (armas-e-maos §10), do not draw it
+ * yet: that needs the crest as a layer of their own model.
  */
 public final class ShieldCrests {
 

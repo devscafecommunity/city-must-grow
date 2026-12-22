@@ -13,13 +13,19 @@
         a plain mannequin wearing a set (NAME in itemsmith.sets.SETS, head to toe, one shared
         texture) or holding an item (any other icon in itemsmith.icon.ICONS, beside the right hand)
         — the item ON the character, not just its own icon or texture sheet
+    python -m itemsmith model NAME OUT.png [--off NAME] [--alone] [--assets DIR]
+        one of the game's own item models (NAME as the game names it, e.g. citymustgrow:item/kite_shield
+        or minecraft:item/iron_sword) in the mannequin's right hand, --off another in its left, each by
+        the model's own display transform; --alone, the model by itself
+    python -m itemsmith shields [ASSETS_DIR] [--sheet sheet.png]
+        writes each shield's texture, models and item model, reshaped from vanilla's own shield
 """
 import argparse
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import armor, character, icon, render3d, sets, weapons
+from . import armor, character, icon, model3d, render3d, sets, shields, weapons
 
 
 def _icon(args):
@@ -155,6 +161,30 @@ def _weapons(args):
         print(f"wrote {args.sheet}")
 
 
+def _model(args):
+    """One of the game's item models: by itself, or in the mannequin's hands."""
+    assets = model3d.Assets(args.assets)
+    yaws = tuple(args.yaw)
+    view = model3d.alone(assets, args.name, yaws) if args.alone else model3d.on_character(assets, args.name, args.off, yaws)
+    view.save(args.target)
+    print(args.target)
+
+
+def _shields(args):
+    """Every shield's texture and models into the mod's assets; the review sheet shows each on the arm."""
+    count = shields.write_assets(args.out)
+    print(f"wrote {count} shields into {args.out}")
+    if args.sheet:
+        assets = model3d.Assets(args.out)
+        rows = [model3d.on_character(assets, 'minecraft:item/iron_sword', f'{shields.MOD}:item/{name}', scale=6)
+                for name in shields.SHAPES]
+        sheet = Image.new('RGBA', (rows[0].width, sum(row.height for row in rows)))
+        for i, row in enumerate(rows):
+            sheet.paste(row, (0, i * row.height))
+        sheet.save(args.sheet)
+        print(f"wrote {args.sheet}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="itemsmith", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -201,5 +231,17 @@ def main(argv=None):
     ws.add_argument("--sheet")
     ws.add_argument("--data", default=str(DATA))
     ws.set_defaults(run=_weapons)
+    m = commands.add_parser("model")
+    m.add_argument("name")
+    m.add_argument("target")
+    m.add_argument("--off")
+    m.add_argument("--alone", action="store_true")
+    m.add_argument("--assets", default=str(ASSETS))
+    m.add_argument("--yaw", type=float, nargs="+", default=[30, 150, -60])
+    m.set_defaults(run=_model)
+    sh = commands.add_parser("shields")
+    sh.add_argument("out", nargs="?", default=str(ASSETS))
+    sh.add_argument("--sheet")
+    sh.set_defaults(run=_shields)
     args = parser.parse_args(argv)
     args.run(args)

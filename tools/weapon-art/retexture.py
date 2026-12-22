@@ -3,7 +3,8 @@
 (docs/decisions/armas-e-maos.md, wave 3 player feedback: the javelin and the polearms read as a
 bare stick, worse than a plain vanilla sword). Every weapon here is a crop, recolour, mirror,
 stretch or composite of real vanilla item pixels (iron_sword, iron_axe, iron_hoe, iron_pickaxe,
-stone_sword, bow, trident, the shield's own 3D texture): nothing is painted free-hand.
+stone_sword, bow, trident): nothing is painted free-hand. The shields are itemsmith's (`python -m
+itemsmith shields`): vanilla's own plate cut to another outline, as a model of boxes.
 
 Needs Pillow (only for THIS offline dev tool, never shipped, never run by the build -
 tools/weapon-art/weapons.py is deliberately stdlib-only because it draws original pixel art;
@@ -202,45 +203,6 @@ def main():
         img.save(os.path.join(OUT, name + '.png'))
         print('wrote', name)
 
-    make_shield_textures(v)
-
-
-def make_shield_textures(v):
-    """The flat item icon for each shield is a crop of the REAL front plate of vanilla's own 3D
-    shield texture (ShieldModel.java: a 12x22 box at UV (0,0) on the 64x64 atlas puts the visible
-    front face at x=1..13, y=1..23) - not an invented flat square. Each tier only changes the paint
-    on that real plate, recoloured from the texture's own wood/iron pixel families (the engine's
-    shield special-model renderer is hardcoded to vanilla's own texture - see TridentSpecialRenderer
-    and ShieldSpecialRenderer in the vanilla sources, so a modded shield cannot reuse that 3D
-    renderer; it keeps the standard flat item model like every vanilla tool/sword icon, but now
-    built from the shield's own real pixels instead of a painted-from-scratch shape)."""
-    base = v.entity_texture('shield_base_nopattern')
-    front = base.crop((1, 1, 13, 23))  # the real front plate, 12x22
-    wood_family, metal_family = set(), set()
-    px = front.load()
-    for y in range(front.height):
-        for x in range(front.width):
-            r, g, b, a = px[x, y]
-            if a == 0:
-                continue
-            (wood_family if abs(r - g) > 10 or abs(g - b) > 10 else metal_family).add((r, g, b))
-
-    tiers = {
-        'round_shield': ((133, 94, 56), (128, 130, 138)),  # bare planks, plain iron rim
-        'heater_shield': ((52, 80, 140), (196, 198, 204)),  # blue field, bright rim
-        'kite_shield': ((158, 42, 42), (196, 198, 204)),  # red field, bright rim
-        'tower_shield': ((79, 57, 25), (90, 92, 99)),  # dark planks, heavier/duller iron
-    }
-    for name, (wood_rgb, metal_rgb) in tiers.items():
-        tinted = hue_shift(front, wood_rgb, wood_family)
-        tinted = hue_shift(tinted, metal_rgb, metal_family)
-        # 12x22 -> 16x16 icon canvas, centred, aspect kept (same trick vanilla's own banner icon uses)
-        scale = 16 / 22
-        resized = tinted.resize((round(12 * scale), 16), Image.NEAREST)
-        canvas = blank((16, 16))
-        canvas.paste(resized, ((16 - resized.width) // 2, 0), resized)
-        canvas.save(os.path.join(OUT, name + '.png'))
-        print('wrote', name)
 
 
 if __name__ == '__main__':

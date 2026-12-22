@@ -61,6 +61,12 @@ As PNGs finais do mod vivem em `client-common/.../textures/item/*.png` (ícones)
 `client-common/.../textures/entity/equipment/{humanoid,humanoid_leggings}/*.png` (armadura); copiar
 os PNGs gerados para lá à mão (ou por um pequeno script, como o `item_icons.py` já faz).
 
+    python -m itemsmith model NOME SAIDA.png [--off NOME] [--alone]
+        um modelo do próprio jogo (citymustgrow:item/kite_shield, minecraft:item/iron_sword) na mão
+        direita do boneco, --off outro na esquerda; --alone, o modelo sozinho
+    python -m itemsmith shields [PASTA_DOS_ASSETS] [--sheet folha.png]
+        escreve a textura, os dois modelos e o `items/*.json` de cada escudo, recortados do escudo vanilla
+
 ## Estrutura
 
 | Ficheiro | O que tem |
@@ -72,6 +78,9 @@ os PNGs gerados para lá à mão (ou por um pequeno script, como o `item_icons.p
 | `sets.py` | o catálogo de conjuntos (cores, peças) |
 | `render3d.py` | vista 3D por extrusão de pixel, com rotação e ordem do pintor (cópia própria, não a do skinsmith) |
 | `character.py` | o boneco (cabeça, tronco, 2 braços, 2 pernas) a vestir um conjunto ou a segurar um item |
+| `vanilla.py` | texturas e modelos do vanilla, lidos do jar do cliente (nada do vanilla é copiado para o repositório) |
+| `model3d.py` | um modelo do jogo (caixas ou ícone achatado, com os pais e o `display`) sozinho e na mão do boneco |
+| `shields.py` | os escudos: o contorno de cada um, a textura feita dos píxeis do vanilla, as caixas |
 | `cli.py` | os comandos de cima |
 
 ## A textura de armadura 64x32 e o sistema de equipamento (1.21.2+)
@@ -109,3 +118,24 @@ Juntar uma peça: o JSON no data pack, uma entrada em `PARTS` (ou `HEADS`), os n
 de língua, `python -m itemsmith weapons --sheet folha.png`, **olhar para a folha**, e os testes
 (`tests/test_weapons.py` aqui e `ShippedWeaponsTest` no `common`).
 
+## Modelos do jogo na mão (`model3d.py`)
+
+O `render3d` e o `character` extrudem um PNG solto; não sabem nada do modelo que o jogo vai ler. O
+`model3d` lê o JSON que o mod envia: as caixas (`elements`) com as suas faces e UVs, os pais até ao
+vanilla, as texturas, e o `display` de cada mão. Põe-no na mão do boneco pela cadeia do próprio jogo
+(`ItemInHandLayer`: o ombro, um quarto de volta para baixo e meia volta, o passo até à palma, e o
+`display` do modelo). O que se vê aqui é o que o cliente desenha em repouso: um escudo deitado ao
+longo do braço, uma espada apontada para a frente. Serve para qualquer modelo, nosso ou vanilla, e
+para comparar os dois lado a lado antes de abrir o jogo.
+
+## Escudos (`shields.py`)
+
+Um escudo é a chapa do escudo vanilla cortada a outro contorno (`SHAPES`: para cada linha, a meia
+largura). As tábuas são os píxeis do vanilla, o aro são as cores do aro vanilla ao longo do novo
+contorno, a pega é a do vanilla. O modelo são caixas no espaço em que o vanilla desenha o seu escudo,
+sob os pais `minecraft:item/shield` e `item/shield_blocking`, por isso assenta na mão onde o do
+vanilla assenta. Juntar um escudo: uma entrada em `SHAPES`, `python -m itemsmith shields --sheet
+folha.png`, olhar para a folha, e os testes (`tests/test_shields.py` aqui, `WeaponDataTest` no `common`).
+
+Os testes precisam do jar do cliente vanilla que o Loom descarrega (`./gradlew :fabric:compileJava`
+uma vez) e de `pytest`: `python -m venv .venv && .venv/bin/pip install pillow pytest`.
