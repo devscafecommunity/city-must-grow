@@ -40,6 +40,8 @@ final class ItemClientTests {
     /** What the player holds for the views from the front and in the first person: vanilla's, then ours. */
     private static final SequencedMap<String, Supplier<ItemStack>> IN_HAND = inHand();
     private static final SequencedMap<String, CameraType> VIEWS = views();
+    /** What is set in rest for the shots of it: vanilla's spear, then ours. */
+    private static final List<String> IN_REST = List.of("vanilla_iron_spear", "spear");
     private static final List<Map.Entry<String, Integer>> SIDES = List.of(Map.entry("shield_side", -90), Map.entry("sword_side", 90));
 
     private ItemClientTests() {
@@ -133,7 +135,8 @@ final class ItemClientTests {
     /**
      * The weapons by parts beside vanilla's (decision forja-e-armas, the art rule): on armor stands
      * side on, what is held in one hand in a row and what is long in another, each row between two
-     * of vanilla's own; then in the player's hand from the front and in the first person. They are
+     * of vanilla's own; then in the player's hand from the front and in the first person, at rest and
+     * set in rest by the use key. They are
      * painted as vanilla paints its tools and held at vanilla's grain: what is longer than a sword
      * is longer in the hand, as vanilla's spear is.
      */
@@ -163,6 +166,22 @@ final class ItemClientTests {
                 server.runOnServer(minecraft -> minecraft.getPlayerList().getPlayers()
                         .forEach(player -> player.setItemSlot(EquipmentSlot.MAINHAND, hand.getValue().get())));
                 shot(context, "weapons_" + view.getKey() + "_" + hand.getKey());
+            }
+        }
+        // Set in rest: the use key holds a spear of ours out as it holds vanilla's.
+        for (var view : VIEWS.entrySet()) {
+            context.runOnClient(client -> client.options.setCameraType(view.getValue()));
+            for (var spear : IN_REST) {
+                server.runOnServer(minecraft -> minecraft.getPlayerList().getPlayers()
+                        .forEach(player -> player.setItemSlot(EquipmentSlot.MAINHAND, IN_HAND.get(spear).get())));
+                context.waitTicks(10);
+                context.getInput().holdKey(options -> options.keyUse);
+                context.waitTicks(20);
+                if (!context.computeOnClient(client -> client.player.isUsingItem())) {
+                    throw new AssertionError("the use key should hold the " + spear + " out");
+                }
+                context.takeScreenshot("weapons_in_rest_" + view.getKey() + "_" + spear);
+                context.getInput().releaseKey(options -> options.keyUse);
             }
         }
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));

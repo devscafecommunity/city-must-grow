@@ -15,4 +15,12 @@ package com.devscafe.citymustgrow.core.weapon;
  */
 public record WeaponStats(double attackDamage, double attackSpeed, double reach, int massGrams, int lengthCm,
                           double balanceCm, int durability, DamageKind damage, Hold hold) {
+
+    /**
+     * Whether it is levelled for the charge, set in rest as a lance is: a pole weapon that thrusts.
+     * A halberd's cut is swung and a sword's thrust is a blow of the arm; neither is carried by a run.
+     */
+    public boolean levelled() {
+        return hold == Hold.POLE && damage == DamageKind.PIERCE;
+    }
 }
