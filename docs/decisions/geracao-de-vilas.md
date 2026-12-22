@@ -371,4 +371,92 @@ starts at chunk …, its hall at …» do registo comparadas com o sítio previs
   avaliar (seed 20261220; logo a seguir ao arranque do servidor chegou a 4,6 s + 8,5 s na outra seed);
   a quente 0,3–3 ms a encontrar e 46 ms a avaliar (1 ms por vila). Por início com bioma de vila: uns
   25 ms a frio; sem bioma de vila: uma leitura de bioma.
+- **Custo de crescer uma vila**, com o ensaio a ler o terreno pela sonda (seed 20261220, as mesmas 34
+  vilas, antes → depois): nível 3, 2,6–18,5 s → 0,9 s em média (máx. 1,8 s); nível 4, 6,4–21,5 s →
+  3,3 s; nível 5, 27,6–33,9 s → 6,0 s (máx. 7,9 s); a capital de [5, 12], 17,3 s (39,7 s em `main`) →
+  9,9 s. As peças são as mesmas em número (5, 18–22, 36, 56).
+- **`/locate structure #minecraft:village`** responde em 1,2 a 5 s a frio (em (0, 0), (4000, 4000),
+  (−6000, 5000) e (9000, −7000)) sem deixar cair a ligação RCON.
+- **Avisos «Tried to load a block entity»** das bancadas da forja que não guardam nada (tina de
+  têmpera, mó, bancada do armeiro): 5 a 12 por corrida antes, **0** depois (`BlueprintBlocks` tira a
+  entidade pendente que a geração deixava).
+- **O servidor «preso» ao parar** não é um bloqueio nosso: nos três `jstack` o fio do servidor está em
+  `ChunkMap.saveAllChunks` à espera do fio de E/S, que está em `RegionFile.write`; nenhum fio tem código
+  do mod. São os milhares de chunks carregados à força a serem escritos. Com `sync-chunk-writes=true`
+  (o padrão do servidor dedicado) passou de 7 minutos; com `false` parou sozinho em 2 min 20 s. Não se
+  mexeu no código; fica a nota para as corridas e2e.
+
+### 13.5 Os níveis sobre os sítios reais
+
+Mesmas duas regiões da secção 11.1, agora só com as vilas que têm sítio e com o nível limitado pelo
+terreno:
+
+| Região (raio de 12 000 blocos) | Inícios com bioma de vila | Vilas | Aldeia | Vila | Vila grande | Muralhada | Cidade | Capital |
+|---|---|---|---|---|---|---|---|---|
+| (0, 0), antes (secção 11.1) | — | 474 | 29 % | 19 % | 21 % | 15 % | 10 % | 5,5 % |
+| (0, 0), depois | 482 | 418 (87 %) | 36 % | 19 % | 18 % | 11 % | 10 % | **5,5 %** |
+| (30 000, 30 000), antes | — | 467 | 35 % | 24 % | 15 % | 10 % | 11 % | 5 % |
+| (30 000, 30 000), depois | 473 | 423 (89 %) | 43 % | 22 % | 13 % | 7 % | 10 % | **4,3 %** |
+
+Recusas: em (0, 0) água 39, declive 18, abaixo do mar 2; em (30 000, 30 000) água 30, declive 13.
+Só o meio do chunk assentaria 191 e 198 câmaras (40 % e 42 %).
+
+A distribuição continua na intenção (muitas aldeias, capitais à volta de 5 %): **as faixas de
+isolamento não mudaram**. Há mais aldeias porque o terreno segura o nível de algumas vilas, e menos
+vizinhas fantasma tornam as restantes um pouco mais isoladas, o que compensa nos níveis altos.
+Custo destas duas medições: 50 a 55 s a frio para 2200 a 2300 inícios (uns 110 ms por vila: 9 sondas
+do assento, 48 dos anéis e o isolamento), 0,1 s a quente.
+
+### 13.6 O mapa da seed
+
+`/citymustgrow debug seedmap [raio] [x z]` (também pela consola e por RCON, que não têm posição: dar
+`x z`) desenha o plano de uma região **só a partir da seed** e escreve um PNG na pasta do servidor
+(`seedmap_<seed>_<x>_<z>_r<raio>.png`). Nada é gerado nem carregado.
+
+![O plano das vilas da seed 20261220, 3000 blocos à volta de (0, 0)](img/vilas-mapa-da-seed.png)
+
+- Terreno pelo esboço (água mais escura com a profundidade, terra mais clara com a altura, tinta pelo
+  bioma), 200 × 200 amostras.
+- Disco = vila no sítio do levantamento; número e cor = nível; linha branca = a vizinha mais próxima.
+- Anel dourado e tracejado = capital e as duas vilas mais próximas dela.
+- X vermelho com letra = início com bioma de vila e sem sítio (W água, B abaixo do mar, S declive, N
+  sem terra); x ténue = início onde o próprio jogo não começa vila.
+- Custo (raio 3000): 5,2 s a desenhar o terreno (40 000 esboços e biomas), 0,9 s a planear as vilas a
+  frio, 13 ms a quente.
+
+`/citymustgrow debug isolation [raio]` dá o mesmo em texto: inícios, quantos têm bioma de vila, vilas,
+recusas por motivo, o que o meio do chunk sozinho daria, níveis e custo.
+
+### 13.7 Reinos: o que uma capital gerada recebe hoje
+
+Não se mexeu nos reinos nesta fatia. O que o código faz:
+
+- O ensaio de uma capital corre com `Goal.withAllies(2)` (`GrownVillage.CAPITAL_ALLIES`): **o mundo
+  diz** que ela tem as duas aliadas que o nível 6 pede (`allies >= 2`), para o ensaio poder chegar a
+  capital. Não são vilas verdadeiras.
+- Em jogo, a métrica `allies` lê a rede diplomática da dimensão (`DimensionRuntime`:
+  `network.allies(village.id())`). Nada no worldgen liga uma capital gerada às vilas vizinhas.
+- **Não se verificou em jogo** o que acontece a uma capital gerada quando é encontrada: se fica
+  capital sem aliadas ou se o declínio a faz descer. Fica por medir.
+
+O que falta para um reino natural: (1) ao adotar uma capital gerada, escolher as aliadas entre os
+sítios reais vizinhos do levantamento (o mapa já as desenha: as duas mais próximas) e registar a
+aliança quando cada uma for encontrada; (2) guardar a aliança pendente por (seed, chunk de início),
+porque as vizinhas podem ainda não estar geradas; (3) um GameTest com uma capital e duas vilas.
+
+### 13.8 Por fazer
+
+- Reinos gerados (13.7), e medir o que uma capital gerada faz hoje quando é encontrada.
+- Verificar o limite do terreno com ensaios por nível numa amostra de sítios: na última corrida
+  e2e (seed 20261220, 34 vilas, a única com o aviso «was to be born at level» no código) nenhuma ficou
+  abaixo do nível prometido, mas só lá nasceram uma capital e duas cidades.
+- O limite do terreno conta terra seca e declive em 48 pontos; não vê lagos acima do mar (a sonda
+  também não) nem árvores.
+- O levantamento a frio custa uns 25 ms por início com bioma de vila e 110 ms por vila com o nível:
+  um `debug isolation 12000` leva perto de um minuto. Chega para o jogo (cada vila calcula-se uma
+  vez), mas o mapa de regiões grandes é lento.
+- Crescer uma capital ainda leva 10 s num fio de geração.
+- As corridas e2e carregaram os chunks de início à força; não se andou pelo mundo com um jogador.
+- O GameTest novo vive dentro de `a_generated_villages_level_is_read_from_how_remote_it_stands`: como
+  teste próprio deslocava os outros na grelha e fazia falhar os do ferreiro e do padeiro (R0.18).
 

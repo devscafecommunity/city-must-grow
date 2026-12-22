@@ -397,6 +397,12 @@ receita; as vanilla deixam de ser geradas nos mundos novos e continuam a ser ado
 - [x] Dez fundadores e trégua (`fix/boom-de-fundacao`): a vila gerada nasce com 10 aldeões e
       provisões para eles; nos 5 primeiros dias os monstros do mundo não ficam nas suas terras e, se
       ficar vazia, chegam colonos (`geracao-de-vilas.md` §10.1)
+- [x] O sítio pela seed (`feat/vilas-naturais`): o sítio de cada vila é levantado a partir da seed
+      (esboço do ruído para ordenar, sonda da densidade para confirmar), o isolamento só conta vilas
+      com sítio e o nível é limitado pelo terreno; na seed 20261220 nascem 34 de 34 vilas previstas
+      (3 de 14 antes). Mapa da seed: `/citymustgrow debug seedmap` (`geracao-de-vilas.md` §13)
+- [ ] Reinos gerados: as aliadas de uma capital gerada são as vilas reais vizinhas
+      (`geracao-de-vilas.md` §13.7)
 - [ ] Objetivo (2026-12-16): desligar as vilas vanilla e, onde uma existiria, gerar a nossa, ou
       gerar só as nossas com regras próprias de sítio. Falta refazer as casas adotadas das vilas
       vanilla
