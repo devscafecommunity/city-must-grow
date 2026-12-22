@@ -48,6 +48,11 @@ tasks.named('runGameTest') {
     if (project.hasProperty('gtFilter')) { jvmArgs("-Dfabric-api.gametest.filter=" + gtFilter) }
 }
 
+// One part of the client GameTest alone (see CityMustGrowClientGameTest.ALONE): -PclientOnly=items
+tasks.named('runClientGameTest') {
+    if (project.hasProperty('clientOnly')) { jvmArgs("-Dcitymustgrow.client.only=" + clientOnly) }
+}
+
 loom {
     runs {
         // No Swing server GUI or AWT window on any run (dev server, gameTest): headless CI/dev boxes

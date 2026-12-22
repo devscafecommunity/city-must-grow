@@ -2,10 +2,18 @@ package com.devscafe.citymustgrow.gametest;
 
 import static com.devscafe.citymustgrow.gametest.GameTestSupport.connectPlayer;
 
+import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.item.CreativeTabs;
 import com.devscafe.citymustgrow.common.item.Wearables;
+import com.devscafe.citymustgrow.common.reading.Books;
+import com.devscafe.citymustgrow.common.reading.SkillBookItem;
+import java.util.TreeSet;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -35,6 +43,38 @@ final class ItemGameTests {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }
         helper.succeed();
+    }
+
+    /**
+     * All that is the mod's is on the mod's own pages of the creative inventory and on none of
+     * vanilla's: every registered item of ours is shown by one of our tabs, no tab of another
+     * namespace shows any, and the goods' page has a copy of each shipped book.
+     */
+    static void everyItemOfTheModIsOnItsOwnPagesAndOnNoneOfVanillas(GameTestHelper helper) {
+        var level = helper.getLevel();
+        CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), true, level.registryAccess());
+        var shown = new TreeSet<String>();
+        var strays = new TreeSet<String>();
+        BuiltInRegistries.CREATIVE_MODE_TAB.entrySet().stream()
+                .filter(tab -> tab.getValue().getType() == CreativeModeTab.Type.CATEGORY)
+                .forEach(tab -> {
+                    var page = tab.getKey().identifier();
+                    tab.getValue().getDisplayItems().stream().map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()))
+                            .filter(ItemGameTests::ours)
+                            .forEach(item -> (ours(page) ? shown : strays).add(ours(page) ? item.getPath() : item.getPath() + " on " + page));
+                });
+        var missing = BuiltInRegistries.ITEM.keySet().stream().filter(ItemGameTests::ours).map(item -> item.getPath())
+                .filter(item -> !shown.contains(item)).sorted().toList();
+        helper.assertTrue(strays.isEmpty(), "no vanilla page should show an item of the mod, found " + strays);
+        helper.assertTrue(missing.isEmpty(), "every item of the mod should be on one of its own pages, missing " + missing);
+        long books = CreativeTabs.GOODS.contents().stream().filter(stack -> stack.is(SkillBookItem.get())).count();
+        helper.assertTrue(!Books.all().isEmpty() && books == Books.all().size(),
+                "the goods' page should show each of the " + Books.all().size() + " shipped books, got " + books);
+        helper.succeed();
+    }
+
+    private static boolean ours(net.minecraft.resources.Identifier id) {
+        return id.getNamespace().equals(CityMustGrowApi.MOD_ID);
     }
 
     private static void assertEquippable(GameTestHelper helper, net.minecraft.world.item.Item item, EquipmentSlot slot) {

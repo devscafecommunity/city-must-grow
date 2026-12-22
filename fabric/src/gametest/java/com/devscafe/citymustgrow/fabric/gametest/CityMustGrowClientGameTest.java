@@ -5,7 +5,9 @@ import com.devscafe.citymustgrow.client.village.VillageBookScreen;
 import com.devscafe.citymustgrow.client.village.VillageKeys;
 import com.devscafe.citymustgrow.fabric.CityMustGrowFabricClient;
 import com.devscafe.citymustgrow.protocol.ProtocolVersion;
+import java.util.Map;
 import java.util.Properties;
+import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
@@ -20,6 +22,15 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
 
     private static final int HANDSHAKE_TIMEOUT_TICKS = 200;
     private static final int STATUS_TIMEOUT_TICKS = 100;
+    /**
+     * The system property that runs one part alone after the handshake, for a short loop on what is
+     * judged by eye ({@code ./gradlew :fabric:runClientGameTest -PclientOnly=items}); unset, all runs.
+     */
+    private static final String ONLY = "citymustgrow.client.only";
+    /** The parts that stand on their own: they need the player and the flat world, nothing an earlier part left. */
+    private static final Map<String, BiConsumer<ClientGameTestContext, TestDedicatedServerContext>> ALONE = Map.of(
+            "items", ItemClientTests::run,
+            "arms", ArmsClientTests::run);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -40,6 +51,11 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             server.runCommand("time set noon");
             server.runCommand("weather clear");
             server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
+            var alone = ALONE.get(System.getProperty(ONLY, ""));
+            if (alone != null) {
+                alone.accept(context, server);
+                return;
+            }
             server.runCommand("execute as @a at @s positioned ~2 ~ ~4 run citymustgrow debug actor citymustgrow:guard");
             server.runCommand("execute as @a at @s positioned ~ ~ ~4 run citymustgrow debug actor citymustgrow:builder");
             server.runCommand("execute as @a at @s positioned ~-2 ~ ~4 run citymustgrow debug actor citymustgrow:settler");
@@ -81,6 +97,7 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             FormationClientTests.run(context, server);
             CommerceClientTests.run(context, server);
             ErrandClientTests.run(context, server);
+            ItemClientTests.run(context, server);
         }
     }
 

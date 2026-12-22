@@ -2746,6 +2746,7 @@
   "citymustgrow.item_group.forge": "City Must Grow: Forja",
   "citymustgrow.item_group.weapons": "City Must Grow: Armas",
   "citymustgrow.item_group.garments": "City Must Grow: Vestes",
+  "citymustgrow.item_group.goods": "City Must Grow: Mercadorias",
   "item.citymustgrow.weapon": "Arma",
   "citymustgrow.weapon.name": "%1$s de %2$s, %3$s",
   "citymustgrow.weapon.name.plain": "%1$s de %2$s",

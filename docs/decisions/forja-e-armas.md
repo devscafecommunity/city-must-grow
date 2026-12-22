@@ -182,8 +182,14 @@ Abas próprias (nos dois loaders), em vez de espalhar pelos separadores vanilla:
   `WeaponItem.stack` escreve atributos (dano, velocidade, alcance por `entity_interaction_range`,
   recuo na concussão), durabilidade, nome, descrição, `custom_model_data` e o tipo de dano.
 - **Tipos de dano**: `damage_type/{cut,pierce,blunt}.json` e um só ponto, `WeaponItem.getAttackDamageBonus`.
-- **Abas**: Vila, Forja, Armas, Vestes, nos dois loaders, a partir de uma só lista
-  (`common.item.CreativeTabs`). Os itens do mod saíram das abas vanilla.
+- **Abas**: Vila, Forja, Armas, Vestes e Mercadorias, nos dois loaders, a partir de uma só lista
+  (`common.item.CreativeTabs`, um fornecedor de conteúdo por aba). **Tudo o que o mod regista está
+  numa aba nossa e em nenhuma vanilla**: as ferramentas (mapa, placa de identidade, Mão do
+  cartógrafo, carta do Direito de Reinar, mestre da caravana) em Vila; os arcos, dardos, escudos e
+  armas de ferro da primeira vaga em Armas, a seguir à amostra da forja; os bens de luxo, a
+  escritura de cavalo e um exemplar de cada livro em Mercadorias. O GameTest
+  `every_item_of_the_mod_is_on_its_own_pages_and_on_none_of_vanillas` reconstrói todas as abas do
+  jogo e falha se um item nosso ficar de fora das nossas ou aparecer numa de outro espaço de nomes.
 - **Ícones**: `itemsmith weapon` e `itemsmith weapons` (camadas, modelos e `items/weapon.json`).
 - **Testes**: `ArmouryTest` e `HitRulesTest` (core), `ShippedWeaponsTest` (common: data pack, contagens,
   cada peça com textura, modelo, caso no modelo composto e nomes nas duas línguas), dois GameTests

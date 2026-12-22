@@ -64,33 +64,23 @@ public final class CityMustGrowFabric implements ModInitializer {
         var kingdomMap = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.map.KingdomMapItem.KEY,
                 com.devscafe.citymustgrow.common.map.KingdomMapItem.create());
         com.devscafe.citymustgrow.common.map.KingdomMapItem.bind(kingdomMap);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> entries.accept(kingdomMap));
         var identityTag = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.sheet.IdentityTagItem.KEY,
                 com.devscafe.citymustgrow.common.sheet.IdentityTagItem.create());
         com.devscafe.citymustgrow.common.sheet.IdentityTagItem.bind(identityTag);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> entries.accept(identityTag));
         var cartographersHand = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.cartography.CartographersHandItem.KEY,
                 com.devscafe.citymustgrow.common.cartography.CartographersHandItem.create());
         com.devscafe.citymustgrow.common.cartography.CartographersHandItem.bind(cartographersHand);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> entries.accept(cartographersHand));
         registerBooks();
-        // The Right to Rule (decision direito-de-reinar): the charter, in the tools tab.
+        // The Right to Rule (decision direito-de-reinar): the charter.
         var charter = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.governance.RightToRuleItem.KEY,
                 com.devscafe.citymustgrow.common.governance.RightToRuleItem.create());
         com.devscafe.citymustgrow.common.governance.RightToRuleItem.bind(charter);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> entries.accept(charter));
         registerCaravanMaster(mod);
-        // The weapons (decision armas-e-maos): the items of the table, the thrown javelin, the combat tab.
+        // The weapons (decision armas-e-maos): the items of the table and the thrown javelin.
         com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> com.devscafe.citymustgrow.common.arms.WeaponItems
                 .bind(weapon, Registry.register(BuiltInRegistries.ITEM, weapon.key(), weapon.create())));
         com.devscafe.citymustgrow.common.arms.ThrownJavelin.bind(Registry.register(BuiltInRegistries.ENTITY_TYPE,
                 com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, com.devscafe.citymustgrow.common.arms.ThrownJavelin.create()));
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.COMBAT)
-                .register(entries -> com.devscafe.citymustgrow.common.arms.WeaponItems.items().forEach(entries::accept));
         registerCommerce();
         registerPilgrimsGarb();
         registerWeapons();
@@ -199,8 +189,6 @@ public final class CityMustGrowFabric implements ModInitializer {
         var caravanMaster = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.party.CaravanMasterItem.KEY,
                 com.devscafe.citymustgrow.common.party.CaravanMasterItem.create());
         com.devscafe.citymustgrow.common.party.CaravanMasterItem.bind(caravanMaster);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> entries.accept(caravanMaster));
         com.devscafe.citymustgrow.protocol.CompanionGearMenu.bind(Registry.register(BuiltInRegistries.MENU,
                 com.devscafe.citymustgrow.protocol.CompanionGearMenu.KEY,
                 new MenuType<>(com.devscafe.citymustgrow.protocol.CompanionGearMenu::new, FeatureFlags.VANILLA_SET)));
@@ -212,20 +200,16 @@ public final class CityMustGrowFabric implements ModInitializer {
                 (payload, context) -> mod.onPartyAct(context.player(), payload));
     }
 
-    /** The trades (decision comercios): the goods of no use but their worth, the horse deed, their creative tab. */
+    /** The trades (decision comercios): the goods of no use but their worth and the horse deed. */
     private static void registerCommerce() {
         com.devscafe.citymustgrow.common.commerce.LuxuryItems.all().forEach(good -> com.devscafe.citymustgrow.common.commerce.LuxuryItems
                 .bind(good, Registry.register(BuiltInRegistries.ITEM, good.key(), good.create())));
         var deed = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.commerce.HorseDeedItem.KEY,
                 com.devscafe.citymustgrow.common.commerce.HorseDeedItem.create());
         com.devscafe.citymustgrow.common.commerce.HorseDeedItem.bind(deed);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.INGREDIENTS)
-                .register(entries -> com.devscafe.citymustgrow.common.commerce.LuxuryItems.items().forEach(entries::accept));
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> entries.accept(deed));
     }
 
-    /** Skill books (decision livros): what a book carries, the book item and its place in the creative tabs. */
+    /** Skill books (decision livros): what a book carries and the book item. */
     private static void registerBooks() {
         com.devscafe.citymustgrow.common.reading.BookComponents.bind(
                 Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, com.devscafe.citymustgrow.common.reading.BookComponents.BOOK_ID,
@@ -236,8 +220,6 @@ public final class CityMustGrowFabric implements ModInitializer {
         var book = Registry.register(BuiltInRegistries.ITEM, com.devscafe.citymustgrow.common.reading.SkillBookItem.KEY,
                 com.devscafe.citymustgrow.common.reading.SkillBookItem.create());
         com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(book);
-        net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents.modifyEntriesEvent(net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> entries.accept(book));
     }
 
     /** The Veste de Peregrino (decision itens-do-mod): one armour material, four items. */

@@ -2746,6 +2746,7 @@
   "citymustgrow.item_group.forge": "City Must Grow: Forge",
   "citymustgrow.item_group.weapons": "City Must Grow: Weapons",
   "citymustgrow.item_group.garments": "City Must Grow: Garments",
+  "citymustgrow.item_group.goods": "City Must Grow: Goods",
   "item.citymustgrow.weapon": "Weapon",
   "citymustgrow.weapon.name": "%3$s %2$s %1$s",
   "citymustgrow.weapon.name.plain": "%2$s %1$s",

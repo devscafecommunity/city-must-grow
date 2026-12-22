@@ -293,6 +293,8 @@ public final class CityMustGrowGameTests {
             new Entry("the_kingdoms_map_shows_the_villages_and_their_caravans",
                     MapGameTests::theKingdomsMapShowsTheVillagesAndTheirCaravans),
             new Entry("the_pilgrims_garb_equips_into_its_slots", ItemGameTests::thePilgrimsGarbEquipsIntoItsSlots),
+            new Entry("every_item_of_the_mod_is_on_its_own_pages_and_on_none_of_vanillas",
+                    ItemGameTests::everyItemOfTheModIsOnItsOwnPagesAndOnNoneOfVanillas),
             new Entry("a_weapon_is_a_recipe_on_a_stack_with_all_it_comes_to", WeaponGameTests::aWeaponIsARecipeOnAStackWithAllItComesTo),
             new Entry("a_thrust_goes_through_armour_that_turns_a_cut", WeaponGameTests::aThrustGoesThroughArmourThatTurnsACut),
             new Entry("metal_goes_from_the_bloomery_to_a_weapon_through_every_station",

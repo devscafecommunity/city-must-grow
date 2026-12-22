@@ -159,8 +159,8 @@ class ShippedWeaponsTest {
                 keys.add("citymustgrow.weapon.damage." + kind.key());
                 keys.add("death.attack.citymustgrow." + kind.key());
             }
-            for (var tab : List.of("village", "forge", "weapons", "garments")) {
-                keys.add("citymustgrow.item_group." + tab);
+            for (var tab : com.devscafe.citymustgrow.common.item.CreativeTabs.values()) {
+                keys.add("citymustgrow.item_group." + tab.id().getPath());
             }
             keys.add("citymustgrow.weapon.name");
             keys.add("citymustgrow.weapon.name.plain");
