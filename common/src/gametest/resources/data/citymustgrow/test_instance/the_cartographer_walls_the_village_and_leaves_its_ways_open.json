@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "function": "citymustgrow:the_cartographer_walls_the_village_and_leaves_its_ways_open",
-  "environment": "minecraft:default",
+  "environment": "citymustgrow:wall_ways_solo",
   "structure": "citymustgrow:build_area",
   "max_ticks": 100
 }

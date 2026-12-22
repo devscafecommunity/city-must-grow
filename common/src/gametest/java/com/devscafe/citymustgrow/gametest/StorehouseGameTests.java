@@ -75,7 +75,7 @@ final class StorehouseGameTests {
                         && helper.getLevel().getBlockState(chestPos(village)).is(VillageChestBlocks.block()),
                         "the village should have built its chest"))
                 .thenExecute(() -> {
-                    helper.assertTrue(village.stockpile().amount(OAK_LOG) == 3, "the chest cost two logs");
+                    helper.assertTrue(village.stockpile().amount(OAK_LOG) == 3, "the chest cost two logs: " + found(helper, village));
                     var menu = openVillageChest(helper, player, village);
                     int goods = village.stockpile().snapshot().size();
                     helper.assertTrue(menu.goods() == goods && menu.pages() == 2 && menu.page() == 0,
@@ -127,7 +127,7 @@ final class StorehouseGameTests {
                     helper.assertTrue(village.storehouse().isPresent()
                                     && helper.getLevel().getBlockState(chestPos(village)).is(VillageChestBlocks.block())
                                     && village.stockpile().amount(OAK_LOG) == 1,
-                            "the village builds its chest again with two more logs");
+                            "the village builds its chest again with two more logs: " + found(helper, village));
                 })
                 .thenExecute(() -> {
                     helper.getLevel().getServer().getPlayerList().remove(player);
@@ -242,6 +242,13 @@ final class StorehouseGameTests {
         var at = helper.absolutePos(CENTER);
         player.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         return player;
+    }
+
+    /** What a wait that ran out found: the logs left, the chest, and who else is in the book (a timeout says nothing by itself). */
+    private static String found(GameTestHelper helper, Village village) {
+        var others = villages(helper).all().stream().filter(other -> !other.id().equals(village.id())).map(Village::name).toList();
+        return village.stockpile().amount(OAK_LOG) + " oak logs, " + village.storehouse().map(Object::toString).orElse("no chest")
+                + ", other villages " + others;
     }
 
     private static BlockPos chestPos(Village village) {

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_test_alone_in_its_batch_starts_on_clear_ground",
+  "environment": "citymustgrow:alone_solo",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 40
+}
