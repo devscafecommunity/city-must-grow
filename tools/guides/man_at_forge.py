@@ -96,6 +96,11 @@ F("apprentice.cold_blows", 2)
 F("apprentice.order_spears", 2)
 F("apprentice.order_days", 6)
 F("apprentice.abandon_days", 3)
+# core.apprentice.SmithsCraft
+F("apprentice.journeyman_price", 90)
+F("apprentice.master_price", 75)
+F("apprentice.pole_worth", 2)
+F("apprentice.whole_worth", 3)
 
 FAMILIES = ["arming_sword", "bastard_sword", "two_handed_sword", "messer", "dagger", "one_handed_axe", "two_handed_axe",
             "mace", "war_hammer", "spear", "pike", "halberd"]
@@ -692,42 +697,61 @@ B.warn(("For {apprentice.abandon_days} days no master of any craft takes you, an
         "Durante {apprentice.abandon_days} dias nenhum mestre de ofício nenhum te toma, e o teu fica a pensar pior de ti."))
 B.page("ranks")
 B.h(("The three ranks", "Os três graus"))
-B.table([2, 6], [("Rank", "Grau"), ("What it gives", "O que dá")], [
-    [("Apprentice", "Aprendiz"), ("This book, and a master who watches your work. Your grips and shafts are common, as anyone's.",
-                                  "Este livro, e um mestre que olha para o teu trabalho. Os teus punhos e hastes são comuns, como os de qualquer um.")],
-    [("Journeyman", "Oficial"), ("At the bench your grips and shafts come out *balanced*: a wrought spear that was common is balanced.",
-                                 "Na bancada os teus punhos e hastes saem de *bom equilíbrio*: uma lança de ferro forjado que era comum fica de bom equilíbrio.")],
-    [("Master", "Mestre"), ("The trade is yours for good, and you are free to learn another. Your grips and shafts are of *good temper*.",
-                            "O ofício é teu para sempre, e ficas livre para aprender outro. Os teus punhos e hastes são de *boa têmpera*.")],
-])
+B.p(("*Apprentice.* This book, and a master who watches your work. Your grips and shafts are common, as anyone's.",
+     "*Aprendiz.* Este livro, e um mestre que olha para o teu trabalho. Os teus punhos e hastes são comuns, como os de qualquer um."))
+B.p(("*Journeyman.* At the bench your grips and shafts come out *balanced*: a wrought spear that was common is balanced. "
+     "Smiths' stalls ask you {apprentice.journeyman_price} emeralds in the hundred, and the armoury buys your work.",
+     "*Oficial.* Na bancada os teus punhos e hastes saem de *bom equilíbrio*: uma lança de ferro forjado que era comum fica de "
+     "bom equilíbrio. As bancas dos ferreiros pedem-te {apprentice.journeyman_price} esmeraldas em cada cem, e o arsenal "
+     "compra o teu trabalho."))
+B.p(("*Master.* The trade is yours for good, and you are free to learn another. Your grips and shafts are of *good temper*, "
+     "the stalls ask you {apprentice.master_price} in the hundred, and any smith greets you as a colleague.",
+     "*Mestre.* O ofício é teu para sempre, e ficas livre para aprender outro. Os teus punhos e hastes são de *boa têmpera*, as "
+     "bancas pedem-te {apprentice.master_price} em cada cem, e qualquer ferreiro te cumprimenta como colega."))
+B.p(("Your rank is written on your sheet, with the statistics.", "O teu grau fica escrito na tua ficha, com as estatísticas."))
 B.p(("If your master dies or gives up the forge, any other smith takes you on where you were.",
      "Se o teu mestre morrer ou largar a forja, qualquer outro ferreiro fica contigo onde estavas."))
+B.h(("Selling to the armoury", "Vender ao arsenal"))
+B.p(("A journeyman or a master may sell a weapon of his own making at any smith's card: hold it and choose to sell. The village "
+     "pays from its own emeralds, and only while the garrison lacks arms or the racks are short.",
+     "Um oficial ou um mestre pode vender uma arma feita por si na ficha de qualquer ferreiro: põe-na na mão e escolhe vender. A "
+     "vila paga das suas esmeraldas, e só enquanto faltarem armas à guarnição ou os cabides estiverem curtos."))
+B.p(("It pays {apprentice.pole_worth} for a common iron head on a shaft and {apprentice.whole_worth} for a weapon of four parts; "
+     "twice that in steel; twice for balanced make, three times for good temper. Nothing for work below common.",
+     "Paga {apprentice.pole_worth} por uma cabeça comum de ferro na sua haste e {apprentice.whole_worth} por uma arma de quatro "
+     "peças; o dobro em aço; o dobro por bom equilíbrio, o triplo por boa têmpera. Nada por trabalho abaixo de comum."))
+B.note(("A spear you leave at the armoury arms a soldier at his next promotion. You are told when one carries it.",
+        "Uma lança que deixas no arsenal arma um soldado na próxima promoção dele. És avisado quando um a leva."))
 B.page("path")
 B.h(("The path", "O caminho"))
-B.p(("{apprentice.chapters} tasks, each teaching one thing. The first {apprentice.apprentice_chapters} make a journeyman.",
-     "{apprentice.chapters} tarefas, cada uma a ensinar uma coisa. As primeiras {apprentice.apprentice_chapters} fazem um oficial."))
-B.table([3, 6], [("Task", "Tarefa"), ("What it asks", "O que pede")], [
-    [("Charcoal and Fire", "Carvão e Lume"), ("Feed [the forge](heating) and light it.", "Dar carvão à [forja](heating) e acendê-la.")],
-    [("The Bellows and the Bloom", "O Fole e a Lupa"),
+B.p(("{apprentice.chapters} tasks, each teaching one thing. The first {apprentice.apprentice_chapters} make a journeyman. What "
+     "each gives in emeralds comes out of the village's chest.",
+     "{apprentice.chapters} tarefas, cada uma a ensinar uma coisa. As primeiras {apprentice.apprentice_chapters} fazem um oficial. "
+     "O que cada uma dá em esmeraldas sai da arca da vila."))
+for task in [
+    (("Charcoal and Fire.", "Carvão e Lume."), ("Feed [the forge](heating) and light it.", "Dar carvão à [forja](heating) e acendê-la.")),
+    (("The Bellows and the Bloom.", "O Fole e a Lupa."),
      ("Work [the bellows](smelting/bellows) {apprentice.pumps} times and draw iron better than poor.",
-      "Dar ao [fole](smelting/bellows) {apprentice.pumps} vezes e tirar ferro melhor do que o pobre.")],
-    [("The Colour of the Iron", "A Cor do Ferro"), ("Take a piece out red, tongs on you.", "Tirar uma peça ao rubro, com a tenaz contigo.")],
-    [("First Blows", "Os Primeiros Golpes"), ("Forge a head with no more than {apprentice.cold_blows} cold blows.",
-                                             "Forjar uma cabeça com {apprentice.cold_blows} golpes a frio, no máximo.")],
-    [("The Quench", "A Têmpera"), ("[Quench](quenching) a part at red.", "[Temperar](quenching) uma peça ao rubro.")],
-    [("The Wheel", "A Mó"), ("[Grind](grinding) an edge keen.", "[Afiar](grinding) um gume até ficar afiado.")],
-    [("A Spear for the Militia", "Uma Lança para a Milícia"),
-     ("Make a whole spear and leave it, through your master, at the armoury.", "Fazer uma lança inteira e deixá-la, pelo teu mestre, no arsenal.")],
-    [("The Journeyman's Road", "A Estrada do Oficial"),
+      "Dar ao [fole](smelting/bellows) {apprentice.pumps} vezes e tirar ferro melhor do que o pobre.")),
+    (("The Colour of the Iron.", "A Cor do Ferro."), ("Take a piece out red, tongs on you.", "Tirar uma peça ao rubro, com a tenaz contigo.")),
+    (("First Blows.", "Os Primeiros Golpes."), ("Forge a head with no more than {apprentice.cold_blows} cold blows.",
+                                              "Forjar uma cabeça com {apprentice.cold_blows} golpes a frio, no máximo.")),
+    (("The Quench.", "A Têmpera."), ("[Quench](quenching) a part at red.", "[Temperar](quenching) uma peça ao rubro.")),
+    (("The Wheel.", "A Mó."), ("[Grind](grinding) an edge keen.", "[Afiar](grinding) um gume até ficar afiado.")),
+    (("A Spear for the Militia.", "Uma Lança para a Milícia."),
+     ("Make a whole spear and leave it, through your master, at the armoury.", "Fazer uma lança inteira e deixá-la, pelo teu mestre, no arsenal.")),
+    (("The Journeyman's Road.", "A Estrada do Oficial."),
      ("Speak with a smith of another village, then make steel. Where there is none, your master sets the task at home.",
-      "Falar com um ferreiro de outra vila, depois fazer aço. Onde não houver, o teu mestre dá a tarefa em casa.")],
-    [("The Garrison's Order", "A Encomenda da Guarnição"),
+      "Falar com um ferreiro de outra vila, depois fazer aço. Onde não houver, o teu mestre dá a tarefa em casa.")),
+    (("The Garrison's Order.", "A Encomenda da Guarnição."),
      ("{apprentice.order_spears} balanced spears of yours within {apprentice.order_days} days, or it begins again.",
-      "{apprentice.order_spears} lanças tuas, de bom equilíbrio, em {apprentice.order_days} dias, ou recomeça.")],
-    [("The Masterpiece", "A Obra-Prima"),
+      "{apprentice.order_spears} lanças tuas, de bom equilíbrio, em {apprentice.order_days} dias, ou recomeça.")),
+    (("The Masterpiece.", "A Obra-Prima."),
      ("An arming sword of steel, balanced or better, all yours. He hands back what fails, as often as it takes.",
-      "Uma espada de uma mão, de aço, de bom equilíbrio ou melhor, toda tua. Ele devolve a que falhar, as vezes que for preciso.")],
-])
+      "Uma espada de uma mão, de aço, de bom equilíbrio ou melhor, toda tua. Ele devolve a que falhar, as vezes que for preciso.")),
+]:
+    (title_en, title_pt), (text_en, text_pt) = task
+    B.p((f"*{title_en}* {text_en}", f"*{title_pt}* {text_pt}"))
 
 # ---- 15. help --------------------------------------------------------------------------------------
 B.chapter("help", ("Troubles and Quick Reference", "Percalços e Consulta Rápida"))

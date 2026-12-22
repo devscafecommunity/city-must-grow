@@ -23,9 +23,10 @@ teste).
 | Efeitos no mundo: relação com o mestre e Conduta pelas recompensas, pela escolha e por abandonar; esmeraldas; prazo visto de 10 em 10 segundos; conversa com o ferreiro de outra vila; mestre «desaparecido» pelo censo | **feito** |
 | Guarnições pelo grau na bancada (o teto de qualidade), obra-prima julgada, profissão | **feito** |
 | Livro pelo caminho: entregue ao ser aceite; sem receita de mesa; sem venda a qualquer um; reposição por 1 esmeralda só a quem é ou foi aprendiz; capítulo «O Aprendiz de Ferreiro» no livro | **feito** |
-| «Um soldado leva a tua lança»: dito ao autor quando a guarnição arma um soldado com uma arma dele | **feito, sem teste** |
+| «Um soldado leva a tua lança»: dito ao autor (se estiver no mundo) quando a guarnição arma um soldado com uma arma dele | **feito** (GameTest pela promoção real de um soldado) |
 | Passar sozinho à tarefa alternativa da viagem | **parcial**: automático só quando o mundo não tem mais nenhuma vila; havendo outras vilas, o jogador diz ao mestre que não há ferreiro («Dizer que não há ferreiro a quem ir») |
-| Arsenal compra armas a oficial/mestre; preço melhor nos ferreiros (`SmithsCraft.price` sem uso); saudação a um colega (falas `greet.*` escritas, nunca ditas); grau na ficha do jogador | **por fazer** |
+| O que a profissão dá: grau na ficha do jogador (estatísticas); preço de colega nas bancas dos ferreiros; saudação do mestre ao seu oficial e de qualquer ferreiro a um mestre; o arsenal compra armas a oficial/mestre com as esmeraldas da vila | **feito** (ecrãs nunca vistos no cliente) |
+| As esmeraldas das recompensas dos capítulos saem do tesouro da vila do mestre | **feito**: paga o que a arca tiver (com a arca vazia o capítulo fecha na mesma, sem esmeraldas); o ouro do viajante não é da vila e é pago por inteiro |
 | Obra-prima alcançada por jogo real a partir do capítulo 9 num GameTest | **por fazer** (os capítulos 1 a 7 são feitos com cliques reais; do 8 ao 10 o teste põe o jogador no capítulo) |
 
 ### Como se faz em jogo
@@ -56,6 +57,8 @@ do diário não serve para aprendizagens).
 | 5b | Ecrãs | Os das missões, sem nada novo: a ficha do mestre e o diário recebem `QuestView`s feitas por `ApprenticeCards`. A fala do mestre aparece na ficha (e fica no chat). | O separador das missões já tinha oferta, passos, escolhas e «decidir»; um ecrã próprio seria o mesmo outra vez. |
 | 5c | «Reputação» | É a **relação com o mestre** (`Acquaintances`), não há reputação por vila: `min_standing`, as recompensas `standing` e o custo de abandonar mexem nela. A Conduta mexe pelos valores do caminho (`conduct`), eixo a eixo. | É o que existe; uma reputação por vila seria um sistema novo. |
 | 5d | Quem é o mestre | O habitante do censo (`InhabitantId` + `VillageId`), não o corpo. | Um mestre longe ou por carregar não está «desaparecido». |
+| 5e | Onde se vende ao arsenal e quem paga | Na ficha de qualquer ferreiro de armas, não só na do mestre (um mestre já não tem mestre). Paga o tesouro da vila desse ferreiro; sem esmeraldas não compra. | A arma vai para o arsenal dessa vila, onde a guarnição se arma. |
+| 5f | Grau na ficha | Uma estatística `craft.<id>` com o lugar do grau, que o cliente escreve por palavras. | Sem campo novo no pacote, sem subir a versão do protocolo. |
 | 6 | Fim de capítulo | Com todos os objetivos feitos, o capítulo **fecha junto do mestre** (`report`). | É onde o mestre fala; e a escolha, quando há, faz-se aí. |
 | 7 | Um de cada vez | No máximo uma aprendizagem; outro ofício só com a **profissão** do atual. Um segundo mestre recusa e diz porquê (`refuse.bound`). | Regra do pedido. |
 | 8 | Abandonar | Permitido, sempre: guarda-se o grau atingido, perdem-se os capítulos desse grau, e durante `abandon_days` (3) **nenhum** mestre de nenhum ofício aceita o jogador; custa `abandon_standing` (10) de reputação na vila do mestre. | Ninguém fica preso; e largar não é uma forma grátis de trocar de ofício. |
@@ -127,11 +130,22 @@ cliques reais nas estações.
 
 ## 5. O que o grau dá
 
-| Grau | Guarnições na bancada | Feito | Por fazer |
-|---|---|---|---|
-| aprendiz | comuns | o livro, uma vez | recompra do livro perdido |
-| oficial | equilibradas | lança de ferro forjado sai equilibrada (era comum) | arsenal compra armas; preço a 90% |
-| mestre | temperadas | espada de aço sem falhas sai temperada (era equilibrada) | preço a 75%; saudação de colega; título na ficha |
+| Grau | Guarnições na bancada | Bancas dos ferreiros | Arsenal | Outros |
+|---|---|---|---|---|
+| aprendiz | comuns | preço inteiro | não compra | o livro, uma vez; reposição por 1 esmeralda |
+| oficial | equilibradas (lança de ferro forjado sai equilibrada; era comum) | 90% | compra | o seu mestre cumprimenta-o |
+| mestre | temperadas (espada de aço sem falhas sai temperada; era equilibrada) | 75% | compra | qualquer ferreiro o cumprimenta como colega; livre para outro ofício |
+
+O grau aparece na ficha do jogador, no separador das estatísticas, como «Ferreiro: Oficial»
+(estatística `craft.<ofício>`, sem mudança de pacote).
+
+**Vender ao arsenal** (ficha de qualquer ferreiro de armas, ação «Vender ao arsenal a arma que tens
+na mão»): só armas feitas pelo próprio, de qualidade comum ou melhor, enquanto o arsenal lhes tiver
+uso (`SmithOrders.wants`: serve uma necessidade da guarnição que nada no arsenal serve, ou o stock
+para venda tem menos de 2) e só se as esmeraldas **da vila** chegarem. O ferreiro recusa com fala
+própria: sem procura, sem dinheiro, ou «não é trabalho teu / não presta». Preço
+(`SmithsCraft.worth`): 2 por arma de haste, 3 por arma de quatro peças; ×2 em aço ou melhor; ×1
+comum, ×2 equilibrada, ×3 temperada, ×4 obra-prima. Uma espada de aço temperada de mestre vale 18.
 
 ## 6. Como acrescentar o próximo ofício
 
@@ -155,4 +169,6 @@ ofícios que já têm cadeia de produção própria.
   leem-se no diário.
 - Os rótulos das ações são compridos para a linha de escolhas da ficha: por ver se cortam.
 - A reposição do livro custa `SmithWares.GUIDE_PRICE` (1 esmeralda): talvez pouco.
-- As esmeraldas das recompensas não saem do tesouro da vila.
+- O desconto de colega vale na **banca** do ferreiro (`WaresStall`); as ofertas vanilla do ferreiro (com `trading.vanilla` ligado) não mudam.
+- A venda ao arsenal não tem teste com uma guarnição que peça armas (só o stock para venda, `SALE_STOCK`); a regra `SmithOrders.wants` tem teste unitário.
+- Quem é avisado de que um soldado leva a sua arma é o jogador com o nome gravado na arma, e só se estiver no mundo nesse momento; nada fica guardado para depois.

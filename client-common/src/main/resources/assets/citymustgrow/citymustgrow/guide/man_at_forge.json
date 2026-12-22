@@ -85,6 +85,10 @@
   "apprentice.order_spears": "2",
   "apprentice.order_days": "6",
   "apprentice.abandon_days": "3",
+  "apprentice.journeyman_price": "90",
+  "apprentice.master_price": "75",
+  "apprentice.pole_worth": "2",
+  "apprentice.whole_worth": "3",
   "family.arming_sword.damage": "6",
   "family.arming_sword.speed": "1.6",
   "family.arming_sword.min": "0.9",
@@ -2404,32 +2408,40 @@
        "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.1"
       },
       {
-       "type": "table",
-       "widths": [
-        2,
-        6
-       ],
-       "header": [
-        "citymustgrow.guide.man_at_forge.apprentice.ranks.2",
-        "citymustgrow.guide.man_at_forge.apprentice.ranks.3"
-       ],
-       "rows": [
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.ranks.4",
-         "citymustgrow.guide.man_at_forge.apprentice.ranks.5"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.ranks.6",
-         "citymustgrow.guide.man_at_forge.apprentice.ranks.7"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.ranks.8",
-         "citymustgrow.guide.man_at_forge.apprentice.ranks.9"
-        ]
-       ]
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.2"
       },
       {
        "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.3"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.4"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.5"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.6"
+      },
+      {
+       "type": "heading",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.7"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.8"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.9"
+      },
+      {
+       "type": "callout",
+       "kind": "note",
        "text": "citymustgrow.guide.man_at_forge.apprentice.ranks.10"
       }
      ]
@@ -2446,57 +2458,44 @@
        "text": "citymustgrow.guide.man_at_forge.apprentice.path.2"
       },
       {
-       "type": "table",
-       "widths": [
-        3,
-        6
-       ],
-       "header": [
-        "citymustgrow.guide.man_at_forge.apprentice.path.3",
-        "citymustgrow.guide.man_at_forge.apprentice.path.4"
-       ],
-       "rows": [
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.5",
-         "citymustgrow.guide.man_at_forge.apprentice.path.6"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.7",
-         "citymustgrow.guide.man_at_forge.apprentice.path.8"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.9",
-         "citymustgrow.guide.man_at_forge.apprentice.path.10"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.11",
-         "citymustgrow.guide.man_at_forge.apprentice.path.12"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.13",
-         "citymustgrow.guide.man_at_forge.apprentice.path.14"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.15",
-         "citymustgrow.guide.man_at_forge.apprentice.path.16"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.17",
-         "citymustgrow.guide.man_at_forge.apprentice.path.18"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.19",
-         "citymustgrow.guide.man_at_forge.apprentice.path.20"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.21",
-         "citymustgrow.guide.man_at_forge.apprentice.path.22"
-        ],
-        [
-         "citymustgrow.guide.man_at_forge.apprentice.path.23",
-         "citymustgrow.guide.man_at_forge.apprentice.path.24"
-        ]
-       ]
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.3"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.4"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.5"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.6"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.7"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.8"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.9"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.10"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.11"
+      },
+      {
+       "type": "paragraph",
+       "text": "citymustgrow.guide.man_at_forge.apprentice.path.12"
       }
      ]
     }

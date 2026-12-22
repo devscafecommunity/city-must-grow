@@ -172,6 +172,12 @@ class GuideBookTruthTest {
         put.fact("apprentice.order_spears", chapters.get("order").goals().getFirst().count());
         put.fact("apprentice.order_days", chapters.get("order").days());
         put.fact("apprentice.abandon_days", path.abandonDays());
+        put.fact("apprentice.journeyman_price", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.JOURNEYMANS_PRICE);
+        put.fact("apprentice.master_price", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.MASTERS_PRICE);
+        put.fact("apprentice.pole_worth", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(
+                armoury.family("spear").orElseThrow(), "wrought_iron", "common"));
+        put.fact("apprentice.whole_worth", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(
+                armoury.family("arming_sword").orElseThrow(), "wrought_iron", "common"));
 
         for (var family : armoury.families()) {
             put.fact("family." + family.id() + ".damage", family.damage());
@@ -527,6 +533,16 @@ class GuideBookTruthTest {
         assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.best(rules, armoury.family("arming_sword").orElseThrow(),
                 armoury.material("steel").orElseThrow(), com.devscafe.citymustgrow.core.apprentice.Rank.MASTER)).isEqualTo("tempered");
         assertThat(assembled("balanced", null, "balanced", null)).isEqualTo("balanced");
+        // "twice that in steel; twice for balanced make, three times for good temper; nothing below common".
+        var spearFamily = armoury.family("spear").orElseThrow();
+        int plainSpear = com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "common");
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "steel", "common")).isEqualTo(2 * plainSpear);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "balanced")).isEqualTo(2 * plainSpear);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "tempered")).isEqualTo(3 * plainSpear);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "rusty")).isZero();
+        // "smiths' stalls ask a journeyman 90 in the hundred, a master 75".
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.price(100, com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN)).isEqualTo(90);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.price(100, com.devscafe.citymustgrow.core.apprentice.Rank.MASTER)).isEqualTo(75);
         // "the first tasks make a journeyman": the spear's chapter is the one that grants it.
         var smithsPath = com.devscafe.citymustgrow.common.apprentice.Crafts.shipped().get(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.ID);
         assertThat(smithsPath.chapters().get(smithsPath.firstOf(com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN) - 1).id()).isEqualTo("spear");
