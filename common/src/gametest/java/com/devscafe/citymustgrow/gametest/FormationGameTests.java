@@ -14,6 +14,8 @@ import com.devscafe.citymustgrow.protocol.FormationCommand;
 import com.devscafe.citymustgrow.protocol.FormationCommand.Group;
 import com.devscafe.citymustgrow.protocol.FormationCommand.Order;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -88,6 +90,22 @@ final class FormationGameTests {
                 fromPost(body(player, post.id()), post))).toList().toString();
     }
 
+    /**
+     * How each of {@code player}'s men stands, for a facing that failed: where he looks, where he is,
+     * whether he is on the move and what he is after. The angles alone do not say why one man turned.
+     */
+    private static String stances(ServerPlayer player) {
+        return bodies(player).stream().map(FormationGameTests::stance).toList().toString();
+    }
+
+    private static String stance(Actor body) {
+        var after = Optional.ofNullable(body.getTarget())
+                .map(foe -> String.format(Locale.ROOT, "after a %s %.1f away", foe.getType().toShortString(), body.distanceTo(foe)))
+                .orElse("after no one");
+        return String.format(Locale.ROOT, "%d at %.1f,%.1f %s %s", (int) body.getYRot(), body.getX(), body.getZ(),
+                body.getNavigation().isInProgress() ? "walking" : "standing", after);
+    }
+
     private static boolean allAtPosts(ServerPlayer player, Retinue retinue, double within) {
         return posts(player, retinue).stream().allMatch(post -> fromPost(body(player, post.id()), post) < within);
     }
@@ -134,7 +152,7 @@ final class FormationGameTests {
                             "one rank where he stood: " + posts);
                     helper.assertTrue(allAtPosts(player, retinue, AT_POST), "they hold it after he left: " + report(player, retinue));
                     helper.assertTrue(bodies(player).stream().allMatch(body -> Math.abs(Mth.wrapDegrees(body.getYRot())) < 20),
-                            "facing his way: " + bodies(player).stream().map(body -> (int) body.getYRot()).toList());
+                            "facing his way: " + stances(player));
                     helper.assertTrue(bodies(player).stream().allMatch(body -> body.distanceTo(player) > 6),
                             "and they did not follow him");
                     TavernGameTests.leave(helper, player);

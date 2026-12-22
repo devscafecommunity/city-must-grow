@@ -24,6 +24,7 @@ public final class CityMustGrowGameTests {
 
     private static final List<Entry> TESTS = List.of(
             new Entry("runtime_answers_debug_command", RuntimeGameTests::runtimeAnswersDebugCommand),
+            new Entry("a_test_alone_in_its_batch_starts_on_clear_ground", AloneGameTests::aTestAloneInItsBatchStartsOnClearGround),
             new Entry("found_command_stores_village", RuntimeGameTests::foundCommandStoresVillage),
             new Entry("the_vanilla_villages_are_ours_under_their_names",
                     GeneratedVillageGameTests::theVanillaVillagesAreOursUnderTheirNames),
@@ -509,7 +510,7 @@ public final class CityMustGrowGameTests {
     public static void registerAll(BiConsumer<ResourceKey<Consumer<GameTestHelper>>, Consumer<GameTestHelper>> registrar) {
         TESTS.forEach(test -> registrar.accept(key(test.name()), helper -> {
             GameTestSupport.quietSquares(helper);
-            test.body().accept(helper);
+            Alone.start(helper, test.name(), test.body());
         }));
     }
 
