@@ -42,15 +42,29 @@ public final class SheetViews {
     private SheetViews() {
     }
 
+    /** The key of the statistic that is a craft's rank ({@code craft.smith}); its value is the rank's place (1 apprentice to 3 master). */
+    public static final String CRAFT = "craft.";
+
     public static PlayerSheetView of(String name, boolean enabled, Sheet sheet, PerkTree tree, List<QuestView> quests) {
+        return of(name, enabled, sheet, tree, quests, Map.of());
+    }
+
+    /**
+     * The same with the crafts the player has a rank in (decision aprendizes): each is a statistic
+     * {@code craft.<id>} whose value is the rank's place, which the client words as a title.
+     */
+    public static PlayerSheetView of(String name, boolean enabled, Sheet sheet, PerkTree tree, List<QuestView> quests,
+                                     Map<String, Integer> crafts) {
         var skills = Arrays.stream(Skill.values()).map(skill -> {
             var progress = sheet.progress(skill);
             return new PlayerSheetView.SkillLine(skill.key(), progress.level(), sheet.xp(skill), progress.into(), progress.span(),
                     sheet.points(tree, skill));
         }).toList();
         var perks = tree.perks().stream().map(perk -> line(sheet, tree, perk)).toList();
-        var stats = STATS.stream().map(tally -> new PlayerSheetView.Stat(tally.key(),
-                tally.practices().stream().mapToLong(sheet::tally).sum())).toList();
+        var stats = new java.util.ArrayList<PlayerSheetView.Stat>();
+        new java.util.TreeMap<>(crafts).forEach((craft, rank) -> stats.add(new PlayerSheetView.Stat(CRAFT + craft, rank)));
+        STATS.forEach(tally -> stats.add(new PlayerSheetView.Stat(tally.key(),
+                tally.practices().stream().mapToLong(sheet::tally).sum())));
         return new PlayerSheetView(name, enabled, sheet.mainLevel(), (int) Math.round(sheet.mainProgress() * THOUSANDTHS),
                 sheet.points(tree), skills, perks, stats, quests);
     }

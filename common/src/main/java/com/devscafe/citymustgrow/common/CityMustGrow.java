@@ -648,7 +648,8 @@ public final class CityMustGrow {
         return com.devscafe.citymustgrow.common.sheet.SheetViews.of(player.getName().getString(),
                 com.devscafe.citymustgrow.common.sheet.Sheets.on(level),
                 com.devscafe.citymustgrow.common.sheet.Sheets.of(level, player.getUUID()),
-                com.devscafe.citymustgrow.core.progression.PerkTree.DEFAULT, quests.journal(player, level).quests());
+                com.devscafe.citymustgrow.core.progression.PerkTree.DEFAULT, quests.journal(player, level).quests(),
+                com.devscafe.citymustgrow.common.apprentice.Apprentices.ranks(player));
     }
 
     /** The players' sheets in their bodies (GameTests). */

@@ -89,6 +89,15 @@ public final class Apprentices {
         return enabled() ? ledger(player.level(), player.getUUID()).rank(craft) : Rank.NONE;
     }
 
+    /** The crafts {@code player} has a rank in, each with the rank's place (1 apprentice to 3 master): the sheet's titles. */
+    public static java.util.Map<String, Integer> ranks(ServerPlayer player) {
+        var ranks = new java.util.TreeMap<String, Integer>();
+        if (enabled()) {
+            ledger(player.level(), player.getUUID()).ranks().forEach((craft, rank) -> ranks.put(craft, rank.ordinal()));
+        }
+        return ranks;
+    }
+
     /** The craft {@code player} is bound to, if its path is still shipped. */
     public static Optional<Craft> craftOf(ServerPlayer player) {
         return ledger(player.level(), player.getUUID()).current().flatMap(now -> Crafts.craft(now.craft()));

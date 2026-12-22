@@ -261,6 +261,9 @@ final class ApprenticeCardGameTests {
             fixture.choose("report");
             helper.assertTrue(fixture.ledger().rank(SmithsCraft.ID) == Rank.JOURNEYMAN && !fixture.now().without()
                     && fixture.emeralds() == 4, "the spear should make a journeyman on the road: " + fixture.ledger());
+            helper.assertTrue(CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats().getFirst()
+                    .equals(new com.devscafe.citymustgrow.protocol.PlayerSheetView.Stat("craft.smith", Rank.JOURNEYMAN.ordinal())),
+                    "the sheet should show the rank: " + CityMustGrow.running().orElseThrow().sheetView(fixture.player()).stats());
             var word = fixture.card(fixture.otherBody());
             helper.assertTrue(word.size() == 1 && word.getFirst().id() == ApprenticeCards.OTHER_MASTER && word.getFirst().asksHere(),
                     "the other village's smith should have the word the journeyman came for: " + word);

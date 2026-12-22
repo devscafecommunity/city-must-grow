@@ -31,4 +31,22 @@ public final class SheetWords {
     public static double fraction(PlayerSheetView.SkillLine skill) {
         return skill.span() == 0 ? 1.0 : Math.clamp((double) skill.into() / skill.span(), 0.0, 1.0);
     }
+
+    /** The statistics that are a craft's rank start with this ({@code craft.smith}); the value is the rank's place. */
+    public static final String CRAFT = "craft.";
+    private static final java.util.List<String> RANKS = java.util.List.of("none", "apprentice", "journeyman", "master");
+
+    /** The lang key of a statistic's name: a craft's is the craft's own name (decision aprendizes). */
+    public static String statKey(String key) {
+        return key.startsWith(CRAFT) ? "citymustgrow.apprentice." + key.substring(CRAFT.length()) + ".name"
+                : "citymustgrow.sheet.stat." + key;
+    }
+
+    /** The lang key of the rank a craft's statistic stands for; empty for a plain number. */
+    public static java.util.Optional<String> rankKey(PlayerSheetView.Stat stat) {
+        if (!stat.key().startsWith(CRAFT)) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of("citymustgrow.apprentice.rank." + RANKS.get(Math.clamp(stat.value(), 0, RANKS.size() - 1)));
+    }
 }
