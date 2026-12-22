@@ -521,10 +521,25 @@ contorno, as cores, o grão, o tamanho na mão e o modelo que as segura.
 
 Por fazer:
 
-- As lanças ainda não se põem em riste como as do vanilla (o componente `kinetic_weapon`).
 - As armas de ferro da primeira vaga (`arming_sword`, `pike`…) continuam com a arte antiga, até
   passarem para este sistema.
 - Os ícones das peças soltas na aba Forja usam a camada no sítio em que fica na arma (um pomo é um
   ponto ao canto); deviam estar centrados.
 - A alabarda na primeira pessoa ocupa bastante do canto: o modelo da lança vanilla foi pensado para
   uma ponta fina.
+
+## 16. Lanças em riste (2026-12-22)
+
+Feedback do jogador: «as lanças vanilla podem ser colocadas para a frente, as nossas não».
+
+| Questão | Decisão | Porquê |
+|---|---|---|
+| Quais | as armas de **haste que estocam**: `WeaponStats.levelled()` = pega `pole` e dano `pierce` (lanças, piques e as alabardas de ponta) | uma alabarda que corta brande-se e a estocada de uma espada é um golpe de braço; nenhuma é levada por uma corrida |
+| Como | a arma leva os componentes da **lança de ferro vanilla**, copiados dela: `kinetic_weapon` (a carga que fere pela velocidade) e `use_effects` (não abranda quem a leva em riste) | nenhum número inventado; o botão de usar põe-na para a frente e a animação é a do vanilla |
+| Golpe | estoca em vez de brandir (`swing_animation` STAB), com a duração que as armas da primeira vaga já usavam (`WeaponItem.stab`, agora um só sítio) | |
+| Alcance | a arma diz o seu alcance (`attack_range`: o do braço mais o dela, o mesmo de antes para o jogador) | quem carrega com ela é perguntado pelo alcance, e só o jogador tem o atributo do braço: **um monstro que apanhasse uma lança nossa e a pusesse em riste parava o servidor** (`Can't find attribute minecraft:entity_interaction_range`). O teste da carga usa um mob de propósito |
+
+O dano da carga é o do vanilla (a base de quem ataca mais a velocidade relativa); a perfuração de
+armadura das nossas regras de golpe não entra, porque o vanilla não pergunta ao item nesse caminho.
+
+![Em riste: a lança de ferro vanilla e a nossa, em terceira e primeira pessoa](img/lancas-em-riste.png)

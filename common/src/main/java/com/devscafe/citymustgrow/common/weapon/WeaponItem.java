@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -26,12 +27,17 @@ import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.EitherHolder;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwingAnimationType;
+import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.item.component.Weapon;
 
 /**
@@ -53,6 +59,10 @@ public final class WeaponItem extends Item {
     /** A bare hand's damage and attacks per second, which the item's modifiers add to. */
     private static final double HAND_DAMAGE = 1.0;
     private static final double HAND_SPEED = 4.0;
+    /** What makes vanilla's spear one set in rest: the charge that strikes by speed, and the hold while it is used. */
+    private static final List<DataComponentType<?>> IN_REST = List.of(DataComponents.KINETIC_WEAPON, DataComponents.USE_EFFECTS);
+    private static final int SHORTEST_STAB_TICKS = 6;
+    private static final double TICKS_PER_SECOND = 20.0;
 
     private static Item item;
     private static volatile HitRules rules = HitRules.DEFAULTS;
@@ -136,7 +146,31 @@ public final class WeaponItem extends Item {
         }
         stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.copyOf(layers),
                 List.of(0xFF000000 | material.tint())));
+        if (stats.levelled()) {
+            level(stack, stats);
+        }
         return Optional.of(stack);
+    }
+
+    /**
+     * Sets a pole weapon that thrusts in rest as vanilla's spear is (the player's word: vanilla's
+     * lances can be put forward): it carries the iron spear's own charge and its hold while used,
+     * and stabs where it swung. It tells its reach itself, the arm's and its own: whoever charges
+     * with it is asked for one, and only a player has an arm's reach to answer with (a monster that
+     * picked one up and levelled it would stop the server).
+     */
+    private static void level(ItemStack stack, WeaponStats stats) {
+        IN_REST.forEach(component -> stack.copyFrom(component, Items.IRON_SPEAR.components()));
+        stack.set(DataComponents.SWING_ANIMATION, stab(stats.attackSpeed()));
+        float reach = (float) (Player.DEFAULT_ENTITY_INTERACTION_RANGE + stats.reach());
+        stack.set(DataComponents.ATTACK_RANGE, new AttackRange(0, reach, 0,
+                reach + Player.CREATIVE_ENTITY_INTERACTION_RANGE_MODIFIER_VALUE, 0, 1));
+    }
+
+    /** A stab in place of the swing, as long as half the time between two blows (and no shorter than a pole's shortest). */
+    public static SwingAnimation stab(double attacksPerSecond) {
+        return new SwingAnimation(SwingAnimationType.STAB,
+                Math.max(SHORTEST_STAB_TICKS, (int) Math.round(TICKS_PER_SECOND / attacksPerSecond / 2)));
     }
 
     /** "Balanced Steel Arming Sword" / "Espada de uma mão de aço, de bom equilíbrio": each language orders it. */

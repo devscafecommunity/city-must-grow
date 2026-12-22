@@ -8,10 +8,12 @@ import com.devscafe.citymustgrow.core.weapon.HitRules;
 import com.devscafe.citymustgrow.core.weapon.Slot;
 import com.devscafe.citymustgrow.core.weapon.WeaponRecipe;
 import io.netty.buffer.Unpooled;
+import java.util.List;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -20,6 +22,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 /**
@@ -27,6 +32,15 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
  * with everything it comes to written on the stack, and its kind of hit matters against armour.
  */
 final class WeaponGameTests {
+
+    /**
+     * The height a charge starts from, the blocks it covers each tick (five a second), the look of
+     * who charges down, and the ticks it is over by (some twenty to come down, and a few more).
+     */
+    private static final int CHARGE_FROM = 9;
+    private static final double CHARGE_STEP = 0.25;
+    private static final float STRAIGHT_DOWN = 90f;
+    private static final int CHARGE_TICKS = 30;
 
     private WeaponGameTests() {
     }
@@ -138,6 +152,79 @@ final class WeaponGameTests {
         pig.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
         pig.setHealth(40);
         return pig;
+    }
+
+    /**
+     * A pole weapon that thrusts is set in rest as vanilla's spear is (the player's feedback: «vanilla
+     * lances can be put forward, ours cannot»): it carries vanilla's own iron spear's
+     * {@code minecraft:kinetic_weapon} and {@code minecraft:use_effects}, so using it holds it out
+     * and a charge strikes with it, and it stabs where it swung. What cuts, or is held in one hand,
+     * is not.
+     */
+    static void aPoleWeaponThatThrustsIsSetInRestAsVanillasSpear(GameTestHelper helper) {
+        var spear = WeaponItem.stack(WeaponRecipe.of("spear", "spear_leaf", "", "shaft_spear", "", "steel", "common", "", 0)).orElseThrow();
+        var pike = WeaponItem.stack(WeaponRecipe.of("pike", "pike_square", "", "shaft_pike", "", "steel", "common", "", 0)).orElseThrow();
+        var vanilla = new ItemStack(Items.IRON_SPEAR);
+        for (var thrusting : List.of(spear, pike)) {
+            helper.assertTrue(vanilla.get(DataComponents.KINETIC_WEAPON).equals(thrusting.get(DataComponents.KINETIC_WEAPON)),
+                    "a spear should be set in rest as vanilla's iron spear, got " + thrusting.get(DataComponents.KINETIC_WEAPON));
+            helper.assertTrue(vanilla.get(DataComponents.USE_EFFECTS).equals(thrusting.get(DataComponents.USE_EFFECTS)),
+                    "a spear held out should slow no more than vanilla's, got " + thrusting.get(DataComponents.USE_EFFECTS));
+            helper.assertTrue(thrusting.getUseAnimation() == ItemUseAnimation.SPEAR, "a spear in use is held as a spear");
+            var swing = thrusting.get(DataComponents.SWING_ANIMATION);
+            helper.assertTrue(swing != null && swing.type() == SwingAnimationType.STAB && swing.duration() > 0, "a spear stabs, got " + swing);
+        }
+        var cutting = WeaponItem.stack(WeaponRecipe.of("halberd", "halberd_glaive", "", "shaft_pole", "", "steel", "common", "", 0))
+                .orElseThrow();
+        for (var other : List.of(WeaponItem.stack(sword()).orElseThrow(), cutting)) {
+            helper.assertTrue(!other.has(DataComponents.KINETIC_WEAPON) && other.getUseAnimation() == ItemUseAnimation.NONE,
+                    "what cuts or is held in one hand is not set in rest: " + WeaponItem.recipe(other));
+            var swing = other.get(DataComponents.SWING_ANIMATION);
+            helper.assertTrue(swing == null || swing.type() != SwingAnimationType.STAB, "and swings as it did, got " + swing);
+        }
+        var player = GameTestSupport.connectPlayer(helper, "Lanceiro");
+        try {
+            player.setItemInHand(InteractionHand.MAIN_HAND, spear);
+            spear.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(player.isUsingItem() && player.getUseItem() == spear, "using a spear should hold it out");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Set in rest it strikes by the charge, with no blow struck, in a mob's hands as in a player's.
+     * A mob has no arm's reach of its own to tell (only a player has the attribute): the weapon
+     * tells its reach itself, or the first monster to pick one up and level it would stop the server.
+     *
+     * <p>Who charges here is a wolf, not a monster: a monster is a threat on the land of the villages
+     * of the tests beside, and their guards and works answer it.
+     */
+    static void aPoleWeaponSetInRestStrikesByTheChargeWhoeverCarriesIt(GameTestHelper helper) {
+        var spear = WeaponItem.stack(WeaponRecipe.of("spear", "spear_leaf", "", "shaft_spear", "", "steel", "common", "", 0)).orElseThrow();
+        var pig = target(helper, 2, 0);
+        var charger = helper.spawnWithNoFreeWill(EntityType.WOLF, 0, CHARGE_FROM, 0);
+        charger.setNoGravity(true);
+        charger.setItemSlot(EquipmentSlot.MAINHAND, spear);
+        charger.startUsingItem(InteractionHand.MAIN_HAND);
+        // The charge: down the test's own column of air onto the pig, stopping short of treading on it.
+        // The look is given again each tick: a mob with nothing to look at looks ahead again.
+        helper.onEachTick(() -> {
+            charger.setXRot(STRAIGHT_DOWN);
+            if (charger.getY() > pig.getY() + pig.getBbHeight() + 1) {
+                charger.setPos(charger.getX(), charger.getY() - CHARGE_STEP, charger.getZ());
+            }
+        });
+        helper.runAfterDelay(CHARGE_TICKS, () -> {
+            float left = pig.getHealth();
+            boolean levelled = charger.isUsingItem();
+            charger.discard();
+            pig.discard();
+            helper.assertTrue(levelled, "a mob should hold a spear out for as long as it means to");
+            helper.assertTrue(left < 40, "the charge should have struck the pig, its health is " + left);
+            helper.succeed();
+        });
     }
 
     static void aThrustGoesThroughArmourThatTurnsACut(GameTestHelper helper) {

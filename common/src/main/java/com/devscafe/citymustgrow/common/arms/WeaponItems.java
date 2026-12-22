@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.arms;
 
 import com.devscafe.citymustgrow.api.CityMustGrowApi;
+import com.devscafe.citymustgrow.common.weapon.WeaponItem;
 import com.devscafe.citymustgrow.core.arms.Armoury;
 import com.devscafe.citymustgrow.core.arms.Proficiency;
 import com.devscafe.citymustgrow.core.arms.Weapon;
@@ -21,12 +22,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ShieldItem;
-import net.minecraft.world.item.SwingAnimationType;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.component.BlocksAttacks;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * The mod's weapons as items (decision armas-e-maos §2), made from the core's {@link Armoury} with
@@ -48,9 +47,6 @@ public final class WeaponItems {
     }
 
     private static final ToolMaterial IRON = ToolMaterial.IRON;
-    /** A two-handed weapon's longer swing when it stabs, at least. */
-    private static final int MIN_STAB_TICKS = 6;
-    private static final double TICKS_PER_SECOND = 20.0;
     private static final double PERCENT = 100.0;
     /** Shields below this much damage are not worn (the vanilla shield's). */
     private static final float SHIELD_WEAR_THRESHOLD = 3f;
@@ -114,8 +110,7 @@ public final class WeaponItems {
                     weapon.reach() + CREATIVE_REACH, HITBOX_MARGIN, MOB_REACH));
         }
         if (weapon.stab()) {
-            int ticks = Math.max(MIN_STAB_TICKS, (int) Math.round(TICKS_PER_SECOND / weapon.speed() / 2));
-            properties.component(DataComponents.SWING_ANIMATION, new SwingAnimation(SwingAnimationType.STAB, ticks));
+            properties.component(DataComponents.SWING_ANIMATION, WeaponItem.stab(weapon.speed()));
         }
         return properties;
     }
