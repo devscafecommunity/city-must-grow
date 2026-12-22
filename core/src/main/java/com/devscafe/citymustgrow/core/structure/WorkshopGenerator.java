@@ -118,13 +118,14 @@ public final class WorkshopGenerator implements StructureGenerator {
         }
         var asked = new StructureRecipe(HouseGenerator.TYPE, HouseGenerator.VERSION, houseWidth, houseDepth, 1,
                 Math.max(1, recipe.beds()), recipe.palette(), seed);
-        if (!(Structures.generate(asked) instanceof Outcome.Built built)) {
+        // The shell: its rooms are furnished last, round the stations the yard has no room for.
+        if (!(new HouseGenerator().shell(asked) instanceof Outcome.Built built)) {
             return new Outcome.Inviable(Phase.MASSING, "no house of " + houseWidth + "x" + houseDepth);
         }
-        var house = built.plan();
-        if (house.front() != yardSide) {
-            return new Outcome.Inviable(Phase.FACADE, "the door looks " + house.front() + ", not into the yard");
+        if (built.plan().front() != yardSide) {
+            return new Outcome.Inviable(Phase.FACADE, "the door looks " + built.plan().front() + ", not into the yard");
         }
+        var house = built.plan();
         int offsetX = yardSide == Facing.WEST ? rows : 0;
         int offsetZ = yardSide == Facing.NORTH ? rows : 0;
         var grid = new Grid(recipe.width(), Math.max(house.grid().height(), WorkYard.HEIGHT + 1), recipe.depth());
@@ -155,7 +156,8 @@ public final class WorkshopGenerator implements StructureGenerator {
             }
             anchors.add(inside.get());
         }
-        var plan = new StructurePlan(recipe, cropped(grid), house.front(), anchors);
+        var plan = Furnishing.furnish(new StructurePlan(recipe, cropped(grid), house.front(), anchors), Furnishing.Use.HOUSE,
+                Phase.FURNISHING.random(recipe.seed()));
         var flaws = VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER, AgentProfile.PLAYER));
         return flaws.isEmpty() ? new Outcome.Built(plan) : new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
     }
