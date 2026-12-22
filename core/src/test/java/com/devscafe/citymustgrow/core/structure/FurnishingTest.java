@@ -85,6 +85,14 @@ class FurnishingTest {
         return cells;
     }
 
+    /** How many of the role stand in the room: on its floor, or at the edge of it. */
+    private static long standing(Grid grid, Furnishing.Room room, Role role) {
+        return cells(grid, role).stream()
+                .filter(cell -> cell[1] == room.y && room.cells.stream()
+                        .anyMatch(spot -> Math.abs(spot.x() - cell[0]) + Math.abs(spot.z() - cell[2]) <= 1))
+                .count();
+    }
+
     private static boolean beside(Grid grid, int[] cell, Role role) {
         for (var side : Facing.values()) {
             if (grid.role(cell[0] + side.dx(), cell[1], cell[2] + side.dz()) == role) {
@@ -195,6 +203,57 @@ class FurnishingTest {
         // Every guest has a room where the storey has the floor for it; a house only where its beds leave a wall room.
         assertThat(dividedTaverns * 10).isGreaterThanOrEqualTo(taverns.size() * 8);
         assertThat(dividedHouses).isGreaterThanOrEqualTo(10);
+    }
+
+    /**
+     * The boards of a wall stand on floor that was walked on, and the pass takes them out of what
+     * is left: the tightest tavern there is (nine wide, a room for each of six guests) is not
+     * furnished past its share.
+     */
+    @Test
+    void a_wall_of_boards_is_counted_in_the_floor_left_to_walk_on() {
+        int divided = 0;
+        for (var palette : PALETTES) {
+            for (long seed = 1; seed <= 10; seed++) {
+                var recipe = new StructureRecipe(TavernGenerator.TYPE, TavernGenerator.VERSION, 9, 11, 1, 6, palette, seed);
+                var plan = ((Outcome.Built) Structures.generate(recipe)).plan();
+                divided += cells(plan.grid(), Role.PARTITION).isEmpty() ? 0 : 1;
+                assertThat(Measures.of(plan).get(Measures.FREE_FLOOR)).as(recipe.id() + "\n" + plan.grid().render())
+                        .isGreaterThanOrEqualTo(Furnishing.ROOM_TO_WALK);
+            }
+        }
+        assertThat(divided).isGreaterThanOrEqualTo(10);
+    }
+
+    /**
+     * A bedroom keeps what its sleepers own: a chest at the foot of a bed or a table at its head,
+     * and where neither has room (beds side by side with the wall at their heads: a chest at a
+     * foot would shut one of them in) one chest by a wall for them all. So it is behind a wall of
+     * boards too, whose door is the room's way in. Never more chests than beds.
+     */
+    @Test
+    void a_bedroom_keeps_a_chest_by_the_wall_where_no_bed_has_room_for_one() {
+        int bedrooms = 0;
+        int kept = 0;
+        var all = new ArrayList<>(taverns());
+        all.addAll(crowded());
+        for (var plan : all) {
+            var grid = plan.grid();
+            var rooms = Furnishing.rooms(plan);
+            int ground = rooms.stream().mapToInt(room -> room.y).min().orElseThrow();
+            for (var room : rooms) {
+                if (room.y == ground || room.beds.isEmpty()) {
+                    continue;
+                }
+                long chests = standing(grid, room, Role.CHEST);
+                assertThat(chests).as(plan.recipe().id() + "\n" + grid.render()).isLessThanOrEqualTo(room.beds.size());
+                bedrooms++;
+                kept += chests + standing(grid, room, Role.TABLE) > 0 ? 1 : 0;
+            }
+        }
+        // What is left bare is a room one cell wide: anything put in it would stand in the way to the bed.
+        assertThat(bedrooms).isGreaterThan(300);
+        assertThat(kept * 100).isGreaterThanOrEqualTo(bedrooms * 85);
     }
 
     @Test

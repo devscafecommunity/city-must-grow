@@ -198,9 +198,7 @@ public final class Furnishing {
             // No chimney to lay a fire under (a flat roof): a closed oven against a wall, under a hood.
             oven(room);
         }
-        for (var bed : room.beds) {
-            bedside(room, bed);
-        }
+        boolean bedsides = bedsides(room);
         if (living) {
             var table = table(room, wealth >= 1 && room.cells.size() >= 20, wealth >= 1);
             // The oven by the work table, in a house whose fire is an open one.
@@ -218,6 +216,10 @@ public final class Furnishing {
             // A passage, or the landing the guests' rooms open onto.
             runner(passage(room), room);
         } else {
+            if (!bedsides) {
+                // Beds side by side with the wall at their heads: a chest at a foot would shut one in.
+                chest(room);
+            }
             if (wealth >= 2) {
                 // A writing table by the wall.
                 table(room, false, false);
@@ -235,9 +237,7 @@ public final class Furnishing {
 
     /** A hall: the council's table in the middle of its great room, the archive along its walls. */
     private void hall(Room room, boolean great) {
-        for (var bed : room.beds) {
-            bedside(room, bed);
-        }
+        bedsides(room);
         if (great) {
             var table = council(room, 5);
             shelves(room, 2);
@@ -261,9 +261,7 @@ public final class Furnishing {
 
     /** A garrison: a chest at the foot of each bunk, the mess table, the stores. */
     private void garrison(Room room) {
-        for (var bed : room.beds) {
-            bedside(room, bed);
-        }
+        bedsides(room);
         if (room.cells.size() >= 12) {
             if (council(room, 3).isEmpty()) {
                 table(room, true, true);
@@ -734,13 +732,25 @@ public final class Furnishing {
         }
     }
 
-    /** A chest at the foot of the bed; a table at its head where the foot has no room, and in a richer house as well. */
-    private void bedside(Room room, Anchor bed) {
+    /** What each sleeper of the room keeps by the bed; whether any of them has it. */
+    private boolean bedsides(Room room) {
+        boolean any = false;
+        for (var bed : room.beds) {
+            any |= bedside(room, bed);
+        }
+        return any;
+    }
+
+    /**
+     * A chest at the foot of the bed; a table at its head where the foot has no room, and in a
+     * richer house as well. Whether the bed got either.
+     */
+    private boolean bedside(Room room, Anchor bed) {
         var foot = new Spot(bed.x(), bed.z());
         var away = bed.facing().rotated(2);
         boolean chest = place(room, List.of(new Piece(foot.towards(away), Role.CHEST, away)));
         if (chest && wealth == 0) {
-            return;
+            return true;
         }
         var head = foot.towards(bed.facing());
         for (var side : List.of(bed.facing().rotated(1), bed.facing().rotated(3))) {
@@ -748,9 +758,22 @@ public final class Furnishing {
                 if (wealth >= 2) {
                     light(room, head.towards(side));
                 }
-                return;
+                return true;
             }
         }
+        return chest;
+    }
+
+    /** One chest against a wall, with the floor before it kept to open it from. */
+    private boolean chest(Room room) {
+        for (var spot : ordered(room)) {
+            var into = spot.wall().rotated(2);
+            if (place(room, List.of(new Piece(spot.at(), Role.CHEST, into)))) {
+                keep(spot.at().towards(into), room.y);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
