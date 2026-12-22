@@ -85,12 +85,16 @@ class FurnishingTest {
         return cells;
     }
 
-    /** How many of the role stand in the room: on its floor, or at the edge of it. */
-    private static long standing(Grid grid, Furnishing.Room room, Role role) {
+    /** Those of the role that stand in the room: on its floor, or at the edge of it. */
+    private static List<int[]> in(Grid grid, Furnishing.Room room, Role role) {
         return cells(grid, role).stream()
                 .filter(cell -> cell[1] == room.y && room.cells.stream()
                         .anyMatch(spot -> Math.abs(spot.x() - cell[0]) + Math.abs(spot.z() - cell[2]) <= 1))
-                .count();
+                .toList();
+    }
+
+    private static long standing(Grid grid, Furnishing.Room room, Role role) {
+        return in(grid, room, role).size();
     }
 
     private static boolean beside(Grid grid, int[] cell, Role role) {
@@ -254,6 +258,47 @@ class FurnishingTest {
         // What is left bare is a room one cell wide: anything put in it would stand in the way to the bed.
         assertThat(bedrooms).isGreaterThan(300);
         assertThat(kept * 100).isGreaterThanOrEqualTo(bedrooms * 85);
+    }
+
+    /**
+     * The chest a bedroom keeps by its wall opens onto free floor: what is put after it (a writing
+     * table, a case of books) does not go before it. Not so the chest at the foot of a bed, which
+     * has the bed behind it and is opened from beside.
+     */
+    @Test
+    void the_chest_by_a_bedroom_wall_opens_onto_free_floor() {
+        int chests = 0;
+        var all = new ArrayList<>(crowded());
+        // The widest taverns, in every tier: where a guest's room has the wall for a table and a case of books too.
+        for (var palette : PALETTES) {
+            for (int beds = 2; beds <= 4; beds += 2) {
+                for (long seed = 1; seed <= 10; seed++) {
+                    var recipe = new StructureRecipe(TavernGenerator.TYPE, TavernGenerator.VERSION, 13, 15, 1, beds, palette, seed);
+                    all.add(((Outcome.Built) Structures.generate(recipe)).plan());
+                }
+            }
+        }
+        for (var plan : all) {
+            var grid = plan.grid();
+            var rooms = Furnishing.rooms(plan);
+            int ground = rooms.stream().mapToInt(room -> room.y).min().orElseThrow();
+            for (var room : rooms) {
+                if (room.y == ground || room.beds.isEmpty()) {
+                    continue;
+                }
+                for (var chest : in(grid, room, Role.CHEST)) {
+                    var front = grid.facing(chest[0], chest[1], chest[2]);
+                    if (!grid.role(chest[0] - front.dx(), chest[1], chest[2] - front.dz()).solid()) {
+                        continue;
+                    }
+                    chests++;
+                    assertThat(grid.role(chest[0] + front.dx(), chest[1], chest[2] + front.dz()).matter())
+                            .as(plan.recipe().id() + " chest at " + chest[0] + " " + chest[1] + " " + chest[2] + "\n" + grid.render())
+                            .isEqualTo(Role.Matter.OPEN);
+                }
+            }
+        }
+        assertThat(chests).isGreaterThan(50);
     }
 
     @Test

@@ -124,8 +124,9 @@ os pés para o meio do piso, e a parede tirava-lhes o caminho.
 Num quarto estreito as camas ficam lado a lado, de cabeceira para a parede: os pés de cada uma são o
 seu único acesso, e uma arca aí fechava a cama (a passagem recusa-a, e bem). Esses quartos ficavam
 sem nada: 71 de 178 quartos de hóspedes e 13 de 27 quartos de casa atrás de uma parede. Onde nenhuma
-cama fica com arca nem mesa, o quarto leva **uma arca encostada a uma parede** (`Furnishing.chest`).
-Nunca há mais arcas do que camas.
+cama fica com arca nem mesa, o quarto leva **uma arca encostada a uma parede** (`Furnishing.chest`),
+com o chão diante dela guardado: sem isso, em 4 de 428 quartos a mesa de escrever ou a estante que
+vêm depois ficavam à frente da arca. Nunca há mais arcas do que camas.
 
 | Quartos com arca ou mesa (atrás de uma parede de tábuas) | Antes | Agora |
 |---|---|---|

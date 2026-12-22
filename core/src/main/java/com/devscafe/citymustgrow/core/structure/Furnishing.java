@@ -758,10 +758,12 @@ public final class Furnishing {
         return chest;
     }
 
-    /** One chest against a wall of the room, at the first place that takes it. */
+    /** One chest against a wall of the room, at the first place that takes it, the floor it opens onto kept free. */
     private void chest(Room room) {
         for (var spot : ordered(room)) {
-            if (place(room, List.of(new Piece(spot.at(), Role.CHEST, spot.wall().rotated(2))))) {
+            var into = spot.wall().rotated(2);
+            if (place(room, List.of(new Piece(spot.at(), Role.CHEST, into)))) {
+                keep(spot.at().towards(into), room.y);
                 return;
             }
         }
