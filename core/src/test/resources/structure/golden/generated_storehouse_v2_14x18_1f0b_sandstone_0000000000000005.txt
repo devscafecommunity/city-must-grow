@@ -1,4 +1,4 @@
-citymustgrow:generated/storehouse/v1/14x18/1f0b/sandstone/0000000000000005
+citymustgrow:generated/storehouse/v2/14x18/1f0b/sandstone/0000000000000005
 front SOUTH
 y=0
 ,,,,,,,,,,,,,,
@@ -23,18 +23,18 @@ y=1
 ______________
 ___sssssssss__
 _P_MmmmmmmmMs_
-_y_mzz___yyms_
-___mzz___yyms_
+_y_m{{___yyms_
+___m{{___yyms_
 _P_myy___yyms_
-_z_myy___zymm_
-___m_y___zyms_
-___D_____zyms_
-_P_m_y___zyms_
-_z_myy___zymm_
-_y_myy___yyms_
-_P_mzz___yyms_
-_z_m_______ms_
-___m_______ms_
+_{_myy___{ymm_
+___m_y___{yms_
+___D_____{yms_
+_P_m_y~__{yms_
+_{_myy+__{ymm_
+_y_myy~__yyms_
+_P_m{{___yyms_
+_{_m______0ms_
+___m______[ms_
 _P_MmMDDMmmMs_
 ___sM____Mss__
 ______________

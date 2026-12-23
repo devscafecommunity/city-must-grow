@@ -1,4 +1,4 @@
-citymustgrow:generated/garrison/v1/21x17/2f10b/oak_brick/0000000000000003
+citymustgrow:generated/garrison/v2/21x17/2f10b/oak_brick/0000000000000003
 front EAST
 [Anchor[kind=ENTRANCE, x=5, y=1, z=7, facing=EAST], Anchor[kind=BED, x=3, y=1, z=14, facing=WEST], Anchor[kind=BED, x=3, y=1, z=13, facing=WEST], Anchor[kind=BED, x=3, y=6, z=14, facing=EAST], Anchor[kind=BED, x=3, y=6, z=13, facing=EAST], Anchor[kind=BED, x=3, y=6, z=12, facing=EAST], Anchor[kind=BED, x=3, y=6, z=11, facing=EAST], Anchor[kind=BED, x=3, y=6, z=10, facing=EAST], Anchor[kind=BED, x=3, y=6, z=9, facing=EAST], Anchor[kind=BED, x=3, y=6, z=8, facing=EAST], Anchor[kind=BED, x=4, y=6, z=3, facing=NORTH], Anchor[kind=LIGHT, x=4, y=1, z=2, facing=WEST], Anchor[kind=LIGHT, x=4, y=1, z=14, facing=WEST], Anchor[kind=LIGHT, x=2, y=6, z=14, facing=WEST], Anchor[kind=LIGHT, x=3, y=6, z=3, facing=WEST], Anchor[kind=MUSTER, x=13, y=1, z=8, facing=WEST], Anchor[kind=LOOKOUT, x=18, y=8, z=2, facing=EAST]]
 y=0
@@ -22,19 +22,19 @@ y=0
 y=1
 _______..............
 _MmmmMWWWPWWWPWWWMmM.
-_m_z*m_P...smmmmmmmm.
-_m___m_r.........MmM.
+_m[{*m_P...smmmmmmmm.
+_m0__m_r.........MmM.
 &m___m_r...........W.
 _mf__m_P...........W.
 _m/__m__...........W.
 _m___D__...........M.
-_m___m__....P......q.
-&m___m_r.......P...q.
-&m___m_r...........M.
-_mz__m_P.......P...P.
-_Cz__m_r...........W.
+_m__~m__....P......q.
+&m_~+m_r.......P...q.
+&m__+m_r...........M.
+_m{_~m_P.......P...P.
+_C{__m_r...........W.
 _mBb_m_rP__P...P...W.
-_mBb*m_Pzzzy.......W.
+_mBb*m_P{{{y.......W.
 _MmmmMWWWWWWWPWWWPWW.
 _______..............
 y=2
@@ -47,7 +47,7 @@ _#/__#_P...........W.
 hm___mh_...........W.
 _#___d__...........M.
 hm___mh_....P......_.
-_#___#__.......y..._.
+_#__?#__.......y..._.
 hm___mh_...........M.
 _#___#_P.......y...P.
 _C___mh_...........W.

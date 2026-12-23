@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v6/7x11/2f4b/oak_brick/0000000000000002
+citymustgrow:generated/house/v7/7x11/2f4b/oak_brick/0000000000000002
 front NORTH
 y=0
 ,,,,,,,
@@ -15,13 +15,13 @@ y=0
 y=1
 _______
 _PSDSP_
-_S*__S&
-_S___S_
-&S___S&
-_S__fS_
-_C__/S_
+_S*::S&
+_S~::S_
+&S+::S&
+_S~_fS_
+_C!_/S_
 _Sb__S_
-_SB__S_
+_SB+]S_
 _PSSSP_
 _______
 y=2
@@ -29,11 +29,11 @@ _______
 _PWdWP_
 hW___Wh
 _#___#_
-hW___Wh
+hWL__Wh
 _#__/#_
 _C___Wh
 _#___#_
-hW___Wh
+hW_?]Wh
 _PW#WP_
 _______
 y=3
@@ -43,7 +43,7 @@ _W___W_
 _W___W_
 _W__/W_
 _W___W_
-_C___W_
+_C`__W_
 _W___W_
 _W___W_
 _PWWWP_
@@ -77,9 +77,9 @@ _______
 _PWWWP_
 _WB__W_
 _Wb__W_
-_W___W_
-_W___W_
-_C___W_
+_W::_W_
+_W::_W_
+_C::_W_
 _Wbb_W_
 _WBB*W_
 _PWWWP_

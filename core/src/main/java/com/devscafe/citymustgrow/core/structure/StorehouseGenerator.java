@@ -33,7 +33,7 @@ import java.util.Set;
 public final class StorehouseGenerator implements StructureGenerator {
 
     public static final String TYPE = "storehouse";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     /** The shortest side, overhangs included: a hall of five inside, under a roof that overhangs it. */
     public static final int MIN_SIZE = 9;
     /** The longest side, overhangs included. */
@@ -309,7 +309,11 @@ public final class StorehouseGenerator implements StructureGenerator {
                         mirrored.anchors().stream().map(Anchor::transposed).toList())
                 : mirrored;
         var flaws = VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER, AgentProfile.PLAYER));
-        return flaws.isEmpty() ? new Outcome.Built(plan) : new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        if (!flaws.isEmpty()) {
+            return new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        }
+        // Sound as it stands; then what furnishes its rooms, which leaves it so.
+        return new Outcome.Built(Furnishing.furnish(plan, Furnishing.Use.STOREHOUSE, Phase.FURNISHING.random(recipe.seed())));
     }
 
     /** The side door onto the porch: in the window's place nearest the middle of the long wall. */
@@ -833,7 +837,7 @@ public final class StorehouseGenerator implements StructureGenerator {
             }
             used.add(best);
             lanterns.add(best);
-            grid.set(best.x(), y, best.z(), Role.BARREL);
+            grid.set(best.x(), y, best.z(), Role.CRATE);
             grid.set(best.x(), y + 1, best.z(), Role.LANTERN);
             anchors.add(new Anchor(Anchor.Kind.LIGHT, best.x(), y + 1, best.z(), Facing.NORTH));
             anchors.add(new Anchor(Anchor.Kind.STORAGE, best.x(), y, best.z(), Facing.NORTH));
@@ -862,7 +866,7 @@ public final class StorehouseGenerator implements StructureGenerator {
                             }
                             hayed = true;
                         } else {
-                            grid.set(column, y, along, Role.BARREL);
+                            grid.set(column, y, along, Role.CRATE);
                             anchors.add(new Anchor(Anchor.Kind.STORAGE, column, y, along, Facing.NORTH));
                         }
                     }
@@ -888,13 +892,13 @@ public final class StorehouseGenerator implements StructureGenerator {
             }
             int fromDoor = Math.abs(z - doors.side());
             if (fromDoor == 2) {
-                grid.set(x, 1, z, Role.BARREL);
+                grid.set(x, 1, z, Role.CRATE);
                 grid.set(x, 2, z, Role.LANTERN);
                 anchors.add(new Anchor(Anchor.Kind.LIGHT, x, 2, z, Facing.NORTH));
             } else if (fromDoor > 2 && pick == 0) {
                 grid.set(x, 1, z, Role.HAY);
             } else if (fromDoor > 2 && pick == 1) {
-                grid.set(x, 1, z, Role.BARREL);
+                grid.set(x, 1, z, Role.CRATE);
             }
         }
     }

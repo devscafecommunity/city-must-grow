@@ -1,4 +1,4 @@
-citymustgrow:generated/garrison/v1/21x25/1f12b/birch/0000000000000005
+citymustgrow:generated/garrison/v2/21x25/1f12b/birch/0000000000000005
 front NORTH
 [Anchor[kind=ENTRANCE, x=11, y=1, z=19, facing=NORTH], Anchor[kind=BED, x=2, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=3, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=4, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=5, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=6, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=18, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=17, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=16, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=7, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=15, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=14, y=1, z=21, facing=SOUTH], Anchor[kind=BED, x=8, y=1, z=21, facing=SOUTH], Anchor[kind=LIGHT, x=18, y=1, z=20, facing=SOUTH], Anchor[kind=LIGHT, x=2, y=1, z=20, facing=SOUTH], Anchor[kind=MUSTER, x=10, y=1, z=9, facing=SOUTH], Anchor[kind=LOOKOUT, x=18, y=6, z=2, facing=NORTH]]
 y=0
@@ -42,15 +42,15 @@ y=1
 .P.................P.
 .P.................P.
 .PyP...............P.
-.Pz_...............P.
-.Pz_...............P.
-.PzP...............P.
+.P{_...............P.
+.P{_...............P.
+.P{P...............P.
 .PPrrPrPrr___PrPrrPP.
 _P_________________P_
 _MmmmmmmmmmDmmmmmmmM_
 _m*_______________*m_
 _mbbbbbbb_____bbbbbm_
-_mBBBBBBBzz__zBBBBBm_
+_mBBBBBBB{{__{BBBBBm_
 _MmmmmCmmmmmmmmmmmmM_
 __&__&____&___&&&&___
 y=2

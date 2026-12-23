@@ -1,4 +1,4 @@
-citymustgrow:generated/church/v2/7x11/1f0b/oak/0000000000000001
+citymustgrow:generated/church/v3/7x11/1f0b/oak/0000000000000001
 front NORTH
 y=0
 ,,nnn,,
@@ -17,9 +17,9 @@ y=1
 .......
 mMMDMMm
 .ML_LM.
-.M___M.
-.M/_/M.
-mM___Mm
+.M_:_M.
+.M/:/M.
+mM_:_Mm
 .MtttM.
 .MtMtM.
 mMMMMMm

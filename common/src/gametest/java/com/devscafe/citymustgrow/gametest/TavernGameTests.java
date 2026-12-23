@@ -194,17 +194,22 @@ final class TavernGameTests {
         helper.assertTrue(raised.isPresent() && raised.getAsInt() > 200, "the tavern goes up: " + raised);
         stands(helper, town);
         var lot = town.lot();
+        int kegs = 0;
         int barrels = 0;
         int counters = 0;
         int chairs = 0;
         for (var pos : BlockPos.betweenClosed(origin.offset(0, 1, 0), origin.offset(lot.width() - 1, 1, lot.depth() - 1))) {
             var state = level.getBlockState(pos);
+            // A keg is a log stood on end behind the bar, one block high: a post of the wall goes on up.
+            kegs += state.is(Blocks.SPRUCE_LOG) && level.getBlockState(pos.above()).isAir() ? 1 : 0;
             barrels += state.is(Blocks.BARREL) ? 1 : 0;
             counters += state.getBlock() instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.TOP ? 1 : 0;
             chairs += state.getBlock() instanceof StairBlock ? 1 : 0;
         }
-        helper.assertTrue(barrels >= 2 && counters >= 3 && chairs >= 2,
-                "the taproom has its bar and a table: " + barrels + " barrels, " + counters + " slabs, " + chairs + " stairs");
+        helper.assertTrue(kegs >= 2 && counters >= 3 && chairs >= 2,
+                "the taproom has its bar and a table: " + kegs + " kegs, " + counters + " slabs, " + chairs + " stairs");
+        // A barrel is a fisherman's job site: one behind the bar would make a fisherman of whoever passed.
+        helper.assertTrue(barrels == 0, "no barrel stands in the taproom: " + barrels);
 
         mod.taverns().keep(level);
         var spot = keeperSpot(helper, town);

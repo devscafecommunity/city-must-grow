@@ -14,7 +14,8 @@ import java.util.function.ToIntFunction;
  * under them and a plate of the frame's wood over them, windows at an even beat along its walls, a
  * gable roof with its ridge along the longer side that overhangs every wall by one (eaves at the
  * sides, a verge at the gable ends; a flat roof in a palette that builds flat), a chimney in a side wall that stands over the ridge, bushes at the foot of the walls in
- * the overhang's shelter, a door, as many beds as it is asked for and the lights its rooms need. It may have a second floor, reached by a flight of stairs along a
+ * the overhang's shelter, a door, as many beds as it is asked for, the lights its rooms need and
+ * what furnishes them ({@link Furnishing}). It may have a second floor, reached by a flight of stairs along a
  * wall; its beds then go upstairs first.
  *
  * <p>Its bottom layer takes the place of the land's top block, as a lot has it: the floor is level
@@ -33,7 +34,7 @@ import java.util.function.ToIntFunction;
 public final class HouseGenerator implements StructureGenerator {
 
     public static final String TYPE = "house";
-    public static final int VERSION = 6;
+    public static final int VERSION = 7;
     /** Walls included: a room of three by three. */
     public static final int MIN_SIZE = 5;
     public static final int MAX_SIZE = 15;
@@ -413,6 +414,17 @@ public final class HouseGenerator implements StructureGenerator {
 
     @Override
     public Outcome generate(StructureRecipe recipe) {
+        var shell = shell(recipe);
+        return shell instanceof Outcome.Built built
+                ? new Outcome.Built(Furnishing.furnish(built.plan(), Furnishing.Use.HOUSE, Phase.FURNISHING.random(recipe.seed())))
+                : shell;
+    }
+
+    /**
+     * The house before its rooms are furnished: walls, roof, door, stairs, beds and lights. What a
+     * structure made of a house (a tavern) starts from, to furnish it its own way.
+     */
+    Outcome shell(StructureRecipe recipe) {
         if (!recipe.type().equals(TYPE) || recipe.version() != VERSION) {
             return new Outcome.Inviable(Phase.PROGRAM, "not a house of version " + VERSION);
         }

@@ -22,11 +22,11 @@ class StorehouseGoldenTest {
 
     static List<StructureRecipe> recipes() {
         return List.of(
-                new StructureRecipe("storehouse", 1, 9, 13, 1, 0, "oak", 1L),
-                new StructureRecipe("storehouse", 1, 12, 16, 1, 0, "spruce_stone", 2L),
-                new StructureRecipe("storehouse", 1, 17, 13, 2, 0, "oak_brick", 3L),
-                new StructureRecipe("storehouse", 1, 15, 21, 2, 0, "dark_oak", 4L),
-                new StructureRecipe("storehouse", 1, 14, 18, 1, 0, "sandstone", 5L));
+                new StructureRecipe("storehouse", 2, 9, 13, 1, 0, "oak", 1L),
+                new StructureRecipe("storehouse", 2, 12, 16, 1, 0, "spruce_stone", 2L),
+                new StructureRecipe("storehouse", 2, 17, 13, 2, 0, "oak_brick", 3L),
+                new StructureRecipe("storehouse", 2, 15, 21, 2, 0, "dark_oak", 4L),
+                new StructureRecipe("storehouse", 2, 14, 18, 1, 0, "sandstone", 5L));
     }
 
     @ParameterizedTest

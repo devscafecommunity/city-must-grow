@@ -1,4 +1,4 @@
-citymustgrow:generated/garrison/v1/11x13/1f3b/oak/0000000000000001
+citymustgrow:generated/garrison/v2/11x13/1f3b/oak/0000000000000001
 front NORTH
 [Anchor[kind=ENTRANCE, x=4, y=1, z=7, facing=NORTH], Anchor[kind=BED, x=8, y=1, z=9, facing=SOUTH], Anchor[kind=BED, x=7, y=1, z=9, facing=SOUTH], Anchor[kind=BED, x=6, y=1, z=9, facing=SOUTH], Anchor[kind=LIGHT, x=2, y=1, z=8, facing=SOUTH], Anchor[kind=MUSTER, x=5, y=1, z=4, facing=SOUTH]]
 y=0
@@ -26,7 +26,7 @@ _PP___rrPP_
 _MmmDmmmmM_
 _m*______m_
 _m____bbbm_
-_mzz__BBBm_
+_m{{_+BBBm_
 _MmmCmmmmM_
 __&&__&____
 y=2

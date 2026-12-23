@@ -91,9 +91,9 @@ class StorehouseGeneratorTest {
             assertThat(Houses.cells(grid, Role.DOOR_LOWER)).as(what).hasSize(porch ? 3 : 2);
             assertThat(Houses.cells(grid, Role.DOOR_UPPER)).as(what).hasSize(porch ? 3 : 2);
             assertThat(Houses.cells(grid, Role.HAY)).as(what).isNotEmpty();
-            assertThat(Houses.cells(grid, Role.BARREL)).as(what).isNotEmpty();
+            assertThat(Houses.cells(grid, Role.CRATE)).as(what).isNotEmpty();
             assertThat(plan.anchors(Anchor.Kind.STORAGE)).as(what).isNotEmpty()
-                    .allMatch(store -> grid.role(store.x(), store.y(), store.z()) == Role.BARREL);
+                    .allMatch(store -> grid.role(store.x(), store.y(), store.z()) == Role.CRATE);
             assertThat(plan.anchors(Anchor.Kind.LIGHT)).as(what).isNotEmpty()
                     .allMatch(light -> grid.role(light.x(), light.y(), light.z()) == Role.LANTERN);
         }
@@ -209,7 +209,7 @@ class StorehouseGeneratorTest {
                 }
             }
             assertThat(roles).as(what).contains(Role.MASONRY, Role.DRESSED, Role.MASONRY_STAIR, Role.CORBEL, Role.BEAM,
-                    Role.GABLE, Role.ROOF, Role.WINDOW, Role.HAY, Role.BARREL, Role.LANTERN, Role.DOOR_LOWER);
+                    Role.GABLE, Role.ROOF, Role.WINDOW, Role.HAY, Role.CRATE, Role.LANTERN, Role.DOOR_LOWER);
             assertThat(roles.size()).as(what).isGreaterThanOrEqualTo(19);
         }
         // Long walls get buttresses at their beat.
@@ -346,7 +346,7 @@ class StorehouseGeneratorTest {
             }
             assertThat(Houses.cells(grid, Role.FLOOR).stream().filter(cell -> cell.y() == deck)).as(what).isNotEmpty();
             // Stores and lanterns upstairs too.
-            assertThat(Houses.cells(grid, Role.BARREL).stream().map(Houses.Cell::y)).as(what).contains(1, deck + 1);
+            assertThat(Houses.cells(grid, Role.CRATE).stream().map(Houses.Cell::y)).as(what).contains(1, deck + 1);
             assertThat(Houses.cells(grid, Role.LANTERN).stream().map(Houses.Cell::y)).as(what).contains(deck + 2);
             // The loft hatch and its hoist over the cart doors.
             assertThat(Houses.cells(grid, Role.GATE)).as(what).hasSize(2).allMatch(gate -> gate.y() == deck + 1);

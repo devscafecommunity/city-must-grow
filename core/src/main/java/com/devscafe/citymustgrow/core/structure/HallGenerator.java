@@ -42,7 +42,7 @@ import java.util.List;
 public final class HallGenerator implements StructureGenerator {
 
     public static final String TYPE = "hall";
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     public static final int MIN_SIZE = 11;
     public static final int MAX_SIZE = 41;
     public static final int MAX_GRADE = 3;
@@ -135,7 +135,11 @@ public final class HallGenerator implements StructureGenerator {
             return drafted;
         }
         var flaws = VoxelValidator.check(built.plan(), List.of(AgentProfile.VILLAGER, AgentProfile.PLAYER));
-        return flaws.isEmpty() ? built : new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        if (!flaws.isEmpty()) {
+            return new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        }
+        // Sound as it stands; then the council's table and the archive, which leave it so.
+        return new Outcome.Built(Furnishing.furnish(built.plan(), Furnishing.Use.HALL, Phase.FURNISHING.random(recipe.seed())));
     }
 
     /** The seat a recipe gives, before its cells are checked. */
@@ -774,7 +778,7 @@ public final class HallGenerator implements StructureGenerator {
             for (int i = 0; i < 3; i++) {
                 int x = corner[0] + (i == 1 ? corner[2] : 0);
                 int z = corner[1] + (i == 2 ? corner[3] : 0);
-                var role = random.nextInt(2) == 0 ? Role.BARREL : Role.HAY;
+                var role = random.nextInt(2) == 0 ? Role.CRATE : Role.HAY;
                 if (grid.role(x, 0, z) == Role.GROUND && composition.air(x, 1, z) && composition.air(x, 2, z)) {
                     grid.set(x, 1, z, role);
                 }

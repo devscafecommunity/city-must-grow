@@ -66,8 +66,16 @@ public record Palette(String key, Map<Role, ResourceId> blocks, boolean flatRoof
             case BUSH -> block(role).path().endsWith("_leaves") ? block + "[persistent=true]" : block;
             // A pane joins the wall it is in: it runs across the way it looks out.
             case WINDOW -> block + (facing.dx() == 0 ? "[east=true,west=true]" : "[north=true,south=true]");
+            case INNER_DOOR_LOWER -> block + "[facing=" + turned + ",half=lower]";
+            case INNER_DOOR_UPPER -> block + "[facing=" + turned + ",half=upper]";
+            case LAMP -> block + "[hanging=true]";
+            case SHELF -> block + "[facing=" + turned + "]";
             case DOOR_LOWER -> block + "[facing=" + turned + ",half=lower]";
             case DOOR_UPPER -> block + "[facing=" + turned + ",half=upper]";
+            case TABLE -> block + "[type=top]";
+            case SEAT, CHEST -> block + "[facing=" + turned + "]";
+            // Laid, not lit: an open fire is not left burning beside a wooden house.
+            case HEARTH -> block + "[lit=false]";
             case BED_HEAD -> block + "[facing=" + turned + ",part=head]";
             case BED_FOOT -> block + "[facing=" + turned + ",part=foot]";
             default -> block;

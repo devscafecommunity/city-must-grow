@@ -1,4 +1,4 @@
-citymustgrow:generated/church/v2/15x19/2f0b/oak/0000000000000004
+citymustgrow:generated/church/v3/15x19/2f0b/oak/0000000000000004
 front SOUTH
 y=0
 ,,,,,,,,,,,,,,,
@@ -27,16 +27,16 @@ y=1
 .....MtttM.....
 mMMMMMtttMMMMMm
 .M___ttttt___M.
-.M___________M.
-.M___________M.
-mM__M//_//M__Mm
-.M___________M.
-.M___//_//___M.
-.ML_________LM.
-.M___L___L___M.
-mMMMMMM_MMMMMMm
-.....M___M.....
-.....M___M.....
+.M_____:_____M.
+.M_____:_____M.
+mM__M//://M__Mm
+.M_____:_____M.
+.M___//://___M.
+.ML____:____LM.
+.M___L_:_L___M.
+mMMMMMM:MMMMMMm
+.....M_:_M.....
+.....M_:_M.....
 .....ML__M.....
 ....mMMDMMm....
 .....mM.Mm.....

@@ -242,7 +242,7 @@ class GarrisonGeneratorTest {
             boolean alongX = door.facing().dx() == 0;
             assertThat(beds.stream().filter(bed -> alongX ? bed.facing().dx() == 0 : bed.facing().dz() == 0)).as(what(plan))
                     .hasSizeGreaterThanOrEqualTo(beds.size() * 3 / 4);
-            assertThat(Houses.cells(grid, Role.BARREL)).hasSizeGreaterThanOrEqualTo(2);
+            assertThat(Houses.cells(grid, Role.CRATE)).hasSizeGreaterThanOrEqualTo(2);
             assertThat(Houses.cells(grid, Role.DRESSED)).isNotEmpty();
             assertThat(Houses.cells(grid, Role.SHUTTER)).isNotEmpty();
             // Out of the barracks door one stands on the walkway's boards, under its roof.

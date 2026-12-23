@@ -284,6 +284,9 @@
     "minecraft:oak_button": {
       "#minecraft:logs": 0.25
     },
+    "minecraft:note_block": {
+      "#minecraft:logs": 1.75
+    },
     "minecraft:oak_door": {
       "#minecraft:logs": 0.5
     },
@@ -484,6 +487,30 @@
     },
     "minecraft:torch": {
       "minecraft:coal": 0.25
+    },
+    "minecraft:oak_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:spruce_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:birch_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:jungle_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:acacia_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:dark_oak_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:mangrove_shelf": {
+      "#minecraft:logs": 1.0
+    },
+    "minecraft:cherry_shelf": {
+      "#minecraft:logs": 1.0
     }
   }
 }
