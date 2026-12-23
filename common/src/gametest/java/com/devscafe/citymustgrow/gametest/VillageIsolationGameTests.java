@@ -35,10 +35,15 @@ final class VillageIsolationGameTests {
         var random = level.getChunkSource().randomState();
         var placement = VillageNeighbours.of(level.registryAccess(), plains).orElseThrow();
         // A village the game would start, far from the other tests.
-        var spots = VillageNeighbours.round(placement, level.getSeed(), new ChunkPos(9_000, 9_000), 2_048, generator, random);
-        helper.assertTrue(!spots.isEmpty(), "the game would start villages round there");
-        var spot = spots.getFirst();
-        var chunk = new ChunkPos(spot.x() >> 4, spot.z() >> 4);
+        var cells = VillageNeighbours.cells(placement, level.getSeed(), new ChunkPos(9_000, 9_000), 2_048, generator, random).stream()
+                .filter(cell -> cell.spot().isPresent()).toList();
+        helper.assertTrue(!cells.isEmpty(), "the game would start villages round there");
+        var spot = cells.getFirst().spot().orElseThrow();
+        var chunk = cells.getFirst().start();
+        // A village stands at the site the seed's survey chose, never far from the chunk the game starts it in.
+        helper.assertTrue(Math.abs(spot.x() - chunk.getMiddleBlockX()) <= com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET
+                        && Math.abs(spot.z() - chunk.getMiddleBlockZ()) <= com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET,
+                "the site " + spot + " should lie near its start " + chunk);
         long began = System.nanoTime();
         var isolation = plains.isolation(level.registryAccess(), level.getSeed(), chunk, generator, random).orElseThrow();
         int born = plains.levelAt(level.registryAccess(), level.getSeed(), chunk, generator, random);
@@ -51,10 +56,84 @@ final class VillageIsolationGameTests {
         helper.assertTrue(isolation.equals(again) && born == bornAgain, "the same village, the same isolation and level: "
                 + isolation + " " + again + ", " + born + " " + bornAgain);
         // The vanilla villages' set keeps starts at least 8 chunks apart; nothing farther than the reach is looked at.
-        helper.assertTrue(isolation.nearest() >= 8 * 16 - 16 && isolation.nearest() <= VillageNeighbours.REACH,
+        helper.assertTrue(isolation.nearest() >= 8 * 16 - 16 - 2 * com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET && isolation.nearest() <= VillageNeighbours.REACH,
                 "its nearest neighbour is where the game's spacing puts one: " + isolation);
         int odds = (int) Math.round(IsolationLevels.DEFAULT.odds(isolation).get(born - 1) * 100);
         helper.assertTrue(odds > 0, "level " + born + " is one the rules give such a village: " + IsolationLevels.DEFAULT.odds(isolation));
+        // In this same test, not one of its own: one more test moves every other on the tests' grid (R0.18).
+        aVillageWhoseStartIsNoPlaceMovesToTheLandNearbyInsteadOfVanishing(helper);
+    }
+
+    /** The seed the complaint was measured on (playtest 2026-12-22). */
+    private static final long PLAYTEST_SEED = 20_261_220L;
+
+    /**
+     * Playtest 2026-12-22: four in five of the villages the seed promised were not there, because the
+     * hall was seated in the middle of the chunk the game chose or not at all. On the overworld that
+     * seed makes (its own generator, built here: the tests' world is flat), a start whose middle
+     * seats no hall and that has land nearby keeps its village: the hall moves to the surveyed site,
+     * never far from its start, on land the generator really makes dry there. The two villages that
+     * did generate before are still there.
+     */
+    static void aVillageWhoseStartIsNoPlaceMovesToTheLandNearbyInsteadOfVanishing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        var plains = (VillageStructure) registries.lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS).value();
+        var settings = registries.lookupOrThrow(Registries.NOISE_SETTINGS)
+                .getOrThrow(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD);
+        var generator = new net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator(
+                net.minecraft.world.level.biome.MultiNoiseBiomeSource.createFromPreset(
+                        registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
+                                .getOrThrow(net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists.OVERWORLD)), settings);
+        var random = net.minecraft.world.level.levelgen.RandomState.create(settings.value(), registries.lookupOrThrow(Registries.NOISE),
+                PLAYTEST_SEED);
+        var heights = VillageNeighbours.heights(generator);
+        var placement = VillageNeighbours.of(registries, plains).orElseThrow();
+        int sea = generator.getSeaLevel();
+
+        var cells = VillageNeighbours.cells(placement, PLAYTEST_SEED, new ChunkPos(0, 0), 2_000, generator, random);
+        long inBiome = cells.stream().filter(cell -> cell.survey().biome()).count();
+        long villages = cells.stream().filter(cell -> cell.spot().isPresent()).count();
+        var moved = cells.stream()
+                .filter(cell -> cell.spot().isPresent())
+                .filter(cell -> com.devscafe.citymustgrow.common.worldgen.VillageSites.seat(generator, random, heights,
+                        cell.start().getMiddleBlockX(), cell.start().getMiddleBlockZ(), sea).refusal()
+                        != com.devscafe.citymustgrow.core.village.SiteSurvey.Refusal.NONE)
+                .toList();
+        com.devscafe.citymustgrow.common.CityMustGrow.LOG.info("seed {}: {} starts, {} in a village's biome, {} villages, {} of them moved",
+                PLAYTEST_SEED, cells.size(), inBiome, villages, moved.size());
+        helper.assertTrue(villages * 10 >= inBiome * 6, "most starts in a village's biome should have a village: " + villages
+                + " of " + inBiome);
+        helper.assertTrue(!moved.isEmpty(), "some village of that seed stands where the middle of its chunk seats no hall");
+        for (var chunk : List.of(new ChunkPos(5, 12), new ChunkPos(-63, -68))) {
+            helper.assertTrue(cells.stream().anyMatch(cell -> cell.start().equals(chunk) && cell.spot().isPresent()),
+                    "the village that started at " + chunk + " before the survey should still be there");
+        }
+
+        var cell = moved.getFirst();
+        var site = cell.survey().site().orElseThrow();
+        var hall = plains.plan(registries, PLAYTEST_SEED, cell.start(), generator, random, heights).orElse(null);
+        helper.assertTrue(hall != null, "the start " + cell.start() + " has a site, so its village has a hall");
+        var middle = hall.getBoundingBox().getCenter();
+        helper.assertTrue(Math.abs(middle.getX() - site.x()) <= 1 && Math.abs(middle.getZ() - site.z()) <= 1,
+                "the hall should stand at the surveyed site " + site + ", not at " + middle);
+        helper.assertTrue((site.x() != cell.start().getMiddleBlockX() || site.z() != cell.start().getMiddleBlockZ())
+                        && Math.abs(site.x() - cell.start().getMiddleBlockX()) <= com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET
+                        && Math.abs(site.z() - cell.start().getMiddleBlockZ()) <= com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET,
+                "the site " + site + " should lie beside the middle of its start " + cell.start() + ", near it");
+        // The survey never made a column; the one the generator really makes at the site is dry land at the hall's floor.
+        var real = com.devscafe.citymustgrow.common.worldgen.NoiseTerrain.read(generator, random, heights, site.x(), site.z());
+        helper.assertTrue(real.surface() == com.devscafe.citymustgrow.core.planning.Terrain.Surface.BUILDABLE
+                        && real.groundY() >= sea - 1 && Math.abs(real.groundY() - site.floor()) <= 6,
+                "the land the generator makes at the site should be dry and at the hall's floor " + site.floor() + ": " + real);
+        helper.assertTrue(hall.lot().origin().y() == site.floor(), "the hall stands on the surveyed floor");
+        // The same start asked again, and by another village of the set, gives the same site.
+        var desert = (VillageStructure) registries.lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_DESERT).value();
+        helper.assertTrue(desert.site(registries, PLAYTEST_SEED, cell.start(), generator, random, heights).equals(cell.survey()),
+                "every village of the set reads the same survey of a start");
+        int born = plains.levelAt(registries, PLAYTEST_SEED, cell.start(), generator, random);
+        int holds = plains.land(registries, PLAYTEST_SEED, cell.start(), generator, random).mostLevel();
+        helper.assertTrue(born >= 1 && born <= holds, "a village is never born at a level its land does not hold: " + born + " on " + holds);
         helper.succeed();
     }
 }

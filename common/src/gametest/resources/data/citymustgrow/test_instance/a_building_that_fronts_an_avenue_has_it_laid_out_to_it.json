@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_building_that_fronts_an_avenue_has_it_laid_out_to_it",
+  "environment": "citymustgrow:avenue_laid_solo",
+  "structure": "citymustgrow:defense_area",
+  "max_ticks": 100
+}

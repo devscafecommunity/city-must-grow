@@ -117,6 +117,23 @@ class GrowthReplayTest {
     }
 
     @Test
+    void a_grown_village_keeps_its_avenues_clear_and_lays_them_out_to_its_buildings() {
+        var grown = capital();
+        var avenues = com.devscafe.citymustgrow.core.planning.Avenues.of(SEED, CENTER);
+
+        assertThat(grown.standing()).filteredOn(lot -> !com.devscafe.citymustgrow.core.village.VillageLevel.isTownHall(lot.building()))
+                .hasSizeGreaterThan(50).noneMatch(avenues::crosses);
+        // Each avenue is a line of way out of the heart: columns on its line, as far as the village is built along it.
+        for (var arm : avenues.arms()) {
+            var along = grown.ways().stream()
+                    .filter(way -> Math.abs((way.x() - CENTER.x()) * arm.south() - (way.z() - CENTER.z()) * arm.east()) <= 1)
+                    .mapToDouble(way -> (way.x() - CENTER.x()) * arm.east() + (way.z() - CENTER.z()) * arm.south())
+                    .filter(out -> out >= com.devscafe.citymustgrow.core.planning.Avenues.HEART).sorted().toArray();
+            assertThat(along.length).as("columns of way on the line of the avenue at %d", arm.bearing()).isGreaterThan(30);
+        }
+    }
+
+    @Test
     void a_village_grown_dry_climbs_from_its_town_hall_to_a_capital() {
         capital();
         long began = System.nanoTime();

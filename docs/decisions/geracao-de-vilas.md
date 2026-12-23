@@ -292,3 +292,230 @@ para sempre porque os blocos antigos continuam lá».
 - Testes: GameTests `a_generated_hall_grown_into_a_manor_leaves_nothing_of_itself_behind` e
   `a_generated_hall_taken_down_leaves_its_ground_free` (nada acima do chão, o chão livre para o próximo
   edifício, o material de volta ao stock).
+
+## 13. O sítio pela seed
+
+Queixa do operador (2026-12-22): «mesmo com tudo o que fizemos, as vilas/reinos continuam a NÃO ser
+gerados naturalmente. Já te disse que tens de usar um esquema com a SEED para PLANEAR O TERRENO e ver
+quão isolada está, porque a seed pode dar-nos o mapa todo a computar muito pouco ou quase nada».
+
+### 13.1 O que se mediu antes
+
+Servidor dedicado sem janela, mundo novo, seed 20261220, em `main` (1fa288a3):
+
+- `debug isolation 3000` prometia 42 vilas (as que têm bioma de vila no meio do chunk de início).
+- Carregados à força os chunks de início das 14 primeiras, **só 3 nasceram** (21 %). As outras 11 não
+  deixaram nada: nem câmara, nem sino.
+- Causa confirmada: `VillageStructure.plan` assentava a câmara num único sítio, o meio do chunk que a
+  colocação do vanilla sorteia, e o `Seat` recusava-o por água, chão abaixo do mar ou desnível acima de
+  6 blocos. Nada procurava um sítio melhor ao lado. Lido agora pela sonda (ver abaixo), o meio do chunk
+  só assenta uma câmara em 17 dos 43 inícios com bioma de vila dessa região (28 de 51 na seed
+  987654321).
+- `VillageNeighbours` contava como vizinha qualquer início com bioma de vila, por isso o isolamento, e
+  com ele o nível, calculava-se contra vilas que nunca existiriam.
+
+### 13.2 Ler o terreno sem o gerar: três leituras, medidas
+
+O gerador dá três maneiras de saber a altura de uma coluna. Medidas no servidor com
+`/citymustgrow debug isolation calibrate 24` (576 pontos a 97 blocos uns dos outros, à volta de
+(0, 0), seed 20261220: 478 em terra, 98 em água), contra a coluna verdadeira:
+
+| Leitura | Custo por coluna | Erro em terra | Terra lida como água | Água lida como terra |
+|---|---|---|---|---|
+| **Coluna verdadeira** (`getBaseColumn`) | 11–14 ms | — | — | — |
+| **Sonda** (`NoiseTerrain.probe`: a densidade final do `NoiseRouter` em pontos soltos, a partir do esboço) | 0,66 ms | 90 % a 2 blocos ou menos, 97 % a 4, 99 % a 8 | 21 de 478 (4 %) | **0** |
+| **Esboço** (`NoiseTerrain.sketch`: `preliminarySurfaceLevel` do `NoiseRouter`) | 0,085 ms | 42 % a 2 blocos, 67 % a 4, 89 % a 8 | 82 de 478 (17 %) | 5 de 98 |
+
+- O `preliminarySurfaceLevel` do 1.21.11 (visto com `javap` em `NoiseRouterData`) é um
+  `findTopSurface` sobre a densidade sem a parte «jagged», em passos da altura de célula (8 blocos): o
+  topo da célula onde a densidade passa a sólida. Não é a superfície. Medido, o chão verdadeiro fica
+  uma mediana de **13 blocos acima** (decis do erro com o ajuste de 8 que o vanilla usa nos aquíferos:
+  −39, −13, −9, −7, −7, −5, −4, −3, −1, 0, +28). O esboço leva agora esse ajuste (`SKETCH_LIFT` = 13).
+  A primeira versão desta secção usava o esboço sozinho, sem ajuste: dava 20 vilas em 196 inícios,
+  pior do que `main`.
+- A coluna verdadeira é cara demais para planear: 11 ms cada. Era também quase todo o custo de crescer
+  uma vila (o ensaio lia duas por amostra).
+- A sonda nunca tomou água por terra nos 576 pontos; erra para o lado seguro (recusa alguma terra
+  baixa junto à costa).
+
+### 13.3 Decisões
+
+| Proposta | Decisão | Porquê |
+|---|---|---|
+| Levantar o terreno pela seed e escolher o sítio | **Levantamento em duas etapas** (`common.worldgen.VillageSites`, regras puras em `core.village.SiteSurvey`). 1) O esboço numa grelha de 13 × 13 amostras a 16 blocos à volta do início só **ordena** os lugares (terra seca e de declive suave a 64 blocos, e um pouco pior quanto mais longe do início); lê o mar com 6 blocos de folga e não recusa nada sozinho. 2) Os melhores lugares são **confirmados** um a um pela sonda na pegada de uma câmara (9 pontos, a regra do `Seat`), num bioma de vila; o primeiro que assenta é o sítio. No máximo 8 tentativas. | O esboço é barato e impreciso; a sonda é precisa e 8 vezes mais cara. Assim cada início custa 169 esboços e, quase sempre, 9 sondas. |
+| Confirmar com colunas verdadeiras | **Não: com a sonda.** | A 11 ms por coluna, 9 pontos são 100 ms por lugar e por início; o jogo pergunta por centenas de inícios num `/locate`. A sonda dá o chão a 2 blocos e nunca deu água por terra. O `beard_thin` ajusta o terreno à câmara. |
+| Até onde pode mudar a vila | **32 blocos** do meio do chunk de início, em cada eixo (`MOST_OFFSET`). | A vila crescida chega a 96 blocos da câmara e o jogo só encontra peças de uma estrutura a 8 chunks do início: 32 + 96 cabe. O chunk de início continua a ser o do vanilla (`/locate`, mapas de explorador e outros mods lêem `minecraft:villages`). |
+| Densidade | Um início cujo **próprio bioma** não aceita vila não tem vila, como no vanilla, e custa uma leitura de bioma. | A contagem por área nunca passa a do vanilla; e 3 em cada 4 inícios (mar, floresta, montanha) saem sem ler terreno. |
+| Isolamento | `VillageNeighbours` só conta inícios **com sítio**, na posição do sítio. | O nível deixa de se medir contra vilas que não existem. |
+| Nível limitado pelo terreno | `VillageSites.land`: 8 sondas em cada um de 6 anéis, nos raios da fórmula (20, 32, 36, 50, 56, 85). Um nível aguenta-se se 60 % dos pontos até ao seu anel forem terra boa (seca, acima do mar, a declive suave do chão da câmara). `levelAt` nunca passa disso. Só se lê quando se pede o nível. | Uma vila não é prometida a um nível que o seu terreno não deixa crescer. |
+| A câmara pode ser recusada depois do levantamento | **Não.** `plan` assenta-a sempre no sítio e no chão que o levantamento deu. | O que a seed promete, existe: previsão e geração lêem o mesmo levantamento, guardado por (seed, conjunto, chunk). |
+| Terreno do ensaio de crescimento | `NoiseTerrain` lê pela **sonda** em vez de colunas verdadeiras. | Ler o terreno era quase todo o custo de crescer uma vila. |
+
+### 13.4 O que se mediu depois
+
+Mesmo procedimento (mundo novo, chunks de início carregados à força, linhas «a village of level N
+starts at chunk …, its hall at …» do registo comparadas com o sítio previsto):
+
+| Seed (raio 3000) | Inícios | Com bioma de vila | Vilas previstas | Recusadas (porquê) | Só o meio do chunk (antes) | Carregadas | Nasceram, no sítio previsto |
+|---|---|---|---|---|---|---|---|
+| 20261220 em `main` | 196 | 42 | 42 | — | — | 14 | **3 (21 %)** |
+| 20261220 | 196 | 43 | **34 (79 %)** | água 5, declive 3, abaixo do mar 1 | 17 (40 %) | 34 | **34 (100 %)** |
+| 987654321 | 196 | 51 | **46 (90 %)** | água 3, declive 1, bioma do sítio 1 | 28 (55 %) | 40 | **40 (100 %)** |
+
+- Os chunks [5, 12] e [−63, −68], que já nasciam em `main`, continuam lá (níveis 6 e 3).
+- As recusas que ficam são inícios em rio, costa ou encosta sem lugar a 32 blocos.
+- **Um «nível 3» com 5 peças está certo**: o nível 3 pede armazém, duas quintas e oficina do
+  construtor (`level/3.json`); são 4 edifícios e a peça dos caminhos. O nível 2 pede só a câmara (1
+  peça, os caminhos); o 4 dá 18 a 23 peças, o 5 dá 30 a 36, a capital 56 a 60.
+- **Custo do levantamento** (`debug isolation 3000`, 196 inícios): a frio 1,2 s a encontrar e 1,7 s a
+  avaliar (seed 20261220; logo a seguir ao arranque do servidor chegou a 4,6 s + 8,5 s na outra seed);
+  a quente 0,3–3 ms a encontrar e 46 ms a avaliar (1 ms por vila). Por início com bioma de vila: uns
+  25 ms a frio; sem bioma de vila: uma leitura de bioma.
+- **Custo de crescer uma vila**, com o ensaio a ler o terreno pela sonda (seed 20261220, as mesmas 34
+  vilas, antes → depois): nível 3, 2,6–18,5 s → 0,9 s em média (máx. 1,8 s); nível 4, 6,4–21,5 s →
+  3,3 s; nível 5, 27,6–33,9 s → 6,0 s (máx. 7,9 s); a capital de [5, 12], 17,3 s (39,7 s em `main`) →
+  9,9 s. As peças são as mesmas em número (5, 18–22, 36, 56).
+- **`/locate structure #minecraft:village`** responde em 1,2 a 5 s a frio (em (0, 0), (4000, 4000),
+  (−6000, 5000) e (9000, −7000)) sem deixar cair a ligação RCON.
+- **Avisos «Tried to load a block entity»** das bancadas da forja que não guardam nada (tina de
+  têmpera, mó, bancada do armeiro): 5 a 12 por corrida antes, **0** depois (`BlueprintBlocks` tira a
+  entidade pendente que a geração deixava).
+- **O servidor «preso» ao parar** não é um bloqueio nosso: nos três `jstack` o fio do servidor está em
+  `ChunkMap.saveAllChunks` à espera do fio de E/S, que está em `RegionFile.write`; nenhum fio tem código
+  do mod. São os milhares de chunks carregados à força a serem escritos. Com `sync-chunk-writes=true`
+  (o padrão do servidor dedicado) passou de 7 minutos; com `false` parou sozinho em 2 min 20 s. Não se
+  mexeu no código; fica a nota para as corridas e2e.
+
+### 13.4.1 A medição repetida, e um jogador a explorar
+
+Repetida em 2026-12-22 no commit `e34e401e`, com um guião (`debug isolation 3000` para o plano, um
+`forceload` por chunk de início, e as linhas «a village of level N starts at chunk …» do registo
+comparadas com o plano: sítio a 16 blocos ou menos, e o mesmo nível):
+
+| Seed (raio 3000) | Com bioma de vila | Vilas previstas | Carregadas | Nasceram no sítio e no nível previstos | Abaixo do nível prometido | Erros no registo |
+|---|---|---|---|---|---|---|
+| 20261220 | 43 | 34 | 34 | **34** | 0 | 0 |
+| 987654321 | 51 | 46 | 40 (as que o comando lista) | **40** | 0 | 0 |
+
+- Recusas iguais às da tabela de cima (água 5, declive 3, abaixo do mar 1; água 3, declive 1 e um
+  bioma do sítio). Só o meio do chunk daria 17 e 28.
+- **O limite pela terra**: nas 74 vilas nenhuma ficou abaixo do nível que a seed prometeu (20 delas de
+  nível 4 ou mais: onze vilas muralhadas, quatro cidades... e uma só capital).
+- **Tempo a crescer na geração**, lido do registo («grown in»), nesta máquina: nível 3, 0,1–0,6 s;
+  nível 4, 0,6–0,9 s; nível 5, 1,0–1,3 s; a capital, 2,9 s (3,2 s com um cliente ligado). Mais
+  depressa do que os números de cima, que são de outra corrida.
+
+**Com um jogador** (`ExploreClientTests`, no teste de cliente: `-PclientOnly=explore` corre-o
+sozinho, 70 a 100 s): um cliente verdadeiro entra num mundo normal da seed 20261220, com estruturas e
+**sem nenhum chunk carregado à força**. O teste lê o plano da seed à volta do jogador, leva-o (a voar,
+em criativo) à vila mais próxima e à mais próxima das que o levantamento deslocou os 32 blocos
+(inícios onde, antes, o jogo não dava vila), e espera que a passagem que procura vilas à volta dos
+jogadores as encontre: a vila tem de estar a 10 blocos ou menos do sítio previsto (um sítio deslocado
+fica a 16 ou 32 do meio do chunk), com a câmara como sua e no nível prometido.
+
+Nesta seed são a capital a 230 blocos da origem (deslocada 16; nasce em 3 s e é encontrada uns 20 s
+depois de o jogador chegar) e uma vila de nível 3 a 1700 blocos (deslocada 32). Dois mutantes, cada um
+sozinho, deixam o teste vermelho: a câmara posta outra vez no meio do chunk («a player came and found
+[Vale Real (level 6) at … z=197]», a 19 blocos do sítio) e o levantamento sem deslocação
+(`MOST_OFFSET = 0`: «should promise … a village moved 32 blocks»).
+
+![A capital que a seed 20261220 põe a 230 blocos da origem, vista por um jogador](img/vilas-capital-explorada.png)
+
+A imagem mostra também o que esta fatia **não** resolve: as 55 construções assentam no terreno como
+ele é (socalcos, um lago a sudeste com quintas na margem), sem ruas entre elas. No registo do
+servidor, ao ser encontrada, 36 das 55 construções desta capital ficam com «the door … opens onto no
+way, even with its footpath laid». É o trabalho da terraplanagem (13.8).
+
+### 13.5 Os níveis sobre os sítios reais
+
+Mesmas duas regiões da secção 11.1, agora só com as vilas que têm sítio e com o nível limitado pelo
+terreno:
+
+| Região (raio de 12 000 blocos) | Inícios com bioma de vila | Vilas | Aldeia | Vila | Vila grande | Muralhada | Cidade | Capital |
+|---|---|---|---|---|---|---|---|---|
+| (0, 0), antes (secção 11.1) | — | 474 | 29 % | 19 % | 21 % | 15 % | 10 % | 5,5 % |
+| (0, 0), depois | 482 | 418 (87 %) | 36 % | 19 % | 18 % | 11 % | 10 % | **5,5 %** |
+| (30 000, 30 000), antes | — | 467 | 35 % | 24 % | 15 % | 10 % | 11 % | 5 % |
+| (30 000, 30 000), depois | 473 | 423 (89 %) | 43 % | 22 % | 13 % | 7 % | 10 % | **4,3 %** |
+
+Recusas: em (0, 0) água 39, declive 18, abaixo do mar 2; em (30 000, 30 000) água 30, declive 13.
+Só o meio do chunk assentaria 191 e 198 câmaras (40 % e 42 %).
+
+A distribuição continua na intenção (muitas aldeias, capitais à volta de 5 %): **as faixas de
+isolamento não mudaram**. Há mais aldeias porque o terreno segura o nível de algumas vilas, e menos
+vizinhas fantasma tornam as restantes um pouco mais isoladas, o que compensa nos níveis altos.
+Custo destas duas medições: 50 a 55 s a frio para 2200 a 2300 inícios (uns 110 ms por vila: 9 sondas
+do assento, 48 dos anéis e o isolamento), 0,1 s a quente.
+
+### 13.6 O mapa da seed
+
+`/citymustgrow debug seedmap [raio] [x z]` (também pela consola e por RCON, que não têm posição: dar
+`x z`) desenha o plano de uma região **só a partir da seed** e escreve um PNG na pasta do servidor
+(`seedmap_<seed>_<x>_<z>_r<raio>.png`). Nada é gerado nem carregado.
+
+![O plano das vilas da seed 20261220, 3000 blocos à volta de (0, 0)](img/vilas-mapa-da-seed.png)
+
+- Terreno pelo esboço (água mais escura com a profundidade, terra mais clara com a altura, tinta pelo
+  bioma), 200 × 200 amostras.
+- Disco = vila no sítio do levantamento; número e cor = nível; linha branca = a vizinha mais próxima.
+- Anel dourado e tracejado = capital e as duas vilas mais próximas dela.
+- X vermelho com letra = início com bioma de vila e sem sítio (W água, B abaixo do mar, S declive, N
+  sem terra); x ténue = início onde o próprio jogo não começa vila.
+- Custo (raio 3000): 5,2 s a desenhar o terreno (40 000 esboços e biomas), 0,9 s a planear as vilas a
+  frio, 13 ms a quente.
+
+`/citymustgrow debug isolation [raio]` dá o mesmo em texto: inícios, quantos têm bioma de vila, vilas,
+recusas por motivo, o que o meio do chunk sozinho daria, níveis e custo.
+
+### 13.7 O nível que uma vila gerada mantém: medido
+
+Não se mexeu nos reinos nem no declínio nesta fatia; mediu-se o que acontece a uma vila gerada depois
+de encontrada. `debug grow why` passou a dizer o que falta à vila **para o nível que tem**, com o
+valor de cada métrica e os dias contados para a queda (`VillageProgress.shortOf`, o mesmo que o
+declínio lê).
+
+Capital da seed 20261220 (88, 216), num servidor dedicado, chunks carregados e o declínio posto a
+2 dias em vez dos 20 por omissão (`decline.level_fall_after_days`), para a queda caber em três dias de
+jogo:
+
+| Dia | Nível | O que lhe falta para o nível que tem |
+|---|---|---|
+| 0 (encontrada) | 6 | `prosperity >= 80` (48), `wall_closed >= 1` (0), `allies >= 2` (0) |
+| 1 | cai para 5 | `prosperity >= 60` (57), `wall_closed >= 1` (0) |
+| 3 | cai para 4 | `guards >= 4` (0), `wall_closed >= 1` (0) |
+
+- **Uma vila gerada de nível 4 ou mais não mantém o nível.** Com as regras por omissão cai um nível a
+  cada 20 dias em falta: uma capital é cidade ao dia 20 e vila muralhada ao dia 40, e continua a
+  faltar-lhe a muralha fechada. Em três dias a vila não começou a muralha (pedia quintas e casas).
+- No ensaio do crescimento (`GrowthReplay`) a vila desenha a sua muralha e conta-a como fechada, e
+  o mundo diz à capital que tem duas aliadas (`Goal.withAllies(2)`, `GrownVillage.CAPITAL_ALLIES`).
+  O que se gera não tem nem uma nem outras: nenhuma peça do worldgen (`common.worldgen`) faz a
+  muralha. Em jogo, `allies` lê a rede da dimensão (colónias e vilas ligadas por estrada), e a
+  capital é por regra a vila mais isolada: a vizinha mais próxima desta está a 1316 blocos.
+- Isto é anterior a esta fatia (as vilas já nasciam crescidas no `main`); aqui só ficou medido.
+
+O que falta para uma vila gerada manter o nível com que nasce: (1) a muralha fechada gerada com a
+vila de nível 4 ou mais, e a guarnição do nível; (2) a prosperidade do nível à nascença; (3) para a
+capital, as aliadas escolhidas entre os sítios vizinhos do levantamento (o mapa já as desenha: as
+duas mais próximas), guardadas por (seed, chunk de início) e ligadas quando cada uma for encontrada;
+(4) um GameTest: uma vila nascida no nível N não está em falta para N no dia em que é encontrada.
+
+### 13.8 Por fazer
+
+- **O nível que a vila gerada mantém** (13.7): muralha, guarnição, prosperidade e aliadas à nascença.
+- **Terraplanagem**: as vilas grandes assentam no terreno como ele é. Na capital de 13.4.1, 36 das 55
+  construções ficam sem caminho até à porta, e as casas melhoradas nos dias seguintes acabam «with
+  problems: [BED]».
+- O limite do terreno conta terra seca e declive em 48 pontos; não vê lagos acima do mar (a sonda
+  também não) nem árvores.
+- O levantamento a frio custa uns 25 ms por início com bioma de vila e 110 ms por vila com o nível:
+  um `debug isolation 12000` leva perto de um minuto. Chega para o jogo (cada vila calcula-se uma
+  vez), mas o mapa de regiões grandes é lento.
+- A densidade é a do jogo base (34 vilas em 6 × 6 km na seed 20261220): por decidir se se quer mais.
+- Crescer uma capital leva uns 3 s num fio de geração.
+- `ExploreClientTests` com `MOST_SECONDS = 240` e a câmara fora do sítio: o cliente parou aos 242 s
+  sem a mensagem do teste e o processo ficou preso até ser morto; com 90 s falha com a mensagem em
+  144 s. Causa não encontrada.
+- O GameTest da vila que se desloca vive dentro de
+  `a_generated_villages_level_is_read_from_how_remote_it_stands`: como teste próprio deslocava os
+  outros na grelha e fazia falhar os do ferreiro e do padeiro (R0.18).

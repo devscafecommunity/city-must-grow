@@ -56,8 +56,13 @@ public final class GrownVillage {
         if (content.isEmpty() || bell.isEmpty()) {
             return List.of();
         }
-        return pieces(grow(content.get(), hall, bell.get(), landscape, level, seed, generator, random, height, templates),
-                designs(templates));
+        var grown = grow(content.get(), hall, bell.get(), landscape, level, seed, generator, random, height, templates);
+        if (grown.village().level() < level) {
+            // The land's cap on the level (VillageSites.land) should make this rare: say why when it happens.
+            CityMustGrow.LOG.warn("the village at {} was to be born at level {} and its growth reached {} in {} steps ({}): last tried {}",
+                    bell.get().toShortString(), level, grown.village().level(), grown.steps().size(), grown.stop(), grown.lastTried());
+        }
+        return pieces(grown, designs(templates));
     }
 
     /**

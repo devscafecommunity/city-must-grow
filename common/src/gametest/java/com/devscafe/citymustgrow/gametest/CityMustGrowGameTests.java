@@ -91,6 +91,7 @@ public final class CityMustGrowGameTests {
             new Entry("construction_turns_blocks_and_respects_builds",
                     BuildingGameTests::constructionTurnsBlocksAndRespectsBuilds),
             new Entry("a_finished_house_gets_a_footpath_to_the_plaza", BuildingGameTests::aFinishedHouseGetsAFootpathToThePlaza),
+            new Entry("a_building_that_fronts_an_avenue_has_it_laid_out_to_it", BuildingGameTests::aBuildingThatFrontsAnAvenueHasItLaidOutToIt),
             new Entry("a_footpath_fells_the_tree_and_ramps_out_of_the_pit", BuildingGameTests::aFootpathFellsTheTreeAndRampsOutOfThePit),
             new Entry("foundations_hold_and_water_stays_where_it_was",
                     ConstructionCraftGameTests::foundationsHoldAndWaterStaysWhereItWas),

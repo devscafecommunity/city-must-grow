@@ -12,7 +12,7 @@ import java.util.TreeSet;
 public record Switches(Set<System> offSystems, Set<String> offDimensions, Set<VillageId> offVillages) {
 
     /** The systems that can be switched off. */
-    public enum System { ECONOMY, CONSTRUCTION, DEFENSE, TRADE, NETWORK, COLONIZATION, QUESTS, PROGRESSION, TAVERNS, VISITORS, READING, ARMS, BANDITS, GOVERNANCE, COMMERCE, APPRENTICESHIPS }
+    public enum System { ECONOMY, CONSTRUCTION, DEFENSE, TRADE, NETWORK, COLONIZATION, QUESTS, PROGRESSION, TAVERNS, VISITORS, READING, ARMS, BANDITS, GOVERNANCE, COMMERCE, AVENUES }
 
     public static final Switches ALL_ON = new Switches(Set.of(), Set.of(), Set.of());
 
@@ -20,6 +20,13 @@ public record Switches(Set<System> offSystems, Set<String> offDimensions, Set<Vi
         offSystems = offSystems.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(offSystems));
         offDimensions = Set.copyOf(new TreeSet<>(offDimensions));
         offVillages = Set.copyOf(offVillages);
+    }
+
+    /** These switches with {@code system} off everywhere. */
+    public Switches without(System system) {
+        var off = EnumSet.of(system);
+        off.addAll(offSystems);
+        return new Switches(off, offDimensions, offVillages);
     }
 
     /** Whether the dimension is on at all (villages are found and simulated in it). */

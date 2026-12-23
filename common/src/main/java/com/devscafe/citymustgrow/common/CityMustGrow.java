@@ -120,6 +120,8 @@ public final class CityMustGrow {
         com.devscafe.citymustgrow.common.apprentice.Apprentices.watchTheForge();
         com.devscafe.citymustgrow.common.sheet.Sheets.enabledBy(level -> config.config().switches().enabled(
                 com.devscafe.citymustgrow.core.app.Switches.System.PROGRESSION, level.dimension().identifier().toString()));
+        com.devscafe.citymustgrow.common.building.VillageAvenues.enabledBy(level -> config.config().switches().enabled(
+                com.devscafe.citymustgrow.core.app.Switches.System.AVENUES, level.dimension().identifier().toString()));
         com.devscafe.citymustgrow.common.actor.Townsfolk.use(() -> personas.get(com.devscafe.citymustgrow.common.actor.Townsfolk.ID)
                 .orElse(com.devscafe.citymustgrow.common.actor.Townsfolk.PERSONA));
         taverns.enabledBy(level -> config.config().switches().enabled(

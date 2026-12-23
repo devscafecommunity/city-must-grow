@@ -59,7 +59,11 @@ final class CaravanGameTests {
         var scene = Scene.create(helper, "Assaltada");
         var link = Link.between(scene.granary.id(), scene.hamlet.id());
         scene.network().restoreAffinity(link, 5);
-        long carried = scene.network().caravans().stream().mapToLong(caravan -> caravan.goods().getOrDefault(BREAD, 0L)).sum();
+        // Its own caravan's: the road is the dimension's, and another test's caravan may still be on it.
+        long carried = scene.network().caravans().stream()
+                .filter(caravan -> caravan.involves(scene.granary.id()))
+                .mapToLong(caravan -> caravan.goods().getOrDefault(BREAD, 0L))
+                .sum();
 
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(scene.caravaneer().isPresent(), "a caravaneer should take to the road"))

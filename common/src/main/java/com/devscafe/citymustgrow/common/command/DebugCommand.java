@@ -95,6 +95,7 @@ public final class DebugCommand {
                         .then(ColonyDebug.command(runtime))
                         .then(StructureDebug.command(runtime))
                         .then(IsolationDebug.command())
+                        .then(IsolationDebug.seedMap())
                         .then(VillageDebug.command(runtime, content))
                         .then(OrdersDebug.command(runtime))
                         .then(literal("give")

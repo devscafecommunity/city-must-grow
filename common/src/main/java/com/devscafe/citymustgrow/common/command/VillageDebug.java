@@ -218,7 +218,7 @@ public final class VillageDebug {
     private static int room(CommandContext<CommandSourceStack> context, DimensionRuntime dimension, Village village) {
         int width = IntegerArgumentType.getInteger(context, "width");
         int depth = IntegerArgumentType.getInteger(context, "depth");
-        var why = new LotPlanner(LotPlanner.Settings.defaults()).whyNoRoom(ResourceId.parse("citymustgrow:room"), width, depth,
+        var why = com.devscafe.citymustgrow.common.building.VillageAvenues.planner(context.getSource().getLevel()).whyNoRoom(ResourceId.parse("citymustgrow:room"), width, depth,
                 dimension.growth().lands().of(village), village.plan(), new LevelTerrain(context.getSource().getLevel()));
         var places = why.values().stream().mapToLong(Long::longValue).sum();
         return reply(context, "%s, a %dx%d lot: %d places on its land; %s".formatted(village.name(), width, depth, places,

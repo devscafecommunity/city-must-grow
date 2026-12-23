@@ -28,6 +28,26 @@ class ServerConfigTest {
     }
 
     @Test
+    void a_config_with_other_switches_keeps_all_else_and_the_avenues_are_a_system_of_the_file() {
+        var problems = new ArrayList<String>();
+        var hidden = ServerConfig.parse(json("""
+                {"map": {"show_players": false}, "decline": {"level_fall_after_days": 3}, "systems": {"avenues": false}}
+                """), problems::add);
+        assertThat(problems).isEmpty();
+        assertThat(hidden.switches().enabled(System.AVENUES, "minecraft:overworld")).as("avenues, switched off in the file").isFalse();
+        assertThat(ServerConfig.DEFAULTS.switches().enabled(System.AVENUES, "minecraft:overworld")).as("avenues, by default").isTrue();
+
+        var on = hidden.with(ServerConfig.DEFAULTS.switches());
+
+        assertThat(on.switches().enabled(System.AVENUES, "minecraft:overworld")).isTrue();
+        assertThat(on.mapShowsPlayers()).isFalse();
+        assertThat(on.decline().levelFallAfterDays()).isEqualTo(3);
+        assertThat(on).isEqualTo(new ServerConfig(ServerConfig.DEFAULTS.switches(), hidden.detection(), hidden.maxConcurrentWorks(),
+                hidden.lifecycle(), hidden.mergeWithinBlocks(), hidden.colonization(), hidden.cartographerRequired(), hidden.vanillaTrading(),
+                hidden.decline(), hidden.boom(), hidden.mapShowsPlayers(), hidden.bandits(), hidden.governance(), hidden.orders()));
+    }
+
+    @Test
     void a_server_may_hide_the_players_from_the_kingdoms_map() {
         var problems = new ArrayList<String>();
 

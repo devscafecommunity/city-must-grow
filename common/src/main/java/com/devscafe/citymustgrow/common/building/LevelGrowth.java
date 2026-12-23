@@ -147,7 +147,7 @@ public final class LevelGrowth {
         this.terrain = new LevelTerrain(level);
         this.lands = new VillageLands(level, villages);
         this.room = village -> planner.heart(village.site().center());
-        this.footpaths = new LevelFootpaths(level);
+        this.footpaths = new LevelFootpaths(level, planner.avenues());
         this.works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
     }
 
@@ -306,6 +306,11 @@ public final class LevelGrowth {
     /** The building just finished on {@code lot} has its door on {@code front}: its footpath starts there. */
     public void faces(Lot lot, Facing front) {
         fronts.put(lot, front);
+    }
+
+    /** The ways this growth lays: along the avenues its planner keeps its lots off. */
+    public LevelFootpaths footpaths() {
+        return footpaths;
     }
 
     /**
@@ -547,25 +552,43 @@ public final class LevelGrowth {
     }
 
     /**
-     * {@code debug grow why}: the village's level, the highest there is, and what it still lacks
-     * for the next, each requirement with what the metrics it reads are worth now.
+     * {@code debug grow why}: the village's level, the highest there is, what it still lacks for
+     * the next, and what it is short of for its own, each requirement with what the metrics it
+     * reads are worth now.
      */
     public Progress progress(Village village) {
         var loaded = content.get();
         var diet = loaded.economy().diet();
         var seen = world.apply(village);
-        var lacking = VillageProgress.missing(village, loaded.levels(), diet, seen).stream()
+        var rules = decline.get();
+        var shortOf = rules.enabled() ? VillageProgress.shortOf(village, loaded.levels(), diet, seen) : List.<LevelRule.Requirement>of();
+        return new Progress(village.level(), loaded.levels().top(),
+                read(village, VillageProgress.missing(village, loaded.levels(), diet, seen), seen),
+                new Holding(read(village, shortOf, seen), village.life().fortune().shortDays(), rules.levelFallAfterDays()));
+    }
+
+    /** Each requirement with what the metrics it reads are worth in the village now. */
+    private List<Lacking> read(Village village, List<LevelRule.Requirement> requirements, Metrics seen) {
+        var diet = content.get().economy().diet();
+        return requirements.stream()
                 .map(requirement -> new Lacking(requirement, VillageProgress.readings(village, requirement, diet, seen)))
                 .toList();
-        return new Progress(village.level(), loaded.levels().top(), lacking);
     }
 
     /** Where a village stands on the ladder of levels; nothing {@code lacking} at the top. */
-    public record Progress(int level, int top, List<Lacking> lacking) {
+    public record Progress(int level, int top, List<Lacking> lacking, Holding holding) {
     }
 
-    /** A requirement of the next level that does not hold, and what it reads now. */
+    /** A requirement of a level that does not hold, and what it reads now. */
     public record Lacking(LevelRule.Requirement requirement, Map<String, Double> readings) {
+    }
+
+    /**
+     * How a village holds the level it has: what that level asks and it is {@code shortOf} now
+     * (nothing where villages do not decline), the days in a row it was judged so, and the days
+     * after which it falls one.
+     */
+    public record Holding(List<Lacking> shortOf, int shortDays, int fallsAfter) {
     }
 
     public List<BuildingType> needs(Village village) {

@@ -84,14 +84,26 @@ public final class GeneratedHall {
         }
         var generator = level.getChunkSource().getGenerator();
         var randomState = level.getChunkSource().randomState();
-        var chunk = new ChunkPos(bell);
-        return level.registryAccess().lookupOrThrow(Registries.STRUCTURE).get(StructureTags.VILLAGE)
+        // The hall stands at the site surveyed near its start chunk, up to a few chunks from the bell's.
+        int far = Math.ceilDiv(com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET + 16, 16);
+        var here = new ChunkPos(bell);
+        var chunks = new java.util.ArrayList<ChunkPos>();
+        for (int dx = -far; dx <= far; dx++) {
+            for (int dz = -far; dz <= far; dz++) {
+                chunks.add(new ChunkPos(here.x + dx, here.z + dz));
+            }
+        }
+        chunks.sort(java.util.Comparator.comparingInt(chunk -> Math.abs(chunk.x - here.x) + Math.abs(chunk.z - here.z)));
+        var structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).get(StructureTags.VILLAGE)
                 .stream()
                 .flatMap(HolderSet::stream)
                 .map(Holder::value)
                 .filter(VillageStructure.class::isInstance)
                 .map(VillageStructure.class::cast)
-                .flatMap(structure -> structure.plan(level.getSeed(), chunk, generator, randomState, level).stream())
+                .toList();
+        return chunks.stream()
+                .flatMap(chunk -> structures.stream().flatMap(structure -> structure
+                        .plan(level.registryAccess(), level.getSeed(), chunk, generator, randomState, level).stream()))
                 .filter(piece -> piece.bell().filter(bell::equals).isPresent())
                 .findFirst();
     }

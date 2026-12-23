@@ -72,6 +72,22 @@ class VillageDeclineTest {
     }
 
     @Test
+    void a_village_says_what_its_own_level_asks_and_it_does_not_show() {
+        assertThat(VillageProgress.shortOf(village, LADDER, DIET, VillageProgress.NOTHING_SEEN))
+                .as("a hamlet has no level to hold").isEmpty();
+        becomeATown();
+        assertThat(VillageProgress.shortOf(village, LADDER, DIET, VillageProgress.NOTHING_SEEN))
+                .as("a town with its eight people").isEmpty();
+
+        village.shrinkPopulation(4);
+
+        assertThat(VillageProgress.shortOf(village, LADDER, DIET, VillageProgress.NOTHING_SEEN))
+                .extracting(LevelRule.Requirement::text).containsExactly("population >= 8");
+        assertThat(VillageProgress.missing(village, LADDER, DIET, VillageProgress.NOTHING_SEEN))
+                .as("the top of this ladder: nothing higher to lack").isEmpty();
+    }
+
+    @Test
     void each_day_counts_once_however_often_the_village_is_looked_at() {
         becomeATown();
         village.shrinkPopulation(4);
