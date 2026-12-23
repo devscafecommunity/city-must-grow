@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_masterpiece_is_judged_until_it_passes_and_gives_the_profession",
+  "environment": "citymustgrow:apprentice_solo",
+  "structure": "minecraft:empty",
+  "max_ticks": 100
+}

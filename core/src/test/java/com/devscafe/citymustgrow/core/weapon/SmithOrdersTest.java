@@ -28,6 +28,21 @@ class SmithOrdersTest {
     }
 
     @Test
+    void the_armoury_wants_a_weapon_brought_to_it_while_a_need_is_unserved_or_the_stock_is_short() {
+        // It serves a soldier's need nothing held serves, however full the stock.
+        assertThat(SmithOrders.wants(List.of(SWORD), List.of(made(SPEAR, "common"), made(SPEAR, "common")), made(SWORD, "common"))).isTrue();
+        // The need is served already and two are left over: no use for a third.
+        assertThat(SmithOrders.wants(List.of(SWORD), List.of(made(SWORD, "common"), made(SPEAR, "common"), made(SPEAR, "common")),
+                made(SWORD, "tempered"))).isFalse();
+        // A need it does not serve does not make room for it.
+        assertThat(SmithOrders.wants(List.of(SWORD), List.of(made(SPEAR, "common"), made(SPEAR, "common")), made(SPEAR, "common"))).isFalse();
+        // With no garrison asking, the stock for sale takes anything until it is full.
+        assertThat(SmithOrders.wants(List.of(), List.of(), made(SPEAR, "common"))).isTrue();
+        assertThat(SmithOrders.wants(List.of(), List.of(made(SPEAR, "common")), made(SWORD, "common"))).isTrue();
+        assertThat(SmithOrders.wants(List.of(), List.of(made(SPEAR, "common"), made(SWORD, "common")), made(SWORD, "common"))).isFalse();
+    }
+
+    @Test
     void with_the_garrison_served_a_small_stock_is_made_for_sale_and_then_nothing() {
         assertThat(SmithOrders.next(List.of(), List.of(), List.of(SPEAR, SWORD))).contains(SPEAR);
         assertThat(SmithOrders.next(List.of(), List.of(made(SPEAR, "common")), List.of(SPEAR, SWORD))).contains(SWORD);

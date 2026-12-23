@@ -161,6 +161,24 @@ class GuideBookTruthTest {
         }
         put.fact("smith.guide_price", SmithWares.GUIDE_PRICE);
 
+        // The smith's path (decision aprendizes), from the path's own file.
+        var path = com.devscafe.citymustgrow.common.apprentice.Crafts.shipped().get(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.ID);
+        var chapters = new TreeMap<String, com.devscafe.citymustgrow.core.apprentice.Chapter>();
+        path.chapters().forEach(chapter -> chapters.put(chapter.id(), chapter));
+        put.fact("apprentice.chapters", path.chapters().size());
+        put.fact("apprentice.apprentice_chapters", path.firstOf(com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN));
+        put.fact("apprentice.pumps", chapters.get("bloom").goals().stream().filter(goal -> goal.id().equals("pump")).findFirst().orElseThrow().count());
+        put.fact("apprentice.cold_blows", chapters.get("blows").goals().getFirst().max().get("cold_blows"));
+        put.fact("apprentice.order_spears", chapters.get("order").goals().getFirst().count());
+        put.fact("apprentice.order_days", chapters.get("order").days());
+        put.fact("apprentice.abandon_days", path.abandonDays());
+        put.fact("apprentice.journeyman_price", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.JOURNEYMANS_PRICE);
+        put.fact("apprentice.master_price", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.MASTERS_PRICE);
+        put.fact("apprentice.pole_worth", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(
+                armoury.family("spear").orElseThrow(), "wrought_iron", "common"));
+        put.fact("apprentice.whole_worth", com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(
+                armoury.family("arming_sword").orElseThrow(), "wrought_iron", "common"));
+
         for (var family : armoury.families()) {
             put.fact("family." + family.id() + ".damage", family.damage());
             put.fact("family." + family.id() + ".speed", family.speed());
@@ -403,10 +421,9 @@ class GuideBookTruthTest {
             shown.getAsJsonArray("grid").forEach(icons::add);
             icons.add(shown.get("result"));
         }
-        // Every tool and station of the forge, every grip made at a table, and the book itself.
+        // Every tool and station of the forge and every grip made at a table (the book itself has no recipe: a master hands it over).
         var wanted = new TreeSet<String>(List.of("citymustgrow:bloomery", "citymustgrow:forge", "citymustgrow:smiths_anvil", "citymustgrow:quench_tub",
-                "citymustgrow:grinding_wheel", "citymustgrow:armourers_bench", "citymustgrow:smiths_hammer", "citymustgrow:smiths_tongs",
-                "citymustgrow:guide_book_" + BOOK));
+                "citymustgrow:grinding_wheel", "citymustgrow:armourers_bench", "citymustgrow:smiths_hammer", "citymustgrow:smiths_tongs"));
         try (var parts = Files.list(DATA.resolve(Path.of("recipe", "part")))) {
             parts.forEach(file -> wanted.add("citymustgrow:part/" + file.getFileName().toString().replace(".json", "")));
         }
@@ -465,11 +482,8 @@ class GuideBookTruthTest {
         for (var shipped : Guides.SHIPPED.entrySet()) {
             var file = json(ASSETS.resolve(Path.of("citymustgrow", "guide", shipped.getKey() + ".json")));
             assertThat(Integer.parseInt(file.get("cover").getAsString().substring(1), 16)).as(shipped.getKey()).isEqualTo(shipped.getValue());
-            var recipe = json(DATA.resolve(Path.of("recipe", "guide_book_" + shipped.getKey() + ".json"))).getAsJsonObject("result");
-            assertThat(recipe.get("id").getAsString()).isEqualTo("citymustgrow:guide_book");
-            assertThat(recipe.getAsJsonObject("components").get("citymustgrow:guide").getAsString()).isEqualTo(shipped.getKey());
-            assertThat(recipe.getAsJsonObject("components").getAsJsonObject("minecraft:custom_model_data").getAsJsonArray("colors").get(0).getAsInt())
-                    .isEqualTo(shipped.getValue());
+            // No recipe writes a guide book: a master hands it over (decision aprendizes).
+            assertThat(DATA.resolve(Path.of("recipe", "guide_book_" + shipped.getKey() + ".json"))).doesNotExist();
         }
     }
 
@@ -510,6 +524,28 @@ class GuideBookTruthTest {
         assertThat(assembled("masterwork", "masterwork", "common", "masterwork")).isEqualTo("tempered");
         assertThat(assembled("tempered", null, "common", null)).isEqualTo("balanced");
         assertThat(assembled("cracked", "masterwork", "masterwork", "masterwork")).isEqualTo("cracked");
+        // "a journeyman fits grips and shafts of balanced make, a master of good temper"; "a master's faultless steel sword is of
+        // good temper"; "a wrought spear that was common is balanced" at a journeyman's bench.
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.fittings(com.devscafe.citymustgrow.core.apprentice.Rank.NONE)).isEqualTo("common");
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.fittings(com.devscafe.citymustgrow.core.apprentice.Rank.APPRENTICE)).isEqualTo("common");
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.fittings(com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN)).isEqualTo("balanced");
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.fittings(com.devscafe.citymustgrow.core.apprentice.Rank.MASTER)).isEqualTo("tempered");
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.best(rules, armoury.family("arming_sword").orElseThrow(),
+                armoury.material("steel").orElseThrow(), com.devscafe.citymustgrow.core.apprentice.Rank.MASTER)).isEqualTo("tempered");
+        assertThat(assembled("balanced", null, "balanced", null)).isEqualTo("balanced");
+        // "twice that in steel; twice for balanced make, three times for good temper; nothing below common".
+        var spearFamily = armoury.family("spear").orElseThrow();
+        int plainSpear = com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "common");
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "steel", "common")).isEqualTo(2 * plainSpear);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "balanced")).isEqualTo(2 * plainSpear);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "tempered")).isEqualTo(3 * plainSpear);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.worth(spearFamily, "wrought_iron", "rusty")).isZero();
+        // "smiths' stalls ask a journeyman 90 in the hundred, a master 75".
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.price(100, com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN)).isEqualTo(90);
+        assertThat(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.price(100, com.devscafe.citymustgrow.core.apprentice.Rank.MASTER)).isEqualTo(75);
+        // "the first tasks make a journeyman": the spear's chapter is the one that grants it.
+        var smithsPath = com.devscafe.citymustgrow.common.apprentice.Crafts.shipped().get(com.devscafe.citymustgrow.core.apprentice.SmithsCraft.ID);
+        assertThat(smithsPath.chapters().get(smithsPath.firstOf(com.devscafe.citymustgrow.core.apprentice.Rank.JOURNEYMAN) - 1).id()).isEqualTo("spear");
         // "Ore pays best in pairs": the bloomery's own sum, charge + charge / 2.
         assertThat(Stations.BLOOMERY_CHARGE + Stations.BLOOMERY_CHARGE / 2).isEqualTo(6);
         // The families' words: fastest and weakest, hardest cut, longest lasting, slowest.

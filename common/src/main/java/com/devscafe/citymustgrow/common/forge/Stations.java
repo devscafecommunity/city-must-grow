@@ -75,7 +75,36 @@ public final class Stations {
         }
     }
 
+    /**
+     * Who hears what players do at the stations (the apprenticeships): a port, so the forge knows
+     * nothing of who listens. Villagers' steps are not reported.
+     */
+    public interface Watch {
+
+        /** {@code player} used {@code station} and {@code step} came of it; {@code piece} is the metal it was about, or empty. */
+        default void done(ServerPlayer player, Station station, Step step, ItemStack piece) {
+        }
+
+        /** Hot metal burnt {@code player}'s bare hand. */
+        default void burnt(ServerPlayer player) {
+        }
+
+        /** {@code player} took {@code weapon} off the bench. */
+        default void assembled(ServerPlayer player, ItemStack weapon) {
+        }
+    }
+
+    private static volatile Watch watch = new Watch() { };
+
     private Stations() {
+    }
+
+    public static void watch(Watch listener) {
+        watch = listener == null ? new Watch() { } : listener;
+    }
+
+    public static Watch watch() {
+        return watch;
     }
 
     private static StationBlockEntity entity(ServerLevel level, BlockPos pos, Station station) {
@@ -619,6 +648,16 @@ public final class Stations {
      * parts' ({@link Forging#assembled}). When it is refused, {@code refusals} says why.
      */
     public static Assembly assemble(List<ItemStack> parts, int choice, String maker, long variation) {
+        return assemble(parts, choice, maker, variation, com.devscafe.citymustgrow.core.apprentice.Rank.NONE);
+    }
+
+    /**
+     * The same at the bench of a smith of {@code rank}: the fittings that are not forged (grip,
+     * shaft) come out as well as that rank fits them ({@code SmithsCraft#fittings}), never worse
+     * than they were made. Someone who is no smith gets them as they are.
+     */
+    public static Assembly assemble(List<ItemStack> parts, int choice, String maker, long variation,
+                                    com.devscafe.citymustgrow.core.apprentice.Rank rank) {
         var armoury = Armouries.current();
         var ids = new EnumMap<Slot, String>(Slot.class);
         var qualities = new EnumMap<Slot, String>(Slot.class);
@@ -628,7 +667,9 @@ public final class Stations {
             var piece = MetalItem.piece(stack);
             if (piece != null && slot(stack).filter(slot::equals).isPresent()) {
                 ids.put(slot, piece.part());
-                qualities.put(slot, piece.quality());
+                boolean forged = armoury.part(piece.part()).filter(ForgeRules.current()::forgeable).isPresent();
+                qualities.put(slot, forged ? piece.quality()
+                        : com.devscafe.citymustgrow.core.apprentice.SmithsCraft.fitted(piece.quality(), rank));
                 if (slot == Slot.HEAD) {
                     material = piece.material();
                 }
@@ -673,6 +714,15 @@ public final class Stations {
      * a screen instead.
      */
     public static Step use(Station station, ServerLevel level, BlockPos pos, ServerPlayer player, ItemStack stack) {
+        var step = used(station, level, pos, player, stack);
+        if (step != null) {
+            var anvil = station == Station.ANVIL ? entity(level, pos, Station.ANVIL) : null;
+            watch.done(player, station, step, !step.given().isEmpty() ? step.given() : anvil != null ? anvil.held : stack);
+        }
+        return step;
+    }
+
+    private static Step used(Station station, ServerLevel level, BlockPos pos, ServerPlayer player, ItemStack stack) {
         boolean bare = stack.isEmpty();
         boolean tongs = MetalItem.is(stack, ForgeContent.TONGS);
         return switch (station) {
@@ -687,7 +737,8 @@ public final class Stations {
                     var blooms = collect(level, pos);
                     blooms.forEach(bloom -> hand(level, player, bloom));
                     yield Step.yes("bloomery.collected", blooms.size(),
-                            Component.translatable("citymustgrow.weapon.material." + MetalItem.piece(blooms.get(0)).material()));
+                            Component.translatable("citymustgrow.weapon.material." + MetalItem.piece(blooms.get(0)).material()))
+                            .giving(blooms.get(0).copy());
                 }
                 yield bare ? pump(level, pos) : Step.no("bloomery.help");
             }
@@ -755,6 +806,7 @@ public final class Stations {
             if (tongs.isEmpty()) {
                 player.hurtServer(level, level.damageSources().hotFloor(), 2f);
                 player.displayClientMessage(Component.translatable("citymustgrow.forge.burnt"), false);
+                watch.burnt(player);
             } else {
                 tongs.hurtAndBreak(1, level, player, broken -> { });
             }

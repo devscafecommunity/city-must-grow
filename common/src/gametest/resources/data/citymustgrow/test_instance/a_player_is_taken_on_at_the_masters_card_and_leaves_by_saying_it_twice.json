@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_player_is_taken_on_at_the_masters_card_and_leaves_by_saying_it_twice",
+  "environment": "citymustgrow:apprentice_solo",
+  "structure": "citymustgrow:work_area",
+  "max_ticks": 200
+}

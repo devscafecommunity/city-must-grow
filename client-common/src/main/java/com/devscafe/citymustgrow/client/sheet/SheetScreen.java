@@ -331,10 +331,19 @@ public final class SheetScreen extends KitScreen {
         Box column = ui.column().gap(3).width(Sizing.fill());
         var rows = new ArrayList<Widget>();
         sheet.stats().forEach(stat -> rows.add(ui.row(
-                ui.text(Component.translatable("citymustgrow.sheet.stat." + stat.key()), Tone.INK).width(Sizing.fill()),
-                ui.text(Component.literal(Long.toString(stat.value())), Tone.TITLE)).width(Sizing.fill())));
+                ui.text(statName(stat.key()), Tone.INK).width(Sizing.fill()),
+                ui.text(statValue(stat), Tone.TITLE)).width(Sizing.fill())));
         rows.forEach(column::add);
         return ui.framed(Frame.PAPER, column);
+    }
+
+    private static Component statName(String key) {
+        return Component.translatable(SheetWords.statKey(key));
+    }
+
+    /** A statistic's value: a craft's is the rank held in it, in words. */
+    private static Component statValue(PlayerSheetView.Stat stat) {
+        return SheetWords.rankKey(stat).<Component>map(Component::translatable).orElseGet(() -> Component.literal(Long.toString(stat.value())));
     }
 
     private static Component skillName(String key) {

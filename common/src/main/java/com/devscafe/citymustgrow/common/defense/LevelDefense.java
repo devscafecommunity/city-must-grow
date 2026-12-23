@@ -1107,6 +1107,11 @@ public final class LevelDefense {
             var weapon = upgrade.get().armed() ? fromTheArmoury(village, persona.get().id()) : Optional.<WeaponRecipe>empty();
             promote(village, soldier, persona.get());
             weapon.filter(forged -> armoury().take(village.id(), forged))
+                    .map(forged -> {
+                        // A weapon a player made and left at the armoury: its maker hears who carries it now.
+                        com.devscafe.citymustgrow.common.apprentice.Delivered.carried(level, forged);
+                        return forged;
+                    })
                     .flatMap(com.devscafe.citymustgrow.common.weapon.WeaponItem::stack)
                     .ifPresent(stack -> soldier.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack));
             troops.upgraded(soldier.getUUID(), upgrade.get().xpLeft());

@@ -200,3 +200,17 @@ Um por ofício ou mecânica, cada um com o seu teste de verdade:
 
 Feito no ramo `feat/livros-guia`: o sistema, o item, o ecrã, o Man at Forge (14 capítulos, EN e
 PT-PT), o teste de verdade, a pré-visualização, a venda no armeiro e o GameTest.
+
+## Como se obtém o livro
+
+O mestre ferreiro entrega «O Homem à Forja» ao aceitar um aprendiz, uma só vez (decisão
+[aprendizes](aprendizes.md)). Já não há receita de mesa (`recipe/guide_book_man_at_forge.json` foi
+retirada) nem venda nas ofertas do ferreiro. Quem é ou foi aprendiz de ferreiro e não traz o livro
+consigo compra outro por `SmithWares.GUIDE_PRICE` na ficha de qualquer ferreiro; a mais ninguém se
+vende. O livro continua no separador criativo. Ganhou o capítulo «O Aprendiz de Ferreiro» (como
+pedir, os graus, o caminho tarefa a tarefa sem revelar a escolha), com os números como factos
+verificados pelo `GuideBookTruthTest` a partir de `apprenticeship/smith.json`, e o aviso sobre o teto
+de qualidade passou a dizer o que o grau de ferreiro dá na bancada.
+
+Um livro novo deixa de precisar de receita: precisa de um caminho que o entregue (`book` no JSON do
+ofício) ou de outra forma de o obter, decidida com o livro.
