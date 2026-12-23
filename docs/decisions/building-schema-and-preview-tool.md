@@ -109,6 +109,29 @@ assim a textura não existir no `.zip`, `texture_atlas.py` desenha o clássico "
 `missing_textures: [...]` com os nomes em falta, para a tabela crescer sob demanda sem bloquear
 quem só quer ver a construção.
 
+### 3.4 Vistas em camadas (2026-12-22)
+
+Pedido do operador: «a capacidade de vista em camadas, ou seja sem parede ou sem telhado ou o
+exterior apenas», porque «o interior e o exterior das construções ainda estão um pouco medíocres» e a
+vista de fora não deixava julgar o interior.
+
+- `minetest/tools/StructureDump.java` passa a escrever, além dos blocos, **para que serve cada célula**
+  (`roles`, o papel do gerador), **as células de interior** (`indoors`, de `Indoors.of`) e os papéis
+  que são mobília (`furniture`).
+- `minetest/tools/render_layers.py` desenha, por estrutura, uma folha com as vistas: `exterior`,
+  `back` (por trás), `no_roof` (sem telhado, paredes de pé), `no_walls` (sem paredes), `open` (casa
+  de bonecas: sem telhado e sem as duas paredes do lado da câmara; as divisórias ficam), `interior`
+  (só pavimentos, escadas e mobília) e `storey N` (um piso de cada vez, sem o que está por cima).
+- As camadas saem do **papel**, nunca do bloco: um telhado de tábuas e um soalho de tábuas não se
+  confundem. O que está construído acima da divisão mais alta conta como telhado (o remate de pedra de
+  uma torre não tem papel de telhado). Regras em `citymustgrow_preview_renderer.layers`, com testes.
+- Um `.schem` não tem papéis: para esses continuam os cortes por contagem do servidor
+  (`cutaway_roof`/`cutaway_walls`).
+
+Uso em `minetest/tools/README.md`. Exemplo (casa de dois pisos):
+
+![Camadas de uma casa](../../minetest/docs/examples/layers/house_11x13_2f4b_oak_stone_2.png)
+
 ## 4. Não é uma nova Fase do roadmap
 
 O roadmap do mod (`docs/roadmap.md`) exige que cada fase seja "jogável sozinha". Isto é
