@@ -34,7 +34,9 @@ final class GuideGameTests {
      * no recipe and sold in no smith's offers (a master hands it to his apprentice: decision aprendizes),
      * and has its place on the mod's own pages.
      */
-    static void aGuideBookKeepsItsBookAndIsNeitherWrittenAtATableNorSoldToWhoeverComes(GameTestHelper helper) {
+    // NeoForge deprecates the plain buffer for one that names the connection; the plain one is what both loaders have.
+    @SuppressWarnings("deprecation")
+    static void aGuideBookKeepsItsBookIsWrittenAtATableAndSoldByTheSmith(GameTestHelper helper) {
         var level = helper.getLevel();
         var stack = GuideBookItem.stack(Guides.MAN_AT_FORGE);
         helper.assertTrue(manAtForge(stack), "a guide book should carry its book and its cover: " + stack.getComponents());
