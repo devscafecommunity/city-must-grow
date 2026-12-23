@@ -41,7 +41,8 @@ Vilas crescidas pelo ensaio (`GrowthReplay`) até aos níveis 3 a 6, em terreno 
 | Calçada | 3 de largura, até cada edifício que lhe fica de frente | os carreiros das portas ligam-se a ela |
 
 - **Nenhum lote em cima de uma avenida**, e uma casa não cresce para dentro dela. Exceção: a câmara e
-  o lote reservado para ela, que ficam na praça seja qual for a avenida que de lá sai.
+  o lote reservado para ela, que são planeados como numa vila sem avenidas: ficam na praça, no mesmo
+  sítio de sempre, seja qual for a avenida que de lá sai.
 - **A vila calça a avenida à medida que constrói ao longo dela**, antes do carreiro de cada edifício.
   Só em chão natural e seco; contorna um lote na linha e pára na água, no que estiver construído e num
   degrau de mais de um bloco (calça-se até onde se anda).
@@ -85,6 +86,12 @@ A mesma capital sem avenidas está em `img/vilas-capital-explorada.png` (decisã
   planeador e o crescimento do nível usam as avenidas da seed; com o sistema `avenues` desligado, não
   há nenhuma. Cinco mutantes da ligação (calçada, crescimento, planeador, leitura e ligação do
   interruptor), cada um sozinho, deixam-no vermelho.
+
+- Teste de cliente completo (mundo plano e exploração): verde, 191 screenshots. A vila do mundo plano
+  é o palco dos ecrãs e corre com `avenues` desligado: com elas ligadas o teste falhou 2 de 2 vezes, em
+  passos diferentes (numa, um guarda à frente da mira quando o jogador usa o quadro da vila); desligadas
+  passou. O rumo das avenidas muda com o sítio onde o jogador nasce, que muda de corrida para corrida;
+  **o que nas avenidas mexe com esses passos não foi encontrado**.
 
 ### Limites, à vista
 

@@ -819,10 +819,7 @@ final class BuildingGameTests {
                 .dimension(level.dimension()).orElseThrow().growth().footpaths().avenues().apply(center);
         com.devscafe.citymustgrow.core.planning.Avenues switchedOff;
         try {
-            var off = new com.devscafe.citymustgrow.core.app.Switches(java.util.Set.of(com.devscafe.citymustgrow.core.app.Switches.System.AVENUES),
-                    java.util.Set.of(), java.util.Set.of());
-            file.use(new com.devscafe.citymustgrow.common.config.ServerConfig(off, kept.detection(), kept.maxConcurrentWorks(), kept.lifecycle(),
-                    kept.mergeWithinBlocks(), kept.colonization(), kept.cartographerRequired(), kept.vanillaTrading()));
+            file.use(kept.with(kept.switches().without(com.devscafe.citymustgrow.core.app.Switches.System.AVENUES)));
             switchedOff = com.devscafe.citymustgrow.common.building.VillageAvenues.planner(level).avenues().apply(center);
         } finally {
             file.use(kept);

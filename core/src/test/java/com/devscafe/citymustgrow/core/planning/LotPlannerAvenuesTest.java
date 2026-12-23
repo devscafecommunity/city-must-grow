@@ -108,9 +108,9 @@ class LotPlannerAvenuesTest {
 
         var set = along(four).plan(plot, 19, 19, LAND, new VillagePlan(), FLAT, Placement.CENTER).orElseThrow();
 
-        var plain = new LotPlanner(LotPlanner.Settings.defaults()).plan(plot, 19, 19, LAND, new VillagePlan(), FLAT, Placement.CENTER).orElseThrow();
-        assertThat(set.distanceSquaredTo(CENTER)).as("as near the square as a village with no avenues sets it: at the plaza's edge")
-                .isEqualTo(plain.distanceSquaredTo(CENTER)).isEqualTo(25L);
+        assertThat(set).as("where a village with no avenues sets it, at the plaza's edge")
+                .isEqualTo(new LotPlanner(LotPlanner.Settings.defaults()).plan(plot, 19, 19, LAND, new VillagePlan(), FLAT, Placement.CENTER).orElseThrow())
+                .matches(lot -> lot.distanceSquaredTo(CENTER) == 25L);
         assertThat(four.crosses(set)).as("an avenue leaves the square where the hall will stand").isTrue();
         assertThat(along(four).plan(HOUSE, 19, 19, LAND, new VillagePlan(), FLAT, Placement.CENTER).orElseThrow())
                 .as("a house as large keeps off them").isNotEqualTo(new Lot(HOUSE, set.origin(), 19, 19)).matches(lot -> !four.crosses(lot));

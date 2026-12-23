@@ -19,6 +19,21 @@ class SwitchesTest {
     }
 
     @Test
+    void switches_without_a_system_keep_all_else_as_it_was() {
+        var switches = new Switches(Set.of(System.TRADE), Set.of("minecraft:the_nether"), Set.of(SLEEPY));
+
+        var without = switches.without(System.AVENUES);
+
+        assertThat(without.enabled(System.AVENUES, "minecraft:overworld")).isFalse();
+        assertThat(without.enabled(System.TRADE, "minecraft:overworld")).isFalse();
+        assertThat(without.enabled(System.DEFENSE, "minecraft:overworld")).isTrue();
+        assertThat(without.offDimensions()).containsExactly("minecraft:the_nether");
+        assertThat(without.offVillages()).containsExactly(SLEEPY);
+        assertThat(switches.enabled(System.AVENUES, "minecraft:overworld")).as("the switches it was made from").isTrue();
+        assertThat(Switches.ALL_ON.without(System.AVENUES).offSystems()).containsExactly(System.AVENUES);
+    }
+
+    @Test
     void a_system_can_be_off_everywhere() {
         var switches = new Switches(Set.of(System.TRADE), Set.of(), Set.of());
 

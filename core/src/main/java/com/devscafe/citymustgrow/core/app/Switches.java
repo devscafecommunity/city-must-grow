@@ -22,6 +22,13 @@ public record Switches(Set<System> offSystems, Set<String> offDimensions, Set<Vi
         offVillages = Set.copyOf(offVillages);
     }
 
+    /** These switches with {@code system} off everywhere. */
+    public Switches without(System system) {
+        var off = EnumSet.of(system);
+        off.addAll(offSystems);
+        return new Switches(off, offDimensions, offVillages);
+    }
+
     /** Whether the dimension is on at all (villages are found and simulated in it). */
     public boolean dimensionEnabled(String dimension) {
         return !offDimensions.contains(dimension);
