@@ -38,6 +38,8 @@ final class GuideGameTests {
      * a book and an iron ingot, is sold by a weaponsmith of the first level for an emerald (and by
      * no other level or trade), and has its place on the mod's own pages.
      */
+    // NeoForge deprecates the plain buffer for one that names the connection; the plain one is what both loaders have.
+    @SuppressWarnings("deprecation")
     static void aGuideBookKeepsItsBookIsWrittenAtATableAndSoldByTheSmith(GameTestHelper helper) {
         var level = helper.getLevel();
         var stack = GuideBookItem.stack(Guides.MAN_AT_FORGE);
