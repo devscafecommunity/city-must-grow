@@ -107,6 +107,12 @@ public record ServerConfig(Switches switches, DetectionRules detection, int maxC
             com.devscafe.citymustgrow.core.bandit.BanditSettings.DEFAULT, com.devscafe.citymustgrow.core.governance.GovernanceSettings.DEFAULT,
             OrderSettings.DEFAULT);
 
+    /** This config with other switches. */
+    public ServerConfig with(Switches others) {
+        return new ServerConfig(others, detection, maxConcurrentWorks, lifecycle, mergeWithinBlocks, colonization, cartographerRequired,
+                vanillaTrading, decline, boom, mapShowsPlayers, bandits, governance, orders);
+    }
+
     /** Reads the config from JSON; problems (unknown system, bad number, bad id) are reported and skipped. */
     public static ServerConfig parse(JsonObject json, Consumer<String> problems) {
         var offSystems = EnumSet.noneOf(Switches.System.class);

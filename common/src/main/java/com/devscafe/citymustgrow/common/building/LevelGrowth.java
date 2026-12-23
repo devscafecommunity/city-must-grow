@@ -147,7 +147,7 @@ public final class LevelGrowth {
         this.terrain = new LevelTerrain(level);
         this.lands = new VillageLands(level, villages);
         this.room = village -> planner.heart(village.site().center());
-        this.footpaths = new LevelFootpaths(level);
+        this.footpaths = new LevelFootpaths(level, planner.avenues());
         this.works = level.getDataStorage().computeIfAbsent(WorksSavedData.TYPE);
     }
 
@@ -306,6 +306,11 @@ public final class LevelGrowth {
     /** The building just finished on {@code lot} has its door on {@code front}: its footpath starts there. */
     public void faces(Lot lot, Facing front) {
         fronts.put(lot, front);
+    }
+
+    /** The ways this growth lays: along the avenues its planner keeps its lots off. */
+    public LevelFootpaths footpaths() {
+        return footpaths;
     }
 
     /**

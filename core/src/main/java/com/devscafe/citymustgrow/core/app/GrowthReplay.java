@@ -13,6 +13,7 @@ import com.devscafe.citymustgrow.core.sim.VillageSimulator;
 import com.devscafe.citymustgrow.core.economy.ItemGroups;
 import com.devscafe.citymustgrow.core.economy.MaterialCosts;
 import com.devscafe.citymustgrow.core.planning.Footpaths;
+import com.devscafe.citymustgrow.core.planning.Avenues;
 import com.devscafe.citymustgrow.core.planning.LotPlanner;
 import com.devscafe.citymustgrow.core.planning.Terrain;
 import com.devscafe.citymustgrow.core.port.VillageRepository;
@@ -197,6 +198,7 @@ public final class GrowthReplay {
     private final Terrain terrain;
     private final List<Position> neighbours;
     private final Goal goal;
+    private final long worldSeed;
     private final Village village;
     private final List<GrowthProgram.Built> built = new ArrayList<>();
     /** Columns of way laid so far: footpaths and bridges, each column at the height it is walked. */
@@ -230,6 +232,7 @@ public final class GrowthReplay {
         this.terrain = terrain;
         this.neighbours = List.copyOf(neighbours);
         this.goal = goal;
+        this.worldSeed = worldSeed;
         this.village = Village.found(id(worldSeed, site.center()), site, "", worldSeed, 0L);
     }
 
@@ -261,7 +264,7 @@ public final class GrowthReplay {
 
     private Result run() {
         var repository = new OneVillage(village);
-        var planner = new LotPlanner(LotPlanner.Settings.defaults());
+        var planner = new LotPlanner(LotPlanner.Settings.defaults(), center -> Avenues.of(worldSeed, center));
         var ground = new Paved();
         var service = new ConstructionService(repository, planner, content.costs(), content.groups(),
                 target -> Land.of(target.site().center(), Outline.of(target), neighbours));
@@ -402,6 +405,11 @@ public final class GrowthReplay {
             var facing = front.orElse(com.devscafe.citymustgrow.core.building.Facing.NORTH);
             var door = Footpaths.outside(lot, Optional.empty(), facing.dx(), facing.dz());
             var lots = village.plan().lots().stream().filter(other -> !Plots.isPlot(other)).toList();
+            // The avenue it fronts is laid out to it first: its own path then joins the avenue.
+            for (var column : Avenues.of(worldSeed, village.site().center()).towards(lot, lots, new Paved())) {
+                pave(column);
+                laid.add(column);
+            }
             var path = Footpaths.smooth(Footpaths.plan(door, lot.origin().y(), village.site().center(),
                     Footpaths.PLAZA_RADIUS, lots, ground));
             var bridges = Footpaths.bridges(path, ground);

@@ -776,6 +776,73 @@ final class BuildingGameTests {
         helper.succeed();
     }
 
+    /**
+     * Decision forma-das-vilas §3: the avenue a building fronts is laid out to it, three wide from the
+     * edge of the village's heart, before the building's own path, which then joins it; a building
+     * that fronts none, and a village with no avenues, get their footpath alone.
+     */
+    static void aBuildingThatFrontsAnAvenueHasItLaidOutToIt(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ARENA_ROOF, 0), new BlockPos(47, ARENA_ROOF, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(47, 0, 47))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var bell = helper.absolutePos(new BlockPos(24, 1, 24));
+        var center = SettlementScanner.position(bell);
+        var village = Village.found(new VillageId(UUID.nameUUIDFromBytes("avenue-laid".getBytes())), VillageSite.at(center, Landscape.PLAINS),
+                "Avenida Teste", level.getSeed(), level.getGameTime());
+        villages(helper).save(village);
+        int floor = bell.getY() - 1;
+        // One avenue, due east in the world; a house four columns south of its line, fourteen blocks out; another behind the square.
+        var east = com.devscafe.citymustgrow.core.planning.Avenues.at(center, 0);
+        var house = new Lot(ResourceId.parse("house"), new Position(center.x() + 14, floor, center.z() + 4), 6, 6);
+        var behind = new Lot(ResourceId.parse("house"), new Position(center.x() - 19, floor, center.z() + 4), 6, 6);
+        village.plan().add(house);
+        village.plan().add(behind);
+        java.util.function.IntBinaryOperator pathsAt = (fromX, toX) -> (int) BlockPos.betweenClosedStream(
+                        new BlockPos(center.x() + fromX, floor, center.z() - 1), new BlockPos(center.x() + toX, floor, center.z() + 1))
+                .filter(pos -> level.getBlockState(pos).is(Blocks.DIRT_PATH)).count();
+
+        int alone = new LevelFootpaths(level).connect(village, behind, Optional.empty());
+        int before = pathsAt.applyAsInt(com.devscafe.citymustgrow.core.planning.Avenues.HEART, 20);
+        int laid = new LevelFootpaths(level, at -> east).connect(village, house, Optional.empty());
+        int avenue = pathsAt.applyAsInt(com.devscafe.citymustgrow.core.planning.Avenues.HEART, 20);
+        int beyond = pathsAt.applyAsInt(21, 23);
+        int again = new LevelFootpaths(level, at -> east).connect(village, house, Optional.empty());
+
+        // In the game: the avenues of the level's seed for whoever plans lots or lays ways, and none with the system switched off.
+        var file = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().configFile();
+        var kept = file.config();
+        var ofTheSeed = com.devscafe.citymustgrow.core.planning.Avenues.of(level.getSeed(), center);
+        var inTheGame = com.devscafe.citymustgrow.common.building.VillageAvenues.planner(level).avenues().apply(center);
+        var theGrowths = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().runtime().orElseThrow()
+                .dimension(level.dimension()).orElseThrow().growth().footpaths().avenues().apply(center);
+        com.devscafe.citymustgrow.core.planning.Avenues switchedOff;
+        try {
+            file.use(kept.with(kept.switches().without(com.devscafe.citymustgrow.core.app.Switches.System.AVENUES)));
+            switchedOff = com.devscafe.citymustgrow.common.building.VillageAvenues.planner(level).avenues().apply(center);
+        } finally {
+            file.use(kept);
+        }
+
+        villages(helper).remove(village.id());
+        helper.assertTrue(inTheGame.equals(ofTheSeed) && !ofTheSeed.arms().isEmpty(), "the game's planner keeps off the avenues of the seed: "
+                + inTheGame + ", of the seed " + ofTheSeed);
+        helper.assertTrue(theGrowths.equals(ofTheSeed), "and the growth of the level's villages lays those same avenues: " + theGrowths);
+        helper.assertTrue(switchedOff.arms().isEmpty(), "with the avenues system off a village has none: " + switchedOff);
+        helper.assertTrue(alone > 0 && before == 0, "with no avenues a house gets its footpath and no avenue: laid " + alone
+                + ", on the avenue's line " + before);
+        helper.assertTrue(avenue == 27, "the avenue is laid three wide from the heart's edge (12) out to the house's end (20): 27 blocks, got "
+                + avenue);
+        helper.assertTrue(beyond == 0, "and no further than the house: got " + beyond + " past it");
+        helper.assertTrue(laid >= avenue, "what was laid counts the avenue: " + laid + " of which the avenue " + avenue);
+        helper.assertTrue(again == 0, "laid once, nothing is laid again: " + again);
+        helper.succeed();
+    }
+
+    /** The barrier roof of the 48 x 48 arena. */
+    private static final int ARENA_ROOF = 8;
+
     private static Lot lot(GameTestHelper helper, ResourceId building, BlockPos corner, int width, int depth) {
         var at = helper.absolutePos(corner);
         return new Lot(building, new Position(at.getX(), at.getY(), at.getZ()), width, depth);

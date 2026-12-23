@@ -66,6 +66,12 @@ public final class CityMustGrowClientGameTest implements FabricClientGameTest {
             server.runCommand("time set noon");
             server.runCommand("weather clear");
             server.runCommand("execute as @a at @s run tp @s ~ ~ ~ 0 20");
+            // The village of this world is the stage of the screens: laid out as villages were before they had avenues,
+            // whose bearings change with where the player happens to spawn (decision forma-das-vilas, section 3).
+            server.runOnServer(minecraft -> {
+                var file = com.devscafe.citymustgrow.common.CityMustGrow.running().orElseThrow().configFile();
+                file.use(file.config().with(file.config().switches().without(com.devscafe.citymustgrow.core.app.Switches.System.AVENUES)));
+            });
             var alone = ALONE.get(System.getProperty(ONLY, ""));
             if (alone != null) {
                 alone.accept(context, server);
