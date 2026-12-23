@@ -397,6 +397,8 @@ public final class CityMustGrowGameTests {
                     BookGameTests::booksLoadTheStockGivesThemDressedAndTheSwitchStopsThem),
             new Entry("the_bookseller_sells_the_days_skill_books", BookGameTests::theBooksellerSellsTheDaysSkillBooks),
             new Entry("weapons_are_made_from_the_table_and_crafted", ArmsGameTests::weaponsAreMadeFromTheTableAndCrafted),
+            new Entry("a_guide_book_keeps_its_book_is_written_at_a_table_and_sold_by_the_smith",
+                    GuideGameTests::aGuideBookKeepsItsBookIsWrittenAtATableAndSoldByTheSmith),
             new Entry("a_blow_teaches_the_weapons_proficiency_and_a_kill_more", ArmsGameTests::aBlowTeachesTheWeaponsProficiencyAndAKillMore),
             new Entry("two_swords_strike_with_the_off_hand", ArmsGameTests::twoSwordsStrikeWithTheOffHand),
             new Entry("proficiencies_set_the_body_and_a_two_handed_weapon_is_encumbered",

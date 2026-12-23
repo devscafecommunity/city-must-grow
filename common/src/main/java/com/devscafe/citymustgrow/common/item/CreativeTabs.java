@@ -123,6 +123,7 @@ public enum CreativeTabs {
         LuxuryItems.items().forEach(item -> stacks.add(new ItemStack(item)));
         stacks.add(new ItemStack(HorseDeedItem.get()));
         Books.all().values().forEach(book -> stacks.add(Readings.stack(book)));
+        stacks.addAll(com.devscafe.citymustgrow.common.guide.GuideBookItem.shippedStacks());
         return stacks;
     }
 

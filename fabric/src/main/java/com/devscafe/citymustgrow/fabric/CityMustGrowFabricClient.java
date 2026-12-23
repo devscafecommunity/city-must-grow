@@ -85,6 +85,7 @@ public final class CityMustGrowFabricClient implements ClientModInitializer {
         HudElementRegistry.addLast(com.devscafe.citymustgrow.client.map.MinimapHud.ID, client.maps().hud()::render);
         KeyBindingHelper.registerKeyBinding(com.devscafe.citymustgrow.client.map.KingdomMaps.OPEN);
         com.devscafe.citymustgrow.common.map.KingdomMapItem.opensWith(client.maps()::open);
+        com.devscafe.citymustgrow.common.guide.GuideBookItem.opensWith(com.devscafe.citymustgrow.client.guide.GuideBooks::open);
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.PlayerSheetView.TYPE,
                 (payload, context) -> client.onPlayerSheet(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.devscafe.citymustgrow.protocol.ArmsView.TYPE,

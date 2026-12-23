@@ -390,11 +390,18 @@ public final class CityMustGrowNeoForge {
                 helper.register(com.devscafe.citymustgrow.common.reading.BookComponents.BOOK_ID, book);
                 helper.register(com.devscafe.citymustgrow.common.reading.BookComponents.BOOKMARK_ID, bookmark);
                 com.devscafe.citymustgrow.common.reading.BookComponents.bind(book, bookmark);
+                var guide = com.devscafe.citymustgrow.common.guide.GuideBookItem.createGuide();
+                helper.register(com.devscafe.citymustgrow.common.guide.GuideBookItem.GUIDE_ID, guide);
+                com.devscafe.citymustgrow.common.guide.GuideBookItem.bindGuide(guide);
             });
             event.register(Registries.ITEM, helper -> {
                 var item = com.devscafe.citymustgrow.common.reading.SkillBookItem.create();
                 helper.register(com.devscafe.citymustgrow.common.reading.SkillBookItem.KEY, item);
                 com.devscafe.citymustgrow.common.reading.SkillBookItem.bind(item);
+                // Guide books (decision livros-guia).
+                var guideBook = com.devscafe.citymustgrow.common.guide.GuideBookItem.create();
+                helper.register(com.devscafe.citymustgrow.common.guide.GuideBookItem.KEY, guideBook);
+                com.devscafe.citymustgrow.common.guide.GuideBookItem.bind(guideBook);
             });
         });
     }

@@ -107,7 +107,55 @@ def shield(metal=(190, 190, 196, 255), wood=(150, 104, 60, 255), charge=(226, 22
     return img
 
 
+# The guide book's cover as rows of (left, right): a closed book seen from the front, a little
+# taller than wide, its spine on the left.
+_GUIDE_ROWS = {y: (2, 13) for y in range(1, 15)}
+
+
+def guide_book_cover():
+    """The tinted layer of a guide book (decision livros-guia): the leather of the cover in greys
+    (the book's own colour multiplies them), darker on the spine and along the foot, a lighter
+    band where the light falls. Told from the skill book by its upright front view and its brass."""
+    img = _blank()
+    for y, (left, right) in _GUIDE_ROWS.items():
+        for x in range(left, right + 1):
+            shade = 200
+            if x <= 3:
+                shade = 120 if x == 2 else 160  # the spine
+            elif y == 1 or x == 4:
+                shade = 235
+            elif y == 14 or x == 13:
+                shade = 150
+            img.putpixel((x, y), (shade, shade, shade, 255))
+    return img
+
+
+def guide_book_trim():
+    """The untinted layer over the cover: brass corners and a clasp, the pages' edge at the foot,
+    and the craft's mark in the middle (an anvil), so the book reads as a manual at a glance."""
+    img = _blank()
+    brass = (222, 180, 70, 255)
+    brass_dark = (150, 110, 40, 255)
+    page = (236, 224, 190, 255)
+    iron = (60, 58, 62, 255)
+    iron_light = (150, 150, 158, 255)
+    outline = (40, 26, 16, 255)
+    _fill(img, [(x, 0) for x in range(2, 14)] + [(x, 15) for x in range(2, 14)] + [(1, y) for y in range(1, 15)]
+          + [(14, y) for y in range(1, 15)], outline)
+    _fill(img, [(x, 14) for x in range(4, 14)], page)
+    _fill(img, [(12, 1), (13, 1), (13, 2), (12, 13), (13, 13), (13, 12), (4, 1), (4, 13)], brass)
+    _fill(img, [(13, 7), (13, 8), (12, 7), (12, 8)], brass)
+    _fill(img, [(14, 7), (14, 8)], brass_dark)
+    # The anvil: horn to the left, a flat face, a waist and a foot.
+    _fill(img, [(5, 5), (6, 5), (7, 5), (8, 5), (9, 5), (10, 5), (6, 6), (7, 6), (8, 6), (9, 6), (10, 6),
+                (7, 7), (8, 7), (9, 7), (7, 8), (8, 8), (9, 8), (6, 9), (7, 9), (8, 9), (9, 9), (10, 9)], iron)
+    _fill(img, [(5, 5), (6, 5), (7, 5), (8, 5), (9, 5), (10, 5)], iron_light)
+    return img
+
+
 ICONS = {
+    "guide_book_cover": guide_book_cover,
+    "guide_book_trim": guide_book_trim,
     "pilgrim_hood": pilgrim_hood,
     "pilgrim_cloak": pilgrim_cloak,
     "pilgrim_leggings": pilgrim_leggings,
