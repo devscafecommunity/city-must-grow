@@ -37,7 +37,7 @@ import java.util.List;
 public final class ChurchGenerator implements StructureGenerator {
 
     public static final String TYPE = "church";
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     public static final int MIN_SIZE = 7;
     public static final int MAX_SIZE = 41;
     public static final int MAX_GRADE = 3;
@@ -700,7 +700,11 @@ public final class ChurchGenerator implements StructureGenerator {
                         anchors.stream().map(Anchor::transposed).toList())
                 : new StructurePlan(recipe, grid, front, anchors);
         var flaws = VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER, AgentProfile.PLAYER));
-        return flaws.isEmpty() ? new Outcome.Built(plan) : new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        if (!flaws.isEmpty()) {
+            return new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        }
+        // Sound as it stands; then what furnishes its rooms, which leaves it so.
+        return new Outcome.Built(Furnishing.furnish(plan, Furnishing.Use.CHURCH, Phase.FURNISHING.random(recipe.seed())));
     }
 
     /** The grid mirrored north to south, its facings with it. */

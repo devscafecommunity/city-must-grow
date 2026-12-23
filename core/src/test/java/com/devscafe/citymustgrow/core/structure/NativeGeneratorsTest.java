@@ -140,7 +140,7 @@ class NativeGeneratorsTest {
             assertThat(again).as(type).isEqualTo(first);
         }
         long kinds = java.util.stream.LongStream.range(0, 8)
-                .mapToObj(seed -> plan(MarketGenerator.TYPE, 1, 11, 11, "oak", seed).grid()).distinct().count();
+                .mapToObj(seed -> plan(MarketGenerator.TYPE, MarketGenerator.VERSION, 11, 11, "oak", seed).grid()).distinct().count();
         assertThat(kinds).isGreaterThan(1);
     }
 
@@ -164,9 +164,9 @@ class NativeGeneratorsTest {
                 .isInstanceOf(Outcome.Inviable.class);
         assertThat(Structures.generate(new StructureRecipe(WellGenerator.TYPE, 1, 12, 5, 1, 0, "oak", 1)))
                 .isInstanceOf(Outcome.Inviable.class);
-        assertThat(Structures.generate(new StructureRecipe(MarketGenerator.TYPE, 2, 11, 11, 1, 0, "oak", 1)))
+        assertThat(Structures.generate(new StructureRecipe(MarketGenerator.TYPE, MarketGenerator.VERSION + 1, 11, 11, 1, 0, "oak", 1)))
                 .isInstanceOf(Outcome.Inviable.class);
-        assertThat(Structures.generate(new StructureRecipe(MarketGenerator.TYPE, 1, 11, 11, 1, 0, "no_such_wood", 1)))
+        assertThat(Structures.generate(new StructureRecipe(MarketGenerator.TYPE, MarketGenerator.VERSION, 11, 11, 1, 0, "no_such_wood", 1)))
                 .isInstanceOf(Outcome.Inviable.class);
     }
 }

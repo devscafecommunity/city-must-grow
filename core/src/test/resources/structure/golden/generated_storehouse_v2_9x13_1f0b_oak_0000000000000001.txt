@@ -1,4 +1,4 @@
-citymustgrow:generated/storehouse/v1/9x13/1f0b/oak/0000000000000001
+citymustgrow:generated/storehouse/v2/9x13/1f0b/oak/0000000000000001
 front SOUTH
 y=0
 ,,,,,,,,,
@@ -18,13 +18,13 @@ y=1
 _________
 _sssssss_
 sMmmmmmMs
-smz___yms
-smz___yms
+sm{___yms
+sm{___yms
 sm____yms
-mmy___zmm
-smy___zms
-sm_____ms
-sm_____ms
+mmy~__{mm
+smy+__{ms
+sm0~___ms
+sm[____ms
 sMmMDDMMs
 _sM____M_
 _________

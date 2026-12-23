@@ -1,4 +1,4 @@
-citymustgrow:generated/storehouse/v1/12x16/1f0b/spruce_stone/0000000000000002
+citymustgrow:generated/storehouse/v2/12x16/1f0b/spruce_stone/0000000000000002
 front SOUTH
 y=0
 ,,,,,,,,,,,,
@@ -21,16 +21,16 @@ y=1
 ____________
 ___sssssss__
 _P_MmmmmmMs_
-_z_mz___yms_
+_{_m{___yms_
 ___m____yms_
 ___D_____ms_
-_P_m____zms_
-_z_my___zmm_
-___my___zms_
-_P_my___yms_
-___mz___yms_
-___m_____mm_
-___m_____ms_
+_P_m____{ms_
+_{_my~__{mm_
+___my+__{ms_
+_P_my~__yms_
+___m{___yms_
+___m____0mm_
+___m____[ms_
 _P_MmMDDMMs_
 ___sM____M__
 ____________
@@ -43,10 +43,10 @@ ___m____ym__
 ___d_____m__
 _P_m_____m__
 _L_my___Lmm_
-___my____m__
+___myL___m__
 _P_my___ym__
 ___m____ym__
-___m_____mm_
+___m____)mm_
 ___m_____m__
 _P_MmMddMM__
 ____L____L__

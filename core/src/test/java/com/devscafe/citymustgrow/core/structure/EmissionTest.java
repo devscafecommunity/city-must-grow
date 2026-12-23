@@ -84,10 +84,14 @@ class EmissionTest {
         // The frame is all of one wood: the posts, the plate over the walls, the ridge.
         assertThat(bill.get(ResourceId.parse("oak_log"))).isEqualTo(Houses.cells(grid, Role.POST).size()
                 + Houses.cells(grid, Role.BEAM).size() + Houses.cells(grid, Role.RIDGE).size());
-        assertThat(bill.get(ResourceId.parse("spruce_stairs"))).isEqualTo(Houses.cells(grid, Role.ROOF).size());
+        // The seats are of the roof's wood.
+        assertThat(bill.get(ResourceId.parse("spruce_stairs")))
+                .isEqualTo(Houses.cells(grid, Role.ROOF).size() + Houses.cells(grid, Role.SEAT).size());
         assertThat(bill.get(ResourceId.parse("cobblestone")))
                 .isEqualTo(Houses.cells(grid, Role.PLINTH).size() + Houses.cells(grid, Role.BASE).size());
-        assertThat(bill.get(ResourceId.parse("stone_bricks"))).isEqualTo(Houses.cells(grid, Role.CHIMNEY).size());
+        // The stack and the hood over the hearth are of one stone.
+        assertThat(bill.get(ResourceId.parse("stone_bricks")))
+                .isEqualTo(Houses.cells(grid, Role.CHIMNEY).size() + Houses.cells(grid, Role.HOOD).size());
         assertThat(bill).doesNotContainKey(ResourceId.parse("air"));
         assertThat(bill.values()).allMatch(amount -> amount > 0);
     }
@@ -99,10 +103,12 @@ class EmissionTest {
         var steps = BuildOrder.steps(blueprint);
 
         assertThat(steps).hasSize(blueprint.placements().size() + BuildOrder.FILL_DEPTH * blueprint.width() * blueprint.depth());
-        // The body is up before the door, the bed and the light go in.
+        // The body is up before the door, the bed, the light and what furnishes the room go in.
         int firstDetail = firstIndex(steps, Placement.Kind.DETAIL);
         assertThat(steps.subList(firstDetail, steps.size())).allMatch(step -> step.kind() == Placement.Kind.DETAIL);
-        assertThat(steps.subList(firstDetail, steps.size())).hasSize(5);
+        long furnishings = blueprint.placements().stream().filter(placement -> placement.kind() == Placement.Kind.DETAIL).count() - 5;
+        assertThat(furnishings).isGreaterThanOrEqualTo(3);
+        assertThat(steps.subList(firstDetail, steps.size())).hasSize(5 + (int) furnishings);
     }
 
     private String stateAt(int x, int y, int z) {

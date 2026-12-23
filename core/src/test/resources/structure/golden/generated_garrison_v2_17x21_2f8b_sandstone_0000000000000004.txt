@@ -1,4 +1,4 @@
-citymustgrow:generated/garrison/v1/17x21/2f8b/sandstone/0000000000000004
+citymustgrow:generated/garrison/v2/17x21/2f8b/sandstone/0000000000000004
 front SOUTH
 [Anchor[kind=ENTRANCE, x=9, y=1, z=5, facing=SOUTH], Anchor[kind=BED, x=2, y=1, z=3, facing=NORTH], Anchor[kind=BED, x=2, y=6, z=3, facing=SOUTH], Anchor[kind=BED, x=3, y=6, z=3, facing=SOUTH], Anchor[kind=BED, x=4, y=6, z=3, facing=SOUTH], Anchor[kind=BED, x=5, y=6, z=3, facing=SOUTH], Anchor[kind=BED, x=14, y=6, z=3, facing=SOUTH], Anchor[kind=BED, x=13, y=6, z=3, facing=SOUTH], Anchor[kind=BED, x=12, y=6, z=3, facing=SOUTH], Anchor[kind=LIGHT, x=14, y=1, z=4, facing=NORTH], Anchor[kind=LIGHT, x=3, y=1, z=3, facing=NORTH], Anchor[kind=LIGHT, x=14, y=6, z=2, facing=NORTH], Anchor[kind=LIGHT, x=2, y=6, z=2, facing=NORTH], Anchor[kind=MUSTER, x=8, y=1, z=13, facing=NORTH], Anchor[kind=LOOKOUT, x=2, y=10, z=18, facing=SOUTH]]
 y=0
@@ -26,15 +26,15 @@ y=0
 y=1
 .................
 .MmmmmmmmmmmmmmM.
-.mBzz__/f_____zm.
-.mb*___________m.
-.m____________*m.
+.mB{{__/f~++~_{m.
+.mb*______~____m.
+.m[_________[0*m.
 .MmmmmmmmDmmmmmM.
 .P_____________P.
 .PPrrPrr___PrrPP.
-.P...........PzP.
-.Ps.........._zP.
-.Pm.........._zP.
+.P...........P{P.
+.Ps.........._{P.
+.Pm.........._{P.
 .Pm..........PyP.
 .Pm.....P......P.
 .Pm............P.
@@ -138,7 +138,7 @@ y=6
 .PGPGGPGGPGGPGGP.
 .G*___________*G.
 .Gbbbb______bbbG.
-.PBBBB______BBBP.
+.PBBBB+____+BBBP.
 .PGPGGPGGPGGPGGP.
 .................
 .................

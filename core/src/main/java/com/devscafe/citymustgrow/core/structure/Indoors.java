@@ -7,7 +7,8 @@ import java.util.Set;
 
 /**
  * The air a structure closes in: every cell air reaches from the cell inside one of its doors
- * without going through a wall, a roof, a floor or a door, upstairs included. What stands out of
+ * without going through a wall, a roof, a floor or a door to the outside, upstairs included (a door
+ * between two rooms lets it through). What stands out of
  * doors on its lot (the path, the posts, the bushes, the corners a wing makes with the body) is not
  * in it, even under the eaves.
  *
@@ -43,12 +44,18 @@ public final class Indoors {
             var cell = queue.poll();
             for (var step : SIX) {
                 var next = new Cell(cell.x() + step[0], cell.y() + step[1], cell.z() + step[2]);
-                if (grid.holds(next.x(), next.y(), next.z()) && VoxelValidator.airy(grid, next.x(), next.y(), next.z())
+                if (grid.holds(next.x(), next.y(), next.z()) && passes(grid, next.x(), next.y(), next.z())
                         && inside.add(next)) {
                     queue.add(next);
                 }
             }
         }
         return Collections.unmodifiableSet(inside);
+    }
+
+    /** Air goes on through a door between two rooms: what is behind it is indoors as well. */
+    private static boolean passes(Grid grid, int x, int y, int z) {
+        var role = grid.role(x, y, z);
+        return VoxelValidator.airy(grid, x, y, z) || role == Role.INNER_DOOR_LOWER || role == Role.INNER_DOOR_UPPER;
     }
 }

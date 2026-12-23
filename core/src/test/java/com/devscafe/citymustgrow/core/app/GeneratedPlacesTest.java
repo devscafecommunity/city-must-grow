@@ -40,7 +40,7 @@ class GeneratedPlacesTest {
                             && lot.origin().y() + placement.y() == store.at().y()
                             && lot.origin().z() + placement.z() == store.at().z())
                     .findFirst().orElseThrow();
-            assertThat(shape.items().get(cell.state())).isEqualTo(ResourceId.parse("barrel"));
+            assertThat(shape.items().get(cell.state())).isEqualTo(ResourceId.parse("note_block"));
         }
     }
 

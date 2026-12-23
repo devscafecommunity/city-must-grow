@@ -22,10 +22,10 @@ class ChurchGoldenTest {
 
     static List<StructureRecipe> recipes() {
         return List.of(
-                new StructureRecipe("church", 2, 7, 11, 1, 0, "oak", 1L),
-                new StructureRecipe("church", 2, 11, 17, 1, 0, "spruce_stone", 12L),
-                new StructureRecipe("church", 2, 15, 19, 2, 0, "oak", 4L),
-                new StructureRecipe("church", 2, 21, 29, 3, 0, "oak_brick", 9L));
+                new StructureRecipe("church", 3, 7, 11, 1, 0, "oak", 1L),
+                new StructureRecipe("church", 3, 11, 17, 1, 0, "spruce_stone", 12L),
+                new StructureRecipe("church", 3, 15, 19, 2, 0, "oak", 4L),
+                new StructureRecipe("church", 3, 21, 29, 3, 0, "oak_brick", 9L));
     }
 
     @ParameterizedTest

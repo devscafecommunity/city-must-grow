@@ -35,7 +35,7 @@ import java.util.function.ToIntFunction;
 public final class GarrisonGenerator implements StructureGenerator {
 
     public static final String TYPE = "garrison";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     /** The shorter side, along which the barracks runs. */
     public static final int MIN_SIZE = 11;
     /** The longer side, from the barracks' back to the gate: less leaves no yard between them and the tower. */
@@ -669,7 +669,7 @@ public final class GarrisonGenerator implements StructureGenerator {
                 grid.set(bed.head().x(), storey.y, bed.head().z(), Role.BED_HEAD, bed.facing());
             }
             for (var barrel : storey.barrels) {
-                grid.set(barrel.x(), storey.y, barrel.z(), Role.BARREL);
+                grid.set(barrel.x(), storey.y, barrel.z(), Role.CRATE);
             }
             for (var light : storey.lights) {
                 grid.set(light.x(), storey.y, light.z(), Role.LIGHT);
@@ -721,7 +721,11 @@ public final class GarrisonGenerator implements StructureGenerator {
                         anchors.stream().map(Anchor::transposed).toList())
                 : new StructurePlan(recipe, grid, front, anchors);
         var flaws = VoxelValidator.check(plan, List.of(AgentProfile.VILLAGER, AgentProfile.PLAYER));
-        return flaws.isEmpty() ? new Outcome.Built(plan) : new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        if (!flaws.isEmpty()) {
+            return new Outcome.Inviable(Phase.VOXEL, flaws.getFirst().toString());
+        }
+        // Sound as it stands; then what furnishes its rooms, which leaves it so.
+        return new Outcome.Built(Furnishing.furnish(plan, Furnishing.Use.GARRISON, Phase.FURNISHING.random(recipe.seed())));
     }
 
     /** The barracks door: in the middle of its yard wall, or one aside where the wall is long enough. */
@@ -1109,7 +1113,7 @@ public final class GarrisonGenerator implements StructureGenerator {
                 grid.set(wallX + 1, 1, z, Role.HAY);
                 grid.set(wallX + 1, 2, z, Role.HAY);
             } else {
-                grid.set(wallX + 1, 1, z, Role.BARREL);
+                grid.set(wallX + 1, 1, z, Role.CRATE);
             }
         }
     }

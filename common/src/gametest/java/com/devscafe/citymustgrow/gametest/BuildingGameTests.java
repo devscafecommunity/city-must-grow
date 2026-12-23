@@ -479,6 +479,74 @@ final class BuildingGameTests {
     }
 
     /**
+     * What furnishes a generated house (decision interiores) is built with it: the builder puts the
+     * hearth's logs unlit before the chimney, the table's board, a chest and the rug, each standing
+     * where the plan has it once the body is up, and the house is sound with them in it.
+     */
+    static void aHouseIsBuiltWithWhatFurnishesIt(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, ROOF, 0), new BlockPos(23, ROOF, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        var level = helper.getLevel();
+        var village = foundVillage(helper);
+        var blueprints = new TemplateBlueprints(level.getServer());
+        var materials = ContentLoader.load(level.getServer().getResourceManager(), 2, problem -> { }).materials();
+        village.stockpile().deposit(ResourceId.parse("oak_log"), 400);
+        village.stockpile().deposit(ResourceId.parse("cobblestone"), 400);
+        village.stockpile().deposit(ResourceId.parse("coal"), 40);
+        var service = new ConstructionService(villages(helper), new LotPlanner(SETTINGS), materials, new LevelItemGroups());
+        var id = ResourceId.parse("citymustgrow:generated/house/v" + HouseGenerator.VERSION + "/7x9/1f1b/oak/3bedb4a36a2cd6e9");
+        var house = blueprints.find(id).orElseThrow(() -> helper.assertionException(Component.literal("no " + id)));
+        var outcome = service.start(village, ResourceId.of("citymustgrow", "house"), house.blueprint(), new LevelTerrain(level));
+        helper.assertTrue(outcome == ConstructionService.Outcome.STARTED, "the house should start: " + outcome);
+        var site = village.construction().orElseThrow();
+        buildAtOnce(village, house.blueprint(), new LevelConstruction(level, blueprints));
+        var finished = BuildingInspection.inspect(level, house, site.lot(), site.rotation());
+        int hearths = 0;
+        int boards = 0;
+        int chests = 0;
+        int rugs = 0;
+        int afloat = 0;
+        var lot = site.lot();
+        for (var pos : BlockPos.betweenClosed(new BlockPos(lot.origin().x(), lot.origin().y(), lot.origin().z()),
+                new BlockPos(lot.maxX(), lot.origin().y() + ROOF, lot.maxZ()))) {
+            var state = level.getBlockState(pos);
+            boolean hearth = state.is(Blocks.CAMPFIRE) && !state.getValue(net.minecraft.world.level.block.CampfireBlock.LIT);
+            boolean board = state.getBlock() instanceof net.minecraft.world.level.block.SlabBlock
+                    && state.getValue(net.minecraft.world.level.block.SlabBlock.TYPE)
+                    == net.minecraft.world.level.block.state.properties.SlabType.TOP
+                    && level.getBlockState(pos.above()).isAir() && level.getBlockState(pos.below()).is(Blocks.OAK_PLANKS);
+            boolean chest = state.is(Blocks.CHEST);
+            boolean rug = state.is(net.minecraft.tags.BlockTags.WOOL_CARPETS);
+            hearths += hearth ? 1 : 0;
+            boards += board ? 1 : 0;
+            chests += chest ? 1 : 0;
+            rugs += rug ? 1 : 0;
+            // Each stands on the floor's boards, and stays there (a rug with nothing under it would pop off).
+            afloat += (hearth || chest || rug) && !level.getBlockState(pos.below()).is(Blocks.OAK_PLANKS) ? 1 : 0;
+        }
+        int lit = 0;
+        for (var pos : BlockPos.betweenClosed(new BlockPos(lot.origin().x(), lot.origin().y(), lot.origin().z()),
+                new BlockPos(lot.maxX(), lot.origin().y() + ROOF, lot.maxZ()))) {
+            lit += level.getBlockState(pos).is(Blocks.FIRE) ? 1 : 0;
+        }
+        boolean sound = finished.sound();
+        var problems = String.valueOf(finished.problems());
+        service.finish(village);
+        villages(helper).remove(village.id());
+        BlockPos.betweenClosed(new BlockPos(0, 1, 0), new BlockPos(23, ROOF - 1, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(23, 0, 23))
+                .forEach(pos -> helper.setBlock(pos.immutable(), Blocks.GRASS_BLOCK));
+        helper.assertTrue(sound, "a furnished house should be sound when it is finished: " + problems);
+        helper.assertTrue(hearths == 1 && boards >= 1 && chests >= 1 && rugs >= 2 && afloat == 0 && lit == 0,
+                "the house should stand with its hearth unlit, a table, a chest and a rug, all on its floor: hearths " + hearths
+                        + ", boards " + boards + ", chests " + chests + ", rug cells " + rugs + ", afloat " + afloat + ", fire " + lit);
+        helper.succeed();
+    }
+
+    /**
      * Sixth playtest: a farm was found "with problems: [ROOF]" the moment it was finished, and the
      * village went on to repair it to no end. Somebody had fallen on its farmland: it was dirt
      * again and its wheat had popped off, and the repair put wheat back on the dirt. A farm just

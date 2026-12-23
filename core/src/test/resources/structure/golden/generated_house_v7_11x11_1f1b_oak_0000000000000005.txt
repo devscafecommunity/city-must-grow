@@ -1,4 +1,4 @@
-citymustgrow:generated/house/v6/11x11/1f1b/oak/0000000000000005
+citymustgrow:generated/house/v7/11x11/1f1b/oak/0000000000000005
 front SOUTH
 y=0
 ,,,,,,,,,,,
@@ -15,19 +15,19 @@ y=0
 y=1
 __&__&&____
 _PSSSSSSSP_
-_S_____bBS&
-_S_______S_
-_C_______S&
+_S~+~_[bBS&
+_S_::____S_
+_C!::____S&
 &S_______S&
-&S_______S_
-_S*______S&
+&S______0S_
+_S*_____[S&
 _PSSSDSSSP_
 _r_______r_
 .Prr___rrP.
 y=2
 ___________
 _PW#W#W#WP_
-hW_______Wh
+hW_?_____Wh
 _#_______#_
 _C_______Wh
 hW_______Wh
@@ -41,7 +41,7 @@ ___________
 _PWWWWWWWP_
 _W_______W_
 _W_______W_
-_C_______W_
+_C`______W_
 _W_______W_
 _W_______W_
 _W_______W_

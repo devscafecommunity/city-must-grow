@@ -22,12 +22,12 @@ class HallGoldenTest {
 
     static List<StructureRecipe> recipes() {
         return List.of(
-                new StructureRecipe("hall", 2, 11, 11, 1, 0, "oak", 1L),
-                new StructureRecipe("hall", 2, 21, 15, 1, 2, "spruce_stone", 2L),
-                new StructureRecipe("hall", 2, 15, 15, 2, 1, "oak", 3L),
-                new StructureRecipe("hall", 2, 25, 21, 2, 2, "birch_brick", 4L),
-                new StructureRecipe("hall", 2, 23, 23, 3, 1, "oak_stone", 5L),
-                new StructureRecipe("hall", 2, 23, 25, 3, 0, "sandstone", 6L));
+                new StructureRecipe("hall", 3, 11, 11, 1, 0, "oak", 1L),
+                new StructureRecipe("hall", 3, 21, 15, 1, 2, "spruce_stone", 2L),
+                new StructureRecipe("hall", 3, 15, 15, 2, 1, "oak", 3L),
+                new StructureRecipe("hall", 3, 25, 21, 2, 2, "birch_brick", 4L),
+                new StructureRecipe("hall", 3, 23, 23, 3, 1, "oak_stone", 5L),
+                new StructureRecipe("hall", 3, 23, 25, 3, 0, "sandstone", 6L));
     }
 
     @ParameterizedTest

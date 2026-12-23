@@ -41,7 +41,7 @@ public final class ChestHome {
     /**
      * Moves the chest into {@code home}, and the village remembers it there. A storehouse the
      * generator drew is stacked with goods to its walls: the chest takes the place of one of its
-     * barrels ({@link Anchor.Kind#STORAGE}), the one nearest its door that carries no lantern; with
+     * crates ({@link Anchor.Kind#STORAGE}), the one nearest its door that carries no lantern; with
      * none, the tidiest spot of the floor its door opens on (never the top of a stack of hay). In
      * any other, it goes to the tidiest free floor spot ({@link TownHall#tidiness}: a corner, else
      * against a wall, never by a door or in a passage), the closest to its middle among the
@@ -83,7 +83,7 @@ public final class ChestHome {
     }
 
     /**
-     * The barrel of a generated storehouse the chest takes the place of: one still standing where
+     * The crate of a generated storehouse the chest takes the place of: one still standing where
      * the plan has it, with no lantern on it (a lantern does not stand on a chest), the nearest
      * its door; empty for a storehouse built from a template, or one with no such barrel left.
      */
@@ -97,7 +97,8 @@ public final class ChestHome {
                 .filter(place -> !lit.contains(new Position(place.at().x(), place.at().y() + 1, place.at().z())))
                 .map(place -> at(place.at()))
                 .filter(level::isLoaded)
-                .filter(pos -> level.getBlockState(pos).is(Blocks.BARREL))
+                // A crate of today's storehouses; a barrel in one built before crates took their place.
+                .filter(pos -> level.getBlockState(pos).is(Blocks.NOTE_BLOCK) || level.getBlockState(pos).is(Blocks.BARREL))
                 .min(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(near)).thenComparing(BlockPos::asLong));
     }
 

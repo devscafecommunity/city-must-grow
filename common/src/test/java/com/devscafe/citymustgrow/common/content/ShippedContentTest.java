@@ -643,6 +643,7 @@ class ShippedContentTest {
         // An improved house may stay on the lot of the smallest house; a second floor needs room for its stairs.
         assertThat(improved.minSize()).isEqualTo(house.minSize());
         assertThat(twoStoreys.minDepth()).isGreaterThan(house.minDepth());
+        long firstHouse = Long.MAX_VALUE;
         for (var landscape : Landscape.values()) {
             for (int level = VillageLevel.HAMLET; level <= VillageLevel.CAPITAL; level++) {
                 var palette = Palettes.forVillage(landscape, level);
@@ -652,13 +653,26 @@ class ShippedContentTest {
                     assertThat(bill.keySet()).as("priced: " + recipe.id()).allMatch(content.materials().perItem()::containsKey);
                     long raw = content.materials().costOf(bill).values().stream().mapToLong(Long::longValue).sum();
                     // As a vanilla house costs (50 to 180 of logs and cobblestone), with room for stone and brick;
-                    // the desert's are all stone, floor and roof too, and cost the most.
+                    // the desert's are all stone, floor and roof too, and cost the most. What furnishes a house
+                    // is in the price: some 10 in a house of wood, up to 30 in the desert's richest (measured
+                    // against the bare houses of before: 134 -> 145 and 278 -> 307 at the most).
                     assertThat(raw).as("price of " + recipe.id())
-                            .isBetween(40L, palette.startsWith(Palettes.SANDSTONE) ? 300L : 200L);
+                            .isBetween(40L, palette.startsWith(Palettes.SANDSTONE) ? FURNISHED_DESERT_HOUSE : 200L);
+                    if (level == VillageLevel.HAMLET && !palette.startsWith(Palettes.SANDSTONE)) {
+                        firstHouse = Math.min(firstHouse, raw);
+                    }
                 }
             }
         }
+        // A new village is not made to pay for its comfort: the first house a hamlet raises costs
+        // little more furnished (101) than it did bare (94).
+        assertThat(firstHouse).isLessThanOrEqualTo(FIRST_HOUSE);
     }
+
+    /** The most a hamlet's cheapest house may cost, furnished: a hearth, a chest and a table over the 94 of its walls and roof. */
+    private static final long FIRST_HOUSE = 105;
+    /** The most a house of the desert may cost: all stone, and its richest with an oven, cases and shelves. */
+    private static final long FURNISHED_DESERT_HOUSE = 320;
 
     /**
      * The watchtower and the storehouse are the generator's too (docs/decisions/integracao-dos-geradores.md,

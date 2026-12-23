@@ -253,6 +253,9 @@ não é removida: fica como fallback até cada `TipoDeEstrutura` ter gerador pr�
       casa mínima (propriedades por seed×tamanho, 5 golden em texto, meta-testes do validador, taxa
       de aceitação, e um GameTest em que o villager do jogo acha caminho até à cama); faltam os
       eixos de estilo e terreno, que ainda não existem
+- [x] Interiores mobilados: uma passagem partilhada (`Furnishing`) mobila as divisões das casas (v7), das
+  tabernas (v2) e das casas das oficinas (v4) por função e por escalão de riqueza, sem blocos de ofício
+  ([decisão](decisions/interiores.md)). Por fazer: divisórias, salão, armazém, guarnição, igreja.
 
 ## Fase 7 — Progressão da vila
 Ver [`docs/decisions/village-progression.md`](decisions/village-progression.md): o nível, a

@@ -35,6 +35,8 @@ public final class Measures {
     public static final String SHELL_ROLES = "shell_roles";
     /** How far the door is from the middle of its wall: 0 in the middle, 1 at a corner. */
     public static final String DOOR_OFFSET = "door_offset";
+    /** The cells that furnish the rooms ({@link Furnishing}): hearth, tables, seats, chests, cases, rugs. Beds are not counted. */
+    public static final String FURNISHINGS = "furnishings";
 
     private Measures() {
     }
@@ -47,6 +49,7 @@ public final class Measures {
         int windows = 0;
         int walls = 0;
         int roof = 0;
+        int furnishings = 0;
         var shell = java.util.EnumSet.noneOf(Role.class);
         for (int y = 0; y < grid.height(); y++) {
             for (int z = 0; z < grid.depth(); z++) {
@@ -57,6 +60,9 @@ public final class Measures {
                         if (role.solid()) {
                             shell.add(role);
                         }
+                    }
+                    if (Furnishing.PIECES.contains(role) && y > 0) {
+                        furnishings++;
                     }
                     switch (role) {
                         case WINDOW -> windows++;
@@ -92,6 +98,7 @@ public final class Measures {
         measures.put(ROOF_SHARE, share(roof, blocks));
         measures.put(SHELL_ROLES, (double) shell.size());
         measures.put(DOOR_OFFSET, doorOffset(plan));
+        measures.put(FURNISHINGS, (double) furnishings);
         return Collections.unmodifiableNavigableMap(measures);
     }
 

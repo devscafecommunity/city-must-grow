@@ -33,8 +33,9 @@ class MeasuresTest {
 
     @Test
     void a_bed_takes_two_cells_of_the_floor_it_stands_on() {
-        var one = Measures.of(Houses.plan(9, 9, 7));
-        var three = Measures.of(((Outcome.Built) Structures.generate(Houses.recipe(9, 9, 7).formed(1, 3))).plan());
+        // Before the rooms are furnished: what furnishes them takes floor too, and not the same in both.
+        var one = Measures.of(((Outcome.Built) new HouseGenerator().shell(Houses.recipe(9, 9, 7))).plan());
+        var three = Measures.of(((Outcome.Built) new HouseGenerator().shell(Houses.recipe(9, 9, 7).formed(1, 3))).plan());
 
         // The same box and the same floor: only what stands on it changed.
         assertThat(three.get(Measures.FLOOR)).isEqualTo(one.get(Measures.FLOOR));
