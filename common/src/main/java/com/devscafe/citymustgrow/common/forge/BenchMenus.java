@@ -24,7 +24,16 @@ public final class BenchMenus {
 
         @Override
         public ArmourersBenchMenu.Outcome assemble(List<ItemStack> parts, int choice, Player player, long seed) {
-            return outcome(Stations.assemble(parts, choice, player.getGameProfile().name(), seed));
+            var rank = player instanceof ServerPlayer smith ? com.devscafe.citymustgrow.common.apprentice.Apprentices.smith(smith)
+                    : com.devscafe.citymustgrow.core.apprentice.Rank.NONE;
+            return outcome(Stations.assemble(parts, choice, player.getGameProfile().name(), seed, rank));
+        }
+
+        @Override
+        public void taken(Player taker, ItemStack weapon) {
+            if (taker instanceof ServerPlayer smith) {
+                Stations.watch().assembled(smith, weapon);
+            }
         }
     };
 

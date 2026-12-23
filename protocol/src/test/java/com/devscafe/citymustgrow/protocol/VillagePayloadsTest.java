@@ -265,6 +265,30 @@ class VillagePayloadsTest {
     }
 
     @Test
+    void an_apprenticeship_travels_as_a_mission_with_an_id_below_zero_and_no_days_to_keep() {
+        var title = new Spoken("citymustgrow.apprentice.smith.bloom.title", "", List.of());
+        var goal = new Spoken("citymustgrow.apprentice.smith.bloom.goal.pump", "", List.of(new Spoken.Part(Spoken.Kind.NUMBER, "", 3),
+                new Spoken.Part(Spoken.Kind.NUMBER, "", 8)));
+        var chapter = new QuestView(-7001, "apprentice:smith", title, title, "Ribeira Alegre", "Rui Ferro",
+                List.of(new QuestView.Step(goal, false, true, false)),
+                List.of(new QuestView.Choice("choose:garrison", title), new QuestView.Choice("abandon", title)), -1,
+                QuestView.State.ACTIVE, QuestView.NOTHING);
+        var offer = new QuestView(0, "apprentice:smith", title, title, "Ribeira Alegre", "Rui Ferro", List.of(), List.of(), -1,
+                QuestView.State.OFFERED, QuestView.NOTHING);
+        var journal = new QuestList(QuestList.Kind.JOURNAL, "", List.of(chapter, offer));
+        var acts = List.of(new QuestAct(QuestAct.Action.ACCEPT, 42, 0, "apprentice:smith"),
+                new QuestAct(QuestAct.Action.CHOOSE, 42, -7001, "choose:garrison"), new QuestAct(QuestAct.Action.ASK, 42, -7003, ""));
+        var buffer = buffer();
+
+        QuestList.CODEC.encode(buffer, journal);
+        acts.forEach(act -> QuestAct.CODEC.encode(buffer, act));
+
+        assertThat(QuestList.CODEC.decode(buffer)).isEqualTo(journal);
+        acts.forEach(act -> assertThat(QuestAct.CODEC.decode(buffer)).isEqualTo(act));
+        assertThat(buffer.readableBytes()).isZero();
+    }
+
+    @Test
     void missions_on_a_card_on_the_board_in_the_journal_and_what_is_done_with_them_survive_the_wire() {
         var line = new Spoken("citymustgrow.quest.rivals.title", "", List.of(new Spoken.Part(Spoken.Kind.TEXT, "Ana", 0),
                 new Spoken.Part(Spoken.Kind.TEXT, "Rui", 0)));

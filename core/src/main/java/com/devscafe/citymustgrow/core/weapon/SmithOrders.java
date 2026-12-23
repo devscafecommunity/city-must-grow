@@ -53,6 +53,24 @@ public final class SmithOrders {
         return Optional.of(forSale.get(left.size() % forSale.size()));
     }
 
+    /**
+     * Whether the armoury has a use for {@code offered}, brought by a smith who is not the village's
+     * (decision aprendizes): it serves a need of {@code wanted} that nothing of {@code held} serves,
+     * or fewer than {@link #SALE_STOCK} weapons are left over once every need took its own.
+     */
+    public static boolean wants(List<Arming> wanted, List<WeaponRecipe> held, WeaponRecipe offered) {
+        var left = new ArrayList<>(held);
+        for (var need : wanted) {
+            var serving = left.stream().filter(need::servedBy).findFirst();
+            if (serving.isPresent()) {
+                left.remove(serving.get());
+            } else if (need.servedBy(offered)) {
+                return true;
+            }
+        }
+        return left.size() < SALE_STOCK;
+    }
+
     /** The weapon of {@code held} that serves {@code need}, the best made first. */
     public static Optional<WeaponRecipe> serving(Arming need, List<WeaponRecipe> held) {
         return held.stream().filter(need::servedBy)

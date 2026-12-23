@@ -22,4 +22,15 @@ class SheetWordsTest {
         assertThat(SheetWords.fraction(new PlayerSheetView.SkillLine("combat", 2, 650, 150, 400, 0))).isEqualTo(150 / 400.0);
         assertThat(SheetWords.fraction(new PlayerSheetView.SkillLine("combat", 20, 23_000, 0, 0, 0))).isEqualTo(1.0);
     }
+
+    @Test
+    void a_crafts_statistic_reads_as_the_craft_and_the_rank_held_in_it() {
+        assertThat(SheetWords.statKey("traded")).isEqualTo("citymustgrow.sheet.stat.traded");
+        assertThat(SheetWords.rankKey(new PlayerSheetView.Stat("traded", 2))).isEmpty();
+        assertThat(SheetWords.statKey("craft.smith")).isEqualTo("citymustgrow.apprentice.smith.name");
+        assertThat(SheetWords.rankKey(new PlayerSheetView.Stat("craft.smith", 1))).contains("citymustgrow.apprentice.rank.apprentice");
+        assertThat(SheetWords.rankKey(new PlayerSheetView.Stat("craft.smith", 2))).contains("citymustgrow.apprentice.rank.journeyman");
+        assertThat(SheetWords.rankKey(new PlayerSheetView.Stat("craft.smith", 3))).contains("citymustgrow.apprentice.rank.master");
+        assertThat(SheetWords.rankKey(new PlayerSheetView.Stat("craft.smith", 9))).contains("citymustgrow.apprentice.rank.master");
+    }
 }

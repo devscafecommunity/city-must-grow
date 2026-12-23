@@ -88,6 +88,11 @@ public final class SmithWork {
         GARRISONS.put(level, wanted);
     }
 
+    /** What the garrison of {@code village} lacks, most pressing first; nothing where no defense says. */
+    public static List<Arming> wanted(ServerLevel level, Village village) {
+        return GARRISONS.getOrDefault(level, none -> List.of()).apply(village);
+    }
+
     /** The stations of a smith's shop, each the nearest of its kind round the workstation. */
     public record Shop(Map<Station, BlockPos> stations) {
 

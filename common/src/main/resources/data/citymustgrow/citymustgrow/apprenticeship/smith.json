@@ -1,0 +1,474 @@
+{
+  "profession": "minecraft:weaponsmith",
+  "book": "man_at_forge",
+  "min_standing": 0,
+  "abandon_days": 3,
+  "abandon_standing": 10,
+  "chapters": [
+    {
+      "id": "fire",
+      "guide": "heating",
+      "goals": [
+        {
+          "id": "stoke",
+          "event": "forge",
+          "is": {
+            "station": "forge",
+            "step": "stoke",
+            "done": "true"
+          },
+          "count": 2
+        },
+        {
+          "id": "light",
+          "event": "forge",
+          "is": {
+            "station": "forge",
+            "step": "light",
+            "done": "true"
+          },
+          "ordered": true
+        }
+      ],
+      "reward": {
+        "standing": 1
+      }
+    },
+    {
+      "id": "bloom",
+      "guide": "smelting",
+      "goals": [
+        {
+          "id": "light",
+          "event": "forge",
+          "is": {
+            "station": "bloomery",
+            "step": "light",
+            "done": "true"
+          }
+        },
+        {
+          "id": "pump",
+          "event": "forge",
+          "is": {
+            "station": "bloomery",
+            "step": "pump",
+            "done": "true"
+          },
+          "count": 8
+        },
+        {
+          "id": "collect",
+          "event": "forge",
+          "is": {
+            "station": "bloomery",
+            "step": "collect",
+            "done": "true"
+          },
+          "min": {
+            "metal": "wrought_iron"
+          }
+        }
+      ],
+      "remarks": [
+        {
+          "id": "poor",
+          "event": "forge",
+          "is": {
+            "station": "bloomery",
+            "step": "collect"
+          },
+          "max": {
+            "metal": "poor_iron"
+          }
+        },
+        {
+          "id": "steel",
+          "event": "forge",
+          "is": {
+            "station": "bloomery",
+            "step": "collect"
+          },
+          "min": {
+            "metal": "steel"
+          }
+        }
+      ],
+      "reward": {
+        "standing": 1
+      }
+    },
+    {
+      "id": "heat",
+      "guide": "heating",
+      "goals": [
+        {
+          "id": "take_red",
+          "event": "forge",
+          "is": {
+            "station": "forge",
+            "step": "take",
+            "band": "red"
+          },
+          "min": {
+            "tongs": 1
+          }
+        }
+      ],
+      "remarks": [
+        {
+          "id": "burnt",
+          "event": "forge",
+          "is": {
+            "step": "burnt"
+          }
+        },
+        {
+          "id": "white",
+          "event": "forge",
+          "is": {
+            "station": "forge",
+            "step": "take",
+            "band": "white"
+          }
+        },
+        {
+          "id": "early",
+          "event": "forge",
+          "is": {
+            "station": "forge",
+            "step": "take",
+            "band": "warm"
+          }
+        }
+      ],
+      "reward": {
+        "standing": 1
+      }
+    },
+    {
+      "id": "blows",
+      "guide": "anvil",
+      "goals": [
+        {
+          "id": "forge_head",
+          "event": "forge",
+          "is": {
+            "station": "smiths_anvil",
+            "step": "forged",
+            "slot": "head"
+          },
+          "max": {
+            "cold_blows": 2
+          }
+        }
+      ],
+      "remarks": [
+        {
+          "id": "cold",
+          "event": "forge",
+          "is": {
+            "station": "smiths_anvil",
+            "step": "cold_blow"
+          }
+        },
+        {
+          "id": "shattered",
+          "event": "forge",
+          "is": {
+            "station": "smiths_anvil",
+            "step": "shattered"
+          }
+        },
+        {
+          "id": "flawed",
+          "event": "forge",
+          "is": {
+            "station": "smiths_anvil",
+            "step": "forged"
+          },
+          "min": {
+            "cold_blows": 3
+          }
+        },
+        {
+          "id": "clean",
+          "event": "forge",
+          "is": {
+            "station": "smiths_anvil",
+            "step": "forged"
+          },
+          "max": {
+            "cold_blows": 0
+          }
+        }
+      ],
+      "reward": {
+        "standing": 1
+      }
+    },
+    {
+      "id": "quench",
+      "guide": "quenching",
+      "goals": [
+        {
+          "id": "quench_right",
+          "event": "forge",
+          "is": {
+            "station": "quench_tub",
+            "step": "quench",
+            "quench": "right"
+          }
+        }
+      ],
+      "remarks": [
+        {
+          "id": "white",
+          "event": "forge",
+          "is": {
+            "station": "quench_tub",
+            "step": "quench",
+            "quench": "too_hot"
+          }
+        },
+        {
+          "id": "soft",
+          "event": "forge",
+          "is": {
+            "station": "quench_tub",
+            "step": "quench",
+            "quench": "too_cold"
+          }
+        }
+      ],
+      "reward": {
+        "standing": 1
+      }
+    },
+    {
+      "id": "wheel",
+      "guide": "grinding",
+      "goals": [
+        {
+          "id": "keen",
+          "event": "forge",
+          "is": {
+            "station": "grinding_wheel",
+            "step": "grind",
+            "edge": "keen"
+          }
+        }
+      ],
+      "remarks": [
+        {
+          "id": "thin",
+          "event": "forge",
+          "is": {
+            "station": "grinding_wheel",
+            "step": "grind",
+            "edge": "thin"
+          }
+        }
+      ],
+      "reward": {
+        "standing": 1
+      }
+    },
+    {
+      "id": "spear",
+      "guide": "bench",
+      "grants": "journeyman",
+      "goals": [
+        {
+          "id": "assemble",
+          "event": "forge",
+          "is": {
+            "station": "armourers_bench",
+            "step": "assemble",
+            "family": "spear"
+          },
+          "min": {
+            "quality": "common"
+          }
+        },
+        {
+          "id": "armoury",
+          "event": "deliver",
+          "is": {
+            "to": "armoury",
+            "family": "spear"
+          },
+          "min": {
+            "quality": "common",
+            "own": 1
+          },
+          "ordered": true
+        }
+      ],
+      "reward": {
+        "emeralds": 4,
+        "standing": 3
+      }
+    },
+    {
+      "id": "travel",
+      "guide": "smelting",
+      "needs": "other_master",
+      "goals": [
+        {
+          "id": "letter",
+          "event": "talk",
+          "is": {
+            "who": "other_master"
+          }
+        },
+        {
+          "id": "steel",
+          "event": "forge",
+          "is": {
+            "station": "bloomery",
+            "step": "collect",
+            "done": "true"
+          },
+          "min": {
+            "metal": "steel"
+          },
+          "ordered": true
+        }
+      ],
+      "otherwise": [
+        {
+          "id": "steel",
+          "event": "forge",
+          "is": {
+            "station": "bloomery",
+            "step": "collect",
+            "done": "true"
+          },
+          "min": {
+            "metal": "steel"
+          }
+        },
+        {
+          "id": "steel_head",
+          "event": "forge",
+          "is": {
+            "station": "smiths_anvil",
+            "step": "forged",
+            "slot": "head",
+            "material": "steel"
+          },
+          "max": {
+            "cold_blows": 0
+          },
+          "ordered": true
+        }
+      ],
+      "reward": {
+        "standing": 2
+      }
+    },
+    {
+      "id": "order",
+      "guide": "smith",
+      "days": 6,
+      "goals": [
+        {
+          "id": "spears",
+          "event": "deliver",
+          "is": {
+            "to": "master",
+            "family": "spear"
+          },
+          "min": {
+            "quality": "balanced",
+            "own": 1
+          },
+          "count": 2
+        }
+      ],
+      "choice": [
+        {
+          "id": "garrison",
+          "conduct": {
+            "honesty": 4
+          },
+          "standing": 4
+        },
+        {
+          "id": "traveller",
+          "conduct": {
+            "honesty": -6
+          },
+          "emeralds": 12,
+          "standing": -4
+        }
+      ],
+      "reward": {
+        "emeralds": 6
+      }
+    },
+    {
+      "id": "masterpiece",
+      "guide": "quality",
+      "grants": "master",
+      "goals": [
+        {
+          "id": "sword",
+          "event": "deliver",
+          "is": {
+            "to": "master",
+            "family": "arming_sword"
+          },
+          "min": {
+            "quality": "balanced",
+            "metal": "steel",
+            "own": 1
+          }
+        }
+      ],
+      "remarks": [
+        {
+          "id": "iron",
+          "event": "deliver",
+          "is": {
+            "to": "master",
+            "family": "arming_sword"
+          },
+          "max": {
+            "metal": "wrought_iron"
+          }
+        },
+        {
+          "id": "flawed",
+          "event": "deliver",
+          "is": {
+            "to": "master",
+            "family": "arming_sword"
+          },
+          "min": {
+            "metal": "steel"
+          },
+          "max": {
+            "quality": "common"
+          }
+        },
+        {
+          "id": "not_yours",
+          "event": "deliver",
+          "is": {
+            "to": "master",
+            "family": "arming_sword"
+          },
+          "max": {
+            "own": 0
+          }
+        }
+      ],
+      "reward": {
+        "emeralds": 10,
+        "standing": 5
+      }
+    }
+  ]
+}

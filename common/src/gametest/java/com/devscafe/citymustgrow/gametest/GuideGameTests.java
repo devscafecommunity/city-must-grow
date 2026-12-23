@@ -1,15 +1,11 @@
 package com.devscafe.citymustgrow.gametest;
 
-import static com.devscafe.citymustgrow.gametest.GameTestSupport.townsfolk;
-import static com.devscafe.citymustgrow.gametest.GameTestSupport.trade;
-
 import com.devscafe.citymustgrow.common.guide.GuideBookItem;
 import com.devscafe.citymustgrow.common.guide.Guides;
 import com.devscafe.citymustgrow.common.item.CreativeTabs;
 import com.devscafe.citymustgrow.common.smith.SmithWares;
 import io.netty.buffer.Unpooled;
 import java.util.List;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
@@ -35,8 +31,8 @@ final class GuideGameTests {
 
     /**
      * A guide book carries its book through a save and a packet, is named after it, is written from
-     * a book and an iron ingot, is sold by a weaponsmith of the first level for an emerald (and by
-     * no other level or trade), and has its place on the mod's own pages.
+     * no recipe and sold in no smith's offers (a master hands it to his apprentice: decision aprendizes),
+     * and has its place on the mod's own pages.
      */
     // NeoForge deprecates the plain buffer for one that names the connection; the plain one is what both loaders have.
     @SuppressWarnings("deprecation")
@@ -57,25 +53,13 @@ final class GuideGameTests {
         ItemStack.STREAM_CODEC.encode(buffer, stack);
         helper.assertTrue(manAtForge(ItemStack.STREAM_CODEC.decode(buffer)), "a guide book sent to a client should arrive with its book");
 
+        // No table writes it and no smith sells it to whoever comes: it is a master's gift (decision aprendizes).
         var input = CraftingInput.of(2, 1, List.of(new ItemStack(Items.BOOK), new ItemStack(Items.IRON_INGOT)));
         var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
-        var written = recipe.map(found -> found.value().assemble(input, registries)).orElse(ItemStack.EMPTY);
-        helper.assertTrue(manAtForge(written), "a book and an iron ingot should make Man at Forge: " + written);
-        helper.assertTrue(recipe.get().id().identifier().getPath().equals("guide_book_man_at_forge"),
-                "by the guide's own recipe and no other: " + recipe.get().id());
-
-        var smith = townsfolk(helper, new BlockPos(0, 1, 0));
-        smith.setNoAi(true);
-        trade(smith, VillagerProfession.WEAPONSMITH, 1);
-        var sold = smith.getOffers().stream().filter(offer -> manAtForge(offer.getResult())).toList();
-        boolean cheap = sold.size() == 1 && sold.getFirst().getBaseCostA().is(Items.EMERALD)
-                && sold.getFirst().getBaseCostA().getCount() == SmithWares.GUIDE_PRICE && SmithWares.GUIDE_PRICE == 1;
-        int offers = smith.getOffers().size();
-        smith.discard();
-        helper.assertTrue(cheap, "a weaponsmith of the first level should sell the forge's manual for an emerald, among " + offers + " offers");
-        for (int higher = 2; higher <= 5; higher++) {
-            helper.assertTrue(SmithWares.offersFor(VillagerProfession.WEAPONSMITH, higher, 1L, "x").stream()
-                    .noneMatch(offer -> offer.getResult().is(GuideBookItem.get())), "once is enough: not again at level " + higher);
+        helper.assertTrue(recipe.isEmpty(), "a book and an iron ingot should no longer make the manual: " + recipe);
+        for (int trade = 1; trade <= 5; trade++) {
+            helper.assertTrue(SmithWares.offersFor(VillagerProfession.WEAPONSMITH, trade, 1L, "x").stream()
+                    .noneMatch(offer -> offer.getResult().is(GuideBookItem.get())), "no smith's offers hold the manual, level " + trade);
         }
         helper.assertTrue(SmithWares.offersFor(VillagerProfession.LIBRARIAN, 1, 1L, "x").isEmpty(), "and no other trade sells it");
 

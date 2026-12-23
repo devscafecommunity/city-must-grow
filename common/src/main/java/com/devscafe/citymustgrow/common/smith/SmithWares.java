@@ -33,7 +33,11 @@ public final class SmithWares {
             new Level(new Arming("halberd", "steel", "balanced"), 20, "pommel_wheel", "steel", 3),
             new Level(new Arming("arming_sword", "steel", "tempered"), 32, "blade_type_xii", "steel", 12));
     public static final int MAX_USES = 3;
-    /** What the forge's manual costs at a smith's first level, in emeralds. */
+    /**
+     * What a smith asks for another copy of the forge's manual, in emeralds, from someone who is or was
+     * a smith's apprentice and lost theirs (decision aprendizes): the first is the master's gift, and
+     * nobody else is sold one.
+     */
     public static final int GUIDE_PRICE = 1;
 
     private SmithWares() {
@@ -47,12 +51,6 @@ public final class SmithWares {
         var wares = LEVELS.get(level - 1);
         var armoury = Armouries.current();
         var offers = new ArrayList<MerchantOffer>();
-        if (level == 1) {
-            // The craft's manual (decision livros-guia), cheap: the smith would rather be asked less.
-            offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, GUIDE_PRICE),
-                    com.devscafe.citymustgrow.common.guide.GuideBookItem.stack(com.devscafe.citymustgrow.common.guide.Guides.MAN_AT_FORGE),
-                    12, 1, 0.05f));
-        }
         wares.weapon().recipe(armoury, seed + level).map(recipe -> recipe.madeBy(maker)).flatMap(WeaponItem::stack)
                 .ifPresent(stack -> offers.add(offer(stack, wares.price(), 5 * level)));
         if (armoury.part(wares.part()).isPresent()) {

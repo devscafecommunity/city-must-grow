@@ -128,3 +128,10 @@ Esmeraldas só como parte, nunca a recompensa toda.
 6. **Vila a morrer**, **Cerco**, cadeias entre vilas, recompensas grandes (casa, títulos).
 
 Cada fatia: testes no core, GameTest, defeitos injetados, docs.
+
+## Caminhos escritos à mão, ao lado das missões procedurais
+
+As missões deste documento são geradas (fonte + sorteio + plano refeito a partir da oferta). Os
+**caminhos de ofício** (decisão [aprendizes](aprendizes.md)) são escritos à mão e têm um tipo
+próprio, `core.apprentice`, com dados guardados à parte (`ApprenticeSavedData`): não passam pelo
+`QuestLog`. Mostrá-los no mesmo diário e na ficha do mestre está por fazer.
