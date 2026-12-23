@@ -447,7 +447,8 @@ final class GrowthGameTests {
         }
 
         village.plan().add(new Lot(STOREHOUSE, ELSEWHERE_2, 1, 1));
-        village.plan().add(new Lot(FARM, new Position(10_200, 1, 10_200), 1, 1));
+        var farm = new Lot(FARM, new Position(10_200, 1, 10_200), 1, 1);
+        village.plan().add(farm);
         village.plan().add(new Lot(FARM, new Position(10_300, 1, 10_300), 1, 1));
         village.plan().add(new Lot(BUILDERS_WORKSHOP, new Position(10_400, 1, 10_400), 1, 1));
         // Deciding is enough to rise: the village looks at itself before it chooses what to build.
@@ -469,6 +470,20 @@ final class GrowthGameTests {
         var progress = growth.progress(village);
         if (progress.level() != VillageLevel.TOWN || progress.top() != VillageLevel.CAPITAL || progress.lacking().isEmpty()) {
             problems.add("a town knows what it lacks to be a walled town, got " + progress);
+        }
+        // Where villages decline, a town says what its own level asks and it shows no more; where they only grow, nothing.
+        var declining = growth(helper).declining(() -> com.devscafe.citymustgrow.core.village.Decline.DEFAULT);
+        if (!declining.progress(village).holding().shortOf().isEmpty()) {
+            problems.add("a town with all a town is asked is short of nothing for its own level, got " + declining.progress(village).holding());
+        }
+        village.plan().remove(farm);
+        var shortOf = declining.progress(village).holding().shortOf().stream()
+                .map(lack -> lack.requirement().text() + " " + lack.readings()).toList();
+        var onlyGrowing = growth.progress(village).holding().shortOf();
+        village.plan().add(farm);
+        if (!shortOf.equals(java.util.List.of("built.citymustgrow:farm >= 2 {built.citymustgrow:farm=1.0}")) || !onlyGrowing.isEmpty()) {
+            problems.add("a town that lost a farm says what its own level asks and it has no more, and nothing where villages"
+                    + " do not decline, got " + shortOf + " and " + onlyGrowing);
         }
         int explained = executeAt(helper, helper.absolutePos(CENTER), "citymustgrow debug grow why");
 

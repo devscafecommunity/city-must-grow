@@ -65,6 +65,12 @@ final class BlueprintBlocks {
                 case SOLID, DETAIL -> LevelConstruction.turned(states.get(placement.state()), rotation);
             };
             level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            // A block that may hold a block entity and has none in this state (a forge station that keeps
+            // nothing): generation leaves a pending one the chunk later fails to load, with a warning.
+            if (state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock holder
+                    && holder.newBlockEntity(pos, state) == null) {
+                level.getChunk(pos).removeBlockEntity(pos);
+            }
             if (placement.y() == 0 && placement.kind().builds()) {
                 floor.add(pos);
             }

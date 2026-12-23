@@ -123,15 +123,22 @@ public final class VillageProgress {
      * to, if it fell.
      */
     public static OptionalInt decline(Village village, LevelLadder ladder, Diet diet, Metrics world, Decline rules) {
-        var own = ladder.above(village.level() - 1);
-        boolean held = !rules.enabled() || own.isEmpty()
-                || own.get().met(VillageMetrics.of(village, diet).orElse(world));
+        boolean held = !rules.enabled() || shortOf(village, ladder, diet, world).isEmpty();
         int shortDays = village.life().fortune().judge(village.day(), held);
         if (shortDays < rules.levelFallAfterDays() || !village.fallLevel()) {
             return OptionalInt.empty();
         }
         village.life().chronicle().record(village.day(), LEVEL_DOWN, village.level());
         return OptionalInt.of(village.level());
+    }
+
+    /**
+     * What the village's own level asks and the village does not show now, in the order written:
+     * what {@link #decline} counts the days of. Nothing for a hamlet, which has no level to hold.
+     */
+    public static List<LevelRule.Requirement> shortOf(Village village, LevelLadder ladder, Diet diet, Metrics world) {
+        var metrics = VillageMetrics.of(village, diet).orElse(world);
+        return ladder.above(village.level() - 1).map(rule -> rule.missing(metrics)).orElse(List.of());
     }
 
     /** What the village still lacks for its next level; empty at the top of the ladder. */
