@@ -36,7 +36,7 @@ final class GuideGameTests {
      */
     // NeoForge deprecates the plain buffer for one that names the connection; the plain one is what both loaders have.
     @SuppressWarnings("deprecation")
-    static void aGuideBookKeepsItsBookIsWrittenAtATableAndSoldByTheSmith(GameTestHelper helper) {
+    static void aGuideBookKeepsItsBookAndIsNeitherWrittenAtATableNorSoldToWhoeverComes(GameTestHelper helper) {
         var level = helper.getLevel();
         var stack = GuideBookItem.stack(Guides.MAN_AT_FORGE);
         helper.assertTrue(manAtForge(stack), "a guide book should carry its book and its cover: " + stack.getComponents());
