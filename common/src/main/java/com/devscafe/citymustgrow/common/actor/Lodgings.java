@@ -21,8 +21,14 @@ import net.minecraft.world.level.storage.ValueOutput;
  */
 final class Lodgings {
 
-    /** How far from where it stands one of the people looks for a bed, a workstation or a bell. */
-    static final int REACH = 48;
+    /**
+     * How far from where it stands one of the people looks for a bed, a workstation or a bell.
+     * Must cover a village corner to corner: the decision {@code forma-das-vilas} measured a level
+     * 6 capital's box up to 123x131 after the avenues (diagonal ~180); 48 (vanilla's own village
+     * radius) left one on one side unable to ever reach a workshop on the other (reported by the
+     * owner 2026-12-24: "o ferreiro nunca esta na sua oficina").
+     */
+    static final int REACH = 200;
     /** How often what is held is checked and what is missing looked for. */
     static final int LOOK_EVERY = 40;
 

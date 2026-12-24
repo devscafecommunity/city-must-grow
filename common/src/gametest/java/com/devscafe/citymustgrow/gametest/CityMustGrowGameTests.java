@@ -248,6 +248,8 @@ public final class CityMustGrowGameTests {
             new Entry("every_own_trade_sells_its_own_offers_at_every_level",
                     OwnProfessionGameTests::everyOwnTradeSellsItsOwnOffersAtEveryLevel),
             new Entry("an_inns_baker_at_work_bakes_the_villages_bread", OwnProfessionGameTests::anInnsBakerAtWorkBakesTheVillagesBread),
+            new Entry("a_craftsman_far_across_the_village_still_holds_its_workstation",
+                    RoutineGameTests::aCraftsmanFarAcrossTheVillageStillHoldsItsWorkstation),
             new Entry("market_orders_never_create_items", MarketGameTests::marketOrdersNeverCreateItems),
             new Entry("trees_near_buildings_and_claims_are_left_alone", AntiGriefGameTests::treesNearBuildingsAndClaimsAreLeftAlone),
             new Entry("watered_farmland_is_sown_and_sugar_cane_cut", FieldsGameTests::wateredFarmlandIsSownAndSugarCaneCut),

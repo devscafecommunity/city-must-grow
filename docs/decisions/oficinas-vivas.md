@@ -108,6 +108,28 @@ Limitações: o vanilla continua a mandar o villager para a sua estação; o emp
 pátio é de 10 em 10 segundos, por isso nem sempre se vê. Os artesãos vistos não são guardados: depois
 de reiniciar o servidor só contam a partir do dia seguinte. Nada visto num mundo real.
 
+### Correção (2026-12-24): o alcance do ofício não cobria a vila
+
+Reparo do dono do projeto: «ago que esta faltando os villagers tem pouca interacao pois eles somen
+entao quando voce quer achar um ferreiro voce nunca consegue porque ele nunca esta na sua oficina
+mesma coisa para quase todos os outros villagers».
+
+- **Causa**: `Lodgings` (`common/actor`) reivindica cama, estação e sino do mesmo jeito que um
+  villager vanilla, dentro de `REACH` blocos de onde a pessoa está, e `REACH` ficou em **48** — o
+  alcance de aldeia do próprio vanilla. As avenidas (decisão `forma-das-vilas`) alargaram as vilas: a
+  capital de nível 6 mede até 123×131, diagonal **~180 blocos**. Uma pessoa cuja casa nasce de um lado
+  nunca chega aos 48 blocos da forja do outro lado: fica sem ofício, e sem ofício nunca vai à
+  oficina — é a causa de «ele nunca está na sua oficina».
+- **Correção**: `REACH` passa para **200** (cobre a diagonal medida com folga). Único número tocado;
+  a cadência da procura (`LOOK_EVERY = 40`) e a lógica ficam como estavam.
+- **Testes** (`RoutineGameTests`): um artesão a 52 blocos da sua oficina (acima do alcance antigo de
+  48, dentro do novo de 200) ainda a reivindica, em menos de 5 s reais.
+- Limitação: uma caixa de GameTest tão larga quanto a diagonal de uma vila real (~140+ blocos) nunca
+  terminou um tick no ator que lá nasce (ficava com `tickCount` preso a 0, nunca simulado); o teste
+  prova só a travessia do alcance antigo, não a diagonal inteira medida.
+- Limitação: o mesmo `REACH` serve a cama, a estação e o sino; não há um alcance por lote. Uma vila
+  maior do que o medido (bairros e terraplanagem, por fazer) pode voltar a precisar de mais.
+
 ### Feito na parte C
 
 - **Obras em paralelo** (`BuilderSlots`): uma vila faz `1 + mesas` obras de cada vez, sendo `mesas`
