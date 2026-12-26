@@ -417,6 +417,8 @@ public final class CityMustGrowGameTests {
             new Entry("a_shield_teaches_by_the_damage_it_stops", ArmsGameTests::aShieldTeachesByTheDamageItStops),
             new Entry("a_shot_flies_faster_by_its_weapons_proficiency", ArmsGameTests::aShotFliesFasterByItsWeaponsProficiency),
             new Entry("the_arms_view_shows_the_proficiencies_and_the_hands", ArmsGameTests::theArmsViewShowsTheProficienciesAndTheHands),
+            new Entry("the_plain_iron_melee_bow_and_javelin_are_gone_from_the_weapons_tab_but_its_shields_are_not",
+                    ArmsGameTests::thePlainIronMeleeBowAndJavelinAreGoneFromTheWeaponsTabButItsShieldsAreNot),
             new Entry("a_lone_player_is_called_on_for_their_purse_then_attacked",
                     BanditGameTests::aLonePlayerIsCalledOnForTheirPurseThenAttacked),
             new Entry("a_strong_party_sees_the_bandits_flee_and_vanish",

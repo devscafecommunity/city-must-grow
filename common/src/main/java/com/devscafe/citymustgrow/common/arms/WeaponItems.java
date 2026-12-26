@@ -85,6 +85,29 @@ public final class WeaponItems {
         return List.copyOf(BOUND.values());
     }
 
+    /**
+     * The table's shields alone, the only ones of the plain iron set still worth their own row in
+     * the creative tab (decision armas-e-maos, playtest 2026-12-26): the melee weapons and the bow
+     * and javelin of this set are superseded by the forge's crafted ones ({@link
+     * com.devscafe.citymustgrow.common.item.CreativeTabs#sampleWeapons}), and a javelin of its own
+     * design is still to come.
+     */
+    public static List<Item> shields() {
+        return all().stream().filter(entry -> entry.weapon().grip() == com.devscafe.citymustgrow.core.arms.Grip.SHIELD)
+                .map(entry -> get(entry.weapon().id())).toList();
+    }
+
+    /**
+     * The plain iron set's melee weapons, bow and javelin: still registered (mobs, tests and {@link
+     * com.devscafe.citymustgrow.common.arms.ThrownJavelin}'s fallback stack use them) but, since the
+     * playtest of 2026-12-26, deliberately shown on none of the tabs ({@link #shields} took their
+     * place): they are not {@link #items}' every weapon any more, only this complement of it.
+     */
+    public static java.util.Set<String> hidden() {
+        return all().stream().filter(entry -> entry.weapon().grip() != com.devscafe.citymustgrow.core.arms.Grip.SHIELD)
+                .map(entry -> entry.weapon().id()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     static Item create(Weapon weapon, ResourceKey<Item> key) {
         var properties = new Item.Properties().setId(key);
         return switch (weapon.grip()) {

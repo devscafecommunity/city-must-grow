@@ -43,7 +43,7 @@ public enum CreativeTabs {
     /** The forge's stations, tools, metals and parts. */
     FORGE("forge", () -> weapon("war_hammer", "wrought_iron").orElseGet(() -> new ItemStack(OwnProfession.CHARCOAL_BURNER.block())),
             CreativeTabs::forge),
-    /** One assembled weapon of each family in each material, then the bows, javelins and shields. */
+    /** One assembled weapon of each family in each material, then the plain iron set's shields. */
     WEAPONS("weapons", () -> weapon("arming_sword", "steel").orElseGet(() -> new ItemStack(WeaponItem.get())), CreativeTabs::weapons),
     /** The Pilgrim's Garb and the sets to come. */
     GARMENTS("garments", () -> new ItemStack(Wearables.cloak()), CreativeTabs::garments),
@@ -106,10 +106,12 @@ public enum CreativeTabs {
         return stacks;
     }
 
-    /** The weapons' tab: the forge's sample, then the weapons of the table (bows, javelins, shields and the plain iron ones). */
+    /** The weapons' tab: the forge's sample, then the shields of the plain iron set (the only ones of
+     * it still here: the melee weapons, the bow and the javelin are superseded by the forge's
+     * crafted ones, a javelin of its own design still to come, playtest 2026-12-26). */
     public static List<ItemStack> weapons() {
         var stacks = new ArrayList<ItemStack>(sampleWeapons());
-        WeaponItems.items().forEach(item -> stacks.add(new ItemStack(item)));
+        WeaponItems.shields().forEach(item -> stacks.add(new ItemStack(item)));
         return stacks;
     }
 

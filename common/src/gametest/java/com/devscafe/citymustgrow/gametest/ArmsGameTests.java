@@ -348,4 +348,23 @@ final class ArmsGameTests {
         leave(helper, player);
         helper.succeed();
     }
+
+    /**
+     * Playtest 2026-12-26: a table full of weapons too worn to be told apart by their looks alone
+     * (the same plain iron sprite for every material) crowded the weapons' tab, next to the forge's
+     * properly crafted ones. The plain set's melee weapons, bow and javelin (its own design still to
+     * come) are no longer offered there; its shields still are (nothing else gives one of each kind).
+     */
+    static void thePlainIronMeleeBowAndJavelinAreGoneFromTheWeaponsTabButItsShieldsAreNot(GameTestHelper helper) {
+        var shields = com.devscafe.citymustgrow.common.arms.WeaponItems.shields();
+        helper.assertTrue(shields.size() == 4, "the table's four shields, got " + shields.size());
+        var tab = com.devscafe.citymustgrow.common.item.CreativeTabs.WEAPONS.contents().stream()
+                .map(net.minecraft.world.item.ItemStack::getItem).toList();
+        helper.assertTrue(shields.stream().allMatch(tab::contains), "the weapons' tab should still offer every shield of the plain set");
+        for (var gone : List.of("dagger", "short_sword", "arming_sword", "flanged_mace", "longsword", "war_hammer", "halberd", "pike",
+                "longbow", "javelin")) {
+            helper.assertTrue(!tab.contains(weapon(gone).getItem()), "the weapons' tab should no longer offer the plain " + gone);
+        }
+        helper.succeed();
+    }
 }

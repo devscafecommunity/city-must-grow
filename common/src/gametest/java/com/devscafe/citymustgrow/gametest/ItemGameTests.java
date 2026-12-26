@@ -48,7 +48,9 @@ final class ItemGameTests {
     /**
      * All that is the mod's is on the mod's own pages of the creative inventory and on none of
      * vanilla's: every registered item of ours is shown by one of our tabs, no tab of another
-     * namespace shows any, and the goods' page has a copy of each shipped book.
+     * namespace shows any, and the goods' page has a copy of each shipped book. The exception is
+     * {@link com.devscafe.citymustgrow.common.arms.WeaponItems#hidden}: the plain iron set's melee
+     * weapons, bow and javelin, superseded but still registered.
      */
     static void everyItemOfTheModIsOnItsOwnPagesAndOnNoneOfVanillas(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -64,7 +66,8 @@ final class ItemGameTests {
                             .forEach(item -> (ours(page) ? shown : strays).add(ours(page) ? item.getPath() : item.getPath() + " on " + page));
                 });
         var missing = BuiltInRegistries.ITEM.keySet().stream().filter(ItemGameTests::ours).map(item -> item.getPath())
-                .filter(item -> !shown.contains(item)).sorted().toList();
+                .filter(item -> !shown.contains(item))
+                .filter(item -> !com.devscafe.citymustgrow.common.arms.WeaponItems.hidden().contains(item)).sorted().toList();
         helper.assertTrue(strays.isEmpty(), "no vanilla page should show an item of the mod, found " + strays);
         helper.assertTrue(missing.isEmpty(), "every item of the mod should be on one of its own pages, missing " + missing);
         long books = CreativeTabs.GOODS.contents().stream().filter(stack -> stack.is(SkillBookItem.get())).count();

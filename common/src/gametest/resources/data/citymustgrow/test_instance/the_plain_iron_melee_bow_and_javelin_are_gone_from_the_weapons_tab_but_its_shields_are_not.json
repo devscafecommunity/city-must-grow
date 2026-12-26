@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:the_plain_iron_melee_bow_and_javelin_are_gone_from_the_weapons_tab_but_its_shields_are_not",
+  "environment": "minecraft:default",
+  "structure": "minecraft:empty",
+  "max_ticks": 100
+}
