@@ -98,12 +98,12 @@ final class ExploreClientTests {
             var random = level.getChunkSource().randomState();
             long seed = level.getSeed();
             var player = minecraft.getPlayerList().getPlayers().getFirst().blockPosition();
-            return VillageNeighbours.cells(placement, seed, new ChunkPos(player), REACH, generator, random).stream()
+            return VillageNeighbours.cells(placement, seed, new ChunkPos(player), REACH, generator, random, level).stream()
                     .filter(cell -> cell.survey().site().isPresent())
                     .map(cell -> {
                         var site = cell.survey().site().orElseThrow();
                         return new Promised(site.x(), site.floor(), site.z(),
-                                village.levelAt(level.registryAccess(), seed, cell.start(), generator, random), cell.start().x, cell.start().z);
+                                village.levelAt(level.registryAccess(), seed, cell.start(), generator, random, level), cell.start().x, cell.start().z);
                     })
                     .sorted(Comparator.comparingLong(spot -> spot.squared(player.getX(), player.getZ())))
                     .toList();

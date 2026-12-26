@@ -35,7 +35,7 @@ final class VillageIsolationGameTests {
         var random = level.getChunkSource().randomState();
         var placement = VillageNeighbours.of(level.registryAccess(), plains).orElseThrow();
         // A village the game would start, far from the other tests.
-        var cells = VillageNeighbours.cells(placement, level.getSeed(), new ChunkPos(9_000, 9_000), 2_048, generator, random).stream()
+        var cells = VillageNeighbours.cells(placement, level.getSeed(), new ChunkPos(9_000, 9_000), 2_048, generator, random, level).stream()
                 .filter(cell -> cell.spot().isPresent()).toList();
         helper.assertTrue(!cells.isEmpty(), "the game would start villages round there");
         var spot = cells.getFirst().spot().orElseThrow();
@@ -45,11 +45,11 @@ final class VillageIsolationGameTests {
                         && Math.abs(spot.z() - chunk.getMiddleBlockZ()) <= com.devscafe.citymustgrow.common.worldgen.VillageSites.MOST_OFFSET,
                 "the site " + spot + " should lie near its start " + chunk);
         long began = System.nanoTime();
-        var isolation = plains.isolation(level.registryAccess(), level.getSeed(), chunk, generator, random).orElseThrow();
-        int born = plains.levelAt(level.registryAccess(), level.getSeed(), chunk, generator, random);
+        var isolation = plains.isolation(level.registryAccess(), level.getSeed(), chunk, generator, random, level).orElseThrow();
+        int born = plains.levelAt(level.registryAccess(), level.getSeed(), chunk, generator, random, level);
         long took = System.nanoTime() - began;
-        var again = plains.isolation(level.registryAccess(), level.getSeed(), chunk, generator, random).orElseThrow();
-        int bornAgain = plains.levelAt(level.registryAccess(), level.getSeed(), chunk, generator, random);
+        var again = plains.isolation(level.registryAccess(), level.getSeed(), chunk, generator, random, level).orElseThrow();
+        int bornAgain = plains.levelAt(level.registryAccess(), level.getSeed(), chunk, generator, random, level);
         com.devscafe.citymustgrow.common.CityMustGrow.LOG.info("a village at {}: {} (remoteness {}), level {}, rated in {} us",
                 spot, isolation, isolation.remoteness(), born, took / 1_000);
 
@@ -91,7 +91,7 @@ final class VillageIsolationGameTests {
         var placement = VillageNeighbours.of(registries, plains).orElseThrow();
         int sea = generator.getSeaLevel();
 
-        var cells = VillageNeighbours.cells(placement, PLAYTEST_SEED, new ChunkPos(0, 0), 2_000, generator, random);
+        var cells = VillageNeighbours.cells(placement, PLAYTEST_SEED, new ChunkPos(0, 0), 2_000, generator, random, heights);
         long inBiome = cells.stream().filter(cell -> cell.survey().biome()).count();
         long villages = cells.stream().filter(cell -> cell.spot().isPresent()).count();
         var moved = cells.stream()
@@ -131,9 +131,57 @@ final class VillageIsolationGameTests {
         var desert = (VillageStructure) registries.lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_DESERT).value();
         helper.assertTrue(desert.site(registries, PLAYTEST_SEED, cell.start(), generator, random, heights).equals(cell.survey()),
                 "every village of the set reads the same survey of a start");
-        int born = plains.levelAt(registries, PLAYTEST_SEED, cell.start(), generator, random);
-        int holds = plains.land(registries, PLAYTEST_SEED, cell.start(), generator, random).mostLevel();
+        int born = plains.levelAt(registries, PLAYTEST_SEED, cell.start(), generator, random, heights);
+        int holds = plains.land(registries, PLAYTEST_SEED, cell.start(), generator, random, heights).mostLevel();
         helper.assertTrue(born >= 1 && born <= holds, "a village is never born at a level its land does not hold: " + born + " on " + holds);
+        helper.succeed();
+    }
+
+    /** The seed read for {@link #aFlatWorldsVillageStandsOnItsRealGroundHoweverFirstItIsAsked}. */
+    private static final long FLAT_SEED = 20_261_226L;
+
+    /**
+     * Playtest 2026-12-26: in a flat world, most of a region's villages stood far above their real
+     * ground, one alone on it — because asking a village's level ({@link VillageStructure#levelAt})
+     * surveys every neighbour within its reach ({@link VillageNeighbours#round}), and whichever of
+     * them is surveyed first keeps its answer ({@link com.devscafe.citymustgrow.common.worldgen.VillageSites},
+     * kept per seed and chunk, not per height read). A flat generator's own {@code getMinY} lies (0,
+     * never the world's real one), so a survey taken on it floats some 63 blocks above the real flat
+     * ground; asking a far neighbour's level before its own hall is ever planned must not leave it
+     * such a survey to later stand on.
+     */
+    static void aFlatWorldsVillageStandsOnItsRealGroundHoweverFirstItIsAsked(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var registries = level.registryAccess();
+        var plains = (VillageStructure) registries.lookupOrThrow(Registries.STRUCTURE).getOrThrow(BuiltinStructures.VILLAGE_PLAINS).value();
+        var settings = net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings.getDefault(
+                registries.lookupOrThrow(Registries.BIOME), registries.lookupOrThrow(Registries.STRUCTURE_SET),
+                registries.lookupOrThrow(Registries.PLACED_FEATURE));
+        var generator = new net.minecraft.world.level.levelgen.FlatLevelSource(settings);
+        var noiseSettings = registries.lookupOrThrow(Registries.NOISE_SETTINGS)
+                .getOrThrow(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD);
+        var random = net.minecraft.world.level.levelgen.RandomState.create(noiseSettings.value(), registries.lookupOrThrow(Registries.NOISE),
+                FLAT_SEED);
+        // The real flat top: the highest configured layer, over the world's own (not the generator's) minY.
+        int realTop = level.getMinY();
+        var layers = settings.getLayers();
+        for (int i = Math.min(layers.size() - 1, level.getHeight() - 1); i >= 0; i--) {
+            if (layers.get(i) != null) {
+                realTop = level.getMinY() + i + 1;
+                break;
+            }
+        }
+        com.devscafe.citymustgrow.common.worldgen.VillageSites.forget();
+        var chunk = new ChunkPos(3_000, 3_000);
+        // A neighbour's level is asked (as the game does for every village it grows) before this
+        // chunk's own hall is ever planned: it must not leave a floating survey for later.
+        plains.levelAt(registries, FLAT_SEED, chunk, generator, random, level);
+        var hall = plains.plan(registries, FLAT_SEED, chunk, generator, random, level).orElseThrow(
+                () -> new AssertionError("a flat, default-biome world should seat a hall here"));
+        // Seat.STEEPEST (6): the most a seated hall's footprint may differ across its points.
+        helper.assertTrue(Math.abs(hall.lot().origin().y() - realTop) <= 6,
+                "the hall should stand on the real flat ground " + realTop + ", not at " + hall.lot().origin().y()
+                        + " (asking its level first must not have floated it)");
         helper.succeed();
     }
 }

@@ -56,13 +56,12 @@ public final class SeedMap {
 
     /** The map of the {@code radius} blocks round {@code centre} of the world of {@code seed}. */
     public static Drawn draw(VillageStructure village, RegistryAccess registries, long seed, ChunkPos centre, int radius,
-                             ChunkGenerator generator, RandomState random) {
+                             ChunkGenerator generator, RandomState random, net.minecraft.world.level.LevelHeightAccessor height) {
         int midX = centre.getMiddleBlockX();
         int midZ = centre.getMiddleBlockZ();
         int step = Math.max(1, Math.ceilDiv(2 * radius, SAMPLES));
         int side = 2 * radius / step;
         var image = new BufferedImage(side * SCALE, side * SCALE, BufferedImage.TYPE_INT_RGB);
-        var height = VillageNeighbours.heights(generator);
         int sea = generator.getSeaLevel();
         long began = System.nanoTime();
         for (int row = 0; row < side; row++) {
@@ -82,7 +81,7 @@ public final class SeedMap {
         }
         long sketched = System.nanoTime();
         var placement = VillageNeighbours.of(registries, village).orElseThrow();
-        var cells = VillageNeighbours.cells(placement, seed, centre, radius, generator, random);
+        var cells = VillageNeighbours.cells(placement, seed, centre, radius, generator, random, height);
         var marks = new ArrayList<Mark>();
         var refused = new TreeMap<String, Integer>();
         var byLevel = new TreeMap<Integer, Integer>();
@@ -111,8 +110,8 @@ public final class SeedMap {
                 pen.drawString(why.substring(0, 1).toUpperCase(Locale.ROOT), sx + 7, sz + 4);
                 continue;
             }
-            int level = village.levelAt(registries, seed, cell.start(), generator, random);
-            var isolation = village.isolation(registries, seed, cell.start(), generator, random).orElseThrow();
+            int level = village.levelAt(registries, seed, cell.start(), generator, random, height);
+            var isolation = village.isolation(registries, seed, cell.start(), generator, random, height).orElseThrow();
             marks.add(new Mark(cell.start(), cell.survey().site().orElseThrow(), level, isolation));
             byLevel.merge(level, 1, Integer::sum);
         }

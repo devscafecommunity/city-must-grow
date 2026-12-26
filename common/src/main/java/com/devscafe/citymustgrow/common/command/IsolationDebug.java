@@ -62,7 +62,7 @@ public final class IsolationDebug {
         }
         var here = new ChunkPos(centre != null ? centre : BlockPos.containing(context.getSource().getPosition()));
         var drawn = com.devscafe.citymustgrow.common.worldgen.SeedMap.draw(village, level.registryAccess(), level.getSeed(), here, radius,
-                level.getChunkSource().getGenerator(), level.getChunkSource().randomState());
+                level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), level);
         var file = level.getServer().getServerDirectory().resolve("seedmap_%d_%d_%d_r%d.png".formatted(level.getSeed(),
                 here.getMiddleBlockX(), here.getMiddleBlockZ(), radius)).toAbsolutePath().normalize();
         try {
@@ -105,7 +105,7 @@ public final class IsolationDebug {
         var here = new ChunkPos(BlockPos.containing(context.getSource().getPosition()));
         var centre = VillageNeighbours.middle(here);
         var cells = VillageNeighbours.of(level.registryAccess(), village)
-                .map(set -> VillageNeighbours.cells(set, seed, here, VillageNeighbours.REACH, generator, random))
+                .map(set -> VillageNeighbours.cells(set, seed, here, VillageNeighbours.REACH, generator, random, level))
                 .orElse(java.util.List.of()).stream()
                 .filter(cell -> cell.spot().isPresent())
                 .sorted(Comparator.comparingLong(cell -> squared(cell.spot().orElseThrow(), centre))).toList();
@@ -202,7 +202,7 @@ public final class IsolationDebug {
         long seed = level.getSeed();
         var here = new ChunkPos(BlockPos.containing(context.getSource().getPosition()));
         long began = System.nanoTime();
-        var cells = VillageNeighbours.cells(placement.get(), seed, here, radius, generator, random);
+        var cells = VillageNeighbours.cells(placement.get(), seed, here, radius, generator, random, level);
         long found = System.nanoTime();
         var centre = VillageNeighbours.middle(here);
         var lines = new java.util.ArrayList<String>();
@@ -225,9 +225,9 @@ public final class IsolationDebug {
             var spot = cell.spot().orElseThrow();
             spots.add(spot);
             var chunk = cell.start();
-            var isolation = village.isolation(level.registryAccess(), seed, chunk, generator, random).orElseThrow();
-            int born = village.levelAt(level.registryAccess(), seed, chunk, generator, random);
-            var land = village.land(level.registryAccess(), seed, chunk, generator, random);
+            var isolation = village.isolation(level.registryAccess(), seed, chunk, generator, random, level).orElseThrow();
+            int born = village.levelAt(level.registryAccess(), seed, chunk, generator, random, level);
+            var land = village.land(level.registryAccess(), seed, chunk, generator, random, level);
             byLevel.merge(born, 1, Integer::sum);
             remoteness.add(isolation.remoteness());
             if (lines.size() < LISTED) {

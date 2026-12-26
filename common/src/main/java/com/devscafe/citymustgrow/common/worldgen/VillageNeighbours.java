@@ -75,9 +75,9 @@ public final class VillageNeighbours {
      * ({@link VillageSites}): a start with no land for a village is no neighbour.
      */
     public static List<Isolation.Spot> round(Placement placement, long seed, ChunkPos here, int reach, ChunkGenerator generator,
-                                             RandomState random) {
+                                             RandomState random, LevelHeightAccessor height) {
         var found = new ArrayList<Isolation.Spot>();
-        for (var cell : cells(placement, seed, here, reach, generator, random)) {
+        for (var cell : cells(placement, seed, here, reach, generator, random, height)) {
             cell.spot().ifPresent(found::add);
         }
         return found;
@@ -85,7 +85,7 @@ public final class VillageNeighbours {
 
     /** Every start the game's placement gives within {@code reach} blocks of {@code here}, with or without a village. */
     public static List<Cell> cells(Placement placement, long seed, ChunkPos here, int reach, ChunkGenerator generator,
-                                   RandomState random) {
+                                   RandomState random, LevelHeightAccessor height) {
         var spread = placement.spread();
         int spacing = spread.spacing();
         int reachChunks = Math.ceilDiv(reach, 16) + spacing;
@@ -93,7 +93,6 @@ public final class VillageNeighbours {
         int toX = Math.floorDiv(here.x + reachChunks, spacing);
         int fromZ = Math.floorDiv(here.z - reachChunks, spacing);
         int toZ = Math.floorDiv(here.z + reachChunks, spacing);
-        var height = heights(generator);
         var found = new ArrayList<Cell>();
         for (int x = fromX; x <= toX; x++) {
             for (int z = fromZ; z <= toZ; z++) {
@@ -118,7 +117,12 @@ public final class VillageNeighbours {
         return VillageSites.land(placement.spread(), seed, chunk, generator, random, height, placement::takes);
     }
 
-    /** The heights {@code generator} shapes its land within. */
+    /**
+     * The heights {@code generator} shapes its land within. Only a fallback for when no live world's
+     * own accessor is at hand: a flat world's generator answers its own {@code getMinY} as 0, never
+     * the dimension's real one (often -64), so a survey read on this is off by however far the two
+     * differ — pass the real {@link LevelHeightAccessor} of the world instead wherever one exists.
+     */
     public static LevelHeightAccessor heights(ChunkGenerator generator) {
         return LevelHeightAccessor.create(generator.getMinY(), generator.getGenDepth());
     }

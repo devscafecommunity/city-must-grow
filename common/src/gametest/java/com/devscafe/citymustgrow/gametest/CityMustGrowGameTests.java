@@ -441,6 +441,8 @@ public final class CityMustGrowGameTests {
                     HallUpgradeGameTests::aGeneratedHallTakenDownLeavesItsGroundFree),
             new Entry("a_generated_villages_level_is_read_from_how_remote_it_stands",
                     VillageIsolationGameTests::aGeneratedVillagesLevelIsReadFromHowRemoteItStands),
+            new Entry("a_flat_worlds_village_stands_on_its_real_ground_however_first_it_is_asked",
+                    VillageIsolationGameTests::aFlatWorldsVillageStandsOnItsRealGroundHoweverFirstItIsAsked),
             new Entry("the_right_to_rule_is_crafted_dear", ReignGameTests::theRightToRuleIsCraftedDear),
             new Entry("the_right_to_rule_is_refused_near_a_village", ReignGameTests::theRightToRuleIsRefusedNearAVillage),
             new Entry("the_right_to_rule_founds_a_village_with_its_hall_ten_settlers_and_a_king",

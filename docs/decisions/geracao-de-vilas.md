@@ -519,3 +519,37 @@ duas mais próximas), guardadas por (seed, chunk de início) e ligadas quando ca
 - O GameTest da vila que se desloca vive dentro de
   `a_generated_villages_level_is_read_from_how_remote_it_stands`: como teste próprio deslocava os
   outros na grelha e fazia falhar os do ferreiro e do padeiro (R0.18).
+
+### 13.9 Vilas a flutuar em mundos superplanos (2026-12-26)
+
+Reparo do dono: «em mundos superplanos os centros da vila ficam flutuando» (uma vila no chão, as
+outras no ar); «em seeds que deveriam ter vila tem nada» num mundo normal.
+
+- **Causa (confirmada por teste)**: `VillageNeighbours.heights(generator)` reconstruía a altura do
+  mundo a partir do **gerador**, nunca da dimensão real: `FlatLevelSource.getMinY()` devolve sempre
+  **0**, nunca o fundo real do mundo (-64 na maioria). `VillageStructure.isolation()`/`.land()`
+  usavam essa altura errada internamente, enquanto `.site()`/`.plan()` (o caminho que realmente
+  planta a câmara) já recebiam a altura real, de `context.heightAccessor()`.
+  - O levantamento de um início (`VillageSites`) fica em **cache por (seed, conjunto, gerador,
+    chunk)** — nunca pela altura usada para o ler. `levelAt()` (chamado para TODA vila gerada, para
+    decidir o nível) chama `isolation()`, que sonda todos os vizinhos a até 1536 blocos
+    (`VillageNeighbours.REACH`) — incluindo chunks de OUTRAS vilas ainda por gerar. Com a altura
+    errada, essa sondagem calcula o chão ~63 blocos acima do real e **fica em cache assim**; quando
+    o jogo gera mesmo esse chunk mais tarde, `plan()` encontra o levantamento já viciado e planta a
+    câmara nesse chão fantasma. A primeira vila gerada (cujo próprio `plan()` corre antes de
+    qualquer vizinha a sondar) escapa — explica a vila no chão entre as que flutuavam.
+  - Medido com um `FlatLevelSource` real: perguntar o nível de uma vila antes de a plantar dava
+    `y=3`; a plantação direta (sem essa sondagem prévia) dava `y=-61`, a 1 bloco do chão real (-60).
+  - Mundos normais (gerador de ruído) não têm este desvio — `getMinY()` do gerador aí já coincide com
+    o da dimensão —, por isso o sintoma documentado é só do superplano; a queixa de «seeds sem vila
+    nenhuma» em mundo normal não se reproduziu em 5 seeds à sorte no `main` (17 a 28 vilas em 100
+    inícios, quase todas as recusas por bioma, não por água/declive/terra) — a verificar com um jar
+    actualizado antes de se procurar outra causa.
+- **Correcção**: `isolation()`, `land()` e `levelAt()` passam a receber a altura real como parâmetro
+  (como `site()`/`plan()` já faziam), em vez de a reconstruir; todas as chamadas (comandos de debug,
+  `SeedMap`, `findGenerationPoint`) passam a dar-lhes o `LevelHeightAccessor` real do nível/contexto.
+  `VillageNeighbours.heights(generator)` fica só como recurso de último caso, com aviso no javadoc.
+- **Teste** (`VillageIsolationGameTests.aFlatWorldsVillageStandsOnItsRealGroundHoweverFirstItIsAsked`):
+  num `FlatLevelSource` real, perguntar o nível de uma vila antes de a plantar já não lhe deixa um
+  levantamento viciado: a câmara nasce a 1 bloco do chão real. Mutante (repor a altura do gerador em
+  `isolation()` e `land()`) falha como esperado (`y=3` em vez de `-60`).

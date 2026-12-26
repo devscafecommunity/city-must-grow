@@ -113,11 +113,11 @@ public final class VillageStructure extends Structure {
      * set spread at random (then its level is {@code grown_to_level}).
      */
     public Optional<Isolation> isolation(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator,
-                                         RandomState random) {
+                                         RandomState random, LevelHeightAccessor height) {
         return placement(registries).map(set -> Isolation.of(
-                VillageNeighbours.site(set, seed, chunk, generator, random, VillageNeighbours.heights(generator)).site()
+                VillageNeighbours.site(set, seed, chunk, generator, random, height).site()
                         .map(site -> new Isolation.Spot(site.x(), site.z())).orElseGet(() -> VillageNeighbours.middle(chunk)),
-                VillageNeighbours.round(set, seed, chunk, byIsolation.reach(), generator, random), byIsolation.reach()));
+                VillageNeighbours.round(set, seed, chunk, byIsolation.reach(), generator, random, height), byIsolation.reach()));
     }
 
     /** The set this village is placed by, if it is one spread at random. */
@@ -143,8 +143,8 @@ public final class VillageStructure extends Structure {
     }
 
     /** What the land round the village starting in {@code chunk} holds: the level it may reach at most. */
-    public VillageSites.Land land(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator, RandomState random) {
-        var height = VillageNeighbours.heights(generator);
+    public VillageSites.Land land(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator, RandomState random,
+                                  LevelHeightAccessor height) {
         return placement(registries)
                 .map(set -> VillageNeighbours.land(set, seed, chunk, generator, random, height))
                 .orElseGet(() -> VillageSites.land(this, seed, chunk, generator, random, height, biomes()::contains));
@@ -155,14 +155,15 @@ public final class VillageStructure extends Structure {
      * remote it stands and the seed's nudge ({@link IsolationLevels}), or {@code grown_to_level} when
      * that is off.
      */
-    public int levelAt(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator, RandomState random) {
+    public int levelAt(RegistryAccess registries, long seed, ChunkPos chunk, ChunkGenerator generator, RandomState random,
+                       LevelHeightAccessor height) {
         if (!byIsolation.enabled()) {
             return grownToLevel;
         }
         long draw = SimRandom.seeded(seed).fork(LEVEL_SALT).fork(chunk.toLong()).nextLong();
         // Never a level the land cannot hold (playtest 2026-12-22: a "level 3" of five pieces).
-        int holds = land(registries, seed, chunk, generator, random).mostLevel();
-        return isolation(registries, seed, chunk, generator, random)
+        int holds = land(registries, seed, chunk, generator, random, height).mostLevel();
+        return isolation(registries, seed, chunk, generator, random, height)
                 .map(isolation -> Math.min(holds, Math.min(byIsolation.mostLevel(), IsolationLevels.DEFAULT.level(isolation, draw))))
                 .orElse(grownToLevel);
     }
@@ -196,7 +197,7 @@ public final class VillageStructure extends Structure {
                             pieces.addPiece(piece);
                             long began = System.nanoTime();
                             int level = levelAt(context.registryAccess(), context.seed(), context.chunkPos(),
-                                    context.chunkGenerator(), context.randomState());
+                                    context.chunkGenerator(), context.randomState(), context.heightAccessor());
                             long rated = System.nanoTime();
                             var grown = GrownVillage.pieces(piece, landscape, level, context.seed(), context.chunkGenerator(),
                                     context.randomState(), context.heightAccessor(), context.structureTemplateManager());
