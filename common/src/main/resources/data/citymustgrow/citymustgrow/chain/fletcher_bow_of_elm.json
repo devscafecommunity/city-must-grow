@@ -1,0 +1,14 @@
+{
+  "job": "minecraft:fletcher",
+  "workshop": "citymustgrow:fletcher",
+  "min_level": 3,
+  "inputs": {
+    "minecraft:birch_log": 1,
+    "minecraft:string": 2
+  },
+  "outputs": {
+    "citymustgrow:bow_of_elm": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}

@@ -84,3 +84,38 @@ material) fica para quando o `itemsmith` tiver um modo para arcos.
   utilizador o pedir.
 - O NeoForge correu a suíte inteira (315 testes, incluindo os dos arcos) sem falhas; o Fabric correu
   só os lotes visados (unitários, `*weapon*`, `*bow*`, `every_item_of_the_mod*`), não a suíte inteira.
+
+## 7. O ofício já existia: o flecheiro vende arcos (2026-12-27)
+
+> Pedido do dono: «ok va para as profissoes».
+
+Antes de pensar em corda ou em processo à vista, verifiquei o que já havia: `Workshop.FLETCHER`
+("a fletching table more at each grade") **já existe** desde antes desta fatia, com três graus de
+`fletching_table`, e `chain/fletcher_arrows.json` já faz os seus aldeões (o `minecraft:fletcher`
+vanilla, não um ofício novo — o mesmo desvio que o ferreiro de armas fez) renderem flechas à
+cadeia abstrata (`LevelCrafting.observe`, sem ninguém a ver). Faltava só ligar os três arcos da
+fase 1 a essa cadeia que já existia.
+
+Três cadeias novas, uma por madeira, ao padrão de `forge_weapons.json`/`fletcher_arrows.json`:
+
+| Ficheiro | Nível mínimo do aldeão | Entra | Sai |
+|---|---|---|---|
+| `chain/fletcher_bow_of_ash.json` | 1 | 1 tronco de carvalho + 2 fio | 1 `citymustgrow:bow_of_ash` |
+| `chain/fletcher_bow_of_elm.json` | 3 | 1 tronco de bétula + 2 fio | 1 `citymustgrow:bow_of_elm` |
+| `chain/fletcher_bow_of_yew.json` | 5 | 1 tronco de carvalho escuro + 2 fio | 1 `citymustgrow:bow_of_yew` |
+
+O nível mínimo (`min_level`, 1 a 5: o nível de comércio do melhor flecheiro real perto da vila,
+`LevelCrafting.levelOf`) acompanha a dureza da madeira: o freixo qualquer flecheiro faz, o teixo só
+um mestre. Não há Java novo nenhum: a cadeia abstrata já é genérica (`core.craft.Chain`/`Crafts`,
+a mesma que faz pão, flechas, carvão); bastou os ficheiros.
+
+`ShippedContentTest.every_shipped_chain_is_made_at_a_workshop_of_a_known_family_by_a_vanilla_or_own_trade`
+passou de 18 para 21 cadeias; a lista do que se faz ganhou `bow_of_ash`, `bow_of_elm`, `bow_of_yew`.
+Suite unitária inteira (3343 testes) sem falhas; compilação Fabric e NeoForge dos gametest limpa.
+
+Por fazer, por ordem (fase 3 do flecheiro, parecida com a do ferreiro de armas):
+- Os arqueiros da guarnição (`citymustgrow:archer`) ainda não pedem arcos ao stock da vila como os
+  soldados corpo a corpo pedem armas ao ferreiro (`LevelDefense.wanted`/`SmithWork`).
+- O processo à vista (madeira → corda → flecheiro na bancada) fica para quando a corda (fase 2)
+  existir: por agora o flecheiro "aparece" a fazer arcos sem o jogador ver nada, como o ferreiro
+  fazia antes do processo visível chegar.

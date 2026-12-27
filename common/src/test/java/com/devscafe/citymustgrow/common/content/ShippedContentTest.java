@@ -459,7 +459,7 @@ class ShippedContentTest {
         var content = loadShipped(problems);
 
         assertThat(problems).isEmpty();
-        assertThat(content.crafts().chains()).hasSize(18).allSatisfy(chain -> {
+        assertThat(content.crafts().chains()).hasSize(21).allSatisfy(chain -> {
             assertThat(chain.job().namespace().equals("minecraft")
                     || com.devscafe.citymustgrow.common.profession.OwnProfession.of(chain.job()).isPresent())
                     .as(chain.id().toString()).isTrue();
@@ -473,7 +473,7 @@ class ShippedContentTest {
                 .map(ResourceId::path).toList();
         assertThat(made).contains("iron_axe", "iron_pickaxe", "iron_hoe", "iron_sword", "weapon", "iron_chestplate", "arrow",
                 "stone_bricks", "white_wool", "beef", "leather", "cod", "bread", "cooked_beef", "rabbit", "honey_bottle",
-                "charcoal");
+                "charcoal", "bow_of_ash", "bow_of_elm", "bow_of_yew");
     }
 
     /** The buildings the village would answer this shipped need with now; none while it does not press. */

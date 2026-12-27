@@ -1,0 +1,14 @@
+{
+  "job": "minecraft:fletcher",
+  "workshop": "citymustgrow:fletcher",
+  "min_level": 5,
+  "inputs": {
+    "minecraft:dark_oak_log": 1,
+    "minecraft:string": 2
+  },
+  "outputs": {
+    "citymustgrow:bow_of_yew": 1
+  },
+  "maturity_days": 1,
+  "batches_per_worker": 1
+}
