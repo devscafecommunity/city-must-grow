@@ -393,12 +393,45 @@ final class ArmsGameTests {
         helper.succeed();
     }
 
+    /**
+     * Decision arco-e-flecheiro, section 8: a bow of ours is strung and worked its own way, not just
+     * the stave's. A masterwork yew bow strung in silk flies faster at the same draw and survives
+     * more shots than a common one of plant fibre; a stack with no recipe at all falls back to the
+     * registered item's own baseline (phase 1's wood alone).
+     */
+    static void aBowIsStrungAndWorkedItsOwnWayOnAStackWithAllItComesTo(GameTestHelper helper) {
+        var archer = player(helper, "arms-fletching-2");
+        archer.getInventory().setItem(1, new ItemStack(Items.ARROW, 64));
+        var plain = com.devscafe.citymustgrow.common.arms.BowItems.get("yew");
+        var fine = com.devscafe.citymustgrow.common.arms.BowItems
+                .stack(new com.devscafe.citymustgrow.core.bow.BowArming("yew", "silk", "masterwork")).orElseThrow();
+        helper.assertTrue(fine.get(com.devscafe.citymustgrow.common.weapon.BowComponent.get())
+                .equals(new com.devscafe.citymustgrow.core.bow.BowArming("yew", "silk", "masterwork")),
+                "the stack should carry its own recipe: " + fine.get(com.devscafe.citymustgrow.common.weapon.BowComponent.get()));
+        helper.assertTrue(fine.getMaxDamage() > new ItemStack(plain).getMaxDamage(),
+                "a masterwork bow in silk should outlast the plain wood alone: " + fine.getMaxDamage()
+                        + " vs " + new ItemStack(plain).getMaxDamage());
+        float plainSpeed = shoot(helper, archer, plain, 30);
+        float fineSpeed = shootStack(helper, archer, fine, 30);
+        helper.assertTrue(fineSpeed > plainSpeed,
+                "strung and worked, the same wood should fly faster at the same draw: " + fineSpeed + " vs " + plainSpeed);
+        helper.assertTrue(com.devscafe.citymustgrow.common.arms.BowItems
+                .stack(new com.devscafe.citymustgrow.core.bow.BowArming("driftwood", "silk", "common")).isEmpty(),
+                "no wood the fletcher does not know should ever come to a stack");
+        leave(helper, archer);
+        helper.succeed();
+    }
+
     /** Draws {@code bow} for {@code ticks} and releases it, returning the loosed arrow's speed. */
     private static float shoot(GameTestHelper helper, ServerPlayer archer, net.minecraft.world.item.Item bow, int ticks) {
+        return shootStack(helper, archer, new ItemStack(bow), ticks);
+    }
+
+    /** As {@link #shoot}, but of a stack already dressed with its own recipe. */
+    private static float shootStack(GameTestHelper helper, ServerPlayer archer, ItemStack stack, int ticks) {
         var level = helper.getLevel();
-        var stack = new ItemStack(bow);
         archer.setItemInHand(InteractionHand.MAIN_HAND, stack);
-        var own = (com.devscafe.citymustgrow.common.arms.OwnBowItem) bow;
+        var own = (com.devscafe.citymustgrow.common.arms.OwnBowItem) stack.getItem();
         int left = own.getUseDuration(stack, archer) - ticks;
         var before = new java.util.ArrayList<>(level.getEntitiesOfClass(Arrow.class, archer.getBoundingBox().inflate(16)));
         own.releaseUsing(stack, level, archer, left);

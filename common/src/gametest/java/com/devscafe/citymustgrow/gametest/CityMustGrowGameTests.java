@@ -421,6 +421,8 @@ public final class CityMustGrowGameTests {
                     ArmsGameTests::thePlainIronMeleeBowAndJavelinAreGoneFromTheWeaponsTabButItsShieldsAreNot),
             new Entry("a_yew_war_bow_sends_an_arrow_faster_than_an_ash_bow_once_each_is_fully_drawn",
                     ArmsGameTests::aYewWarBowSendsAnArrowFasterThanAnAshBowOnceEachIsFullyDrawn),
+            new Entry("a_bow_is_strung_and_worked_its_own_way_on_a_stack_with_all_it_comes_to",
+                    ArmsGameTests::aBowIsStrungAndWorkedItsOwnWayOnAStackWithAllItComesTo),
             new Entry("a_lone_player_is_called_on_for_their_purse_then_attacked",
                     BanditGameTests::aLonePlayerIsCalledOnForTheirPurseThenAttacked),
             new Entry("a_strong_party_sees_the_bandits_flee_and_vanish",

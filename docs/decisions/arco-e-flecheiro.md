@@ -160,3 +160,65 @@ unitária inteira (`core`, `common`, `client-common`, `protocol`, `ui-kit`) e os
 Fabric, tudo verde. Por fazer: o custo de recrutamento (`cost`) de cada tropa arqueira continua a
 pedir um `citymustgrow:bow_of_*` fixo por tier, nunca validado contra o registo (é só um
 `ResourceId`); nenhuma mudança necessária aí.
+
+## 9. A corda e a qualidade: cada arco nasce o seu (2026-12-27)
+
+> Pedido do dono: cada arco deve nascer com a sua própria qualidade/corda, como as armas do
+> ferreiro — não um valor fixo por madeira.
+
+Até aqui a madeira sozinha decidia tudo: três itens registados (`bow_of_ash/elm/yew`), cada um com
+potência e puxar fixos no próprio item. Para um arco nascer "seu", ao padrão do ferreiro
+(`WeaponItem`/`WeaponComponent`), faltava um segundo eixo (a corda, como o material de uma arma) e
+um terceiro (a qualidade, reaproveitada de `core.weapon.Quality` — os mesmos `weapon_quality/*.json`
+já servidos pela forja, sem inventar uma escada paralela).
+
+Ao contrário de uma arma, um arco não tem peças para variar por semente: `core.bow.BowArming(wood,
+string, quality)` diz o arco inteiro, sem seleção aleatória nenhuma — os três campos vêm direto do
+ficheiro de tropa ou de persona. A estante do flecheiro (`core.bow.Bowyer`) ganhou uma segunda
+lista, `strings`, ao lado das três madeiras:
+
+| Corda | Potência | Durabilidade |
+|---|---|---|
+| `plant_fiber` | ×1,00 | ×1,00 |
+| `sinew` | ×1,05 | ×1,30 |
+| `silk` | ×1,10 | ×0,85 |
+
+`core.bow.Fletchery.combine(wood, string, quality)` combina os três: a potência multiplica
+madeira × corda × `quality.damage()`; o puxar encurta por `quality.speed()` (mais rápido = menos
+ticks, ao contrário do dano por segundo de uma arma); a durabilidade multiplica os três
+`durability`. O item registado por madeira (`bow_of_<wood>`) guarda só a base (fase 1, sem corda —
+corda `plant_fiber`, qualidade `common` implícitas) para quem o receber sem receita nenhuma (um
+`/give`, um save antigo); `OwnBowItem.stats(stack)` lê a receita do novo componente
+`citymustgrow:bow` (`common.weapon.BowComponent`, ao lado de `common.weapon.WeaponComponent`) onde
+ela existe, e cai na base onde não existe ou onde a madeira/corda/qualidade não é conhecida.
+
+`BowItems.stack(arming)` é o equivalente de `WeaponItem.stack(recipe)`: dado um `BowArming`, dá uma
+`ItemStack` do item certo (por madeira) com o componente, a durabilidade máxima combinada e duas
+linhas de descrição (corda, qualidade — reaproveitando as traduções de qualidade já existentes das
+armas). `Actor.kit()` passou a chamá-lo em vez de um `new ItemStack(item)` nu, com dois níveis de
+recurso: o arco simples da madeira se a corda/qualidade não forem conhecidas, o arco vanilla se nem
+a madeira o for.
+
+Cada linha arqueira recebeu a sua corda e qualidade, ao mesmo padrão de tier que as armas corpo a
+corpo já seguem (`rusty` no recruta, `common` no 2º-3º nível, `balanced` no 4º-5º, `tempered` no
+topo):
+
+| Tropa (tier) | Madeira | Corda | Qualidade |
+|---|---|---|---|
+| caçador (3) | ash | plant_fiber | common |
+| arqueiro (4) | elm | sinew | balanced |
+| arco longo (5) | yew | sinew | balanced |
+| mestre caçador / `frostbow` (6) | yew | silk | tempered |
+
+Testes: `FletcheryTest` ganhou `aSinewStringTakesMorePowerAndUsesThanPlantFibre`,
+`aMasterworkQualityShortensTheDrawAndAddsPowerAndUsesOverCommon`, `theThreeStringsOfTheTableAreThere`,
+`aStringWithNoPowerIsRefused`, `aStringWithNoDurabilityIsRefused`,
+`anArmingWithAnUnknownWoodStringOrQualityIsRefused`; mutante (ignorar `quality.damage()` na
+potência) morto e restaurado. Novo GameTest `ArmsGameTests.aBowIsStrungAndWorkedItsOwnWayOnAStackWithAllItComesTo`:
+um arco de teixo masterwork em seda carrega a sua receita, dura mais que o arco simples e, ao mesmo
+puxar (30 ticks, ambos já em pleno), atira mais depressa; um `BowArming` de madeira desconhecida
+nunca vira stack. Suite unitária inteira e os 315 GameTests do Fabric (314 de antes + este novo),
+tudo verde.
+
+Por fazer: data pack de `bow_wood`/`bow_string` (fase 2.5, ainda hardcoded em Java); processo à
+vista do flecheiro na bancada (fase 3, continua por fazer).

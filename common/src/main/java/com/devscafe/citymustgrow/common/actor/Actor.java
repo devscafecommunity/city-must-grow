@@ -232,12 +232,14 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     }
 
     /**
-     * The fletcher's bow of the wood a persona asks for (decision arco-e-flecheiro §7): a bow's wood
-     * decides it outright, no seed needed. The vanilla bow where the wood is not registered (a stale
-     * save, a data pack gone), so nobody stands unarmed.
+     * The fletcher's bow a persona asks for, strung and worked its own way (decision arco-e-flecheiro
+     * §7-8): wood, string and quality decide it outright, no seed needed. The plain wood's own bow
+     * where the string or quality is not one the fletcher knows, the vanilla bow where the wood itself
+     * is not registered (a stale save, a data pack gone), so nobody stands unarmed.
      */
     private ItemStack bowed(com.devscafe.citymustgrow.core.bow.BowArming bow) {
-        return com.devscafe.citymustgrow.common.arms.BowItems.find(bow.wood()).map(ItemStack::new)
+        return com.devscafe.citymustgrow.common.arms.BowItems.stack(bow)
+                .or(() -> com.devscafe.citymustgrow.common.arms.BowItems.find(bow.wood()).map(ItemStack::new))
                 .orElseGet(() -> new ItemStack(net.minecraft.world.item.Items.BOW));
     }
 

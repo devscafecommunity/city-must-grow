@@ -434,6 +434,12 @@ public final class CityMustGrowNeoForge {
                 helper.register(bow.key(), item);
                 com.devscafe.citymustgrow.common.arms.BowItems.bind(bow, item);
             }));
+            // The bow's own string and quality, carried on the stack (decision arco-e-flecheiro, phase 2).
+            event.register(Registries.DATA_COMPONENT_TYPE, helper -> {
+                var type = com.devscafe.citymustgrow.common.weapon.BowComponent.create();
+                helper.register(com.devscafe.citymustgrow.common.weapon.BowComponent.ID, type);
+                com.devscafe.citymustgrow.common.weapon.BowComponent.bind(type);
+            });
             event.register(Registries.ENTITY_TYPE, helper -> {
                 var type = com.devscafe.citymustgrow.common.arms.ThrownJavelin.create();
                 helper.register(com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, type);

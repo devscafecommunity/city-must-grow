@@ -24,7 +24,9 @@
   "equipment": {
     "mainhand": {
       "bow": {
-        "wood": "yew"
+        "wood": "yew",
+        "string": "silk",
+        "quality": "tempered"
       }
     },
     "head": "minecraft:iron_helmet",

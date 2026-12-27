@@ -22,7 +22,9 @@
   "equipment": {
     "mainhand": {
       "bow": {
-        "wood": "ash"
+        "wood": "ash",
+        "string": "plant_fiber",
+        "quality": "common"
       }
     },
     "head": "minecraft:leather_helmet",

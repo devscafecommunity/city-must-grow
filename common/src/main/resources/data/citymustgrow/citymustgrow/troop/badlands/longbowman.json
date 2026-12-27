@@ -24,7 +24,9 @@
   "equipment": {
     "mainhand": {
       "bow": {
-        "wood": "yew"
+        "wood": "yew",
+        "string": "sinew",
+        "quality": "balanced"
       }
     },
     "head": "minecraft:chainmail_helmet",

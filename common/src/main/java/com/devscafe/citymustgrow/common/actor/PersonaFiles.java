@@ -135,9 +135,11 @@ public final class PersonaFiles {
     /** A slot that holds a weapon of ours: {@code {"weapon": {...}}} where an item id would be. */
     private static final Codec<Arming> ARMED = ARMING.fieldOf("weapon").codec();
 
-    /** {@code {"wood": "ash"}}, the wood alone (decision arco-e-flecheiro section 7). */
+    /** {@code {"wood": "ash", "string": "plant_fiber", "quality": "common"}} (decision arco-e-flecheiro §8). */
     public static final Codec<BowArming> BOWING = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.STRING.fieldOf("wood").forGetter(BowArming::wood)
+            Codec.STRING.fieldOf("wood").forGetter(BowArming::wood),
+            Codec.STRING.optionalFieldOf("string", "plant_fiber").forGetter(BowArming::string),
+            Codec.STRING.optionalFieldOf("quality", "common").forGetter(BowArming::quality)
     ).apply(instance, BowArming::new));
 
     /** A slot that holds a bow of ours: {@code {"bow": {...}}} where an item id would be. */
