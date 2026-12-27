@@ -367,4 +367,47 @@ final class ArmsGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * Playtest 2026-12-26: the fletcher's bows (decision arco-e-flecheiro, phase 1) differ by their
+     * stave's wood alone, the way the longbow already differs from the vanilla bow: the ash bow
+     * reaches its own full draw sooner (18 ticks) but weaker (power 3.0), the yew war bow later
+     * (30 ticks) but stronger (power 3.6). Held the same 20 ticks, the ash bow (already at its own
+     * full draw) sends the arrow faster than the yew bow (still only two thirds drawn); held each
+     * to its own full draw, the yew bow sends it faster.
+     */
+    static void aYewWarBowSendsAnArrowFasterThanAnAshBowOnceEachIsFullyDrawn(GameTestHelper helper) {
+        var archer = player(helper, "arms-fletching");
+        archer.getInventory().setItem(1, new ItemStack(Items.ARROW, 64));
+        var ash = com.devscafe.citymustgrow.common.arms.BowItems.get("ash");
+        var yew = com.devscafe.citymustgrow.common.arms.BowItems.get("yew");
+        float ashAt20 = shoot(helper, archer, ash, 20);
+        float yewAt20 = shoot(helper, archer, yew, 20);
+        helper.assertTrue(ashAt20 > yewAt20,
+                "at 20 ticks the ash bow (full at 18) should fly faster than the yew bow (full at 30): " + ashAt20 + " vs " + yewAt20);
+        float ashFull = shoot(helper, archer, ash, 18);
+        float yewFull = shoot(helper, archer, yew, 30);
+        helper.assertTrue(yewFull > ashFull,
+                "fully drawn, the yew bow's higher power should fly faster than the ash bow's: " + yewFull + " vs " + ashFull);
+        leave(helper, archer);
+        helper.succeed();
+    }
+
+    /** Draws {@code bow} for {@code ticks} and releases it, returning the loosed arrow's speed. */
+    private static float shoot(GameTestHelper helper, ServerPlayer archer, net.minecraft.world.item.Item bow, int ticks) {
+        var level = helper.getLevel();
+        var stack = new ItemStack(bow);
+        archer.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var own = (com.devscafe.citymustgrow.common.arms.OwnBowItem) bow;
+        int left = own.getUseDuration(stack, archer) - ticks;
+        var before = new java.util.ArrayList<>(level.getEntitiesOfClass(Arrow.class, archer.getBoundingBox().inflate(16)));
+        own.releaseUsing(stack, level, archer, left);
+        var after = new java.util.ArrayList<>(level.getEntitiesOfClass(Arrow.class, archer.getBoundingBox().inflate(16)));
+        after.removeAll(before);
+        helper.assertTrue(!after.isEmpty(), "the bow should have loosed an arrow");
+        var fresh = after.get(0);
+        float speed = (float) fresh.getDeltaMovement().length();
+        fresh.discard();
+        return speed;
+    }
 }

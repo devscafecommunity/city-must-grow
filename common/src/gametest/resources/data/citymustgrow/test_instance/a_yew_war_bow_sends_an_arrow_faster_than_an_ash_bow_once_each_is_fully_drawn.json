@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "citymustgrow:a_yew_war_bow_sends_an_arrow_faster_than_an_ash_bow_once_each_is_fully_drawn",
+  "environment": "minecraft:default",
+  "structure": "minecraft:empty",
+  "max_ticks": 100
+}

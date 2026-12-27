@@ -79,6 +79,9 @@ public final class CityMustGrowFabric implements ModInitializer {
         // The weapons (decision armas-e-maos): the items of the table and the thrown javelin.
         com.devscafe.citymustgrow.common.arms.WeaponItems.all().forEach(weapon -> com.devscafe.citymustgrow.common.arms.WeaponItems
                 .bind(weapon, Registry.register(BuiltInRegistries.ITEM, weapon.key(), weapon.create())));
+        // The fletcher's bows (decision arco-e-flecheiro, phase 1): one per wood.
+        com.devscafe.citymustgrow.common.arms.BowItems.all().forEach(bow -> com.devscafe.citymustgrow.common.arms.BowItems
+                .bind(bow, Registry.register(BuiltInRegistries.ITEM, bow.key(), bow.create())));
         com.devscafe.citymustgrow.common.arms.ThrownJavelin.bind(Registry.register(BuiltInRegistries.ENTITY_TYPE,
                 com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, com.devscafe.citymustgrow.common.arms.ThrownJavelin.create()));
         registerCommerce();

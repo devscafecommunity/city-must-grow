@@ -106,11 +106,13 @@ public enum CreativeTabs {
         return stacks;
     }
 
-    /** The weapons' tab: the forge's sample, then the shields of the plain iron set (the only ones of
-     * it still here: the melee weapons, the bow and the javelin are superseded by the forge's
-     * crafted ones, a javelin of its own design still to come, playtest 2026-12-26). */
+    /** The weapons' tab: the forge's sample, the fletcher's bows (decision arco-e-flecheiro, phase 1),
+     * then the shields of the plain iron set (the only ones of it still here: the melee weapons and
+     * the javelin are superseded by the forge's crafted ones, a javelin of its own design still to
+     * come, playtest 2026-12-26). */
     public static List<ItemStack> weapons() {
         var stacks = new ArrayList<ItemStack>(sampleWeapons());
+        com.devscafe.citymustgrow.common.arms.BowItems.items().forEach(item -> stacks.add(new ItemStack(item)));
         WeaponItems.shields().forEach(item -> stacks.add(new ItemStack(item)));
         return stacks;
     }

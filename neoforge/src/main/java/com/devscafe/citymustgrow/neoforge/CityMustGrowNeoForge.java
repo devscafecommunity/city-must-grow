@@ -428,6 +428,12 @@ public final class CityMustGrowNeoForge {
                 helper.register(weapon.key(), item);
                 com.devscafe.citymustgrow.common.arms.WeaponItems.bind(weapon, item);
             }));
+            // The fletcher's bows (decision arco-e-flecheiro, phase 1): one per wood.
+            event.register(Registries.ITEM, helper -> com.devscafe.citymustgrow.common.arms.BowItems.all().forEach(bow -> {
+                var item = bow.create();
+                helper.register(bow.key(), item);
+                com.devscafe.citymustgrow.common.arms.BowItems.bind(bow, item);
+            }));
             event.register(Registries.ENTITY_TYPE, helper -> {
                 var type = com.devscafe.citymustgrow.common.arms.ThrownJavelin.create();
                 helper.register(com.devscafe.citymustgrow.common.arms.ThrownJavelin.KEY, type);

@@ -1,0 +1,86 @@
+# Arco e flecheiro: uma nova categoria de armas, por madeira
+
+Estado: fase 1 feita. Branch `feat/flecheiro-arcos-por-madeira-v2`, sobre
+`chore/armas-antigas-fora-da-pagina-das-armas`.
+
+> Pedido do dono (2026-12-26): «vamos para outras profissões que vai ser o flecheiro que vai
+> introduzir uma nova categoria de armas». O "archer" (`citymustgrow:archer`) já existe fartamente no
+> mod como **soldado** da guarnição; o flecheiro é outra coisa, o **artesão** que fabrica arcos, como
+> o ferreiro fabrica espadas (decisão `forja-e-armas.md`).
+
+## 1. O que isto casa
+
+| Sistema que já existe | Como entra |
+|---|---|
+| `LongbowItem` (decisão armas-e-maos): um arco de números fixos (DRAW_TICKS 30, POWER 3.6) | os números deixam de ser fixos: vêm da madeira da haste (`core.bow.Fletchery`) |
+| `Proficiency.BOW`/`Grip.RANGED` (decisão armas-e-maos): o jogador melhora usando arcos | sem alteração: os novos arcos são `RANGED` como o antigo |
+| Ferreiro de armas (decisão forja-e-armas, fase 3): ofício aldeão a seguir o processo à vista | o flecheiro é o próximo a ganhar o mesmo tratamento (fase 3 desta decisão) |
+| Abas do criativo (`CreativeTabs.weapons`) | a amostra do flecheiro entra ao lado da do ferreiro |
+
+## 2. A fase 1: só a madeira
+
+Ao contrário das armas corpo a corpo (peças datapack desde o primeiro dia), a fase 1 do arco segue o
+caminho que as armas de ferro percorreram primeiro: números **fixos em Java**
+(`core.bow.Bowyer.DEFAULT`), não um data pack. A corda, a qualidade e a bancada do flecheiro ficam
+para a fase 2, a mesma ordem que o ferreiro seguiu (decisão forja-e-armas, secções 12 e 13).
+
+| Classe | O que é |
+|---|---|
+| `core.bow.BowWood` | id, potência (velocidade da flecha a todo o puxar), ticks até puxar por inteiro, durabilidade |
+| `core.bow.BowStats` | o que um arco faz, já calculado |
+| `core.bow.Fletchery` | hoje devolve os números da madeira tal e qual (a corda entra na fase 2) |
+| `core.bow.Bowyer` | a mesa do flecheiro: três madeiras |
+
+| Madeira | Potência | Puxar (ticks) | Durabilidade | O que é |
+|---|---|---|---|---|
+| Freixo (`ash`) | 3,0 (a do arco vanilla) | 18 (mais rápido que o vanilla) | 300 | arco de caça, rápido e fraco |
+| Ulmeiro (`elm`) | 3,3 | 24 | 340 | o meio-termo |
+| Teixo (`yew`) | 3,6 (a do `LongbowItem` já existente) | 30 (a do `LongbowItem`) | 384 (a do arco vanilla) | arco de guerra: o `LongbowItem` velho era, sem se saber, um arco de teixo |
+
+Os números do teixo são **de propósito os mesmos do `LongbowItem`**: o arco de guerra de hoje
+continua a jogar como o longbow de ontem; `LongbowItem` fica como está (ainda usado por
+`WeaponItems.get("longbow")`, escondido da aba desde a limpeza de 2026-12-26), e `OwnBowItem` é a
+versão da mesma curva com potência e puxar de **instância**, não estáticos.
+
+## 3. O item
+
+`common.arms.OwnBowItem extends BowItem`: a mesma curva de puxar e o mesmo `releaseUsing` do
+`LongbowItem`, com `power`/`drawTicks` de construtor em vez de constantes. `common.arms.BowItems`
+regista um item por madeira (`citymustgrow:bow_of_<madeira>`), no padrão de `WeaponItems`: `all()`,
+`bind`, `get(id)`, `items()`.
+
+## 4. Arte (fase 1: sem arte nova)
+
+Os três arcos usam a textura já existente do `LongbowItem` (`citymustgrow:item/longbow*`), sem
+distinção visual entre madeiras por agora: a regra "nunca gerar arte nova" fica cumprida reaproveitando
+o que já havia; a distinção por madeira (tingida, como as armas corpo a corpo são tingidas pelo
+material) fica para quando o `itemsmith` tiver um modo para arcos.
+
+## 5. Testes
+
+- `core.bow.FletcheryTest`: o teixo puxa mais devagar, atira mais forte e dura mais que o freixo; uma
+  madeira sem potência, puxar ou durabilidade é recusada.
+- `ArmsGameTests.aYewWarBowSendsAnArrowFasterThanAnAshBowOnceEachIsFullyDrawn`: a 20 ticks o freixo
+  (que já puxou tudo aos 18) atira mais depressa que o teixo (só a dois terços aos 20 de 30); puxados
+  cada um ao seu próprio máximo, o teixo atira mais depressa. Mutante (dar ao teixo os números do
+  freixo) falha como esperado.
+- `the_plain_iron_melee_bow_and_javelin_are_gone_from_the_weapons_tab_but_its_shields_are_not`
+  (limpeza de armas, 2026-12-26) ganhou `WeaponItems.hidden()`: a invariante
+  `every_item_of_the_mod_is_on_its_own_pages_and_on_none_of_vanillas` exige que todo item registado
+  apareça nalguma aba; os dez itens do conjunto liso escondidos da aba das armas precisam de uma
+  exceção nomeada, não de desaparecerem da verificação.
+
+## 6. Por fazer
+
+- **Fase 2**: corda (`core.bow.BowString`, material e durabilidade), qualidade (reaproveitar
+  `core.weapon.Quality`?), bancada do flecheiro (`fletching_table` vanilla, já existe como bloco),
+  data pack (`bow_wood/*.json`, `bow_string/*.json`) no mesmo padrão de `common.weapon.Armouries`.
+- **Fase 3**: o ofício do flecheiro aldeão, a seguir o processo à vista (madeira → corda → montagem),
+  como o ferreiro de armas (decisão forja-e-armas, secção 14); o `citymustgrow:archer` (soldado)
+  passa a receber arcos do flecheiro, como os soldados corpo a corpo já recebem armas do ferreiro.
+- **Fase 4**: distinção visual por madeira (tingida ou desenhada de novo pelo `itemsmith`); arcos
+  curtos/recurvos como famílias adicionais, não só o arco longo.
+- Nada foi visto dentro do jogo (regra: só testes sem janela): ver com `runClientGameTest` quando o
+  utilizador o pedir.
+- O NeoForge correu a suíte inteira (315 testes, incluindo os dos arcos) sem falhas; o Fabric correu
+  só os lotes visados (unitários, `*weapon*`, `*bow*`, `every_item_of_the_mod*`), não a suíte inteira.
