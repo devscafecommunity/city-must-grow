@@ -118,6 +118,63 @@ final class GeneratedVillageGameTests {
     }
 
     /**
+     * Playtest 2026-12-26: a hall generated far from wherever a player ever walked stood with
+     * nobody home as far as the mod's own systems knew -- {@code citymustgrow_villages.dat} held
+     * nothing, though the hall, its bell and its founders were all really there (confirmed on the
+     * owner's own SKLauncher saves: the hall at a site the isolation check had pushed off the
+     * near-spawn candidate, with no village ever recorded for it). A hall's own postProcess now
+     * founds its village right there, with no player, no detectAroundPlayers tick, nothing but the
+     * piece itself (this test never connects one, the way GameTests normally don't). Built far from
+     * the other tests (as {@link #aGeneratedVillageGrowsToTheLevelOfItsDataPackAndIsTakenAsIt} is):
+     * a hall placed in this file's own shared ground would stand within
+     * {@link com.devscafe.citymustgrow.core.app.SettlementDetector#MIN_SPACING} of whatever other
+     * test's village the batch run placed next to it, and the detector would (rightly) refuse it a
+     * second village of its own.
+     */
+    static void aHallGeneratedWithNoPlayerAnywhereNearStillFoundsItsVillage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var generator = level.getChunkSource().getGenerator();
+        var randomState = level.getChunkSource().randomState();
+        int x = 1_248;
+        int z = 1_456;
+        int top = generator.getFirstOccupiedHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG,
+                level, randomState);
+        var origin = new BlockPos(x, top, z);
+        var recipe = FoundingHall.recipe(Landscape.PLAINS, 43).orElseThrow().id();
+        var piece = FoundingHallPiece.planned(recipe, origin, 1);
+        var reach = piece.reach();
+        for (int cx = reach.minX() >> 4; cx <= reach.maxX() >> 4; cx++) {
+            for (int cz = reach.minZ() >> 4; cz <= reach.maxZ() >> 4; cz++) {
+                level.getChunk(cx, cz);
+                var chunk = new net.minecraft.world.level.levelgen.structure.BoundingBox(cx << 4, level.getMinY(), cz << 4,
+                        (cx << 4) + 15, level.getMaxY(), (cz << 4) + 15);
+                var at = new ChunkPos(cx, cz);
+                if (piece.getBoundingBox().intersects(chunk)) {
+                    piece.postProcess(level, level.structureManager(), generator, level.getRandom(), chunk, at, at.getWorldPosition());
+                }
+            }
+        }
+
+        var bell = piece.bell().orElseThrow();
+        var found = villages(helper).all().stream()
+                .filter(candidate -> candidate.site().center().equals(SettlementScanner.position(bell))).toList();
+        helper.assertTrue(found.size() == 1, "the hall's own village should be found, no player anywhere near it: "
+                + villages(helper).all().stream().map(Village::name).toList());
+        var village = found.getFirst();
+        helper.assertTrue(village.population() >= FoundingHall.FOUNDERS,
+                "it should start with its founders, got " + village.population());
+
+        villages(helper).remove(village.id());
+        var box = piece.getBoundingBox();
+        var people = level.getEntitiesOfClass(Actor.class,
+                new AABB(box.minX(), box.minY(), box.minZ(), box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1), Actor::townsfolk);
+        people.forEach(Entity::discard);
+        BlockPos.betweenClosedStream(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())
+                .forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+        helper.succeed();
+    }
+
+    /**
      * Formula das vilas, step 3: a village the world generates grows, before anyone finds it, to the
      * level its data pack asks (the shipped villages: 3). Its structure holds its hall, a building for
      * each lot its dry run left standing (the storehouse and the builder's workshop the level asks

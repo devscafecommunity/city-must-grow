@@ -519,3 +519,49 @@ duas mais próximas), guardadas por (seed, chunk de início) e ligadas quando ca
 - O GameTest da vila que se desloca vive dentro de
   `a_generated_villages_level_is_read_from_how_remote_it_stands`: como teste próprio deslocava os
   outros na grelha e fazia falhar os do ferreiro e do padeiro (R0.18).
+
+### 13.10 Uma câmara nascida sem ninguém em casa (2026-12-26/27)
+
+> Pedido do dono: «no bug das vilas use os mapas criados na instancia city must grow no sklauncher».
+
+Em vez de sondas sintéticas, usei os mundos reais do dono em
+`~/.sklauncher/instances/city-must-grow/saves`: a seed da `GG` (4167799982467607063, mundo de ruído)
+e da `New World` (-4084839468312620396, superplano, já corrigido em 13.9). Lidas as saves com
+`nbtlib`/`anvil-parser2` (NBT e regiões `.mca` diretamente, sem abrir o jogo):
+
+| Save | `citymustgrow_villages.dat` | O `.mca` da região |
+|---|---|---|
+| `GG` | 1 vila (`Vale Grande`, chunk 0,0) | `citymustgrow:founding_hall` no chunk (0,0), 1 peça |
+| `GG (1)` | 1 vila (mesma) | idem |
+| `GG (2)` (sessão mais recente, 26/12) | **0 vilas** | `citymustgrow:founding_hall` + `citymustgrow:village_way` **geraram mesmo assim**, no chunk (0,-22), 352 blocos a sul do spawn |
+
+A câmara, o sino e os fundadores **existiam no terreno** em `GG (2)`; só nunca viraram "vila" para
+o mod. Causa: `DimensionRuntime.detectAroundPlayers()` só procura sinos a
+`SettlementScanner.SCAN_RADIUS` (64 blocos) à volta de onde os jogadores **estão**, de minuto a
+minuto; não há nenhum scan à volta do spawn nem nada que registe uma `Village` no momento em que o
+`FoundingHallPiece` é colocado durante a geração. Uma câmara nascida mais longe do que o costume
+(por exemplo, empurrada pelo fosso da secção 13.6, ou por mundos com isolamento maior) fica
+"fantasma": sem população, sem comércio, sem entrada no mapa, até um jogador lhe passar perto a pé.
+Isto contradiz a própria intenção do commit `69cfd85` ("nascem com a câmara de nível 1").
+
+**Correção:** `FoundingHallPiece.postProcess` já coloca o sino e os fundadores; agora, depois de
+colocar tudo o que lhe cabe (contando os `postProcess` por cada chunk que a câmara atravessa, nunca
+antes do último), chama o mesmo `DimensionRuntime.detectAround` que um jogador desencadearia, com o
+próprio sino como origem. A vila nasce registada no instante em que a câmara nasce, sem depender de
+ninguém a visitar.
+
+Uma câmara cujo rectângulo atravessa a fronteira de dois chunks recebe `postProcess` uma vez por
+cada lado; detetar cedo de mais fundava a vila com a contagem de gente a meio (a população só é
+fixada uma vez, ao fundar-se): daí o contador `chunksPlaced`/`chunksSpanned()` só deixar a deteção
+correr na última chamada.
+
+`GeneratedVillageGameTests.aHallGeneratedWithNoPlayerAnywhereNearStillFoundsItsVillage`: uma câmara
+gerada longe de tudo, sem ligar nenhum jogador, e a vila aparece já com os seus fundadores. Mutante
+(voltar a comentar a chamada à deteção) falha como esperado. Suite: NeoForge correu as 316 provas
+inteiras sem falhas; Fabric correu o lote de vilas (95 provas) e a suite unitária (3343 testes) sem
+falhas.
+
+Por fazer: a hipótese original ("seeds sem vila nenhuma na origem") continua por reproduzir à letra
+num mundo novo — o que os saves do dono mostraram foi uma vila **fantasma**, não uma seed sem
+candidato nenhum; fica para confirmar com um jar atualizado se alguma seed ainda fica mesmo sem
+candidato depois desta correção.

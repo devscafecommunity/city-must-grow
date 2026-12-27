@@ -64,6 +64,8 @@ public final class FoundingHallPiece extends StructurePiece {
     private final BlockPos origin;
     private final int rotation;
     private final int founders;
+    /** How many of the chunks this hall spans have had their postProcess, this run (never saved: generation-only bookkeeping). */
+    private int chunksPlaced;
 
     FoundingHallPiece(ResourceId recipe, BlockPos origin, int rotation, int width, int height, int depth, int founders) {
         super(GeneratedVillages.hallPiece(), 0, new BoundingBox(origin.getX(), origin.getY(), origin.getZ(),
@@ -171,6 +173,39 @@ public final class FoundingHallPiece extends StructurePiece {
                 founder(level, beds.get(person % beds.size()), chunk, random);
             }
         });
+        if (++chunksPlaced >= chunksSpanned()) {
+            detect(level);
+        }
+    }
+
+    /** How many chunks this hall's footprint falls across (at least one, however small the hall). */
+    private int chunksSpanned() {
+        var box = getBoundingBox();
+        return ((box.maxX() >> 4) - (box.minX() >> 4) + 1) * ((box.maxZ() >> 4) - (box.minZ() >> 4) + 1);
+    }
+
+    /**
+     * A village is born with its town hall (decision geracao-de-vilas, playtest 2026-12-26): waiting
+     * for a player to wander within {@link com.devscafe.citymustgrow.common.world.SettlementScanner
+     * #SCAN_RADIUS} of the bell left a hall standing with nobody home as far as the mod's own systems
+     * knew, whenever the site a world's isolation checks accepted fell far from where anyone ever
+     * walked. The bell and the founders' beds already stood (or, split across a chunk border, are a
+     * postProcess call away from doing so): the same detection a player's footsteps would have
+     * triggered runs right here, at the hall's own bell, so the village the hall belongs to exists
+     * the moment the hall does, not the moment someone finds it. {@link #chunksSpanned} gates it to
+     * the last of this run's postProcess calls: a hall split across a chunk border would otherwise
+     * found its village on whichever side's founders stood first (a village's population is only
+     * ever set once, at founding), and entities placed moments ago during worldgen are not always
+     * back from {@code getEntitiesOfClass} yet to be counted right.
+     */
+    private void detect(WorldGenLevel level) {
+        if (!(level.getLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+            return;
+        }
+        bell().ifPresent(pos -> com.devscafe.citymustgrow.common.CityMustGrow.running()
+                .flatMap(com.devscafe.citymustgrow.common.CityMustGrow::runtime)
+                .flatMap(runtime -> runtime.dimension(serverLevel.dimension()))
+                .ifPresent(dimension -> dimension.detectAround(java.util.List.of(pos))));
     }
 
     /** One of the village's first people, by a bed of the hall, kept by the world like the game's own villagers. */

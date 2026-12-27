@@ -30,6 +30,8 @@ public final class CityMustGrowGameTests {
                     GeneratedVillageGameTests::theVanillaVillagesAreOursUnderTheirNames),
             new Entry("a_generated_village_is_born_with_its_town_hall",
                     GeneratedVillageGameTests::aGeneratedVillageIsBornWithItsTownHall),
+            new Entry("a_hall_generated_with_no_player_anywhere_near_still_founds_its_village",
+                    GeneratedVillageGameTests::aHallGeneratedWithNoPlayerAnywhereNearStillFoundsItsVillage),
             new Entry("a_generated_village_grows_to_the_level_of_its_data_pack_and_is_taken_as_it",
                     GeneratedVillageGameTests::aGeneratedVillageGrowsToTheLevelOfItsDataPackAndIsTakenAsIt),
             new Entry("simulation_follows_game_time", RuntimeGameTests::simulationFollowsGameTime),
