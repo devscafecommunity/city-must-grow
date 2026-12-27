@@ -126,7 +126,7 @@ final class DefenseGameTests {
         village.growPopulation(10);
         var people = inTheWorld(helper, village, CENTER.offset(-4, 0, -4));
         village.stockpile().deposit(GuardRecruitment.IRON, GuardRecruitment.IRON_COST);
-        village.stockpile().deposit(ResourceId.parse("bow"), 1);
+        village.stockpile().deposit(ResourceId.parse("citymustgrow:bow_of_ash"), 1);
         villages(helper).save(village);
         var rosters = helper.getLevel().getDataStorage().computeIfAbsent(DefenseSavedData.TYPE);
 
@@ -149,7 +149,7 @@ final class DefenseGameTests {
             helper.assertTrue(archetypes.equals(List.of(ResourceId.parse("citymustgrow:troop/plains/footman"),
                             ResourceId.parse("citymustgrow:troop/plains/footman"), ResourceId.parse("citymustgrow:troop/plains/hunter"))),
                     "the garrison is two soldiers and an archer of the plains: " + archetypes);
-            helper.assertTrue(village.stockpile().amount(ResourceId.parse("bow")) == 0,
+            helper.assertTrue(village.stockpile().amount(ResourceId.parse("citymustgrow:bow_of_ash")) == 0,
                     "the archer's bow comes from the village's stock");
             helper.assertTrue(guards.getFirst().getCustomName() != null
                             && guards.getFirst().getCustomName().getContents() instanceof TranslatableContents name

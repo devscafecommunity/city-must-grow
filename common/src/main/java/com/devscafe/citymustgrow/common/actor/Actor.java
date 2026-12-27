@@ -205,12 +205,13 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
 
     /**
      * What {@code persona}'s kit puts in this body's {@code slot}: its item, or this body's own weapon
-     * of ours where the persona arms the slot; a helmet that takes dye wears the insignia.
+     * of ours (or bow of ours) where the persona arms the slot; a helmet that takes dye wears the insignia.
      */
     public ItemStack kit(Persona persona, EquipmentSlot slot) {
         var arm = persona.arms().get(slot);
+        var bow = persona.bows().get(slot);
         var item = persona.equipment().get(slot);
-        var stack = arm != null ? armed(arm, persona) : item == null ? ItemStack.EMPTY : new ItemStack(item);
+        var stack = arm != null ? armed(arm, persona) : bow != null ? bowed(bow) : item == null ? ItemStack.EMPTY : new ItemStack(item);
         if (slot == EquipmentSlot.HEAD && persona.insignia().isPresent() && stack.is(net.minecraft.tags.ItemTags.DYEABLE)) {
             stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
                     new net.minecraft.world.item.component.DyedItemColor(persona.insignia().get() & 0xFFFFFF));
@@ -228,6 +229,16 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
         return arm.recipe(com.devscafe.citymustgrow.common.weapon.Armouries.current(), seed)
                 .flatMap(com.devscafe.citymustgrow.common.weapon.WeaponItem::stack)
                 .orElseGet(() -> new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+    }
+
+    /**
+     * The fletcher's bow of the wood a persona asks for (decision arco-e-flecheiro §7): a bow's wood
+     * decides it outright, no seed needed. The vanilla bow where the wood is not registered (a stale
+     * save, a data pack gone), so nobody stands unarmed.
+     */
+    private ItemStack bowed(com.devscafe.citymustgrow.core.bow.BowArming bow) {
+        return com.devscafe.citymustgrow.common.arms.BowItems.find(bow.wood()).map(ItemStack::new)
+                .orElseGet(() -> new ItemStack(net.minecraft.world.item.Items.BOW));
     }
 
     /** A new actor of this persona at {@code pos}, already in the world. */
@@ -823,7 +834,7 @@ public final class Actor extends PathfinderMob implements ActorView, RangedAttac
     }
 
     private static boolean ranged(ItemStack stack) {
-        return stack.is(Items.BOW) || stack.is(Items.CROSSBOW);
+        return stack.getItem() instanceof net.minecraft.world.item.BowItem || stack.is(Items.CROSSBOW);
     }
 
     /** Arrows a village's fletcher made: an archer that draws its arrows from them looses twice as often. */

@@ -45,7 +45,7 @@ public final class FighterOf {
     }
 
     private static boolean ranged(ItemStack stack) {
-        return stack.is(Items.BOW) || stack.is(Items.CROSSBOW);
+        return stack.getItem() instanceof net.minecraft.world.item.BowItem || stack.is(Items.CROSSBOW);
     }
 
     /** The strength of {@code bodies} together, players by their sheet. */

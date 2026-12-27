@@ -23,11 +23,13 @@ public final class TroopClasses {
     }
 
     public static TroopClass of(Persona persona) {
-        return TroopClass.of(persona.steed().isPresent(), shoots(persona.equipment().get(EquipmentSlot.MAINHAND))
-                || shoots(persona.equipment().get(EquipmentSlot.OFFHAND)));
+        return TroopClass.of(persona.steed().isPresent(),
+                persona.bows().containsKey(EquipmentSlot.MAINHAND) || persona.bows().containsKey(EquipmentSlot.OFFHAND)
+                        || shoots(persona.equipment().get(EquipmentSlot.MAINHAND))
+                        || shoots(persona.equipment().get(EquipmentSlot.OFFHAND)));
     }
 
     private static boolean shoots(Item item) {
-        return item == Items.BOW || item == Items.CROSSBOW;
+        return item instanceof net.minecraft.world.item.BowItem || item == Items.CROSSBOW;
     }
 }

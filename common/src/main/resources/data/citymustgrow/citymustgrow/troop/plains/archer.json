@@ -9,7 +9,7 @@
   "xp": 250,
   "cost": [
     {
-      "item": "minecraft:bow",
+      "item": "citymustgrow:bow_of_elm",
       "amount": 1
     },
     {
@@ -24,7 +24,11 @@
   "clothes_color": "#3C5A8C",
   "insignia": "#D8B040",
   "equipment": {
-    "mainhand": "minecraft:bow",
+    "mainhand": {
+      "bow": {
+        "wood": "elm"
+      }
+    },
     "head": "minecraft:chainmail_helmet",
     "chest": "minecraft:leather_chestplate",
     "legs": "minecraft:leather_leggings",

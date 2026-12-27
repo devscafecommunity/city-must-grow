@@ -9,7 +9,7 @@
   "xp": 150,
   "cost": [
     {
-      "item": "minecraft:bow",
+      "item": "citymustgrow:bow_of_ash",
       "amount": 1
     },
     {
@@ -20,7 +20,11 @@
   "clothes_color": "#A8803A",
   "insignia": "#4E6B2A",
   "equipment": {
-    "mainhand": "minecraft:bow",
+    "mainhand": {
+      "bow": {
+        "wood": "ash"
+      }
+    },
     "head": "minecraft:leather_helmet",
     "chest": "minecraft:leather_chestplate",
     "feet": "minecraft:leather_boots"

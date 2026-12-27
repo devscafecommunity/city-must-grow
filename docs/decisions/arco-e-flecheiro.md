@@ -114,8 +114,49 @@ passou de 18 para 21 cadeias; a lista do que se faz ganhou `bow_of_ash`, `bow_of
 Suite unitária inteira (3343 testes) sem falhas; compilação Fabric e NeoForge dos gametest limpa.
 
 Por fazer, por ordem (fase 3 do flecheiro, parecida com a do ferreiro de armas):
-- Os arqueiros da guarnição (`citymustgrow:archer`) ainda não pedem arcos ao stock da vila como os
-  soldados corpo a corpo pedem armas ao ferreiro (`LevelDefense.wanted`/`SmithWork`).
+- ~~Os arqueiros da guarnição (`citymustgrow:archer`) ainda não pedem arcos ao stock da vila como os
+  soldados corpo a corpo pedem armas ao ferreiro (`LevelDefense.wanted`/`SmithWork`).~~ Feito (secção 8).
 - O processo à vista (madeira → corda → flecheiro na bancada) fica para quando a corda (fase 2)
   existir: por agora o flecheiro "aparece" a fazer arcos sem o jogador ver nada, como o ferreiro
   fazia antes do processo visível chegar.
+
+## 8. Os arqueiros vestem a madeira certa (2026-12-27)
+
+> Pedido do dono: «sim continue implementando».
+
+Todas as tropas da linha arqueira (caçador → arqueiro → arqueiro de arco longo → mestre caçador,
+em todas as oito culturas) usavam `minecraft:bow` fixo no `equipment.mainhand` do seu ficheiro de
+tropa — nunca um dos três arcos por madeira da fase 1. Trocar o id do item directamente por
+`citymustgrow:bow_of_ash` quebrava o carregamento: `equipment.mainhand` é validado contra o registo
+de itens do jogo no momento do parse (`BuiltInRegistries.ITEM.byNameCodec()`), e os testes
+unitários do `common` só arrancam o registo vanilla (`Bootstrap.bootStrap()`), nunca o `entrypoint`
+do carregador que regista os nossos próprios itens — exactamente o motivo por que as armas corpo a
+corpo já usavam `{"weapon": {...}}` (`Arming`) em vez de um id directo.
+
+Resolvido ao mesmo padrão: um novo `core.bow.BowArming(wood)` guarda só a madeira (sem tocar no
+registo), parseado de `{"bow": {"wood": "ash"}}` onde um id de item estaria; `Persona` ganhou um
+terceiro mapa, `bows()`, ao lado de `equipment()` e `arms()`. Só ao vestir o corpo
+(`Actor.kit()`), já com o carregador todo registado, é que a madeira vira um item real
+(`BowItems.find(wood)`), com o arco vanilla como recurso se a madeira não estiver registada (save
+antigo, data pack sem o mod).
+
+| Linha | Nível mais baixo | Madeira |
+|---|---|---|
+| caçador (tier 3) | ash |
+| arqueiro (tier 4) | elm |
+| arco longo / mestre caçador / `frostbow` (tier 5-6) | yew |
+
+Três pontos que só reconheciam `item == Items.BOW` por igualdade exacta (não por tipo) deixavam de
+ver os nossos arcos como "arma à distância": `Actor.ranged`, `TroopClasses.shoots`,
+`FighterOf.ranged`. Corrigidos para `item instanceof BowItem` (ou tipo do item, equivalente), já
+que `OwnBowItem extends BowItem` — reconhece tanto o arco vanilla como qualquer um dos nossos. O
+kit de um arqueiro novo também passou a ser retirado do stock da vila
+(`LevelDefense.kitFromStock`), que só olhava para `equipment()`; ganhou o mesmo tratamento para
+`bows()`, resolvendo a madeira para o item real antes de descontar do stock.
+
+Testes: `PersonaFilesTest`/`ShippedTroopsTest` (unitários) e `DefenseGameTests`/`TroopGameTests`
+(GameTest) ajustados para `bows()` e para o item `bow_of_ash` em vez de `bow` no stock. Suite
+unitária inteira (`core`, `common`, `client-common`, `protocol`, `ui-kit`) e os 314 GameTests do
+Fabric, tudo verde. Por fazer: o custo de recrutamento (`cost`) de cada tropa arqueira continua a
+pedir um `citymustgrow:bow_of_*` fixo por tier, nunca validado contra o registo (é só um
+`ResourceId`); nenhuma mudança necessária aí.

@@ -99,7 +99,11 @@ class ShippedTroopsTest {
             assertThat(persona).as(troop.id().toString()).isNotNull();
             assertThat(persona.combatant()).as(troop.id().toString()).isTrue();
             var hand = persona.equipment().get(EquipmentSlot.MAINHAND);
-            assertThat(hand == Items.BOW || hand == Items.CROSSBOW).as(troop.id() + " holds " + hand).isEqualTo(troop.ranged());
+            var bow = persona.bows().get(EquipmentSlot.MAINHAND);
+            var ranged = hand == Items.CROSSBOW || bow != null;
+            assertThat(ranged).as(troop.id() + " holds " + hand).isEqualTo(troop.ranged());
+            assertThat(troop.line() == TroopLine.ARCHER ? bow != null : bow == null)
+                    .as(troop.id() + " is an archer line bow holder").isTrue();
             assertThat(troop.ranged()).isEqualTo(troop.line() == TroopLine.ARCHER || troop.line() == TroopLine.CROSSBOW);
         });
     }

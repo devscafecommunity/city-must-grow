@@ -52,6 +52,11 @@ public final class BowItems {
         return Optional.ofNullable(BOUND.get(id)).orElseThrow(() -> new IllegalStateException("bow wood " + id + " is not registered yet"));
     }
 
+    /** The registered bow of wood {@code id}, if that wood is bound. */
+    public static Optional<Item> find(String id) {
+        return Optional.ofNullable(BOUND.get(id));
+    }
+
     /** Every registered bow, in the table's order (the creative tab's sample). */
     public static List<Item> items() {
         return List.copyOf(BOUND.values());

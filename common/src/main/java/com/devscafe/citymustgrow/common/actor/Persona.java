@@ -1,6 +1,7 @@
 package com.devscafe.citymustgrow.common.actor;
 
 import com.devscafe.citymustgrow.api.ResourceId;
+import com.devscafe.citymustgrow.core.bow.BowArming;
 import com.devscafe.citymustgrow.core.weapon.Arming;
 import java.util.Map;
 import java.util.Optional;
@@ -29,15 +30,19 @@ import net.minecraft.world.item.Item;
  *                        are each soldier's own (decision forja-e-armas §7)
  * @param movementSpeed   vanilla {@code movement_speed}, if not the actor's own (light troops are quicker)
  * @param steed           the beast it rides ({@link Steed}), if any
+ * @param bows            slots that hold a bow of the fletcher's woods instead of an item (decision
+ *                        arco-e-flecheiro §7)
  */
 public record Persona(ResourceId id, String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment,
                       float scale, double maxHealth, double attackDamage, boolean combatant,
                       Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
-                      Optional<Double> movementSpeed, Optional<Steed> steed, Map<EquipmentSlot, Arming> arms) {
+                      Optional<Double> movementSpeed, Optional<Steed> steed, Map<EquipmentSlot, Arming> arms,
+                      Map<EquipmentSlot, BowArming> bows) {
 
     public Persona {
         equipment = Map.copyOf(equipment);
         arms = Map.copyOf(arms);
+        bows = Map.copyOf(bows);
     }
 
     /** With vanilla items only. */
@@ -46,7 +51,7 @@ public record Persona(ResourceId id, String nameKey, int clothesColor, Map<Equip
                    Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
                    Optional<Double> movementSpeed, Optional<Steed> steed) {
         this(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle, insignia,
-                movementSpeed, steed, Map.of());
+                movementSpeed, steed, Map.of(), Map.of());
     }
 
     /** On foot. */

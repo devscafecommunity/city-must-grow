@@ -1231,6 +1231,12 @@ public final class LevelDefense {
                 kitTaken.merge(village.id(), 1, Integer::sum);
             }
         });
+        persona.bows().forEach((slot, bow) -> com.devscafe.citymustgrow.common.arms.BowItems.find(bow.wood()).ifPresent(item -> {
+            var id = com.devscafe.citymustgrow.common.trade.Goods.id(item);
+            if (village.stockpile().tryWithdraw(id, 1)) {
+                kitTaken.merge(village.id(), 1, Integer::sum);
+            }
+        }));
         if (kitTaken.containsKey(village.id())) {
             villages.save(village);
         }

@@ -9,7 +9,7 @@
   "xp": 400,
   "cost": [
     {
-      "item": "minecraft:bow",
+      "item": "citymustgrow:bow_of_yew",
       "amount": 1
     },
     {
@@ -24,7 +24,11 @@
   "clothes_color": "#DCE4EC",
   "insignia": "#3E6A9A",
   "equipment": {
-    "mainhand": "minecraft:bow",
+    "mainhand": {
+      "bow": {
+        "wood": "yew"
+      }
+    },
     "head": "minecraft:chainmail_helmet",
     "chest": "minecraft:chainmail_chestplate",
     "legs": "minecraft:leather_leggings",

@@ -2,6 +2,7 @@ package com.devscafe.citymustgrow.common.actor;
 
 import com.devscafe.citymustgrow.api.ResourceId;
 import com.devscafe.citymustgrow.common.persistence.VillageCodecs;
+import com.devscafe.citymustgrow.core.bow.BowArming;
 import com.devscafe.citymustgrow.core.defense.GuardRecruitment;
 import com.devscafe.citymustgrow.core.defense.troop.Culture;
 import com.devscafe.citymustgrow.core.defense.troop.Troop;
@@ -70,7 +71,8 @@ public final class PersonaFiles {
     public record PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
                               double maxHealth, double attackDamage, boolean combatant,
                               Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
-                              Optional<Double> movementSpeed, Optional<Steed> steed, Map<EquipmentSlot, Arming> arms) {
+                              Optional<Double> movementSpeed, Optional<Steed> steed, Map<EquipmentSlot, Arming> arms,
+                              Map<EquipmentSlot, BowArming> bows) {
 
         /** On foot, with vanilla items only. */
         public PersonaSpec(String nameKey, int clothesColor, Map<EquipmentSlot, Item> equipment, float scale,
@@ -78,7 +80,7 @@ public final class PersonaFiles {
                            Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
                            Optional<Double> movementSpeed) {
             this(nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant, ambientParticle, insignia,
-                    movementSpeed, Optional.empty(), Map.of());
+                    movementSpeed, Optional.empty(), Map.of(), Map.of());
         }
 
         /** Without an insignia. */
@@ -89,17 +91,18 @@ public final class PersonaFiles {
                     Optional.empty(), Optional.empty());
         }
 
-        /** Every slot as the file says it: an item id or a weapon of ours. */
-        Map<EquipmentSlot, Either<Item, Arming>> held() {
-            var held = new java.util.EnumMap<EquipmentSlot, Either<Item, Arming>>(EquipmentSlot.class);
+        /** Every slot as the file says it: an item id, a weapon of ours or a bow of ours. */
+        Map<EquipmentSlot, Either<Item, Either<Arming, BowArming>>> held() {
+            var held = new java.util.EnumMap<EquipmentSlot, Either<Item, Either<Arming, BowArming>>>(EquipmentSlot.class);
             equipment.forEach((slot, item) -> held.put(slot, Either.left(item)));
-            arms.forEach((slot, arm) -> held.put(slot, Either.right(arm)));
+            arms.forEach((slot, arm) -> held.put(slot, Either.right(Either.left(arm))));
+            bows.forEach((slot, bow) -> held.put(slot, Either.right(Either.right(bow))));
             return held;
         }
 
         Persona withId(ResourceId id) {
             return new Persona(id, nameKey, clothesColor, equipment, scale, maxHealth, attackDamage, combatant,
-                    ambientParticle, insignia, movementSpeed, steed, arms);
+                    ambientParticle, insignia, movementSpeed, steed, arms, bows);
         }
     }
 
@@ -132,22 +135,33 @@ public final class PersonaFiles {
     /** A slot that holds a weapon of ours: {@code {"weapon": {...}}} where an item id would be. */
     private static final Codec<Arming> ARMED = ARMING.fieldOf("weapon").codec();
 
-    private static PersonaSpec spec(String nameKey, int clothesColor, Map<EquipmentSlot, Either<Item, Arming>> held,
+    /** {@code {"wood": "ash"}}, the wood alone (decision arco-e-flecheiro section 7). */
+    public static final Codec<BowArming> BOWING = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.STRING.fieldOf("wood").forGetter(BowArming::wood)
+    ).apply(instance, BowArming::new));
+
+    /** A slot that holds a bow of ours: {@code {"bow": {...}}} where an item id would be. */
+    private static final Codec<BowArming> BOWED = BOWING.fieldOf("bow").codec();
+
+    private static PersonaSpec spec(String nameKey, int clothesColor,
+                                    Map<EquipmentSlot, Either<Item, Either<Arming, BowArming>>> held,
                                     float scale, double maxHealth, double attackDamage, boolean combatant,
                                     Optional<ParticleOptions> ambientParticle, Optional<Integer> insignia,
                                     Optional<Double> movementSpeed, Optional<Steed> steed) {
         var items = new java.util.EnumMap<EquipmentSlot, Item>(EquipmentSlot.class);
         var arms = new java.util.EnumMap<EquipmentSlot, Arming>(EquipmentSlot.class);
-        held.forEach((slot, what) -> what.ifLeft(item -> items.put(slot, item)).ifRight(arm -> arms.put(slot, arm)));
+        var bows = new java.util.EnumMap<EquipmentSlot, BowArming>(EquipmentSlot.class);
+        held.forEach((slot, what) -> what.ifLeft(item -> items.put(slot, item))
+                .ifRight(armOrBow -> armOrBow.ifLeft(arm -> arms.put(slot, arm)).ifRight(bow -> bows.put(slot, bow))));
         return new PersonaSpec(nameKey, clothesColor, items, scale, maxHealth, attackDamage, combatant, ambientParticle,
-                insignia, movementSpeed, steed, arms);
+                insignia, movementSpeed, steed, arms, bows);
     }
 
     public static final MapCodec<PersonaSpec> PERSONA_FIELDS = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.STRING.fieldOf("name").forGetter(PersonaSpec::nameKey),
             ExtraCodecs.STRING_RGB_COLOR.optionalFieldOf("clothes_color", ActorView.DEFAULT_CLOTHES_COLOR)
                     .forGetter(PersonaSpec::clothesColor),
-            Codec.unboundedMap(EquipmentSlot.CODEC, Codec.either(BuiltInRegistries.ITEM.byNameCodec(), ARMED))
+            Codec.unboundedMap(EquipmentSlot.CODEC, Codec.either(BuiltInRegistries.ITEM.byNameCodec(), Codec.either(ARMED, BOWED)))
                     .optionalFieldOf("equipment", Map.of()).forGetter(PersonaSpec::held),
             Codec.floatRange(MIN_SCALE, MAX_SCALE).optionalFieldOf("scale", 1.0f).forGetter(PersonaSpec::scale),
             Codec.doubleRange(1, 1024).optionalFieldOf("max_health", DEFAULT_MAX_HEALTH).forGetter(PersonaSpec::maxHealth),

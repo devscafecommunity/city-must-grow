@@ -115,8 +115,8 @@ class PersonaFilesTest {
             assertThat(personas.values()).filteredOn(Persona::combatant).extracting(Persona::id)
                     .containsExactly(ResourceId.parse("citymustgrow:archer"), ResourceId.parse("citymustgrow:guard"),
                             ResourceId.parse("citymustgrow:heavy_guard"));
-            assertThat(personas.get(ResourceId.parse("citymustgrow:archer")).equipment())
-                    .containsEntry(EquipmentSlot.MAINHAND, Items.BOW);
+            assertThat(personas.get(ResourceId.parse("citymustgrow:archer")).bows())
+                    .containsEntry(EquipmentSlot.MAINHAND, new com.devscafe.citymustgrow.core.bow.BowArming("ash"));
             assertThat(personas.get(ResourceId.parse("citymustgrow:archer")).insignia().map(color -> color & 0xFFFFFF))
                     .contains(0x2E7D32);
             assertThat(personas.get(ResourceId.parse("citymustgrow:guard")).equipment())

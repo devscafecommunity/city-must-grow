@@ -2,7 +2,11 @@
   "name": "citymustgrow.persona.archer",
   "clothes_color": "#3C6E4A",
   "equipment": {
-    "mainhand": "minecraft:bow",
+    "mainhand": {
+      "bow": {
+        "wood": "ash"
+      }
+    },
     "head": "minecraft:leather_helmet",
     "chest": "minecraft:leather_chestplate"
   },

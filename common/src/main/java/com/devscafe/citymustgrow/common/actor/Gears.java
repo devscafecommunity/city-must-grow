@@ -58,10 +58,14 @@ public final class Gears {
         return new Gear(worn, dye, persona.steed().map(Steed::mount).orElse(Gear.Mount.NONE));
     }
 
-    /** The slot's item; for a weapon of ours the one item that carries them all, as a body in the world tells it. */
+    /** The slot's item; for a weapon of ours the one item that carries them all, as a body in the world tells it;
+     * for a bow of ours, the real item its wood resolves to, since no seed decides it. */
     private static String held(Persona persona, EquipmentSlot slot) {
         return Optional.ofNullable(persona.equipment().get(slot)).map(Gears::id)
-                .orElseGet(() -> persona.arms().containsKey(slot) ? WEAPON : "");
+                .orElseGet(() -> persona.arms().containsKey(slot) ? WEAPON
+                        : Optional.ofNullable(persona.bows().get(slot))
+                                .flatMap(bow -> com.devscafe.citymustgrow.common.arms.BowItems.find(bow.wood()))
+                                .map(Gears::id).orElse(""));
     }
 
     private static String id(ItemStack stack) {

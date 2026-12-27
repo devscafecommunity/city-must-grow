@@ -32,7 +32,7 @@ final class TroopGameTests {
     private static final BlockPos CENTER = new BlockPos(8, 1, 5);
     private static final ResourceId LEATHER = ResourceId.parse("leather");
     private static final ResourceId IRON = ResourceId.parse("iron_ingot");
-    private static final ResourceId BOW = ResourceId.parse("bow");
+    private static final ResourceId BOW_OF_ASH = ResourceId.parse("citymustgrow:bow_of_ash");
 
     private TroopGameTests() {
     }
@@ -116,13 +116,14 @@ final class TroopGameTests {
         defense.troops().choose(soldier.getUUID(), Optional.of(troop("plains", "hunter")));
         village.stockpile().deposit(IRON, 10);
         village.stockpile().deposit(LEATHER, 10);
-        village.stockpile().deposit(BOW, 1);
+        village.stockpile().deposit(BOW_OF_ASH, 1);
 
         var made = defense.upgrade(village);
         helper.assertTrue(made.size() == 1 && made.getFirst().to().id().equals(troop("plains", "hunter")),
                 "the player's branch wins over what the garrison lacks: " + made);
-        helper.assertTrue(soldier.getMainHandItem().is(Items.BOW) && soldier.holdsRangedWeapon(), "the hunter shoots");
-        helper.assertTrue(village.stockpile().amount(BOW) == 0 && village.stockpile().amount(IRON) == 10,
+        helper.assertTrue(soldier.getMainHandItem().getItem() instanceof net.minecraft.world.item.BowItem
+                        && soldier.holdsRangedWeapon(), "the hunter shoots");
+        helper.assertTrue(village.stockpile().amount(BOW_OF_ASH) == 0 && village.stockpile().amount(IRON) == 10,
                 "the hunter's kit was paid, not the footman's");
         helper.assertTrue(defense.troops().choice(soldier.getUUID()).isEmpty() && defense.troops().xp(soldier.getUUID()) == 10,
                 "the choice is spent and the experience left over kept");
